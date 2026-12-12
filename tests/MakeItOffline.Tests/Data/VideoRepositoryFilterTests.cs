@@ -1,4 +1,6 @@
 using System;
+using LibraryShow = MakeItOffline.Avalonia.Models.LibraryShow;
+using LibraryShowFilter = MakeItOffline.Avalonia.Models.LibraryShowFilter;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -118,6 +120,29 @@ public sealed class VideoRepositoryFilterTests : IDisposable
         var count = await _repository.CountAsync(filter);
         count.Should().Be(page.Count, "the count must match the rows of {0}", filter);
         return page.Select(v => v.Title).ToArray();
+    }
+
+    [Fact]
+    public async Task ScopedViewCounts_MatchEveryViewWithinTheSourceAndSearch()
+    {
+        foreach (var scope in new[]
+        {
+            new LibraryFilter { ChannelId = _channelId },
+            new LibraryFilter { PlaylistId = _playlistId },
+            new LibraryFilter { LibraryFolderId = _musicFolderId },
+            new LibraryFilter { CollectionId = _collectionId },
+            new LibraryFilter { ChannelId = _channelId, SearchText = "beta" },
+            new LibraryFilter { ChannelId = _channelId, SearchText = "no match" }
+        })
+        {
+            var counts = await _repository.GetSystemViewCountsAsync(scope);
+            foreach (var show in Enum.GetValues<LibraryShow>())
+            {
+                if (counts.For(show) is { } count)
+                    count.Should().Be(await _repository.CountAsync(LibraryShowFilter.Apply(scope, show, DateTime.UtcNow)),
+                        "{0} should match the filtered list for {1}", show, scope);
+            }
+        }
     }
 
     [Fact]

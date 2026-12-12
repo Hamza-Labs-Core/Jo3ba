@@ -147,30 +147,27 @@ public partial class LibraryViewModel
             view.IsSelected = view.Show == Show;
     }
 
-    /// <summary>
-    /// A system view shows the whole library, like Tartube's system folders: the channel, playlist and library folder
-    /// are cleared. The search stays.
-    /// </summary>
+    /// <summary>Change the view within the active source, keeping the search and advanced filters.</summary>
     [RelayCommand]
     private void ShowSystemView(LibraryShow show)
     {
         _logger.LogInformation("Library system view chosen: {Show}", show);
         IsRepairSplitTabOpen = false;
-        ChangeSource(() =>
-        {
-            PlaylistFilter = null;
-            SelectedChannel = null;
-            ClearLibraryFolder();
-        });
         ChooseShow(show);
     }
+
+    private int _countsVersion;
 
     /// <summary>Counts the system views and the new videos of each channel again.</summary>
     public async Task RefreshSystemViewCountsAsync()
     {
         try
         {
-            var counts = await _videoRepository.GetSystemViewCountsAsync() ?? SystemViewCounts.Empty;
+            var version = ++_countsVersion;
+            var scope = LibraryShowFilter.Apply(CurrentFilter, LibraryShow.All, DateTime.UtcNow);
+            var counts = await _videoRepository.GetSystemViewCountsAsync(scope) ?? SystemViewCounts.Empty;
+            if (version != _countsVersion)
+                return;
             SystemViewCounts = counts;
             foreach (var view in SystemViews)
                 view.Count = counts.For(view.Show) ?? 0;
@@ -214,7 +211,44 @@ public partial class LibraryViewModel
             return;
 
         _logger.LogDebug("Download {Title} finished; counting the Library system views again", item.Title);
-        Dispatcher.UIThread.Post(() => _ = RefreshSystemViewCountsAsync());
+        Dispatcher.UIThread.Post(() => _ = RefreshCompletedDownloadAsync(item.Url));
+    }
+
+    internal async Task RefreshCompletedDownloadAsync(string url)
+    {
+        await RefreshSystemViewCountsAsync();
+        var previous = Videos.FirstOrDefault(v => v.Url == url);
+        if (previous == null)
+            return;
+
+        if (CurrentFilter.Downloaded == false || CurrentFilter.Status != null || CurrentFilter.MissingOnly)
+        {
+            await RefreshCurrentPageAsync();
+            return;
+        }
+
+        try
+        {
+            // Keep the scroll position and already loaded chunks when a visible download finishes.
+            var saved = await _videoRepository.GetByIdAsync(previous.Id);
+            var index = Videos.IndexOf(previous);
+            if (index < 0 || saved == null)
+                return;
+
+            saved.IsWatched = previous.IsWatched;
+            saved.WatchPercent = previous.WatchPercent;
+            var selected = SelectedVideo == previous;
+            Videos[index] = saved;
+            if (selected)
+                SelectedVideo = saved;
+            var selectedIndex = SelectedVideos.IndexOf(previous);
+            if (selectedIndex >= 0)
+                SelectedVideos[selectedIndex] = saved;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not refresh completed library video {Id}", previous.Id);
+        }
     }
 
     /// <summary>Marks one video (from its menu) or the selected videos (from the toolbar) as not new.</summary>

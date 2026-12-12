@@ -116,6 +116,49 @@ public sealed class VideoRepositorySearchTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task ScopedSearch_ExcludesOldCrossChannelFileMatchesBeforeCountingAndPaging(bool withIndex)
+    {
+        if (!withIndex)
+            await DropIndexAsync();
+
+        await using var context = _factory.CreateDbContext();
+        var playlist = new Playlist { Name = "Lessons", Url = "playlist" };
+        var foreign = new Channel { Name = "Other teacher", Url = "other teacher", DownloadFolder = Path.Combine("Old root", "Other teacher") };
+        var inside = new Video { Title = "Lesson 41", Url = "inside", ChannelId = _channelId, FilePath = Path.Combine("Backup", "Channel", "Lesson 41.mp4") };
+        var other = new Video
+        {
+            Title = "Lesson 41 - A shared phrase",
+            Url = "other",
+            ChannelId = _channelId,
+            FilePath = Path.Combine("Backup", "Other teacher", "A shared phrase.webm")
+        };
+        var outside = new Video { Title = "Outside lesson 41", Url = "outside", Channel = foreign };
+        var verified = new Video
+        {
+            Title = "Recording",
+            Description = "Lesson 41",
+            ChannelId = _channelId,
+            Url = "https://youtu.be/abcdefghijk",
+            FilePath = Path.Combine("Backup", "Other teacher", "Recording [abcdefghijk].mp4")
+        };
+        context.AddRange(inside, other, outside, verified,
+            new PlaylistVideo { Video = inside, Playlist = playlist, Position = 1 },
+            new PlaylistVideo { Video = other, Playlist = playlist, Position = 2 },
+            new PlaylistVideo { Video = verified, Playlist = playlist, Position = 3 });
+        await context.SaveChangesAsync();
+
+        foreach (var source in new[] { new LibraryFilter { ChannelId = _channelId }, new LibraryFilter { PlaylistId = playlist.Id } })
+        {
+            var search = source with { SearchText = "41" };
+            (await FindAsync(search, VideoSortBy.Relevance)).Should().Equal(inside.Title, verified.Title);
+            (await _repository.GetPageAsync(search, VideoSortBy.Relevance, false, 1, 1)).Single().Id.Should().Be(verified.Id);
+        }
+        (await SearchAsync("41")).Should().HaveCount(4);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Word_ShouldMatchAsAPrefixAnywhere(bool withIndex)
     {
         if (!withIndex)

@@ -38,9 +38,6 @@ public class FileScannerService
     /// <summary>A piece yt-dlp downloads before joining video and audio: "title.f313.webm", "title.f137-1.mp4".</summary>
     private static readonly Regex FormatPiece = new(@"\.f\d+(-\d+)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    /// <summary>The ID yt-dlp puts at the end of a file name by default: "title [dQw4w9WgXcQ]".</summary>
-    private static readonly Regex IdInName = new(@"\[([A-Za-z0-9_-]{6,})\]\s*$", RegexOptions.Compiled);
-
     /// <summary>The first "id" of an .info.json, which is the video's own (yt-dlp writes it first).</summary>
     private static readonly Regex IdInInfoJson = new("\"id\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.Compiled);
 
@@ -104,6 +101,7 @@ public class FileScannerService
             });
 
             var videos = await LoadVideosAsync(scope, cancellationToken);
+            var channelFolders = await ChannelFileFolders.LoadAsync(_context, cancellationToken);
             var firstRoot = roots[0];
             var maxParallel = Math.Clamp(Environment.ProcessorCount, 2, 8);
             var hasExisting = new bool[videos.Count];
@@ -117,6 +115,10 @@ public class FileScannerService
                 {
                     var video = videos[i];
                     if (string.IsNullOrWhiteSpace(video.FilePath))
+                        return;
+                    // Reconsider older title matches when a scan can find a better copy.
+                    if (video.ChannelId is int channelId && string.IsNullOrEmpty(video.InfoJsonPath) &&
+                        channelFolders.HasConflictingLink(video.FilePath, channelId, video.Url))
                         return;
                     var resolved = VideoPlayerService.ResolveVideoFilePath(video.FilePath, firstRoot) ?? video.FilePath;
                     hasExisting[i] = File.Exists(resolved);
@@ -182,13 +184,16 @@ public class FileScannerService
                 string matchLog;
                 try
                 {
-                    var (file, how) = FindFile(video, disk, claimed);
+                    var (file, how) = FindFile(video, disk, claimed, channelFolders);
                     if (file == null)
                     {
                         matchLog = $"✗ NOT FOUND: \"{Shorten(video.Title, 50)}\"";
                     }
                     else
                     {
+                        if (video.ChannelId is int channelId && !string.IsNullOrEmpty(video.FilePath) &&
+                            channelFolders.HasConflictingLink(video.FilePath, channelId, video.Url))
+                            video.ThumbnailFilePath = null;
                         Link(video, file, disk);
                         claimed.Add(file);
                         result.MatchedVideos++;
@@ -338,27 +343,31 @@ public class FileScannerService
     private enum MatchKind { Id, Title }
 
     /// <summary>The finished file of the video: by its ID first, then by its title, never one already linked.</summary>
-    private static (string? File, MatchKind How) FindFile(Video video, DiskFiles disk, HashSet<string> claimed)
+    private static (string? File, MatchKind How) FindFile(
+        Video video, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders)
     {
         var id = DuplicateDetectionService.ExtractId(video.Url);
         if (id != null && disk.ById.TryGetValue(id, out var byId) && !claimed.Contains(byId))
             return (byId, MatchKind.Id);
 
-        return (FindByTitle(video.Title, id, disk, claimed), MatchKind.Title);
+        return (FindByTitle(video, id, disk, claimed, channelFolders), MatchKind.Title);
     }
 
     /// <summary>
     /// The file whose name is the title, or holds the whole title, or (when long enough to be specific) is held by
     /// the title. A file known to be another video (its ID says so) is never taken.
     /// </summary>
-    private static string? FindByTitle(string? title, string? videoId, DiskFiles disk, HashSet<string> claimed)
+    private static string? FindByTitle(
+        Video video, string? videoId, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders)
     {
-        var wanted = NormalizeForMatching(title);
+        var wanted = NormalizeForMatching(video.Title);
         if (wanted.Length == 0)
             return null;
 
         bool Free(DiskVideo file) =>
-            !claimed.Contains(file.Path) && (file.Id == null || videoId == null || string.Equals(file.Id, videoId, StringComparison.Ordinal));
+            !claimed.Contains(file.Path) &&
+            (file.Id == null || videoId == null || string.Equals(file.Id, videoId, StringComparison.Ordinal)) &&
+            (video.ChannelId == null || !channelFolders.BelongsToAnotherChannel(file.Path, video.ChannelId.Value));
 
         if (disk.ByName.TryGetValue(wanted, out var sameName))
         {
@@ -679,7 +688,7 @@ public class FileScannerService
                 var file = videoFiles[i];
                 var stemName = Path.GetFileNameWithoutExtension(file);
                 var id = disk.InfoJsonFor(file) is { } infoJson ? ReadInfoJsonId(infoJson) : null;
-                id ??= IdInName.Match(stemName) is { Success: true } match ? match.Groups[1].Value : null;
+                id ??= ChannelFileFolders.IdFromFileName(file);
                 var name = NormalizeForMatching(stemName);
                 parsedVideos[i] = new DiskVideo(file, name, id, Words(name));
             });

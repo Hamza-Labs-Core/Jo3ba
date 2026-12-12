@@ -45,6 +45,7 @@ public sealed class LibrarySidebarItem
 
     public bool IsChannel => Channel != null;
     public bool IsPlaylist => Playlist != null;
+    public bool IsSubscribed => Channel?.IsSubscribed ?? Playlist?.IsSubscribed ?? false;
 
     public string Name => Channel?.Name ?? Playlist?.Name ?? string.Empty;
 
@@ -56,6 +57,14 @@ public sealed class LibrarySidebarItem
 
 public partial class LibraryViewModel
 {
+    public LibrarySubscriptionActions? SubscriptionActions { get; private set; }
+
+    internal void AttachSubscriptions(SubscriptionsViewModel subscriptions, Action openSubscriptions)
+    {
+        SubscriptionActions = new LibrarySubscriptionActions(subscriptions, openSubscriptions, LoadChannelsAsync, RefreshCurrentPageAsync);
+        OnPropertyChanged(nameof(SubscriptionActions));
+    }
+
     /// <summary>Standalone playlists (not inside a channel) shown alongside channels in the Libraries sidebar.</summary>
     public ObservableCollection<Playlist> StandalonePlaylists { get; } = new();
 

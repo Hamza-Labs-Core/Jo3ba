@@ -89,6 +89,7 @@ public partial class MainWindowViewModel
 
         if (_subscriptionsViewModel != null)
         {
+            _libraryViewModel.AttachSubscriptions(_subscriptionsViewModel, NavigateToSubscriptions);
             _subscriptionsViewModel.PropertyChanged += OnShellSubscriptionsChanged;
             _subscriptionsViewModel.Channels.CollectionChanged += OnShellSubscriptionsCollectionChanged;
         }

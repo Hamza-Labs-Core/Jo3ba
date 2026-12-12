@@ -612,6 +612,38 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, true, 2)]
+    [InlineData(true, false, 2)]
+    [InlineData(false, false, 1)]
+    public async Task DownloadVideoAsync_RangeRejectedRestartsOnceWithoutResume(bool resume, bool recovers, int expectedAttempts)
+    {
+        _testSettings.AutoResumeEnabled = resume;
+        var arguments = new List<string>();
+        var finished = Path.Combine(_testDownloadFolder, "finished.mp4");
+        await File.WriteAllTextAsync(finished, "keep");
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                arguments.Add(options!.ToString());
+                return Task.FromResult(arguments.Count == 2 && recovers
+                    ? new RunResult<string>(true, [], finished)
+                    : new RunResult<string>(false, ["WARNING: [youtube] Host unreachable",
+                        "ERROR: unable to download video data: HTTP Error 416: Requested range not satisfiable"], null!));
+            }
+        };
+        var service = CreateService(runner: runner);
+        var result = await service.DownloadVideoAsync(new DownloadItem { Url = "https://example.com/range" });
+
+        result.Should().Be(recovers);
+        arguments.Should().HaveCount(expectedAttempts);
+        if (resume)
+            arguments[0].Should().Contain("--continue");
+        arguments.Last().Should().Contain("--no-continue").And.NotContain("--continue");
+        (await File.ReadAllTextAsync(finished)).Should().Be("keep");
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -879,6 +911,39 @@ public class DownloadServiceTests : IDisposable
             .DownloadVideoAsync(new DownloadItem { Url = "https://example.com/gone" });
 
         mockRepo.Verify(r => r.UpdateAsync(It.Is<Video>(v => v.IsNew)), Times.Never);
+        mockRepo.Verify(r => r.UpdateAsync(It.Is<Video>(v =>
+            v.Status == DataDownloadStatus.Failed && v.IsMissing && v.MissingDetectedAt != null &&
+            v.MissingReason == MissingVideoDetector.UnavailableOnlineReason)), Times.AtLeastOnce);
+    }
+
+    [Fact]
+    public async Task DownloadVideoAsync_SuccessfulRetryClearsMissingStateAndFailure()
+    {
+        var video = new Video
+        {
+            Id = 5,
+            Url = "https://example.com/restored",
+            Title = "Restored",
+            Status = DataDownloadStatus.Failed,
+            ErrorMessage = "[VideoUnavailable] Removed",
+            IsMissing = true,
+            MissingDetectedAt = DateTime.UtcNow,
+            MissingReason = MissingVideoDetector.UnavailableOnlineReason
+        };
+        var output = Path.Combine(_testDownloadFolder, "Restored.mp4");
+        await File.WriteAllBytesAsync(output, new byte[16]);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, _) => Task.FromResult(new RunResult<string>(true, [], output))
+        };
+        var repo = CreateDefaultVideoRepositoryMock(video);
+        var service = CreateService(videoRepository: repo.Object, runner: runner);
+
+        (await service.DownloadVideoAsync(new DownloadItem { Url = video.Url })).Should().BeTrue();
+
+        repo.Verify(r => r.UpdateAsync(It.Is<Video>(v =>
+            v.Status == DataDownloadStatus.Complete && !v.IsMissing && v.MissingDetectedAt == null &&
+            v.MissingReason == null && v.ErrorMessage == null)), Times.AtLeastOnce);
     }
 
     [Fact]

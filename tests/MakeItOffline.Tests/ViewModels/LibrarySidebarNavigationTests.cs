@@ -163,6 +163,33 @@ public class LibrarySidebarNavigationTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingLibrariesDuringSearch_ReplacesResultsAndClearsThePreviousInspector()
+    {
+        await using var db = _contextFactory.CreateDbContext();
+        var channel = new Channel { Name = "Channel", Url = "channel" };
+        var playlist = new Playlist { Name = "Playlist", Url = "playlist" };
+        var first = new Video { Title = "Lesson one", Url = "one", Channel = channel };
+        var second = new Video { Title = "Lesson two", Url = "two" };
+        db.AddRange(first, new PlaylistVideo { Playlist = playlist, Video = second });
+        await db.SaveChangesAsync();
+
+        var vm = CreateViewModel();
+        await WaitUntilLoadedAsync(vm);
+        vm.SelectedLibraryEntry = vm.FilteredLibraries.Single(i => i.IsChannel);
+        vm.SearchQuery = "lesson";
+        await vm.SearchCommand.ExecuteAsync(null);
+        vm.Videos.Should().ContainSingle().Which.Id.Should().Be(first.Id);
+        vm.SelectedVideo = vm.Videos.Single();
+
+        vm.SelectedLibraryEntry = vm.FilteredLibraries.Single(i => i.IsPlaylist);
+        await WaitUntilLoadedAsync(vm);
+        vm.SearchQuery.Should().Be("lesson");
+        vm.Videos.Should().ContainSingle().Which.Id.Should().Be(second.Id);
+        vm.TotalCount.Should().Be(1);
+        vm.InspectorVideo.Should().BeNull();
+    }
+
+    [Fact]
     public async Task SelectingSidebarPlaylist_ShouldFilterLibraryByPlaylist()
     {
         int playlistId;

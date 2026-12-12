@@ -41,6 +41,30 @@ public sealed class MissingVideoTests : IDisposable
 
     public void Dispose() => _connection.Dispose();
 
+    [Fact]
+    public async Task Backfill_RepairsOldFailuresAndPlaceholdersOnceAndKeepsOtherFailuresPending()
+    {
+        await using var context = _factory.CreateDbContext();
+        var channel = new Channel { Name = "Lessons", Url = "lessons", IsSubscribed = true };
+        context.Videos.AddRange(
+            new Video { Channel = channel, Title = "Removed", Url = "gone", Status = DownloadStatus.Failed, ErrorMessage = "[VideoUnavailable] Removed" },
+            new Video { Channel = channel, Title = "[Deleted video]", Url = "deleted" },
+            new Video { Channel = channel, Title = "[Private video]", Url = "private" },
+            new Video { Channel = channel, Title = "Temporary", Url = "retry", Status = DownloadStatus.Failed, ErrorMessage = "[NetworkError] Timeout" },
+            new Video { Channel = channel, Title = "Login", Url = "login", Status = DownloadStatus.Failed, ErrorMessage = "[AuthRequired] Private video" },
+            new Video { Channel = channel, Title = "[Deleted video]", Url = "saved", Status = DownloadStatus.Complete });
+        await context.SaveChangesAsync();
+
+        (await VideoRepository.BackfillUnavailableAsync(context)).Should().Be(3);
+        (await VideoRepository.BackfillUnavailableAsync(context)).Should().Be(0);
+
+        var missing = await context.Videos.AsNoTracking().Where(v => v.IsMissing).ToListAsync();
+        missing.Select(v => v.Url).Should().BeEquivalentTo("gone", "deleted", "private");
+        missing.Should().OnlyContain(v => v.MissingDetectedAt != null && v.MissingReason == MissingVideoDetector.UnavailableOnlineReason);
+        (await _repository.GetPendingCountsAsync(false))[channel.Id].Should().Be(2);
+        (await _repository.GetPendingDownloadsAsync(null, null)).Select(v => v.Url).Should().BeEquivalentTo("retry", "login");
+    }
+
     [Theory]
     [InlineData("ERROR: [youtube] abc: Video unavailable. This video has been removed by the uploader", true)]
     [InlineData("Private video. Sign in if you've been granted access to this video", true)]

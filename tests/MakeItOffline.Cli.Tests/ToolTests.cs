@@ -138,37 +138,34 @@ public sealed class ToolTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ThemeAndLayoutSwitchers_ShouldApplyAndPersist()
+    public async Task ThemeAndLayoutSettings_ShouldApplyAndPersist()
     {
+        await app.RunAsync("open", "settings", "General");
         try
         {
-            await app.RunAsync("click", "Switch theme");
-            await app.RunAsync("click", "button:Deep Ocean");
+            await app.RunAsync("set", "combobox:Theme", "Deep Ocean");
             await AppFixture.EventuallyAsync(
-                async () => (await app.RunAsync("text", "#ThemeSwitcherButton")).Contains("Deep Ocean"),
-                "theme switcher button updates to Deep Ocean");
+                async () => (await app.RunAsync("get", "combobox:Theme")).Contains("Deep Ocean"),
+                "General settings show Deep Ocean");
             app.ReadSettings().Theme.Should().Be("DeepOcean");
 
-            await app.RunAsync("click", "Switch layout");
-            await app.RunAsync("click", "Archival Deck (B)");
+            await app.RunAsync("set", "Layout style", "Archival Deck (B)");
             await AppFixture.EventuallyAsync(
-                async () => (await app.RunAsync("text", "#LayoutSwitcherButton")).Contains("Archival Deck"),
-                "layout switcher button updates to Archival Deck");
+                async () => (await app.RunAsync("get", "Layout style")).Contains("Archival Deck"),
+                "General settings show Archival Deck");
             app.ReadSettings().UiLayout.Should().Be("ArchivalDeck");
 
-            await app.RunAsync("click", "Switch layout");
-            await app.RunAsync("click", "Three-Pane Studio (C)");
+            await app.RunAsync("set", "Layout style", "Three-Pane Studio (C)");
             await AppFixture.EventuallyAsync(
-                async () => (await app.RunAsync("text", "#LayoutSwitcherButton")).Contains("Studio"),
-                "layout switcher button updates to Studio");
+                async () => (await app.RunAsync("get", "Layout style")).Contains("Studio"),
+                "General settings show Studio");
             app.ReadSettings().UiLayout.Should().Be("Studio");
         }
         finally
         {
-            await app.TryRunAsync("click", "Switch theme");
-            await app.TryRunAsync("click", "button:Classic Dark");
-            await app.TryRunAsync("click", "Switch layout");
-            await app.TryRunAsync("click", "Cinema Vault (A)");
+            await app.TryRunAsync("set", "combobox:Theme", "Classic Dark");
+            await app.TryRunAsync("set", "Layout style", "Cinema Vault (A)");
+            await app.TryRunAsync("home");
         }
     }
 

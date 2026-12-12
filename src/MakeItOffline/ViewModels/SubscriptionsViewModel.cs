@@ -567,6 +567,27 @@ public partial class SubscriptionsViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task SubscribeLibraryItemAsync(object? row)
+    {
+        try
+        {
+            if (row is Channel channel)
+                await _subscriptionService.SubscribeToChannelAsync(channel.Url, channel.AutoDownload, channel.VpnRoute);
+            else if (row is Playlist playlist)
+                await _subscriptionService.SubscribeToPlaylistAsync(playlist.Url, playlist.AutoDownload, playlist.VpnRoute);
+            else
+                return;
+
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not subscribe to library item");
+            _ = ShowCheckStatusAsync($"Could not subscribe: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
     private async Task UnsubscribeChannelAsync(Channel? channel)
     {
         if (channel == null)

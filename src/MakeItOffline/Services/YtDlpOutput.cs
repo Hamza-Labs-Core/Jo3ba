@@ -25,6 +25,9 @@ public static partial class YtDlpOutput
     public static bool IsForbidden(string[]? output) =>
         GetErrors(output).Any(l => l.Contains("HTTP Error 403", StringComparison.Ordinal));
 
+    public static bool IsRangeRejected(string[]? output) =>
+        GetErrors(output).Any(l => l.Contains("HTTP Error 416", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// The bytes of a size such as "27.20MiB", or of a speed such as "1.5MiB/s".
     /// </summary>

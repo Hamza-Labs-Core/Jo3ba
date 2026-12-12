@@ -574,7 +574,8 @@ public partial class VideoRepository : IVideoRepository
 
         if (filter.Downloaded is { } downloaded)
         {
-            query = downloaded ? query.Where(v => v.FilePath != null) : query.Where(v => v.FilePath == null);
+            query = downloaded ? query.Where(v => !string.IsNullOrEmpty(v.FilePath))
+                : query.Where(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath));
         }
 
         if (filter.LivestreamsOnly)
@@ -630,6 +631,10 @@ public partial class VideoRepository : IVideoRepository
             _ => query
         };
 
+        if (!string.IsNullOrWhiteSpace(filter.SearchText) &&
+            (filter.ChannelId != null || filter.PlaylistId != null || filter.LibraryFolderId != null || filter.CollectionId != null))
+            query = await ExcludeForeignFilesAsync(context, query);
+
         return (query, relevance);
     }
 
@@ -640,6 +645,7 @@ public partial class VideoRepository : IVideoRepository
     private const string SystemViewCountsSql = """
         SELECT
             COUNT(*) AS "All",
+            COALESCE(SUM(CASE WHEN v."Status" <> @complete AND (v."FilePath" IS NULL OR v."FilePath" = '') THEN 1 ELSE 0 END), 0) AS "NotDownloaded",
             COALESCE(SUM(v."IsNew"), 0) AS "New",
             COALESCE(SUM(COALESCE(w."Started", 0)), 0) AS "ContinueWatching",
             COALESCE(SUM(v."IsWatchLater"), 0) AS "WatchLater",
@@ -659,23 +665,44 @@ public partial class VideoRepository : IVideoRepository
         ) AS w ON w."VideoId" = v."Id"
         """;
 
-    public async Task<Models.SystemViewCounts> GetSystemViewCountsAsync()
+    public async Task<Models.SystemViewCounts> GetSystemViewCountsAsync(LibraryFilter? scope = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var recentSince = new Microsoft.Data.Sqlite.SqliteParameter("@recentSince",
-            Models.LibraryShowFilter.RecentSince(DateTime.UtcNow));
+        var since = Models.LibraryShowFilter.RecentSince(DateTime.UtcNow);
+        if (scope is { IsEmpty: false })
+        {
+            // Use the same source, search and advanced predicates as paging, in one aggregate query.
+            var videos = await QueryAsync(context, scope);
+            return await videos.GroupBy(v => 1).Select(g => new Models.SystemViewCounts(
+                g.Count(),
+                g.Count(v => v.IsNew),
+                g.Count(v => context.WatchHistories.Any(w => w.VideoId == v.Id && !w.IsWatched && w.PercentComplete > 0 && w.PercentComplete < 90)),
+                g.Count(v => v.IsWatchLater),
+                g.Count(v => v.IsBookmarked),
+                g.Count(v => v.IsFavorite),
+                g.Count(v => !context.WatchHistories.Any(w => w.VideoId == v.Id && w.IsWatched)),
+                g.Count(v => v.DownloadedAt >= since),
+                g.Count(v => v.ChannelId == null && v.FolderId == null),
+                g.Count(v => v.IsMissing),
+                g.Count(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath))
+            )).SingleOrDefaultAsync() ?? Models.SystemViewCounts.Empty;
+        }
+
+        var recentSince = new SqliteParameter("@recentSince", since);
+        var complete = new SqliteParameter("@complete", (int)DownloadStatus.Complete);
         var rows = await context.Database
-            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSince)
+            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSince, complete)
             .ToListAsync();
         var row = rows.Single();
         return new Models.SystemViewCounts(row.All, row.New, row.ContinueWatching, row.WatchLater, row.Bookmarks,
-            row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing);
+            row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing, row.NotDownloaded);
     }
 
     /// <summary>One row of <see cref="SystemViewCountsSql"/>.</summary>
     private sealed class SystemViewCountsRow
     {
         public int All { get; set; }
+        public int NotDownloaded { get; set; }
         public int New { get; set; }
         public int ContinueWatching { get; set; }
         public int WatchLater { get; set; }

@@ -371,6 +371,53 @@ public class FileScannerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Scan_ShouldRejectTitleMatchesInAnotherChannelFolderButHonorVideoIds()
+    {
+        var mine = new Channel { Name = "My lectures", Url = "mine" };
+        var other = new Channel { Name = "Other lectures", Url = "other", DownloadFolder = Path.Combine(_downloadsDir, "custom") };
+        _context.Channels.AddRange(mine, other);
+        await _context.SaveChangesAsync();
+        var partial = AddVideo("AAAAAAAAAA1", "Lesson 41 - The shared phrase about history", mine.Id);
+        var exact = AddVideo("BBBBBBBBBB2", "Another lecture", mine.Id);
+        var verified = AddVideo("CCCCCCCCCC3", "Different title", mine.Id);
+        await _context.SaveChangesAsync();
+        await WriteAsync(Path.Combine(other.Name, "The shared phrase about history.webm"));
+        await WriteAsync(Path.Combine("custom", "Another lecture.mp4"));
+        var file = await WriteAsync(Path.Combine(other.Name, "Verified [CCCCCCCCCC3].mp4"));
+
+        var result = await new FileScannerService(_context).ScanAndMatchFilesAsync(_downloadsDir);
+
+        result.Success.Should().BeTrue();
+        result.MatchedByTitle.Should().Be(0);
+        partial.FilePath.Should().BeNull();
+        exact.FilePath.Should().BeNull();
+        verified.FilePath.Should().Be(file);
+    }
+
+    [Fact]
+    public async Task Scan_ReplacesAnOldCrossChannelMatchOnlyWhenItFindsACorrectCopy()
+    {
+        var mine = new Channel { Name = "Mine", Url = "mine" };
+        var other = new Channel { Name = "Theirs", Url = "theirs" };
+        _context.Channels.AddRange(mine, other);
+        await _context.SaveChangesAsync();
+        var old = await WriteAsync(Path.Combine(other.Name, "A shared phrase about history.webm"));
+        var video = AddVideo("AAAAAAAAAA1", "Lecture 41 - A shared phrase about history", mine.Id, old);
+        video.ThumbnailFilePath = await WriteAsync(Path.ChangeExtension(old, ".jpg"));
+        await _context.SaveChangesAsync();
+        var scanner = new FileScannerService(_context);
+
+        (await scanner.ScanAndMatchFilesAsync(_downloadsDir)).MatchedVideos.Should().Be(0);
+        video.FilePath.Should().Be(old);
+        var correct = await WriteAsync(Path.Combine(mine.Name, video.Title + ".mp4"));
+        (await scanner.ScanAndMatchFilesAsync(_downloadsDir)).MatchedVideos.Should().Be(1);
+
+        video.FilePath.Should().Be(correct);
+        video.ThumbnailFilePath.Should().BeNull();
+        File.Exists(old).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Scan_OfAChannel_ShouldOnlyLinkThatChannelsVideos()
     {
         var mine = new Channel { Url = "https://www.youtube.com/@mine", Name = "Mine" };

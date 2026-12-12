@@ -67,6 +67,7 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:All Videos");
 
+        await PlaylistSubscriptionMenuAsync();
         await LibraryFoldersAsync();
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
@@ -124,30 +125,53 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Do it");
     }
 
+    /// <summary>Visit both menu states of a standalone playlist without changing the seeded channel.</summary>
+    private async Task PlaylistSubscriptionMenuAsync()
+    {
+        const string row = "item:Tour library playlist";
+        await using var db = app.OpenDatabase();
+        var playlist = new Playlist
+        {
+            Name = "Tour library playlist",
+            Url = "https://www.youtube.com/playlist?list=tourlibrary",
+            CreatedAt = DateTime.UtcNow,
+            IsSubscribed = false
+        };
+        db.Playlists.Add(playlist);
+        await db.SaveChangesAsync();
+        try
+        {
+            await DoAsync("click", "Refresh library");
+            await DoAsync("contextmenu", row);
+            await LookAsync();
+            await DoAsync("click", "menuitem:Subscribe");
+            await DoAsync("open", "library");
+            await DoAsync("contextmenu", row);
+            await LookAsync();
+            await DoAsync("click", "menuitem:Unsubscribe");
+        }
+        finally
+        {
+            db.Playlists.Remove(playlist);
+            await db.SaveChangesAsync();
+            await DoAsync("open", "library");
+            await DoAsync("click", "Refresh library");
+        }
+    }
+
     /// <summary>
-    /// Visits the live theme switcher, all three layout modes (Cinema Vault, Archival Deck, Studio),
+    /// Visits the appearance settings, all three layout modes (Cinema Vault, Archival Deck, Studio),
     /// and the right-hand Video Inspector details so every chrome control is verified.
     /// </summary>
     private async Task RedesignChromeAsync()
     {
-        // Theme switcher popover
-        await DoAsync("click", "Switch theme");
-        await LookAsync();
-        await DoAsync("press", "Escape");
-
-        // Layout switcher popover: inspect Archival Deck (top tabs + docked quick bar) and Studio (top pill tabs)
-        await DoAsync("click", "Switch layout");
-        await LookAsync();
-        await DoAsync("click", "Archival Deck (B)");
-        await LookAsync();
-
-        await DoAsync("click", "Switch layout");
-        await DoAsync("click", "Three-Pane Studio (C)");
-        await LookAsync();
-
-        await DoAsync("click", "Switch layout");
-        await DoAsync("click", "Cinema Vault (A)");
-        await LookAsync();
+        foreach (var layout in new[] { "Archival Deck (B)", "Three-Pane Studio (C)", "Cinema Vault (A)" })
+        {
+            await DoAsync("open", "settings", "General");
+            await DoAsync("set", "Layout style", layout);
+            await DoAsync("home");
+            await LookAsync();
+        }
 
         // Select the first video so the Video Inspector shows full actions/details
         await DoAsync("click", "#VideoListBox >> row:1");
