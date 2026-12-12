@@ -209,6 +209,41 @@
                         IsVisible="{Binding IsChannel}">
                     <Grid.ContextMenu>
                       <ContextMenu>
+                        <MenuItem Header="Check for new videos"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Check}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Download pending videos"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Scan"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Scan}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Details…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Details}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Open in browser"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Copy URL"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAutoDownload}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Download profile…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Download folder…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditFolder}" CommandParameter="{Binding}" />
+                        <MenuItem Header="VPN route…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditRoute}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Edit URLs…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditUrls}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Schedule checks…"
+                                  IsVisible="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.HasSchedules}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Schedule}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Subscribe"
+                                  IsVisible="{Binding !IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Subscribe}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Unsubscribe"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Unsubscribe}" CommandParameter="{Binding}" />
+                        <Separator />
                         <MenuItem Header="Open folder"
                                   ToolTip.Tip="Open this channel's download folder on disk"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenSidebarItemFolderCommand}"
@@ -319,6 +354,34 @@
                         IsVisible="{Binding IsPlaylist}">
                     <Grid.ContextMenu>
                       <ContextMenu>
+                        <MenuItem Header="Check for new videos"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Check}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Download pending videos"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Scan"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Scan}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Open in browser"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Copy URL"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAutoDownload}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Download profile…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Download folder…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditFolder}" CommandParameter="{Binding}" />
+                        <MenuItem Header="VPN route…"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditRoute}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Subscribe"
+                                  IsVisible="{Binding !IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Subscribe}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Unsubscribe"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Unsubscribe}" CommandParameter="{Binding}" />
+                        <Separator />
                         <MenuItem Header="Open folder"
                                   ToolTip.Tip="Open this playlist's download folder on disk"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenSidebarItemFolderCommand}"
@@ -1501,12 +1564,14 @@
 
                   <!-- Action Buttons -->
                   <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
-                    <!-- Add to Queue -->
+                    <!-- Download -->
                     <Button Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                             CommandParameter="{Binding}"
                             Classes="RowAction Add"
-                            ToolTip.Tip="Add to download queue">
-                      <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
+                            IsVisible="{Binding ShowDownloadAction}"
+                            AutomationProperties.Name="Add to download queue"
+                            ToolTip.Tip="Download video">
+                      <PathIcon Data="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"
                                 Width="17" Height="17" />
                     </Button>
 
@@ -1868,16 +1933,17 @@
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Center"
                                             Spacing="0">
-                                  <!-- Add to Queue - only show for non-downloaded videos -->
+                                  <!-- Download -->
                                   <Button Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                           CommandParameter="{Binding}"
                                           Background="Transparent"
                                           BorderThickness="0"
                                           Padding="6"
                                           Cursor="Hand"
-                                          IsVisible="{Binding FilePath, Converter={x:Static ObjectConverters.IsNull}}"
-                                          ToolTip.Tip="Add to download queue">
-                                    <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
+                                          IsVisible="{Binding ShowDownloadAction}"
+                                          AutomationProperties.Name="Add to download queue"
+                                          ToolTip.Tip="Download video">
+                                    <PathIcon Data="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"
                                               Width="14" Height="14"
                                               Foreground="{DynamicResource TextPrimaryBrush}" />
                                   </Button>

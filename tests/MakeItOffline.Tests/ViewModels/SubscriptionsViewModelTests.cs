@@ -33,6 +33,47 @@ public class SubscriptionsViewModelTests
     }
 
     [Fact]
+    public async Task LibraryMenu_UsesClickedSubscriptionForEditorsAndUnsubscribe()
+    {
+        var channel = new Channel { Id = 8, Name = "Channel", Url = "channel", IsSubscribed = true };
+        var playlist = new Playlist { Id = 8, Name = "Playlist", Url = "playlist", IsSubscribed = true };
+        _viewModel.Channels.Add(channel);
+        _viewModel.Playlists.Add(playlist);
+        var opened = 0;
+        var reloads = 0;
+        var actions = new LibrarySubscriptionActions(_viewModel, () => opened++,
+            () => { reloads++; return Task.CompletedTask; }, () => Task.CompletedTask);
+        var entry = new LibrarySidebarItem(new Playlist { Id = 8, Name = "Detached", Url = "playlist", IsSubscribed = true });
+
+        await actions.EditRoute.ExecuteAsync(entry);
+        opened.Should().Be(1);
+        _viewModel.SelectedTabIndex.Should().Be(SubscriptionsViewModel.PlaylistsTab);
+        _viewModel.EditingVpnRouteOf.Should().BeSameAs(playlist);
+        _viewModel.CancelEditVpnRouteCommand.Execute(null);
+
+        await actions.Unsubscribe.ExecuteAsync(entry);
+        _service.Verify(s => s.UnsubscribeFromPlaylistAsync(8), Times.Once);
+        _viewModel.Playlists.Should().BeEmpty();
+        _viewModel.Channels.Should().ContainSingle().Which.Should().BeSameAs(channel);
+        reloads.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task LibraryMenu_CanSubscribeAndToggleAutoDownloadForAChannel()
+    {
+        var channel = new Channel { Id = 5, Name = "Channel", Url = "channel", VpnRoute = "West" };
+        var actions = new LibrarySubscriptionActions(_viewModel, () => { },
+            () => Task.CompletedTask, () => Task.CompletedTask);
+        var entry = new LibrarySidebarItem(channel);
+        await actions.Subscribe.ExecuteAsync(entry);
+        _service.Verify(s => s.SubscribeToChannelAsync("channel", false, "West"), Times.Once);
+        _viewModel.SelectedTabIndex.Should().Be(SubscriptionsViewModel.ChannelsTab);
+
+        await actions.ToggleAutoDownload.ExecuteAsync(entry);
+        _service.Verify(s => s.UpdateChannelSettingsAsync(5, true), Times.Once);
+    }
+
+    [Fact]
     public void DownloadEnded_RefreshesCountsAndKeepsSelection()
     {
         var count = 1;

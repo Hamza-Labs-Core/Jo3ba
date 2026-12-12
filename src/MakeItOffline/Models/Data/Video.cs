@@ -59,6 +59,13 @@ public class Video
     public DownloadStatus Status { get; set; }
     [NotMapped]
     public bool IsDownloaded => Status == DownloadStatus.Complete;
+
+    // A library item can be marked downloaded without a path, or have an imported file
+    // before its status has been reconciled. Neither needs the quick download action.
+    [NotMapped]
+    public bool ShowDownloadAction => !IsDownloaded && Status != DownloadStatus.Downloading &&
+        string.IsNullOrWhiteSpace(FilePath) && !string.IsNullOrWhiteSpace(Url);
+
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }

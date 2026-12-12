@@ -36,14 +36,15 @@ public partial class SystemViewItem : ObservableObject
     /// <summary>The views in the order the sidebar shows them.</summary>
     public static IReadOnlyList<SystemViewItem> CreateAll() =>
     [
-        new(LibraryShow.All, "All videos", "Every video in the library"),
-        new(LibraryShow.New, "New", "Downloaded and not watched yet"),
+        new(LibraryShow.All, "All videos", "All videos in the current selection and search"),
+        new(LibraryShow.NotDownloaded, "Not downloaded", "Videos without a local file that are not marked downloaded"),
+        new(LibraryShow.New, "New", "Downloads marked new until you watch them or clear the mark"),
         new(LibraryShow.ContinueWatching, "Continue watching", "Started but not finished, the most recently played first"),
         new(LibraryShow.WatchLater, "Watch later", "Videos to watch next, the oldest added first (Tartube: Waiting)"),
-        new(LibraryShow.Bookmarks, "Bookmarks", "Videos bookmarked to find again"),
-        new(LibraryShow.Favorites, "Favorites", "Favourite videos"),
+        new(LibraryShow.Bookmarks, "Bookmarks", "Videos you saved for reference, independent of Favorites"),
+        new(LibraryShow.Favorites, "Favorites", "Videos you liked or that were marked automatically by a favorite channel"),
         new(LibraryShow.Unwatched, "Unwatched", "Videos not watched yet"),
-        new(LibraryShow.Recent, "Recent", $"Downloaded in the last {LibraryShowFilter.RecentDays} days"),
+        new(LibraryShow.Recent, "Recent", $"Downloaded in the last {LibraryShowFilter.RecentDays} days, including watched videos"),
         new(LibraryShow.Unsorted, "Unsorted", "Videos with no channel and no library folder"),
         new(LibraryShow.Missing, "Missing", "Videos removed online or whose local file is missing on disk")
     ];

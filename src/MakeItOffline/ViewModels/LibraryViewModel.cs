@@ -341,8 +341,10 @@ public partial class LibraryViewModel : ViewModelBase
 
         Videos.CollectionChanged += (_, _) => NotifyUiRedesignStateChanged();
 
-        _ = InitializeAsync();
+        InitialLoad = InitializeAsync();
     }
+
+    internal Task InitialLoad { get; }
 
     internal async Task ReloadDatabaseAsync()
     {

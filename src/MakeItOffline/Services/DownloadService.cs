@@ -830,10 +830,31 @@ public partial class DownloadService
             if (external != null && (!external.IsStreamlink || runStreamlink))
                 _logger.LogInformation("ExternalDownloader={ExternalDownloader}, Arguments={Arguments}",
                     external.Executable, string.IsNullOrEmpty(external.Arguments) ? "(none)" : "[redacted]");
+            var restartedRange = false;
+            async Task<RunResult<string>> RunDownloadAsync(string url, OptionSet downloadOptions)
+            {
+                Task<RunResult<string>> RunAsync() => _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
+                    output: lineOutput, ct: cancellationToken, overrideOptions: downloadOptions);
+
+                var attempt = await RunAsync();
+                if (attempt.Success || restartedRange || !_settings.AutoResumeEnabled || item.IsLiveRecording ||
+                    item.StopRecordingRequested || !YtDlpOutput.IsRangeRejected(attempt.ErrorOutput))
+                    return attempt;
+
+                cancellationToken.ThrowIfCancellationRequested();
+                restartedRange = true;
+                // Let yt-dlp restart the incomplete transfer. Keep completed files and the chosen route.
+                downloadOptions.DeleteCustomOption("--continue");
+                downloadOptions.AddCustomOption("--no-continue", true);
+                _logger.LogWarning("HTTP 416 while resuming. Restarting without resume: DownloadId={DownloadId}", downloadId);
+                terminal.AppendLine("The server rejected the resume position (HTTP 416). Restarting this download without resuming.");
+                downloadStartUtc = DateTime.UtcNow;
+                return await RunAsync();
+            }
+
             var result = runStreamlink
                 ? await external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger)
-                : await _ytdl.RunVideoDownloadAsync(item.Url, progress: progressReporter,
-                    output: lineOutput, ct: cancellationToken, overrideOptions: options);
+                : await RunDownloadAsync(item.Url, options);
 
             var usedFallback = false;
             if (!useStreamlink && !result.Success && IsYouTube(item.Url) && YtDlpOutput.IsForbidden(result.ErrorOutput))
@@ -854,12 +875,7 @@ public partial class DownloadService
                 metadataResult = await _ytdl.RunVideoDataFetchAsync(item.Url, overrideOptions: fetchOptions, ct: cancellationToken);
                 videoData = metadataResult?.Data ?? videoData;
                 downloadStartUtc = DateTime.UtcNow;
-                result = await _ytdl.RunVideoDownloadAsync(
-                    item.Url,
-                    progress: progressReporter,
-                    output: lineOutput,
-                    ct: cancellationToken,
-                    overrideOptions: options);
+                result = await RunDownloadAsync(item.Url, options);
             }
 
             var activeUrl = item.Url;
@@ -900,12 +916,7 @@ public partial class DownloadService
 
                 options.MergeOutputFormat = YoutubeDLSharp.Options.DownloadMergeFormat.Mkv;
                 downloadStartUtc = DateTime.UtcNow;
-                result = await _ytdl.RunVideoDownloadAsync(
-                    activeUrl,
-                    progress: progressReporter,
-                    output: lineOutput,
-                    ct: cancellationToken,
-                    overrideOptions: options);
+                result = await RunDownloadAsync(activeUrl, options);
             }
 
             if (!runStreamlink && !result.Success && !item.StopRecordingRequested && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
@@ -965,12 +976,7 @@ public partial class DownloadService
                 var mirrorMetadata = await _ytdl.RunVideoDataFetchAsync(mirrorDownloadUrl, overrideOptions: mirrorFetchOptions, ct: cancellationToken);
                 videoData = mirrorMetadata?.Data ?? videoData;
                 downloadStartUtc = DateTime.UtcNow;
-                var mirrorResult = await _ytdl.RunVideoDownloadAsync(
-                    mirrorDownloadUrl,
-                    progress: progressReporter,
-                    output: lineOutput,
-                    ct: cancellationToken,
-                    overrideOptions: mirrorOptions);
+                var mirrorResult = await RunDownloadAsync(mirrorDownloadUrl, mirrorOptions);
 
                 if (mirrorResult.Success)
                 {

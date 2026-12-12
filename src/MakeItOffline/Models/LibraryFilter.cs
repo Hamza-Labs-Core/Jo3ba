@@ -37,7 +37,7 @@ public sealed record LibraryFilter
     /// <summary>Only archived videos: kept, never auto-deleted.</summary>
     public bool ArchivedOnly { get; init; }
 
-    /// <summary>True: only videos with a file; false: only videos without one.</summary>
+    /// <summary>True requires a local path. False excludes both linked files and videos marked complete.</summary>
     public bool? Downloaded { get; init; }
 
     /// <summary>Only upcoming and live streams.</summary>

@@ -74,14 +74,39 @@ public sealed class LibraryViewModelStatesTests : IDisposable
     private static string[] Shown(LibraryViewModel library) => library.Videos.Select(v => v.Title).Order().ToArray();
 
     [Fact]
+    public async Task CompletedDownload_ReplacesVisibleRowAndUpdatesInspectorWithoutLosingSelections()
+    {
+        await SeedAsync();
+        var library = await CreateAsync();
+        var pending = library.Videos.Single(v => v.Title == "failed");
+        pending.ShowDownloadAction.Should().BeTrue();
+        library.SelectedVideo = pending;
+        library.SelectedVideos.Add(pending);
+        await using var context = _factory.CreateDbContext();
+        var saved = await context.Videos.SingleAsync(v => v.Id == pending.Id);
+        saved.Status = DownloadStatus.Complete;
+        saved.FilePath = "finished.mp4";
+        await context.SaveChangesAsync();
+
+        await library.RefreshCompletedDownloadAsync(pending.Url);
+
+        var completed = library.Videos.Single(v => v.Id == pending.Id);
+        completed.ShowDownloadAction.Should().BeFalse();
+        completed.FilePath.Should().Be("finished.mp4");
+        library.SelectedVideo.Should().BeSameAs(completed);
+        library.SelectedVideos.Should().ContainSingle().Which.Should().BeSameAs(completed);
+    }
+
+    [Fact]
     public async Task SystemViews_ShouldBeCountedOnLoad()
     {
         await SeedAsync();
         var library = await CreateAsync();
 
         library.SystemViews.Select(v => v.Name).Should().Equal(
-            "All videos", "New", "Continue watching", "Watch later", "Bookmarks", "Favorites", "Unwatched", "Recent", "Unsorted", "Missing");
+            "All videos", "Not downloaded", "New", "Continue watching", "Watch later", "Bookmarks", "Favorites", "Unwatched", "Recent", "Unsorted", "Missing");
         library.SystemViews.Single(v => v.Show == LibraryShow.All).Count.Should().Be(4);
+        library.SystemViews.Single(v => v.Show == LibraryShow.NotDownloaded).Count.Should().Be(1);
         library.SystemViews.Single(v => v.Show == LibraryShow.New).Count.Should().Be(1);
         library.SystemViews.Single(v => v.Show == LibraryShow.WatchLater).Count.Should().Be(1);
         library.SystemViews.Single(v => v.Show == LibraryShow.Unsorted).Count.Should().Be(1);
@@ -90,7 +115,7 @@ public sealed class LibraryViewModelStatesTests : IDisposable
     }
 
     [Fact]
-    public async Task SystemView_ShouldSetShowClearTheChannelAndKeepTheSearch()
+    public async Task SystemView_ShouldKeepChannelAndSearchForBothRowsAndCounts()
     {
         await SeedAsync();
         var library = await CreateAsync();
@@ -102,10 +127,18 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         await WaitAsync(library);
 
         library.Show.Should().Be(LibraryShow.WatchLater);
-        library.SelectedChannel.Should().BeNull();
+        library.SelectedChannel!.Id.Should().Be(_channel.Id);
+        library.SystemViewCounts.All.Should().Be(3);
+        library.SystemViewCounts.Unsorted.Should().Be(0);
+        library.SystemViewCounts.NotDownloaded.Should().Be(1);
         library.SearchQuery.Should().Be("e");
         Shown(library).Should().Equal("later");
         library.SystemViews.Single(v => v.IsSelected).Show.Should().Be(LibraryShow.WatchLater);
+
+        library.ShowSystemViewCommand.Execute(LibraryShow.NotDownloaded);
+        await WaitAsync(library);
+        Shown(library).Should().Equal("failed");
+        library.SystemViewCounts.All.Should().Be(3);
     }
 
     [Fact]

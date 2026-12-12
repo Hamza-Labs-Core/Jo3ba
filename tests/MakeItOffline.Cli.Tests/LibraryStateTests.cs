@@ -80,12 +80,17 @@ public sealed class LibraryStateTests(AppFixture app) : IAsyncLifetime
             "the oldest added comes first",
             explain: async () => string.Join(" / ", await app.RowsAsync(List)));
 
-        // A system view shows the whole library: a chosen channel is cleared
+        // The view strip stays within the source selected in the sidebar.
         await app.RunAsync("select", "item:Seeded channel");
         await app.RunAsync("click", "button:All videos view");
         (await app.RunAsync("get", "Show")).Should().Be("All Videos");
-        await WaitForFirstAsync("A seeded video 01");
+        await WaitForFirstAsync("A seeded video 21");
         await using var context = app.OpenDatabase();
+        var channelId = context.Channels.Single(c => c.Name == "Seeded channel").Id;
+        var count = context.Videos.Count(v => v.ChannelId == channelId);
+        (await app.RunAsync("text", "button:All videos view")).Should().Contain(count.ToString());
+        await app.RunAsync("click", "button:All Videos");
+        await WaitForFirstAsync("A seeded video 01");
         (await app.RunAsync("text", "button:All videos view")).Should().Contain(context.Videos.Count().ToString());
     }
 

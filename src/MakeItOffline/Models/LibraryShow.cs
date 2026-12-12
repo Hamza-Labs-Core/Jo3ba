@@ -99,7 +99,8 @@ public sealed record SystemViewCounts(
     int Unwatched,
     int Recent,
     int Unsorted,
-    int Missing = 0)
+    int Missing = 0,
+    int NotDownloaded = 0)
 {
     public static SystemViewCounts Empty { get; } = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
@@ -107,6 +108,7 @@ public sealed record SystemViewCounts(
     public int? For(LibraryShow show) => show switch
     {
         LibraryShow.All => All,
+        LibraryShow.NotDownloaded => NotDownloaded,
         LibraryShow.New => New,
         LibraryShow.ContinueWatching => ContinueWatching,
         LibraryShow.WatchLater => WatchLater,

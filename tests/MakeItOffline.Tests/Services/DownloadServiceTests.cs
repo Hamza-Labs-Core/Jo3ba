@@ -612,6 +612,38 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, true, 2)]
+    [InlineData(true, false, 2)]
+    [InlineData(false, false, 1)]
+    public async Task DownloadVideoAsync_RangeRejectedRestartsOnceWithoutResume(bool resume, bool recovers, int expectedAttempts)
+    {
+        _testSettings.AutoResumeEnabled = resume;
+        var arguments = new List<string>();
+        var finished = Path.Combine(_testDownloadFolder, "finished.mp4");
+        await File.WriteAllTextAsync(finished, "keep");
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                arguments.Add(options!.ToString());
+                return Task.FromResult(arguments.Count == 2 && recovers
+                    ? new RunResult<string>(true, [], finished)
+                    : new RunResult<string>(false, ["WARNING: [youtube] Host unreachable",
+                        "ERROR: unable to download video data: HTTP Error 416: Requested range not satisfiable"], null!));
+            }
+        };
+        var service = CreateService(runner: runner);
+        var result = await service.DownloadVideoAsync(new DownloadItem { Url = "https://example.com/range" });
+
+        result.Should().Be(recovers);
+        arguments.Should().HaveCount(expectedAttempts);
+        if (resume)
+            arguments[0].Should().Contain("--continue");
+        arguments.Last().Should().Contain("--no-continue").And.NotContain("--continue");
+        (await File.ReadAllTextAsync(finished)).Should().Be("keep");
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
     [InlineData(true, false)]

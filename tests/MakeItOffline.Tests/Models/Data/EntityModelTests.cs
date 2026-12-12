@@ -9,6 +9,21 @@ namespace MakeItOffline.Tests.Models.Data;
 
 public class VideoEntityTests
 {
+    [Theory]
+    [InlineData(DownloadStatus.Queued, null, true)]
+    [InlineData(DownloadStatus.Failed, "", true)]
+    [InlineData(DownloadStatus.Downloading, null, false)]
+    [InlineData(DownloadStatus.Complete, null, false)]
+    [InlineData(DownloadStatus.Complete, "file.mp4", false)]
+    [InlineData(DownloadStatus.Queued, "imported.mp4", false)]
+    public void DownloadAction_OnlyAppearsForVideosNeedingADownload(DownloadStatus status, string? path, bool visible)
+    {
+        var video = new Video { Url = "video", Title = "Test", Status = status, FilePath = path };
+        video.ShowDownloadAction.Should().Be(visible);
+        video.Url = "";
+        video.ShowDownloadAction.Should().BeFalse();
+    }
+
     [Fact]
     public void Video_ShouldHaveRequiredProperties()
     {

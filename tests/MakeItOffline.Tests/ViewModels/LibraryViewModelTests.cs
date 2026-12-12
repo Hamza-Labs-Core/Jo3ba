@@ -595,10 +595,10 @@ public class LibraryViewModelTests : IDisposable
         await _context.SaveChangesAsync();
 
         // Act
-        var startTime = DateTime.UtcNow;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(1000); // Wait for initialization
-        var loadTime = (DateTime.UtcNow - startTime).TotalMilliseconds;
+        await viewModel.InitialLoad.WaitAsync(TimeSpan.FromSeconds(2));
+        var loadTime = timer.Elapsed.TotalMilliseconds;
 
         // Assert
         viewModel.Videos.Should().HaveCount(25); // Only first page loaded (default page size is 25)
