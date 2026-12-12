@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using FluentAssertions;
+using MakeItOffline.Avalonia.Automation;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
@@ -57,7 +58,7 @@ public class UiRedesignRenderTests : AvaloniaTestBase, IDisposable
     {
         using var db = _contextFactory.CreateDbContext();
         db.AddRange(new Channel { Name = "Channel", Url = "channel", IsSubscribed = true },
-            new Playlist { Name = "Playlist", Url = "playlist", IsSubscribed = true },
+            new Playlist { Name = "Playlist", Url = "playlist", IsSubscribed = false },
             new Video { Title = "Pending", Url = "pending" },
             new Video { Title = "Complete", Url = "complete", Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete });
         await db.SaveChangesAsync();
@@ -80,12 +81,16 @@ public class UiRedesignRenderTests : AvaloniaTestBase, IDisposable
             foreach (var row in rows)
             {
                 var menu = row.ContextMenu!;
-                menu.Open(row);
+                var close = ElementActions.OpenMenu(row.FindAncestorOfType<ListBoxItem>()!);
                 WaitForIdle();
+                menu.IsOpen.Should().BeTrue("the automation must open the menu of the visible row");
                 var check = menu.Items.OfType<MenuItem>().Single(i => i.Header?.ToString() == "Check for new videos");
                 check.Command.Should().BeSameAs(vm.SubscriptionActions!.Check);
                 check.CommandParameter.Should().BeSameAs(row.DataContext);
-                menu.Close();
+                var entry = (LibrarySidebarItem)row.DataContext!;
+                menu.Items.OfType<MenuItem>().Single(i => i.Header?.ToString() == "Subscribe").IsVisible.Should().Be(!entry.IsSubscribed);
+                menu.Items.OfType<MenuItem>().Single(i => i.Header?.ToString() == "Unsubscribe").IsVisible.Should().Be(entry.IsSubscribed);
+                close();
             }
 
             foreach (var grid in new[] { false, true })

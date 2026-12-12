@@ -453,7 +453,8 @@ public static class ElementActions
     private static Control? FindContextMenuOwner(Control control)
     {
         return control.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(c => c.ContextMenu != null)
-            ?? control.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.ContextMenu != null);
+            // A library row contains both the channel and playlist templates. Only one is visible.
+            ?? control.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.ContextMenu != null && c.IsEffectivelyVisible);
     }
 
     private static decimal ParseNumber(string value)

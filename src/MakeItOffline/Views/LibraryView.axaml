@@ -224,6 +224,7 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
+                                  ToolTip.Tip="Choose whether new videos from this channel download automatically"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAutoDownload}" CommandParameter="{Binding}" />
                         <MenuItem Header="Download profile…"
@@ -367,6 +368,7 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
+                                  ToolTip.Tip="Choose whether new videos from this playlist download automatically"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAutoDownload}" CommandParameter="{Binding}" />
                         <MenuItem Header="Download profile…"

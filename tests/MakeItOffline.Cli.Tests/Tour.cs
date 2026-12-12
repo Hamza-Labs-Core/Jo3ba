@@ -67,6 +67,7 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:All Videos");
 
+        await PlaylistSubscriptionMenuAsync();
         await LibraryFoldersAsync();
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
@@ -122,6 +123,40 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "notification");
         await LookAsync();
         await DoAsync("click", "button:Do it");
+    }
+
+    /// <summary>Visit both menu states of a standalone playlist without changing the seeded channel.</summary>
+    private async Task PlaylistSubscriptionMenuAsync()
+    {
+        const string row = "item:Tour library playlist";
+        await using var db = app.OpenDatabase();
+        var playlist = new Playlist
+        {
+            Name = "Tour library playlist",
+            Url = "https://www.youtube.com/playlist?list=tourlibrary",
+            CreatedAt = DateTime.UtcNow,
+            IsSubscribed = false
+        };
+        db.Playlists.Add(playlist);
+        await db.SaveChangesAsync();
+        try
+        {
+            await DoAsync("click", "Refresh library");
+            await DoAsync("contextmenu", row);
+            await LookAsync();
+            await DoAsync("click", "menuitem:Subscribe");
+            await DoAsync("open", "library");
+            await DoAsync("contextmenu", row);
+            await LookAsync();
+            await DoAsync("click", "menuitem:Unsubscribe");
+        }
+        finally
+        {
+            db.Playlists.Remove(playlist);
+            await db.SaveChangesAsync();
+            await DoAsync("open", "library");
+            await DoAsync("click", "Refresh library");
+        }
     }
 
     /// <summary>
