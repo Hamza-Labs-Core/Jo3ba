@@ -26,7 +26,7 @@ public class DuplicateDetectionService : IDuplicateDetectionService
     {
         // YouTube patterns
         ["youtube_watch"] = new Regex(@"(?:youtube\.com/watch\?.*v=|youtu\.be/)([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-        ["youtube_embed"] = new Regex(@"youtube\.com/embed/([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["youtube_embed"] = new Regex(@"youtube\.com/(?:embed|shorts|live)/([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
         ["youtube_v"] = new Regex(@"youtube\.com/v/([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
 
         // Vimeo patterns

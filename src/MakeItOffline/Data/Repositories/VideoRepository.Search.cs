@@ -114,6 +114,26 @@ public partial class VideoRepository
         return ApplyLikeSearch(query, search);
     }
 
+    // Older scans could attach a file in another channel's folder by a partial title match.
+    // Filter before ranking and paging so the count and every page agree. Keep the original link
+    // accessible in All Videos, where the user can inspect it even if the drive is offline.
+    private static async Task<IQueryable<Video>> ExcludeForeignFilesAsync(
+        MakeItOfflineDbContext context, IQueryable<Video> query)
+    {
+        var folders = await ChannelFileFolders.LoadAsync(context);
+        var candidates = query.Where(v => v.ChannelId != null && v.FilePath != null && v.FilePath != "" &&
+                string.IsNullOrEmpty(v.InfoJsonPath))
+            .Select(v => new { v.Id, ChannelId = v.ChannelId!.Value, Path = v.FilePath!, v.Url });
+        var excluded = new List<int>();
+        await foreach (var video in candidates.AsAsyncEnumerable())
+        {
+            if (folders.HasConflictingLink(video.Path, video.ChannelId, video.Url))
+                excluded.Add(video.Id);
+        }
+
+        return excluded.Count == 0 ? query : query.Where(v => !excluded.Contains(v.Id));
+    }
+
     private static (IQueryable<Video>, Func<IQueryable<Video>, IQueryable<Video>>?) ApplyIndexSearch(
         MakeItOfflineDbContext context, IQueryable<Video> query, LibrarySearchQuery search)
     {

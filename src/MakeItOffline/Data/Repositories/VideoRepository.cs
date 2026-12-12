@@ -630,6 +630,10 @@ public partial class VideoRepository : IVideoRepository
             _ => query
         };
 
+        if (!string.IsNullOrWhiteSpace(filter.SearchText) &&
+            (filter.ChannelId != null || filter.PlaylistId != null || filter.LibraryFolderId != null || filter.CollectionId != null))
+            query = await ExcludeForeignFilesAsync(context, query);
+
         return (query, relevance);
     }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
 using PendingDownload = MakeItOffline.Avalonia.Models.PendingDownload;
 
@@ -10,6 +11,72 @@ namespace MakeItOffline.Avalonia.Data.Repositories;
 
 public partial class VideoRepository
 {
+    private const string UnavailablePrefix = "[VideoUnavailable]";
+
+    private static Task<int> MarkUnavailableAsync(IQueryable<Video> videos)
+    {
+        var now = DateTime.UtcNow;
+        return videos.Where(v => !v.IsMissing && PendingStatuses.Contains(v.Status) &&
+                v.Status != DownloadStatus.Downloading && string.IsNullOrEmpty(v.FilePath))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(v => v.IsMissing, true)
+                .SetProperty(v => v.MissingDetectedAt, now)
+                .SetProperty(v => v.MissingReason, MissingVideoDetector.UnavailableOnlineReason));
+    }
+
+    // Previous releases saved the classification in ErrorMessage without setting the missing flag.
+    internal static Task<int> BackfillUnavailableAsync(MakeItOfflineDbContext context) =>
+        MarkUnavailableAsync(context.Videos.Where(v =>
+            (v.Status == DownloadStatus.Failed && v.ErrorMessage != null && v.ErrorMessage.StartsWith(UnavailablePrefix)) ||
+            v.Title.Trim().ToLower() == "[deleted video]" || v.Title.Trim().ToLower() == "[private video]"));
+
+    public async Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var url = $"https://www.youtube.com/watch?v={videoId}";
+        var videos = context.Videos.AsNoTracking();
+        var existing = await videos.FirstOrDefaultAsync(v => v.Url == url);
+
+        if (existing is { IsDownloaded: true } or { IsMissing: true })
+            return existing;
+
+        // Check short links and URLs with extra parameters. A playlist parameter can also
+        // contain the ID, so verify the video itself before linking an alternate row.
+        var links = await videos.Where(v => v.Url != url && v.Url.Contains(videoId))
+            .Select(v => new { v.Id, v.Url }).ToListAsync();
+        var alternateIds = links.Where(link => DuplicateDetectionService.ExtractId(link.Url) == videoId)
+            .Select(link => link.Id).ToList();
+        if (alternateIds.Count > 0)
+        {
+            var alternate = await videos.Where(v => alternateIds.Contains(v.Id))
+                .OrderByDescending(v => v.Status == DownloadStatus.Complete)
+                .ThenByDescending(v => v.IsMissing)
+                .ThenByDescending(v => v.Status == DownloadStatus.Failed && v.ErrorMessage != null && v.ErrorMessage.StartsWith(UnavailablePrefix))
+                .ThenBy(v => v.Id)
+                .FirstOrDefaultAsync();
+            if (alternate != null && (existing == null || alternate.IsDownloaded || alternate.IsMissing || IsUnavailableFailure(alternate)))
+                existing = alternate;
+        }
+
+        if (existing == null || existing.IsMissing || existing.IsDownloaded)
+            return existing;
+
+        if (placeholder || IsUnavailableFailure(existing))
+        {
+            // A download may finish during a check. Update only the missing fields on the same pending row.
+            var changed = await MarkUnavailableAsync(context.Videos.Where(v => v.Id == existing.Id &&
+                v.Status == existing.Status && v.ErrorMessage == existing.ErrorMessage));
+            if (changed == 0)
+                return await videos.FirstOrDefaultAsync(v => v.Id == existing.Id);
+            existing.IsMissing = true;
+        }
+        return existing;
+    }
+
+    private static bool IsUnavailableFailure(Video video) =>
+        video.Status == DownloadStatus.Failed &&
+        video.ErrorMessage?.StartsWith(UnavailablePrefix, StringComparison.Ordinal) == true;
+
     // Explicit IN list so SQLite can B-tree seek IX_Videos_Status instead of scanning on Status <> Complete.
     private static readonly DownloadStatus[] PendingStatuses =
     [

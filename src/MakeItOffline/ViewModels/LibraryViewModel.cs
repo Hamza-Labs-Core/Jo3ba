@@ -663,26 +663,31 @@ public partial class LibraryViewModel : ViewModelBase
             var skip = (effectivePage - 1) * PageSize;
 
             var filter = CurrentFilter;
-            TotalCount = await _videoRepository.CountAsync(filter);
+            var count = await _videoRepository.CountAsync(filter);
             var pageVideos = await _videoRepository.GetPageAsync(filter, SelectedSort, SortDescending, skip, PageSize);
-
-            foreach (var video in pageVideos)
+            // A source switch can request another page while this query is still running.
+            if (_pendingPage == null)
             {
-                Videos.Add(video);
+                TotalCount = count;
+                foreach (var video in pageVideos)
+                    Videos.Add(video);
+
+                if (SelectedVideo is { } selected)
+                    SelectedVideo = pageVideos.FirstOrDefault(video => video.Id == selected.Id);
+
+                CurrentPage = effectivePage;
+                TotalPages = Math.Max(1, (int)Math.Ceiling((double)TotalCount / PageSize));
+                LoadedCount = Videos.Count;
+                RecordInitialChunkState(pageVideos.Count);
+
+                UpdatePaginationCommands();
+
+                _logger.LogInformation("Loaded page {Page}/{TotalPages}, {Count} of {Total} videos (ContinuousScroll={ContinuousScroll}, {Filter})",
+                    effectivePage, TotalPages, Videos.Count, TotalCount, ContinuousScrollMode, filter);
+
+                // Marks may have changed: count the system views again
+                await RefreshSystemViewCountsAsync();
             }
-
-            CurrentPage = effectivePage;
-            TotalPages = Math.Max(1, (int)Math.Ceiling((double)TotalCount / PageSize));
-            LoadedCount = Videos.Count;
-            RecordInitialChunkState(pageVideos.Count);
-
-            UpdatePaginationCommands();
-
-            _logger.LogInformation("Loaded page {Page}/{TotalPages}, {Count} of {Total} videos (ContinuousScroll={ContinuousScroll}, {Filter})",
-                effectivePage, TotalPages, Videos.Count, TotalCount, ContinuousScrollMode, filter);
-
-            // Marks may have changed: count the system views again
-            await RefreshSystemViewCountsAsync();
         }
         catch (Exception ex)
         {
@@ -692,7 +697,8 @@ public partial class LibraryViewModel : ViewModelBase
         {
             IsLoading = false;
             NotifyContinuousScrollStateChanged();
-            NotifyPageLoaded();
+            if (_pendingPage == null)
+                NotifyPageLoaded();
         }
 
         if (_pendingPage is { } pending)

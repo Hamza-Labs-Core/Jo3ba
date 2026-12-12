@@ -45,6 +45,9 @@ public interface IVideoRepository
     Task<Video?> GetByIdForEditAsync(int id);
     Task<Video?> GetByUrlAsync(string url);
 
+    /// <summary>Finds the library copy for a flat listing and records newly unavailable entries.</summary>
+    Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder);
+
     /// <summary>
     /// Download folder of a playlist containing the video, if any playlist has one (alphabetical by name when several do).
     /// </summary>

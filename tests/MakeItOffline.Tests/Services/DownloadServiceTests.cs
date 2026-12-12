@@ -879,6 +879,39 @@ public class DownloadServiceTests : IDisposable
             .DownloadVideoAsync(new DownloadItem { Url = "https://example.com/gone" });
 
         mockRepo.Verify(r => r.UpdateAsync(It.Is<Video>(v => v.IsNew)), Times.Never);
+        mockRepo.Verify(r => r.UpdateAsync(It.Is<Video>(v =>
+            v.Status == DataDownloadStatus.Failed && v.IsMissing && v.MissingDetectedAt != null &&
+            v.MissingReason == MissingVideoDetector.UnavailableOnlineReason)), Times.AtLeastOnce);
+    }
+
+    [Fact]
+    public async Task DownloadVideoAsync_SuccessfulRetryClearsMissingStateAndFailure()
+    {
+        var video = new Video
+        {
+            Id = 5,
+            Url = "https://example.com/restored",
+            Title = "Restored",
+            Status = DataDownloadStatus.Failed,
+            ErrorMessage = "[VideoUnavailable] Removed",
+            IsMissing = true,
+            MissingDetectedAt = DateTime.UtcNow,
+            MissingReason = MissingVideoDetector.UnavailableOnlineReason
+        };
+        var output = Path.Combine(_testDownloadFolder, "Restored.mp4");
+        await File.WriteAllBytesAsync(output, new byte[16]);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, _) => Task.FromResult(new RunResult<string>(true, [], output))
+        };
+        var repo = CreateDefaultVideoRepositoryMock(video);
+        var service = CreateService(videoRepository: repo.Object, runner: runner);
+
+        (await service.DownloadVideoAsync(new DownloadItem { Url = video.Url })).Should().BeTrue();
+
+        repo.Verify(r => r.UpdateAsync(It.Is<Video>(v =>
+            v.Status == DataDownloadStatus.Complete && !v.IsMissing && v.MissingDetectedAt == null &&
+            v.MissingReason == null && v.ErrorMessage == null)), Times.AtLeastOnce);
     }
 
     [Fact]

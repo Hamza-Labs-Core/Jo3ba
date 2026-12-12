@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Data.Repositories;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -54,6 +55,7 @@ public class DatabaseService : System.IDisposable
 
         // The migration history is incomplete, so a new database lacks parts of the model
         await new SchemaRepair(_context).AddMissingPartsAsync().ConfigureAwait(false);
+        await VideoRepository.BackfillUnavailableAsync(_context).ConfigureAwait(false);
 
         // Indexes on tables that existing databases already have, and the search index
         var indexSetup = new LibraryIndexSetup(_context);

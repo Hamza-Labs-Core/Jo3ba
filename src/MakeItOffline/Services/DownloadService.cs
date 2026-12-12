@@ -1103,6 +1103,12 @@ public partial class DownloadService
 
                 videoEntity.Status = Models.Data.DownloadStatus.Failed;
                 videoEntity.ErrorMessage = $"[{errorType}] {errorMessage}";
+                if (errorType == YtDlpErrorType.VideoUnavailable)
+                {
+                    videoEntity.IsMissing = true;
+                    videoEntity.MissingDetectedAt ??= DateTime.UtcNow;
+                    videoEntity.MissingReason = MissingVideoDetector.UnavailableOnlineReason;
+                }
 
                 // Handle partial file based on KeepPartialDownloads setting
                 TrackUnfinishedFiles(videoEntity, output);
@@ -1241,8 +1247,18 @@ public partial class DownloadService
         }
     }
 
-    private Task SaveVideoAsync(DownloadItem item, Video video) =>
-        item.SkipLibrary ? Task.CompletedTask : _videoRepository.UpdateAsync(video);
+    private Task SaveVideoAsync(DownloadItem item, Video video)
+    {
+        if (video.Status == Models.Data.DownloadStatus.Complete)
+        {
+            video.IsMissing = false;
+            video.MissingDetectedAt = null;
+            video.MissingReason = null;
+            video.ErrorMessage = null;
+        }
+
+        return item.SkipLibrary ? Task.CompletedTask : _videoRepository.UpdateAsync(video);
+    }
 
     private OptionSet BuildFetchOptions()
     {

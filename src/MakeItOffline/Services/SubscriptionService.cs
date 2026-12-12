@@ -1126,6 +1126,23 @@ public class SubscriptionService : ISubscriptionService
 
     #region Check for New Videos
 
+    private async Task<(Video? Existing, bool Skip)> CheckEntryAsync(
+        VideoData entry, Action<string>? log = null, List<int>? playlistVideoIds = null)
+    {
+        var title = entry.Title?.Trim();
+        var placeholder = string.Equals(title, "[Deleted video]", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(title, "[Private video]", StringComparison.OrdinalIgnoreCase);
+        var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder);
+        if (!placeholder && existing?.IsMissing != true)
+            return (existing, false);
+
+        // Preserve membership for a library copy, but never create a row for a placeholder.
+        if (existing != null)
+            playlistVideoIds?.Add(existing.Id);
+        log?.Invoke($"  Skipped unavailable video: {entry.ID}");
+        return (existing, true);
+    }
+
     public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId)
     {
         using var checkActivity = new LibraryActivity();
@@ -1176,8 +1193,10 @@ public class SubscriptionService : ISubscriptionService
                         if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
                             continue;
 
-                        // Videos that are known but not downloaded yet are still reported as found
-                        var isDownloaded = await _videoRepository.IsDownloadedByVideoIdAsync(entry.ID);
+                        var (existingVideo, skip) = await CheckEntryAsync(entry);
+                        if (skip)
+                            continue;
+                        var isDownloaded = existingVideo?.IsDownloaded == true;
 
                         if (isDownloaded)
                         {
@@ -1187,7 +1206,7 @@ public class SubscriptionService : ISubscriptionService
                         else
                         {
                             limit.New();
-                            var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, downloadThumbnail: false);
+                            var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: false);
                             if (isNew)
                             {
                                 addedCount++;
@@ -1324,8 +1343,10 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
-                // Check if video is already DOWNLOADED (not just in database)
-                var isDownloaded = await _videoRepository.IsDownloadedByVideoIdAsync(entry.ID);
+                var (existingVideo, skip) = await CheckEntryAsync(entry, result.ToolOutput.Add);
+                if (skip)
+                    continue;
+                var isDownloaded = existingVideo?.IsDownloaded == true;
 
                 if (isDownloaded)
                 {
@@ -1341,7 +1362,7 @@ public class SubscriptionService : ISubscriptionService
                 }
 
                 limit.New();
-                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, downloadThumbnail: channel.VpnRoute == null);
+                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(video);
@@ -1479,7 +1500,10 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
-                var isDownloaded = await _videoRepository.IsDownloadedByVideoIdAsync(entry.ID);
+                var (existingVideo, skip) = await CheckEntryAsync(entry, Log);
+                if (skip)
+                    continue;
+                var isDownloaded = existingVideo?.IsDownloaded == true;
 
                 if (isDownloaded)
                 {
@@ -1495,7 +1519,7 @@ public class SubscriptionService : ISubscriptionService
                 }
 
                 limit.New();
-                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, downloadThumbnail: channel.VpnRoute == null);
+                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(video);
@@ -1584,10 +1608,11 @@ public class SubscriptionService : ISubscriptionService
                         if (string.IsNullOrEmpty(entry.ID))
                             continue;
 
-                        // Check if video is already DOWNLOADED (status = Complete)
+                        var (existingVideo, skip) = await CheckEntryAsync(entry, playlistVideoIds: playlistVideoIds);
+                        if (skip)
+                            continue;
                         var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
-                        var isDownloaded = await _videoRepository.IsDownloadedByVideoIdAsync(entry.ID);
-                        var existingVideo = await _videoRepository.GetByUrlAsync(videoUrl);
+                        var isDownloaded = existingVideo?.IsDownloaded == true;
 
                         Video video;
                         bool isNewVideo = !isDownloaded; // New = not yet downloaded
@@ -1735,9 +1760,11 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
+                var (existingVideo, skip) = await CheckEntryAsync(entry, result.ToolOutput.Add, playlistVideoIds: playlistVideoIds);
+                if (skip)
+                    continue;
                 var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
-                var isDownloaded = await _videoRepository.IsDownloadedByVideoIdAsync(entry.ID);
-                var existingVideo = await _videoRepository.GetByUrlAsync(videoUrl);
+                var isDownloaded = existingVideo?.IsDownloaded == true;
 
                 Video video;
                 bool isNewVideo = !isDownloaded; // New = not yet downloaded
@@ -1915,9 +1942,11 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
+                var (existingVideo, skip) = await CheckEntryAsync(entry, Log, playlistVideoIds: playlistVideoIds);
+                if (skip)
+                    continue;
                 var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
-                var isDownloaded = await _videoRepository.IsDownloadedByVideoIdAsync(entry.ID);
-                var existingVideo = await _videoRepository.GetByUrlAsync(videoUrl);
+                var isDownloaded = existingVideo?.IsDownloaded == true;
 
                 Video video;
                 bool isNewVideo = !isDownloaded;
@@ -2156,10 +2185,10 @@ public class SubscriptionService : ISubscriptionService
     private async Task<(Video Video, bool IsNew)> GetOrAddChannelVideoAsync(
         VideoData entry,
         Channel channel,
+        Video? existing,
         bool downloadThumbnail)
     {
         var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
-        var existing = await _videoRepository.GetByUrlAsync(videoUrl);
 
         if (existing != null)
         {

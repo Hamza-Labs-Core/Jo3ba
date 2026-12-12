@@ -627,7 +627,10 @@ public class SubscriptionServiceTests : IDisposable
         Streaming
     }
 
-    private SubscriptionService CreateServiceReturning(params string[] videoIds)
+    private SubscriptionService CreateServiceReturning(params string[] videoIds) =>
+        CreateServiceWithEntries(videoIds.Select(id => new VideoData { ID = id, Title = $"Video {id}" }).ToArray());
+
+    private SubscriptionService CreateServiceWithEntries(params VideoData[] entries)
     {
         var runner = new FakeYtDlpRunner
         {
@@ -637,9 +640,7 @@ public class SubscriptionServiceTests : IDisposable
                 new VideoData
                 {
                     Title = "Channel",
-                    Entries = videoIds
-                        .Select(id => new VideoData { ID = id, Title = $"Video {id}" })
-                        .ToArray()
+                    Entries = entries
                 }))
         };
 
@@ -1028,6 +1029,84 @@ public class SubscriptionServiceTests : IDisposable
             ChannelCheck.Details => (await service.CheckPlaylistForNewVideosWithDetailsAsync(playlistId)).NewVideos.ToArray(),
             _ => (await service.CheckPlaylistForNewVideosStreamingAsync(playlistId, _ => { })).NewVideos.ToArray()
         };
+    }
+
+    [Theory]
+    [InlineData("https://youtu.be/removed0001")]
+    [InlineData("https://www.youtube.com/shorts/removed0001")]
+    [InlineData("https://www.youtube.com/watch?v=removed0001&list=uploads")]
+    public async Task Checks_RecognizeUnavailableAlternateLinksWithoutMatchingPlaylistParameters(string url)
+    {
+        var channel = await AddChannelAsync();
+        await _videoRepository.AddAsync(new Video
+        {
+            Title = "Removed",
+            Url = url,
+            ChannelId = channel.Id,
+            Status = DownloadStatus.Failed,
+            ErrorMessage = "[VideoUnavailable] Removed"
+        });
+        await _videoRepository.AddAsync(new Video
+        {
+            Title = "Unrelated",
+            Url = "https://www.youtube.com/watch?v=eeeeeeeeeee&list=bbbbbbbbbbb",
+            Status = DownloadStatus.Complete
+        });
+
+        var service = CreateServiceReturning("removed0001", "bbbbbbbbbbb");
+        var found = await RunCheckAsync(service, ChannelCheck.Background, channel.Id);
+
+        found.Should().ContainSingle().Which.Url.Should().Be("https://www.youtube.com/watch?v=bbbbbbbbbbb");
+        (await _videoRepository.GetByUrlAsync(url))!.IsMissing.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(ChannelCheck.Background, false)]
+    [InlineData(ChannelCheck.Details, false)]
+    [InlineData(ChannelCheck.Streaming, false)]
+    [InlineData(ChannelCheck.Background, true)]
+    [InlineData(ChannelCheck.Details, true)]
+    [InlineData(ChannelCheck.Streaming, true)]
+    public async Task Checks_SkipUnavailableVideosAndKeepRetryableFailures(ChannelCheck check, bool playlistCheck)
+    {
+        var channel = await AddChannelAsync();
+        var playlist = await AddPlaylistAsync();
+        var removed = await AddVideoAsync("removed0001", channel.Id);
+        removed.Status = DownloadStatus.Failed;
+        removed.ErrorMessage = "[VideoUnavailable] ERROR: Video unavailable. Copyright removal request";
+        await _videoRepository.UpdateAsync(removed);
+        var missing = await AddVideoAsync("bbbbbbbbbbb", channel.Id);
+        missing.IsMissing = true;
+        await _videoRepository.UpdateAsync(missing);
+        var queued = await AddVideoAsync("ccccccccccc", channel.Id);
+        var retry = await AddVideoAsync("ddddddddddd", channel.Id);
+        retry.Status = DownloadStatus.Failed;
+        retry.ErrorMessage = "[NetworkError] Connection timed out";
+        await _videoRepository.UpdateAsync(retry);
+        var saved = await AddVideoAsync("eeeeeeeeeee", channel.Id);
+        saved.Status = DownloadStatus.Complete;
+        await _videoRepository.UpdateAsync(saved);
+        var service = CreateServiceWithEntries(
+            new VideoData { ID = "removed0001", Title = "youtube video #removed0001" },
+            new VideoData { ID = "bbbbbbbbbbb", Title = "Already missing" },
+            new VideoData { ID = "ccccccccccc", Title = " [PRIVATE VIDEO] " },
+            new VideoData { ID = "ddddddddddd", Title = "Try again" },
+            new VideoData { ID = "eeeeeeeeeee", Title = "[Deleted video]" },
+            new VideoData { ID = "fffffffffff", Title = "[Deleted video]" },
+            new VideoData { ID = "ggggggggggg", Title = "[Private video]" },
+            new VideoData { ID = "hhhhhhhhhhh", Title = "How to share a private video" });
+
+        var found = playlistCheck
+            ? await RunPlaylistCheckAsync(service, check, playlist.Id)
+            : await RunCheckAsync(service, check, channel.Id);
+
+        found.Select(v => v.Title).Should().BeEquivalentTo(retry.Title, "How to share a private video");
+        (await _videoRepository.GetAllAsync()).Should().HaveCount(6);
+        (await _videoRepository.GetByIdAsync(removed.Id))!.IsMissing.Should().BeTrue();
+        (await _videoRepository.GetByIdAsync(queued.Id))!.IsMissing.Should().BeTrue();
+        (await _videoRepository.GetByIdAsync(saved.Id))!.IsMissing.Should().BeFalse();
+        var pending = await service.GetPendingDownloadsAsync(playlistCheck ? null : channel.Id, playlistCheck ? playlist.Id : null);
+        pending.Select(v => v.Url).Should().BeEquivalentTo(found.Select(v => v.Url));
     }
 
     [Fact]

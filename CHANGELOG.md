@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.41-beta] - 2026-12-12
+
+### Fixed
+- Channel and playlist checks skip unavailable, deleted and private videos. Startup also recognizes older unavailable download failures. A successful retry clears the missing status.
+- Library search excludes files mistakenly matched to another channel by title. Result counts, pages and the details panel follow the selected library.
+- File scans check channel folders before matching by title and can reconnect affected entries to the correct files.
+
 ## [0.3.40-beta] - 2026-12-12
 
 **100% Tartube Feature Parity Milestone (132 / 132)**
