@@ -41,11 +41,11 @@
                                 <CheckBox Content="Enabled" IsChecked="{Binding IsEnabled}"
                                           AutomationProperties.Name="Login enabled"
                                           ToolTip.Tip="{Binding EnabledLabel}"/>
-                                <Button Content="Edit" Classes="RowAction"
+                                <Button Content="Edit" Classes="RowAction TextAction"
                                         ToolTip.Tip="{Binding EditTip}"
                                         Command="{Binding $parent[ItemsControl].((vm:SiteLoginsViewModel)DataContext).EditLoginCommand}"
                                         CommandParameter="{Binding}"/>
-                                <Button Content="Remove" Classes="RowAction Danger"
+                                <Button Content="Remove" Classes="RowAction TextAction Danger"
                                         ToolTip.Tip="{Binding RemoveTip}"
                                         Command="{Binding $parent[ItemsControl].((vm:SiteLoginsViewModel)DataContext).RemoveLoginCommand}"
                                         CommandParameter="{Binding}"/>

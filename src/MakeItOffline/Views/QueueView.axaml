@@ -314,7 +314,7 @@
                                                            <PathIcon Data="{StaticResource IconClose}" Width="16" Height="16"/>
                                                 </Button>
                                                     <!-- The site needs a login: open the login form with the site filled in -->
-                                                    <Button Classes="RowAction" Content="Add login"
+                                                    <Button Classes="RowAction TextAction" Content="Add login"
                                                            Command="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).AddLoginForCommand}"
                                                            CommandParameter="{Binding}"
                                                            ToolTip.Tip="This site needs a login. Save one in Settings → Site logins, then retry"

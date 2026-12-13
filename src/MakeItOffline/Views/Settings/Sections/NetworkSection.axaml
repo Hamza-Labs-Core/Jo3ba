@@ -183,14 +183,14 @@
                 <TextBlock Text="{Binding ProtonServerSummary}" Classes="SettingsNote"
                            IsVisible="{Binding ProtonServerSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 <Border Classes="Card" Padding="8" MaxHeight="180" IsVisible="{Binding HasManagedVpnRoutes}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="VpnRouteScroll" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
                         <ItemsControl ItemsSource="{Binding ManagedVpnRoutes}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="models:ManagedVpnRoute">
-                                    <Grid ColumnDefinitions="*,*,Auto" Margin="0,3">
-                                        <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding StatusDisplayText}" Classes="Meta" TextTrimming="CharacterEllipsis"/>
-                                        <Button Grid.Column="2" Content="Remove" Classes="RowAction Danger"
+                                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8" Margin="0,3">
+                                        <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding StatusDisplayText}" Classes="Meta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <Button Grid.Column="2" Content="Remove" Classes="RowAction TextAction Danger"
                                                 AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} VPN server'}"
                                                 Command="{Binding $parent[ItemsControl].DataContext.RemoveVpnRouteCommand}"
                                                 CommandParameter="{Binding}"/>
