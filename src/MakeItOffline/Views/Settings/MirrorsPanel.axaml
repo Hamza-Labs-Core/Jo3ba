@@ -54,15 +54,15 @@
 
                                     <!-- Name, Kind badge, Base URL -->
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                            <Border Background="{DynamicResource PillBackgroundBrush}"
+                                            <Border Grid.Column="1" Background="{DynamicResource PillBackgroundBrush}"
                                                     CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding KindLabel}" FontSize="11"
                                                            Foreground="{DynamicResource TextSecondaryBrush}"/>
                                             </Border>
-                                        </StackPanel>
+                                        </Grid>
                                         <TextBlock Text="{Binding BaseUrl}" Classes="Meta"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
@@ -96,14 +96,14 @@
                                                        Foreground="{DynamicResource TextSecondaryBrush}"/>
                                         </Border>
 
-                                        <Button Content="{Binding TestButtonText}" Classes="RowAction"
+                                        <Button Content="{Binding TestButtonText}" Classes="RowAction TextAction"
                                                 IsEnabled="{Binding IsNotTesting}"
                                                 AutomationProperties.Name="{Binding Name, StringFormat='Test {0}'}"
                                                 ToolTip.Tip="{Binding TestToolTip}"
                                                 Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).TestInstanceCommand}"
                                                 CommandParameter="{Binding}"/>
 
-                                        <Button Content="Remove" Classes="RowAction Danger"
+                                        <Button Content="Remove" Classes="RowAction TextAction Danger"
                                                 AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
                                                 ToolTip.Tip="{Binding RemoveToolTip}"
                                                 Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).RemoveInstanceCommand}"

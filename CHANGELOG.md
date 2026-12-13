@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.44-beta] - 2026-12-13
+
+### Fixed
+- Text buttons now fit their labels in download profiles, VPN routes, mirror instances, site logins, the queue and subscription progress rows. The VPN list reserves space for its scrollbar.
+
 ## [0.3.43-beta] - 2026-12-12
 
 ### Fixed

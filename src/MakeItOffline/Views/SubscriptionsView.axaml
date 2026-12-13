@@ -179,7 +179,7 @@
                     <Run Text="/"/>
                     <Run Text="{Binding CheckProgressTotal}"/>
                 </TextBlock>
-                <Button Grid.Column="2" Content="{DynamicResource Loc.Action.Cancel}" Classes="RowAction"
+                <Button Grid.Column="2" Content="{DynamicResource Loc.Action.Cancel}" Classes="RowAction TextAction"
                         VerticalAlignment="Center"
                         Command="{Binding CancelCheckAllCommand}"
                         IsEnabled="{Binding !IsCancellingCheck}"
@@ -196,7 +196,7 @@
                                AutomationProperties.Name="Scan progress" />
                     <ProgressBar IsIndeterminate="True" Height="6" />
                 </StackPanel>
-                <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Cancel}" Classes="RowAction"
+                <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Cancel}" Classes="RowAction TextAction"
                         VerticalAlignment="Center"
                         Command="{Binding CancelScanFilesCommand}"
                         AutomationProperties.Name="Cancel file scan"
