@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
@@ -1126,13 +1127,26 @@ public class SubscriptionService : ISubscriptionService
 
     #region Check for New Videos
 
+    private static string DescribeSavedVideo(Video video, string id, SubscriptionFileCheck files)
+    {
+        if (video.IsFileRemoved)
+            return $"Previously removed: {id}";
+        if (string.IsNullOrWhiteSpace(video.FilePath))
+            return $"Marked complete without a linked file: {id}";
+        if (files.IsUnverified(video))
+            return $"Unverified file in another channel: {id} - {video.FilePath}";
+        if (!Path.IsPathFullyQualified(video.FilePath) || !File.Exists(video.FilePath))
+            return $"File unavailable or drive offline: {id} - {video.FilePath}";
+        return $"Downloaded: {id} - {video.FilePath}";
+    }
+
     private async Task<(Video? Existing, bool Skip)> CheckEntryAsync(
-        VideoData entry, Action<string>? log = null, List<int>? playlistVideoIds = null)
+        VideoData entry, SubscriptionFileCheck files, Action<string>? log = null, List<int>? playlistVideoIds = null)
     {
         var title = entry.Title?.Trim();
         var placeholder = string.Equals(title, "[Deleted video]", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(title, "[Private video]", StringComparison.OrdinalIgnoreCase);
-        var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder);
+        var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder, files);
         if (!placeholder && existing?.IsMissing != true)
             return (existing, false);
 
@@ -1187,13 +1201,14 @@ public class SubscriptionService : ISubscriptionService
                     // Process each video entry from the channel
                     var limit = new KnownVideoLimit(_settings.StopCheckAfterKnownVideos, starts);
                     var index = -1;
+                    var files = new SubscriptionFileCheck();
                     foreach (var entry in entries.Take(MaxEntries(channel)))
                     {
                         index++;
                         if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
                             continue;
 
-                        var (existingVideo, skip) = await CheckEntryAsync(entry);
+                        var (existingVideo, skip) = await CheckEntryAsync(entry, files);
                         if (skip)
                             continue;
                         var isDownloaded = existingVideo?.IsDownloaded == true;
@@ -1331,6 +1346,7 @@ public class SubscriptionService : ISubscriptionService
             // Process each video entry from the channel
             int processed = 0;
             var limit = new KnownVideoLimit(_settings.StopCheckAfterKnownVideos, starts);
+            var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
                 processed++;
@@ -1343,7 +1359,7 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
-                var (existingVideo, skip) = await CheckEntryAsync(entry, result.ToolOutput.Add);
+                var (existingVideo, skip) = await CheckEntryAsync(entry, files, result.ToolOutput.Add);
                 if (skip)
                     continue;
                 var isDownloaded = existingVideo?.IsDownloaded == true;
@@ -1351,7 +1367,7 @@ public class SubscriptionService : ISubscriptionService
                 if (isDownloaded)
                 {
                     result.ExistingVideosSkipped++;
-                    result.ToolOutput.Add($"  [{processed}/{totalToProcess}] Downloaded: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                    result.ToolOutput.Add($"  [{processed}/{totalToProcess}] {DescribeSavedVideo(existingVideo!, entry.ID, files)}");
                     if (limit.Known())
                     {
                         result.ToolOutput.Add($"  {limit.Limit} known videos in a row: the rest of this address is older and is not read");
@@ -1487,6 +1503,7 @@ public class SubscriptionService : ISubscriptionService
 
             int processed = 0;
             var limit = new KnownVideoLimit(_settings.StopCheckAfterKnownVideos, starts);
+            var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1500,7 +1517,7 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
-                var (existingVideo, skip) = await CheckEntryAsync(entry, Log);
+                var (existingVideo, skip) = await CheckEntryAsync(entry, files, Log);
                 if (skip)
                     continue;
                 var isDownloaded = existingVideo?.IsDownloaded == true;
@@ -1508,7 +1525,7 @@ public class SubscriptionService : ISubscriptionService
                 if (isDownloaded)
                 {
                     result.ExistingVideosSkipped++;
-                    Log($"  [{processed}/{totalToProcess}] Downloaded: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                    Log($"  [{processed}/{totalToProcess}] {DescribeSavedVideo(existingVideo!, entry.ID, files)}");
                     if (limit.Known())
                     {
                         Log($"  {limit.Limit} known videos in a row: the rest of this address is older and is not read");
@@ -1533,7 +1550,7 @@ public class SubscriptionService : ISubscriptionService
             stopwatch.Stop();
             result.Success = true;
             Log($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s");
-            Log($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} downloaded, {result.TotalEntriesFound} total");
+            Log($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total");
             if (limit.StoppedEarly)
             {
                 result.StoppedEarly = true;
@@ -1603,12 +1620,13 @@ public class SubscriptionService : ISubscriptionService
                 else
                 {
                     // Process each video entry from the playlist
+                    var files = new SubscriptionFileCheck();
                     foreach (var entry in entries.Take(MaxVideosToCheck))
                     {
                         if (string.IsNullOrEmpty(entry.ID))
                             continue;
 
-                        var (existingVideo, skip) = await CheckEntryAsync(entry, playlistVideoIds: playlistVideoIds);
+                        var (existingVideo, skip) = await CheckEntryAsync(entry, files, playlistVideoIds: playlistVideoIds);
                         if (skip)
                             continue;
                         var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
@@ -1751,6 +1769,7 @@ public class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
+            var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxVideosToCheck))
             {
                 processed++;
@@ -1760,7 +1779,7 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
-                var (existingVideo, skip) = await CheckEntryAsync(entry, result.ToolOutput.Add, playlistVideoIds: playlistVideoIds);
+                var (existingVideo, skip) = await CheckEntryAsync(entry, files, result.ToolOutput.Add, playlistVideoIds: playlistVideoIds);
                 if (skip)
                     continue;
                 var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
@@ -1803,7 +1822,7 @@ public class SubscriptionService : ISubscriptionService
                 {
                     video = existingVideo;
                     result.ExistingVideosSkipped++;
-                    result.ToolOutput.Add($"  [{processed}/{totalToProcess}] Downloaded: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                    result.ToolOutput.Add($"  [{processed}/{totalToProcess}] {DescribeSavedVideo(existingVideo!, entry.ID, files)}");
                 }
                 else
                 {
@@ -1932,6 +1951,7 @@ public class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
+            var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxVideosToCheck))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1942,7 +1962,7 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
-                var (existingVideo, skip) = await CheckEntryAsync(entry, Log, playlistVideoIds: playlistVideoIds);
+                var (existingVideo, skip) = await CheckEntryAsync(entry, files, Log, playlistVideoIds: playlistVideoIds);
                 if (skip)
                     continue;
                 var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
@@ -1985,7 +2005,7 @@ public class SubscriptionService : ISubscriptionService
                 {
                     video = existingVideo;
                     result.ExistingVideosSkipped++;
-                    Log($"  [{processed}/{totalToProcess}] Downloaded: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                    Log($"  [{processed}/{totalToProcess}] {DescribeSavedVideo(existingVideo!, entry.ID, files)}");
                 }
                 else
                 {
@@ -2006,7 +2026,7 @@ public class SubscriptionService : ISubscriptionService
             stopwatch.Stop();
             result.Success = true;
             Log($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s");
-            Log($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} downloaded, {result.TotalEntriesFound} total");
+            Log($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total");
         }
         catch (OperationCanceledException)
         {

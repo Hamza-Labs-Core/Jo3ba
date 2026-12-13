@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.42-beta] - 2026-12-12
+
+### Fixed
+- On first launch, Make-It-Offline checks all libraries for incorrect partial-title matches. It saves the old links, reuses matching copies where possible and returns unresolved videos to **Not downloaded**. Media files stay in place.
+- Channel scans now require a matching video ID or an exact normalized title. Channel and playlist checks distinguish an accessible file from an unverified link, a removed file or an offline drive.
+- Download Pending skips URLs that already have a completed copy linked in the library.
+
 ## [0.3.41-beta] - 2026-12-12
 
 ### Added

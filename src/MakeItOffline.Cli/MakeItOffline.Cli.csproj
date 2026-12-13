@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>mio</AssemblyName>
     <RootNamespace>MakeItOffline.Cli</RootNamespace>
-    <Version>0.3.41-beta</Version>
+    <Version>0.3.42-beta</Version>
     <Product>Make-It-Offline</Product>
     <Description>Controls Make-It-Offline from the command line</Description>
   </PropertyGroup>

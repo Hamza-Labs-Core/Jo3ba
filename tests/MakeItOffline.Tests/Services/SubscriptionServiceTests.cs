@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -995,6 +996,138 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     #endregion
+
+    [Theory]
+    [InlineData(ChannelCheck.Background, false)]
+    [InlineData(ChannelCheck.Details, false)]
+    [InlineData(ChannelCheck.Streaming, false)]
+    [InlineData(ChannelCheck.Background, true)]
+    [InlineData(ChannelCheck.Details, true)]
+    [InlineData(ChannelCheck.Streaming, true)]
+    public async Task Checks_RejectImportedPartialMatchesAcrossChannels(ChannelCheck check, bool playlistCheck)
+    {
+        var channel = await AddChannelAsync();
+        var playlist = await AddPlaylistAsync();
+        await _channelRepository.AddAsync(new Channel { Name = "Other", Url = "other" });
+        await FileLinkRepair.RunOnceAsync(_context);
+        var video = await AddVideoAsync("aaaaaaaaaaa", channel.Id);
+        video.Title = "Lesson 41 - A phrase from another talk";
+        video.FilePath = Path.Combine("root", "Other", "A phrase from another talk.webm");
+        video.Status = DownloadStatus.Complete;
+        video.DownloadedAt = DateTime.UtcNow;
+        video.FileSizeBytes = 42;
+        if (playlistCheck)
+            video.Url = "https://youtu.be/aaaaaaaaaaa";
+        await _videoRepository.UpdateAsync(video);
+        var service = CreateServiceReturning("aaaaaaaaaaa");
+
+        var found = playlistCheck
+            ? await RunPlaylistCheckAsync(service, check, playlist.Id)
+            : await RunCheckAsync(service, check, channel.Id);
+
+        found.Single().Id.Should().Be(video.Id);
+        var saved = (await _videoRepository.GetByIdAsync(video.Id))!;
+        saved.ShowDownloadAction.Should().BeTrue();
+        saved.DownloadedAt.Should().BeNull();
+        saved.FileSizeBytes.Should().BeNull();
+        var pending = await service.GetPendingDownloadsAsync(playlistCheck ? null : channel.Id, playlistCheck ? playlist.Id : null);
+        pending.Single().Url.Should().Be(video.Url);
+    }
+
+    [Fact]
+    public async Task Upgrade_RepairsOnlyWeakConflictingLinksAndKeepsTheOriginalMetadata()
+    {
+        var mine = await AddChannelAsync();
+        await _channelRepository.AddAsync(new Channel { Name = "Other", Url = "other" });
+        var shared = Path.Combine("root", mine.Name, "Episode 1.mp4");
+        var foreign = Path.Combine("root", "Other", "A shared phrase.mp4");
+        Video Saved(string id, string title, string path) => _context.Videos.Add(new Video
+        {
+            Url = $"https://www.youtube.com/watch?v={id}",
+            Title = title,
+            FilePath = path,
+            ThumbnailFilePath = Path.ChangeExtension(path, ".jpg"),
+            FileSizeBytes = 100,
+            ChannelId = mine.Id,
+            Status = DownloadStatus.Complete,
+            IsFavorite = true,
+            DownloadedAt = DateTime.UtcNow
+        }).Entity;
+        var wrong = Saved("aaaaaaaaaaa", "Series 41 - A shared phrase", foreign);
+        Saved("bbbbbbbbbbb", "Episode 1", shared);
+        var duplicate = Saved("ccccccccccc", "Episode 10", shared);
+        Saved("ddddddddddd", "A shared phrase", foreign);
+        Saved("eeeeeeeeeee", "Different title", foreign);
+        Saved("fffffffffff", "Part 2 - A shared phrase", foreign).InfoJsonPath = "metadata.info.json";
+        Saved("ggggggggggg", "Part 3 - A shared phrase", foreign).IsArchived = true;
+        Saved("hhhhhhhhhhh", "Part 4 - A shared phrase", foreign).FileRemovedAt = DateTime.UtcNow;
+        Saved("iiiiiiiiiii", "Part 5 - A shared phrase", foreign).Quality = "720p";
+        Saved("jjjjjjjjjjj", "Part 6 - Clip [jjjjjjjjjjj]", Path.Combine("Other", "Clip [jjjjjjjjjjj].mp4"));
+        Saved("kkkkkkkkkkk", "Episode 3 extended", Path.Combine(mine.Name, "Episode 3.mp4"));
+        await _context.SaveChangesAsync();
+
+        (await FileLinkRepair.RunOnceAsync(_context)).Should().Be(2);
+        (await FileLinkRepair.RunOnceAsync(_context)).Should().Be(0);
+        var pending = await _context.Videos.AsNoTracking().Where(v => v.Status == DownloadStatus.Queued).ToListAsync();
+        pending.Select(v => v.Id).Should().BeEquivalentTo(new[] { wrong.Id, duplicate.Id });
+        pending.Should().OnlyContain(v => v.FilePath == null && v.ThumbnailFilePath == null &&
+            v.FileSizeBytes == null && v.DownloadedAt == null && v.IsFavorite);
+        var backups = await _context.Database.SqlQueryRaw<string>("SELECT FilePath AS Value FROM RepairedFileLinks").ToListAsync();
+        backups.Should().BeEquivalentTo(new[] { shared, foreign });
+    }
+
+    [Fact]
+    public async Task Upgrade_ReusesAnotherCopyOfTheSameVideoWithoutSchedulingDuplicates()
+    {
+        var channel = await AddChannelAsync();
+        var other = await _channelRepository.AddAsync(new Channel { Name = "Other", Url = "other" });
+        var correct = Path.Combine(channel.Name, "Episode 1.mp4");
+        foreach (var id in new[] { "aaaaaaaaaaa", "bbbbbbbbbbb" })
+        {
+            var wrong = await AddVideoAsync(id, channel.Id);
+            wrong.Status = DownloadStatus.Complete;
+            wrong.Title = "Series 1";
+            wrong.FilePath = Path.Combine(other.Name, "1.mp4");
+            await _videoRepository.UpdateAsync(wrong);
+            var saved = await AddVideoAsync(id, id == "aaaaaaaaaaa" ? channel.Id : other.Id);
+            saved.Status = DownloadStatus.Complete;
+            saved.Title = "Episode 1";
+            saved.FilePath = id == "aaaaaaaaaaa" ? correct : Path.Combine(other.Name, "Episode 1.mp4");
+            await _videoRepository.UpdateAsync(saved);
+        }
+
+        (await FileLinkRepair.RunOnceAsync(_context)).Should().Be(2);
+        var rows = await _context.Videos.AsNoTracking().OrderBy(v => v.Id).ToListAsync();
+        rows[0].FilePath.Should().Be(correct);
+        rows[0].IsDownloaded.Should().BeTrue();
+        rows[2].FilePath.Should().BeNull();
+        (await _videoRepository.GetPendingDownloadsAsync(null, null)).Should().BeEmpty();
+        (await _videoRepository.CheckSubscriptionEntryAsync("bbbbbbbbbbb", false))!.Id.Should().Be(rows[3].Id);
+    }
+
+    [Fact]
+    public async Task DetailedCheck_DistinguishesAccessibleOfflineAndUnverifiedFiles()
+    {
+        var channel = await AddChannelAsync();
+        await _channelRepository.AddAsync(new Channel { Name = "Other", Url = "other" });
+        var file = typeof(SubscriptionServiceTests).Assembly.Location;
+        var ids = new[] { "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd" };
+        string?[] paths = [file, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), Path.Combine("Other", "ccccccccccc.mp4"), null];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            var video = await AddVideoAsync(ids[i], channel.Id);
+            video.Status = DownloadStatus.Complete;
+            video.FilePath = paths[i];
+            await _videoRepository.UpdateAsync(video);
+        }
+
+        var result = await CreateServiceReturning(ids).CheckChannelForNewVideosWithDetailsAsync(channel.Id);
+        result.ToolOutput.Should().ContainSingle(line => line.Contains("Downloaded: aaaaaaaaaaa") && line.Contains(file));
+        result.ToolOutput.Should().Contain(line => line.Contains("File unavailable or drive offline: bbbbbbbbbbb"));
+        result.ToolOutput.Should().Contain(line => line.Contains("Unverified file in another channel: ccccccccccc"));
+        result.ToolOutput.Should().Contain(line => line.Contains("Marked complete without a linked file: ddddddddddd"));
+        result.NewVideos.Should().BeEmpty();
+    }
 
     #region Video Count Tests
 

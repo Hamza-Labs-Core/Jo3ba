@@ -30,32 +30,43 @@ public partial class VideoRepository
             (v.Status == DownloadStatus.Failed && v.ErrorMessage != null && v.ErrorMessage.StartsWith(UnavailablePrefix)) ||
             v.Title.Trim().ToLower() == "[deleted video]" || v.Title.Trim().ToLower() == "[private video]"));
 
-    public async Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder)
+    public async Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var url = $"https://www.youtube.com/watch?v={videoId}";
         var videos = context.Videos.AsNoTracking();
-        var existing = await videos.FirstOrDefaultAsync(v => v.Url == url);
+        check ??= new SubscriptionFileCheck();
+        var primary = await videos.Where(v => v.Url == url)
+            .OrderByDescending(v => v.Status == DownloadStatus.Complete).ThenBy(v => v.Id).FirstOrDefaultAsync();
+        var existing = await FileLinkRepair.CheckAsync(context, primary, check);
 
         if (existing is { IsDownloaded: true } or { IsMissing: true })
             return existing;
 
         // Check short links and URLs with extra parameters. A playlist parameter can also
         // contain the ID, so verify the video itself before linking an alternate row.
-        var links = await videos.Where(v => v.Url != url && v.Url.Contains(videoId))
+        var links = await videos.Where(v => v.Id != (primary == null ? 0 : primary.Id) && v.Url.Contains(videoId))
             .Select(v => new { v.Id, v.Url }).ToListAsync();
         var alternateIds = links.Where(link => DuplicateDetectionService.ExtractId(link.Url) == videoId)
             .Select(link => link.Id).ToList();
         if (alternateIds.Count > 0)
         {
-            var alternate = await videos.Where(v => alternateIds.Contains(v.Id))
+            var alternates = await videos.Where(v => alternateIds.Contains(v.Id))
                 .OrderByDescending(v => v.Status == DownloadStatus.Complete)
                 .ThenByDescending(v => v.IsMissing)
                 .ThenByDescending(v => v.Status == DownloadStatus.Failed && v.ErrorMessage != null && v.ErrorMessage.StartsWith(UnavailablePrefix))
                 .ThenBy(v => v.Id)
-                .FirstOrDefaultAsync();
-            if (alternate != null && (existing == null || alternate.IsDownloaded || alternate.IsMissing || IsUnavailableFailure(alternate)))
-                existing = alternate;
+                .ToListAsync();
+            foreach (var candidate in alternates)
+            {
+                var alternate = await FileLinkRepair.CheckAsync(context, candidate, check);
+                if (alternate == null)
+                    continue;
+                if (existing == null || alternate.IsDownloaded || alternate.IsMissing || IsUnavailableFailure(alternate))
+                    existing = alternate;
+                if (existing.IsDownloaded || existing.IsMissing)
+                    break;
+            }
         }
 
         if (existing == null || existing.IsMissing || existing.IsDownloaded)
@@ -90,7 +101,9 @@ public partial class VideoRepository
     private static IQueryable<Video> Pending(MakeItOfflineDbContext context) =>
         context.Videos.Where(v => PendingStatuses.Contains(v.Status) && !v.IsMissing &&
             string.IsNullOrEmpty(v.FilePath) && !string.IsNullOrEmpty(v.Url) &&
-            v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live);
+            v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
+            !context.Videos.Any(copy => copy.Url == v.Url && copy.Status == DownloadStatus.Complete &&
+                !copy.IsMissing && !string.IsNullOrEmpty(copy.FilePath)));
 
     public async Task<IReadOnlyDictionary<int, int>> GetPendingCountsAsync(bool playlists)
     {

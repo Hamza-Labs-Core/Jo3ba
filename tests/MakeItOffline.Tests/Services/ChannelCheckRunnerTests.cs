@@ -80,7 +80,7 @@ public class ChannelCheckRunnerTests
 
         run.Operation.HasFoundVideos.Should().BeFalse();
         run.Operation.VpnRoute.Should().BeNull();
-        run.Operation.Description.Should().Be("No new videos found (4 downloaded, 4 total)");
+        run.Operation.Description.Should().Be("No new videos found (4 existing, 4 total)");
     }
 
     [Fact]

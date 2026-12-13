@@ -169,7 +169,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             var message = result.Success
                 ? (newVideoCount > 0
                     ? $"Found {newVideoCount} new video(s) - click Download All to queue{rulesNote}"
-                    : $"No new videos found ({result.ExistingVideosSkipped} downloaded, {result.TotalEntriesFound} total){rulesNote}")
+                    : $"No new videos found ({result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total){rulesNote}")
                 : $"Failed: {result.ErrorMessage}";
 
             await _onUi(() =>

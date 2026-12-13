@@ -378,6 +378,11 @@ public class FileScannerService
             }
         }
 
+        // A numbered episode can contain the entire title of a different episode. Channel scans
+        // require an exact normalized title or an ID, even inside the right folder.
+        if (video.ChannelId != null)
+            return null;
+
         // Only files that have every word of the title can hold the title, and only files whose every word is in the
         // title can be held by it: the word index finds those without reading every file name for every video.
         var words = Words(wanted);
