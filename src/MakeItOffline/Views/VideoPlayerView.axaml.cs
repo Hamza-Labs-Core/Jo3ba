@@ -141,7 +141,7 @@ public partial class VideoPlayerView : UserControl
         if (button == SpeedButton)
         {
             foreach (var speed in VideoPlayerViewModel.Speeds)
-                AddChoice($"{speed:0.##}?", vm.PlaybackSpeed == speed, () => vm.SetSpeedCommand.Execute(speed));
+                AddChoice(VideoPlayerViewModel.FormatSpeed(speed), vm.PlaybackSpeed == speed, () => vm.SetSpeedCommand.Execute(speed));
         }
         else
         {

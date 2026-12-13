@@ -487,7 +487,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     }
 
     public static IReadOnlyList<double> Speeds { get; } = [0.5, 0.75, 1, 1.25, 1.5, 2];
-    public string SpeedTip => $"Playback speed · {PlaybackSpeed:0.##}×";
+    public static string FormatSpeed(double speed) => FormattableString.Invariant($"{speed:0.##}×");
+    public string SpeedTip => $"Playback speed · {FormatSpeed(PlaybackSpeed)}";
     public string AudioTip => $"Audio · {AvailableAudioTracks.ElementAtOrDefault(SelectedAudioTrack) ?? "No audio"}";
     public string CaptionsTip => HasSubtitleChoice
         ? $"Closed captions (C) · {AvailableSubtitleTracks.ElementAtOrDefault(SelectedSubtitleTrack) ?? "Off"}"
