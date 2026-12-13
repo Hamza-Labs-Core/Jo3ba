@@ -4,12 +4,15 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>Language hints read once, off the UI thread, when opening a file.</summary>
 internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLanguages)
 {
+    private sealed record DownloadInfo([property: JsonPropertyName("language")] string? Language);
+
     internal static PlayerTrackLabels Read(string videoPath, IReadOnlyList<string> dubs)
     {
         var languages = dubs.Select(path => Path.GetExtension(Path.GetFileNameWithoutExtension(path)).TrimStart('.')).ToArray();
@@ -17,14 +20,12 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
         try
         {
             var info = new FileInfo(Path.ChangeExtension(videoPath, ".info.json"));
-            if (info.Exists && info.Length is > 0 and <= 8 * 1024 * 1024)
+            if (info.Exists && info.Length > 0)
             {
+                // Multi-language downloads can have very large format lists. Read only the
+                // root language from the stream, skipping nested format and caption data.
                 using var stream = info.OpenRead();
-                using var metadata = JsonDocument.Parse(stream);
-                var root = metadata.RootElement;
-                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("language", out var language) &&
-                    language.ValueKind == JsonValueKind.String)
-                    main = Language(language.GetString());
+                main = Language(JsonSerializer.Deserialize<DownloadInfo>(stream)?.Language);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -41,9 +42,13 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
         try
         {
             var parts = tag.Split('-');
+            if (parts[0].Length is < 2 or > 3 || !parts[0].All(char.IsAsciiLetter))
+                return null;
             var language = CultureInfo.GetCultureInfo(parts[0]).EnglishName;
             if (language.StartsWith("Unknown", StringComparison.OrdinalIgnoreCase))
                 return null;
+            if (parts.Length > 1 && parts[1].Length == 4)
+                return CultureInfo.GetCultureInfo(tag).EnglishName;
             return parts.Length > 1 && parts[1].Length == 2
                 ? $"{language} ({parts[1].ToUpperInvariant()})" : language;
         }
@@ -65,18 +70,22 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
         return name;
     }
 
-    internal string[] Audio(string?[] names)
+    internal string[] Audio(string?[] names, string[]? playbackOrder = null)
     {
         var labels = names.Select((name, i) => Label(name, i, "Track")).ToArray();
-        // Only infer sources with one main track and one companion. With multiple embedded
-        // streams or multiple dubs VLC's ordering alone cannot identify an external file.
-        if (names.Length == 2 && DubLanguages.Length == 1)
+        // A subtitle with a different priority can reorder VLC's audio slaves. Never
+        // assign multiple languages from directory order or a partially loaded list.
+        var dubs = DubLanguages.Length == 1 ? DubLanguages : playbackOrder;
+        if (DubLanguages.Length > 0 && names.Length == DubLanguages.Length + 1 &&
+            dubs != null && dubs.Length == DubLanguages.Length &&
+            new HashSet<string>(DubLanguages, StringComparer.OrdinalIgnoreCase).SetEquals(dubs))
         {
             labels[0] = $"{MainLanguage ?? labels[0]} · Main";
-            labels[1] = $"{Language(DubLanguages[0]) ?? labels[1]} · Dub";
+            for (var i = 0; i < dubs.Length; i++)
+                labels[i + 1] = $"{Language(dubs[i]) ?? dubs[i]} · Dub";
         }
-        else if (names.Length == 1 && DubLanguages.Length == 0 && MainLanguage != null)
-            labels[0] = MainLanguage;
+        else if (names.Length > 0 && names.Length <= DubLanguages.Length + 1 && MainLanguage != null)
+            labels[0] = DubLanguages.Length == 0 ? MainLanguage : $"{MainLanguage} · Main";
         return Distinguish(labels);
     }
 

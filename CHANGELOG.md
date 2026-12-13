@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.46-beta] - 2026-12-13
+
+### Fixed
+- The player uses the original audio language from large download metadata files and matches each companion dub to its filename in VLC playback order. Tracks with incorrect English tags now show their individual languages.
+- Speed, Audio and CC open upward from icon buttons with tooltips. Long lists scroll, and the timestamp sits beside the progress bar so the volume slider stays clear.
+
 ## [0.3.45-beta] - 2026-12-13
 
 ### Changed

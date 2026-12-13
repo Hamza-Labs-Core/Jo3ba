@@ -156,6 +156,32 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
     }
 
     [Fact]
+    public void TrackLabels_ShouldFollowVlcOrderForAllDubsEvenWhenEveryAudioTagIsEnglish()
+    {
+        var file = Touch("Episode.webm");
+        using (var info = File.CreateText(Path.ChangeExtension(file, ".info.json")))
+        {
+            info.Write("""{"formats":[{"language":"en"}],""");
+            info.Write(new string(' ', 9 * 1024 * 1024));
+            info.Write("\"language\":\"ar\"}");
+        }
+        var languages = "bn bs de en es fa fil fr hi it ja ko ms no pt ru sw th tr ur zh-Hans".Split(' ');
+        var labels = PlayerTrackLabels.Read(file, languages.Select(tag => $"Episode.{tag}.webm").ToArray());
+        var order = "ja bn bs de en es fa fil fr hi it zh-Hans ko ms no pt ru sw th tr ur".Split(' ');
+        var names = Enumerable.Range(1, 22).Select(i => $"Track {i} - [English]").ToArray();
+        var tracks = labels.Audio(names, order);
+        tracks.Should().HaveCount(22).And.OnlyHaveUniqueItems();
+        tracks[0].Should().Be("Arabic · Main");
+        tracks[1].Should().Be("Japanese · Dub");
+        tracks[5].Should().Be("English · Dub");
+        tracks[12].Should().Contain("Simplified");
+        tracks[21].Should().Be("Urdu · Dub");
+        labels.Audio(names[..5], order).Should().NotContain(s => s.EndsWith("· Dub"));
+        labels.Audio(names, order[..^1]).Should().NotContain(s => s.EndsWith("· Dub"));
+        labels.Audio(names, [.. order[..^1], "ja"]).Should().NotContain(s => s.EndsWith("· Dub"));
+    }
+
+    [Fact]
     public void TrackLabels_ShouldAvoidGuessingSourcesForAmbiguousTracksOrUnreadableMetadata()
     {
         var file = Touch("Episode.webm");

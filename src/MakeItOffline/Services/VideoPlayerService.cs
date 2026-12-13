@@ -145,7 +145,23 @@ public class VideoPlayerService : IVideoPlayerService
     private LibVLCSharp.Shared.Structures.TrackDescription[] SubtitleChoices =>
         _mediaPlayer?.SpuDescription?.Where(t => t.Id != -1).ToArray() ?? [];
 
-    public string[] AudioTracks => _trackLabels.Audio(AudioChoices.Select(t => t.Name).ToArray());
+    public string[] AudioTracks
+    {
+        get
+        {
+            var labels = _trackLabels;
+            var names = AudioChoices.Select(t => t.Name).ToArray();
+            if (labels.DubLanguages.Length < 2 || names.Length != labels.DubLanguages.Length + 1)
+                return labels.Audio(names);
+
+            // VLC orders the companions by priority before it creates the streams.
+            // Read that order from the playing media, keeping the same indices as AudioChoices.
+            using var media = _mediaPlayer?.Media;
+            var order = media?.Slaves?.Where(s => s.Type == MediaSlaveType.Audio)
+                .Select(s => Path.GetExtension(Path.GetFileNameWithoutExtension(s.Uri)).TrimStart('.')).ToArray();
+            return labels.Audio(names, order);
+        }
+    }
 
     public string[] SubtitleTracks =>
         ["Off", .. PlayerTrackLabels.Distinguish(SubtitleChoices.Select((t, i) => PlayerTrackLabels.Label(t.Name, i, "Subtitle")).ToArray())];
