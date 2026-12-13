@@ -98,9 +98,15 @@ public partial class VideoRepository
         DownloadStatus.Paused
     ];
 
+    // Older imports stored channel listings as watch URLs. Match the whole channel ID so that
+    // legitimate eleven-character video IDs starting with UC remain downloadable.
+    private static readonly string ChannelListingPattern =
+        "https://www.youtube.com/watch[?]v=UC" + string.Concat(Enumerable.Repeat("[A-Za-z0-9_-]", 22));
+
     private static IQueryable<Video> Pending(MakeItOfflineDbContext context) =>
         context.Videos.Where(v => PendingStatuses.Contains(v.Status) && !v.IsMissing &&
             string.IsNullOrEmpty(v.FilePath) && !string.IsNullOrEmpty(v.Url) &&
+            !EF.Functions.Glob(v.Url, ChannelListingPattern) &&
             v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
             !context.Videos.Any(copy => copy.Url == v.Url && copy.Status == DownloadStatus.Complete &&
                 !copy.IsMissing && !string.IsNullOrEmpty(copy.FilePath)));

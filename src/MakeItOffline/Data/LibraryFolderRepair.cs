@@ -245,23 +245,33 @@ public sealed class LibraryFolderRepair
         if (string.IsNullOrWhiteSpace(parent) || string.IsNullOrWhiteSpace(name))
             return null;
 
-        var candidates = (index ?? new NestedFolderIndex()).FoldersNamed(parent, name)
-            .Where(c => !string.Equals(Path.TrimEndingDirectorySeparator(c), trimmed, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (candidates.Count == 0)
-            return null;
-
-        var files = filePaths.ToList();
-        if (files.Count > 0)
+        // Only folders containing a known path could win the vote. Derive them from those paths
+        // instead of recursively listing every unrelated directory on a potentially remote drive.
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var hasPaths = false;
+        foreach (var file in filePaths)
         {
-            return candidates
-                .Select(c => (Folder: c, Count: files.Count(f => IsInside(f, c))))
-                .Where(c => c.Count > 0)
-                .OrderByDescending(c => c.Count)
-                .Select(c => c.Folder)
-                .FirstOrDefault();
+            hasPaths = true;
+            if (!IsInside(file, parent))
+                continue;
+
+            var folder = parent;
+            var parts = Path.GetRelativePath(parent, file).Split(Path.DirectorySeparatorChar);
+            for (var depth = 0; depth < parts.Length - 1 && depth <= NestedSearchDepth; depth++)
+            {
+                if (parts[depth] == "..")
+                    break;
+                folder = Path.Combine(folder, parts[depth]);
+                if (depth > 0 && string.Equals(parts[depth], name, StringComparison.OrdinalIgnoreCase))
+                    counts[folder] = counts.GetValueOrDefault(folder) + 1;
+            }
         }
 
+        if (hasPaths)
+            return counts.OrderByDescending(pair => pair.Value).Select(pair => pair.Key).FirstOrDefault(Directory.Exists);
+
+        var candidates = (index ?? new NestedFolderIndex()).FoldersNamed(parent, name)
+            .Where(c => !string.Equals(Path.TrimEndingDirectorySeparator(c), trimmed, StringComparison.OrdinalIgnoreCase));
         var withFiles = candidates.Where(HasFiles).ToList();
         return withFiles.Count == 1 ? withFiles[0] : null;
     }

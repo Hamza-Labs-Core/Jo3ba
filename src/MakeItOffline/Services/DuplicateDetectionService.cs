@@ -25,9 +25,9 @@ public class DuplicateDetectionService : IDuplicateDetectionService
     private static readonly Dictionary<string, Regex> VideoIdPatterns = new()
     {
         // YouTube patterns
-        ["youtube_watch"] = new Regex(@"(?:youtube\.com/watch\?.*v=|youtu\.be/)([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-        ["youtube_embed"] = new Regex(@"youtube\.com/(?:embed|shorts|live)/([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-        ["youtube_v"] = new Regex(@"youtube\.com/v/([a-zA-Z0-9_-]{11})", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["youtube_watch"] = new Regex(@"(?:youtube\.com/watch\?.*v=|youtu\.be/)([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["youtube_embed"] = new Regex(@"youtube\.com/(?:embed|shorts|live)/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["youtube_v"] = new Regex(@"youtube\.com/v/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
 
         // Vimeo patterns
         ["vimeo"] = new Regex(@"vimeo\.com/(?:video/)?(?:channels/[^/]+/)?(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase),

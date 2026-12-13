@@ -1035,6 +1035,23 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ChannelListings_ShouldNeverBeQueuedAsVideosOrTruncatedToVideoIds()
+    {
+        const string channelId = "UC12345678901234567890_-";
+        const string videoId = "UC123456789";
+        var channel = await AddChannelAsync();
+        var listing = await AddVideoAsync(channelId, channel.Id);
+        var service = CreateServiceReturning(channelId, videoId);
+
+        var found = await RunCheckAsync(service, ChannelCheck.Streaming, channel.Id);
+
+        found.Single().Url.Should().Be($"https://www.youtube.com/watch?v={videoId}");
+        (await _videoRepository.GetByIdAsync(listing.Id)).Should().NotBeNull();
+        (await _videoRepository.GetPendingCountsAsync(false))[channel.Id].Should().Be(1);
+        (await _videoRepository.GetPendingDownloadsAsync(null, null)).Single().Url.Should().Be(found.Single().Url);
+    }
+
+    [Fact]
     public async Task Upgrade_RepairsOnlyWeakConflictingLinksAndKeepsTheOriginalMetadata()
     {
         var mine = await AddChannelAsync();

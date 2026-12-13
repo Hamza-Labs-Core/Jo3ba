@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.43-beta] - 2026-12-12
+
+### Fixed
+- Restart & Update leaves identical files in place, so an unchanged DLL held open by Windows no longer blocks the update. If replacement fails, the error names the file and rollback restores only files that changed.
+- Startup uses saved video paths to locate missing channel and playlist folders without searching unrelated directories.
+- Subscription checks and Download Pending skip YouTube channel IDs that older listings supplied as video IDs.
+
 ## [0.3.42-beta] - 2026-12-12
 
 ### Fixed

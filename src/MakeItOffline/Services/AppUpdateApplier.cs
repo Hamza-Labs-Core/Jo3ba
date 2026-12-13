@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -205,6 +206,7 @@ public static class AppUpdateApplier
                 .ToList();
 
             log.Write($"Found {sourceFiles.Count} staged files to apply.");
+            var unchanged = 0;
 
             foreach (var sourceFile in sourceFiles)
             {
@@ -214,24 +216,35 @@ public static class AppUpdateApplier
                 if (!string.IsNullOrEmpty(targetParent))
                     Directory.CreateDirectory(targetParent);
 
+                string? backupFile = null;
                 if (File.Exists(targetFile))
                 {
-                    var backupFile = Path.Combine(backupDirectory, relativePath);
+                    // Windows can deny replacement of a loaded native library even after parent exit.
+                    // Leave identical files alone, including their attributes and open handles.
+                    if (FilesMatch(sourceFile, targetFile))
+                    {
+                        unchanged++;
+                        continue;
+                    }
+
+                    backupFile = Path.Combine(backupDirectory, relativePath);
                     var backupParent = Path.GetDirectoryName(backupFile);
                     if (!string.IsNullOrEmpty(backupParent))
                         Directory.CreateDirectory(backupParent);
 
                     File.Copy(targetFile, backupFile, overwrite: true);
                     PreserveUnixMode(targetFile, backupFile);
-                    backedUpFiles.Add((relativePath, backupFile, targetFile));
-                }
-                else
-                {
-                    createdFiles.Add(targetFile);
                 }
 
+                // The atomic move leaves the destination intact on failure. Only roll back
+                // completed moves, so a locked file is never overwritten during recovery.
                 await ReplaceFileAtomicWithRetryAsync(sourceFile, targetFile, options, log);
+                if (backupFile != null)
+                    backedUpFiles.Add((relativePath, backupFile, targetFile));
+                else
+                    createdFiles.Add(targetFile);
             }
+            log.Write($"Skipped {unchanged} unchanged files. Replaced {backedUpFiles.Count}, added {createdFiles.Count}.");
 
             var targetExecutable = Path.Combine(normalizedTarget, options.ExecutableName);
             UpdateArchiveExtractor.EnsureExecutablePermissions(targetExecutable);
@@ -316,6 +329,26 @@ public static class AppUpdateApplier
         return false;
     }
 
+    private static bool FilesMatch(string sourceFile, string targetFile)
+    {
+        try
+        {
+            if (new FileInfo(sourceFile).Length != new FileInfo(targetFile).Length)
+                return false;
+            if (!OperatingSystem.IsWindows() && File.GetUnixFileMode(sourceFile) != File.GetUnixFileMode(targetFile))
+                return false;
+
+            using var source = File.OpenRead(sourceFile);
+            using var target = File.OpenRead(targetFile);
+            return SHA256.HashData(source).AsSpan().SequenceEqual(SHA256.HashData(target));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Never assume equality when comparison fails. Use the normal backup and retry path.
+            return false;
+        }
+    }
+
     /// <summary>
     /// Replaces a target file via sibling temporary file + File.Move(overwrite: true) so POSIX rename(2)
     /// creates a fresh inode (preventing macOS arm64 SIGKILL code-signature invalidation and Linux ETXTBSY).
@@ -357,7 +390,7 @@ public static class AppUpdateApplier
             }
         }
 
-        throw lastException ?? new IOException($"Failed to replace {targetFile} from {sourceFile}.");
+        throw new IOException($"Could not replace {targetFile} after {retries} attempts. {lastException?.Message}", lastException);
     }
 
     private static async Task RollbackAsync(

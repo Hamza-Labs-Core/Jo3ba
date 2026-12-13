@@ -166,6 +166,28 @@ public sealed class NestedTartubeFolderTests : IDisposable
     }
 
     [Fact]
+    public void KnownPaths_ShouldOnlyProbeRankedNestedCandidates()
+    {
+        var missing = Path.Combine(_downloads, "Band");
+        var index = new LibraryFolderRepair.NestedFolderIndex();
+        var paths = new[]
+        {
+            File(_downloads, "Older", "Band", "one.mp4"),
+            File(_downloads, "Music", "Band", "one.mp4"),
+            File(_downloads, "Music", "Band", "Concerts", "two.mp4"),
+            Path.Combine(_downloads, "Gone", "Band", "one.mp4"),
+            Path.Combine(_downloads, "Gone", "Band", "two.mp4"),
+            Path.Combine(_downloads, "Gone", "Band", "three.mp4")
+        };
+
+        LibraryFolderRepair.FindNestedFolder(missing, paths, index)
+            .Should().Be(Path.Combine(_downloads, "Music", "Band"));
+        LibraryFolderRepair.FindNestedFolder(missing, [Path.Combine(_root, "Other", "Band", "clip.mp4")], index)
+            .Should().BeNull();
+        index.ListedParents.Should().Be(0);
+    }
+
+    [Fact]
     public void Index_ShouldListEachParentFolderOnlyOnce()
     {
         File(_downloads, "Music", "Band", "a.mp4");
