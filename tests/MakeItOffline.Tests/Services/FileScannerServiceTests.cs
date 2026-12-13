@@ -378,10 +378,12 @@ public class FileScannerServiceTests : IDisposable
         _context.Channels.AddRange(mine, other);
         await _context.SaveChangesAsync();
         var partial = AddVideo("AAAAAAAAAA1", "Lesson 41 - The shared phrase about history", mine.Id);
+        var sameChannel = AddVideo("DDDDDDDDDD4", "Part 2 - A long title within the same channel", mine.Id);
         var exact = AddVideo("BBBBBBBBBB2", "Another lecture", mine.Id);
         var verified = AddVideo("CCCCCCCCCC3", "Different title", mine.Id);
         await _context.SaveChangesAsync();
         await WriteAsync(Path.Combine(other.Name, "The shared phrase about history.webm"));
+        await WriteAsync(Path.Combine(mine.Name, "A long title within the same channel.webm"));
         await WriteAsync(Path.Combine("custom", "Another lecture.mp4"));
         var file = await WriteAsync(Path.Combine(other.Name, "Verified [CCCCCCCCCC3].mp4"));
 
@@ -390,6 +392,7 @@ public class FileScannerServiceTests : IDisposable
         result.Success.Should().BeTrue();
         result.MatchedByTitle.Should().Be(0);
         partial.FilePath.Should().BeNull();
+        sameChannel.FilePath.Should().BeNull();
         exact.FilePath.Should().BeNull();
         verified.FilePath.Should().Be(file);
     }

@@ -55,6 +55,9 @@ public class DatabaseService : System.IDisposable
 
         // The migration history is incomplete, so a new database lacks parts of the model
         await new SchemaRepair(_context).AddMissingPartsAsync().ConfigureAwait(false);
+        var repaired = await FileLinkRepair.RunOnceAsync(_context).ConfigureAwait(false);
+        if (repaired > 0)
+            LoggerService.ForContext<DatabaseService>().LogInformation("Detached {Count} incorrect partial title matches. Original links saved in RepairedFileLinks.", repaired);
         await VideoRepository.BackfillUnavailableAsync(_context).ConfigureAwait(false);
 
         // Indexes on tables that existing databases already have, and the search index
