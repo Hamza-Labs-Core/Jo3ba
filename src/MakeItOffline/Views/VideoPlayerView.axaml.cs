@@ -127,6 +127,13 @@ public partial class VideoPlayerView : UserControl
     {
         if (DataContext is not VideoPlayerViewModel viewModel)
             return;
+        if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.None && viewModel.HasSubtitleChoice &&
+            e.Source is not TextBox and not ComboBox { IsDropDownOpen: true })
+        {
+            viewModel.CaptionsEnabled = !viewModel.CaptionsEnabled;
+            e.Handled = true;
+            return;
+        }
         // Leave typing, drop-downs and shortcuts with modifiers (Alt+F, Ctrl+Left...) to the focused control
         if (e.KeyModifiers != KeyModifiers.None || e.Source is TextBox or ComboBox ||
             (e.Source is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down))

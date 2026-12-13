@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.45-beta] - 2026-12-13
+
+### Changed
+- The player labels Audio and CC, separates mute from audio selection, and distinguishes main audio from a single companion dub using saved language information.
+- Companion subtitles start off. Click CC or press C to toggle them and return to the last selected language for the current video.
+
+### Fixed
+- Audio and caption menus follow VLC when additional tracks load or the active track changes.
+
 ## [0.3.44-beta] - 2026-12-13
 
 ### Fixed
