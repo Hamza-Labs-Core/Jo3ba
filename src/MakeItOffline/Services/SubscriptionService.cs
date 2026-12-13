@@ -1143,6 +1143,12 @@ public class SubscriptionService : ISubscriptionService
     private async Task<(Video? Existing, bool Skip)> CheckEntryAsync(
         VideoData entry, SubscriptionFileCheck files, Action<string>? log = null, List<int>? playlistVideoIds = null)
     {
+        if (SubscriptionUrls.IsChannelId(entry.ID))
+        {
+            log?.Invoke($"  Skipped channel listing: {entry.ID}");
+            return (null, true);
+        }
+
         var title = entry.Title?.Trim();
         var placeholder = string.Equals(title, "[Deleted video]", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(title, "[Private video]", StringComparison.OrdinalIgnoreCase);

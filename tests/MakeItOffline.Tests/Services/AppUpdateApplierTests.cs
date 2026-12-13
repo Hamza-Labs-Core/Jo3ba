@@ -83,6 +83,35 @@ public class AppUpdateApplierTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyAsync_ShouldSkipIdenticalLockedLibrariesButReplaceSameSizeChanges()
+    {
+        var source = Directory.CreateDirectory(Path.Combine(_tempDir, "staging", "extracted")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(_tempDir, "install")).FullName;
+        var library = Path.Combine(target, "av_libglesv2.dll");
+        File.WriteAllText(library, "same library");
+        File.Copy(library, Path.Combine(source, "av_libglesv2.dll"));
+        File.WriteAllText(Path.Combine(target, "app.exe"), "old");
+        File.WriteAllText(Path.Combine(source, "app.exe"), "new");
+        using var heldOpen = File.Open(library, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var options = new AppUpdateApplyOptions
+        {
+            SourceDirectory = source,
+            TargetDirectory = target,
+            ExecutableName = "app.exe",
+            TargetVersion = "0.3.43-beta",
+            ResultFilePath = Path.Combine(_tempDir, "result.json"),
+            LogFilePath = Path.Combine(_tempDir, "updater.log"),
+            NoRelaunch = true,
+            CopyRetryCount = 1
+        };
+
+        (await AppUpdateApplier.ApplyAsync(options)).Should().Be(0);
+        File.ReadAllText(Path.Combine(target, "app.exe")).Should().Be("new");
+        File.Exists(Path.Combine(_tempDir, "staging", "backup", "av_libglesv2.dll")).Should().BeFalse();
+        File.ReadAllText(options.LogFilePath).Should().Contain("Skipped 1 unchanged files");
+    }
+
+    [Fact]
     public async Task ApplyAsync_WhenCopyFailsMidway_ShouldRollbackAndRecordFailureMarker()
     {
         var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "staging", "extracted")).FullName;
@@ -134,9 +163,10 @@ public class AppUpdateApplierTests : IDisposable
         marker.Should().NotBeNull();
         marker!.Success.Should().BeFalse();
         marker.ErrorMessage.Should().Contain("Simulated locked file");
+        marker.ErrorMessage.Should().Contain("z-locked.bin");
 
         // Log contains rollback trace
-        File.ReadAllText(logFile).Should().Contain("Rollback").And.Contain("Simulated locked file");
+        File.ReadAllText(logFile).Should().Contain("Rollback started: restoring 1 files").And.Contain("Simulated locked file");
     }
 
     [Fact]
