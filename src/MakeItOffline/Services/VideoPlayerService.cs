@@ -135,29 +135,39 @@ public class VideoPlayerService : IVideoPlayerService
     /// <summary>Tracked here; the player window applies it (an embedded video surface cannot go fullscreen itself).</summary>
     public bool IsFullscreen { get; set; }
 
-    public string[] AudioTracks => TrackNames(_mediaPlayer?.AudioTrackDescription, "Track");
+    private PlayerTrackLabels _trackLabels = new(null, []);
 
-    public string[] SubtitleTracks => TrackNames(_mediaPlayer?.SpuDescription, "Subtitle");
+    // VLC adds a synthetic "Disable" entry with ID -1. Use the same filtered order for
+    // presentation, selection and changes. Mute is a separate control.
+    private LibVLCSharp.Shared.Structures.TrackDescription[] AudioChoices =>
+        _mediaPlayer?.AudioTrackDescription?.Where(t => t.Id != -1).ToArray() ?? [];
+
+    private LibVLCSharp.Shared.Structures.TrackDescription[] SubtitleChoices =>
+        _mediaPlayer?.SpuDescription?.Where(t => t.Id != -1).ToArray() ?? [];
+
+    public string[] AudioTracks => _trackLabels.Audio(AudioChoices.Select(t => t.Name).ToArray());
+
+    public string[] SubtitleTracks =>
+        ["Off", .. PlayerTrackLabels.Distinguish(SubtitleChoices.Select((t, i) => PlayerTrackLabels.Label(t.Name, i, "Subtitle")).ToArray())];
 
     /// <summary>Index into <see cref="AudioTracks"/> (VLC's own ids are not list positions).</summary>
     public int SelectedAudioTrack
     {
-        get => IndexOfTrack(_mediaPlayer?.AudioTrackDescription, _mediaPlayer?.AudioTrack);
-        set => SetTrackByIndex(_mediaPlayer?.AudioTrackDescription, value, id => _mediaPlayer?.SetAudioTrack(id), "Audio");
+        get => IndexOfTrack(AudioChoices, _mediaPlayer?.AudioTrack);
+        set => SetTrackByIndex(AudioChoices, value, id => _mediaPlayer?.SetAudioTrack(id), "Audio");
     }
 
-    /// <summary>Index into <see cref="SubtitleTracks"/>; entry 0 is VLC's "Disable".</summary>
+    /// <summary>Index zero is always Off, regardless of VLC's track IDs and list order.</summary>
     public int SelectedSubtitleTrack
     {
-        get => IndexOfTrack(_mediaPlayer?.SpuDescription, _mediaPlayer?.Spu);
-        set => SetTrackByIndex(_mediaPlayer?.SpuDescription, value, id => _mediaPlayer?.SetSpu(id), "Subtitle");
-    }
-
-    private string[] TrackNames(LibVLCSharp.Shared.Structures.TrackDescription[]? tracks, string fallback)
-    {
-        if (_isDisposed || tracks == null)
-            return [];
-        return tracks.Select(track => string.IsNullOrWhiteSpace(track.Name) ? $"{fallback} {track.Id}" : track.Name).ToArray();
+        get => IndexOfTrack(SubtitleChoices, _mediaPlayer?.Spu) + 1;
+        set
+        {
+            if (value == 0 && !_isDisposed)
+                _mediaPlayer?.SetSpu(-1);
+            else if (value > 0)
+                SetTrackByIndex(SubtitleChoices, value - 1, id => _mediaPlayer?.SetSpu(id), "Subtitle");
+        }
     }
 
     private int IndexOfTrack(LibVLCSharp.Shared.Structures.TrackDescription[]? tracks, int? id)
@@ -435,7 +445,9 @@ public class VideoPlayerService : IVideoPlayerService
         _mediaPlayer.LengthChanged += OnLengthChanged;
         _mediaPlayer.TimeChanged += OnTimeChanged;
         _mediaPlayer.SeekableChanged += OnSeekableChanged;
-        _mediaPlayer.ESAdded += OnElementaryStreamAdded;
+        _mediaPlayer.ESAdded += OnTracksChanged;
+        _mediaPlayer.ESDeleted += OnTracksChanged;
+        _mediaPlayer.ESSelected += OnTracksChanged;
     }
 
     private void DetachEventHandlers()
@@ -449,7 +461,9 @@ public class VideoPlayerService : IVideoPlayerService
         _mediaPlayer.LengthChanged -= OnLengthChanged;
         _mediaPlayer.TimeChanged -= OnTimeChanged;
         _mediaPlayer.SeekableChanged -= OnSeekableChanged;
-        _mediaPlayer.ESAdded -= OnElementaryStreamAdded;
+        _mediaPlayer.ESAdded -= OnTracksChanged;
+        _mediaPlayer.ESDeleted -= OnTracksChanged;
+        _mediaPlayer.ESSelected -= OnTracksChanged;
     }
 
     /// <summary>
@@ -513,7 +527,7 @@ public class VideoPlayerService : IVideoPlayerService
 
     private void OnSeekableChanged(object? sender, MediaPlayerSeekableChangedEventArgs e) => Guarded("SeekableChanged", ApplyPendingSeek);
 
-    private void OnElementaryStreamAdded(object? sender, MediaPlayerESAddedEventArgs e) => Guarded("ESAdded", () =>
+    private void OnTracksChanged(object? sender, EventArgs e) => Guarded("TracksChanged", () =>
         TracksChanged?.Invoke(this, EventArgs.Empty));
 
     private void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs e) => Guarded("TimeChanged", () =>
@@ -598,10 +612,13 @@ public class VideoPlayerService : IVideoPlayerService
             _currentMedia = new Media(_libVLC, ToVlcPath(fullPath), FromType.FromPath);
             foreach (var subtitle in FindSubtitleFiles(fullPath))
             {
-                _currentMedia.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(subtitle).AbsoluteUri);
+                // Offer companion subtitles without forcing them on when the file opens.
+                _currentMedia.AddSlave(MediaSlaveType.Subtitle, 0, new Uri(subtitle).AbsoluteUri);
                 _logger?.LogDebug("Attached subtitle {Subtitle}", Path.GetFileName(subtitle));
             }
-            foreach (var dub in FindDubbedAudioFiles(fullPath))
+            var dubs = FindDubbedAudioFiles(fullPath);
+            _trackLabels = PlayerTrackLabels.Read(fullPath, dubs);
+            foreach (var dub in dubs)
             {
                 _currentMedia.AddSlave(MediaSlaveType.Audio, 4, new Uri(dub).AbsoluteUri);
                 _logger?.LogDebug("Attached dubbed audio {Audio}", Path.GetFileName(dub));

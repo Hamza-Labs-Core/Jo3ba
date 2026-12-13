@@ -127,21 +127,66 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
     public void Tracks_ShouldAppearAsTheyAreFoundAndOfferAChoiceOnlyWhenThereIsOne()
     {
         var (vm, player) = CreatePlayer(duration: 600);
-        player.SetupGet(p => p.AudioTracks).Returns(["Disable", "Track 1 - [Arabic]", "Track 2 - [Spanish]"]);
-        player.SetupGet(p => p.SubtitleTracks).Returns(["Disable"]);
-        player.SetupGet(p => p.SelectedAudioTrack).Returns(1);
+        player.SetupGet(p => p.AudioTracks).Returns(["Arabic", "Spanish"]);
+        player.SetupGet(p => p.SubtitleTracks).Returns(["Off"]);
+        player.SetupGet(p => p.SelectedAudioTrack).Returns(0);
 
         player.Raise(p => p.TracksChanged += null, EventArgs.Empty);
         Flush();
 
-        vm.AvailableAudioTracks.Should().HaveCount(3);
+        vm.AvailableAudioTracks.Should().HaveCount(2);
         vm.HasAudioTrackChoice.Should().BeTrue();
-        vm.HasSubtitleChoice.Should().BeFalse("only \"Disable\" is not a choice");
-        vm.SelectedAudioTrack.Should().Be(1);
+        vm.HasSubtitleChoice.Should().BeFalse();
+        vm.SelectedAudioTrack.Should().Be(0);
         player.VerifySet(p => p.SelectedAudioTrack = It.IsAny<int>(), Times.Never, "showing the current track does not change it");
 
-        vm.SelectedAudioTrack = 2;
-        player.VerifySet(p => p.SelectedAudioTrack = 2, Times.Once);
+        vm.SelectedAudioTrack = 1;
+        player.VerifySet(p => p.SelectedAudioTrack = 1, Times.Once);
+    }
+
+    [Fact]
+    public void TrackLabels_ShouldUseDownloadLanguageAndCompanionTagWhenBothStreamsSayEnglish()
+    {
+        var file = Touch("Episode.webm");
+        var dub = Touch("Episode.en-GB.webm");
+        File.WriteAllText(Path.ChangeExtension(file, ".info.json"), """{"language":"ar"}""");
+        var labels = PlayerTrackLabels.Read(file, [dub]);
+        labels.Audio(["Track 1 - [English]", "Track 2 - [English]"])
+            .Should().Equal("Arabic · Main", "English (GB) · Dub");
+    }
+
+    [Fact]
+    public void TrackLabels_ShouldAvoidGuessingSourcesForAmbiguousTracksOrUnreadableMetadata()
+    {
+        var file = Touch("Episode.webm");
+        File.WriteAllText(Path.ChangeExtension(file, ".info.json"), "{");
+        var labels = PlayerTrackLabels.Read(file, []);
+        labels.Audio(["Track 1 - [English]", "Track 2 - [English]", "Commentary", null])
+            .Should().Equal("English · Track 1", "English · Track 2", "Commentary", "Track 4");
+        labels.Audio(["Track 1 - [Arabic]"]).Should().Equal("Arabic");
+    }
+
+    [Fact]
+    public void Captions_ShouldFollowLateTrackSelectionAndToggleBackToTheLastLanguage()
+    {
+        var (vm, player) = CreatePlayer(60);
+        player.SetupGet(p => p.SubtitleTracks).Returns(["Off", "English", "Spanish"]);
+        player.SetupProperty(p => p.SelectedSubtitleTrack, 0);
+        player.Raise(p => p.TracksChanged += null, EventArgs.Empty);
+        Flush();
+        vm.CaptionsEnabled.Should().BeFalse();
+        player.Object.SelectedSubtitleTrack = 2;
+        player.Raise(p => p.TracksChanged += null, EventArgs.Empty);
+        Flush();
+        vm.CaptionsEnabled.Should().BeTrue();
+        vm.SelectedSubtitleTrack.Should().Be(2);
+        vm.CaptionsEnabled = false;
+        player.Object.SelectedSubtitleTrack.Should().Be(0);
+        vm.CaptionsEnabled = true;
+        player.Object.SelectedSubtitleTrack.Should().Be(2);
+        vm.SelectedSubtitleTrack = 0;
+        vm.CaptionsEnabled.Should().BeFalse();
+        player.VerifySet(p => p.SelectedAudioTrack = It.IsAny<int>(), Times.Never);
     }
 
     [Fact]

@@ -43,7 +43,7 @@ public interface IVideoPlayerService : IDisposable
     bool IsFullscreen { get; set; }
 
     /// <summary>
-    /// Get available audio tracks
+    /// Available audio tracks, excluding VLC's synthetic disable entry.
     /// </summary>
     string[] AudioTracks { get; }
 
@@ -58,7 +58,7 @@ public interface IVideoPlayerService : IDisposable
     int SelectedAudioTrack { get; set; }
 
     /// <summary>
-    /// Selected subtitle track index (-1 = none)
+    /// Selected subtitle track index (0 = Off, positive values select captions).
     /// </summary>
     int SelectedSubtitleTrack { get; set; }
 

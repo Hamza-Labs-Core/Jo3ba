@@ -284,10 +284,11 @@
         </Grid>
 
         <!-- Queue mode controls + Audio (dubs) and subtitle choice -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4,0,0">
+          <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
             <Button Content="{DynamicResource Loc.Action.Shuffle}"
                     Command="{Binding ToggleShuffleCommand}"
+                    Margin="0,0,8,0"
                     IsEnabled="{Binding HasQueue}"
                     Classes.active="{Binding IsShuffled}"
                     Height="28"
@@ -296,6 +297,7 @@
                     AutomationProperties.Name="Shuffle queue" />
             <Button Content="{Binding RepeatModeLabel}"
                     Command="{Binding CycleRepeatModeCommand}"
+                    Margin="0,0,8,0"
                     Height="28"
                     Padding="10,2"
                     ToolTip.Tip="Cycle repeat mode: Off, Repeat All, Repeat One (R)"
@@ -305,16 +307,20 @@
                       IsEnabled="{Binding HasQueue}"
                       VerticalAlignment="Center"
                       ToolTip.Tip="Automatically play the next video in the queue when this one finishes" />
-          </StackPanel>
+          </WrapPanel>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <ComboBox AutomationProperties.Name="Audio track" MinWidth="120" Height="28"
-                      ToolTip.Tip="Audio track (dubbed languages)"
-                      ItemsSource="{Binding AvailableAudioTracks}" SelectedIndex="{Binding SelectedAudioTrack}"
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <TextBlock Text="Audio" VerticalAlignment="Center"/>
+            <ComboBox AutomationProperties.Name="Audio track" MinWidth="120" MaxWidth="210" PlaceholderText="No audio"
+                      ToolTip.Tip="Choose the audio track. Use the speaker button or M to mute."
+                      ItemsSource="{Binding AvailableAudioTracks}" SelectedIndex="{Binding SelectedAudioTrack, Mode=TwoWay}"
                       IsEnabled="{Binding HasAudioTrackChoice}" />
-            <ComboBox AutomationProperties.Name="Subtitle track" MinWidth="120" Height="28"
-                      ToolTip.Tip="Subtitle track"
-                      ItemsSource="{Binding AvailableSubtitleTracks}" SelectedIndex="{Binding SelectedSubtitleTrack}"
+            <CheckBox Content="CC" AutomationProperties.Name="Closed captions" Margin="8,0,0,0"
+                      VerticalAlignment="Center" ToolTip.Tip="Turn captions on or off (C)"
+                      IsChecked="{Binding CaptionsEnabled, Mode=TwoWay}" IsEnabled="{Binding HasSubtitleChoice}"/>
+            <ComboBox AutomationProperties.Name="Subtitle track" MinWidth="100" MaxWidth="175" PlaceholderText="Off"
+                      ToolTip.Tip="Choose a caption language or Off (C)"
+                      ItemsSource="{Binding AvailableSubtitleTracks}" SelectedIndex="{Binding SelectedSubtitleTrack, Mode=TwoWay}"
                       IsEnabled="{Binding HasSubtitleChoice}" />
           </StackPanel>
         </Grid>

@@ -94,6 +94,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private int _selectedAudioTrack = -1;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CaptionsEnabled))]
     private int _selectedSubtitleTrack = -1;
 
     [ObservableProperty]
@@ -278,6 +279,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
             _lastKnownPosition = 0;
             Position = 0;
+            _lastCaptionTrack = 1;
             // Opening the file touches the disk (and subtitle/dub scans); keep it off the UI thread
             await Task.Run(() => _playerService.LoadMedia(resolvedPath!));
             if (_isClosing || _isDisposed)
@@ -527,8 +529,23 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedSubtitleTrackChanged(int value)
     {
+        if (value > 0)
+            _lastCaptionTrack = value;
         if (!_suppressTrackChange && value >= 0)
             _playerService.SelectedSubtitleTrack = value;
+    }
+
+    private int _lastCaptionTrack = 1;
+
+    public bool CaptionsEnabled
+    {
+        get => SelectedSubtitleTrack > 0;
+        set
+        {
+            if (_suppressTrackChange || !HasSubtitleChoice || value == CaptionsEnabled)
+                return;
+            SelectedSubtitleTrack = value ? (_lastCaptionTrack < AvailableSubtitleTracks.Count ? _lastCaptionTrack : 1) : 0;
+        }
     }
 
     partial void OnAvailableAudioTracksChanged(List<string> value) => OnPropertyChanged(nameof(HasAudioTrackChoice));
@@ -540,7 +557,10 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     {
         PlayerState = e.NewState;
         if (e.NewState == PlayerState.Playing)
+        {
+            RefreshTracks();
             TryResume();
+        }
     });
 
     /// <summary>
@@ -615,19 +635,26 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     {
         var audio = _playerService.AudioTracks.ToList();
         var subtitles = _playerService.SubtitleTracks.ToList();
-        if (!audio.SequenceEqual(AvailableAudioTracks))
-            AvailableAudioTracks = audio;
-        if (!subtitles.SequenceEqual(AvailableSubtitleTracks))
-            AvailableSubtitleTracks = subtitles;
+        // Replacing ItemsSource can also change SelectedIndex through the two-way binding.
         _suppressTrackChange = true;
-        SelectedAudioTrack = _playerService.SelectedAudioTrack;
-        SelectedSubtitleTrack = _playerService.SelectedSubtitleTrack;
-        _suppressTrackChange = false;
+        try
+        {
+            if (!audio.SequenceEqual(AvailableAudioTracks))
+                AvailableAudioTracks = audio;
+            if (!subtitles.SequenceEqual(AvailableSubtitleTracks))
+                AvailableSubtitleTracks = subtitles;
+            SelectedAudioTrack = _playerService.SelectedAudioTrack;
+            SelectedSubtitleTrack = _playerService.SelectedSubtitleTrack;
+        }
+        finally
+        {
+            _suppressTrackChange = false;
+        }
     }
 
     private bool _suppressTrackChange;
 
-    public bool HasAudioTrackChoice => AvailableAudioTracks.Count > 2;
+    public bool HasAudioTrackChoice => AvailableAudioTracks.Count > 1;
 
     public bool HasSubtitleChoice => AvailableSubtitleTracks.Count > 1;
 
