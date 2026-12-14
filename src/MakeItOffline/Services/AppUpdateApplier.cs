@@ -371,7 +371,7 @@ public static class AppUpdateApplier
                 {
                     File.Copy(sourceFile, tempFile, overwrite: true);
                     PreserveUnixMode(sourceFile, tempFile);
-                    File.Move(tempFile, targetFile, overwrite: true);
+                    CommitReplacement(tempFile, targetFile, options, log);
                 }
                 return;
             }
@@ -391,6 +391,40 @@ public static class AppUpdateApplier
         }
 
         throw new IOException($"Could not replace {targetFile} after {retries} attempts. {lastException?.Message}", lastException);
+    }
+
+    private static void CommitReplacement(string tempFile, string targetFile, AppUpdateApplyOptions options, UpdaterLog log)
+    {
+        try
+        {
+            File.Move(tempFile, targetFile, overwrite: true);
+        }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() &&
+            string.Equals(Path.GetFileName(targetFile), options.ExecutableName, StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(targetFile))
+        {
+            // Windows can refuse to overwrite a mapped executable but still allow ReplaceFile
+            // to rename the old image. Keep that rename on the install volume, even when
+            // the staging directory and the transaction's rollback copy are on another drive.
+            var previous = $"{tempFile}.old";
+            log.Write($"Windows denied overwrite of {options.ExecutableName}. Trying replacement with a backup.");
+            try
+            {
+                File.Replace(tempFile, targetFile, previous);
+            }
+            catch
+            {
+                // ReplaceFile can fail after renaming the original. This move is not yet
+                // recorded in the transaction, so restore its name before the next retry.
+                if (File.Exists(previous) && !File.Exists(targetFile))
+                    File.Move(previous, targetFile);
+                throw;
+            }
+
+            TryDelete(previous);
+            if (File.Exists(previous))
+                log.Write($"Windows still has the previous executable open at {previous}.");
+        }
     }
 
     private static async Task RollbackAsync(
@@ -427,7 +461,7 @@ public static class AppUpdateApplier
                 {
                     File.Copy(backupPath, tempFile, overwrite: true);
                     PreserveUnixMode(backupPath, tempFile);
-                    File.Move(tempFile, targetPath, overwrite: true);
+                    CommitReplacement(tempFile, targetPath, options, log);
                     restored = true;
                 }
                 catch (Exception ex)

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -109,6 +110,55 @@ public class AppUpdateApplierTests : IDisposable
         File.ReadAllText(Path.Combine(target, "app.exe")).Should().Be("new");
         File.Exists(Path.Combine(_tempDir, "staging", "backup", "av_libglesv2.dll")).Should().BeFalse();
         File.ReadAllText(options.LogFilePath).Should().Contain("Skipped 1 unchanged files");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_OnWindows_ShouldReplaceAMappedExecutableAndKeepTheBackup()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = Directory.CreateDirectory(Path.Combine(_tempDir, "staging", "extracted")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(_tempDir, "install")).FullName;
+        var executable = Path.Combine(target, "app.exe");
+        // Keep a real Windows image mapped without starting another copy of the application.
+        var original = Path.Combine(Environment.SystemDirectory, "findstr.exe");
+        File.Copy(original, executable);
+        File.WriteAllText(Path.Combine(source, "app.exe"), "replacement");
+        var options = new AppUpdateApplyOptions
+        {
+            SourceDirectory = source,
+            TargetDirectory = target,
+            ExecutableName = "app.exe",
+            TargetVersion = "0.3.47-beta",
+            ResultFilePath = Path.Combine(_tempDir, "result.json"),
+            LogFilePath = Path.Combine(_tempDir, "updater.log"),
+            NoRelaunch = true,
+            CopyRetryCount = 1
+        };
+
+        using var reader = Process.Start(new ProcessStartInfo(executable, "pattern")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true
+        })!;
+        try
+        {
+            var result = await AppUpdateApplier.ApplyAsync(options);
+            reader.HasExited.Should().BeFalse();
+            result.Should().Be(0, File.ReadAllText(options.LogFilePath));
+            File.ReadAllText(executable).Should().Be("replacement");
+            File.ReadAllBytes(Path.Combine(_tempDir, "staging", "backup", "app.exe"))
+                .Should().Equal(File.ReadAllBytes(original));
+        }
+        finally
+        {
+            reader.StandardInput.Close();
+            if (!reader.WaitForExit(5000))
+                reader.Kill();
+        }
     }
 
     [Fact]
