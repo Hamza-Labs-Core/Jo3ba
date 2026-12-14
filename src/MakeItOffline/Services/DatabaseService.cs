@@ -59,6 +59,9 @@ public class DatabaseService : System.IDisposable
         if (repaired > 0)
             LoggerService.ForContext<DatabaseService>().LogInformation("Detached {Count} incorrect partial title matches. Original links saved in RepairedFileLinks.", repaired);
         await VideoRepository.BackfillUnavailableAsync(_context).ConfigureAwait(false);
+        var cleared = await WatchHistoryRepository.ClearStaleNewMarksAsync(_context).ConfigureAwait(false);
+        if (cleared > 0)
+            LoggerService.ForContext<DatabaseService>().LogInformation("Cleared stale New marks on {Count} played videos.", cleared);
 
         // Indexes on tables that existing databases already have, and the search index
         var indexSetup = new LibraryIndexSetup(_context);

@@ -97,7 +97,7 @@ public class Video
 
     // States the user tracks, like Tartube's new, waiting and bookmark marks. Independent of the download status.
 
-    /// <summary>Downloaded and not watched since (Tartube: new). Cleared by watching or by "Mark as not new".</summary>
+    /// <summary>Downloaded and not played since. Cleared by saved progress, Mark watched or Mark as not new.</summary>
     public bool IsNew { get; set; }
     public DateTime? NewSince { get; set; }
 
