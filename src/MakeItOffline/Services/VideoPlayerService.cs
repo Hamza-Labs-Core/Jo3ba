@@ -135,7 +135,7 @@ public class VideoPlayerService : IVideoPlayerService
     /// <summary>Tracked here; the player window applies it (an embedded video surface cannot go fullscreen itself).</summary>
     public bool IsFullscreen { get; set; }
 
-    private PlayerTrackLabels _trackLabels = new(null, []);
+    private PlayerAudioMenu _audioMenu = new(new(null, []), []);
 
     // VLC adds a synthetic "Disable" entry with ID -1. Use the same filtered order for
     // presentation, selection and changes. Mute is a separate control.
@@ -145,23 +145,7 @@ public class VideoPlayerService : IVideoPlayerService
     private LibVLCSharp.Shared.Structures.TrackDescription[] SubtitleChoices =>
         _mediaPlayer?.SpuDescription?.Where(t => t.Id != -1).ToArray() ?? [];
 
-    public string[] AudioTracks
-    {
-        get
-        {
-            var labels = _trackLabels;
-            var names = AudioChoices.Select(t => t.Name).ToArray();
-            if (labels.DubLanguages.Length < 2 || names.Length != labels.DubLanguages.Length + 1)
-                return labels.Audio(names);
-
-            // VLC orders the companions by priority before it creates the streams.
-            // Read that order from the playing media, keeping the same indices as AudioChoices.
-            using var media = _mediaPlayer?.Media;
-            var order = media?.Slaves?.Where(s => s.Type == MediaSlaveType.Audio)
-                .Select(s => Path.GetExtension(Path.GetFileNameWithoutExtension(s.Uri)).TrimStart('.')).ToArray();
-            return labels.Audio(names, order);
-        }
-    }
+    public string[] AudioTracks => _audioMenu.Names(AudioChoices);
 
     public string[] SubtitleTracks =>
         ["Off", .. PlayerTrackLabels.Distinguish(SubtitleChoices.Select((t, i) => PlayerTrackLabels.Label(t.Name, i, "Subtitle")).ToArray())];
@@ -169,8 +153,12 @@ public class VideoPlayerService : IVideoPlayerService
     /// <summary>Index into <see cref="AudioTracks"/> (VLC's own ids are not list positions).</summary>
     public int SelectedAudioTrack
     {
-        get => IndexOfTrack(AudioChoices, _mediaPlayer?.AudioTrack);
-        set => SetTrackByIndex(AudioChoices, value, id => _mediaPlayer?.SetAudioTrack(id), "Audio");
+        get => _audioMenu.Selected(AudioChoices, _mediaPlayer?.AudioTrack);
+        set
+        {
+            if (!_isDisposed && _mediaPlayer is { } player && State is PlayerState.Playing or PlayerState.Paused)
+                _audioMenu.Select(AudioChoices, value, player);
+        }
     }
 
     /// <summary>Index zero is always Off, regardless of VLC's track IDs and list order.</summary>
@@ -544,7 +532,12 @@ public class VideoPlayerService : IVideoPlayerService
     private void OnSeekableChanged(object? sender, MediaPlayerSeekableChangedEventArgs e) => Guarded("SeekableChanged", ApplyPendingSeek);
 
     private void OnTracksChanged(object? sender, EventArgs e) => Guarded("TracksChanged", () =>
-        TracksChanged?.Invoke(this, EventArgs.Empty));
+    {
+        // Playing refreshes the complete list. Avoid asking the UI to enumerate
+        // partially created streams or streams that VLC is tearing down.
+        if (State is PlayerState.Playing or PlayerState.Paused)
+            TracksChanged?.Invoke(this, EventArgs.Empty);
+    });
 
     private void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs e) => Guarded("TimeChanged", () =>
     {
@@ -633,12 +626,11 @@ public class VideoPlayerService : IVideoPlayerService
                 _logger?.LogDebug("Attached subtitle {Subtitle}", Path.GetFileName(subtitle));
             }
             var dubs = FindDubbedAudioFiles(fullPath);
-            _trackLabels = PlayerTrackLabels.Read(fullPath, dubs);
-            foreach (var dub in dubs)
-            {
-                _currentMedia.AddSlave(MediaSlaveType.Audio, 4, new Uri(dub).AbsoluteUri);
-                _logger?.LogDebug("Attached dubbed audio {Audio}", Path.GetFileName(dub));
-            }
+            // With external audio, VLC 3's Matroska demuxer can lose the playback clock
+            // on seek. Use avformat for these files only, keeping all dubs selectable.
+            if (dubs.Count > 0 && Path.GetExtension(fullPath).ToLowerInvariant() is ".webm" or ".mkv")
+                _currentMedia.AddOption(":demux=avformat,any");
+            _audioMenu = new PlayerAudioMenu(PlayerTrackLabels.Read(fullPath, dubs), dubs);
 
             if (_mediaPlayer != null)
             {
@@ -732,16 +724,25 @@ public class VideoPlayerService : IVideoPlayerService
             return;
         }
 
-        if (_mediaPlayer?.Media == null)
+        if (_mediaPlayer == null || _currentMedia == null)
         {
             _logger?.LogWarning("Cannot play - no media loaded");
             return;
         }
 
         _logger?.LogDebug("Starting playback");
+        if (State is PlayerState.Loading or PlayerState.Playing)
+            return;
+        if (State == PlayerState.Paused)
+        {
+            _mediaPlayer.SetPause(false);
+            return;
+        }
         // Opening happens now; a file that never starts is reported instead of spinning forever
         if (_mediaPlayer.State is VLCState.NothingSpecial or VLCState.Stopped or VLCState.Ended or VLCState.Error)
         {
+            _audioMenu = _audioMenu.ForReplay(_currentMedia);
+            _lastReportedTimeMs = -1;
             State = PlayerState.Loading;
             StartLoadWatchdog();
         }
@@ -757,7 +758,7 @@ public class VideoPlayerService : IVideoPlayerService
             return;
 
         _logger?.LogDebug("Pausing playback");
-        _mediaPlayer.Pause();
+        _mediaPlayer.SetPause(true);
     }
 
     public void Stop()
@@ -769,6 +770,9 @@ public class VideoPlayerService : IVideoPlayerService
             return;
 
         _logger?.LogDebug("Stopping playback");
+        _loadWatchdog?.Cancel();
+        _pendingSeekSeconds = null;
+        State = PlayerState.Stopped;
         _mediaPlayer.Stop();
     }
 

@@ -38,7 +38,7 @@ public static class PlayerWindow
                 Title = videos[clampedStart].Title,
                 Width = 1000,
                 Height = 700,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 Content = new TextBlock
                 {
                     Text = "Loading video player…",
@@ -46,7 +46,6 @@ public static class PlayerWindow
                     VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
                 }
             };
-            var closed = false;
             var startup = Task.CompletedTask;
             var stop = Task.CompletedTask;
             VideoPlayerViewModel? player = null;
@@ -54,7 +53,6 @@ public static class PlayerWindow
             PropertyChangedEventHandler? titleSync = null;
             window.Closing += (_, _) =>
             {
-                closed = true;
                 if (player != null)
                 {
                     if (titleSync != null)
@@ -64,12 +62,14 @@ public static class PlayerWindow
                 view?.DetachPlayer();
             };
 
-            var shown = window.ShowDialog(owner);
-            await VideoPlayerService.WarmUpAsync(services.GetService<ILoggerService>());
-
             using var scope = services.CreateScope();
-            if (!closed)
+            var closed = ShowIndependently(window, owner);
+            try
             {
+                await VideoPlayerService.WarmUpAsync(services.GetService<ILoggerService>());
+                if (closed.IsCompleted)
+                    return;
+
                 player = ActivatorUtilities.CreateInstance<VideoPlayerViewModel>(scope.ServiceProvider);
                 titleSync = (_, args) =>
                 {
@@ -84,16 +84,42 @@ public static class PlayerWindow
                     ? loading.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true)
                     : loading.LoadVideoAsync(videos[clampedStart], autoplay: true);
                 window.Content = view;
+                await closed;
             }
-
-            await shown;
-            await startup;
-            await stop;
-            player?.Dispose();
+            finally
+            {
+                if (!closed.IsCompleted)
+                    window.Close();
+                try
+                {
+                    await Task.WhenAll(startup, stop);
+                }
+                finally
+                {
+                    player?.Dispose();
+                }
+            }
         }
         finally
         {
             _isOpen = false;
         }
+    }
+
+    // Keep the library interactive and let it come in front of the player. Callers
+    // still wait for playback to finish before refreshing their page.
+    internal static Task ShowIndependently(Window window, Window launcher)
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void ClosePlayer(object? sender, EventArgs e) => window.Close();
+        window.Closed += (_, _) =>
+        {
+            launcher.Closed -= ClosePlayer;
+            closed.TrySetResult();
+        };
+        window.Show();
+        if (!closed.Task.IsCompleted)
+            launcher.Closed += ClosePlayer;
+        return closed.Task;
     }
 }

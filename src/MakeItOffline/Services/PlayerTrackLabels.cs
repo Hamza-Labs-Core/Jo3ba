@@ -70,23 +70,12 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
         return name;
     }
 
-    internal string[] Audio(string?[] names, string[]? playbackOrder = null)
+    internal string[] Audio(string?[] embedded)
     {
-        var labels = names.Select((name, i) => Label(name, i, "Track")).ToArray();
-        // A subtitle with a different priority can reorder VLC's audio slaves. Never
-        // assign multiple languages from directory order or a partially loaded list.
-        var dubs = DubLanguages.Length == 1 ? DubLanguages : playbackOrder;
-        if (DubLanguages.Length > 0 && names.Length == DubLanguages.Length + 1 &&
-            dubs != null && dubs.Length == DubLanguages.Length &&
-            new HashSet<string>(DubLanguages, StringComparer.OrdinalIgnoreCase).SetEquals(dubs))
-        {
-            labels[0] = $"{MainLanguage ?? labels[0]} · Main";
-            for (var i = 0; i < dubs.Length; i++)
-                labels[i + 1] = $"{Language(dubs[i]) ?? dubs[i]} · Dub";
-        }
-        else if (names.Length > 0 && names.Length <= DubLanguages.Length + 1 && MainLanguage != null)
-            labels[0] = DubLanguages.Length == 0 ? MainLanguage : $"{MainLanguage} · Main";
-        return Distinguish(labels);
+        var labels = embedded.Select((name, i) => Label(name, i, "Track")).ToArray();
+        if (labels.Length == 1)
+            labels[0] = (MainLanguage ?? labels[0]) + (DubLanguages.Length > 0 ? " · Main" : "");
+        return Distinguish([.. labels, .. DubLanguages.Select(tag => $"{Language(tag) ?? tag} · Dub")]);
     }
 
     internal static string[] Distinguish(string[] labels)

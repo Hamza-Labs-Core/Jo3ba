@@ -11,10 +11,10 @@
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
 
     <!-- Version Information -->
-    <Version>0.3.48-beta</Version>
-    <AssemblyVersion>0.3.48.0</AssemblyVersion>
-    <FileVersion>0.3.48.0</FileVersion>
-    <InformationalVersion>0.3.48-beta+$(SourceRevisionId)</InformationalVersion>
+    <Version>0.3.49-beta</Version>
+    <AssemblyVersion>0.3.49.0</AssemblyVersion>
+    <FileVersion>0.3.49.0</FileVersion>
+    <InformationalVersion>0.3.49-beta+$(SourceRevisionId)</InformationalVersion>
 
     <!-- Application Metadata -->
     <Product>Make-It-Offline</Product>
