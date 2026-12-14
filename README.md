@@ -5,7 +5,7 @@
 [![Release](https://github.com/meywd/Make-It-Offline/actions/workflows/release.yml/badge.svg)](https://github.com/meywd/Make-It-Offline/actions/workflows/release.yml)
 [![codecov](https://codecov.io/gh/meywd/Make-It-Offline/branch/main/graph/badge.svg)](https://codecov.io/gh/meywd/Make-It-Offline)
 [![Test Coverage](https://img.shields.io/badge/coverage-85%25%2B-brightgreen)](docs/test-coverage-summary.md)
-[![Version](https://img.shields.io/badge/version-0.3.46--beta-blue)](docs/releases/v0.3.46-beta.md)
+[![Version](https://img.shields.io/badge/version-0.3.47--beta-blue)](docs/releases/v0.3.47-beta.md)
 
 A modern, high-performance video downloading and management application - the next-generation replacement for Tartube with 10x better performance.
 

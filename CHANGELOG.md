@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.47-beta] - 2026-12-13
+
+### Fixed
+- On Windows, if the app exits but Windows still denies overwriting its executable, the updater now tries replacing it with a same-drive backup. The existing rollback copy remains available if a later file fails.
+
 ## [0.3.46-beta] - 2026-12-13
 
 ### Fixed
