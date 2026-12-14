@@ -34,7 +34,8 @@ public sealed class HiddenScreenTests(AppFixture app)
     public async Task Player_ShouldChangeSpeedAndVolume()
     {
         await OpenAsync("player");
-        await app.RunAsync("click", "button:1.5x");
+        await app.RunAsync("click", "button:Playback speed");
+        await app.RunAsync("click", "menuitem:1.5×");
         (await app.RunAsync("vm", "get", "VideoPlayer.PlaybackSpeed")).Should().Be("1.5");
         await app.RunAsync("set", "slider:Volume", "0.25");
         (await app.RunAsync("get", "slider:Volume")).Should().Be("0.25");

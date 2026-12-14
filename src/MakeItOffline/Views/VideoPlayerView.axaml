@@ -8,6 +8,19 @@
              x:Class="MakeItOffline.Avalonia.Views.VideoPlayerView"
              x:DataType="vm:VideoPlayerViewModel">
 
+  <UserControl.Resources>
+    <ControlTheme x:Key="TrackMenu" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource {x:Type MenuFlyoutPresenter}}">
+      <Setter Property="MaxHeight" Value="320"/>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Button#CaptionsButton.active">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
   <Design.DataContext>
     <vm:VideoPlayerViewModel />
   </Design.DataContext>
@@ -110,7 +123,8 @@
       <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*">
 
         <!-- Progress Bar -->
-        <Slider Grid.Row="0"
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+          <Slider Grid.Column="0"
                 x:Name="ProgressSlider"
                 AutomationProperties.Name="Playback position"
                 Minimum="0"
@@ -119,13 +133,31 @@
                 TickFrequency="1"
                 IsSnapToTickEnabled="False"
                 Foreground="{DynamicResource AccentBrush}"
-                Margin="0,0,0,10" />
+                VerticalAlignment="Center" />
+          <!-- Time Display -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal"
+                      Spacing="5"
+                      VerticalAlignment="Center"
+                      Margin="12,0,0,0">
+            <TextBlock Text="{Binding PositionText}"
+                       Foreground="{DynamicResource TextPrimaryBrush}"
+                       FontSize="13"
+                       FontFamily="Consolas" />
+            <TextBlock Text="/"
+                       Foreground="{DynamicResource TextTertiaryBrush}"
+                       FontSize="13" />
+            <TextBlock Text="{Binding DurationText}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       FontSize="13"
+                       FontFamily="Consolas" />
+          </StackPanel>
+        </Grid>
 
         <!-- Main Controls -->
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,5">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,5">
 
           <!-- Left: Playback Controls -->
-          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+          <WrapPanel Grid.Column="0" Orientation="Horizontal" ItemSpacing="8" LineSpacing="4" VerticalAlignment="Center">
 
             <!-- Previous in Queue -->
             <Button Command="{Binding PlayPreviousCommand}"
@@ -179,75 +211,10 @@
               <TextBlock Text="⏩" FontSize="16" />
             </Button>
 
-            <!-- Time Display -->
-            <StackPanel Orientation="Horizontal"
-                        Spacing="5"
-                        VerticalAlignment="Center"
-                        Margin="10,0,0,0">
-              <TextBlock Text="{Binding PositionText}"
-                         Foreground="{DynamicResource TextPrimaryBrush}"
-                         FontSize="13"
-                         FontFamily="Consolas" />
-              <TextBlock Text="/"
-                         Foreground="{DynamicResource TextTertiaryBrush}"
-                         FontSize="13" />
-              <TextBlock Text="{Binding DurationText}"
-                         Foreground="{DynamicResource TextSecondaryBrush}"
-                         FontSize="13"
-                         FontFamily="Consolas" />
-            </StackPanel>
-
-          </StackPanel>
-
-          <!-- Center: Speed Control -->
-          <StackPanel Grid.Column="1"
-                      Orientation="Horizontal"
-                      Spacing="8"
-                      HorizontalAlignment="Center"
-                      VerticalAlignment="Center">
-            <TextBlock Text="Speed:"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       VerticalAlignment="Center" />
-
-            <Button Content="0.5x"
-                    Command="{Binding SetSpeedCommand}"
-                    CommandParameter="{x:Static vm:VideoPlayerViewModel.Speed0_5}"
-                    Width="50" Height="28"
-                    Classes.active="{Binding PlaybackSpeed, Converter={StaticResource EqualsConverter}, ConverterParameter=0.5}" />
-
-            <Button Content="0.75x"
-                    Command="{Binding SetSpeedCommand}"
-                    CommandParameter="{x:Static vm:VideoPlayerViewModel.Speed0_75}"
-                    Width="55" Height="28"
-                    Classes.active="{Binding PlaybackSpeed, Converter={StaticResource EqualsConverter}, ConverterParameter=0.75}" />
-
-            <Button Content="1x"
-                    Command="{Binding SetSpeedCommand}"
-                    CommandParameter="{x:Static vm:VideoPlayerViewModel.Speed1_0}"
-                    Width="45" Height="28"
-                    Classes.active="{Binding PlaybackSpeed, Converter={StaticResource EqualsConverter}, ConverterParameter=1.0}" />
-
-            <Button Content="1.25x"
-                    Command="{Binding SetSpeedCommand}"
-                    CommandParameter="{x:Static vm:VideoPlayerViewModel.Speed1_25}"
-                    Width="55" Height="28"
-                    Classes.active="{Binding PlaybackSpeed, Converter={StaticResource EqualsConverter}, ConverterParameter=1.25}" />
-
-            <Button Content="1.5x"
-                    Command="{Binding SetSpeedCommand}"
-                    CommandParameter="{x:Static vm:VideoPlayerViewModel.Speed1_5}"
-                    Width="50" Height="28"
-                    Classes.active="{Binding PlaybackSpeed, Converter={StaticResource EqualsConverter}, ConverterParameter=1.5}" />
-
-            <Button Content="2x"
-                    Command="{Binding SetSpeedCommand}"
-                    CommandParameter="{x:Static vm:VideoPlayerViewModel.Speed2_0}"
-                    Width="45" Height="28"
-                    Classes.active="{Binding PlaybackSpeed, Converter={StaticResource EqualsConverter}, ConverterParameter=2.0}" />
-          </StackPanel>
+          </WrapPanel>
 
           <!-- Right: Volume & Fullscreen -->
-          <StackPanel Grid.Column="2"
+          <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
                       Spacing="10"
                       VerticalAlignment="Center">
@@ -267,7 +234,7 @@
                       Value="{Binding Volume}"
                       Width="100"
                       VerticalAlignment="Center"
-                      ToolTip.Tip="Volume" />
+                      AutomationProperties.Name="Volume" ToolTip.Tip="Volume" />
             </StackPanel>
 
             <!-- Fullscreen Button -->
@@ -309,19 +276,20 @@
                       ToolTip.Tip="Automatically play the next video in the queue when this one finishes" />
           </WrapPanel>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <TextBlock Text="Audio" VerticalAlignment="Center"/>
-            <ComboBox AutomationProperties.Name="Audio track" MinWidth="120" MaxWidth="210" PlaceholderText="No audio"
-                      ToolTip.Tip="Choose the audio track. Use the speaker button or M to mute."
-                      ItemsSource="{Binding AvailableAudioTracks}" SelectedIndex="{Binding SelectedAudioTrack, Mode=TwoWay}"
-                      IsEnabled="{Binding HasAudioTrackChoice}" />
-            <CheckBox Content="CC" AutomationProperties.Name="Closed captions" Margin="8,0,0,0"
-                      VerticalAlignment="Center" ToolTip.Tip="Turn captions on or off (C)"
-                      IsChecked="{Binding CaptionsEnabled, Mode=TwoWay}" IsEnabled="{Binding HasSubtitleChoice}"/>
-            <ComboBox AutomationProperties.Name="Subtitle track" MinWidth="100" MaxWidth="175" PlaceholderText="Off"
-                      ToolTip.Tip="Choose a caption language or Off (C)"
-                      ItemsSource="{Binding AvailableSubtitleTracks}" SelectedIndex="{Binding SelectedSubtitleTrack, Mode=TwoWay}"
-                      IsEnabled="{Binding HasSubtitleChoice}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button x:Name="SpeedButton" Click="OpenPlayerMenu" AutomationProperties.Name="Playback speed" ToolTip.Tip="{Binding SpeedTip}"
+                    Width="36" Height="36" Padding="0">
+              <PathIcon Width="20" Height="20" Data="M 12,2 A 10,10 0 0 0 3.34,17 L 5.07,16 A 8,8 0 1 1 18.93,16 L 20.66,17 A 10,10 0 0 0 12,2 Z M 16.8,7.2 L 13.6,13.2 A 2,2 0 1 1 10.8,10.4 Z M 5,19 H 19 V 21 H 5 Z" />
+            </Button>
+            <Button x:Name="AudioButton" Click="OpenPlayerMenu" AutomationProperties.Name="Audio track" ToolTip.Tip="{Binding AudioTip}"
+                    Width="36" Height="36" Padding="0" ToolTip.ShowOnDisabled="True" IsEnabled="{Binding HasAudioTrackChoice}">
+              <PathIcon Width="20" Height="20" Data="M 1,9 H 3 V 15 H 1 Z M 6,5 H 8 V 19 H 6 Z M 11,1 H 13 V 23 H 11 Z M 16,6 H 18 V 18 H 16 Z M 21,9 H 23 V 15 H 21 Z" />
+            </Button>
+            <Button x:Name="CaptionsButton" Click="OpenPlayerMenu" AutomationProperties.Name="Closed captions" ToolTip.Tip="{Binding CaptionsTip}"
+                    Width="36" Height="36" Padding="0" Classes.active="{Binding CaptionsEnabled}"
+                    ToolTip.ShowOnDisabled="True" IsEnabled="{Binding HasSubtitleChoice}">
+              <PathIcon Width="21" Height="17" Data="M 3,3 H 21 Q 23,3 23,5 V 19 Q 23,21 21,21 H 3 Q 1,21 1,19 V 5 Q 1,3 3,3 Z M 3,5 V 19 H 21 V 5 Z M 11,8 H 5 V 16 H 11 V 13 H 9 V 14 H 7 V 10 H 9 V 11 H 11 Z M 19,8 H 13 V 16 H 19 V 13 H 17 V 14 H 15 V 10 H 17 V 11 H 19 Z" />
+            </Button>
           </StackPanel>
         </Grid>
 

@@ -161,21 +161,22 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "Play/Pause (Space)");
         await AppFixture.EventuallyAsync(async () => await PositionAsync() > 0, "it plays");
 
-        await app.RunAsync("press", "Space", "button:1x");
+        const string playerControl = "button:Playback speed";
+        await app.RunAsync("press", "Space", playerControl);
         var paused = await PositionAsync();
         await app.RunAsync("sleep", "1");
         (await PositionAsync()).Should().BeApproximately(paused, 0.6, "it is paused");
-        await app.RunAsync("press", "Space", "button:1x");
+        await app.RunAsync("press", "Space", playerControl);
 
-        await app.RunAsync("press", "Right", "button:1x");
+        await app.RunAsync("press", "Right", playerControl);
         await AppFixture.EventuallyAsync(async () => await PositionAsync() > 9, "it skips forward");
         await app.RunAsync("click", "⏪");
         await app.RunAsync("click", "⏩");
         var volume = double.Parse(await app.RunAsync("vm", "get", "VideoPlayer.Volume"), System.Globalization.CultureInfo.InvariantCulture);
-        await app.RunAsync("press", "Down", "button:1x");
+        await app.RunAsync("press", "Down", playerControl);
         double.Parse(await app.RunAsync("vm", "get", "VideoPlayer.Volume"), System.Globalization.CultureInfo.InvariantCulture)
             .Should().BeApproximately(volume - 0.05, 0.01);
-        await app.RunAsync("press", "M", "button:1x");
+        await app.RunAsync("press", "M", playerControl);
         await app.RunAsync("click", "Stop");
         await app.RunAsync("close");
     }

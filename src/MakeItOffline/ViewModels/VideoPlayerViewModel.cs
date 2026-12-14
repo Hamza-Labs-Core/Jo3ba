@@ -56,6 +56,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private bool _isMuted;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SpeedTip))]
     private double _playbackSpeed = 1.0;
 
     [ObservableProperty]
@@ -85,16 +86,19 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private bool _isLoading;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AudioTip))]
     private List<string> _availableAudioTracks = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CaptionsTip))]
     private List<string> _availableSubtitleTracks = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AudioTip))]
     private int _selectedAudioTrack = -1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CaptionsEnabled))]
+    [NotifyPropertyChangedFor(nameof(CaptionsEnabled), nameof(CaptionsTip))]
     private int _selectedSubtitleTrack = -1;
 
     [ObservableProperty]
@@ -482,13 +486,13 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         _playerService.Seek(position);
     }
 
-    // Speeds offered by the player buttons
-    public const double Speed0_5 = 0.5;
-    public const double Speed0_75 = 0.75;
-    public const double Speed1_0 = 1.0;
-    public const double Speed1_25 = 1.25;
-    public const double Speed1_5 = 1.5;
-    public const double Speed2_0 = 2.0;
+    public static IReadOnlyList<double> Speeds { get; } = [0.5, 0.75, 1, 1.25, 1.5, 2];
+    public static string FormatSpeed(double speed) => FormattableString.Invariant($"{speed:0.##}×");
+    public string SpeedTip => $"Playback speed · {FormatSpeed(PlaybackSpeed)}";
+    public string AudioTip => $"Audio · {AvailableAudioTracks.ElementAtOrDefault(SelectedAudioTrack) ?? "No audio"}";
+    public string CaptionsTip => HasSubtitleChoice
+        ? $"Closed captions (C) · {AvailableSubtitleTracks.ElementAtOrDefault(SelectedSubtitleTrack) ?? "Off"}"
+        : "No captions available";
 
     [RelayCommand]
     private void SetSpeed(double speed)

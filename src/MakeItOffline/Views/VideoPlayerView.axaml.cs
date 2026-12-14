@@ -1,8 +1,10 @@
 using System;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Styling;
 using LibVLCSharp.Avalonia;
 using LibVLCSharp.Shared;
 using MakeItOffline.Avalonia.ViewModels;
@@ -123,17 +125,60 @@ public partial class VideoPlayerView : UserControl
         VideoView.MediaPlayer = null;
     }
 
+    private MenuFlyout? _openMenu;
+
+    private void OpenPlayerMenu(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || DataContext is not VideoPlayerViewModel vm)
+            return;
+
+        // The presenter takes its items when shown. Build the current choices before opening it.
+        var menu = new MenuFlyout
+        {
+            Placement = PlacementMode.Top,
+            FlyoutPresenterTheme = (ControlTheme)Resources["TrackMenu"]!
+        };
+        if (button == SpeedButton)
+        {
+            foreach (var speed in VideoPlayerViewModel.Speeds)
+                AddChoice(VideoPlayerViewModel.FormatSpeed(speed), vm.PlaybackSpeed == speed, () => vm.SetSpeedCommand.Execute(speed));
+        }
+        else
+        {
+            var audio = button == AudioButton;
+            var tracks = audio ? vm.AvailableAudioTracks : vm.AvailableSubtitleTracks;
+            var selected = audio ? vm.SelectedAudioTrack : vm.SelectedSubtitleTrack;
+            for (var i = 0; i < tracks.Count; i++)
+            {
+                var index = i;
+                AddChoice(tracks[i], i == selected, () =>
+                {
+                    if (audio)
+                        vm.SelectedAudioTrack = index;
+                    else
+                        vm.SelectedSubtitleTrack = index;
+                });
+            }
+        }
+
+        _openMenu = menu;
+        FlyoutBase.SetAttachedFlyout(button, menu);
+        FlyoutBase.ShowAttachedFlyout(button);
+
+        void AddChoice(string name, bool selected, Action choose)
+        {
+            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = selected };
+            item.Click += (_, _) => choose();
+            menu.Items.Add(item);
+        }
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not VideoPlayerViewModel viewModel)
             return;
-        if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.None && viewModel.HasSubtitleChoice &&
-            e.Source is not TextBox and not ComboBox { IsDropDownOpen: true })
-        {
-            viewModel.CaptionsEnabled = !viewModel.CaptionsEnabled;
-            e.Handled = true;
+        if (_openMenu?.IsOpen == true)
             return;
-        }
         // Leave typing, drop-downs and shortcuts with modifiers (Alt+F, Ctrl+Left...) to the focused control
         if (e.KeyModifiers != KeyModifiers.None || e.Source is TextBox or ComboBox ||
             (e.Source is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down))
@@ -161,6 +206,10 @@ public partial class VideoPlayerView : UserControl
 
             case Key.Down:
                 viewModel.Volume = Math.Clamp(viewModel.Volume - 0.05, 0, 1);
+                break;
+
+            case Key.C when viewModel.HasSubtitleChoice:
+                viewModel.CaptionsEnabled = !viewModel.CaptionsEnabled;
                 break;
 
             case Key.M:
