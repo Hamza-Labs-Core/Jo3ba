@@ -32,6 +32,13 @@ public class PlayerSeekTests
         {
             player.Play();
             await WaitUntil(() => player.Position > 0 && player.AudioTracks.Length == 2);
+            native.AudioTrackDescription.Count(t => t.Id != -1).Should().Be(1, "unused dubs stay closed");
+            player.TogglePlayPause();
+            await WaitUntil(() => player.State == PlayerState.Paused);
+            var paused = player.Position;
+            player.TogglePlayPause();
+            await CheckPlaybackAfterSeek(paused);
+
             player.SelectedAudioTrack = 1;
             await WaitUntil(() => player.SelectedAudioTrack == 1);
             player.Seek(6);
@@ -40,13 +47,20 @@ public class PlayerSeekTests
             await WaitUntil(() => player.SelectedAudioTrack == 0);
             player.Seek(10);
             await CheckPlaybackAfterSeek(10);
+
+            player.Stop();
+            player.Play();
+            await WaitUntil(() => player.State == PlayerState.Playing && player.Position is > 0 and < 6);
+            await CheckPlaybackAfterSeek(player.Position);
+            player.AudioTracks.Should().HaveCount(2);
+            native.AudioTrackDescription.Count(t => t.Id != -1).Should().Be(1);
         }
         finally
         {
             player.Stop();
         }
 
-        async Task CheckPlaybackAfterSeek(int target)
+        async Task CheckPlaybackAfterSeek(double target)
         {
             // Wait for the native clock, then count fresh samples only.
             await WaitUntil(() => player.Position > target);

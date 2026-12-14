@@ -25,6 +25,53 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
     public VideoPlayerRobustnessTests() => Directory.CreateDirectory(_folder);
 
     [Fact]
+    public async Task StopDuringLoad_PreventsDelayedAutoplay()
+    {
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var history = new TaskCompletionSource<WatchHistory?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var repository = new Mock<IWatchHistoryRepository>();
+        var (vm, player) = CreatePlayer(60, historyRepository: repository);
+        repository.Setup(h => h.GetByVideoIdAsync(7)).Callback(() => reading.SetResult()).Returns(history.Task);
+        var loading = vm.LoadVideoAsync(new Video { Id = 7, Title = "Clip", Url = "u", FilePath = Touch("Clip.webm") }, autoplay: true);
+        await reading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.StopCommand.ExecuteAsync(null);
+        history.SetResult(null);
+        await loading;
+        player.Verify(p => p.Play(), Times.Never);
+
+        await vm.PlayCommand.ExecuteAsync(null);
+        player.Verify(p => p.Play(), Times.Once);
+    }
+
+    [Fact]
+    public async Task PlayAfterStop_WaitsForNativeStopWithoutBlockingTheUi()
+    {
+        var (vm, player) = CreatePlayer(60);
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var finish = new System.Threading.ManualResetEventSlim();
+        player.Setup(p => p.Stop()).Callback(() =>
+        {
+            stopping.SetResult();
+            finish.Wait(TimeSpan.FromSeconds(10));
+        });
+
+        var stop = vm.StopCommand.ExecuteAsync(null);
+        await stopping.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var play = vm.TogglePlayPauseCommand.ExecuteAsync(null);
+        try
+        {
+            play.IsCompleted.Should().BeFalse();
+            player.Verify(p => p.TogglePlayPause(), Times.Never);
+        }
+        finally
+        {
+            finish.Set();
+        }
+        await Task.WhenAll(stop, play).WaitAsync(TimeSpan.FromSeconds(5));
+        player.Verify(p => p.TogglePlayPause(), Times.Once);
+    }
+
+    [Fact]
     public void FindDubbedAudioFiles_ShouldOfferDubsButNotDownloadPartsOrOtherVideos()
     {
         var video = Touch("سورة الملك I القارئ： يوسف فهد.webm");
@@ -151,12 +198,12 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
         var dub = Touch("Episode.en-GB.webm");
         File.WriteAllText(Path.ChangeExtension(file, ".info.json"), """{"language":"ar"}""");
         var labels = PlayerTrackLabels.Read(file, [dub]);
-        labels.Audio(["Track 1 - [English]", "Track 2 - [English]"])
+        labels.Audio(["Track 1 - [English]"])
             .Should().Equal("Arabic · Main", "English (GB) · Dub");
     }
 
     [Fact]
-    public void TrackLabels_ShouldFollowVlcOrderForAllDubsEvenWhenEveryAudioTagIsEnglish()
+    public void TrackLabels_ShouldListAllDubsBeforeOpeningAnyCompanionFiles()
     {
         var file = Touch("Episode.webm");
         using (var info = File.CreateText(Path.ChangeExtension(file, ".info.json")))
@@ -167,18 +214,14 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
         }
         var languages = "bn bs de en es fa fil fr hi it ja ko ms no pt ru sw th tr ur zh-Hans".Split(' ');
         var labels = PlayerTrackLabels.Read(file, languages.Select(tag => $"Episode.{tag}.webm").ToArray());
-        var order = "ja bn bs de en es fa fil fr hi it zh-Hans ko ms no pt ru sw th tr ur".Split(' ');
-        var names = Enumerable.Range(1, 22).Select(i => $"Track {i} - [English]").ToArray();
-        var tracks = labels.Audio(names, order);
+        var tracks = labels.Audio(["Track 1 - [English]"]);
         tracks.Should().HaveCount(22).And.OnlyHaveUniqueItems();
         tracks[0].Should().Be("Arabic · Main");
-        tracks[1].Should().Be("Japanese · Dub");
-        tracks[5].Should().Be("English · Dub");
-        tracks[12].Should().Contain("Simplified");
-        tracks[21].Should().Be("Urdu · Dub");
-        labels.Audio(names[..5], order).Should().NotContain(s => s.EndsWith("· Dub"));
-        labels.Audio(names, order[..^1]).Should().NotContain(s => s.EndsWith("· Dub"));
-        labels.Audio(names, [.. order[..^1], "ja"]).Should().NotContain(s => s.EndsWith("· Dub"));
+        tracks[4].Should().Be("English · Dub");
+        tracks[11].Should().Be("Japanese · Dub");
+        tracks[20].Should().Be("Urdu · Dub");
+        tracks[21].Should().Contain("Simplified");
+        labels.Audio(["Original", "Commentary"])[..2].Should().Equal("Original", "Commentary");
     }
 
     [Fact]

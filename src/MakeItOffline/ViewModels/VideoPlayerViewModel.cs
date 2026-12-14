@@ -27,12 +27,14 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private readonly AppSettings? _settings;
     private readonly DispatcherTimer _watchHistoryUpdateTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly SemaphoreSlim _watchHistoryLock = new(1, 1);
+    private readonly SemaphoreSlim _transport = new(1, 1);
     private PlaybackQueue _queue = new([]);
     private Video? _currentVideo;
     private double _resumePosition;
     private bool _isClosing;
     private bool _isDisposed;
     private bool _isSwitchingVideo;
+    private int _stopVersion;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPlaying))]
@@ -240,6 +242,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     private async Task LoadVideoInternalAsync(Video video, bool autoplay, bool ignoreSavedPosition)
     {
+        var stopVersion = _stopVersion;
         var downloadFolder = (_settings ?? App.ServiceProvider?.GetService<AppSettings>())?.DownloadFolder;
         var resolvedPath = VideoPlayerService.ResolveVideoFilePath(video.FilePath, downloadFolder);
 
@@ -285,15 +288,15 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             Position = 0;
             _lastCaptionTrack = 1;
             // Opening the file touches the disk (and subtitle/dub scans); keep it off the UI thread
-            await Task.Run(() => _playerService.LoadMedia(resolvedPath!));
+            await RunTransportAsync(() => _playerService.LoadMedia(resolvedPath!));
             if (_isClosing || _isDisposed)
                 return;
             _playerService.Volume = Volume;
             _playerService.PlaybackSpeed = PlaybackSpeed;
             IsMuted = _playerService.IsMuted;
             _watchHistoryUpdateTimer.Start();
-            if (autoplay)
-                _playerService.Play();
+            if (autoplay && stopVersion == _stopVersion)
+                await PlayAsync();
         }
         catch (Exception ex)
         {
@@ -399,37 +402,36 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    [RelayCommand]
-    private void Play()
+    // LibVLC can still be closing streams after Stop was clicked. Keep the native
+    // operations ordered without making the UI thread wait on the player lock.
+    private async Task RunTransportAsync(Action action, bool stopping = false)
     {
-        _logger.LogDebug("Play command");
-        _playerService.Play();
+        await _transport.WaitAsync();
+        try
+        {
+            if (!_isDisposed && (!_isClosing || stopping))
+                await Task.Run(action);
+        }
+        finally
+        {
+            _transport.Release();
+        }
     }
 
     [RelayCommand]
-    private void Pause()
-    {
-        _logger.LogDebug("Pause command");
-        _playerService.Pause();
-    }
+    private Task PlayAsync() => RunTransportAsync(_playerService.Play);
+
+    [RelayCommand]
+    private Task PauseAsync() => RunTransportAsync(_playerService.Pause);
 
     [RelayCommand]
     private async Task StopAsync()
     {
         _logger.LogDebug("Stop command");
+        _stopVersion++;
         var save = UpdateWatchHistoryAsync();
-        // Stopping blocks while LibVLC waits on the file; on a dropped drive that can take long
-        await Task.Run(() =>
-        {
-            try
-            {
-                _playerService.Stop();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        });
-        await save;
+        _resumePosition = 0;
+        await Task.WhenAll(save, RunTransportAsync(_playerService.Stop, stopping: true));
     }
 
     public async Task StopAndSaveAsync()
@@ -443,11 +445,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void TogglePlayPause()
-    {
-        _logger.LogDebug("TogglePlayPause command");
-        _playerService.TogglePlayPause();
-    }
+    private Task TogglePlayPauseAsync() => RunTransportAsync(_playerService.TogglePlayPause);
 
     [RelayCommand]
     private void ToggleMute()
@@ -637,6 +635,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     /// <summary>Refreshes the audio and subtitle track lists, keeping the current choices selected.</summary>
     private void RefreshTracks()
     {
+        if (_playerService.State is PlayerState.Stopped or PlayerState.Loading)
+            return;
         var audio = _playerService.AudioTracks.ToList();
         var subtitles = _playerService.SubtitleTracks.ToList();
         // Replacing ItemsSource can also change SelectedIndex through the two-way binding.

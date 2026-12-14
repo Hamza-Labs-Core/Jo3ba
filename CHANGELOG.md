@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The player opens in its own window. You can bring the library forward, search, and use the rest of the app during playback.
+- Play, pause and stop run in order off the UI thread. The player lists all dubs but opens only the ones you select, reducing stalls when starting or restarting a video.
 - Skipping ahead in a WebM or MKV video with separate audio tracks could silence the sound or stall playback. The player now uses VLC's avformat reader for these files.
 
 ## [0.3.48-beta] - 2026-12-14
