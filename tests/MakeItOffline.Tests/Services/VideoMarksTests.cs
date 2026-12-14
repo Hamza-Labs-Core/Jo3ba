@@ -156,6 +156,86 @@ public sealed class VideoMarksTests : IDisposable
     }
 
     [Fact]
+    public async Task Progress_ShouldClearNewOnPlaybackAndWatchLaterAtNinetyPercentWithoutAnEndEvent()
+    {
+        var id = await AddVideoAsync("played", v =>
+        {
+            VideoMarks.MarkNew(v, DateTime.UtcNow);
+            VideoMarks.SetWatchLater(v, true, DateTime.UtcNow);
+            v.IsBookmarked = true;
+            v.IsFavorite = true;
+        });
+        await using var context = _factory.CreateDbContext();
+        var history = new WatchHistoryRepository(context);
+        await history.UpdatePositionAsync(id, 0, 1000);
+        (await VideoAsync(id)).IsNew.Should().BeTrue();
+        await history.UpdatePositionAsync(id, 895.6, 1000);
+        (await VideoAsync(id)).IsNew.Should().BeFalse();
+        (await context.WatchHistories.AsNoTracking().SingleAsync()).IsWatched.Should().BeFalse();
+        (await VideoAsync(id)).IsWatchLater.Should().BeTrue();
+
+        await history.UpdatePositionAsync(id, 900, 1000);
+        var video = await VideoAsync(id);
+        video.IsNew.Should().BeFalse();
+        video.NewSince.Should().BeNull();
+        video.IsWatchLater.Should().BeFalse();
+        video.IsBookmarked.Should().BeTrue();
+        video.IsFavorite.Should().BeTrue();
+        var saved = await context.WatchHistories.AsNoTracking().SingleAsync();
+        saved.IsWatched.Should().BeTrue();
+        saved.PercentComplete.Should().Be(90);
+        saved.LastPositionSeconds.Should().Be(900);
+    }
+
+    [Fact]
+    public async Task FirstProgressSaveNearTheEnd_ShouldRemoveOnlyThatVideoFromNewAndItsCounts()
+    {
+        await using var context = _factory.CreateDbContext();
+        var channel = new Channel { Url = "https://example.com/channel", Name = "Channel", CreatedAt = DateTime.UtcNow };
+        context.Channels.Add(channel);
+        await context.SaveChangesAsync();
+        var id = await AddVideoAsync("played", v => v.IsNew = true, channel.Id);
+        var other = await AddVideoAsync("other", v => v.IsNew = true);
+        await new WatchHistoryRepository(context).UpdatePositionAsync(id, 984, 1000);
+
+        var videos = new VideoRepository(_factory);
+        (await videos.GetSystemViewCountsAsync()).New.Should().Be(1);
+        (await videos.GetSystemViewCountsAsync(new LibraryFilter { ChannelId = channel.Id })).New.Should().Be(0);
+        (await videos.GetNewCountsByChannelAsync()).Should().NotContainKey(channel.Id);
+        var page = await videos.GetPageAsync(new LibraryFilter { NewOnly = true }, VideoSortBy.Title, false, 0, 10);
+        page.Select(v => v.Id).Should().Equal(other);
+    }
+
+    [Fact]
+    public async Task Repair_ShouldOnlyClearNewMarksThatPredateARecordedWatch()
+    {
+        var watchedAt = DateTime.UtcNow;
+        var stale = await AddVideoAsync("watched", v => VideoMarks.MarkNew(v, watchedAt.AddDays(-1)));
+        var recent = await AddVideoAsync("downloaded again", v => VideoMarks.MarkNew(v, watchedAt.AddDays(1)));
+        var partial = await AddVideoAsync("partial", v => VideoMarks.MarkNew(v, watchedAt.AddDays(-1)));
+        var untouched = await AddVideoAsync("unplayed", v => v.IsNew = true);
+        await using var context = _factory.CreateDbContext();
+        foreach (var id in new[] { stale, recent, partial })
+            context.WatchHistories.Add(new WatchHistory
+            {
+                VideoId = id,
+                LastWatchedAt = watchedAt,
+                IsWatched = id != partial,
+                PercentComplete = id == partial ? 70 : 98.4
+            });
+        await context.SaveChangesAsync();
+
+        (await WatchHistoryRepository.ClearStaleNewMarksAsync(context)).Should().Be(2);
+        (await WatchHistoryRepository.ClearStaleNewMarksAsync(context)).Should().Be(0);
+        (await VideoAsync(stale)).IsNew.Should().BeFalse();
+        (await VideoAsync(stale)).NewSince.Should().BeNull();
+        (await VideoAsync(recent)).IsNew.Should().BeTrue();
+        (await VideoAsync(partial)).IsNew.Should().BeFalse();
+        (await VideoAsync(untouched)).IsNew.Should().BeTrue();
+        (await context.WatchHistories.AsNoTracking().SingleAsync(h => h.VideoId == stale)).PercentComplete.Should().Be(98.4);
+    }
+
+    [Fact]
     public async Task PlayerMarkingWatched_ShouldClearNewAndWatchLater()
     {
         var id = await AddVideoAsync("played", v => { v.IsNew = true; v.IsWatchLater = true; v.IsBookmarked = true; });

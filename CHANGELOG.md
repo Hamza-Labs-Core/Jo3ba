@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.48-beta] - 2026-12-14
+
+### Fixed
+- New clears on saved playback progress, even if you close the player before the end. At 90% the player also marks the video watched and removes it from Watch Later.
+- On startup, the library clears stale New badges for videos played since the mark was added. Newer downloads retain their badge.
+
 ## [0.3.47-beta] - 2026-12-13
 
 ### Fixed

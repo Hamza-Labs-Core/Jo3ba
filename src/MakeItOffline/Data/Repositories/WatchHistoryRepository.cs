@@ -96,7 +96,7 @@ public class WatchHistoryRepository : IWatchHistoryRepository
             _logger?.LogDebug("Created new watch history for video ID: {VideoId}", watchHistory.VideoId);
         }
 
-        await _context.SaveChangesAsync();
+        await SaveHistoryAsync(watchHistory, watchHistory.IsWatched);
         return existing ?? watchHistory;
     }
 
@@ -143,7 +143,7 @@ public class WatchHistoryRepository : IWatchHistoryRepository
             _logger?.LogDebug("Created new watch history for video ID: {VideoId}", videoId);
         }
 
-        await _context.SaveChangesAsync();
+        await SaveHistoryAsync(watchHistory, isWatched);
     }
 
     public async Task SetWatchedAsync(int videoId, bool isWatched)
@@ -180,15 +180,35 @@ public class WatchHistoryRepository : IWatchHistoryRepository
             _context.WatchHistories.Add(watchHistory);
         }
 
-        if (isWatched && await _context.Videos.FirstOrDefaultAsync(v => v.Id == videoId) is { } video
-            && VideoMarks.Watched(video, DateTime.UtcNow))
+        await SaveHistoryAsync(watchHistory, isWatched);
+    }
+
+    // Save both changes together even when playback stops before the end event.
+    // Replaying a completed video does not remove a newly added Watch Later mark.
+    private async Task SaveHistoryAsync(WatchHistory? history, bool completed)
+    {
+        if (history != null && (completed || history.PercentComplete > 0) &&
+            await _context.Videos.FindAsync(history.VideoId) is { } video)
         {
-            // Watching ends "new" and takes the video out of watch later; a bookmark stays
-            _logger?.LogInformation("Video {VideoId} is no longer new or in watch later", videoId);
+            if (video.NewSince == null || video.NewSince <= history.LastWatchedAt)
+                VideoMarks.SetNew(video, false, history.LastWatchedAt);
+            if (completed && (video.WatchLaterSince == null || video.WatchLaterSince <= history.LastWatchedAt))
+                VideoMarks.SetWatchLater(video, false, history.LastWatchedAt);
         }
 
         await _context.SaveChangesAsync();
     }
+
+    // Older players could save progress while leaving New set. A download
+    // or explicit mark made after the last watch is still new.
+    internal static Task<int> ClearStaleNewMarksAsync(MakeItOfflineDbContext context) =>
+        context.Videos
+            .Where(v => v.IsNew && context.WatchHistories.Any(h =>
+                h.VideoId == v.Id && (h.IsWatched || h.PercentComplete > 0) &&
+                (v.NewSince == null || h.LastWatchedAt >= v.NewSince)))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(v => v.IsNew, false)
+                .SetProperty(v => v.NewSince, (DateTime?)null));
 
     public async Task DeleteAsync(int videoId)
     {

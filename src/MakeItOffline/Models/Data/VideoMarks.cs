@@ -7,7 +7,7 @@ namespace MakeItOffline.Avalonia.Models.Data;
 /// </summary>
 public static class VideoMarks
 {
-    /// <summary>A finished download is new until it is watched.</summary>
+    /// <summary>A finished download is new until playback progress is saved or it is marked watched.</summary>
     public static void MarkNew(Video video, DateTime utcNow)
     {
         video.IsNew = true;
