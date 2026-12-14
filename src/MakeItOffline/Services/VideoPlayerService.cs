@@ -633,6 +633,10 @@ public class VideoPlayerService : IVideoPlayerService
                 _logger?.LogDebug("Attached subtitle {Subtitle}", Path.GetFileName(subtitle));
             }
             var dubs = FindDubbedAudioFiles(fullPath);
+            // With external audio, VLC 3's Matroska demuxer can lose the playback clock
+            // on seek. Use avformat for these files only, keeping all dubs selectable.
+            if (dubs.Count > 0 && Path.GetExtension(fullPath).ToLowerInvariant() is ".webm" or ".mkv")
+                _currentMedia.AddOption(":demux=avformat,any");
             _trackLabels = PlayerTrackLabels.Read(fullPath, dubs);
             foreach (var dub in dubs)
             {

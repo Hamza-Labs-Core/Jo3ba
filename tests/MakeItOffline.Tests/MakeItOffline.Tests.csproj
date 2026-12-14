@@ -32,6 +32,8 @@
   <ItemGroup>
     <None Include="Fixtures\Subscriptions\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\Settings\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\playback\vp9.webm" Link="Fixtures\Player\vp9.webm" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\Player\vp9.fr.webm" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

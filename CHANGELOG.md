@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.49-beta] - 2026-12-14
+
+### Fixed
+- The player opens in its own window. You can bring the library forward, search, and use the rest of the app during playback.
+- Skipping ahead in a WebM or MKV video with separate audio tracks could silence the sound or stall playback. The player now uses VLC's avformat reader for these files.
+
 ## [0.3.48-beta] - 2026-12-14
 
 ### Fixed
