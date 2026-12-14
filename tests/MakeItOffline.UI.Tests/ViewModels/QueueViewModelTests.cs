@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using Xunit;
 using NSubstitute;
 using MakeItOffline.Avalonia.ViewModels;
@@ -10,7 +11,7 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.UI.Tests.ViewModels;
 
 /// <summary>
-/// Unit tests for QueueViewModel
+/// QueueViewModel starts a DispatcherTimer in its constructor, so even property tests need the headless UI session.
 /// </summary>
 public class QueueViewModelTests
 {
@@ -37,7 +38,7 @@ public class QueueViewModelTests
 
     #region Playlist URL Detection Tests
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData("https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", true)]
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", true)]
     [InlineData("https://youtube.com/playlist?list=PLtest123", true)]
@@ -57,7 +58,7 @@ public class QueueViewModelTests
         Assert.Equal(expectedIsPlaylist, result);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void IsPlaylistUrl_WithYouTubeChannel_ShouldReturnFalse()
     {
         // Arrange
@@ -70,7 +71,7 @@ public class QueueViewModelTests
         Assert.False(result);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void IsPlaylistUrl_WithYouTubeUser_ShouldReturnFalse()
     {
         // Arrange
@@ -83,7 +84,7 @@ public class QueueViewModelTests
         Assert.False(result);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void IsPlaylistUrl_WithNull_ShouldReturnFalse()
     {
         // Act
@@ -97,28 +98,28 @@ public class QueueViewModelTests
 
     #region Playlist Mode Tests
 
-    [Fact]
+    [AvaloniaFact]
     public void IsPlaylistMode_InitialValue_ShouldBeFalse()
     {
         // Assert
         Assert.False(_viewModel.IsPlaylistMode);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PlaylistVideoCount_InitialValue_ShouldBeZero()
     {
         // Assert
         Assert.Equal(0, _viewModel.PlaylistVideoCount);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PlaylistTitle_InitialValue_ShouldBeEmpty()
     {
         // Assert
         Assert.Equal(string.Empty, _viewModel.PlaylistTitle);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void IsPlaylistMode_CanBeSet_ShouldUpdateProperty()
     {
         // Act
@@ -128,7 +129,7 @@ public class QueueViewModelTests
         Assert.True(_viewModel.IsPlaylistMode);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PlaylistVideoCount_CanBeSet_ShouldUpdateProperty()
     {
         // Act
@@ -138,7 +139,7 @@ public class QueueViewModelTests
         Assert.Equal(42, _viewModel.PlaylistVideoCount);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PlaylistTitle_CanBeSet_ShouldUpdateProperty()
     {
         // Act
@@ -152,21 +153,21 @@ public class QueueViewModelTests
 
     #region Playlist Options Tests
 
-    [Fact]
+    [AvaloniaFact]
     public void DownloadThumbnails_InitialValue_ShouldBeFalse()
     {
         // Assert
         Assert.False(_viewModel.DownloadThumbnails);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void DownloadSubtitles_InitialValue_ShouldBeFalse()
     {
         // Assert
         Assert.False(_viewModel.DownloadSubtitles);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void DownloadThumbnails_CanBeSet_ShouldUpdateProperty()
     {
         // Act
@@ -176,7 +177,7 @@ public class QueueViewModelTests
         Assert.True(_viewModel.DownloadThumbnails);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void DownloadSubtitles_CanBeSet_ShouldUpdateProperty()
     {
         // Act
@@ -190,7 +191,7 @@ public class QueueViewModelTests
 
     #region Basic ViewModel Tests
 
-    [Fact]
+    [AvaloniaFact]
     public void Constructor_ShouldInitializeProperties()
     {
         // Assert
@@ -200,7 +201,7 @@ public class QueueViewModelTests
         Assert.False(_viewModel.IsAddUrlDialogOpen);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void MaxConcurrentDownloads_WhenChanged_ShouldUpdateQueueManager()
     {
         // Act
