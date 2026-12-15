@@ -110,10 +110,7 @@ public sealed class WindowsTitleBarInputTests(ITestOutputHelper output)
                 // edges of the actual content must be inset by that exact amount.
                 Assert.True(outer.Left <= work.Left && outer.Top <= work.Top
                     && outer.Right >= work.Right && outer.Bottom >= work.Bottom);
-                Assert.InRange(Math.Abs(content.Left - work.Left), 0, 1);
-                Assert.InRange(Math.Abs(content.Top - work.Top), 0, 1);
-                Assert.InRange(Math.Abs(content.Right - work.Right), 0, 1);
-                Assert.InRange(Math.Abs(content.Bottom - work.Bottom), 0, 1);
+                Assert.Equal(work, content);
             }
         }
         finally

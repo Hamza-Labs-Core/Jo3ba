@@ -34,8 +34,16 @@ public partial class WindowTitleBar : UserControl
         window.ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
         window.ExtendClientAreaTitleBarHeightHint = 50;
         window.ExtendClientAreaToDecorationsHint = true;
-        // Win32 maximizes the outer frame beyond the monitor. Keep the content in the work area.
-        window.Bind(Window.PaddingProperty, window.GetObservable(Window.OffScreenMarginProperty));
+
+        // The Win32 frame can extend a pixel farther than Avalonia's OffScreenMargin.
+        // Recheck both size and position when maximizing or changing monitors.
+        window.PositionChanged += (_, _) => UpdatePadding(window);
+        window.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Window.OffScreenMarginProperty || change.Property == Window.WindowStateProperty ||
+                change.Property == Window.ClientSizeProperty)
+                UpdatePadding(window);
+        };
 
         // An extended frame has no hit target outside the window. Reserve eight physical
         // pixels inside it, including the top corners over the caption and Close button.
@@ -53,6 +61,24 @@ public partial class WindowTitleBar : UserControl
             return (IntPtr)edge;
         }
     }
+
+    private static void UpdatePadding(Window window)
+    {
+        var padding = window.OffScreenMargin;
+        if (window.WindowState == WindowState.Maximized && window.Screens.ScreenFromWindow(window) is { } screen)
+        {
+            var client = new PixelRect(window.PointToScreen(default),
+                PixelSize.FromSize(window.ClientSize, window.RenderScaling));
+            padding = MaximizedPadding(padding, client, screen.WorkingArea, window.RenderScaling);
+        }
+        window.Padding = padding;
+    }
+
+    internal static Thickness MaximizedPadding(Thickness margin, PixelRect client, PixelRect work, double scale) =>
+        new(Math.Max(margin.Left, (work.X - client.X) / scale),
+            Math.Max(margin.Top, (work.Y - client.Y) / scale),
+            Math.Max(margin.Right, (client.Right - work.Right) / scale),
+            Math.Max(margin.Bottom, (client.Bottom - work.Bottom) / scale));
 
     internal static Hit ResizeEdge(Point point, Size size, double band)
     {

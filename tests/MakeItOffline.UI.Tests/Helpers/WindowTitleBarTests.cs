@@ -69,6 +69,18 @@ public class WindowTitleBarTests
                 new Size(1000 / scale, 800 / scale), 8 / scale));
     }
 
+    [Theory]
+    [InlineData(1, 7, 8)]
+    [InlineData(1.5, 10, 11)]
+    [InlineData(2, 16, 16)]
+    public void MaximizedPadding_AccountsForTheWholeFrame(double scale, int reported, int actual)
+    {
+        var work = new PixelRect(-1920, 40, 1920, 1040);
+        var client = new PixelRect(work.X - actual, work.Y - actual, work.Width + 2 * actual, work.Height + 2 * actual);
+        var padding = WindowTitleBar.MaximizedPadding(new Thickness(reported / scale), client, work, scale);
+        Assert.Equal(new Thickness(actual / scale), padding);
+    }
+
     [AvaloniaFact]
     public void RightToLeft_PutsCloseAtTheLeftEdge()
     {
