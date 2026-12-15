@@ -10,7 +10,9 @@ namespace MakeItOffline.Avalonia.Services.DesktopNotifications;
 /// <summary>
 /// Decides whether an app event also becomes an operating-system notification: notifications on, the event's
 /// switch on, and (by default) only while the window is hidden, minimised or not focused. At most one notification
-/// every <see cref="MinimumInterval"/>; the ones in between are merged into one.
+/// every <see cref="MinimumInterval"/>; the ones in between are merged into one. The notifier always runs on a
+/// background thread: events come from the UI thread and from downloads, and a slow or stuck notifier (a toast
+/// process that does not start) must never hold either up.
 /// </summary>
 public sealed class DesktopNotificationGate
 {
@@ -20,6 +22,7 @@ public sealed class DesktopNotificationGate
     private readonly IDesktopNotifier? _notifier;
     private readonly Func<DateTime> _now;
     private readonly Func<TimeSpan, Task> _delay;
+    private readonly Action<Action> _runNotifier;
     private readonly object _lock = new();
     private readonly List<DesktopNotification> _pending = [];
     private DateTime _lastSent = DateTime.MinValue;
@@ -29,12 +32,14 @@ public sealed class DesktopNotificationGate
         Func<AppSettings> getSettings,
         IDesktopNotifier? notifier,
         Func<DateTime>? now = null,
-        Func<TimeSpan, Task>? delay = null)
+        Func<TimeSpan, Task>? delay = null,
+        Action<Action>? runNotifier = null)
     {
         _getSettings = getSettings;
         _notifier = notifier;
         _now = now ?? (() => DateTime.UtcNow);
         _delay = delay ?? Task.Delay;
+        _runNotifier = runNotifier ?? (work => _ = Task.Run(work));
     }
 
     /// <summary>Whether the app's window is shown and focused. Set by the app once its window exists.</summary>
@@ -153,17 +158,24 @@ public sealed class DesktopNotificationGate
         SentCount++;
         Log.Information("OS notification ({Notifier}): {Event} {Title} - {Body}", _notifier?.Name ?? "suppressed",
             notification.Event, notification.Title, notification.Body);
-        try
+        var notifier = _notifier;
+        if (notifier == null)
+            return;
+
+        _runNotifier(() =>
         {
-            _notifier?.Show(notification, () =>
+            try
             {
-                Log.Information("OS notification clicked: {Title}", notification.Title);
-                Activated?.Invoke(notification.Screen);
-            });
-        }
-        catch (Exception ex)
-        {
-            Log.Warning("Could not show an OS notification: {ErrorType}: {Message}", ex.GetType().Name, ex.Message);
-        }
+                notifier.Show(notification, () =>
+                {
+                    Log.Information("OS notification clicked: {Title}", notification.Title);
+                    Activated?.Invoke(notification.Screen);
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("Could not show an OS notification: {ErrorType}: {Message}", ex.GetType().Name, ex.Message);
+            }
+        });
     }
 }

@@ -665,8 +665,12 @@ public partial class LibraryViewModel : ViewModelBase
             var skip = (effectivePage - 1) * PageSize;
 
             var filter = CurrentFilter;
-            var count = await _videoRepository.CountAsync(filter);
-            var pageVideos = await _videoRepository.GetPageAsync(filter, SelectedSort, SortDescending, skip, PageSize);
+            var sort = SelectedSort;
+            var descending = SortDescending;
+            var pageSize = PageSize;
+            var (count, pageVideos) = await UiThread.QueryAsync("library page", async () => (
+                await _videoRepository.CountAsync(filter),
+                await _videoRepository.GetPageAsync(filter, sort, descending, skip, pageSize)), IsOnUiThread);
             // A source switch can request another page while this query is still running.
             if (_pendingPage == null)
             {

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -11,6 +13,22 @@ using Moq;
 using Xunit;
 
 namespace MakeItOffline.Tests.Services;
+
+/// <summary>A notifier that hangs, like a toast process that does not start on a busy computer.</summary>
+internal sealed class StuckNotifier(ManualResetEventSlim release, bool throws = false) : IDesktopNotifier
+{
+    public int Shown;
+
+    public string Name => "stuck";
+
+    public void Show(DesktopNotification notification, Action onClick)
+    {
+        release.Wait(TimeSpan.FromSeconds(10));
+        Interlocked.Increment(ref Shown);
+        if (throws)
+            throw new InvalidOperationException("no toast");
+    }
+}
 
 /// <summary>Records what would be shown, instead of the operating system.</summary>
 internal sealed class RecordingNotifier : IDesktopNotifier
@@ -40,8 +58,63 @@ public sealed class DesktopNotificationTests
         var wait = new TaskCompletionSource();
         _delays.Add(wait);
         return wait.Task;
-    })
+    }, runNotifier: work => work())
     { IsInForeground = () => foreground };
+
+    /// <summary>Far shorter than the stuck notifier's wait, longer than any test machine needs to start a task.</summary>
+    private static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(500);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStuckNotifier_NeverHoldsUpTheCaller(bool throws)
+    {
+        using var release = new ManualResetEventSlim();
+        var stuck = new StuckNotifier(release, throws);
+        var gate = new DesktopNotificationGate(() => _settings, stuck, () => _now) { IsInForeground = () => false };
+        var service = new NotificationService(gate);
+
+        var watch = Stopwatch.StartNew();
+        service.ShowEvent(AppEvent.DownloadFinished, new AppNotification { Type = NotificationType.Success, Title = "Download finished", Message = "Talk" },
+            showToast: false, screen: "Queue");
+        watch.Elapsed.Should().BeLessThan(Quick, "a download that finishes or fails must not wait for the OS notification");
+
+        _now = _now.AddMinutes(1);
+        watch.Restart();
+        gate.ShowNow(Finished("still running"));
+        watch.Elapsed.Should().BeLessThan(Quick, "the window's thread must not wait for the OS notification");
+
+        release.Set();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (Volatile.Read(ref stuck.Shown) < 2 && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        Volatile.Read(ref stuck.Shown).Should().Be(2);
+        gate.SentCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void WindowsToast_TimedOutAfterShowing_IsNotAFailure_AndAClickStillCounts()
+    {
+        var clicks = 0;
+        WindowsToastNotifier_LogResult(-1, "shown\r\n", "timed out", () => clicks++);
+        WindowsToastNotifier_LogResult(-1, string.Empty, "timed out", () => clicks++);
+        WindowsToastNotifier_LogResult(0, "shown\r\n", string.Empty, () => clicks++);
+        clicks.Should().Be(0);
+
+        WindowsToastNotifier_LogResult(-1, "shown\r\nactivated\r\n", "timed out", () => clicks++);
+        clicks.Should().Be(1);
+    }
+
+    [Fact]
+    public void WindowsToastScript_SaysWhenShown_WaitsBoundedForAClick_AndEnds()
+    {
+        var script = WindowsToastNotifier_BuildScript("t", "b");
+        script.Should().Contain("'shown'");
+        script.Should().Contain("-Timeout 20");
+        script.Should().Contain("exit 0");
+        script.IndexOf("'shown'", StringComparison.Ordinal).Should().BeGreaterThan(script.IndexOf("$notifier.Show($toast)", StringComparison.Ordinal));
+        WindowsToastNotifier_ProcessTimeout().Should().BeGreaterThan(WindowsToastNotifier_ClickWait() + TimeSpan.FromSeconds(30));
+    }
 
     private static DesktopNotification Finished(string title = "Talk — Channel: X") => new(AppEvent.DownloadFinished, "Download finished", title, "Queue");
 
@@ -193,6 +266,13 @@ public sealed class DesktopNotificationTests
 
 #pragma warning disable CA1416 // Only builds the script text; nothing runs
     private static string WindowsToastNotifier_BuildScript(string title, string body) => WindowsToastNotifier.BuildScript(title, body);
+
+    private static void WindowsToastNotifier_LogResult(int code, string output, string error, Action onClick) =>
+        WindowsToastNotifier.LogResult(code, output, error, TimeSpan.FromSeconds(1), onClick);
+
+    private static TimeSpan WindowsToastNotifier_ClickWait() => WindowsToastNotifier.ClickWait;
+
+    private static TimeSpan WindowsToastNotifier_ProcessTimeout() => WindowsToastNotifier.ProcessTimeout;
 
     private static string MacScript(string title, string body) => MacNotifier.BuildScript(title, body);
 #pragma warning restore CA1416
