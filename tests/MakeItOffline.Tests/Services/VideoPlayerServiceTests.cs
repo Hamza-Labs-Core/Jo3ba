@@ -246,4 +246,20 @@ public class VideoPlayerServiceTests
             service?.Dispose();
         }
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ExtraOptions_ShouldBeNone_WithoutTheVariable(string? value)
+    {
+        VideoPlayerService.ParseExtraOptions(value).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ExtraOptions_ShouldBeSplitOnSpaces()
+    {
+        VideoPlayerService.ParseExtraOptions("  --avcodec-hw=none   --vout=wingdi --aout=adummy ")
+            .Should().Equal("--avcodec-hw=none", "--vout=wingdi", "--aout=adummy");
+    }
 }

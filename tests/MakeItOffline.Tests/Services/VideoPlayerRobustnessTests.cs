@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
@@ -268,6 +269,172 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
 
         player.VerifySet(p => p.Volume = 1.0, Times.AtLeastOnce);
         vm.IsMuted.Should().BeTrue();
+    }
+
+    private static readonly TimeSpan DoubleClickTime = TimeSpan.FromMilliseconds(500);
+
+    private (VideoPlayerViewModel Vm, Mock<IVideoPlayerService> Player, FakeTimeProvider Clock, List<bool> Fullscreen) CreateClickablePlayer()
+    {
+        var (vm, player) = CreatePlayer(duration: 60);
+        var clock = new FakeTimeProvider();
+        vm.Clock = clock;
+        vm.DoubleClickTime = DoubleClickTime;
+        var fullscreen = new List<bool>();
+        vm.FullscreenRequested += (_, on) => fullscreen.Add(on);
+        return (vm, player, clock, fullscreen);
+    }
+
+    [Fact]
+    public async Task ClickOnVideo_ShouldPlayOrPause_OnlyOnceTheDoubleClickTimeHasPassed()
+    {
+        var (vm, player, clock, fullscreen) = CreateClickablePlayer();
+
+        var click = vm.VideoAreaClickedAsync();
+        clock.Advance(DoubleClickTime - TimeSpan.FromMilliseconds(1));
+
+        click.IsCompleted.Should().BeFalse("a second click may still come");
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await click;
+        player.Verify(p => p.TogglePlayPause(), Times.Once);
+        fullscreen.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DoubleClickOnVideo_ShouldOnlyToggleFullscreen_AnywhereWithinTheDoubleClickTime()
+    {
+        var (vm, player, clock, fullscreen) = CreateClickablePlayer();
+
+        // The second click late in the double-click time, where a shorter wait of its own had already played or paused
+        var first = vm.VideoAreaClickedAsync();
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        await vm.VideoAreaClickedAsync();
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await first;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+        vm.IsFullscreen.Should().BeTrue();
+
+        // Another double click leaves fullscreen
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var third = vm.VideoAreaClickedAsync();
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        await vm.VideoAreaClickedAsync();
+        await third;
+
+        vm.IsFullscreen.Should().BeFalse();
+        fullscreen.Should().Equal(true, false);
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+    }
+
+    [Fact]
+    public async Task TwoSlowClicksOnVideo_ShouldEachPlayOrPause()
+    {
+        var (vm, player, clock, fullscreen) = CreateClickablePlayer();
+
+        var first = vm.VideoAreaClickedAsync();
+        clock.Advance(DoubleClickTime + TimeSpan.FromMilliseconds(100));
+        await first;
+        var second = vm.VideoAreaClickedAsync();
+        clock.Advance(DoubleClickTime);
+        await second;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Exactly(2));
+        fullscreen.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TripleClickOnVideo_ShouldGoFullscreenOnce_AndTheThirdClickIsANewSingleClick()
+    {
+        var (vm, player, clock, fullscreen) = CreateClickablePlayer();
+
+        var first = vm.VideoAreaClickedAsync();
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        await vm.VideoAreaClickedAsync();
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        var third = vm.VideoAreaClickedAsync();
+        await first;
+
+        fullscreen.Should().Equal(true);
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+
+        clock.Advance(DoubleClickTime);
+        await third;
+        fullscreen.Should().Equal(true);
+        vm.IsFullscreen.Should().BeTrue("a triple click must not go fullscreen and straight back");
+        player.Verify(p => p.TogglePlayPause(), Times.Once);
+    }
+
+    [Fact]
+    public async Task FourRapidClicksOnVideo_ShouldBeTwoDoubleClicks()
+    {
+        var (vm, player, clock, fullscreen) = CreateClickablePlayer();
+
+        var clicks = new List<Task>();
+        for (var i = 0; i < 4; i++)
+        {
+            clicks.Add(vm.VideoAreaClickedAsync());
+            clock.Advance(TimeSpan.FromMilliseconds(80));
+        }
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await Task.WhenAll(clicks);
+
+        fullscreen.Should().Equal(true, false);
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ClickOnVideo_ShouldDoNothing_WhenStopComesBeforeItsWaitEnds()
+    {
+        var (vm, player, clock, _) = CreateClickablePlayer();
+
+        var click = vm.VideoAreaClickedAsync();
+        await vm.StopCommand.ExecuteAsync(null);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await click;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+
+        // The next click is a single click again, not the second half of a double click
+        var next = vm.VideoAreaClickedAsync();
+        clock.Advance(DoubleClickTime);
+        await next;
+        player.Verify(p => p.TogglePlayPause(), Times.Once);
+        vm.IsFullscreen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ClickOnVideo_ShouldDoNothing_WhenAnotherVideoLoadsBeforeItsWaitEnds()
+    {
+        var (vm, player, clock, _) = CreateClickablePlayer();
+
+        var click = vm.VideoAreaClickedAsync();
+        await vm.LoadVideoAsync(new Video { Id = 2, Url = "u", Title = "Next", FilePath = Touch("Next.webm") });
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await click;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ClickOnVideo_ShouldDoNothing_WhenThePlayerClosesBeforeItsWaitEnds()
+    {
+        var (vm, player, clock, _) = CreateClickablePlayer();
+
+        var closing = vm.VideoAreaClickedAsync();
+        await vm.StopAndSaveAsync();
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await closing;
+
+        var (disposed, disposedPlayer, disposedClock, _) = CreateClickablePlayer();
+        var click = disposed.VideoAreaClickedAsync();
+        disposed.Dispose();
+        disposedClock.Advance(TimeSpan.FromSeconds(2));
+        await click;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+        disposedPlayer.Verify(p => p.TogglePlayPause(), Times.Never);
     }
 
     private (VideoPlayerViewModel Vm, Mock<IVideoPlayerService> Player) CreatePlayer(

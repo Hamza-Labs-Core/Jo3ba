@@ -11,6 +11,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using LibVLCSharp.Avalonia;
 
 namespace MakeItOffline.Avalonia.Automation;
 
@@ -607,12 +608,15 @@ public sealed class ElementFinder
         }
 
         return control is Button or TextBox or NumericUpDown or ComboBox or ComboBoxItem or Slider or TabItem or ListBoxItem
-            or TreeViewItem or Expander or DatePicker or TimePicker or MenuItem or Thumb { Name: not null };
+            or TreeViewItem or Expander or DatePicker or TimePicker or MenuItem or Thumb { Name: not null }
+            // The player's video takes clicks itself: play and pause, fullscreen
+            or VideoView;
     }
 
     private static bool IsLeaf(Control control)
     {
-        return control is Button or TextBox or NumericUpDown or ComboBox or ComboBoxItem or Slider or DatePicker or TimePicker or Thumb;
+        return control is Button or TextBox or NumericUpDown or ComboBox or ComboBoxItem or Slider or DatePicker or TimePicker or Thumb
+            or VideoView;
     }
 
     private static IEnumerable<Visual> GetVisible(Visual root, bool includeHidden = false)

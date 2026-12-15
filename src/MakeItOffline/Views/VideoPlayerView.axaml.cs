@@ -118,6 +118,31 @@ public partial class VideoPlayerView : UserControl
         }
     }
 
+    private async void OnVideoAreaPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not VideoPlayerViewModel viewModel || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+            return;
+        e.Handled = true;
+
+        // The keys are read on the way down to the focused control: keep the focus inside the player so Space,
+        // arrows and F still work after a click on the video took it from a button or the window
+        Focus(NavigationMethod.Pointer);
+
+        // The view model pairs the clicks itself, with the double-click time of the system, not with the click
+        // count of the event: the count goes on rising for a third click, and the wait must match the pairing
+        if (TopLevel.GetTopLevel(this)?.PlatformSettings is { } platform)
+            viewModel.DoubleClickTime = platform.GetDoubleTapTime(e.Pointer.Type);
+
+        try
+        {
+            await viewModel.VideoAreaClickedAsync();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Could not handle a click on the video");
+        }
+    }
+
     public void DetachPlayer()
     {
         UnsubscribeViewModel();
