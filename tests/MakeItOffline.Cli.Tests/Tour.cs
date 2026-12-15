@@ -629,6 +629,9 @@ internal sealed class Tour(AppFixture app)
 
         // A download tried again keeps each attempt: its details list them, each with its terminal
         await DoAsync("click", $"{Items} >> row:login000091 >> Retry");
+        // It fails for want of a login again, which asks for one again
+        await DoAsync("wait", "button:Dismiss", "--timeout", "90");
+        await DoAsync("click", "button:Dismiss");
         await DoAsync("click", $"{Items} >> row:login000091 >> Download details");
         await DoAsync("wait", "button:Show terminal of attempt 1", "--timeout", "60");
         await LookAsync();
