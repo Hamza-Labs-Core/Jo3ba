@@ -619,6 +619,22 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Open in browser");
         await DoAsync("click", "button:Close");
 
+        // Its terminal, from its row, from its details, and back from the terminal to the download
+        await DoAsync("click", $"{Items} >> row:fail0000091 >> Show terminal");
+        await LookAsync();
+        await DoAsync("click", "button:Go to download");
+        await DoAsync("click", $"{Items} >> row:fail0000091 >> Download details");
+        await DoAsync("click", "button:Show terminal of this download");
+        await DoAsync("click", "tab:Downloads");
+
+        // A download tried again keeps each attempt: its details list them, each with its terminal
+        await DoAsync("click", $"{Items} >> row:login000091 >> Retry");
+        await DoAsync("click", $"{Items} >> row:login000091 >> Download details");
+        await DoAsync("wait", "button:Show terminal of attempt 1", "--timeout", "60");
+        await LookAsync();
+        await DoAsync("click", "button:Show terminal of attempt 1");
+        await DoAsync("click", "tab:Downloads");
+
         // A finished download can be played, shown in its folder and shown in the library
         await AddAsync("tour0000091");
         await DoAsync("wait", $"{Items} >> row:tour0000091 >> Show in library", "--timeout", "60");
@@ -658,6 +674,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("contextmenu", "#OperationsHistoryControl >> row:1");
         await LookAsync();
         await DoAsync("press", "Escape");
+        await DoAsync("click", "#OperationsHistoryControl >> row:1 >> Show terminal");
+        await LookAsync();
+        await DoAsync("click", "button:Go to operation");
         await DoAsync("click", "tab:Errors");
         await LookAsync();
         // Copy log's right-click menu: the full log, which shows addresses, titles and paths

@@ -319,6 +319,72 @@ public partial class TerminalService : ObservableObject
         return Dispatcher.UIThread.InvokeAsync(Run).GetAwaiter().GetResult();
     }
 
+    /// <summary>How many read-only copies of earlier output (see <see cref="ShowSnapshot"/>) are kept open at most.</summary>
+    internal const int MaxSnapshots = 8;
+
+    /// <summary>The session of this run, while that terminal still shows it (not reused, cleared or closed).</summary>
+    public TerminalInstance? FindRun(string? runId) =>
+        string.IsNullOrEmpty(runId) ? null : Sessions.FirstOrDefault(t => t.RunId == runId);
+
+    /// <summary>
+    /// Selects the session of this run when it is still shown. Otherwise shows the kept output in a read-only
+    /// terminal of its own (one per run, the oldest closed past <see cref="MaxSnapshots"/>) so it can be read again.
+    /// </summary>
+    public TerminalInstance ShowRun(string? runId, TerminalOwner owner, string title, string output, bool failed)
+    {
+        TerminalInstance Run()
+        {
+            var live = FindRun(runId);
+            if (live != null)
+            {
+                SelectedTerminal = live;
+                _logger.LogInformation("Event: {Event}, Data: {@Data}", "TerminalShown",
+                    new { TerminalId = live.Id, RunId = runId, Owner = owner.Kind.ToString(), OwnerId = owner.Id, Live = true });
+                return live;
+            }
+
+            return ShowSnapshot(runId, owner, title, output, failed);
+        }
+
+        if (global::Avalonia.Application.Current == null || Dispatcher.UIThread.CheckAccess())
+            return Run();
+        return Dispatcher.UIThread.InvokeAsync(Run).GetAwaiter().GetResult();
+    }
+
+    private TerminalInstance ShowSnapshot(string? runId, TerminalOwner owner, string title, string output, bool failed)
+    {
+        var key = runId ?? $"{owner.Kind}:{owner.Id}";
+        var snapshot = Sessions.FirstOrDefault(t => t.SnapshotOf == key);
+        if (snapshot == null)
+        {
+            snapshot = new TerminalInstance
+            {
+                Id = Guid.NewGuid().ToString(),
+                Title = title,
+                Status = failed ? TerminalStatus.Failed : TerminalStatus.Completed,
+                LastUsed = DateTime.UtcNow,
+                SlotIndex = -1,
+                SnapshotOf = key,
+                Owner = owner
+            };
+            snapshot.SetOutput(string.IsNullOrWhiteSpace(output) ? "(No output was kept for this run.)" : output);
+            Terminals.Add(snapshot);
+            ShowSession(snapshot);
+            foreach (var old in Sessions.Where(t => t.SnapshotOf != null && t != snapshot).OrderBy(t => t.LastUsed)
+                         .Take(Math.Max(0, Sessions.Count(t => t.SnapshotOf != null) - MaxSnapshots)).ToList())
+                RemoveSession(old);
+        }
+        else
+        {
+            snapshot.LastUsed = DateTime.UtcNow;
+            SelectedTerminal = snapshot;
+        }
+
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", "TerminalShown",
+            new { TerminalId = snapshot.Id, RunId = runId, Owner = owner.Kind.ToString(), OwnerId = owner.Id, Live = false });
+        return snapshot;
+    }
+
     /// <summary>
     /// Clears output from all idle terminals.
     /// Does not affect running terminals.
@@ -355,6 +421,45 @@ public partial class TerminalInstance : ObservableObject
     private static readonly ILoggerService _logger = LoggerService.ForContext<TerminalInstance>();
 
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What it shows now: a new id each time its output is cleared (taken by another operation, cleared or closed),
+    /// so a download or operation that kept the id knows whether this terminal still shows its output.
+    /// </summary>
+    public string RunId { get; private set; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>The download or operation whose output it shows; null when it is free or shows something else.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOwner), nameof(GoToOwnerLabel))]
+    private TerminalOwner? _owner;
+
+    public bool HasOwner => Owner != null;
+
+    /// <summary>The label of the way back from the terminal to its download or operation.</summary>
+    public string GoToOwnerLabel => Owner?.Kind == TerminalOwnerKind.Operation ? "Go to operation" : "Go to download";
+
+    /// <summary>The run whose kept output this read-only copy shows, or null for a live terminal.</summary>
+    public string? SnapshotOf { get; init; }
+
+    /// <summary>
+    /// Ties the current run to a download or operation and returns the run's id, which it keeps to find the
+    /// terminal again. Thread-safe.
+    /// </summary>
+    public string Attach(TerminalOwner owner)
+    {
+        var runId = RunId;
+        if (global::Avalonia.Application.Current == null || Dispatcher.UIThread.CheckAccess())
+            Owner = owner;
+        else
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (RunId == runId)
+                    Owner = owner;
+            });
+        _logger.LogDebug("Event: {Event}, Data: {@Data}", "TerminalAttached",
+            new { TerminalId = Id, RunId = runId, Owner = owner.Kind.ToString(), OwnerId = owner.Id });
+        return runId;
+    }
 
     /// <summary>
     /// Whether an operation is using this terminal.
@@ -427,17 +532,37 @@ public partial class TerminalInstance : ObservableObject
     }
 
     /// <summary>
-    /// Appends a line to the terminal output (thread-safe)
+    /// Appends a line to the terminal output (thread-safe). A line still waiting to be shown when the terminal is
+    /// cleared or taken by another operation is dropped, so it cannot appear in that operation's output.
     /// </summary>
     public void AppendLine(string line)
     {
         Mirror?.Invoke(line);
+        Post(line, RunId);
+    }
+
+    /// <summary>
+    /// Appends a line of the run <paramref name="runId"/> only while the terminal still shows that run (thread-safe),
+    /// without <see cref="Mirror"/>: the caller keeps the line itself.
+    /// </summary>
+    public void AppendRunLine(string line, string runId)
+    {
+        if (RunId != runId)
+        {
+            _logger.LogDebug("Event: {Event}, Data: {@Data}", "TerminalLineDropped", new { TerminalId = Id, RunId = runId, CurrentRunId = RunId });
+            return;
+        }
+        Post(line, runId);
+    }
+
+    private void Post(string line, string runId) =>
         Dispatcher.UIThread.Post(() =>
         {
+            if (RunId != runId)
+                return;
             _outputBuilder.AppendLine(line);
             Output = _outputBuilder.ToString();
         });
-    }
 
     /// <summary>
     /// Marks the terminal as completed or failed
@@ -470,7 +595,36 @@ public partial class TerminalInstance : ObservableObject
         Dispatcher.UIThread.VerifyAccess();
         _outputBuilder.Clear();
         Output = string.Empty;
+        RunId = Guid.NewGuid().ToString("N");
+        Owner = null;
+        Mirror = null;
     }
+
+    /// <summary>Replaces the output at once, for a read-only copy of kept output.</summary>
+    internal void SetOutput(string output)
+    {
+        _outputBuilder.Clear();
+        _outputBuilder.Append(output);
+        Output = output;
+    }
+}
+
+/// <summary>What a terminal's output belongs to.</summary>
+public enum TerminalOwnerKind
+{
+    Download,
+    Operation
+}
+
+/// <summary>
+/// The download (<see cref="Id"/> is its queue id) or operation (its operation id) a terminal shows the output of,
+/// for the way back from the terminal to it.
+/// </summary>
+public sealed record TerminalOwner(TerminalOwnerKind Kind, string Id, string Title)
+{
+    public static TerminalOwner For(Models.DownloadItem item) => new(TerminalOwnerKind.Download, item.QueueId.ToString(), item.Title);
+
+    public static TerminalOwner For(Models.OperationHistoryEntry operation) => new(TerminalOwnerKind.Operation, operation.Id, operation.Title);
 }
 
 /// <summary>

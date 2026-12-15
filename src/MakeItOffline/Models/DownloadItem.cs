@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Services;
@@ -81,29 +82,112 @@ public partial class DownloadItem : ObservableObject
         _ => "VPN: Automatic"
     };
 
-    private const int MaxOutputLines = 400;
-    private readonly Queue<string> _outputLines = new();
+    /// <summary>The lines kept of each attempt's tool output.</summary>
+    internal const int MaxOutputLines = 400;
+
+    /// <summary>The attempts whose output is kept; older ones are forgotten, so memory stays bounded.</summary>
+    internal const int MaxAttemptsKept = 5;
+
+    private readonly List<DownloadAttempt> _attempts = new();
+    private int _attemptCount;
 
     /// <summary>
-    /// Keeps the download's tool output (the last 400 lines) so it can be read after its terminal is reused.
-    /// Thread-safe; called for every terminal line.
+    /// Starts an attempt in this terminal: its output is kept apart from earlier attempts, and the terminal is tied
+    /// to this download so "Show terminal" finds it and the terminal can lead back here. Thread-safe.
     /// </summary>
-    public void AppendOutput(string line)
+    public DownloadAttempt BeginAttempt(TerminalInstance? terminal)
     {
-        lock (_outputLines)
+        DownloadAttempt attempt;
+        lock (_attempts)
         {
-            _outputLines.Enqueue(line);
-            while (_outputLines.Count > MaxOutputLines)
-                _outputLines.Dequeue();
+            attempt = new DownloadAttempt(++_attemptCount, terminal?.Attach(TerminalOwner.For(this)));
+            _attempts.Add(attempt);
+            while (_attempts.Count > MaxAttemptsKept)
+                _attempts.RemoveAt(0);
+        }
+
+        NotifyAttemptsChanged();
+        return attempt;
+    }
+
+    /// <summary>Records how the latest attempt ended, for its label among the earlier attempts.</summary>
+    public void EndAttempt(DownloadAttempt attempt, DownloadStatus outcome)
+    {
+        attempt.Outcome = outcome;
+        NotifyAttemptsChanged();
+    }
+
+    /// <summary>The kept attempts, oldest first.</summary>
+    public IReadOnlyList<DownloadAttempt> Attempts
+    {
+        get
+        {
+            lock (_attempts)
+                return _attempts.ToArray();
         }
     }
 
-    /// <summary>The kept tool output, oldest line first.</summary>
-    public string GetOutput()
+    /// <summary>The kept attempts before the latest, newest first, for "Earlier attempts".</summary>
+    public IReadOnlyList<DownloadAttempt> EarlierAttempts
     {
-        lock (_outputLines)
-            return string.Join(Environment.NewLine, _outputLines);
+        get
+        {
+            lock (_attempts)
+                return _attempts.Take(_attempts.Count - 1).Reverse().ToArray();
+        }
     }
+
+    public DownloadAttempt? LatestAttempt
+    {
+        get
+        {
+            lock (_attempts)
+                return _attempts.Count == 0 ? null : _attempts[^1];
+        }
+    }
+
+    /// <summary>It has run at least once since the app started, so there is a terminal or kept output to show.</summary>
+    public bool CanShowTerminal => LatestAttempt != null;
+
+    public bool HasEarlierAttempts => EarlierAttempts.Count > 0;
+
+    /// <summary>Why "Show terminal" can or cannot be used.</summary>
+    public string ShowTerminalTip => CanShowTerminal
+        ? "Show this download's output in the Terminal tab"
+        : Status is DownloadStatus.Queued or DownloadStatus.Paused
+            ? "No terminal yet: the download has not started"
+            : "No terminal: its output is not kept after the app restarts";
+
+    private void NotifyAttemptsChanged()
+    {
+        void Notify()
+        {
+            OnPropertyChanged(nameof(Attempts));
+            OnPropertyChanged(nameof(EarlierAttempts));
+            OnPropertyChanged(nameof(LatestAttempt));
+            OnPropertyChanged(nameof(CanShowTerminal));
+            OnPropertyChanged(nameof(HasEarlierAttempts));
+            OnPropertyChanged(nameof(ShowTerminalTip));
+        }
+
+        if (global::Avalonia.Application.Current != null && !global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(Notify);
+        else
+            Notify();
+    }
+
+    /// <summary>
+    /// Keeps a line of the download's tool output (the last 400 lines of each attempt) so it can be read after its
+    /// terminal is reused. Thread-safe; called for every terminal line.
+    /// </summary>
+    public void AppendOutput(string line)
+    {
+        var attempt = LatestAttempt ?? BeginAttempt(null);
+        attempt.Append(line);
+    }
+
+    /// <summary>The kept tool output of the latest attempt, oldest line first.</summary>
+    public string GetOutput() => LatestAttempt?.GetOutput() ?? string.Empty;
 
     [ObservableProperty]
     private string _domain = string.Empty;
@@ -115,7 +199,7 @@ public partial class DownloadItem : ObservableObject
     private string _thumbnailUrl = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
+    [NotifyPropertyChangedFor(nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
     private DownloadStatus _status = DownloadStatus.Queued;
 
     /// <summary>It failed because the site needs a login: the row offers Add login.</summary>
@@ -290,4 +374,41 @@ public enum DownloadPriority
     Low = 0,
     Normal = 1,
     High = 2
+}
+
+/// <summary>
+/// One run of a download: the terminal run it used and its own output (the last
+/// <see cref="DownloadItem.MaxOutputLines"/> lines), kept while the download stays in the queue.
+/// </summary>
+public sealed class DownloadAttempt(int number, string? runId)
+{
+    private readonly Queue<string> _lines = new();
+
+    public int Number { get; } = number;
+
+    /// <summary>The <see cref="TerminalInstance.RunId"/> of its terminal, or null when it had none.</summary>
+    public string? RunId { get; } = runId;
+
+    public DateTime StartedAt { get; } = DateTime.Now;
+
+    /// <summary>How it ended, or null while it runs.</summary>
+    public DownloadStatus? Outcome { get; internal set; }
+
+    public string Label => $"Attempt {Number} · {StartedAt:HH:mm:ss} · {Outcome?.ToString() ?? "Running"}";
+
+    public void Append(string line)
+    {
+        lock (_lines)
+        {
+            _lines.Enqueue(line);
+            while (_lines.Count > DownloadItem.MaxOutputLines)
+                _lines.Dequeue();
+        }
+    }
+
+    public string GetOutput()
+    {
+        lock (_lines)
+            return string.Join(Environment.NewLine, _lines);
+    }
 }

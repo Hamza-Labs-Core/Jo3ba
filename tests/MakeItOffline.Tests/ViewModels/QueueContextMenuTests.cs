@@ -13,6 +13,7 @@ using QueueDownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(TerminalServiceCollection.Name)]
 public class QueueContextMenuTests
 {
     private readonly Mock<IDownloadQueueManager> _queueManager = new();

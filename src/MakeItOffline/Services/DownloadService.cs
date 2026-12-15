@@ -404,7 +404,10 @@ public partial class DownloadService
         var initialTitle = GetInitialTerminalTitle(item);
         terminal ??= await TerminalService.Instance.AcquireTerminalAsync(initialTitle)
                      ?? TerminalService.Instance.CreateTerminal(initialTitle);
-        terminal.Mirror = item.AppendOutput;
+        var run = item.BeginAttempt(terminal);
+        terminal.Mirror = run.Append;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", "DownloadAttemptStarted",
+            new { item.QueueId, Attempt = run.Number, TerminalId = terminal.Id, run.RunId });
 
         try
         {
@@ -510,6 +513,7 @@ public partial class DownloadService
         finally
         {
             terminal.Mirror = null;
+            item.EndAttempt(run, item.Status);
             if (ownTerminal)
                 TerminalService.Instance.ReleaseTerminal(terminal, item.Status == Models.DownloadStatus.Complete);
         }
@@ -528,6 +532,8 @@ public partial class DownloadService
         var initialTitle = GetInitialTerminalTitle(item);
         profile ??= await FindChosenProfileAsync(item);
 
+        var attempt = item.LatestAttempt;
+        terminal.AppendLine(AttemptHeader(item, attempt, activeRoute));
         terminal.AppendLine($"Starting download: {initialTitle}");
         terminal.AppendLine($"URL: {item.Url}");
         terminal.AppendLine($"Profile: {profile?.Name ?? "Default"}");
@@ -546,7 +552,8 @@ public partial class DownloadService
 
         Video? videoEntity = null;
         AppliedLogin? login = null;
-        var output = new DownloadOutput(terminal);
+        // This run's own lines: closed when it ends, so a stopped process cannot write into the next download
+        var output = new DownloadOutput(terminal, attempt, attempt?.RunId);
         var outputCapture = new OutputCaptureProgress(output);
         long? fileSizeBytes = null;
         double? durationSeconds = null;
@@ -1485,6 +1492,7 @@ public partial class DownloadService
         }
         finally
         {
+            output.Close();
             // Also after a failure or a cancel; a crash leaves it for RemoveLeftovers at the next start
             LoginConfigFiles.Delete(login?.ConfigFile);
             if (throttled)
@@ -1492,6 +1500,17 @@ public partial class DownloadService
             _logger.LogDebug("Throttle released: DownloadId={DownloadId}, AvailableSlots={Available}",
                 downloadId, _throttle.CurrentCount);
         }
+    }
+
+    /// <summary>
+    /// The first line of each yt-dlp run in a download's output: which video, which attempt and which route, so a
+    /// log read later says whose it is.
+    /// </summary>
+    internal static string AttemptHeader(DownloadItem item, DownloadAttempt? attempt, string? route)
+    {
+        var id = DuplicateDetectionService.VideoIdOf(item.Url) ?? item.Url;
+        var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == "Loading..." ? id : item.Title;
+        return $"=== {title} [{id}] · attempt {attempt?.Number ?? 1} · route {route ?? VpnRoutes.Direct} ===";
     }
 
     private Task SaveVideoAsync(DownloadItem item, Video video)

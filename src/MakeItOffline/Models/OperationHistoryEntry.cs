@@ -13,6 +13,14 @@ public partial class OperationHistoryEntry : ObservableObject
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string? VpnRoute { get; set; }
 
+    /// <summary>
+    /// The <see cref="Services.TerminalInstance.RunId"/> of the terminal showing its output, or null when it has none.
+    /// </summary>
+    public string? TerminalRunId { get; set; }
+
+    /// <summary>The lines of tool output kept; the oldest are dropped past it, so memory stays bounded.</summary>
+    internal const int MaxOutputLines = 2000;
+
     /// <summary>The batch its found videos were queued as, when batch limits applied.</summary>
     public Guid? BatchId { get; set; }
 
@@ -62,8 +70,13 @@ public partial class OperationHistoryEntry : ObservableObject
     /// </summary>
     public void AppendOutput(string line)
     {
-        OutputLines.Add(line);
-        ToolOutput = string.Join(Environment.NewLine, OutputLines);
+        lock (OutputLines)
+        {
+            OutputLines.Add(line);
+            if (OutputLines.Count > MaxOutputLines)
+                OutputLines.RemoveRange(0, OutputLines.Count - MaxOutputLines);
+            ToolOutput = string.Join(Environment.NewLine, OutputLines);
+        }
         OnPropertyChanged(nameof(ToolOutput));
         OnPropertyChanged(nameof(HasToolOutput));
     }

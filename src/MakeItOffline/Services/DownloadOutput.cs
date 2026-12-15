@@ -8,18 +8,45 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Shows what yt-dlp prints in a terminal, and remembers the files it writes before they become the finished video.
+/// Shows what one yt-dlp run prints in a terminal and in its download attempt, and remembers the files it writes
+/// before they become the finished video.
 /// </summary>
-internal sealed partial class DownloadOutput(TerminalInstance terminal) : IProgress<string>
+/// <remarks>
+/// The lines belong to this run alone. Once it is <see cref="Close">closed</see> (the attempt ended), lines that
+/// still arrive (a stopped process emptying its pipes) are dropped: by then the terminal can show another download.
+/// The terminal is written only while it still shows <paramref name="runId"/>, not through its shared
+/// <see cref="TerminalInstance.Mirror"/>, which belongs to whichever download holds the terminal at that moment.
+/// </remarks>
+internal sealed partial class DownloadOutput(TerminalInstance terminal, DownloadAttempt? attempt = null, string? runId = null) : IProgress<string>
 {
     private readonly object _lock = new();
     private readonly List<string> _destinations = [];
+    private readonly string _runId = runId ?? terminal.RunId;
+    private bool _closed;
+
+    /// <summary>The run ended: later lines are not its own to show.</summary>
+    public void Close()
+    {
+        lock (_lock)
+            _closed = true;
+    }
+
+    public bool IsClosed
+    {
+        get
+        {
+            lock (_lock)
+                return _closed;
+        }
+    }
 
     /// <summary>A site password in use for this download; yt-dlp echoing it is shown as ***.</summary>
     public string? Secret { get; set; }
 
     public void Report(string value)
     {
+        if (IsClosed)
+            return;
         value = LoginConfigFiles.Redact(value, Secret);
         var match = DestinationPattern().Match(value);
         if (match.Success)
@@ -30,7 +57,15 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal) : IProgr
             }
         }
 
-        terminal.AppendLine(value);
+        if (attempt != null)
+        {
+            attempt.Append(value);
+            terminal.AppendRunLine(value, _runId);
+        }
+        else
+        {
+            terminal.AppendLine(value);
+        }
     }
 
     /// <summary>

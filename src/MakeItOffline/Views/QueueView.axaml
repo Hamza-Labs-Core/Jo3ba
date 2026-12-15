@@ -340,6 +340,17 @@
                                                            IsVisible="{Binding CanShowInLibrary}">
                                                         <PathIcon Data="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z" Width="14" Height="14"/>
                                                     </Button>
+                                                    <!-- Its terminal: live while the terminal still shows it, else the output the download kept -->
+                                                    <Button Classes="RowAction"
+                                                           Command="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).ShowDownloadTerminalCommand}"
+                                                           CommandParameter="{Binding}"
+                                                           IsEnabled="{Binding CanShowTerminal}"
+                                                           ToolTip.Tip="{Binding ShowTerminalTip}"
+                                                           ToolTip.ShowOnDisabled="True"
+                                                           AutomationProperties.Name="Show terminal"
+                                                           AutomationProperties.HelpText="{Binding ShowTerminalTip}">
+                                                        <PathIcon Data="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zM7 11l3 2.5L7 16v-5zm5 4h5v1.5h-5V15z" Width="14" Height="14"/>
+                                                    </Button>
                                                     <Button Classes="RowAction"
                                                            Command="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).ShowDetailsCommand}"
                                                            CommandParameter="{Binding}"
@@ -442,6 +453,12 @@
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ShowInLibraryCommand}"
                                                              CommandParameter="{Binding}"
                                                              IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Complete}"/>
+                                                    <MenuItem Header="Show terminal"
+                                                             Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ShowDownloadTerminalCommand}"
+                                                             CommandParameter="{Binding}"
+                                                             IsEnabled="{Binding CanShowTerminal}"
+                                                             ToolTip.Tip="{Binding ShowTerminalTip}"
+                                                             ToolTip.ShowOnDisabled="True"/>
                                                     <MenuItem Header="Details…"
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ShowDetailsCommand}"
                                                              CommandParameter="{Binding}"/>
@@ -507,7 +524,7 @@
                                                                   CommandParameter="{Binding}"
                                                                   IsVisible="{Binding HasFoundVideos}"/>
                                                         <Separator />
-                                                        <MenuItem Header="Open terminal"
+                                                        <MenuItem Header="Show terminal"
                                                                   Command="{Binding #OperationsHistoryControl.((vm:QueueViewModel)DataContext).OpenOperationTerminalCommand}"
                                                                   CommandParameter="{Binding}"/>
                                                     </ContextMenu>
@@ -557,6 +574,13 @@
                                                             <TextBlock VerticalAlignment="Center"
                                                                        FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"
                                                                        Text="{Binding DurationFormatted}"/>
+                                                            <Button Classes="RowAction"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:QueueViewModel)DataContext).OpenOperationTerminalCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip.Tip="Show this operation's output in the Terminal tab"
+                                                                    AutomationProperties.Name="Show terminal">
+                                                                <PathIcon Data="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zM7 11l3 2.5L7 16v-5zm5 4h5v1.5h-5V15z" Width="13" Height="13"/>
+                                                            </Button>
                                                             <Button Classes="RowAction"
                                                                     Command="{Binding $parent[ItemsControl].((vm:QueueViewModel)DataContext).CopyOperationCommand}"
                                                                     CommandParameter="{Binding}"
@@ -621,6 +645,12 @@
                                 <TextBlock Grid.Column="0" Text="Tool Output Terminals"
                                            FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <Button Content="{Binding TerminalState.SelectedTerminal.GoToOwnerLabel}"
+                                            Command="{Binding GoToTerminalOwnerCommand}"
+                                            IsVisible="{Binding TerminalState.SelectedTerminal.HasOwner, FallbackValue=False}"
+                                            ToolTip.Tip="Back to the download or operation this output belongs to"
+                                            AutomationProperties.Name="{Binding TerminalState.SelectedTerminal.GoToOwnerLabel}"
+                                            Padding="10,4" FontSize="12"/>
                                     <ToggleButton Content="Wrap lines"
                                                   IsChecked="{Binding WrapTerminalOutput}"
                                                   ToolTip.Tip="Wrap long lines in terminal output"
@@ -1137,15 +1167,39 @@
                             </ScrollViewer>
                         </Expander>
                     </StackPanel>
-                    <Border Grid.Row="3" Classes="Card" Padding="8">
+                    <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="8">
+                    <!-- Every kept attempt, newest last: each opens its own terminal or the output it kept -->
+                    <ItemsControl Grid.Row="0" x:Name="DetailsAttemptsControl" ItemsSource="{Binding DetailsItem.Attempts}"
+                                  IsVisible="{Binding DetailsItem.HasEarlierAttempts, FallbackValue=False}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:DownloadAttempt">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                                    <TextBlock Text="{Binding Label}" Classes="Meta" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Content="Show terminal" Classes="SecondaryButton" Padding="8,2" FontSize="12"
+                                            Command="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).ShowAttemptTerminalCommand}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip.Tip="Show this attempt's output in the Terminal tab"
+                                            AutomationProperties.Name="{Binding Number, StringFormat='Show terminal of attempt {0}'}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Grid.Row="1" Classes="Card" Padding="8">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                             <SelectableTextBlock Text="{Binding DetailsOutput}" FontFamily="Consolas,Menlo,monospace" FontSize="12"
                                                  AutomationProperties.Name="Download output"/>
                         </ScrollViewer>
                     </Border>
-                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
+                    </Grid>
+                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                         <controls:LogActions Text="{Binding DetailsText}" CopyLabel="Copy details"/>
-                        <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Close}" Padding="14,4"
+                        <Button Grid.Column="1" Content="Show terminal" Padding="14,4"
+                                Command="{Binding ShowDownloadTerminalCommand}" CommandParameter="{Binding DetailsItem}"
+                                IsEnabled="{Binding DetailsItem.CanShowTerminal, FallbackValue=False}"
+                                ToolTip.Tip="{Binding DetailsItem.ShowTerminalTip}"
+                                ToolTip.ShowOnDisabled="True"
+                                AutomationProperties.Name="Show terminal of this download"/>
+                        <Button Grid.Column="2" Content="{DynamicResource Loc.Action.Close}" Padding="14,4"
                                 Command="{Binding CloseDetailsCommand}"/>
                     </Grid>
                 </Grid>

@@ -1030,7 +1030,10 @@ public partial class QueueViewModel : ViewModelBase
         await CopyTextAsync(string.Join(Environment.NewLine, lines.Where(l => l != null)));
     }
 
-    /// <summary>Opens the Terminal tab focused on this operation's live session or captured output.</summary>
+    /// <summary>
+    /// Opens the Terminal tab on this operation's terminal while it still shows its output, or else on a copy of
+    /// the output the operation kept.
+    /// </summary>
     [RelayCommand]
     private Task OpenOperationTerminalAsync(OperationHistoryEntry? entry)
     {
@@ -1038,7 +1041,7 @@ public partial class QueueViewModel : ViewModelBase
             return Task.CompletedTask;
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
-            new { Action = "OpenOperationTerminal", OperationId = entry.Id, entry.Title, entry.OperationType });
+            new { Action = "ShowOperationTerminal", OperationId = entry.Id, entry.Title, entry.OperationType, entry.TerminalRunId });
 
         var content = entry.HasToolOutput
             ? entry.ToolOutput
@@ -1046,9 +1049,91 @@ public partial class QueueViewModel : ViewModelBase
                 ? entry.Description
                 : $"{entry.Description}{Environment.NewLine}{entry.ErrorMessage}".Trim();
 
-        TerminalState.OpenOrSelectOperationOutput(entry.Title, content, entry.Status == OperationStatus.Failed);
+        var failed = entry.Status == OperationStatus.Failed;
+        var terminal = entry.TerminalRunId != null || TerminalState.Sessions.Any(t => t.Owner?.Id == entry.Id)
+            ? TerminalState.ShowRun(entry.TerminalRunId, TerminalOwner.For(entry), entry.Title, content, failed)
+            : TerminalState.OpenOrSelectOperationOutput(entry.Title, content, failed);
+        terminal.Owner ??= TerminalOwner.For(entry);
         SelectedTabIndex = TerminalTabIndex;
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Opens the Terminal tab on the latest attempt of this download: its terminal while it still shows it, or else
+    /// a copy of the output the download kept. Closes the details dialog when it was opened from there.
+    /// </summary>
+    [RelayCommand]
+    private void ShowDownloadTerminal(DownloadItem? item)
+    {
+        if (item?.LatestAttempt is not { } attempt)
+        {
+            _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+                new { Action = "ShowDownloadTerminal", item?.QueueId, Available = false });
+            return;
+        }
+
+        ShowAttempt(item, attempt);
+    }
+
+    /// <summary>Opens the Terminal tab on an earlier attempt of the download shown in the details dialog.</summary>
+    [RelayCommand]
+    private void ShowAttemptTerminal(DownloadAttempt? attempt)
+    {
+        if (attempt == null || DetailsItem == null)
+            return;
+        ShowAttempt(DetailsItem, attempt);
+    }
+
+    private void ShowAttempt(DownloadItem item, DownloadAttempt attempt)
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "ShowDownloadTerminal", item.QueueId, Attempt = attempt.Number, attempt.RunId });
+
+        var title = item.Attempts.Count > 1 ? $"{item.Title} (attempt {attempt.Number})" : item.Title;
+        TerminalState.ShowRun(attempt.RunId, TerminalOwner.For(item), title, attempt.GetOutput(),
+            (attempt.Outcome ?? item.Status) == DownloadStatus.Failed);
+        DetailsItem = null;
+        SelectedTabIndex = TerminalTabIndex;
+    }
+
+    /// <summary>Asks the view to scroll to a download or operation and focus it (the way back from a terminal).</summary>
+    public event Action<object>? RevealRequested;
+
+    /// <summary>The operation last reached from its terminal, shown highlighted in the Operations tab.</summary>
+    [ObservableProperty]
+    private OperationHistoryEntry? _selectedOperation;
+
+    /// <summary>From the selected terminal back to its download or operation, when it is still in the list.</summary>
+    [RelayCommand]
+    private void GoToTerminalOwner()
+    {
+        var owner = TerminalState.SelectedTerminal?.Owner;
+        if (owner == null)
+            return;
+
+        object? target = owner.Kind == TerminalOwnerKind.Download
+            ? QueueItems.FirstOrDefault(i => i.QueueId.ToString() == owner.Id)
+            : OperationsHistory.FirstOrDefault(o => o.Id == owner.Id);
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "GoToTerminalOwner", Owner = owner.Kind.ToString(), OwnerId = owner.Id, Found = target != null });
+
+        switch (target)
+        {
+            case DownloadItem item:
+                SelectedItem = item;
+                SelectedTabIndex = DownloadsTabIndex;
+                break;
+            case OperationHistoryEntry operation:
+                SelectedOperation = operation;
+                SelectedTabIndex = OperationsTabIndex;
+                break;
+            default:
+                SelectedTabIndex = owner.Kind == TerminalOwnerKind.Download ? DownloadsTabIndex : OperationsTabIndex;
+                _logger.LogWarning("The {Kind} of terminal {Title} is no longer in the list", owner.Kind, owner.Title);
+                return;
+        }
+
+        RevealRequested?.Invoke(target);
     }
 
     /// <summary>Copies a download item's URL to the clipboard.</summary>

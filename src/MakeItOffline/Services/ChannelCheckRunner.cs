@@ -150,6 +150,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         }
 
         var terminal = _openTerminal($"Check: {name}");
+        terminal.LinkTo(operation);
         try
         {
             void Write(string line)
@@ -308,5 +309,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         public void Write(string line) => terminal.AppendLine(line);
 
         public void Finish(bool success) => TerminalService.Instance.ReleaseTerminal(terminal, success);
+
+        public void LinkTo(OperationHistoryEntry operation) =>
+            operation.TerminalRunId = terminal.Attach(TerminalOwner.For(operation));
     }
 }
