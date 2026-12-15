@@ -1,737 +1,644 @@
 # Make-It-Offline User Guide
 
-## Table of Contents
+This guide covers Make-It-Offline 0.3.49-beta.
 
-1. [Getting Started](#getting-started)
-2. [Downloading Videos](#downloading-videos)
-3. [Managing Your Queue](#managing-your-queue)
-4. [Download Profiles](#download-profiles)
-5. [Search & Library](#search--library)
-6. [Subscriptions](#subscriptions)
-7. [Settings & Configuration](#settings--configuration)
-8. [Keyboard Shortcuts](#keyboard-shortcuts)
-9. [Tips & Tricks](#tips--tricks)
-10. [Troubleshooting](#troubleshooting)
+## Contents
 
----
-
-## Getting Started
-
-### System Requirements
-
-- **Operating System**: Windows 10/11, macOS 11+, Linux (Ubuntu 20.04+)
-- **Memory**: Minimum 4GB RAM (8GB recommended)
-- **Storage**: 500MB for application + space for downloads
-- **Internet**: Broadband connection for downloading videos
-- **.NET Runtime**: .NET 9.0 (included with installer)
-
-### Installation
-
-#### Windows
-1. Download `MakeItOffline-win-x64.zip` from [Releases](https://github.com/meywd/Make-It-Offline/releases)
-2. Extract to your preferred location (e.g., `C:\Program Files\MakeItOffline`)
-3. Run `MakeItOffline.exe`
-4. Optional: Create desktop shortcut
-
-#### macOS (Apple Silicon)
-1. Download `MakeItOffline-macOS-arm64.tar.gz` from Releases (Intel Macs are not supported)
-2. Extract the archive
-3. Move `MakeItOffline.app` to Applications folder
-4. Right-click and select "Open" (first time only)
-
-#### Linux
-```bash
-# Download and extract
-wget https://github.com/meywd/Make-It-Offline/releases/latest/download/MakeItOffline-linux-x64.tar.gz
-tar -xzf MakeItOffline-linux-x64.tar.gz
-cd MakeItOffline
-
-# Make executable and run
-chmod +x MakeItOffline
-./MakeItOffline
-```
-
-### First Launch Configuration
-
-When you first launch Make-It-Offline, you'll need to configure a few essential settings:
-
-#### 1. Configure yt-dlp
-Make-It-Offline uses yt-dlp as its download engine. You have two options:
-
-**Option A: Use System yt-dlp**
-- Install yt-dlp globally: `pip install yt-dlp` or download from [yt-dlp releases](https://github.com/yt-dlp/yt-dlp/releases)
-- Leave the path field as `yt-dlp` (default)
-
-**Option B: Specify Custom Path**
-- Download yt-dlp executable
-- Go to Settings → Download Engine
-- Click "Browse" and select the yt-dlp executable
-- Click "Test" to verify it works
-
-#### 2. Set Download Folder
-- Go to Settings → General
-- Click "Browse" next to "Download Folder"
-- Select where you want videos saved
-- Subdirectories will be created based on your organization settings
-
-#### 3. Choose Default Quality
-- Go to Settings → Download Profiles
-- Select your preferred default profile:
-  - **Best Quality**: Maximum available quality
-  - **1080p HD**: Full HD videos
-  - **720p HD**: Standard HD, good balance
-  - **Audio Only**: Extract audio only (MP3/M4A)
-- Click "Set as Default"
+1. [Install](#install)
+2. [First start](#first-start)
+3. [The main window](#the-main-window)
+4. [Download videos](#download-videos)
+5. [The Queue](#the-queue)
+6. [Download profiles](#download-profiles)
+7. [The Library](#the-library)
+8. [Play videos](#play-videos)
+9. [Subscriptions](#subscriptions)
+10. [Move from Tartube](#move-from-tartube)
+11. [Settings](#settings)
+12. [Network: cookies, logins, proxy, VPN and mirrors](#network-cookies-logins-proxy-vpn-and-mirrors)
+13. [Storage, backups and databases](#storage-backups-and-databases)
+14. [Updates](#updates)
+15. [Keyboard shortcuts](#keyboard-shortcuts)
+16. [Known limits](#known-limits)
+17. [Troubleshooting](#troubleshooting)
+18. [Where files are kept](#where-files-are-kept)
 
 ---
 
-## Downloading Videos
+## Install
 
-### Adding Downloads
+Download the archive for your system from
+[GitHub Releases](https://github.com/Hamza-Labs-Core/Make-It-Offline/releases):
 
-#### Method 1: Add Download Button
-1. Click the **"Add Download"** button in the toolbar (or press `Ctrl+N`)
-2. Paste the video URL
-3. Select quality profile (optional)
-4. Choose destination folder (optional)
-5. Click "Download"
+| System | File |
+|---|---|
+| Windows x64 | `MakeItOffline-Windows-x64.zip` |
+| Linux x64 | `MakeItOffline-Linux-x64.tar.gz` |
+| macOS on Apple Silicon | `MakeItOffline-macOS-arm64.tar.gz` |
 
-#### Method 2: Paste from Clipboard
-- Copy a video URL
-- Press `Ctrl+Shift+V` to add from clipboard automatically
+`SHA256SUMS.txt` on the same page lists the checksum of each file. Each build is self-contained: you do not need
+to install .NET. There is no installer and no build for Intel Macs.
 
-#### Method 3: Batch Add
-1. Click "Add Download" → "Batch Add"
-2. Paste multiple URLs (one per line)
-3. Select profile to apply to all
-4. Click "Add All"
+1. Extract the archive into a folder you can write to, for example a folder in your home or user folder. The
+   app updates itself in place, so avoid read-only folders such as `C:\Program Files`.
+2. Start `MakeItOffline.Avalonia.exe` (Windows) or `MakeItOffline.Avalonia` (Linux and macOS).
 
-### Supported Sites
+What else you need:
 
-Make-It-Offline supports 1000+ websites through yt-dlp, including:
-- YouTube (videos, playlists, channels)
-- Vimeo
-- Dailymotion
-- Facebook
-- Instagram
-- Twitter/X
-- TikTok
-- Twitch
-- And many more!
-
-For a complete list, run: `yt-dlp --list-extractors`
-
-### Download Options
-
-When adding a download, you can configure:
-
-- **Quality Profile**: Choose from presets or custom
-- **Output Folder**: Override default location
-- **Filename Template**: Custom naming pattern
-- **Subtitles**: Download closed captions
-- **Thumbnail**: Save video thumbnail
-- **Description**: Save video description
-- **Comments**: Download video comments (YouTube)
-- **Priority**: High, Normal, or Low
-
-### Monitoring Downloads
-
-The main window shows real-time download progress:
-
-- **Progress Bar**: Visual completion percentage
-- **Speed**: Current download speed
-- **ETA**: Estimated time remaining
-- **Status Icons**:
-  - 🔄 Downloading
-  - ⏸️ Paused
-  - ✅ Completed
-  - ❌ Failed
-  - 🕐 Queued
+- **yt-dlp** does the downloading and is not included. Install it so that `yt-dlp` is on your PATH, or choose
+  the program in **Settings → Tools & updates → yt-dlp program**.
+- **FFmpeg** is needed to join video and audio, embed subtitles and thumbnails, use SponsorBlock, download clips,
+  convert formats and repair split downloads. **Settings → Tools & updates → Install / Update FFmpeg** installs it
+  on Windows and Linux. On macOS, install it yourself (for example `brew install ffmpeg`) and choose it under
+  **FFmpeg program**.
+- **VLC** on Linux: the player uses the system's VLC (libvlc). Install it with your package manager, for example
+  `sudo apt install vlc`. Windows and macOS builds include it.
+- **Python 3** only if you import a Tartube database (see [Move from Tartube](#move-from-tartube)).
 
 ---
 
-## Managing Your Queue
+## First start
 
-### Queue Features
+The welcome screen offers two shortcuts:
 
-The download queue is persistent - it survives app restarts and system reboots!
+- **Open download settings** opens **Settings → Downloads**. Set the **Download folder** there. Each channel gets
+  its own folder inside it. The default is a `Make-It-Offline` folder in your Videos folder.
+- **Import Tartube library** opens the Tartube import.
 
-#### Queue Actions
-- **Pause/Resume**: Right-click → Pause/Resume (or press Space)
-- **Cancel**: Right-click → Cancel (or press Delete)
-- **Retry Failed**: Right-click → Retry
-- **Clear Completed**: Queue menu → Clear Completed
-- **Clear All**: Queue menu → Clear All
-
-#### Prioritization
-Change download priority to control order:
-
-1. **Right-click** on a download
-2. Select **"Set Priority"**
-3. Choose:
-   - **High**: Downloads first
-   - **Normal**: Standard priority
-   - **Low**: Downloads last
-
-#### Reordering
-Manually reorder queue items:
-
-- **Drag & Drop**: Click and drag items to new position
-- **Move to Top**: Right-click → Move to Top
-- **Move Up/Down**: Right-click → Move Up/Down
-- **Move to Bottom**: Right-click → Move to Bottom
-
-#### Concurrent Downloads
-Control how many videos download simultaneously:
-
-1. Go to Settings → Downloads
-2. Set "Max Concurrent Downloads" (1-10)
-3. Recommended: 3-5 for optimal performance
-
-### Queue Persistence
-
-Your download queue is automatically saved and includes:
-- Download URLs and settings
-- Progress information
-- Priority settings
-- Retry count
-- Error messages
-
-If the app crashes or your system restarts, simply relaunch Make-It-Offline and your queue will resume!
+Then check **Settings → Tools & updates**: the **Installed version** of yt-dlp should show a version number.
+If it does not, see [Troubleshooting](#troubleshooting).
 
 ---
 
-## Download Profiles
+## The main window
 
-Download profiles let you save quality presets for quick access.
+The main window has three areas: **Library**, **Queue** and **Subscriptions**. The top bar also has
+**Add Download**, **Import** (the Tartube import), **Settings** (gear) and **More options** (**View Logs**,
+**Keyboard Shortcuts**, **About**, **Exit**). The search box at the top searches the library.
 
-### Built-in Profiles
-
-| Profile | Video Quality | Audio Quality | Format | Use Case |
-|---------|--------------|---------------|---------|----------|
-| **Best Quality** | Best available | Best available | MP4 | Archival, maximum quality |
-| **1080p HD** | 1920×1080 | 192 kbps | MP4 | Full HD videos |
-| **720p HD** | 1280×720 | 128 kbps | MP4 | Good balance of quality/size |
-| **480p SD** | 854×480 | 128 kbps | MP4 | Smaller files, mobile |
-| **Audio Only** | None | Best available | MP3 | Music, podcasts |
-| **Thumbnail** | Best + thumbnail | Best | MP4 | Videos with cover art |
-
-### Creating Custom Profiles
-
-1. Go to Settings → Download Profiles
-2. Click "New Profile"
-3. Configure settings:
-   - **Name**: Profile name
-   - **Video Quality**: Resolution or "best"
-   - **Audio Quality**: Bitrate or "best"
-   - **Format**: MP4, MKV, WEBM, etc.
-   - **Embed Options**: Subtitles, thumbnail, metadata
-4. Click "Save Profile"
-
-### Advanced Profile Options
-
-- **Custom yt-dlp Arguments**: Add any yt-dlp command-line options
-- **Output Template**: Custom filename pattern (e.g., `%(title)s-%(id)s.%(ext)s`)
-- **Post-Processing**: Convert formats, extract audio, etc.
-
-### Applying Profiles
-
-- **Default Profile**: Automatically applied to new downloads
-- **Per-Download**: Select profile when adding download
-- **Bulk Apply**: Select multiple downloads → Right-click → Apply Profile
-- **Subscription Profile**: Set profile for channel/playlist subscriptions
+**Settings → General → Layout style** switches between three layouts (Cinema Vault, Archival Deck and Three-Pane
+Studio). **Theme** chooses one of seven color themes. Both change right away.
 
 ---
 
-## Search & Library
+## Download videos
 
-### Library View
+### Add a download
 
-The Library view shows all your downloaded videos with:
-- Thumbnail preview
-- Video title and duration
-- Channel/uploader name
-- Download date
-- File size
-- Video quality
+1. Click **Add Download** (or press `Ctrl+N` or `Ctrl+D`).
+2. Paste a video, playlist or channel URL under **Video or Playlist URL**.
+3. Optionally:
+   - **List Formats** shows the formats the site offers.
+   - **Save to** changes the folder for this download.
+   - **Classic mode (don't add to library)** saves the file to the chosen folder only. It does not appear in the
+     Library.
+   - **VPN route** chooses how this download connects. See [VPN routes](features/vpn-routes.md).
+   - **Download profile** chooses quality and format. See [Download profiles](#download-profiles).
+   - **Clip / Time Range** downloads only part of the video, for example from `0:30` to `2:15`. Leave one field
+     empty to start at the beginning or run to the end.
+4. Click **Download**.
 
-### Refreshing Metadata
+### Other ways to add downloads
 
-Titles, view counts, descriptions and thumbnails change after a download, and imported Tartube videos often lack a thumbnail or info file. **Refresh metadata** fetches them again without downloading the video:
-- **One video**: right-click it in the Library → **Refresh metadata**.
-- **Several videos**: click **Select**, tick them, then **Refresh metadata** in the selection toolbar.
-- **A whole channel**: the **Refresh metadata of all videos** button on its row in Subscriptions asks first and says how many videos that is.
+- **Queue → Add URL**, **Add Multiple** (one URL per line) or **Import File** (a text file of URLs).
+- **Drag and drop**: drop a link from a browser, selected URL text, a `.url`, `.webloc` or `.desktop` shortcut, or a
+  `.txt` file of URLs onto the window. One link opens Add Download. Several links are queued.
+- **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
+  Vimeo or Dailymotion link, the app offers to download it. **Add copied links to the queue without asking**
+  skips the question.
+- The tray icon's menu has **Add download…**.
 
-For a downloaded video the info file, thumbnail (and description, when Settings saves it) are written again next to the video, under the video's own name, replacing the old ones. The video file is never renamed, moved or downloaded again, even when the title changed. A video that was never downloaded only gets its library details updated. Each run is one operation in Queue → Operations ("Refreshed 48, 2 no longer available"). A video that is gone from the site keeps its file and gets the note "No longer available on the site (checked …)".
+### Duplicates
 
-### Quick Search
+If a video is already in the library or the queue, the app says so and offers **Download anyway**, **Skip** and
+**Open folder**.
 
-The search bar provides instant results as you type:
+### Livestreams
 
-1. Click search box (or press `Ctrl+F`)
-2. Start typing - results update instantly
-3. Results show with highlighted matches
+A URL of an upcoming or running livestream asks whether to **Record** it or **Queue anyway**. See
+[Livestreams](#livestreams).
 
-### Advanced Search
+---
 
-Click the filter icon for advanced options:
+## The Queue
 
-#### Search Operators
-- **Exact phrase**: Use quotes - `"exact phrase"`
-- **AND operator**: Space between words - `word1 word2`
-- **OR operator**: Use OR - `word1 OR word2`
-- **NOT operator**: Use minus - `word1 -word2`
-- **Wildcard**: Use asterisk - `travel*`
+The Queue has four tabs:
 
-#### Filters
-- **Date Range**: Videos from specific period
-- **Duration**: Short (<4min), Medium (4-20min), Long (>20min)
-- **Quality**: 4K, 1080p, 720p, etc.
-- **File Size**: Small, medium, large
-- **Status**: Downloaded, queued, failed
-- **Channel**: Filter by specific channel
-- **Has Subtitles**: Videos with captions
-- **Format**: MP4, MKV, WEBM, etc.
+- **Downloads**: what is downloading, waiting, finished or failed, with speed and progress. The toolbar has **Add
+  URL**, **Add Multiple**, **Import File**, **Start**, **Stop**, **Pause All**, **Resume All**, **Retry Failed**,
+  **Clear Done** and **Clear Queue**, and **Concurrent downloads**.
+- **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs.
+  Each one says what it did. A check's operation has **Download All** for the new videos it found.
+- **Terminal**: the live output of yt-dlp and other tools.
+- **Errors**: failed downloads and failed operations, with **Retry**, **Copy error details** and **Clear Errors**.
 
-### Search History & Saved Searches
+Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),
+**Move Up**, **Move Down**, **Move to Top**, **Move to Bottom**, **Copy URL**, **Open output folder**, **Open URL in
+browser**, **Show in library**, **Open terminal**, **Details…** and **Remove**.
 
-#### Recent Searches
-- Automatically saved
-- Access via dropdown arrow in search box
-- Clear history: Search menu → Clear History
+The queue is kept when you close the app. **Settings → Downloads → Resume unfinished downloads when the app
+starts** continues downloads that were running.
 
-#### Saved Searches
-1. Perform a search
-2. Click star icon to save
-3. Name your search
-4. Access from Search menu → Saved Searches
+When a download fails because the site needs a login, it offers **Add login**. Save the login, then retry.
 
-### Sorting Options
+---
 
-Sort your library by:
-- **Date Added** (newest/oldest first)
-- **Title** (A-Z/Z-A)
-- **Duration** (longest/shortest)
-- **File Size** (largest/smallest)
-- **View Count** (most/least viewed)
-- **Upload Date** (newest/oldest)
+## Download profiles
+
+A profile is a saved set of quality, format and yt-dlp options. Manage them in **Settings → Quality & formats →
+Download profiles**.
+
+- Built-in profiles: **Best Quality**, **1080p**, **720p**, **480p**, **Audio Only (MP3)** and
+  **Audio Only (Best)**. **Clone** one to change it.
+- **New profile** opens the editor: name, audio only, video quality, container, audio format and quality, embed
+  thumbnail and metadata, subtitles, SponsorBlock, file-name template, external downloader and extra yt-dlp
+  arguments. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+- The file-name template sets the file name only, for example `%(title)s - %(id)s.%(ext)s`. The folder is always
+  the channel's or playlist's folder. The editor shows a preview.
+- **Export…** and **Import…** save profiles to a JSON file and read them back.
+
+Without a profile, downloads follow **Settings → Quality & formats → Video quality** and the other settings.
+Choose a profile when adding a download, or give a channel or playlist its own with **Download profile…** in its
+menu.
+
+---
+
+## The Library
+
+The Library lists the videos in your library. The left sidebar lists your channels and playlists, with
+**Filter libraries…** and **All Videos** at the top. Right-click a channel or playlist there for its actions,
+such as **Check for new videos**, **Download pending videos**, **Scan**, **Repair split downloads…** and
+**Auto-delete…**.
+
+### Views
+
+The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
+**Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted** and **Missing**.
+
+- A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
+- **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
+  files** checks every downloaded video again.
+
+### Search and filters
+
+Type in the search box. The search understands:
+
+- `"exact phrase"`
+- `-word` or `NOT word` to leave out a word, `a OR b` for either word
+- `title:word`, `uploader:word`, `description:word`, `tag:name`
+
+**Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
+videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
+under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded or date
+created.
+
+**Settings → General → Continuous virtualized scroll** loads videos as you scroll instead of using pages.
+**Video hover preview** shows preview frames when you point at a downloaded video's thumbnail.
+
+### Organize
+
+**Organize** opens a drawer with **Library folders**, **Saved searches**, **Tags** and **Collections**. Library
+folders and collections group videos inside the app. Files on disk are not moved.
+
+**Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
+their metadata, mark them downloaded or not downloaded, or **Export…** their details to JSON.
+
+### A video's menu
+
+Right-click a video for, among others: **Open in default player**, **Open in browser**, **Open via mirror**,
+**Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
+**Convert format…** (needs FFmpeg), **Refresh metadata**, **Mark as downloaded** or **Mark as not downloaded**,
+**Mark as missing**, **Record livestream** and **Download again**.
+
+**Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
+a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
+renamed or moved.
+
+**Remove** takes a video out of the library. The file stays on disk.
+
+### Tools
+
+The **Tools** menu in the Library header has:
+
+- **Open Folder**: the library folder.
+- **Scan Files**: finds videos of your library that are already on disk and marks them downloaded. It matches by
+  video ID first (from the `.info.json` file or `[ID]` in the file name), then by title, and skips unfinished
+  downloads.
+- **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
+  contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
+  unless you tick **Also delete files**, which asks first.
+- **Repair Split**: finds downloads left as separate video and audio files (such as `.f137.mp4` and `.f140.m4a`)
+  and merges them with FFmpeg without re-encoding. Choose a folder and options, then **Scan Folders**. Per row:
+  **Merge**, **Check & Delete Splits** (deletes the pieces only after the merged file is checked with ffprobe),
+  **Delete Splits** and **Remove** (takes the row off the list; files are not touched).
+
+---
+
+## Play videos
+
+Click the play button on a downloaded video, or **Play Offline** in the details panel. The player opens in its own window, so you can keep using the
+library while it plays. **Play All** and **Shuffle** in the Library header play the videos of the current view
+one after another.
+
+- **Speed**, **Audio** and **CC** menus choose the speed, the audio track (including dubbed tracks) and subtitles.
+  Subtitles start off. Click **CC** or press `C` to turn them on.
+- Playback progress is saved. At 90% the video is marked watched and taken off Watch later.
+- To use another player, choose **Open in default player** in the video's menu.
+
+See [Keyboard shortcuts](#keyboard-shortcuts) for the player keys.
 
 ---
 
 ## Subscriptions
 
-Subscribe to channels and playlists to automatically check for new content.
+Subscriptions lists your channels and playlists on the **Channels** and **Playlists** tabs, with **Schedules** and
+**Rules** tabs next to them.
 
-### Adding Subscriptions
+### Add channels and playlists
 
-#### Subscribe to Channel
-1. Click "Subscriptions" in sidebar
-2. Click "Add Channel"
-3. Paste channel URL
-4. Configure:
-   - **Auto-Download**: Automatically download new videos
-   - **Quality Profile**: Profile to use for downloads
-   - **Check Interval**: How often to check for new content
-5. Click "Subscribe"
+Click **+ Add**, paste one or more channel or playlist URLs (one per line), optionally choose **Auto-download new
+videos**, a **VPN route** and a **Download profile**, and click **Add Subscription**. The dialog then shows what
+happened to each URL. A URL of a channel you already have is added to that channel instead of making a second one.
 
-#### Subscribe to Playlist
-1. Click "Add Playlist"
-2. Paste playlist URL
-3. Configure settings (same as channel)
-4. Click "Subscribe"
+### Import from YouTube or another app
 
-#### Add Several at Once
-Paste several channel or playlist URLs into **+ Add**, one per line, and click **Add Subscription**. The dialog then shows what happened, e.g. "12 added, 2 merged into existing channels, 1 already subscribed, 1 not a valid URL", with a line per URL under **What happened to each URL** and **Copy result** / **Copy log** / **Open log folder**. One URL works as before.
+**Import…** reads Google Takeout's `subscriptions.csv`, OPML files from feed readers, and text files with one URL
+per line.
 
-A channel you already have is never added twice: when a URL is another address of a channel in your library (same channel ID, or one of its URLs), it is added to that channel's URLs instead. A channel you had unsubscribed from is subscribed again, with its folder, VPN route and URLs kept. New channels get their folder at their first download, like any channel added with **+ Add**; their names and pictures are fetched in the background, two at a time, as one operation in the Queue.
+To get the Takeout file: on [Google Takeout](https://takeout.google.com/), click **Deselect all**, tick **YouTube
+and YouTube Music**, keep only **subscriptions** under **All YouTube data included**, then export and unzip.
 
-### Moving from YouTube
+The preview marks each channel **New**, **Will merge into ‹name›**, **Already subscribed** or **Not readable**.
+Untick what you don't want and click **Import**. **Check imported channels now** checks each new channel right
+away; for many channels this takes a long time, so it is off by default.
 
-To bring your YouTube subscriptions over:
+### Check for new videos
 
-1. Go to [Google Takeout](https://takeout.google.com/), click **Deselect all**, then tick only **YouTube and YouTube Music**.
-2. Under **All YouTube data included**, keep only **subscriptions**, then create the export and download it.
-3. Unzip it. The file is `Takeout/YouTube and YouTube Music/subscriptions/subscriptions.csv` (the folder names are in your account's language).
-4. In Make-It-Offline, open **Subscriptions → Import…**, click **Choose file…** and pick `subscriptions.csv`.
+- **Check** on a row checks that channel or playlist. **Check All** checks all of them. **Cancel** stops.
+- Tick rows, then **Check Selected (N)**. To reuse a selection, type a name and click **Save Check Profile**. Later,
+  pick it from **Check profiles** and click **Check Profile**.
+- While the app runs, all subscriptions are checked every **Settings → Subscriptions → Check for new videos
+  every** minutes (30 by default).
+- New videos found by a check stay listed as pending until downloaded. **Download Pending (N)** downloads all of
+  them. A channel with **Auto-download** on downloads new videos by itself.
+- **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
+  downloaded.
 
-The preview lists every channel with what importing it will do: **New**, **Will merge into ‹name›** (a channel you already have under another URL), **Already subscribed** (cannot be ticked) or **Not readable (line N)**. Untick the ones you don't want, choose **Auto-download new videos** and a **VPN route** if you like, and click **Import**. The import is listed in the Queue's operations. Tick **Check imported channels now** to check each new channel right away, one after another, each with its own **Download All**; for hundreds of channels this takes a while, so it is off by default.
+### A channel's menu
 
-**Import…** also reads OPML files exported by other feed readers or apps (YouTube channel and playlist feeds), and text files with one URL per line (lines starting with `#` are skipped).
+The **⋯** menu of a row has, among others: **Details…**, **Download folder…** (folders can be shared by several
+channels), **Edit URLs…** (extra addresses such as its `/streams` tab), **Download profile…**, **VPN route…**,
+**Library folder…**, **Auto-delete…**, **Schedule checks…**, **Refresh metadata of all videos…**, **Convert to
+playlist** or **Convert to channel**, **Open via mirror**, **Unsubscribe** and **Remove from library…**.
 
-### Livestreams
+Removing a channel removes it and its videos from the library. Downloaded files stay on disk.
 
-A channel check tells livestreams apart from ordinary videos. In the check's output they are marked `UPCOMING (starts 18:00)`, `LIVE` or `WAS LIVE`, and in the Library and the video info they get a badge: **Upcoming · starts Tue 18:00**, **● Live** or **Was live**. **Show → Livestreams** in the Library lists the upcoming and live ones.
-
-- **Not downloaded by mistake**: auto-download and a check's **Download All** leave out upcoming and live streams (the operation says how many are waiting). **Add to queue** on one, in the Library or with its URL in **Add URL**, asks whether to **Record** it instead or **Queue anyway**. Finished streams ("Was live") download like any video.
-- **Watched**: Settings → Subscriptions → Livestreams watches upcoming and live streams (every 5 minutes by default) and tells you when one goes live ("‹Channel› is live: ‹Title›", with **Open in browser** and **Record**) and when it ends. A stream that hasn't started 24 hours after its scheduled time is no longer watched. Only a check that found a change shows up in Queue → Operations.
-- **Recorded**: **Record livestream** in a video's menu records a live stream, or waits for an upcoming one and records it when it starts. Streams of channels with auto-download on are recorded on their own when they start (Settings → Subscriptions → Livestreams → **Record automatically when a stream starts**). A recording shows **● Recording 00:42:10 · 1.2 GB** in the Downloads list. **Stop recording** ends it and keeps what was recorded as a playable `.ts` file; **Cancel** throws it away. Recordings go into the channel's folder and run beside downloads, up to **Max simultaneous recordings** (2) at once. **Record from the beginning** (`--live-from-start`) works on some sites only (e.g. YouTube) and can use a lot of disk space. If yt-dlp says "no such option", press **Update yt-dlp** in Settings → Tools & updates.
-- **After the stream**: **When a stream ends** decides whether the finished video is downloaded: for channels with auto-download on (the default), always, never, or only when the recording was interrupted. A complete recording is the video and nothing more is downloaded. When the finished video is downloaded beside a recording, the recording is kept as `Title (live recording).ts` next to it. A stream the site is still processing is waited for, up to 12 hours.
-
-**Tip — check a channel's `/streams` tab:** a channel's normal address lists its uploads; streams are often on a separate tab. Click **Edit channel URLs** on the channel and add its streams address (e.g. `https://www.youtube.com/@channel/streams`) as an extra line, so checks look there too.
-
-### Managing Subscriptions
-
-#### View Subscriptions
-The Subscriptions view shows:
-- Channel/playlist thumbnail
-- Name and subscriber count
-- Last checked time
-- Number of new videos
-- Auto-download status
-
-#### Check for New Videos
-- **Manual Check**: Click refresh icon on subscription
-- **Check All**: Click "Check All" button
-- **Automatic**: Configured in settings (hourly, daily, etc.)
-
-#### Subscription Settings
-Right-click on subscription for options:
-- **Enable/Disable Auto-Download**
-- **Change Quality Profile**
-- **Set Check Interval**
-- **View Channel/Playlist** (opens in browser)
-- **Unsubscribe**
+Mark a channel **★ Favourite** to mark its new videos as favourites.
 
 ### Schedules
 
-**Subscriptions → Schedules** lists your schedules: what each one checks, when it runs (in your computer's local time), its next and last run, and what its last run did.
+**Schedules → + Add schedule** runs checks at set times, in your computer's local time.
 
-- **+ Add schedule** opens a form above the list. Give it a name, choose a **channel to check** (or enter a URL to download instead), a **repeat** (Once, Daily, Weekly, Monthly), a date and a time. Under **Advanced** you can use a cron expression (`minute hour day month weekday`, e.g. `0 2 * * 1-5`) instead.
-- The clock button on a channel's row (**Schedule checks of …**) opens the same form with that channel chosen.
-- If something is missing or wrong, the form says what under its fields: no channel or URL, a time that has passed for a one-time schedule, or a cron expression it cannot read.
-- Each schedule has a switch to turn it on or off, **Run now**, **Edit** and **Delete** (which asks first). **Run now** keeps the schedule's next time as it is; its result can be copied, and the log copied or opened, from the panel it shows.
+- **What it checks**: chosen channels and playlists, all of them, or a URL to download.
+- **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
+  **Download All**).
+- **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
+  can use a cron expression instead, such as `0 2 * * 1-5`.
+- **Limits** stops each batch after a number of videos, megabytes or minutes.
 
-When a channel's schedule runs, it **checks the channel** the same way the check button does: the check is its own operation in **Queue → Operations**, it reads every address of the channel and skips videos already in the library, and the new videos it finds are queued one by one on the channel's VPN route. A URL schedule queues the URL.
+Each schedule has an on/off switch, **Run now**, edit and delete. A schedule missed while the app was closed runs
+once when the app starts.
 
-- A schedule that was due while the app was closed runs **once** when the app starts, then waits for its next time. It does not run once for every missed day.
-- A schedule does not start while yt-dlp is being updated; it runs a minute later.
-- If its channel was removed, the schedule switches itself off and says "Channel no longer exists".
+### Rules
 
-### Download Rules
+**Rules → + Add rule** decides what happens to the new videos a check finds.
 
-**Subscriptions → Rules** lists rules that judge the videos a channel or playlist check finds (manual, scheduled or background checks):
+- **Skip** leaves a video out. **Download** queues it even when the channel does not auto-download.
+- Conditions include title, uploader, duration, upload date, views, subtitles and chosen channels. Regular
+  expressions and resolution are under the advanced option. Match all or any condition.
+- The highest rule that matches decides. Use the arrows to change the order.
+- **Test** shows which library videos a rule matches without changing anything.
 
-- **Effect**: *Skip* (the video is not offered for download; the operation says "Skipped by rule …") or *Download* (queued automatically on the channel's VPN route, even when the channel does not auto-download).
-- **Conditions**: title contains, uploader, duration, upload date range, uploaded in the last N days, views, has subtitles, and only for chosen channels and playlists. Regular expressions and resolution are under **Advanced**. Match **All** or **Any** of them.
-- Rules run highest priority first (move them up and down); the first rule that matches wins. A condition whose data a check does not have (often upload date or views) does not match, and the operation says so.
-- **Test** runs a rule against the library without changing anything.
+### Stop limits
 
-### Stop Limits
+In **Settings → Subscriptions**:
 
-- **Settings → Subscription Check**: stop checking a channel after N videos already in the library in a row (0 = check all). Playlists are always checked in full.
-- **Settings → Download Behavior**: stop each batch (Download All, a schedule run, a rule's downloads) after N videos, N MB/GB or N minutes. Running downloads finish; the rest stay on the operation for Download All. A schedule can set its own limits under **Advanced → Limits**.
+- **Stop checking a channel after known videos**: stop after this many videos in a row that are already in the
+  library (0 checks all). Playlists are always checked in full.
+- **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
+  minutes.
 
-### Subscription Groups
+### Livestreams
 
-Organize subscriptions into groups:
+Checks tell upcoming, live and finished streams apart. Upcoming and live streams are not downloaded by
+auto-download or **Download All**.
 
-1. Click "New Group"
-2. Name the group (e.g., "Tech Channels", "Music")
-3. Drag subscriptions into group
-4. Apply group settings to all members
-
----
-
-## Settings & Configuration
-
-### General Settings
-
-- **Download Folder**: Default save location
-- **Create Subfolders**: Organize by channel/date/playlist
-- **File Naming**: Template for filenames
-- **Language**: Application language
-- **Theme**: Light/Dark/Auto
-- **Start with Windows**: Launch on system startup
-- **Minimize to Tray**: Keep running in system tray
-
-### Download Settings
-
-- **Max Concurrent Downloads**: 1-10 simultaneous downloads
-- **Retry Failed Downloads**: Number of retry attempts
-- **Speed Limit**: Bandwidth throttling (KB/s)
-- **Prefer Free Formats**: Use open formats when available
-- **Write Metadata**: Embed video information
-- **Keep Partial Files**: Save incomplete downloads
-- **SponsorBlock**: Off (default), **Mark segments as chapters** (chapters you can skip) or **Remove segments** (cut out of the video), for the ticked categories: Sponsor, Self-promotion, Interaction reminder (ticked by default), Intro, Outro, Preview, Off-topic music, Filler. Removing re-encodes around the cuts, which takes long for big files and shortens the video. Both need FFmpeg; without it, videos download without SponsorBlock and the app says so once. **Advanced: SponsorBlock server** sets another SponsorBlock server. A download profile whose custom arguments have their own `--sponsorblock-…` options uses those instead. If a download fails with "no such option", press **Update yt-dlp** in Settings → Tools & updates.
-
-### Storage
-
-**Settings → Library & storage → Storage** shows the free space of every drive the library uses (the download folder and every channel and playlist folder). A drive that is not connected shows as "Not available". **Analyze** counts the downloaded videos and shows the largest ones and the size per channel.
-
-- **Pause downloads when free space is below N GB** (default 2, 0 = off): a download whose drive is below the limit does not start, the queue pauses and a notice names the drive. Free up space (or lower the limit) and press **Resume all**. The status bar shows the download drive's free space when it is under twice the limit.
-- **Auto-delete old downloads** (off by default) is the master switch. It deletes old downloaded video files only of the channels, playlists and library folders where you turned auto-delete on; while the master switch is off nothing is deleted anywhere.
-  - **Turning it on asks first.** A dialog says in plain words what will happen (files older than N days are permanently deleted from disk every day, only watched ones if ticked, favourites kept if ticked, archived videos never) and how many files and how much space would go right now, per item. **Turn on auto-delete** turns it on; **Cancel** leaves it off and saves nothing. Resetting the page turns it off, and importing an export file or upgrading never turns it on.
-  - The switch also holds the defaults: **Older than N days**, **Only if watched** and **Keep favourites**.
-  - **Per item**: right-click a library folder, or open the menu of a channel in the Library sidebar, or press the **Auto-delete** button of a channel or playlist row in Subscriptions, and choose **Auto-delete…**. Turn on **Auto-delete old videos of this …** and, if you like, give it its own **Older than** days (empty uses the default). Turning it on asks first, with what this item would lose now; **Cancel** leaves it off. If the master switch is off, the dialog says so and **Open Settings** takes you there. Items with auto-delete on show "auto-delete" (Library) or "Auto-delete on" (Subscriptions).
-  - A video counts when its channel, its playlist or a library folder holding it (directly, or through a channel or playlist in that folder) has auto-delete on. When several do, **the longest "older than" wins**, so a video is kept as long as any of them wants it.
-  - **Archived videos are never deleted** (Library → right-click → Archive (keep)), nor favourites while **Keep favourites** is ticked, nor files another video also uses, nor videos on a drive that is not connected.
-  - The video file and its thumbnail, info file and subtitles are deleted; the video stays in the library as **Removed (auto-delete)**, so checks do not download it again, and **Download again** in its menu brings it back. Files are deleted, not moved to the recycle bin.
-  - **Preview** lists what would go, per item; **Delete now** (only while the master switch is on) asks first. When on, it runs 5 minutes after start and then once a day, as an operation in **Queue → Operations**, with a system notification when it deleted something (General → Notifications → *Low disk space or auto-delete*).
-  - Export files keep each item's auto-delete. Importing one turns it on for items only while the master switch is off; while it is on, those items stay off and the import says so. A Tartube import never turns auto-delete on.
-
-### Network Settings
-
-- **Proxy**: HTTP/SOCKS proxy configuration
-- **Authentication**: Username/password for sites
-- **Cookies**: Import browser cookies
-- **User Agent**: Custom user agent string
-- **Rate Limiting**: Delay between requests
-
-### Advanced Settings
-
-- **yt-dlp Path**: Location of yt-dlp executable
-- **FFmpeg Path**: Location of FFmpeg (for conversions)
-- **Database Location**: Where to store app database
-- **Log Level**: Debug, Info, Warning, Error
-- **Cache Size**: Thumbnail and metadata cache
-- **Update Check**: Automatic update notifications
-
-### Import/Export Settings
-
-- **Export Data** (Settings → Data Management): writes the library to one JSON file: videos, channels with
-  their download folders and extra addresses, playlists with their folders, library folders, tags, collections,
-  download rules and schedules. Site logins are never exported.
-- **Import Data…**: opens an export file (also one made by older versions), shows what is in it, and asks what to
-  do with what is already in the library: *Skip existing*, *Update existing* or *Replace*. The library is backed up
-  first. Channels are matched by any of their addresses, and a channel's folder is never blanked.
-- **Reset**: Restore default settings
-- **Backup**: Automatic database backups (Settings → Backups)
-
-### Site Logins
-
-Settings → **Site logins** keeps a username and password, or a cookies file, for sites that need a login. Paste a
-video's address or type the site; the domain is saved. Passwords are kept in the system's secret store (Windows
-DPAPI, macOS Keychain, the Secret Service on Linux) and are never shown again; if no secret store is available, a
-key file is used and the section says so. Downloads pass the login to yt-dlp through a temporary config file that
-is deleted when the download ends, so the password is never on a command line or in the log.
-
-When a download fails because the site needs a login, its row and the error message offer **Add login**, which
-opens the form with the site filled in. Retry the download after saving it.
-
-### Window, Tray and Notifications
-
-- **Show tray icon** (on by default): an icon with a menu: Show/Hide window, Add download…, Pause all, Resume all,
-  Check all subscriptions, Open downloads folder, Quit.
-- **Minimise to tray** and **Close to tray** (off by default) keep the app running with the window hidden. Quit
-  from the tray icon's menu. On Linux without a tray (GNOME needs the AppIndicator extension) the window is never
-  hidden.
-- **Notifications**: system notifications for a finished download, a failed download, new videos found by a check
-  (one summary per check) and a failed backup, each with its own switch. By default they appear only while the
-  window is hidden or not focused. Clicking one shows the window on the matching screen.
-
-Error and warning messages carry **Copy**, **Copy log** and **Open log folder** buttons.
-
-### Duplicates
-
-- Adding a video that is already in the library or the queue (any form of its address) shows a warning naming it,
-  its channel and its file, with **Download anyway**, **Skip** and **Open folder**.
-- Library → **Find duplicates** lists videos that are in the library more than once (same video ID, or optionally
-  the same file contents). **Remove from library** removes one; tick **Also delete files** to also delete its file,
-  thumbnail, subtitles and info file, after a confirmation.
+- **Settings → Subscriptions → Livestreams** watches upcoming and live streams (every 5 minutes by default) and
+  tells you when one starts or ends.
+- **Record livestream** in a video's menu records a live stream, or waits for an upcoming one. **Record
+  automatically when a stream starts** records streams of auto-download channels. **Recordings at once** limits
+  parallel recordings (2 by default).
+- **Stop recording** keeps what was recorded as a `.ts` file. **Cancel** discards it.
+- **When a stream ends** decides whether the finished video is downloaded afterwards.
+- **Record from the beginning** works on some sites only (for example YouTube) and can use a lot of disk space.
 
 ---
 
-## Keyboard Shortcuts
+## Move from Tartube
 
-### Global Shortcuts
+Click **Import** in the top bar (or **Import Tartube library** on the welcome screen).
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+N` | Add new download |
-| `Ctrl+V` | Paste URL and download |
-| `Ctrl+Shift+V` | Paste multiple URLs |
-| `Ctrl+F` | Focus search box |
-| `Ctrl+Q` | Quit application |
-| `Ctrl+,` | Open settings |
-| `F1` | Show help |
-| `F5` | Refresh current view |
+1. Choose your `tartube.db` with **Browse...**, or click **Auto-Detect**. Tartube usually keeps it in
+   `~/tartube-data/tartube.db`.
+2. Review what will be imported and the options: skip duplicates, mark channels as subscribed, keep auto-download
+   settings, import playlists, videos, marks (favourite, bookmark, watch later, archive) and folders (as library
+   folders). Set **Tartube Downloads Folder** so the app can find the downloaded files.
+3. Click **Start Import**. You can hide the window; progress shows in the main window.
 
-### Queue Management
+Files on disk are not moved. Videos waiting in Tartube are not queued for download. A Tartube import never turns on
+auto-delete.
 
-| Shortcut | Action |
-|----------|--------|
-| `Space` | Pause/Resume selected |
-| `Delete` | Cancel selected |
-| `Ctrl+A` | Select all |
-| `Ctrl+Shift+A` | Deselect all |
-| `Ctrl+R` | Retry failed |
-| `Ctrl+Up` | Move up |
-| `Ctrl+Down` | Move down |
-| `Ctrl+Home` | Move to top |
-| `Ctrl+End` | Move to bottom |
+**Python 3 is needed for `tartube.db`.** Tartube stores its database in a Python format. The app converts it with
+its script `tools/convert_tartube_db.py`, which it runs with `python3`, or `python` if `python3` is not found. One
+of them must be on your PATH. Install Python from [python.org](https://www.python.org/) and restart the app if the
+import says Python was not found. The wizard also accepts a `.json` file made by that script, which does not need
+Python on this computer.
 
-### Navigation
-
-| Shortcut | Action |
-|----------|--------|
-| `Alt+1` | Go to Downloads |
-| `Alt+2` | Go to Queue |
-| `Alt+3` | Go to Library |
-| `Alt+4` | Go to Subscriptions |
-| `Alt+5` | Go to Search |
-| `Ctrl+Tab` | Next tab |
-| `Ctrl+Shift+Tab` | Previous tab |
+**Known problem:** importing `tartube.db` directly may stop with "Conversion completed but output file not found".
+The script writes one JSON file per channel into a folder, while the import expects a single file. See
+[Needs confirming](TARTUBE-PARITY.md#needs-confirming) in the parity report.
 
 ---
 
-## Tips & Tricks
+## Settings
 
-### Performance Tips
+Open Settings with the gear button or `Ctrl+,`. The search box above the page list searches every page. Changes
+save by themselves. Each page has **Reset to defaults**.
 
-1. **Optimal Concurrent Downloads**: Use 3-5 concurrent downloads for best performance
-2. **Quality vs Size**: 720p provides good balance of quality and file size
-3. **Disable Thumbnails**: Turn off thumbnail embedding to save space
-4. **Use Profiles**: Create profiles for different use cases
-5. **Schedule Downloads**: Use auto-download during off-peak hours
+| Page | What is on it |
+|---|---|
+| General | Interface language, theme, layout style; library scrolling and hover preview; start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
+| Quality & formats | Video quality; SponsorBlock; download profiles |
+| Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
+| Subscriptions | Check interval; stop limits; livestreams |
+| Network | Browser cookies; site logins; speed limit; proxy; Proton VPN; mirrors |
+| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage and auto-delete |
+| Tools & updates | yt-dlp program and updates; FFmpeg program and installer; app version and updates |
+| Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
-### Organization Tips
+### Subtitles
 
-1. **Use Subfolders**: Enable channel-based subfolders for organization
-2. **Custom Templates**: Use `%(channel)s/%(upload_date)s-%(title)s.%(ext)s`
-3. **Tag Videos**: Use the tagging system to categorize content
-4. **Create Playlists**: Organize downloaded videos into custom playlists
-5. **Regular Cleanup**: Use "Remove Completed" to clean queue
+On **Settings → Subtitles**: turn on **Save subtitles**, choose **All languages** or **Chosen languages**, and
+optionally **Include auto-generated** and **Include live chat**. **Subtitle format** asks the site for SRT, VTT or
+ASS; **Convert to this format** converts when the site lacks it. **Embed in video file** also puts them in the
+video. Converting and embedding need FFmpeg. Subtitles are saved next to the video as `Title.language.ext`. A
+download profile can follow these settings, save no subtitles, or choose its own.
 
-### Advanced Features
+### SponsorBlock
 
-1. **Browser Integration**: Install browser extension for one-click downloads
-2. **Command Line**: Use CLI mode for scripting and automation
-3. **Watch Folder**: Set up folder monitoring for automatic imports
-4. **Remote Access**: Enable web interface for remote management
-5. **Backup Database**: Regularly backup your video database
+**Settings → Quality & formats → Sponsor segments**: off, mark segments as chapters, or remove them from the video.
+Choose the segment kinds under **Segments to mark or remove**. Removing re-encodes around the cuts. Both need
+FFmpeg. A download profile can set its own mode.
 
-### Troubleshooting Common Issues
+### External downloaders
 
-#### "yt-dlp not found"
-- Ensure yt-dlp is installed: `pip install --upgrade yt-dlp`
-- Check path in Settings → Download Engine
-- Try using full path to executable
+**Settings → Downloads → External downloader** chooses **Built-in (yt-dlp)**, **aria2c**, **streamlink**,
+**ffmpeg** or **Custom**, with an optional program path and extra arguments. **aria2c (8 connections)** fills in a
+common setup. A download profile can override it.
 
-#### Downloads Failing
-- Update yt-dlp: Settings → Tools & updates → **Update yt-dlp**
-- Check internet connection
-- Try different quality profile
-- Check if site needs authentication
+### Tray and notifications
 
-#### Slow Performance
-- Reduce concurrent downloads
-- Check available disk space
-- Disable thumbnail embedding
-- Close other bandwidth-heavy applications
+On **Settings → General**:
 
-#### Videos Not Playing
-- Install appropriate codecs
-- Try different format (MP4 usually most compatible)
-- Check if file downloaded completely
+- **Show tray icon** (on by default). Its menu has Show/Hide window, Add download…, Pause all, Resume all, Check all
+  subscriptions, Open downloads folder and Quit.
+- **Close to tray** is on by default: closing the window keeps the app running. Quit from the tray menu or **More
+  options → Exit**. **Minimise to tray** is off by default.
+- On Linux desktops without a tray (GNOME needs the AppIndicator extension), the window is never hidden.
+- **Show system notifications**, with a switch each for finished and failed downloads, new videos, failed backups,
+  livestreams, and low disk space or auto-delete. By default they appear only when the window is hidden or not
+  focused.
+
+Error messages have **Copy**, **Copy log** and **Open log folder** buttons.
+
+---
+
+## Network: cookies, logins, proxy, VPN and mirrors
+
+All in **Settings → Network**.
+
+- **Use cookies from a browser**: downloads as you, so age-restricted and members-only videos work. Sign in to the
+  site in that browser first. Browsers found on this computer are listed first; **Look again** searches again.
+  Chrome, Edge and other Chromium browsers on Windows encrypt their cookies, so yt-dlp often cannot read them.
+- **Site logins** (under **Accounts**): a username and password, or a cookies file, per site. Passwords are kept in
+  the system's secret store and never shown again, and never appear on a command line or in the log.
+- **Speed limit**: a maximum per download, optionally only between certain hours.
+- **Proxy**: **Use a proxy**, then **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`),
+  **Port**, and **User name** and **Password** if the proxy needs them. The proxy password is saved in the settings
+  file. Downloads that use a Proton VPN server go through that server instead of the proxy.
+- **Proton VPN**: route downloads through Proton VPN servers without changing your system VPN. See
+  [VPN routes](features/vpn-routes.md). This is experimental.
+- **Mirrors (Invidious / Piped)**: use a YouTube mirror for **Open in browser** and, optionally, as a fallback when
+  YouTube blocks a download. Other sites are never rewritten.
+
+---
+
+## Storage, backups and databases
+
+All in **Settings → Library & storage**.
+
+### Export and import
+
+- **Export Data** saves the library as a JSON backup (channels, playlists, videos, marks, tags, folders, rules and
+  schedules, never site logins), a CSV spreadsheet or a plain list of URLs.
+- **Import Data…** reads a JSON export. Choose **Skip existing**, **Update existing** or **Replace** for what is
+  already in the library. The library is backed up first.
+
+### Backups
+
+**Back up the library**: **Off**, **Keep one**, **Daily** or **Every start**, and how many to keep. **Back up now**
+makes a copy. **Restore from backup…** replaces the library with a backup and restarts the app.
+
+### Databases
+
+You can keep several libraries, each in its own database file. Under **Databases**: **Create new database**, **Add
+existing .db file…**, **Switch**, **Rename**, **Open folder** and **Remove from list** (the file stays on disk).
+Switching reloads the Library, Subscriptions and Queue.
+
+### Maintenance
+
+- **Rebuild search index** when the Library search misses videos.
+- **Check database** checks the database for errors. **Tidy & compact** cleans broken links and frees unused space.
+
+### Storage and auto-delete
+
+- **Drives** shows the free space of every drive the library uses. **Library size → Analyze** shows the largest
+  videos and the size per channel.
+- **Pause downloads below** N GB free (2 by default, 0 is off): the queue pauses when a drive gets too full. Free
+  space, then **Resume All**.
+- **Auto-delete** deletes old downloaded files every day. It is off by default and needs two switches: the master
+  switch here, and **Auto-delete…** on each channel, playlist or library folder it should apply to. Both ask before
+  they turn on. Set **Older than** N days, **Only if watched** and **Keep favourites**; an item can have its own
+  number of days.
+  - Archived videos (**Archive (keep)**), files used by another video and files on a disconnected drive are never
+    deleted.
+  - Files are deleted permanently, not moved to the recycle bin. The video stays in the library as removed;
+    **Download again** brings it back.
+  - **Preview auto-delete** lists what would go. **Delete now** asks first.
+
+---
+
+## Updates
+
+**Settings → Tools & updates**:
+
+- **yt-dlp**: **Update yt-dlp** installs the latest release. **Check for a new yt-dlp when the app starts** and
+  **Install it without asking** do this by themselves. Sites change often; updating yt-dlp fixes many failed
+  downloads.
+- **FFmpeg**: **Check** shows the installed version. **Install / Update FFmpeg** downloads a build into the app's
+  own folder (Windows and Linux).
+- **Make-It-Offline**: **Check for App Updates**, then **Download Update**, then **Restart & Update**. The download
+  is checked against the release's checksums, and the replaced files are backed up so a failed update can be rolled
+  back. **Check for
+  a new version when the app starts** and **Include beta versions** control automatic checks. If the app's folder
+  cannot be written to, it offers to open the release page instead.
+
+---
+
+## Keyboard shortcuts
+
+Press `F1` (or `?` outside a text box), or choose **More options → Keyboard Shortcuts**, to see this list in the
+app. On macOS, use `Cmd` instead of `Ctrl`.
+
+| Keys | Action |
+|---|---|
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Library / Queue / Subscriptions |
+| `Ctrl+,` | Open or close Settings |
+| `Ctrl+N` or `Ctrl+D` | Add Download |
+| `Ctrl+K` or `Ctrl+F` | Focus the search box |
+| `F5` or `Ctrl+R` | Refresh the current view |
+| `Escape` | Close the open dialog or overlay |
+| `F1` or `?` | Show or hide the shortcuts |
+
+In the player window:
+
+| Keys | Action |
+|---|---|
+| `Space` | Play or pause |
+| `←` / `→` | Back or forward 10 seconds |
+| `↑` / `↓` | Volume up or down |
+| `0` to `9` | Jump to 0% to 90% of the video |
+| `M` | Mute |
+| `F` | Fullscreen (`Escape` leaves it) |
+| `C` | Subtitles on or off |
+| `N` / `P` | Next or previous video |
+| `S` | Shuffle |
+| `R` | Repeat: off, all, one |
+
+---
+
+## Known limits
+
+- **Removing a video or channel from the library keeps its files on disk.** Delete them yourself, or use Find
+  Duplicates with **Also delete files**, or auto-delete.
+- **A new subscription check interval applies after a restart.** The running checker keeps the old interval until
+  the app starts again.
+- **The interface is only partly translated.** **Settings → General → Interface language** offers English, Arabic,
+  Spanish, French and German, but most screens are still in English.
+- **Log detail** and the Splunk settings take effect when the app starts again.
+- There is no subtitle translation in the app, and the proxy has no connection test or bypass list.
 
 ---
 
 ## Troubleshooting
 
-### Common Error Messages
+First look at **More options → View Logs**, which opens the log folder. Set **Settings → Advanced → Log detail**
+to **Debug** and restart the app to log more.
 
-| Error | Cause | Solution |
-|-------|-------|----------|
-| **"Video unavailable"** | Video removed or private | Check if video is still accessible in browser |
-| **"403 Forbidden"** | Geographic restriction | Use VPN or proxy |
-| **"No space left"** | Disk full | Free up space or change download location |
-| **"Connection timeout"** | Network issue | Check internet connection, retry download |
-| **"Format not available"** | Quality not available | Try lower quality setting |
-| **"Age restricted"** | Needs login | Add YouTube cookies in settings |
+### yt-dlp is not found
 
-### Getting Help
+- Install yt-dlp from its [releases page](https://github.com/yt-dlp/yt-dlp/releases), or with
+  `pip install -U yt-dlp`.
+- Or choose the program in **Settings → Tools & updates → yt-dlp program → Browse…**.
 
-1. **Check Logs**: View → Logs (or `%APPDATA%/Make-It-Offline/logs`)
-2. **Debug Mode**: Enable in Settings → Advanced → Log Level → Debug
-3. **Community Forum**: [GitHub Discussions](https://github.com/meywd/Make-It-Offline/discussions)
-4. **Report Bug**: [GitHub Issues](https://github.com/meywd/Make-It-Offline/issues)
-5. **Documentation**: [Online Docs](https://github.com/meywd/Make-It-Offline/tree/main/docs)
+### Downloads fail
 
-### Resetting the Application
+- Press **Update yt-dlp** in **Settings → Tools & updates**. A "no such option" error also means yt-dlp is too old.
+- "Sign in to confirm", age-restricted or members-only videos: use **Use cookies from a browser** or add a site
+  login.
+- "403 Forbidden" or a region lock: try a proxy or a VPN route.
+- The video may be private or removed. Check it in a browser.
+- Look at the **Errors** and **Terminal** tabs in the Queue for the full message.
 
-If you encounter persistent issues:
+### A download seems stuck
 
-1. **Reset Settings**: Settings → Advanced → Reset to Defaults
-2. **Clear Cache**: Settings → Advanced → Clear Cache
-3. **Fresh Start**:
-   - Close application
-   - Delete `%APPDATA%/Make-It-Offline`
-   - Restart application
+Right-click it and choose **Cancel**, then **Retry**. The queue is kept if you restart the app.
 
-### Reporting Issues
+### Downloads paused by themselves
 
-When reporting issues, please include:
-- Application version (Help → About)
-- Operating system
-- Steps to reproduce
-- Error messages
-- Log files (if applicable)
+A drive is below the **Pause downloads below** limit. Free space or lower the limit, then **Resume All**.
 
----
+### Videos and audio are separate files, or SponsorBlock and subtitles are missing
 
-## Appendix
+FFmpeg is missing. Install it (see [Updates](#updates)). Use **Library → Tools → Repair Split** for downloads that
+are already split.
 
-### File Locations
+### Videos do not play
 
-#### Windows
-- **Application**: `C:\Program Files\MakeItOffline\`
-- **Settings**: `%APPDATA%\Make-It-Offline\`
-- **Database**: `%APPDATA%\Make-It-Offline\database.db`
-- **Logs**: `%APPDATA%\Make-It-Offline\logs\`
+- On Linux, install VLC.
+- Check that the file is complete. **Library → Tools → Scan Files** and the **Missing** view help find moved or
+  deleted files.
+- Try **Open in default player** from the video's menu.
 
-#### macOS
-- **Application**: `/Applications/MakeItOffline.app`
-- **Settings**: `~/Library/Application Support/Make-It-Offline/`
-- **Database**: `~/Library/Application Support/Make-It-Offline/database.db`
-- **Logs**: `~/Library/Logs/Make-It-Offline/`
+### Library search misses videos
 
-#### Linux
-- **Application**: `/opt/makeitoffline/` or user directory
-- **Settings**: `~/.config/Make-It-Offline/`
-- **Database**: `~/.local/share/Make-It-Offline/database.db`
-- **Logs**: `~/.local/share/Make-It-Offline/logs/`
+**Settings → Library & storage → Rebuild search index**.
 
-### Filename Templates
+### Database errors
 
-Common template variables:
-- `%(title)s` - Video title
-- `%(id)s` - Video ID
-- `%(channel)s` - Channel name
-- `%(uploader)s` - Uploader name
-- `%(upload_date)s` - Upload date (YYYYMMDD)
-- `%(duration)s` - Duration in seconds
-- `%(resolution)s` - Video resolution
-- `%(ext)s` - File extension
+Close every copy of the app and start it again. Then run **Settings → Library & storage → Check database**, and
+**Tidy & compact** if it reports problems. If that does not help, use **Restore from backup…**.
 
-Example templates:
-- Default: `%(title)s.%(ext)s`
-- Organized: `%(channel)s/%(upload_date)s - %(title)s.%(ext)s`
-- Unique: `%(title)s - %(id)s.%(ext)s`
-- Minimal: `%(id)s.%(ext)s`
+### The window disappeared
 
-### Command Line Usage
+**Close to tray** is on. Click the tray icon, or quit from its menu.
 
-Make-It-Offline supports command-line arguments:
+### Tartube import says Python was not found
 
-```bash
-# Add download from command line
-MakeItOffline --add-url "https://youtube.com/watch?v=..."
+Install Python 3 and make sure `python3` or `python` runs in a terminal, then restart the app.
 
-# Add with specific profile
-MakeItOffline --add-url "..." --profile "720p HD"
+### System warnings when starting the app
 
-# Start minimized
-MakeItOffline --minimized
+- **Windows**: SmartScreen may warn about an unknown app. Click **More info → Run anyway**, or before extracting,
+  open the zip's **Properties** and tick **Unblock**.
+- **macOS**: if macOS refuses to open the app, run `xattr -dr com.apple.quarantine` on the extracted folder.
+- **Linux**: if it does not start, run `chmod +x MakeItOffline.Avalonia`.
 
-# Check subscriptions
-MakeItOffline --check-subscriptions
+### Reporting a problem
 
-# Export queue
-MakeItOffline --export-queue queue.json
-```
+Report problems on [GitHub Issues](https://github.com/Hamza-Labs-Core/Make-It-Offline/issues). Include the app
+version (**More options → About**), your system, the steps, the error message and the log. Prefer the
+`app-YYYYMMDD.log` file, which hides personal details.
 
 ---
 
-*Last updated: October 2024 | Version 0.2.0-beta*
+## Where files are kept
 
-For more information, visit our [GitHub repository](https://github.com/meywd/Make-It-Offline).
+| What | Windows | Linux | macOS |
+|---|---|---|---|
+| Settings (`settings.json`) | `%APPDATA%\Make-It-Offline` | `~/.config/Make-It-Offline` | `~/.config/Make-It-Offline` |
+| Library database (`makeitoffline.db`) | `%LOCALAPPDATA%\Make-It-Offline` | `~/.local/share/Make-It-Offline` | `~/Library/Application Support/Make-It-Offline` |
+| Logs | `%LOCALAPPDATA%\Make-It-Offline\logs` | `~/.local/share/Make-It-Offline/logs` | `~/Library/Application Support/Make-It-Offline/logs` |
+| Backups | `%LOCALAPPDATA%\Make-It-Offline\backups` | `~/.local/share/Make-It-Offline/backups` | `~/Library/Application Support/Make-It-Offline/backups` |
+| Downloads (default) | `Videos\Make-It-Offline` | `~/Videos/Make-It-Offline` | `~/Movies/Make-It-Offline` |
+
+**Settings → Library & storage → Data folder → Open Folder** opens the data folder.
+
+The logs folder has two logs per day:
+
+- `app-YYYYMMDD.log`: steps, timings and errors, with addresses, titles, names and paths hidden. Share this one.
+- `makeitoffline-YYYYMMDD.log`: the full log, including download details.
+
+Extra databases made under **Databases** can be anywhere you chose; the list of them is `databases.json` in the
+settings folder.

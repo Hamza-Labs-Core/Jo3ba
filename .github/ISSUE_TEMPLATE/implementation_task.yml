@@ -69,6 +69,6 @@ body:
       description: Links to relevant documentation sections
       placeholder: |
         - ROADMAP.md: Line X
-        - FEATURES.md: Section Y
+        - docs/TARTUBE-PARITY.md: Feature ID
     validations:
       required: false

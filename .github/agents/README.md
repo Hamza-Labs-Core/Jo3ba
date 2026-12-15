@@ -113,7 +113,7 @@ For complex features, multiple agents may work together:
 ## Project Context
 
 All agents have access to:
-- **Technology Stack**: Avalonia 11.3.6 + C# .NET 9
+- **Technology Stack**: Avalonia 11.3.7 + C# .NET 9
 - **Patterns**: MVVM with CommunityToolkit.Mvvm
 - **Database**: Entity Framework Core 9 + SQLite
 - **Performance Targets**: <2s startup, <200MB memory
@@ -121,10 +121,9 @@ All agents have access to:
 
 ## Additional Resources
 
-- **AGENT-DEFINITIONS.md**: Complete agent documentation
 - **CLAUDE.md**: General project guidance for AI assistants
-- **ROADMAP.md**: Development phases and milestones
-- **FEATURES.md**: Feature analysis and priorities
+- **ROADMAP.md**: Current status and what comes next
+- **docs/TARTUBE-PARITY.md**: Tartube feature parity and the top gaps
 
 ## Updating These Files
 
