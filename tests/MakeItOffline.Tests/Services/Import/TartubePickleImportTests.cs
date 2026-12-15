@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models.Import;
 using MakeItOffline.Avalonia.Services.Import;
 using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Helpers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -19,6 +20,7 @@ namespace MakeItOffline.Tests.Services.Import;
 /// Importing a tartube.db file directly: the bundled Python converter turns the pickled database into JSON, and the
 /// import reads it. Builds a small synthetic Tartube database in a temporary folder, so it needs Python 3 on the path.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class TartubePickleImportTests : IDisposable
 {
     /// <summary>
