@@ -158,6 +158,12 @@ public partial class LibraryViewModel
 
     private int _countsVersion;
 
+    /// <summary>
+    /// Whether a load runs on the window's thread, so its database queries move to a background thread. Every finished
+    /// download counts the views again. Tests set it to check the queries move.
+    /// </summary>
+    internal Func<bool> IsOnUiThread { get; set; } = () => UiThread.IsCurrent;
+
     /// <summary>Counts the system views and the new videos of each channel again.</summary>
     public async Task RefreshSystemViewCountsAsync()
     {
@@ -165,14 +171,16 @@ public partial class LibraryViewModel
         {
             var version = ++_countsVersion;
             var scope = LibraryShowFilter.Apply(CurrentFilter, LibraryShow.All, DateTime.UtcNow);
-            var counts = await _videoRepository.GetSystemViewCountsAsync(scope) ?? SystemViewCounts.Empty;
+            var counts = await UiThread.QueryAsync("library view counts", () => _videoRepository.GetSystemViewCountsAsync(scope),
+                IsOnUiThread) ?? SystemViewCounts.Empty;
             if (version != _countsVersion)
                 return;
             SystemViewCounts = counts;
             foreach (var view in SystemViews)
                 view.Count = counts.For(view.Show) ?? 0;
 
-            NewCountsByChannel = await _videoRepository.GetNewCountsByChannelAsync() ?? new Dictionary<int, int>();
+            NewCountsByChannel = await UiThread.QueryAsync("library new counts by channel", _videoRepository.GetNewCountsByChannelAsync,
+                IsOnUiThread) ?? new Dictionary<int, int>();
             _logger.LogDebug("Library system views counted: {Counts}; {Channels} channels with new videos", counts, NewCountsByChannel.Count);
         }
         catch (Exception ex)
@@ -230,7 +238,7 @@ public partial class LibraryViewModel
         try
         {
             // Keep the scroll position and already loaded chunks when a visible download finishes.
-            var saved = await _videoRepository.GetByIdAsync(previous.Id);
+            var saved = await UiThread.QueryAsync("finished library video", () => _videoRepository.GetByIdAsync(previous.Id), IsOnUiThread);
             var index = Videos.IndexOf(previous);
             if (index < 0 || saved == null)
                 return;

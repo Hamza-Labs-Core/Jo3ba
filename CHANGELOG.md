@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The window no longer freezes for several seconds when a download finishes or fails, or while a check fetches channels. The Subscriptions counts and the Library view counts and pages are now read on a background thread, because SQLite runs its queries on the calling thread. A slow query is logged.
+- Operating-system notifications are always sent from a background thread, so a slow or stuck notification cannot hold up the window or the downloads. A Windows toast that was shown is no longer logged as failed when its PowerShell process is slow to exit.
+
 ## [0.3.49-beta] - 2026-12-14
 
 ### Fixed

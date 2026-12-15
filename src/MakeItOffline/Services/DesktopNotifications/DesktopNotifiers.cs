@@ -27,7 +27,11 @@ public static class DesktopNotifiers
         return null;
     }
 
-    /// <summary>Runs a program with input on its standard input, off the UI thread; returns its output.</summary>
+    /// <summary>
+    /// Runs a program with input on its standard input, off the UI thread; returns its output. A program still running
+    /// after <paramref name="timeout"/> is ended: the code is -1, the error "timed out", and the output what it wrote
+    /// until then.
+    /// </summary>
     internal static async Task<(int Code, string Output, string Error)> RunAsync(string program, string? input, TimeSpan timeout, params string[] arguments)
     {
         var startInfo = new ProcessStartInfo(program)
@@ -58,8 +62,18 @@ public static class DesktopNotifiers
         }
         catch (OperationCanceledException)
         {
-            process.Kill(entireProcessTree: true);
-            return (-1, string.Empty, "timed out");
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // It ended by itself in the meantime
+            }
+
+            // Its pipes close once it is gone; what it wrote before tells how far it got
+            var partial = await Task.WhenAny(output, Task.Delay(TimeSpan.FromSeconds(2))) == output ? await output : string.Empty;
+            return (-1, partial, "timed out");
         }
 
         return (process.ExitCode, await output, await error);
@@ -84,22 +98,50 @@ public static class DesktopNotifiers
 /// <summary>
 /// Windows: a toast through the Windows Runtime notification API, run by Windows PowerShell (no extra package and no
 /// Windows-only build). The script comes on standard input, so the text is never on a command line. A click is seen
-/// while the script waits (25 seconds); a click later from the Action Center only opens the notification.
+/// while the script waits (<see cref="ClickWait"/>); a click later from the Action Center only opens the notification.
+/// The script says "shown" once Windows has the toast, so a process that is slow to end after that (a busy computer)
+/// is not reported as a failed toast.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsToastNotifier : IDesktopNotifier
 {
+    /// <summary>How long the script waits for a click on the toast.</summary>
+    internal static readonly TimeSpan ClickWait = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// How long the script may run in all: Windows PowerShell starting and loading the Windows Runtime types can take
+    /// many seconds while downloads keep the computer busy, on top of <see cref="ClickWait"/>.
+    /// </summary>
+    internal static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(75);
+
     public string Name => "windows-toast";
 
     public void Show(DesktopNotification notification, Action onClick) => DesktopNotifiers.Run(Name, async () =>
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         var (code, output, error) = await DesktopNotifiers.RunAsync("powershell.exe", BuildScript(notification.Title, notification.Body),
-            TimeSpan.FromSeconds(40), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", "-");
-        if (code != 0)
-            Log.Warning("Windows toast failed: {Error}", error.Trim());
-        else if (output.Contains("activated", StringComparison.Ordinal))
-            onClick();
+            ProcessTimeout, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", "-");
+        LogResult(code, output, error, watch.Elapsed, onClick);
     });
+
+    /// <summary>Logs how the toast script ended, and passes on a click.</summary>
+    internal static void LogResult(int code, string output, string error, TimeSpan elapsed, Action onClick)
+    {
+        var shown = output.Contains("shown", StringComparison.Ordinal);
+        if (output.Contains("activated", StringComparison.Ordinal))
+        {
+            onClick();
+            return;
+        }
+
+        if (code == 0)
+            Log.Debug("Windows toast shown; its script ended after {Seconds:0.0} s", elapsed.TotalSeconds);
+        else if (shown)
+            Log.Information("Windows toast shown, but its script did not end in time ({Seconds:0.0} s; {Error}); ended it",
+                elapsed.TotalSeconds, error.Trim());
+        else
+            Log.Warning("Windows toast failed after {Seconds:0.0} s: {Error}", elapsed.TotalSeconds, error.Trim());
+    }
 
     /// <summary>The PowerShell that shows the toast. Text is XML-escaped inside a single-quoted string.</summary>
     internal static string BuildScript(string title, string body)
@@ -117,7 +159,10 @@ public sealed class WindowsToastNotifier : IDesktopNotifier
             "$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId)",
             "Register-ObjectEvent -InputObject $toast -EventName Activated -SourceIdentifier MioActivated | Out-Null",
             "$notifier.Show($toast)",
-            "if (Wait-Event -SourceIdentifier MioActivated -Timeout 25) { 'activated' }",
+            "'shown'",
+            $"if (Wait-Event -SourceIdentifier MioActivated -Timeout {(int)ClickWait.TotalSeconds}) {{ 'activated' }}",
+            "Unregister-Event -SourceIdentifier MioActivated -ErrorAction SilentlyContinue",
+            "exit 0",
             "");
     }
 }

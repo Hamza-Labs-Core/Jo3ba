@@ -117,6 +117,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
     private int MaxParallelChecks => Math.Clamp(_settings?.MaxConcurrentDownloads ?? 3, 1, 6);
 
+    /// <summary>
+    /// Whether a refresh runs on the window's thread, so its database queries move to a background thread. A finished
+    /// download, and every channel a check fetches, refresh these rows. Tests set it to check the queries move.
+    /// </summary>
+    internal Func<bool> IsOnUiThread { get; set; } = () => UiThread.IsCurrent;
+
     private static void PostToUi(Action action)
     {
         if (global::Avalonia.Application.Current != null && !Dispatcher.UIThread.CheckAccess())
@@ -340,8 +346,10 @@ public partial class SubscriptionsViewModel : ViewModelBase
         try
         {
             var version = Interlocked.Increment(ref _rowsVersion);
-            var channels = await _subscriptionService.GetAllChannelSubscriptionsAsync();
-            var playlists = await _subscriptionService.GetAllPlaylistSubscriptionsAsync();
+            // Counting pending videos reads the whole videos table; only the rows are swapped in on the UI thread
+            var (channels, playlists) = await UiThread.QueryAsync("subscription rows", async () => (
+                (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList(),
+                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList()), IsOnUiThread);
             if (version != Volatile.Read(ref _rowsVersion))
                 return;
             SyncCheckProfilesFromSettings();
@@ -397,7 +405,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         try
         {
             var version = Interlocked.Increment(ref _statsVersion);
-            var stats = await _subscriptionService.GetSubscriptionStatsAsync();
+            var stats = await UiThread.QueryAsync("subscription stats", _subscriptionService.GetSubscriptionStatsAsync, IsOnUiThread);
             if (version == Volatile.Read(ref _statsVersion))
                 Stats = stats;
         }
