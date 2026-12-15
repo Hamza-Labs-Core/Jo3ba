@@ -27,6 +27,7 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 - Clips (time ranges), format listing, classic mode (save to a folder without adding to the library), and external downloaders (aria2c, streamlink).
 - Logins kept in the system's password store, or cookies from your browser.
 - Livestreams: alerts when a stream starts, recording, and downloading the finished video.
+- **Show terminal** on any download or operation opens its own output (yt-dlp, FFmpeg), so you can see why something failed.
 
 **Subscriptions**
 - Follow channels and playlists. Check one, the ticked ones or all, and download what's new by hand or automatically.
@@ -42,8 +43,9 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 - Database backups and restore, several databases, and export to JSON, CSV or a URL list.
 
 **Playback and the desktop**
-- A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Videos can also open in your default player.
+- A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Click the video to play or pause, double-click for full screen. Videos can also open in your default player.
 - Tray icon, system notifications, start with the system, keyboard shortcuts (press **F1** to see them) and drag-and-drop of links.
+- On Windows, the app draws its own title bar to match the theme.
 - Seven themes, three layouts, and the interface in English, Arabic, Spanish, French or German (partly translated).
 - In-app updates.
 
