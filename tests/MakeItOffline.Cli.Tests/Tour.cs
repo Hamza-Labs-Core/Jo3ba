@@ -658,6 +658,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("press", "Escape");
         await DoAsync("click", "tab:Errors");
         await LookAsync();
+        // Copy log's right-click menu: the full log, which shows addresses, titles and paths
+        await DoAsync("contextmenu", "button:Copy log");
+        await LookAsync();
+        await DoAsync("press", "Escape");
         await DoAsync("click", "tab:Downloads");
 
         // The menu of an item, entry by entry
