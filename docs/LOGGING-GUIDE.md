@@ -1,6 +1,6 @@
 # Logging
 
-Make-It-Offline logs with Serilog. The setup is in `ConfigureSerilog` in `src/MakeItOffline/Program.cs` and runs
+Jo3ba logs with Serilog. The setup is in `ConfigureSerilog` in `src/MakeItOffline/Program.cs` and runs
 before anything else when the app starts. Services log through `ILoggerService` or `ILogger<T>`; both end up in the
 same Serilog logger.
 

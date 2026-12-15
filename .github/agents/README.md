@@ -1,6 +1,6 @@
-# Make-It-Offline - AI Agent Definitions
+# Jo3ba - AI Agent Definitions
 
-This directory contains specialized AI agent definitions for different aspects of the Make-It-Offline project.
+This directory contains specialized AI agent definitions for different aspects of the Jo3ba project.
 
 ## Available Agents
 

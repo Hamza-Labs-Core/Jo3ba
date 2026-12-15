@@ -1,4 +1,4 @@
-# Contributing to Make-It-Offline
+# Contributing to Jo3ba
 
 Thanks for helping. This page covers reporting problems, setting up the code, the rules the code follows, testing, and how a release is made.
 

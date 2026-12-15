@@ -1,4 +1,4 @@
-# GitHub Copilot Instructions for Make-It-Offline
+# GitHub Copilot Instructions for Jo3ba
 
 ## Model Configuration
 - **AI Model**: Claude (Anthropic)
@@ -41,7 +41,7 @@ As a tester, you are responsible for:
 
 ## Project Context
 
-Make-It-Offline is a modern replacement for Tartube, designed to provide an efficient solution for downloading and managing video content for offline viewing.
+Jo3ba is a modern replacement for Tartube, designed to provide an efficient solution for downloading and managing video content for offline viewing.
 
 ### Current Status
 - **Version**: 0.3.49-beta, a public beta for Windows, Linux and macOS (Apple Silicon)

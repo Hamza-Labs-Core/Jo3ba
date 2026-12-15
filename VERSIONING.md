@@ -1,6 +1,6 @@
 # Versioning
 
-Make-It-Offline uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR.PATCH[-PRERELEASE]`.
+Jo3ba uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR.PATCH[-PRERELEASE]`.
 
 ## While in beta (0.x)
 

@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-Tartube uses **Python's pickle module** for database serialization, storing all data in a single binary file (`tartube.db`). The database is NOT SQLite-based but rather a pickled Python dictionary containing hierarchical media objects. This document describes that data model and how Make-It-Offline imports it (section 6).
+Tartube uses **Python's pickle module** for database serialization, storing all data in a single binary file (`tartube.db`). The database is NOT SQLite-based but rather a pickled Python dictionary containing hierarchical media objects. This document describes that data model and how Jo3ba imports it (section 6).
 
 ---
 
@@ -395,7 +395,7 @@ def save_db(db_file_path, data_dict, backup_mode='default'):
 
 ---
 
-## 6. How Make-It-Offline reads it
+## 6. How Jo3ba reads it
 
 C# cannot read a pickle, so the import goes through Python:
 
@@ -423,7 +423,7 @@ does not need Python.
 Python 3.6 or later must be installed for `.db` imports. Only import a `tartube.db` you trust: loading a pickle
 can run code.
 
-## 7. Data Mapping to Make-It-Offline
+## 7. Data Mapping to Jo3ba
 
 The field mapping lives in code: `src/MakeItOffline/Services/Import/TartubeDataMapper.cs` and
 `TartubeImportService.cs`. See also [TARTUBE-PARITY.md](../TARTUBE-PARITY.md) for which Tartube features the app covers.
