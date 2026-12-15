@@ -12,13 +12,25 @@ namespace MakeItOffline.Avalonia.Views.Controls;
 /// The video surface, letting mouse clicks through to the window it is in.
 /// </summary>
 /// <remarks>
+/// <para>
 /// On Windows the video is drawn in native child windows that take every mouse click over the video, so the app
 /// never saw them. Disabled child windows pass their mouse input to their parent, so the surface disables its own
 /// windows: a click on the video then reaches the player window like a click anywhere else, at the same point, and
-/// this view gets it as a pointer event. The player window keeps the keyboard focus.
-/// VLC's own window sits inside these disabled windows, and its mouse and key input are off as well.
+/// this view gets it as a pointer event. The player window keeps the keyboard focus. VLC's own window sits inside
+/// these disabled windows, and its mouse and key input are off as well. Checked with the real mouse and keys in CI
+/// (WindowsVideoClickInputTests, in the windows-title-bar job of the pull request checks).
+/// </para>
+/// <para>
+/// Linux and macOS need nothing of their own, going by the sources of VLC 3.0 and Avalonia 11.3; this is not run
+/// with a real mouse on those systems. On X11, VLC only asks for button events on its window when its mouse input
+/// is on, and Avalonia's holder and child windows ask for none, so the X server passes a click up to the player
+/// window, at the right point. On macOS, VLC's video view handles a click and then passes it up the responder
+/// chain, through Avalonia's holder views, to the player window's own view.
+/// </para>
+/// <para>
 /// LibVLCSharp's own way, content drawn in a see-through window floated over the video, adds a second window that
 /// takes the focus and the clicks away from the player window.
+/// </para>
 /// </remarks>
 public class ClickThroughVideoView : VideoView
 {

@@ -128,9 +128,14 @@ public partial class VideoPlayerView : UserControl
         // arrows and F still work after a click on the video took it from a button or the window
         Focus(NavigationMethod.Pointer);
 
+        // The view model pairs the clicks itself, with the double-click time of the system, not with the click
+        // count of the event: the count goes on rising for a third click, and the wait must match the pairing
+        if (TopLevel.GetTopLevel(this)?.PlatformSettings is { } platform)
+            viewModel.DoubleClickTime = platform.GetDoubleTapTime(e.Pointer.Type);
+
         try
         {
-            await viewModel.VideoAreaClickedAsync(e.ClickCount);
+            await viewModel.VideoAreaClickedAsync();
         }
         catch (Exception ex)
         {

@@ -192,6 +192,15 @@ jobs:
           --filter "FullyQualifiedName~WindowsTitleBarInputTests"
           --blame-hang-timeout 3m --logger "console;verbosity=detailed"
 
+      - name: Click the playing video with the real mouse
+        if: ${{ !cancelled() }}
+        env:
+          MIO_VIDEO_CLICK_INPUT: ${{ runner.environment }}
+        run: >
+          dotnet test tests/MakeItOffline.Cli.Tests --configuration Release --no-build
+          --filter "FullyQualifiedName~WindowsVideoClickInputTests"
+          --blame-hang-timeout 5m --logger "console;verbosity=detailed"
+
       - name: Check title bar layouts and player fullscreen
         if: ${{ !cancelled() }}
         run: >

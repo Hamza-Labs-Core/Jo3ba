@@ -242,6 +242,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     private async Task LoadVideoInternalAsync(Video video, bool autoplay, bool ignoreSavedPosition)
     {
+        // A click on the previous video must not pause or play this one
+        CancelPendingVideoClick();
         var stopVersion = _stopVersion;
         var downloadFolder = (_settings ?? App.ServiceProvider?.GetService<AppSettings>())?.DownloadFolder;
         var resolvedPath = VideoPlayerService.ResolveVideoFilePath(video.FilePath, downloadFolder);
@@ -399,6 +401,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private void Close()
     {
         _logger.LogDebug("Close command requested");
+        CancelPendingVideoClick();
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -428,6 +431,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private async Task StopAsync()
     {
         _logger.LogDebug("Stop command");
+        CancelPendingVideoClick();
         _stopVersion++;
         var save = UpdateWatchHistoryAsync();
         _resumePosition = 0;
@@ -437,6 +441,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     public async Task StopAndSaveAsync()
     {
         _isClosing = true;
+        CancelPendingVideoClick();
         _watchHistoryUpdateTimer.Stop();
         await StopAsync();
         // A history write may already be in progress when the window closes.
@@ -463,42 +468,69 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// How long a click on the video waits for a second click before it plays or pauses. A double click only
-    /// toggles fullscreen, so the video does not stutter between pause and play under it.
+    /// The longest time between the two clicks of a double click on the video, the platform's double-click time
+    /// (the view sets it). A single click waits this long for a second one before it plays or pauses, so a double
+    /// click only toggles fullscreen and the video does not stutter between pause and play under it.
     /// </summary>
-    public TimeSpan DoubleClickWait { get; set; } = TimeSpan.FromMilliseconds(300);
+    public TimeSpan DoubleClickTime { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>The clock clicks on the video are timed with; tests replace it.</summary>
+    public TimeProvider Clock { get; set; } = TimeProvider.System;
 
     private CancellationTokenSource? _pendingVideoClick;
+    private long _pendingVideoClickAt;
 
-    /// <summary>A click on the video: one click plays or pauses, a double click toggles fullscreen.</summary>
-    public async Task VideoAreaClickedAsync(int clickCount)
+    /// <summary>
+    /// A click on the video. One click plays or pauses once the double-click time has passed without a second one;
+    /// two clicks within it toggle fullscreen. Clicks pair up on their own: a third click starts a new pair, so a
+    /// triple click does not go fullscreen and straight back.
+    /// </summary>
+    public Task VideoAreaClickedAsync()
     {
-        _pendingVideoClick?.Cancel();
-        _pendingVideoClick = null;
-
-        if (clickCount >= 2)
+        var now = Clock.GetTimestamp();
+        if (_pendingVideoClick != null && Clock.GetElapsedTime(_pendingVideoClickAt, now) <= DoubleClickTime)
         {
+            CancelPendingVideoClick();
             _logger.LogDebug("Video double-clicked: toggling fullscreen");
             ToggleFullscreen();
-            return;
+            return Task.CompletedTask;
         }
 
+        CancelPendingVideoClick();
+        return PlayOrPauseUnlessClickedAgainAsync(now);
+    }
+
+    private async Task PlayOrPauseUnlessClickedAgainAsync(long clickedAt)
+    {
         var pending = _pendingVideoClick = new CancellationTokenSource();
+        _pendingVideoClickAt = clickedAt;
         try
         {
-            await Task.Delay(DoubleClickWait, pending.Token);
+            await Task.Delay(DoubleClickTime, Clock, pending.Token);
         }
         catch (OperationCanceledException)
         {
-            // A second click came: it was a double click
+            // A second click made it a double click, or the player stopped, changed video or closed
             return;
         }
 
-        if (!ReferenceEquals(_pendingVideoClick, pending) || _isDisposed)
+        if (!ReferenceEquals(_pendingVideoClick, pending) || _isDisposed || _isClosing)
             return;
         _pendingVideoClick = null;
+        pending.Dispose();
         _logger.LogDebug("Video clicked: toggling play and pause");
         await TogglePlayPauseAsync();
+    }
+
+    /// <summary>A click on the video still waiting for a second one does nothing any more.</summary>
+    private void CancelPendingVideoClick()
+    {
+        var pending = _pendingVideoClick;
+        _pendingVideoClick = null;
+        if (pending == null)
+            return;
+        pending.Cancel();
+        pending.Dispose();
     }
 
     [RelayCommand]
@@ -828,8 +860,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
         _logger.LogDebug("Disposing VideoPlayerViewModel");
 
-        _pendingVideoClick?.Cancel();
-        _pendingVideoClick = null;
+        CancelPendingVideoClick();
         _watchHistoryUpdateTimer.Stop();
 
         _playerService.StateChanged -= OnPlayerStateChanged;

@@ -214,7 +214,8 @@ public class VideoPlayerService : IVideoPlayerService
             _mediaPlayer = new MediaPlayer(_libVLC)
             {
                 // The app handles clicks and keys on the video (play/pause, fullscreen, shortcuts); VLC's own
-                // window must not take them first
+                // window must not take them first. On X11 a window that asks for button events keeps the click,
+                // so with mouse input on, clicks on the video would never reach the player window.
                 EnableMouseInput = false,
                 EnableKeyInput = false
             };
