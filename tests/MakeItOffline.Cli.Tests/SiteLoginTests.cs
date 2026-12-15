@@ -77,7 +77,10 @@ public sealed class SiteLoginTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("wait", $"{Items} >> row:{id} >> Add login", "--timeout", "60");
         await app.RunAsync("wait", "text:This site needs a login");
         await app.RunAsync("click", "button:Copy log");
-        (await app.RunAsync("clipboard")).Should().NotBeEmpty("the toast copies the log");
+        (await app.RunAsync("clipboard")).Should().StartWith("Log: app-", "the toast copies the shareable log");
+        await app.RunAsync("menu", "button:Copy log", "Copy full log (shows addresses, titles and paths)");
+        await AppFixture.EventuallyAsync(async () => (await app.RunAsync("clipboard")).StartsWith("Full log: "),
+            "the right-click menu copies the full log");
         await app.RunAsync("click", "button:Dismiss");
 
         await app.RunAsync("click", $"{Items} >> row:{id} >> Add login");
