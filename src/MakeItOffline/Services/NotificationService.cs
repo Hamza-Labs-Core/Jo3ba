@@ -120,7 +120,7 @@ public class NotificationService : INotificationService
 
         // A failure's OS notification says where the details are; the toast carries them with the log buttons
         var body = notification.Type == NotificationType.Error
-            ? $"{notification.Message} Open Make-It-Offline for details."
+            ? $"{notification.Message} Open Jo3ba for details."
             : notification.Message;
         Desktop?.Offer(new DesktopNotifications.DesktopNotification(appEvent, notification.Title, body, screen));
     }

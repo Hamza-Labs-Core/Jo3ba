@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <ApplicationIcon>Assets\make-it-offline.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Brand\jo3ba.ico</ApplicationIcon>
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
@@ -17,12 +17,14 @@
     <InformationalVersion>0.3.49-beta+$(SourceRevisionId)</InformationalVersion>
 
     <!-- Application Metadata -->
-    <Product>Make-It-Offline</Product>
-    <Title>Make-It-Offline</Title>
+    <!-- The product is called Jo3ba; the assembly, executable and data folder keep the old name for existing installs -->
+    <Product>Jo3ba</Product>
+    <Title>Jo3ba</Title>
+    <AssemblyTitle>Jo3ba</AssemblyTitle>
     <Description>A modern, high-performance video downloading and management application</Description>
-    <Authors>Make-It-Offline Contributors</Authors>
-    <Company>Make-It-Offline</Company>
-    <Copyright>Copyright © 2024-2025 Make-It-Offline Contributors</Copyright>
+    <Authors>Jo3ba Contributors</Authors>
+    <Company>Jo3ba</Company>
+    <Copyright>Copyright © 2024-2026 Jo3ba Contributors</Copyright>
   </PropertyGroup>
 
   <!-- Allow tests to access internal members -->
@@ -36,6 +38,15 @@
     <EmbeddedResource Include="Localization/*.json" WithCulture="false" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <!-- The icon of the Linux autostart entry, next to the executable -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('linux'))">
+    <None Include="..\..\packaging\icons\linux\jo3ba-256.png" Link="jo3ba.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </None>
   </ItemGroup>
 
   <!-- Copy tools folder (Python converter scripts) to output directory -->

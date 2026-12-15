@@ -59,7 +59,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    private string _title = "Make-It-Offline";
+    private string _title = "Jo3ba";
 
     /// <summary>
     /// List of available themes for selection
@@ -1849,7 +1849,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             IsCheckingAppUpdate = true;
-            AppUpdateStatusText = "Checking for Make-It-Offline updates...";
+            AppUpdateStatusText = "Checking for Jo3ba updates...";
 
             var result = await updater.CheckForUpdatesAsync();
             _latestAppUpdateCheck = result;
@@ -1993,7 +1993,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 AppUpdateStatusText = $"Update v{staged.Version} verified and ready. Restart to apply.";
                 _notificationService?.ShowSuccess(
                     "Update Ready",
-                    $"Make-It-Offline v{staged.Version} is staged. Click Restart & Update to install.");
+                    $"Jo3ba v{staged.Version} is staged. Click Restart & Update to install.");
             }
             else
             {

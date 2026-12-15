@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Build Make-It-Offline for Windows x64 (Self-Contained)
+# Build Jo3ba for Windows x64 (Self-Contained)
 
 param(
     [string]$Version = "0.1.0-alpha",
@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host "  Make-It-Offline Build Script" -ForegroundColor Cyan
+Write-Host "  Jo3ba Build Script" -ForegroundColor Cyan
 Write-Host "  Version: $Version" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host ""

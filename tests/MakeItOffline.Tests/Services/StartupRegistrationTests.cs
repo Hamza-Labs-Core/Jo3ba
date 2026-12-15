@@ -48,7 +48,9 @@ public sealed class StartupRegistrationTests : IDisposable
         File.Exists(file).Should().BeTrue();
         var text = File.ReadAllText(file);
         text.Should().Contain("[Desktop Entry]")
+            .And.Contain("Name=Jo3ba")
             .And.Contain($"Exec=\"{exe}\"")
+            .And.Contain("Icon=/opt/make it offline/jo3ba.png")
             .And.Contain("X-GNOME-Autostart-enabled=true");
 
         StartupRegistrationService.ApplyLinuxAutostart(dir, enable: false, exe).Should().BeTrue();

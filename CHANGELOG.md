@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The app is now called Jo3ba (جعبة, a quiver or pouch). Window titles, the tray, notifications, the About, splash and welcome screens, and the file details of the program show the new name.
+- New gold-on-black icon: a pouch with a play button and a download arrow. The splash and welcome screens show the Jo3ba wordmark. Small sizes use a simpler pouch, so the icon stays readable at 16 px.
+- On Linux, the autostart entry shows the new icon.
+- Your library, settings, downloads and updates are unchanged. The data folder, the program name and the download names of releases stay the same, so updating from an earlier version works as before.
+
 ### Fixed
 - The window no longer freezes for several seconds when a download finishes or fails, or while a check fetches channels. The Subscriptions counts and the Library view counts and pages are now read on a background thread, because SQLite runs its queries on the calling thread. A slow query is logged.
 - Operating-system notifications are always sent from a background thread, so a slow or stuck notification cannot hold up the window or the downloads. A Windows toast that was shown is no longer logged as failed when its PowerShell process is slow to exit.

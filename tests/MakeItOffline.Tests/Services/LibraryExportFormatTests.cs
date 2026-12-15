@@ -476,7 +476,7 @@ public sealed class LibraryExportFormatTests : IDisposable
 
         await dialog.UseFileAsync("C:/notes.json");
 
-        dialog.ResultText.Should().Contain("is not a Make-It-Offline export");
+        dialog.ResultText.Should().Contain("is not a Jo3ba export");
         dialog.ImportCommand.CanExecute(null).Should().BeFalse();
     }
 

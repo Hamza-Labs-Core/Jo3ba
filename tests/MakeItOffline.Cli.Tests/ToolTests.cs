@@ -76,7 +76,7 @@ public sealed class ToolTests(AppFixture app) : IAsyncLifetime
     {
         await app.RunAsync("click", "Import from Tartube");
         (await app.RunAsync("windows")).Should().Contain("Import from Tartube");
-        (await app.FailAsync("click", "button:Queue", "--window", "Make-It-Offline")).Should().Contain("must be closed first");
+        (await app.FailAsync("click", "button:Queue", "--window", "Jo3ba")).Should().Contain("must be closed first");
 
         var file = Path.Combine(app.Root, "not-a-database.json");
         await File.WriteAllTextAsync(file, "{}");

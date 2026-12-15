@@ -8,8 +8,8 @@
         mc:Ignorable="d" d:DesignWidth="640" d:DesignHeight="520"
         x:Class="MakeItOffline.Avalonia.Views.RestoreBackupDialog"
         x:DataType="vm:RestoreBackupViewModel"
-        Title="Restore from backup - Make It Offline"
-        Icon="/Assets/make-it-offline.ico"
+        Title="Restore from backup - Jo3ba"
+        Icon="/Assets/Brand/jo3ba.ico"
         Width="640" Height="520"
         MinWidth="480" MinHeight="400"
         WindowStartupLocation="CenterOwner"
@@ -19,7 +19,7 @@
         <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
             <TextBlock Text="Restore from backup" FontSize="18" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"/>
-            <TextBlock Text="Pick a backup, or any Make-It-Offline database file. It is checked before it can be restored."
+            <TextBlock Text="Pick a backup, or any Jo3ba database file. It is checked before it can be restored."
                        FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
         </StackPanel>
 

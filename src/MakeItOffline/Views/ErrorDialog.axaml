@@ -8,7 +8,7 @@
         x:Class="MakeItOffline.Avalonia.Views.ErrorDialog"
         x:DataType="vm:ErrorDialogViewModel"
         Title="{Binding Title}"
-        Icon="/Assets/make-it-offline.ico"
+        Icon="/Assets/Brand/jo3ba.ico"
         Width="500" Height="400"
         WindowStartupLocation="CenterOwner"
         CanResize="False"

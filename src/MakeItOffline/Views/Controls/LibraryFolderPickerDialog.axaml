@@ -20,7 +20,7 @@
         <TextBlock Text="{Binding Title}"
                    TextTrimming="CharacterEllipsis"
                    Foreground="{DynamicResource TextPrimaryBrush}" />
-        <TextBlock Text="The library folder shows all of its videos, also ones downloaded later. Library folders group videos inside Make-It-Offline: files on disk are not moved, and downloads keep going to the same folder."
+        <TextBlock Text="The library folder shows all of its videos, also ones downloaded later. Library folders group videos inside Jo3ba: files on disk are not moved, and downloads keep going to the same folder."
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource TextSecondaryBrush}" />
         <Border BorderBrush="{DynamicResource BorderBrush}"

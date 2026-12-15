@@ -26,11 +26,11 @@ public partial class ImportDataDialog : Window
 
         var path = await FilePickers.PickFileAsync(this, new FilePickerOpenOptions
         {
-            Title = "Choose a Make-It-Offline export",
+            Title = "Choose a Jo3ba export",
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Make-It-Offline export") { Patterns = ["*.json"] },
+                new FilePickerFileType("Jo3ba export") { Patterns = ["*.json"] },
                 new FilePickerFileType("All files") { Patterns = ["*.*"] }
             ]
         });

@@ -293,7 +293,7 @@ public partial class MainWindow : Window
         {
             Type = NotificationType.Info,
             Title = "Still running in the tray",
-            Message = "Make-It-Offline keeps downloading. Click its tray icon to show the window; Quit is in its menu.",
+            Message = "Jo3ba keeps downloading. Click its tray icon to show the window; Quit is in its menu.",
             AutoDismissSeconds = 15
         };
         App.ServiceProvider?.GetService<INotificationService>()?.Show(notice);

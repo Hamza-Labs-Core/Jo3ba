@@ -438,7 +438,7 @@ public sealed partial class BackupService : IBackupService
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!tables.Contains("__EFMigrationsHistory"))
             {
-                return new BackupCheck(false, "The file is not a Make-It-Offline database.");
+                return new BackupCheck(false, "The file is not a Jo3ba database.");
             }
 
             var newest = ReadStrings(connection, "SELECT MigrationId FROM __EFMigrationsHistory").Max(StringComparer.Ordinal);
@@ -446,7 +446,7 @@ public sealed partial class BackupService : IBackupService
             if (newest != null && known != null && string.CompareOrdinal(newest, known) > 0)
             {
                 return new BackupCheck(false,
-                    $"The file is from a newer version of Make-It-Offline ({MigrationName(newest)}). Update the app before restoring it.",
+                    $"The file is from a newer version of Jo3ba ({MigrationName(newest)}). Update the app before restoring it.",
                     newest);
             }
 

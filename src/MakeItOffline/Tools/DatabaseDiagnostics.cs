@@ -23,7 +23,7 @@ public class DatabaseDiagnostics
 
     public async Task RunDiagnosticsAsync()
     {
-        Console.WriteLine("=== Make-It-Offline Database Diagnostics ===\n");
+        Console.WriteLine("=== Jo3ba Database Diagnostics ===\n");
 
         // Get all videos
         var videos = await _context.Videos

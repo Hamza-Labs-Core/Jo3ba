@@ -496,7 +496,7 @@ public class InitializationService
                 if (pendingResult.Success)
                 {
                     notificationService?.ShowSuccess(
-                        "Make-It-Offline Updated",
+                        "Jo3ba Updated",
                         $"Successfully updated to version {pendingResult.TargetVersion}.",
                         autoDismissSeconds: 10);
                 }
@@ -504,7 +504,7 @@ public class InitializationService
                 {
                     var logDir = !string.IsNullOrWhiteSpace(pendingResult.LogPath)
                         ? System.IO.Path.GetDirectoryName(pendingResult.LogPath)
-                        : System.IO.Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "logs");
+                        : System.IO.Path.Combine(AppPaths.LocalRoot, "Jo3ba", "logs");
                     notificationService?.Show(new Models.AppNotification
                     {
                         Type = Models.NotificationType.Error,
@@ -564,7 +564,7 @@ public class InitializationService
                     if (result.CanDownloadInApp)
                     {
                         notificationService?.ShowUpdate(
-                            "Make-It-Offline Update Available",
+                            "Jo3ba Update Available",
                             $"Version {result.LatestVersion} is available (you have {result.CurrentVersion}).",
                             () => _ = DownloadAndNotifyAppUpdateAsync(appUpdateService, notificationService, result),
                             "Download Update");
@@ -572,7 +572,7 @@ public class InitializationService
                     else if (AppUpdateService.IsSafeReleaseUrl(result.ReleasePageUrl))
                     {
                         notificationService?.ShowUpdate(
-                            "Make-It-Offline Update Available",
+                            "Jo3ba Update Available",
                             $"Version {result.LatestVersion} is available on GitHub.",
                             () => SystemShell.Start(new System.Diagnostics.ProcessStartInfo
                             {
@@ -603,7 +603,7 @@ public class InitializationService
         {
             notificationService?.ShowInfo(
                 "Downloading Update",
-                $"Downloading Make-It-Offline {checkResult.LatestVersion}...");
+                $"Downloading Jo3ba {checkResult.LatestVersion}...");
 
             var staged = await appUpdateService.DownloadAndStageUpdateAsync(checkResult);
             if (staged == null)
@@ -614,7 +614,7 @@ public class InitializationService
 
             notificationService?.ShowUpdate(
                 "Update Ready to Install",
-                $"Make-It-Offline {staged.Version} has been verified and staged. Restart to finish updating.",
+                $"Jo3ba {staged.Version} has been verified and staged. Restart to finish updating.",
                 // The same as Settings' Restart & Update, which first shows that the app is closing to install it
                 () => global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {

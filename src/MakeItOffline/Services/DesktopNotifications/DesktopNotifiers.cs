@@ -199,7 +199,7 @@ public sealed class LinuxNotifier : IDesktopNotifier
     public void Show(DesktopNotification notification, Action onClick) => DesktopNotifiers.Run(Name, async () =>
     {
         var (code, output, error) = await DesktopNotifiers.RunAsync("notify-send", null, TimeSpan.FromMinutes(2),
-            "--app-name=Make-It-Offline", "--action=default=Show", "--wait", notification.Title, notification.Body);
+            "--app-name=Jo3ba", "--action=default=Show", "--wait", notification.Title, notification.Body);
         if (code == 0 && output.Contains("default", StringComparison.Ordinal))
         {
             onClick();
@@ -210,7 +210,7 @@ public sealed class LinuxNotifier : IDesktopNotifier
         {
             // An older notify-send without actions
             (code, _, error) = await DesktopNotifiers.RunAsync("notify-send", null, TimeSpan.FromSeconds(15),
-                "--app-name=Make-It-Offline", notification.Title, notification.Body);
+                "--app-name=Jo3ba", notification.Title, notification.Body);
             if (code != 0)
                 Log.Warning("Linux notification failed: {Error}", error.Trim());
         }

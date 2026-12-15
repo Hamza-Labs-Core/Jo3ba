@@ -307,7 +307,7 @@ public class BackupServiceTests : IDisposable
         var check = await CreateService().CheckAsync(_database);
 
         check.IsValid.Should().BeFalse();
-        check.Message.Should().Contain("not a Make-It-Offline database");
+        check.Message.Should().Contain("not a Jo3ba database");
     }
 
     [Fact]

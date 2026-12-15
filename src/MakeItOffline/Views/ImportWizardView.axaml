@@ -8,7 +8,7 @@
         x:Class="MakeItOffline.Avalonia.Views.ImportWizardView"
         x:DataType="vm:ImportWizardViewModel"
         Title="{DynamicResource Loc.Nav.ImportTartube}"
-        Icon="/Assets/make-it-offline.ico"
+        Icon="/Assets/Brand/jo3ba.ico"
         Width="700" Height="550"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
@@ -24,7 +24,7 @@
             <TextBlock Text="{DynamicResource Loc.Nav.ImportTartube}"
                        FontSize="24"
                        FontWeight="Bold"/>
-            <TextBlock Text="Import your Tartube database into Make-It-Offline"
+            <TextBlock Text="Import your Tartube database into Jo3ba"
                        Foreground="{DynamicResource TextTertiaryBrush}"
                        Margin="0,5,0,0"/>
         </StackPanel>
@@ -313,7 +313,7 @@
                                        FontSize="16"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource SuccessBrush}"/>
-                            <TextBlock Text="Your Tartube library has been successfully imported into Make-It-Offline."
+                            <TextBlock Text="Your Tartube library has been successfully imported into Jo3ba."
                                        TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>

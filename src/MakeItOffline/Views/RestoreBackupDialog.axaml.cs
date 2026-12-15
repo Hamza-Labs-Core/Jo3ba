@@ -30,7 +30,7 @@ public partial class RestoreBackupDialog : Window
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Make-It-Offline database") { Patterns = ["*.db"] },
+                new FilePickerFileType("Jo3ba database") { Patterns = ["*.db"] },
                 new FilePickerFileType("All files") { Patterns = ["*.*"] }
             ]
         });

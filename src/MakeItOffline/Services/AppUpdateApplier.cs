@@ -152,7 +152,7 @@ public static class AppUpdateApplier
     public static async Task<int> ApplyAsync(AppUpdateApplyOptions options)
     {
         var log = new UpdaterLog(options.LogFilePath);
-        log.Write("=== Make-It-Offline self-updater started ===");
+        log.Write("=== Jo3ba self-updater started ===");
         log.Write($"FromVersion={options.FromVersion}, TargetVersion={options.TargetVersion}, ParentPid={options.ParentPid}");
         log.Write($"Source={options.SourceDirectory}");
         log.Write($"Target={options.TargetDirectory}");
@@ -192,7 +192,7 @@ public static class AppUpdateApplier
                 if (!exited)
                 {
                     parentStillRunning = true;
-                    throw new TimeoutException($"Timed out waiting for Make-It-Offline (PID {options.ParentPid}) to exit.");
+                    throw new TimeoutException($"Timed out waiting for Jo3ba (PID {options.ParentPid}) to exit.");
                 }
             }
 

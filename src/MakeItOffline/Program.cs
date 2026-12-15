@@ -85,7 +85,7 @@ class Program
     private static async System.Threading.Tasks.Task RunDiagnostics(string[] args)
     {
         Log.Information("Running database diagnostics...");
-        Console.WriteLine("Make-It-Offline Database Diagnostics\n");
+        Console.WriteLine("Jo3ba Database Diagnostics\n");
 
         var dbContext = new Data.MakeItOfflineDbContext();
         var diagnostics = new Tools.DatabaseDiagnostics(dbContext);
@@ -123,7 +123,7 @@ class Program
         bool applyFix = args.Length > 2 && args[2] == "--fix";
 
         Log.Information("Running file scanner on: {DownloadsPath}", downloadsPath);
-        Console.WriteLine("Make-It-Offline File Scanner\n");
+        Console.WriteLine("Jo3ba File Scanner\n");
 
         var dbContext = new Data.MakeItOfflineDbContext();
         var diagnostics = new Tools.DatabaseDiagnostics(dbContext);
