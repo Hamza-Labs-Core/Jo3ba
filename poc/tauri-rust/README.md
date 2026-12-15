@@ -1,8 +1,8 @@
-# Tauri + Rust POC for Make-It-Offline
+# Tauri + Rust POC for Jo3ba
 
 ## Overview
 
-This is a proof-of-concept implementation of Make-It-Offline using **Tauri 2.0** and **Rust**.
+This is a proof-of-concept implementation of Jo3ba using **Tauri 2.0** and **Rust**.
 
 ## Technology Stack
 

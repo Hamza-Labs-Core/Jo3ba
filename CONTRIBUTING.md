@@ -4,7 +4,7 @@ Thanks for helping. This page covers reporting problems, setting up the code, th
 
 ## Reporting a bug or asking for a feature
 
-- Search the [existing issues](https://github.com/Hamza-Labs-Core/Make-It-Offline/issues) first.
+- Search the [existing issues](https://github.com/Hamza-Labs-Core/Jo3ba/issues) first.
 - For a bug, give the app version (Settings → Tools & updates, or About), your OS, the steps that cause it, and what you expected. Attach the matching `app-YYYYMMDD.log` from the `logs` folder (**View Logs** in the app menu). That log hides URLs, titles, names and paths. Don't attach `makeitoffline-*.log` unless asked: it contains them.
 - For a feature, say whether Tartube has it and how you use it there. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists the known gaps.
 

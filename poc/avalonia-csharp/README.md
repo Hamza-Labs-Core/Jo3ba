@@ -1,8 +1,8 @@
-# Avalonia + C# POC for Make-It-Offline
+# Avalonia + C# POC for Jo3ba
 
 ## Overview
 
-This is a proof-of-concept implementation of Make-It-Offline using **Avalonia UI** and **C# .NET 9**.
+This is a proof-of-concept implementation of Jo3ba using **Avalonia UI** and **C# .NET 9**.
 
 ## Technology Stack
 

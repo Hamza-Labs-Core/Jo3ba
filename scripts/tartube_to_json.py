@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 r"""
-Tartube to Make-It-Offline Converter
+Tartube to Jo3ba Converter
 =====================================
 
 Converts Tartube's Python Pickle database to JSON format that can be imported
-by Make-It-Offline.
+by Jo3ba.
 
 Usage:
     python3 tartube_to_json.py <tartube_db_path> [output_json_path]
@@ -25,7 +25,7 @@ Requirements:
     - Python 3.6 or later
     - Tartube database from v1.1.008 or later
 
-Author: Make-It-Offline Team
+Author: Jo3ba Team
 License: TBD
 Version: 1.0.0
 """
@@ -357,7 +357,7 @@ class TartubeConverter:
 def main():
     """Main entry point for the converter."""
     print("=" * 70)
-    print("Tartube to Make-It-Offline Converter v1.0.0")
+    print("Tartube to Jo3ba Converter v1.0.0")
     print("=" * 70)
     print()
 
@@ -388,7 +388,7 @@ def main():
         print("✓ Conversion completed successfully!")
         print()
         print("Next steps:")
-        print("1. Open Make-It-Offline")
+        print("1. Open Jo3ba")
         print("2. Go to File → Import from Tartube...")
         print(f"3. Select the file: {output_path}")
     else:

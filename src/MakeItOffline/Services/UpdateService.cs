@@ -34,7 +34,7 @@ public class UpdateService : IUpdateService
         _httpClient = httpClient ?? new HttpClient();
         if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
         {
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", $"Make-It-Offline/{GetAppVersion()}");
+            _httpClient.DefaultRequestHeaders.Add("User-Agent", $"Jo3ba/{GetAppVersion()}");
         }
     }
 

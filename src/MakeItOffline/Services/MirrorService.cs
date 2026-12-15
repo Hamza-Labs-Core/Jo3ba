@@ -68,7 +68,7 @@ public class MirrorService : IMirrorService
             // Per-request timeout is enforced via CancellationTokenSource so injected clients behave identically.
             Timeout = Timeout.InfiniteTimeSpan
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Make-It-Offline/1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Jo3ba/1.0");
         return client;
     }
 

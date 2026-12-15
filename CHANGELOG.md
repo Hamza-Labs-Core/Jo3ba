@@ -96,7 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.42-beta] - 2026-12-12
 
 ### Fixed
-- On first launch, Make-It-Offline checks all libraries for incorrect partial-title matches. It saves the old links, reuses matching copies where possible and returns unresolved videos to **Not downloaded**. Media files stay in place.
+- On first launch, Jo3ba checks all libraries for incorrect partial-title matches. It saves the old links, reuses matching copies where possible and returns unresolved videos to **Not downloaded**. Media files stay in place.
 - Channel scans now require a matching video ID or an exact normalized title. Channel and playlist checks distinguish an accessible file from an unverified link, a removed file or an offline drive.
 - Download Pending skips URLs that already have a completed copy linked in the library.
 
@@ -158,15 +158,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.38-beta] - 2026-12-11
 
 ### Added
-- **Custom Make-It-Offline App & System Tray Icon**:
-  - Replaced the generic Avalonia logo with a custom multi-resolution Make-It-Offline icon (`16–256px` `make-it-offline.ico` + `make-it-offline.svg`) across the system tray, executable `<ApplicationIcon>`, and all 14 application windows.
+- **Custom Jo3ba App & System Tray Icon**:
+  - Replaced the generic Avalonia logo with a custom multi-resolution Jo3ba icon (`16–256px` `.ico` + `.svg`) across the system tray, executable `<ApplicationIcon>`, and all 14 application windows.
 - **Repair Split Active Library Folder Pre-Selection**:
   - Opening **Repair Split** while viewing a Channel or standalone Playlist now pre-selects that library's download folder by default (and resets to scanning all library folders when opened from All Videos).
   - Added **Repair split downloads…** directly to sidebar channel and standalone playlist context menus.
 
 ### Fixed
 - **Stay in System Tray on Window Close**:
-  - Defaulted `CloseToTray = true` (with a one-time migration for existing installs that haven't explicitly opted out) so closing the main window keeps Make-It-Offline running in the system tray instead of exiting.
+  - Defaulted `CloseToTray = true` (with a one-time migration for existing installs that haven't explicitly opted out) so closing the main window keeps Jo3ba running in the system tray instead of exiting.
   - Updated **Open downloads folder** in the tray menu to resolve the real Library root folder (matching Subscriptions and Library).
 
 ## [0.3.37-beta] - 2026-12-11
@@ -448,20 +448,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.15-beta] - 2026-12-01
 
 ### Added
-- **Move misplaced videos into their channel folders.** Videos the app downloaded into its own folder (`Videos\Make-It-Offline` unless changed) instead of their channel's folder can be moved where they belong: **Move misplaced videos** at the top of Subscriptions does every channel, and the folder button on a channel's row does that channel. A dialog lists each channel, its folder and how many videos go there before anything moves. The video moves with its thumbnail, info file, subtitles and unfinished download, the library is updated to the new paths, the channel keeps the folder for its next downloads, and emptied folders are removed. A video is never overwritten: when a file of the same name is already in the channel folder it stays and is listed. Nothing moves to a channel folder whose drive (or library folder) is not available, and nothing is created in its place.
+- **Move misplaced videos into their channel folders.** Videos the app downloaded into its own default download folder instead of their channel's folder can be moved where they belong: **Move misplaced videos** at the top of Subscriptions does every channel, and the folder button on a channel's row does that channel. A dialog lists each channel, its folder and how many videos go there before anything moves. The video moves with its thumbnail, info file, subtitles and unfinished download, the library is updated to the new paths, the channel keeps the folder for its next downloads, and emptied folders are removed. A video is never overwritten: when a file of the same name is already in the channel folder it stays and is listed. Nothing moves to a channel folder whose drive (or library folder) is not available, and nothing is created in its place.
 
 ## [0.3.14-beta] - 2026-12-01
 
 ### Fixed
-- **Channels without a download folder still downloaded into `Videos\Make-It-Offline`.** The folder repair only gave a channel a folder when its video files or a library folder pointed at one, and found the library only from channels that already had folders. The app now reads Tartube's data folder from Tartube's own `settings.json` (on Windows in its bundled MSYS2 home, on Linux and macOS in the user's configuration folder). A channel without a folder gets an existing folder named after it there, or a new `<library>\<channel name>`, at startup and before each download; the folder is saved to the channel and logged.
-- At startup the repair was given an empty app download folder when the default one was in use, so videos the app had put into `Videos\Make-It-Offline` could become a channel's folder. It now ignores the default folder too, never takes it for the library folder, and moves a channel whose folder is inside it back to its library folder when one exists.
+- **Channels without a download folder still downloaded into the default download folder.** The folder repair only gave a channel a folder when its video files or a library folder pointed at one, and found the library only from channels that already had folders. The app now reads Tartube's data folder from Tartube's own `settings.json` (on Windows in its bundled MSYS2 home, on Linux and macOS in the user's configuration folder). A channel without a folder gets an existing folder named after it there, or a new `<library>\<channel name>`, at startup and before each download; the folder is saved to the channel and logged.
+- At startup the repair was given an empty app download folder when the default one was in use, so videos the app had put into the default download folder could become a channel's folder. It now ignores the default folder too, never takes it for the library folder, and moves a channel whose folder is inside it back to its library folder when one exists.
 - The import wizard auto-detects `tartube.db` in the folder Tartube's settings point at.
 - Tests never look at the machine's real Tartube installation.
 
 ## [0.3.13-beta] - 2026-12-01
 
 ### Fixed
-- **Videos found by a channel check downloaded into the default folder instead of the channel's folder.** A video already in the library without a channel (a pasted link, an earlier single download) kept no channel when a channel or playlist check found it again, and a download without a channel goes to the app's default folder (`Videos\Make-It-Offline` unless changed). Checks now give such a video the channel, so it downloads next to the channel's other videos. A video that belongs to another channel is left alone.
+- **Videos found by a channel check downloaded into the default folder instead of the channel's folder.** A video already in the library without a channel (a pasted link, an earlier single download) kept no channel when a channel or playlist check found it again, and a download without a channel goes to the app's default download folder. Checks now give such a video the channel, so it downloads next to the channel's other videos. A video that belongs to another channel is left alone.
 - A channel without a saved folder now downloads into the folder that holds most of its existing videos (outside the app's own folder) right away, instead of only after the next start's folder repair. Every download logs where it was organized to, or that it was not.
 
 ## [0.3.12-beta] - 2026-11-30
@@ -537,7 +537,7 @@ Includes all changes listed under 0.3.7-beta, which was tagged but never publish
 ## [0.3.5-beta] - 2026-11-28
 
 ### Added
-- **Automatic Proton VPN setup (experimental):** A browser-assisted Proton sign-in uses the default Chromium-based browser and an app-owned profile, reads the account's VPN tier and server scores, creates up to three persistent WireGuard certificates, and imports them automatically. Proton passwords and browser cookies are not stored in Make-It-Offline settings. Folder import remains available as a fallback because Proton's internal account API may change.
+- **Automatic Proton VPN setup (experimental):** A browser-assisted Proton sign-in uses the default Chromium-based browser and an app-owned profile, reads the account's VPN tier and server scores, creates up to three persistent WireGuard certificates, and imports them automatically. Proton passwords and browser cookies are not stored in Jo3ba settings. Folder import remains available as a fallback because Proton's internal account API may change.
 - **Bulk WireGuard import and managed app-only gateways:** Import every valid `.conf` from a folder in one action, skip duplicates, assign distinct loopback ports, install SHA-256-verified WireProxy automatically, and start/stop userspace tunnels on demand without changing system VPN or routing.
 - **Automatic queue gateway cycling:** Jobs using **App default** can try up to three gateways for tunnel/connectivity failures or YouTube access/IP blocks, bot checks, and rate limits. **Direct** bypasses the pool; selecting a named server pins the job.
 - VPN route selectors in the top-bar Add Download dialog, visibly labeled Queue and Subscription selectors, active-server route badges, and per-attempt proxy/switch diagnostics in the job terminal.
@@ -552,7 +552,7 @@ Includes all changes listed under 0.3.7-beta, which was tagged but never publish
 - **Application Self-Update** across Windows, macOS (Intel & Apple Silicon), and Linux:
   - Semantic Versioning 2.0 release checker against GitHub Releases with optional beta/pre-release channel (`Include beta releases`) and non-blocking startup checks (`Check for app updates on startup`).
   - Streamed in-app release download with strict HTTPS/host validation, fail-closed SHA-256 integrity verification (`SHA256SUMS.txt` and asset digests), and safe `.zip`/`.tar.gz` extraction with path-traversal and link protection.
-  - Out-of-process transactional applier (`--apply-update`) with parent-exit wait, atomic file replacement, pre-update backup, automatic rollback on error, post-restart result toast notifications, and full trace logging (`updater.log` + `Make-It-Offline update` terminal session).
+  - Out-of-process transactional applier (`--apply-update`) with parent-exit wait, atomic file replacement, pre-update backup, automatic rollback on error, post-restart result toast notifications, and full trace logging (`updater.log` + `Jo3ba update` terminal session).
   - Settings slide-over and dedicated Update Settings controls for checking, downloading, and restarting into staged updates.
 - **Thumbnail & `.info.json` sidecar downloads:** Enabled `--write-thumbnail` and `--write-info-json` by default (configurable in **Settings → Download Behavior**) and saved discovered `ThumbnailFilePath` and `InfoJsonPath` to the library database.
 - Automated `SHA256SUMS.txt` generation and publication in the GitHub Release workflow.
@@ -565,7 +565,7 @@ Includes all changes listed under 0.3.7-beta, which was tagged but never publish
   - Fixed `<vlc:VideoView>` Win32 HWND airspace hiding the playback error, loading, and title overlays; wired the error dialog **Close** button to close the player window.
   - Resolved relative Tartube `FilePath`s against `DownloadFolder`, switched LibVLC loading to `FromType.FromPath`, added explicit single-file `libvlc` discovery, and shared a lazily-initialized `LibVLC` instance to eliminate repeated ~11s startup freezes.
 - **Settings slide-over backdrop:** Removed the FluentTheme hover highlight flash when hovering the dimmed area outside the Settings panel.
-- `UpdateService.GetAppVersion()` now reports the full informational semantic version (including `-beta`), and the About dialog links to `https://github.com/Hamza-Labs-Core/Make-It-Offline` with the live Avalonia version.
+- `UpdateService.GetAppVersion()` now reports the full informational semantic version (including `-beta`), and the About dialog links to `https://github.com/Hamza-Labs-Core/Jo3ba` with the live Avalonia version.
 
 ## [0.3.3-beta] - 2026-11-28
 
@@ -970,11 +970,11 @@ Performance improvements and optimizations.
 
 ## Links
 
-- [GitHub Repository](https://github.com/meywd/Make-It-Offline)
-- [Issue Tracker](https://github.com/meywd/Make-It-Offline/issues)
-- [Pull Requests](https://github.com/meywd/Make-It-Offline/pulls)
-- [Releases](https://github.com/meywd/Make-It-Offline/releases)
-- [Milestones](https://github.com/meywd/Make-It-Offline/milestones)
+- [GitHub Repository](https://github.com/Hamza-Labs-Core/Jo3ba)
+- [Issue Tracker](https://github.com/Hamza-Labs-Core/Jo3ba/issues)
+- [Pull Requests](https://github.com/Hamza-Labs-Core/Jo3ba/pulls)
+- [Releases](https://github.com/Hamza-Labs-Core/Jo3ba/releases)
+- [Milestones](https://github.com/Hamza-Labs-Core/Jo3ba/milestones)
 
 ---
 

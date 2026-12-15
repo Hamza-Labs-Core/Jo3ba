@@ -12,7 +12,7 @@ After sign-in, the app:
 
 1. Reads the account's VPN tier, device limit, and every server the plan can use. Secure Core, Tor, and offline servers are left out.
 2. Saves that server list in the local database (`VpnServers` table). Running setup again refreshes addresses, keys, scores, and load, and marks servers Proton removed as unavailable. Block marks are kept.
-3. Creates **one** persistent WireGuard key named "Make-It-Offline" on the first run only. It is registered without a peer server, like Proton's own apps, so the same key works on every Proton server and the full list costs a single certificate. The key is stored in `vpn/configs/proton-wireguard.key` in the local data folder, never in settings or the database.
+3. Creates **one** persistent WireGuard key on the first run only. Proton lists it under the device name `Make-It-Offline`, the name the app has always used, so existing keys keep working. It is registered without a peer server, like Proton's own apps, so the same key works on every Proton server and the full list costs a single certificate. The key is stored in `vpn/configs/proton-wireguard.key` in the local data folder, never in settings or the database.
 4. Creates the pool connections **Proton 1 … Proton N**. N is at most 9 and never more than the plan's device limit, less any other imported servers, so the app never holds more than 9 tunnels open at once.
 
 Each pool connection picks a server from the database when it starts: an available, unblocked server not used by another connection, chosen at random among the 20 best by Proton's score so parallel jobs exit from different IPs. **Countries** limits the choice, for example `US, CA, GB` (GB and UK both mean the United Kingdom); leave it empty for every country.

@@ -66,7 +66,7 @@ public partial class AboutDialogViewModel : ViewModelBase
     /// <summary>
     /// GitHub repository URL
     /// </summary>
-    public string GitHubUrl => "https://github.com/Hamza-Labs-Core/Make-It-Offline";
+    public string GitHubUrl => "https://github.com/Hamza-Labs-Core/Jo3ba";
 
     public AboutDialogViewModel()
     {
