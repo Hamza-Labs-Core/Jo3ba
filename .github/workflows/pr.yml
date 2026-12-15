@@ -147,3 +147,39 @@ jobs:
           --configuration Release
           --blame-hang-timeout 10m
           --logger "console;verbosity=normal"
+
+  windows-title-bar:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build the CLI and UI tests
+        run: dotnet build --configuration Release
+
+      - name: Check native window input on the hosted desktop
+        env:
+          MIO_TITLE_BAR_INPUT: ${{ runner.environment }}
+        run: >
+          dotnet test tests/MakeItOffline.Cli.Tests --configuration Release --no-build
+          --filter "FullyQualifiedName~WindowsTitleBarInputTests"
+          --blame-hang-timeout 3m --logger "console;verbosity=detailed"
+
+      - name: Check title bar layouts and player fullscreen
+        if: ${{ !cancelled() }}
+        run: >
+          dotnet test tests/MakeItOffline.UI.Tests --configuration Release --no-build
+          --filter "FullyQualifiedName~WindowTitleBarTests|FullyQualifiedName~PlayerWindowTests"
+          --blame-hang-timeout 2m --logger "console;verbosity=normal"
+
+      - name: Exercise caption and tray commands and tour the screens
+        if: ${{ !cancelled() }}
+        run: >
+          dotnet test tests/MakeItOffline.Cli.Tests --configuration Release --no-build
+          --filter "FullyQualifiedName~TrayTests|FullyQualifiedName~CoverageTests.EveryControlOfEveryScreen_ShouldBeFound"
+          --blame-hang-timeout 15m --logger "console;verbosity=normal"

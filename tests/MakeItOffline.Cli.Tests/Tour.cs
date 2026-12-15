@@ -176,7 +176,17 @@ internal sealed class Tour(AppFixture app)
         {
             await DoAsync("open", "settings", "General");
             await DoAsync("set", "Layout style", layout);
-            await DoAsync("home");
+            if (layout == "Cinema Vault (A)")
+            {
+                await DoAsync("home");
+            }
+            else
+            {
+                // The active tab is disabled. Visit Queue so that Library is actionable.
+                await DoAsync("open", "queue");
+                await LookAsync();
+                await DoAsync("click", "#MainToolbar >> button:Library");
+            }
             await LookAsync();
         }
 

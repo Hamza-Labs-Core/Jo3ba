@@ -26,7 +26,7 @@
     </Design.DataContext>
 
     <!-- Main Grid Layout -->
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid x:Name="WindowLayout" RowDefinitions="Auto,*,Auto">
         <controls:WindowTitleBar>
             <controls:WindowTitleBar.Toolbar>
                 <Grid x:Name="MainToolbar" ColumnDefinitions="*,Auto" ColumnSpacing="14">

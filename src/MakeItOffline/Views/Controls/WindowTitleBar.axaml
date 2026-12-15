@@ -35,7 +35,7 @@
                  this surface and keeps the default Client hit test for all interactive content. -->
             <Border Background="Transparent" Win32Properties.NonClientHitTestResult="Caption"/>
             <Grid x:Name="TitleLayout" ColumnDefinitions="*,Auto">
-                <Grid ColumnDefinitions="Auto,*" Margin="14,0" ColumnSpacing="10" IsHitTestVisible="False">
+                <Grid x:Name="WindowIdentity" ColumnDefinitions="Auto,*" Margin="14,0" ColumnSpacing="10" IsHitTestVisible="False">
                     <Image Source="/Assets/make-it-offline.ico" Width="26" Height="26"/>
                     <TextBlock Grid.Column="1" Text="{Binding $parent[Window].Title}"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -44,11 +44,10 @@
                 <ContentControl x:Name="ToolbarHost" Grid.Column="1" Margin="0,0,14,0"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
             </Grid>
-            <StackPanel x:Name="CaptionButtons" Grid.Column="1" Orientation="Horizontal" FlowDirection="LeftToRight">
+            <StackPanel x:Name="CaptionButtons" Grid.Column="1" Orientation="Horizontal">
                 <Button Classes="Caption" Content="&#xE921;" Click="Minimize"
                         AutomationProperties.Name="Minimize window" ToolTip.Tip="Minimize"/>
                 <Button x:Name="MaximizeButton" Classes="Caption" Content="&#xE922;" Click="ToggleMaximize"
-                        Win32Properties.NonClientHitTestResult="MaxButton"
                         AutomationProperties.Name="Maximize window" ToolTip.Tip="Maximize"/>
                 <Button Classes="Caption CloseCaption" Content="&#xE8BB;" Click="Close"
                         AutomationProperties.Name="Close window" ToolTip.Tip="Close"/>

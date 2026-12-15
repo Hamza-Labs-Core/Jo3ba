@@ -48,6 +48,12 @@ public sealed class AppFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        await PrepareAsync();
+        await StartAsync();
+    }
+
+    internal async Task PrepareAsync()
+    {
         // The test process only prepares the data. It uses the same folder as the application.
         Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, Root);
         Environment.SetEnvironmentVariable("FAKE_YTDLP_LOG", YtDlpLog);
@@ -61,7 +67,6 @@ public sealed class AppFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable(SystemDriveInfoProvider.FakeFreeSpaceVariable, FakeFreeSpaceGb.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         await SeedAsync();
-        await StartAsync();
     }
 
     /// <summary>

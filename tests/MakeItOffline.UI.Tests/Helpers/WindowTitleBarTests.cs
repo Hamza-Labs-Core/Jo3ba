@@ -51,6 +51,67 @@ public class WindowTitleBarTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 0, Win32Properties.Win32HitTestValue.TopLeft)]
+    [InlineData(7, 400, Win32Properties.Win32HitTestValue.Left)]
+    [InlineData(8, 7, Win32Properties.Win32HitTestValue.Top)]
+    [InlineData(992, 7, Win32Properties.Win32HitTestValue.TopRight)]
+    [InlineData(992, 8, Win32Properties.Win32HitTestValue.Right)]
+    [InlineData(999, 799, Win32Properties.Win32HitTestValue.BottomRight)]
+    [InlineData(991, 792, Win32Properties.Win32HitTestValue.Bottom)]
+    [InlineData(7, 792, Win32Properties.Win32HitTestValue.BottomLeft)]
+    [InlineData(8, 8, Win32Properties.Win32HitTestValue.Nowhere)]
+    [InlineData(-3, 400, Win32Properties.Win32HitTestValue.Nowhere)]
+    public void ResizeBand_UsesPhysicalPixels(int x, int y, Win32Properties.Win32HitTestValue expected)
+    {
+        foreach (var scale in new[] { 1.0, 1.25, 2.0 })
+            Assert.Equal(expected, WindowTitleBar.ResizeEdge(new Point(x / scale, y / scale),
+                new Size(1000 / scale, 800 / scale), 8 / scale));
+    }
+
+    [AvaloniaFact]
+    public void RightToLeft_PutsCloseAtTheLeftEdge()
+    {
+        var bar = new WindowTitleBar { FlowDirection = FlowDirection.RightToLeft };
+        var window = new Window { ExtendClientAreaToDecorationsHint = true, Content = bar, Width = 800, Height = 50 };
+        window.Show();
+        try
+        {
+            using var frame = window.CaptureRenderedFrame();
+            var close = Center(window, Button(bar, "Close window"));
+            var maximize = Center(window, Button(bar, "Maximize window"));
+            var minimize = Center(window, Button(bar, "Minimize window"));
+            Assert.InRange(close.X, 0, 46);
+            Assert.True(close.X < maximize.X && maximize.X < minimize.X);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NativeDecorations_LeaveOnlyTheToolbarInTheRow()
+    {
+        var search = new TextBox();
+        var bar = new WindowTitleBar { Toolbar = search };
+        var window = new Window { Content = bar, Title = "Native title", Width = 800, Height = 50 };
+        window.Show();
+        try
+        {
+            using var frame = window.CaptureRenderedFrame();
+            Assert.DoesNotContain(bar.GetVisualDescendants().OfType<TextBlock>(),
+                t => t.IsEffectivelyVisible && t.Text == window.Title);
+            Assert.DoesNotContain(bar.GetVisualDescendants().OfType<Button>(),
+                b => b.IsEffectivelyVisible && b.Classes.Contains("Caption"));
+            Assert.True(search.Bounds.Width > window.Bounds.Width - 40);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void TitleBar_RendersAndTracksEveryTheme()
     {
@@ -98,7 +159,7 @@ public class WindowTitleBarTests
             var bar = window.GetVisualDescendants().OfType<WindowTitleBar>().Single();
             using var frame = window.CaptureRenderedFrame();
             Assert.Equal(Win32Properties.Win32HitTestValue.Caption, HitTest(window, new Point(50, 25)));
-            Assert.Equal(Win32Properties.Win32HitTestValue.MaxButton, HitTest(window, Center(window, Button(bar, "Maximize window"))));
+            Assert.Equal(Win32Properties.Win32HitTestValue.Client, HitTest(window, Center(window, Button(bar, "Maximize window"))));
             Assert.Equal(Win32Properties.Win32HitTestValue.Client, HitTest(window, Center(window, surface)));
             window.Title = "Second";
             Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Second");

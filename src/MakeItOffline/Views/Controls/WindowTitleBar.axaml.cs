@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
+using Hit = Avalonia.Controls.Win32Properties.Win32HitTestValue;
 
 namespace MakeItOffline.Avalonia.Views.Controls;
 
@@ -33,7 +34,38 @@ public partial class WindowTitleBar : UserControl
         window.ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
         window.ExtendClientAreaTitleBarHeightHint = 50;
         window.ExtendClientAreaToDecorationsHint = true;
+        // Win32 maximizes the outer frame beyond the monitor. Keep the content in the work area.
         window.Bind(Window.PaddingProperty, window.GetObservable(Window.OffScreenMarginProperty));
+
+        // An extended frame has no hit target outside the window. Reserve eight physical
+        // pixels inside it, including the top corners over the caption and Close button.
+        Win32Properties.AddWndProcHookCallback(window, HitTest);
+
+        IntPtr HitTest(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            const uint wmNcHitTest = 0x84;
+            if (message != wmNcHitTest || !window.CanResize || window.WindowState != WindowState.Normal)
+                return IntPtr.Zero;
+
+            var point = window.PointToClient(new PixelPoint((short)lParam, (short)(lParam >> 16)));
+            var edge = ResizeEdge(point, window.ClientSize, 8 / window.RenderScaling);
+            handled = edge != Hit.Nowhere;
+            return (IntPtr)edge;
+        }
+    }
+
+    internal static Hit ResizeEdge(Point point, Size size, double band)
+    {
+        if (!new Rect(size).ContainsExclusive(point))
+            return Hit.Nowhere;
+
+        var left = point.X < band;
+        var right = point.X >= size.Width - band;
+        if (point.Y < band)
+            return left ? Hit.TopLeft : right ? Hit.TopRight : Hit.Top;
+        if (point.Y >= size.Height - band)
+            return left ? Hit.BottomLeft : right ? Hit.BottomRight : Hit.Bottom;
+        return left ? Hit.Left : right ? Hit.Right : Hit.Nowhere;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -41,7 +73,10 @@ public partial class WindowTitleBar : UserControl
         base.OnAttachedToVisualTree(e);
         if (e.Root is Window window)
         {
-            CaptionButtons.IsVisible = window.ExtendClientAreaToDecorationsHint;
+            var custom = window.ExtendClientAreaToDecorationsHint;
+            WindowIdentity.IsVisible = CaptionButtons.IsVisible = custom;
+            if (Toolbar != null)
+                TitleLayout.ColumnDefinitions[0].Width = new GridLength(custom ? 180 : 14);
             window.PropertyChanged += OnWindowPropertyChanged;
             UpdateState(window);
         }
