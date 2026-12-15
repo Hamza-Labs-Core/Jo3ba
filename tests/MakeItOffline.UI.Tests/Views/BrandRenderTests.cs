@@ -180,37 +180,97 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         sizes.Should().BeEquivalentTo([16, 24, 32, 48, 64, 128, 256]);
     }
 
-    [AvaloniaFact]
-    public void RealisticIcon_HasTransparentCornersAndAnOpaqueTile()
+    [AvaloniaTheory]
+    [InlineData("jo3ba-icon-256.png", 256)]
+    [InlineData("jo3ba-icon-64.png", 64)]
+    [InlineData("jo3ba-icon-light-256.png", 256)]
+    [InlineData("jo3ba-icon-light-64.png", 64)]
+    public void RealisticIcon_HasTransparentCornersAndAnOpaqueTile(string file, int expectedSize)
     {
-        var (pixels, size) = ReadPixels("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-256.png");
-        size.Should().Be(256);
+        var (pixels, size) = ReadPixels(BrandAsset(file));
+        size.Should().Be(expectedSize);
+        var last = size - 1;
+        var middle = size / 2;
 
         Alpha(pixels, size, 0, 0).Should().Be(0, "the corner is outside the rounded tile");
-        Alpha(pixels, size, 255, 0).Should().Be(0);
-        Alpha(pixels, size, 0, 255).Should().Be(0);
-        Alpha(pixels, size, 255, 255).Should().Be(0);
-        Alpha(pixels, size, 128, 128).Should().Be(255, "the tile itself is opaque");
-        Alpha(pixels, size, 128, 4).Should().Be(255, "the gold rim reaches the edge");
+        Alpha(pixels, size, last, 0).Should().Be(0);
+        Alpha(pixels, size, 0, last).Should().Be(0);
+        Alpha(pixels, size, last, last).Should().Be(0);
+        Alpha(pixels, size, middle, middle).Should().Be(255, "the tile itself is opaque");
+        Alpha(pixels, size, middle, size / 64).Should().Be(255, "the gold rim reaches the edge");
     }
 
     [AvaloniaFact]
-    public void SmallIcon_IsTheFlatGoldMarkOnBlack()
+    public void LightIcon_HasACreamTileAndTheDarkIconADarkOne()
     {
-        var (pixels, size) = ReadPixels("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-small-64.png");
-        var gold = Color.Parse("#E0B13C");
-        var opaque = Enumerable.Range(0, size * size).Select(i => Pixel(pixels, i)).Where(c => c.A == 255).ToList();
+        // A point on the tile's background, left of the pouch and below the cord's tassels
+        static double Brightness(string file)
+        {
+            var (pixels, size) = ReadPixels(BrandAsset(file));
+            var c = Pixel(pixels, (size * 7 / 8 * size) + (size / 10));
+            return (c.R + c.G + c.B) / 3.0;
+        }
 
-        // The pouch and coin in the brand gold, the tile and the cut-outs in the brand black
-        opaque.Count(c => c == gold).Should().BeGreaterThan(opaque.Count / 5);
-        opaque.Count(c => c == Color.Parse("#0A0A0A")).Should().BeGreaterThan(opaque.Count / 5);
-        Alpha(pixels, size, 0, 0).Should().Be(0);
+        Brightness("jo3ba-icon-light-256.png").Should().BeGreaterThan(170);
+        Brightness("jo3ba-icon-256.png").Should().BeLessThan(90);
     }
+
+    [AvaloniaTheory]
+    [InlineData("Light", "BrandIconImage", "jo3ba-icon-light-256.png")]
+    [InlineData("Dark", "BrandIconImage", "jo3ba-icon-256.png")]
+    [InlineData("Light", "BrandIconSmallImage", "jo3ba-icon-light-64.png")]
+    [InlineData("Dark", "BrandIconSmallImage", "jo3ba-icon-64.png")]
+    public void BrandIconResource_IsTheLightIconOnlyInTheLightVariant(string variant, string key, string expectedFile)
+    {
+        var theme = variant == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
+
+        Application.Current!.TryFindResource(key, theme, out var value).Should().BeTrue();
+
+        value.Should().BeAssignableTo<Bitmap>();
+        ReadPixels((Bitmap)value!).Pixels.Should().Equal(ReadPixels(BrandAsset(expectedFile)).Pixels);
+    }
+
+    [AvaloniaFact]
+    public void TitleBarIcon_FollowsAThemeChangeWithoutARestart()
+    {
+        var app = Application.Current!;
+        var previousVariant = app.RequestedThemeVariant;
+        var bar = new WindowTitleBar();
+        var window = CreateTitleBarWindow(bar, extended: true);
+        try
+        {
+            app.RequestedThemeVariant = ThemeVariant.Dark;
+            window.Show();
+            WaitForIdle();
+            var icon = bar.GetLogicalDescendants().OfType<Image>().Single(i => i.Name == "AppIcon");
+            ReadPixels((Bitmap)icon.Source!).Pixels.Should().Equal(ReadPixels(BrandAsset("jo3ba-icon-64.png")).Pixels);
+
+            app.RequestedThemeVariant = ThemeVariant.Light;
+            WaitForIdle();
+            ReadPixels((Bitmap)icon.Source!).Pixels.Should().Equal(ReadPixels(BrandAsset("jo3ba-icon-light-64.png")).Pixels);
+
+            app.RequestedThemeVariant = ThemeVariant.Dark;
+            WaitForIdle();
+            ReadPixels((Bitmap)icon.Source!).Pixels.Should().Equal(ReadPixels(BrandAsset("jo3ba-icon-64.png")).Pixels);
+        }
+        finally
+        {
+            window.Close();
+            app.RequestedThemeVariant = previousVariant;
+        }
+    }
+
+    private static string BrandAsset(string file) => $"avares://MakeItOffline.Avalonia/Assets/Brand/{file}";
 
     private static (byte[] Pixels, int Size) ReadPixels(string uri)
     {
         using var stream = AssetLoader.Open(new Uri(uri));
         using var bitmap = new Bitmap(stream);
+        return ReadPixels(bitmap);
+    }
+
+    private static (byte[] Pixels, int Size) ReadPixels(Bitmap bitmap)
+    {
         var size = bitmap.PixelSize.Width;
         bitmap.PixelSize.Height.Should().Be(size, "icons are square");
         var stride = size * 4;

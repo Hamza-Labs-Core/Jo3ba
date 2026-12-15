@@ -1,6 +1,14 @@
-<img src="src/MakeItOffline/Assets/Brand/jo3ba-icon-256.png" alt="Jo3ba icon" width="96" align="right">
-
-# Jo3ba
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/MakeItOffline/Assets/Brand/jo3ba-icon-256.png">
+    <img src="src/MakeItOffline/Assets/Brand/jo3ba-icon-light-256.png" alt="" width="128">
+  </picture>
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/MakeItOffline/Assets/Brand/jo3ba-wordmark.svg">
+    <img src="src/MakeItOffline/Assets/Brand/jo3ba-wordmark-on-light.svg" alt="Jo3ba" width="260">
+  </picture>
+</p>
 
 [![Build](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml)
 [![PR Checks](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml)

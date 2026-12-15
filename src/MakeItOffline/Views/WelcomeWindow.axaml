@@ -50,7 +50,7 @@
                         Margin="0,0,0,6"
                         HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal" Spacing="14">
-                        <Image Source="/Assets/Brand/jo3ba-icon-256.png"
+                        <Image Source="{DynamicResource BrandIconImage}"
                                Width="56" Height="56"
                                RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <Path Data="{StaticResource BrandWordmarkGeometry}"

@@ -24,7 +24,7 @@
         <!-- Header with app icon and name -->
         <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,0,0,24">
             <!-- App Icon -->
-            <Image Source="/Assets/Brand/jo3ba-icon-256.png"
+            <Image Source="{DynamicResource BrandIconImage}"
                    Width="80" Height="80"
                    HorizontalAlignment="Center"
                    Margin="0,0,0,16"

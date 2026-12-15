@@ -2,8 +2,8 @@
 
     python scripts/brand/derive_brand_svgs.py design/brand/original src/MakeItOffline/Assets/Brand
 
-The icon is not derived here: 48 px and up come from design/brand/original/jo3ba-icon-realistic.png, and
-jo3ba-icon-small.svg, the flat mark for 16 to 32 px, is drawn by hand to follow it.
+The icon is not derived here: every size comes from the realistic art in design/brand/original
+(jo3ba-icon-realistic.png, and jo3ba-icon-realistic-light.png for the light icon).
 The wordmark is recoloured gold, without the white background, with its counters cut out (even-odd).
 It prints the wordmark as Avalonia path data for BrandWordmarkGeometry in Styles/Brand.axaml.
 Then run render_brand_assets.py to make the .ico, .icns and PNGs.
