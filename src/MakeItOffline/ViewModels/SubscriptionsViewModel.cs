@@ -1759,9 +1759,24 @@ public partial class SubscriptionsViewModel : ViewModelBase
             await _subscriptionService.UpdateChannelMediaPathsAsync(channel.Id, updatedAvatar, updatedBanner);
     }
 
+    /// <summary>Copies a value from the channel details panel, such as its address or folder.</summary>
+    [RelayCommand]
+    private async Task CopyDetailsTextAsync(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "CopyChannelDetailsText", ChannelId = DetailsChannel?.Id, Text = text });
+
+        if (await CopyTextAsync(text))
+            _ = ShowCheckStatusAsync("Copied");
+    }
+
     [RelayCommand]
     private void CloseChannelDetails()
     {
+        _logger.LogInformation("Closing channel details for {ChannelId}", DetailsChannel?.Id);
         IsChannelDetailsOpen = false;
         DetailsChannel = null;
         DetailsStats = null;

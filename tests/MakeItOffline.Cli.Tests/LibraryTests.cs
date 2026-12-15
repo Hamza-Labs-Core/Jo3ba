@@ -323,6 +323,32 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChannelDetails_ShouldCloseBackToTheLibraryWithTextToCopy()
+    {
+        await app.RunAsync("select", "item:Seeded channel");
+        await app.RunAsync("menu", "item:Seeded channel", "Details…");
+        (await app.RunAsync("text")).Should().Contain("in the library");
+        (await app.RunAsync("vm", "get", "MainWindow.CurrentView")).Trim().Should().Be("Library", "the details open over the Library");
+
+        // Every value can be selected and copied
+        (await app.RunAsync("get", "Channel name")).Should().Be("Seeded channel");
+        (await app.RunAsync("get", "Channel name", "selectable")).Should().Be("yes");
+        (await app.RunAsync("get", "Channel address", "selectable")).Should().Be("yes");
+        (await app.RunAsync("get", "Channel folder", "selectable")).Should().Be("yes");
+        if (!AppFixture.IsVisible)
+        {
+            await app.RunAsync("click", "Copy channel address");
+            await AppFixture.EventuallyAsync(async () => (await app.RunAsync("clipboard")).Contains("https://www.youtube.com/@seeded"), "the address is copied");
+        }
+
+        await app.RunAsync("click", "button:Close");
+        await app.RunAsync("wait", "button:Check for Videos", "--gone");
+        (await app.RunAsync("vm", "get", "MainWindow.CurrentView")).Trim().Should().Be("Library", "closing returns to where they were");
+        await app.RunAsync("wait", List);
+        (await app.RunAsync("get", "item:Seeded channel")).Should().Be("selected");
+    }
+
+    [Fact]
     public async Task ChannelsPanel_ShouldToggle()
     {
         await app.RunAsync("click", "Toggle channels panel");

@@ -2763,5 +2763,8 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- Channel details from the Libraries menu: shown here, so closing them leaves the Library as it was -->
+    <controls:ChannelDetailsPanel Grid.Column="0" Grid.ColumnSpan="3"
+                                  DataContext="{Binding SubscriptionActions.Subscriptions}" />
   </Grid>  <!-- End of Main Layout Grid -->
 </UserControl>

@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The window no longer freezes for several seconds when a download finishes or fails, or while a check fetches channels. The Subscriptions counts and the Library view counts and pages are now read on a background thread, because SQLite runs its queries on the calling thread. A slow query is logged.
 - Operating-system notifications are always sent from a background thread, so a slow or stuck notification cannot hold up the window or the downloads. A Windows toast that was shown is no longer logged as failed when its PowerShell process is slow to exit.
+- Closing a channel's details opened from the Library no longer switches to Subscriptions. The details now open over the Library, so closing them leaves the same selection and scroll.
+- Text in the channel details and video information windows can be selected and copied: name, address, description, channel ID, folder and counts. Right-click a value for Copy, or use the new Copy buttons for the channel's address and folder.
 
 ## [0.3.49-beta] - 2026-12-14
 
