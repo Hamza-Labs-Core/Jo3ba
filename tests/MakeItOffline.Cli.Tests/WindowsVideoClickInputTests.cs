@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
+using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Models.Data;
 using Xunit.Abstractions;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
@@ -34,7 +36,13 @@ public sealed class WindowsVideoClickInputTests(ITestOutputHelper output)
         {
             WorkingDirectory = AppContext.BaseDirectory,
             UseShellExecute = false,
-            Environment = { ["MAKEITOFFLINE_DATA_ROOT"] = app.Root, ["MAKEITOFFLINE_NO_EXTERNAL"] = "1" }
+            Environment =
+            {
+                ["MAKEITOFFLINE_DATA_ROOT"] = app.Root,
+                ["MAKEITOFFLINE_NO_EXTERNAL"] = "1",
+                // The runner has no sound card and no video acceleration: decode and draw in software
+                [VideoPlayerService.ExtraOptionsVariable] = "--avcodec-hw=none --vout=wingdi --aout=adummy"
+            }
         };
         using var process = Process.Start(start)!;
         try
@@ -58,17 +66,32 @@ public sealed class WindowsVideoClickInputTests(ITestOutputHelper output)
                 await context.SaveChangesAsync();
             }
 
-            await app.RunAsync("open", "player", Title);
+            // The way a person plays it, from the library, in the player window with the video's title
+            await app.RunAsync("home");
+            await app.RunAsync("set", "Search videos...", Title);
+            await AppFixture.EventuallyAsync(async () => (await app.RunAsync("text")).Contains(Title), "the library shows the video");
+            await AppFixture.EventuallyAsync(async () =>
+            {
+                await app.TryRunAsync("leave");
+                return (await app.TryRunAsync("click", "Play video", "--force")).Output.StartsWith("Clicked ", StringComparison.Ordinal);
+            }, "Play video is clicked");
+
+            nint player = 0;
+            await WaitForAsync(() => (player = FindWindow(null, Title)) != 0, "the player window opens", 60);
+            GetWindowThreadProcessId(player, out var pid);
+            Assert.Equal((uint)process.Id, pid);
             await AppFixture.EventuallyAsync(async () =>
                 await app.RunAsync("vm", "get", "VideoPlayer.IsLoading") == "False", "the video loads", 60);
             if (await State(app, "IsPlaying") != "True")
                 await app.RunAsync("click", "Play/Pause (Space)");
             await WaitForStateAsync(app, "IsPlaying", "True", "it plays");
 
-            var player = FindWindow(null, Title);
-            Assert.NotEqual(0, player);
-            GetWindowThreadProcessId(player, out var pid);
-            Assert.Equal((uint)process.Id, pid);
+            // VLC draws into a window of its own inside the player; the clicks must go through it too
+            await WaitForAsync(() => ChildWindows(player).Any(w => w.Class.StartsWith("VLC", StringComparison.Ordinal)),
+                "VLC's video window exists", 30);
+            foreach (var child in ChildWindows(player))
+                output.WriteLine($"Child window {child.Handle} {child.Class} enabled={child.Enabled}");
+
             SetForegroundWindow(player);
             await WaitForAsync(() => GetForegroundWindow() == player, "the player window is in front");
 
@@ -128,6 +151,19 @@ public sealed class WindowsVideoClickInputTests(ITestOutputHelper output)
         }
     }
 
+    private static List<(nint Handle, string Class, bool Enabled)> ChildWindows(nint parent)
+    {
+        var found = new List<(nint, string, bool)>();
+        EnumChildWindows(parent, (window, _) =>
+        {
+            var name = new StringBuilder(256);
+            GetClassName(window, name, name.Capacity);
+            found.Add((window, name.ToString(), IsWindowEnabled(window)));
+            return true;
+        }, 0);
+        return found;
+    }
+
     private static string FindClip()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
@@ -158,12 +194,12 @@ public sealed class WindowsVideoClickInputTests(ITestOutputHelper output)
         return new(edges[0], edges[1], edges[2], edges[3]);
     }
 
-    private static async Task WaitForAsync(Func<bool> condition, string description)
+    private static async Task WaitForAsync(Func<bool> condition, string description, int seconds = 10)
     {
         var elapsed = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(10), $"Timed out waiting for {description}");
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(seconds), $"Timed out waiting for {description}");
             await Task.Delay(50);
         }
         await Task.Delay(250);
@@ -225,6 +261,10 @@ public sealed class WindowsVideoClickInputTests(ITestOutputHelper output)
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string? className, string title);
+    private delegate bool EnumWindowsCallback(nint window, nint data);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(nint parent, EnumWindowsCallback callback, nint data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, StringBuilder name, int capacity);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint window);
     [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
     [DllImport("user32.dll")] private static extern nint GetAncestor(nint hwnd, uint flags);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();

@@ -14,6 +14,15 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public class VideoPlayerService : IVideoPlayerService
 {
+    /// <summary>
+    /// Extra LibVLC options, separated by spaces, added to the app's own. Unset in normal use; tests on machines
+    /// without a sound card or video acceleration set it, for example to software decoding and output.
+    /// </summary>
+    public const string ExtraOptionsVariable = "MAKEITOFFLINE_VLC_OPTIONS";
+
+    internal static IReadOnlyList<string> ParseExtraOptions(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? [] : value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static readonly object SharedLibVlcLock = new();
     private static LibVLC? _sharedLibVLC;
     private static string? _sharedInitializationError;
@@ -311,6 +320,14 @@ public class VideoPlayerService : IVideoPlayerService
                 {
                     options.Add("--reset-plugins-cache");
                     logger?.LogInformation("Building the LibVLC plugin cache in {PluginFolder} (one-time, slower start)", pluginFolder);
+                }
+
+                // Machines without a sound card or video acceleration, such as CI runners, pass their own
+                var extraOptions = ParseExtraOptions(Environment.GetEnvironmentVariable(ExtraOptionsVariable));
+                if (extraOptions.Count > 0)
+                {
+                    options.AddRange(extraOptions);
+                    logger?.LogInformation("Extra LibVLC options from {Variable}: {Options}", ExtraOptionsVariable, string.Join(' ', extraOptions));
                 }
 
                 _sharedLibVLC = new LibVLC(enableDebugLogs: false, options.ToArray());
