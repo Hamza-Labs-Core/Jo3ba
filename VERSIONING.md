@@ -32,6 +32,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#making-a-release) for the release steps an
 
 ---
 
-**Last Updated**: 2026-12-14
-**Current Version**: 0.3.49-beta
-**Next Release**: 0.3.50-beta
+**Last Updated**: 2026-12-15
+**Current Version**: 0.3.50-beta
+**Next Release**: 0.3.51-beta

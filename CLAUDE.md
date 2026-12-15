@@ -263,7 +263,7 @@ The project aims to provide a smooth migration path for Tartube users:
 
 When working on this codebase:
 
-- **Current state**: Public beta (0.3.49-beta), released for Windows, Linux and macOS
+- **Current state**: Public beta (0.3.50-beta), released for Windows, Linux and macOS
 - **Working code**: The full app in `src/MakeItOffline/`
 - **Technology**: Avalonia + C# .NET 9 with MVVM pattern
 - **Current priorities**: The top gaps in `docs/TARTUBE-PARITY.md` (see `ROADMAP.md`)

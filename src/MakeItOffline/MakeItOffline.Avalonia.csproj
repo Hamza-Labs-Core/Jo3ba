@@ -11,10 +11,10 @@
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
 
     <!-- Version Information -->
-    <Version>0.3.49-beta</Version>
-    <AssemblyVersion>0.3.49.0</AssemblyVersion>
-    <FileVersion>0.3.49.0</FileVersion>
-    <InformationalVersion>0.3.49-beta+$(SourceRevisionId)</InformationalVersion>
+    <Version>0.3.50-beta</Version>
+    <AssemblyVersion>0.3.50.0</AssemblyVersion>
+    <FileVersion>0.3.50.0</FileVersion>
+    <InformationalVersion>0.3.50-beta+$(SourceRevisionId)</InformationalVersion>
 
     <!-- Application Metadata -->
     <!-- The product is called Jo3ba; the assembly, executable and data folder keep the old name for existing installs -->

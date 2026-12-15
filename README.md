@@ -5,7 +5,7 @@
 [![Build](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml)
 [![PR Checks](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml)
 [![Release](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/version-0.3.49--beta-blue)](docs/releases/v0.3.49-beta.md)
+[![Version](https://img.shields.io/badge/version-0.3.50--beta-blue)](docs/releases/v0.3.50-beta.md)
 
 Jo3ba is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 
