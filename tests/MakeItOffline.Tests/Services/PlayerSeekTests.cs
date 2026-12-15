@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using FluentAssertions;
 using LibVLCSharp.Shared;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -71,7 +72,7 @@ public class PlayerSeekTests
         async Task WaitUntil(Func<bool> condition)
         {
             var elapsed = Stopwatch.StartNew();
-            while (!condition() && elapsed.Elapsed < TimeSpan.FromSeconds(8))
+            while (!condition() && elapsed.Elapsed < TestWait.Timeout)
                 await Task.Delay(50);
             condition().Should().BeTrue("playback should advance (position {0}, track {1}, samples {2})",
                 player.Position, player.SelectedAudioTrack, samples);

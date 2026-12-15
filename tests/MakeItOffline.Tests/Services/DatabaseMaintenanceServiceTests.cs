@@ -8,9 +8,11 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels.Settings;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public sealed class DatabaseMaintenanceServiceTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"mio-db-maint-{Guid.NewGuid():N}");

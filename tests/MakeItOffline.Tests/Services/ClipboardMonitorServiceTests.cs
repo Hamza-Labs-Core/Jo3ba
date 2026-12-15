@@ -452,26 +452,5 @@ public class ClipboardMonitorServiceTests : IDisposable
 
     #endregion
 
-    #region Performance Tests
-
-    [Fact]
-    public void ParseUrl_ShouldCompleteQuickly()
-    {
-        // Arrange
-        var service = new ClipboardMonitorService(_logger, _defaultSettings);
-        var url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-
-        // Act
-        var startTime = DateTime.UtcNow;
-        for (int i = 0; i < 1000; i++)
-        {
-            service.ParseUrl(url);
-        }
-        var elapsed = DateTime.UtcNow - startTime;
-
-        // Assert - Should parse 1000 URLs in under 100ms
-        elapsed.TotalMilliseconds.Should().BeLessThan(100);
-    }
-
-    #endregion
+    // How fast ParseUrl is is measured in Performance/UnitTimingTests, which CI does not run
 }

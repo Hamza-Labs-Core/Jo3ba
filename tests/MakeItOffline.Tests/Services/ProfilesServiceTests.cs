@@ -11,9 +11,11 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public class ProfilesServiceTests : IDisposable
 {
     private readonly string _tempDir;

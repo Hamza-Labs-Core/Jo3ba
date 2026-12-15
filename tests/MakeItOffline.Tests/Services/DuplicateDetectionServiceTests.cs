@@ -392,7 +392,7 @@ public class DuplicateDetectionServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CheckForDuplicatesAsync_LargeDatabase_PerformsEfficiently()
+    public async Task CheckForDuplicatesAsync_LargeDatabase_FindsNoMatchForANewVideo()
     {
         // Arrange
         var url = "https://www.youtube.com/watch?v=newvideo";
@@ -408,14 +408,11 @@ public class DuplicateDetectionServiceTests : IDisposable
             });
         }
 
-        // Act
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        // Act (how fast is measured in Performance/DuplicateCheckPerformanceTests, which CI does not run)
         var result = await _service.CheckForDuplicatesAsync(url);
-        stopwatch.Stop();
 
         // Assert
         result.Should().NotBeNull();
-        stopwatch.ElapsedMilliseconds.Should().BeLessThan(1000); // Should complete within 1 second
     }
 
     [Fact]

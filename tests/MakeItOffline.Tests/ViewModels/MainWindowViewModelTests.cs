@@ -20,6 +20,7 @@ using YoutubeDLSharp.Metadata;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(SqlitePoolCollection.Name)]
 public class MainWindowViewModelTests : IDisposable
 {
     private readonly string _tempDir;
@@ -447,8 +448,7 @@ public class MainWindowViewModelTests : IDisposable
 
         // Assert
         item.Progress.Should().Be(0);
-        var signaled = await Task.WhenAny(downloadStarted.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-        signaled.Should().Be(downloadStarted.Task);
+        await TestWait.ForAsync(downloadStarted.Task);
         runner.DownloadCalls.Should().ContainSingle(c => c.Url == "https://example.com/video");
     }
 

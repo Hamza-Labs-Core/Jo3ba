@@ -13,6 +13,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services.Import;
 
@@ -20,6 +21,7 @@ namespace MakeItOffline.Tests.Services.Import;
 /// Importing Tartube's marks: new videos get them, importing again adds them, and nothing is ever turned off.
 /// Uses a temporary database and an export built in memory.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class TartubeImportServiceTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tartube-import-{Guid.NewGuid():N}.db");

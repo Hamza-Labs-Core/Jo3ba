@@ -320,11 +320,7 @@ public sealed class SubscriptionServiceAddManyTests : IDisposable
         }
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++)
-            await Task.Delay(10);
-    }
+    private static Task WaitUntilAsync(Func<bool> condition) => TestWait.UntilAsync(condition);
 
     private sealed class FakeOperationLog : IOperationLog
     {

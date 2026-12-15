@@ -8,6 +8,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -38,11 +39,12 @@ public sealed class ConnectionLeaseTests : IDisposable
         var first = await manager.LeaseRouteAsync(["Proton 1"]);
 
         var waiting = manager.LeaseRouteAsync(["Proton 1"]);
+        // A lease that must not be granted has no signal to wait for: give a wrong one time to show
         await Task.Delay(200);
         waiting.IsCompleted.Should().BeFalse("the only connection is busy");
 
         first.Dispose();
-        using var second = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        using var second = await TestWait.ForAsync(waiting);
         second.Route.Should().Be("Proton 1");
     }
 

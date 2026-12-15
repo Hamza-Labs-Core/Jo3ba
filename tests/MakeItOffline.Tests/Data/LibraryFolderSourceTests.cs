@@ -12,6 +12,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
@@ -215,6 +216,7 @@ public sealed class LibraryFolderSourceTests : IDisposable
 /// <summary>
 /// An install from before channels could be put in library folders gets the columns and indexes on start.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class LibraryFolderSourceUpgradeTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"sources-{Guid.NewGuid():N}.db");

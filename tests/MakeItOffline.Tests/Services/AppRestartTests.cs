@@ -35,7 +35,8 @@ public class AppRestartTests
         var rest = AppRestart.WaitForPreviousInstance(["--headless", AppRestart.WaitForExitArgument, finished.Id.ToString()]);
 
         rest.Should().Equal("--headless");
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        // A running process is waited for up to a minute: half of that still tells the two apart on a busy machine
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
     }
 
     [Fact]

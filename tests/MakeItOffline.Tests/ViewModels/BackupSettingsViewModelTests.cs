@@ -10,6 +10,7 @@ using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Avalonia.ViewModels.Settings;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -251,7 +252,7 @@ public class RestoreBackupViewModelTests
 
         viewModel.SelectedBackup = backup;
 
-        (await checkedPath.Task.WaitAsync(TimeSpan.FromSeconds(5))).Should().Be("b.db");
+        (await checkedPath.Task.WaitAsync(TestWait.Timeout)).Should().Be("b.db");
         viewModel.ChosenPath.Should().Be("b.db");
     }
 

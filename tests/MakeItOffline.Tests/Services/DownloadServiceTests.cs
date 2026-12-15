@@ -713,30 +713,32 @@ public class DownloadServiceTests : IDisposable
     {
         var item = new DownloadItem { Url = "https://example.com/video" };
         var shown = new List<(double Speed, TimeSpan? Remaining)>();
-        var elapsed = TimeSpan.Zero;
+        // The speed is measured on this clock, so a busy machine cannot stretch the half second between the reports
+        var clock = new ManualClock();
         var runner = new FakeYtDlpRunner
         {
             DownloadHandler = async (_, progress, _, _, _) =>
             {
-                // yt-dlp claims 50 MiB/s (its average since the start), but 2 MiB arrive in about half a second
+                // yt-dlp claims 50 MiB/s (its average since the start), but 2 MiB arrive in half a second. On the
+                // inline context each report is handled before Report returns, so the clock moves between them.
                 progress!.Report(new DownloadProgress(DownloadState.Downloading, 0.25f, "40.00MiB", "50.00MiB/s", "00:01"));
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                await Task.Delay(500);
+                clock.Advance(TimeSpan.FromMilliseconds(500));
                 progress.Report(new DownloadProgress(DownloadState.Downloading, 0.30f, "40.00MiB", "50.00MiB/s", "00:01"));
-                elapsed = watch.Elapsed;
-                await Task.Delay(200);
                 lock (shown)
                     shown.Add((item.DownloadSpeedBytesPerSecond, item.EstimatedTimeRemaining));
+                await Task.Yield();
                 return new RunResult<string>(false, ["ERROR: stop"], null!);
             }
         };
 
-        await CreateService(runner: runner).DownloadVideoAsync(item);
+        var service = CreateService(runner: runner);
+        service.Time = clock;
+        await InlineSynchronizationContext.RunAsync(() => service.DownloadVideoAsync(item));
 
         item.TotalBytes.Should().Be(40 * 1024 * 1024);
         var (speed, remaining) = shown.Should().ContainSingle().Subject;
         var arrived = 0.05 * 40 * 1024 * 1024;
-        speed.Should().BeInRange(arrived / (elapsed.TotalSeconds + 0.5), arrived / 0.45, "it is what arrived, not what yt-dlp claims");
+        speed.Should().BeApproximately(arrived / 0.5, 1, "it is what arrived, not what yt-dlp claims");
         remaining.Should().NotBeNull();
         remaining!.Value.TotalSeconds.Should().BeApproximately(0.70 * 40 * 1024 * 1024 / speed, 1);
         item.DownloadSpeedBytesPerSecond.Should().Be(0, "a download that ended receives nothing");
@@ -1106,8 +1108,7 @@ public class DownloadServiceTests : IDisposable
         var tasks = items.Select(item => service.DownloadVideoAsync(item)).ToArray();
 
         // Wait until 2 downloads are concurrently executing inside the runner
-        var reached = await Task.WhenAny(twoActive.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-        reached.Should().Be(twoActive.Task);
+        await TestWait.ForAsync(twoActive.Task);
 
         // Release all downloads
         releaseGate.TrySetResult(true);

@@ -8,9 +8,11 @@ using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public class InitializationServiceTests : IDisposable
 {
     private readonly string _tempDir;
@@ -195,10 +197,10 @@ public class InitializationServiceTests : IDisposable
 
         // Trigger callback once for success, once for failure
         capturedCallback!();
-        (await Task.WhenAny(successNotified.Task, Task.Delay(TimeSpan.FromSeconds(5)))).Should().Be(successNotified.Task);
+        await TestWait.ForAsync(successNotified.Task);
 
         capturedCallback!();
-        (await Task.WhenAny(errorNotified.Task, Task.Delay(TimeSpan.FromSeconds(5)))).Should().Be(errorNotified.Task);
+        await TestWait.ForAsync(errorNotified.Task);
 
         mockNotify.Verify(n => n.ShowSuccess("yt-dlp Updated", It.IsAny<string>(), It.IsAny<int>()), Times.Once);
         mockNotify.Verify(n => n.ShowError("Update Failed", It.IsAny<string>(), It.IsAny<int>()), Times.Once);
@@ -299,7 +301,7 @@ public class InitializationServiceTests : IDisposable
 
         existedWhenPrepared.Should().BeFalse("the backup and restore run before the database is created or migrated");
         File.Exists(databasePath).Should().BeTrue();
-        await scheduled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await scheduled.Task.WaitAsync(TestWait.Timeout);
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     }
 

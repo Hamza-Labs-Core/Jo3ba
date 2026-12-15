@@ -12,12 +12,14 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
 /// <summary>
 /// Backups and restores of the database, on throwaway databases in a temp folder.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public class BackupServiceTests : IDisposable
 {
     private readonly string _root;

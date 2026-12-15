@@ -11,6 +11,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using Video = MakeItOffline.Avalonia.Models.Data.Video;
 
 namespace MakeItOffline.Tests.Services;
@@ -30,7 +31,7 @@ public sealed class BatchLimiterTests : IAsyncLifetime
         _settings = new AppSettings { MaxConcurrentDownloads = 3, DownloadFolder = "/tmp/batch-tests", DelayBetweenDownloadsMs = 100 };
         var downloads = new DownloadService(_settings, new VideoRepository(factory), logger);
         _queue = new DownloadQueueManager(new DownloadQueueRepository(factory), downloads, logger, new DownloadThrottleService(_settings, logger), _settings);
-        await Task.Delay(100);
+        await TestWait.ForAsync(_queue.QueueLoaded);
         // Nothing starts: the tests set the items' states themselves
         await _queue.PauseAllAsync();
     }
@@ -189,8 +190,9 @@ public sealed class BatchLimiterTests : IAsyncLifetime
 
         batch.TryBeginStop();
         batch.MarkStopped(new BatchStop("1 videos", 1, ["https://www.youtube.com/watch?v=b", "https://www.youtube.com/watch?v=c"]));
-        await Task.Delay(50);
 
+        // The entry hears of the stop in the background
+        await TestWait.UntilAsync(() => entry.Description.StartsWith("Stopped"), "the entry shows the stop");
         entry.Description.Should().Be("Stopped after 1 videos (limit); 2 not downloaded");
         entry.FoundVideos.Select(v => v.Url).Should().Equal("https://www.youtube.com/watch?v=b", "https://www.youtube.com/watch?v=c");
     }

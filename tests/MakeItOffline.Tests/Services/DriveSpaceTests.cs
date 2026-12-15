@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
@@ -80,15 +81,52 @@ public class DriveSpaceTests
     }
 
     [Fact]
-    public void SystemProvider_ShouldUseTheFakeFreeSpaceOfTheTestsAndCallAMissingDriveNotAvailable()
+    public void SystemProvider_ShouldUseTheFakeFreeSpaceOfTheTests()
     {
-        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        // A stand-in drive: the real free space of the test machine's disk changes while the tests run
+        var provider = new SystemDriveInfoProvider(root => new DriveSpace(root, 3 * Gb, 500 * Gb), TimeSpan.FromSeconds(30));
 
-        var space = SystemDriveInfoProvider.Instance.Get(root);
+        var space = provider.Get("C:\\");
 
         space.Should().NotBeNull();
         space!.FreeBytes.Should().Be(100000 * Gb, "the test module sets the fake free space");
-        SystemDriveInfoProvider.Instance.Get("").Should().BeNull();
+        space.TotalBytes.Should().Be(100000 * Gb, "a drive is never shown with more free space than its size");
+    }
+
+    [Fact]
+    public void SystemProvider_ShouldCallAMissingDriveNotAvailable()
+    {
+        var asked = new List<string>();
+        var provider = new SystemDriveInfoProvider(root =>
+        {
+            asked.Add(root);
+            return null;
+        }, TimeSpan.FromSeconds(30));
+
+        provider.Get("").Should().BeNull();
+        asked.Should().BeEmpty("there is no drive to read");
+        provider.Get("Q:\\").Should().BeNull();
+        asked.Should().Equal("Q:\\");
+    }
+
+    [Fact]
+    public void SystemProvider_ShouldCallADriveThatDoesNotAnswerNotAvailable()
+    {
+        using var release = new ManualResetEventSlim();
+        var provider = new SystemDriveInfoProvider(root =>
+        {
+            release.Wait(TimeSpan.FromSeconds(30));
+            return new DriveSpace(root, 50 * Gb, 100 * Gb);
+        }, TimeSpan.FromMilliseconds(50));
+
+        try
+        {
+            provider.Get("\\\\server\\gone").Should().BeNull("a share that hangs is not available, never full or empty");
+        }
+        finally
+        {
+            release.Set();
+        }
     }
 
     [Fact]

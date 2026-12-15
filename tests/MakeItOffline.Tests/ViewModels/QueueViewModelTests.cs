@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using MatchType = MakeItOffline.Avalonia.Models.MatchType;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -44,7 +45,7 @@ public class QueueViewModelTests
         _viewModel = new QueueViewModel(
             _mockQueueManager.Object,
             _mockLogger.Object,
-            _mockBatchImportService.Object);
+            _mockBatchImportService.Object).WithoutTimers();
     }
 
     [Fact]
@@ -234,7 +235,7 @@ public class QueueViewModelTests
             new MakeItOffline.Avalonia.Models.Data.DownloadProfile { Id = 6, Name = "720p", VideoQuality = "720", IsBuiltIn = true }
         });
         return new QueueViewModel(queueManager.Object, new Mock<ILoggerService>().Object, new Mock<IBatchImportService>().Object,
-            playlists, profilesService: new ProfilesService(repository.Object));
+            playlists, profilesService: new ProfilesService(repository.Object)).WithoutTimers();
     }
 
     [Fact]
@@ -375,7 +376,7 @@ public class QueueViewModelTests
         emptyMock.SetupProperty(q => q.MaxConcurrentDownloads, 3);
         emptyMock.Setup(q => q.GetStatisticsAsync()).ReturnsAsync(new DownloadQueueStatistics());
 
-        var vm = new QueueViewModel(emptyMock.Object, _mockLogger.Object, _mockBatchImportService.Object);
+        var vm = new QueueViewModel(emptyMock.Object, _mockLogger.Object, _mockBatchImportService.Object).WithoutTimers();
 
         vm.HasQueueItems.Should().BeFalse();
         vm.HasActiveDownloads.Should().BeFalse();
@@ -435,7 +436,7 @@ public class QueueViewModelTests
     {
         var duplicates = new Mock<IDuplicateDetectionService>();
         duplicates.Setup(d => d.CheckForDuplicatesAsync(It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(result);
-        return new QueueViewModel(_mockQueueManager.Object, _mockLogger.Object, _mockBatchImportService.Object, duplicateDetectionService: duplicates.Object);
+        return new QueueViewModel(_mockQueueManager.Object, _mockLogger.Object, _mockBatchImportService.Object, duplicateDetectionService: duplicates.Object).WithoutTimers();
     }
 
     private static DuplicateCheckResult Duplicate(string folderFile) => new()

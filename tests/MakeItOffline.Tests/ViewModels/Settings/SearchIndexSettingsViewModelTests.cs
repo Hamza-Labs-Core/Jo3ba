@@ -10,9 +10,11 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels.Settings;
 
+[Collection(SqlitePoolCollection.Name)]
 public sealed class SearchIndexSettingsViewModelTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"search-index-settings-{Guid.NewGuid():N}.db");

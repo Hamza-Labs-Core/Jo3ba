@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -197,7 +198,9 @@ public sealed class PlaybackQueueTests : IDisposable
         Flush();
         player.Raise(p => p.EndReached += null, EventArgs.Empty);
         Flush();
+        // Playing the next video must not happen, so there is no signal to wait for: give a wrong start time to show
         await Task.Delay(50);
+        Flush();
 
         vm.VideoTitle.Should().Be("First");
         player.Verify(p => p.LoadMedia(v2.FilePath!), Times.Never);
@@ -285,15 +288,12 @@ public sealed class PlaybackQueueTests : IDisposable
 
     private static void Flush() => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-    private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 2000)
+    private static Task WaitUntilAsync(Func<bool> predicate) => TestWait.UntilAsync(() =>
     {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!predicate() && DateTime.UtcNow < deadline)
-        {
-            Flush();
-            await Task.Delay(15);
-        }
-    }
+        // Work posted to the UI thread runs only when flushed
+        Flush();
+        return predicate();
+    });
 
     private string Touch(string name)
     {

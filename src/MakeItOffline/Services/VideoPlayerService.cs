@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using LibVLCSharp.Shared;
 
@@ -36,10 +37,16 @@ public class VideoPlayerService : IVideoPlayerService
     private PlayerState _state = PlayerState.Idle;
     private volatile bool _isDisposed;
     private long _lastReportedTimeMs = -1;
+
+    /// <summary>
+    /// The length LibVLC last reported through LengthChanged. Time events use it instead of asking the player: a LibVLC
+    /// call from its own event thread deadlocks with a Stop on another thread, which waits for that event thread.
+    /// </summary>
+    private long _eventLengthMs;
     private DateTime _lastPositionReport = DateTime.MinValue;
     private double? _pendingSeekSeconds;
     private string? _currentPath;
-    private System.Threading.CancellationTokenSource? _loadWatchdog;
+    private CancellationTokenSource? _loadWatchdog;
 
     /// <summary>A file that has not started playing after this long is reported as unplayable.</summary>
     internal static TimeSpan LoadTimeout { get; set; } = TimeSpan.FromSeconds(20);
@@ -549,6 +556,7 @@ public class VideoPlayerService : IVideoPlayerService
     private void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs e) => Guarded("LengthChanged", () =>
     {
         _logger?.LogDebug("MediaPlayer event: LengthChanged - {Length}ms", e.Length);
+        Interlocked.Exchange(ref _eventLengthMs, e.Length);
         OnMediaLoaded();
         ApplyPendingSeek();
     });
@@ -569,14 +577,14 @@ public class VideoPlayerService : IVideoPlayerService
         var now = DateTime.UtcNow;
         if (e.Time == _lastReportedTimeMs || now - _lastPositionReport < TimeSpan.FromMilliseconds(250))
             return;
-        ReportPosition(e.Time / 1000.0);
+        // On LibVLC's event thread: never call into the player here (see _eventLengthMs)
+        ReportPosition(e.Time / 1000.0, Math.Max(0, Interlocked.Read(ref _eventLengthMs)) / 1000.0);
     });
 
-    private void ReportPosition(double positionSeconds)
+    private void ReportPosition(double positionSeconds, double duration)
     {
         _lastReportedTimeMs = (long)(positionSeconds * 1000);
         _lastPositionReport = DateTime.UtcNow;
-        var duration = Duration;
         PositionChanged?.Invoke(this, new PositionChangedEventArgs
         {
             PositionSeconds = positionSeconds,
@@ -603,7 +611,7 @@ public class VideoPlayerService : IVideoPlayerService
     private void StartLoadWatchdog()
     {
         _loadWatchdog?.Cancel();
-        var watchdog = new System.Threading.CancellationTokenSource();
+        var watchdog = new CancellationTokenSource();
         _loadWatchdog = watchdog;
         _ = Task.Delay(LoadTimeout, watchdog.Token).ContinueWith(task =>
         {
@@ -638,6 +646,7 @@ public class VideoPlayerService : IVideoPlayerService
 
             _pendingSeekSeconds = null;
             _lastReportedTimeMs = -1;
+            Interlocked.Exchange(ref _eventLengthMs, 0);
             // Ready, not loading: VLC only opens the file when playback starts (see Play)
             State = PlayerState.Stopped;
 
@@ -821,7 +830,7 @@ public class VideoPlayerService : IVideoPlayerService
         _logger?.LogDebug("Seeking to {Position:F2}s of {Duration:F2}s", target, duration);
         _mediaPlayer.Time = (long)(target * 1000);
         // Update the position at once: while paused no time events arrive
-        ReportPosition(target);
+        ReportPosition(target, duration);
     }
 
     private void ApplyPendingSeek()

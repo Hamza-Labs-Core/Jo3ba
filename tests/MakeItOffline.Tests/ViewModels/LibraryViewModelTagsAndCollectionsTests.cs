@@ -11,6 +11,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -76,12 +77,7 @@ public sealed class LibraryViewModelTagsAndCollectionsTests : IDisposable
         return library;
     }
 
-    private static async Task WaitAsync(LibraryViewModel library)
-    {
-        await Task.Delay(400);
-        for (var i = 0; i < 100 && library.IsLoading; i++)
-            await Task.Delay(20);
-    }
+    private static Task WaitAsync(LibraryViewModel library) => TestWait.ForIdleAsync(library);
 
     private static string[] Shown(LibraryViewModel library) => library.Videos.Select(v => v.Title).Order().ToArray();
 
@@ -182,7 +178,7 @@ public sealed class LibraryViewModelTagsAndCollectionsTests : IDisposable
         await library.ManageTagsCommand.ExecuteAsync(null);
         var manager = library.TagManager!;
         manager.SelectedTag = manager.Tags.Single();
-        await Task.Delay(100);
+        await TestWait.UntilAsync(() => manager.TagName == "gone", "the tag opens for editing");
         manager.RequestDeleteTagCommand.Execute(null);
         await manager.ConfirmDeleteTagCommand.ExecuteAsync(null);
         await WaitAsync(library);

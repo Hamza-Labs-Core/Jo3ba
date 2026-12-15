@@ -10,6 +10,7 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Helpers;
 using Xunit;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
@@ -25,7 +26,13 @@ public class LibraryViewModelTests : IDisposable
     private readonly MakeItOfflineDbContext _context;
     private readonly TestDbContextFactory _contextFactory;
     private readonly IVideoRepository _repository;
-    private readonly LibraryViewModel _viewModel;
+    private LibraryViewModel? _defaultViewModel;
+
+    /// <summary>
+    /// Made on first use: a view model loads in the background, and one made for every test would read the shared
+    /// in-memory connection while the test seeds it (a SQLite connection is not safe to use from two threads).
+    /// </summary>
+    private LibraryViewModel _viewModel => _defaultViewModel ??= new LibraryViewModel(_repository, _contextFactory);
 
     public LibraryViewModelTests()
     {
@@ -42,7 +49,6 @@ public class LibraryViewModelTests : IDisposable
 
         _contextFactory = new TestDbContextFactory(options);
         _repository = new VideoRepository(_contextFactory);
-        _viewModel = new LibraryViewModel(_repository, _contextFactory);
     }
 
     public void Dispose()
@@ -57,7 +63,7 @@ public class LibraryViewModelTests : IDisposable
     public async Task Constructor_ShouldInitializeWithEmptyVideos()
     {
         // Arrange & Act (constructor already called)
-        await Task.Delay(100); // Wait for async initialization
+        await TestWait.ForIdleAsync(_viewModel);
 
         // Assert
         _viewModel.Videos.Should().NotBeNull();
@@ -83,7 +89,7 @@ public class LibraryViewModelTests : IDisposable
 
         // Act - Create new view model to trigger initialization
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500); // Wait for async initialization
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().HaveCount(25); // Default page size is 25
@@ -112,11 +118,11 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500); // Wait for initial load
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act - Go to second page
         await viewModel.GoToNextPageCommand.ExecuteAsync(null);
-        await Task.Delay(100);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert - With 100 videos and 25 per page, page 2 shows items 26-50 (25 items)
         viewModel.Videos.Should().HaveCount(25);
@@ -141,7 +147,7 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act - Try to go to next page when already on last page
         viewModel.CurrentPage.Should().Be(1);
@@ -168,11 +174,11 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act - Navigate to last page
         await viewModel.GoToLastPageCommand.ExecuteAsync(null);
-        await Task.Delay(100);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.CurrentPage.Should().Be(6);
@@ -213,13 +219,11 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        // The first, unfiltered load must not finish after the search and show every video again
-        await viewModel.InitialLoad;
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act
         viewModel.SearchQuery = "Tutorial";
-        // Replaces the search the property started and waits until its page is loaded
-        await viewModel.SearchCommand.ExecuteAsync(null);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().HaveCount(2);
@@ -242,15 +246,15 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await viewModel.InitialLoad;
+        await TestWait.ForIdleAsync(viewModel);
 
         // First search
         viewModel.SearchQuery = "Video";
-        await viewModel.SearchCommand.ExecuteAsync(null);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act - Clear search
         viewModel.SearchQuery = "";
-        await viewModel.SearchCommand.ExecuteAsync(null);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().HaveCount(10);
@@ -277,12 +281,11 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act
         viewModel.SearchQuery = "Matching";
-        for (int i = 0; i < 100 && (viewModel.TotalCount != 1 || viewModel.IsLoading); i++)
-            await Task.Delay(50);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.TotalCount.Should().Be(1);
@@ -308,10 +311,10 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         viewModel.SelectedSort = VideoSortBy.Title;
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         viewModel.Videos.Select(v => v.Title).Should().Equal("CCC", "BBB", "AAA");
     }
@@ -343,11 +346,11 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act
         await viewModel.ChangeSortCommand.ExecuteAsync(VideoSortBy.Title);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos[0].Title.Should().Be("CCC"); // Descending by default
@@ -375,16 +378,16 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act - Sort by title descending
         await viewModel.ChangeSortCommand.ExecuteAsync(VideoSortBy.Title);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
         var firstOrder = viewModel.Videos[0].Title;
 
         // Act - Toggle to ascending
         await viewModel.ChangeSortCommand.ExecuteAsync(VideoSortBy.Title);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
         var secondOrder = viewModel.Videos[0].Title;
 
         // Assert
@@ -416,12 +419,12 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act
         viewModel.StatusFilter = DownloadStatus.Complete;
         await viewModel.ApplyFilterCommand.ExecuteAsync(null);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().HaveCount(1);
@@ -446,11 +449,11 @@ public class LibraryViewModelTests : IDisposable
         await _repository.AddAsync(video);
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act
         await viewModel.DeleteVideoCommand.ExecuteAsync(video);
-        await Task.Delay(100);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().NotContain(video);
@@ -524,12 +527,12 @@ public class LibraryViewModelTests : IDisposable
         await _repository.AddAsync(video);
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         var testVideo = viewModel.Videos[0];
 
         // Act
         await viewModel.ReDownloadVideoCommand.ExecuteAsync(testVideo);
-        await Task.Delay(100);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         testVideo.Status.Should().Be(DownloadStatus.Queued);
@@ -553,7 +556,7 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         var initialCount = viewModel.Videos.Count;
 
         // Add more videos directly to repository
@@ -567,7 +570,7 @@ public class LibraryViewModelTests : IDisposable
 
         // Act
         await viewModel.RefreshCommand.ExecuteAsync(null);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Count.Should().BeGreaterThan(initialCount);
@@ -576,10 +579,13 @@ public class LibraryViewModelTests : IDisposable
 
     #endregion
 
-    #region Performance Tests
+    #region Large Library Tests
+
+    // How fast these load is measured in Performance/LibraryViewModelTimingTests, which CI does not run: a time limit
+    // here failed whenever the test machine was busy.
 
     [Fact]
-    public async Task PagedLoading_With1000Videos_ShouldBeEfficient()
+    public async Task PagedLoading_With1000Videos_ShouldLoadOnlyTheFirstPage()
     {
         // Arrange - Add 1000 videos
         var videos = new List<Video>();
@@ -597,19 +603,16 @@ public class LibraryViewModelTests : IDisposable
         await _context.SaveChangesAsync();
 
         // Act
-        var timer = System.Diagnostics.Stopwatch.StartNew();
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await viewModel.InitialLoad.WaitAsync(TimeSpan.FromSeconds(2));
-        var loadTime = timer.Elapsed.TotalMilliseconds;
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().HaveCount(25); // Only first page loaded (default page size is 25)
         viewModel.TotalCount.Should().Be(1000);
-        loadTime.Should().BeLessThan(2000); // Should load in < 2 seconds
     }
 
     [Fact]
-    public async Task Search_WithLargeDataset_ShouldReturnQuickly()
+    public async Task Search_WithLargeDataset_ShouldCountEveryMatch()
     {
         // Arrange - Add 500 videos
         for (int i = 0; i < 500; i++)
@@ -624,19 +627,16 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act
-        var startTime = DateTime.UtcNow;
         viewModel.SearchQuery = "Tutorial";
-        for (int i = 0; i < 100 && (viewModel.TotalCount != 50 || viewModel.IsLoading); i++)
-            await Task.Delay(50);
-        var searchTime = (DateTime.UtcNow - startTime).TotalMilliseconds;
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
-        searchTime.Should().BeLessThan(5000); // Allow headroom on shared CI runners while catching regressions
         viewModel.TotalCount.Should().Be(50);
         viewModel.Videos.Should().HaveCountLessThanOrEqualTo(50); // Results should match query
+        viewModel.Videos.Should().OnlyContain(v => v.Title.StartsWith("Tutorial"));
     }
 
     #endregion
@@ -659,12 +659,12 @@ public class LibraryViewModelTests : IDisposable
         await _repository.AddAsync(video);
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         var testVideo = viewModel.Videos[0];
 
         // Act
         await viewModel.ToggleFavoriteCommand.ExecuteAsync(testVideo);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         var result = await _repository.GetByIdAsync(testVideo.Id);
@@ -689,12 +689,12 @@ public class LibraryViewModelTests : IDisposable
         await _repository.AddAsync(video);
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         var testVideo = viewModel.Videos[0];
 
         // Act
         await viewModel.ToggleFavoriteCommand.ExecuteAsync(testVideo);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         var result = await _repository.GetByIdAsync(testVideo.Id);
@@ -718,13 +718,13 @@ public class LibraryViewModelTests : IDisposable
         await _repository.AddAsync(video);
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         var testVideo = viewModel.Videos[0];
         var initialFavoriteState = testVideo.IsFavorite;
 
         // Act
         await viewModel.ToggleFavoriteCommand.ExecuteAsync(testVideo);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert - The video in the collection is replaced, so check the collection item
         var updatedVideo = viewModel.Videos[0];
@@ -764,12 +764,12 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Act - We'll need to add a Favorites filter value
         viewModel.IsFavoritesFilter = true;
         await viewModel.ApplyFilterCommand.ExecuteAsync(null);
-        await Task.Delay(200);
+        await TestWait.ForIdleAsync(viewModel);
 
         // Assert
         viewModel.Videos.Should().HaveCount(2);
@@ -791,7 +791,7 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         return (viewModel, viewModel.Videos.Single(v => v.Id == video.Id));
     }
 
@@ -873,12 +873,12 @@ public class LibraryViewModelTests : IDisposable
         await AddAsync("banana", favorite: true, inChannel: true, downloaded: false);
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
 
         async Task<string[]> ShownAsync()
         {
             await viewModel.ApplyFilterCommand.ExecuteAsync(null);
-            await Task.Delay(700);
+            await TestWait.ForIdleAsync(viewModel);
             return viewModel.Videos.Select(v => v.Title).Order().ToArray();
         }
 
@@ -903,7 +903,7 @@ public class LibraryViewModelTests : IDisposable
         viewModel.IsFavoritesFilter = true;
         viewModel.SearchQuery = "nothing has this name";
         await viewModel.SetChannelFilterAsync(channel.Id);
-        await Task.Delay(700);
+        await TestWait.ForIdleAsync(viewModel);
         viewModel.Videos.Select(v => v.Title).Order().Should().Equal("apple one", "apple three", "banana");
         viewModel.StatusFilter.Should().BeNull();
     }
@@ -931,11 +931,11 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await TestWait.ForIdleAsync(viewModel);
         viewModel.SearchQuery = "other";
         viewModel.IsFavoritesFilter = true;
         await viewModel.SetPlaylistFilterAsync(playlist.Id);
-        await Task.Delay(700);
+        await TestWait.ForIdleAsync(viewModel);
 
         viewModel.Videos.Select(v => v.Title).Should().Equal("first", "second", "third");
         viewModel.TotalCount.Should().Be(3);

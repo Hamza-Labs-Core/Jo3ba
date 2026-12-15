@@ -14,6 +14,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -68,14 +69,10 @@ public sealed class LibraryContinuousScrollTests : IDisposable
         await _repository.AddBatchAsync(batch);
     }
 
-    private static async Task WaitUntilIdleAsync(LibraryViewModel vm, int timeoutMs = 3000)
+    private static async Task WaitUntilIdleAsync(LibraryViewModel vm)
     {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while ((vm.IsLoading || vm.IsLoadingMore) && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(15);
-        }
-        await Task.Delay(30);
+        await TestWait.ForIdleAsync(vm);
+        await TestWait.UntilAsync(() => !vm.IsLoadingMore, "the next chunk finishes loading");
     }
 
     [Fact]
@@ -195,7 +192,6 @@ public sealed class LibraryContinuousScrollTests : IDisposable
         vm.SelectedChannel = null;
         await WaitUntilIdleAsync(vm);
         vm.SearchQuery = "Quantum";
-        await Task.Delay(450); // Search debounce
         await WaitUntilIdleAsync(vm);
 
         vm.TotalCount.Should().Be(35);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -31,9 +32,23 @@ public sealed class SystemDriveInfoProvider : IDriveInfoProvider
     /// </summary>
     public const string FakeFreeSpaceVariable = "MAKEITOFFLINE_TEST_FREE_SPACE_GB";
 
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(3);
+
+    private readonly Func<string, DriveSpace?> _read;
+    private readonly TimeSpan _timeout;
 
     public static SystemDriveInfoProvider Instance { get; } = new();
+
+    public SystemDriveInfoProvider() : this(ReadDrive, DefaultTimeout)
+    {
+    }
+
+    /// <summary>Test seam: <paramref name="read"/> stands in for the drive, so a test never reads the machine's disks.</summary>
+    internal SystemDriveInfoProvider(Func<string, DriveSpace?> read, TimeSpan timeout)
+    {
+        _read = read;
+        _timeout = timeout;
+    }
 
     /// <summary>
     /// On Windows the path's drive or share. Elsewhere every path starts with "/", so the mount point it is under
@@ -65,19 +80,10 @@ public sealed class SystemDriveInfoProvider : IDriveInfoProvider
         if (string.IsNullOrWhiteSpace(root))
             return null;
 
-        var read = Task.Run(() =>
-        {
-            try
-            {
-                var drive = new DriveInfo(root);
-                return drive.IsReady ? new DriveSpace(root, drive.AvailableFreeSpace, drive.TotalSize) : null;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                return null;
-            }
-        });
-        if (!read.Wait(Timeout) || read.Result is not { } space)
+        // Its own thread, not the thread pool: when the pool is busy, a read still waiting for a thread would run out
+        // the timeout and report a drive that is fine as not available.
+        var read = Task.Factory.StartNew(() => _read(root), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        if (!read.Wait(_timeout) || read.Result is not { } space)
             return null;
 
         var fake = Environment.GetEnvironmentVariable(FakeFreeSpaceVariable);
@@ -88,6 +94,19 @@ public sealed class SystemDriveInfoProvider : IDriveInfoProvider
         }
 
         return space;
+    }
+
+    private static DriveSpace? ReadDrive(string root)
+    {
+        try
+        {
+            var drive = new DriveInfo(root);
+            return drive.IsReady ? new DriveSpace(root, drive.AvailableFreeSpace, drive.TotalSize) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
     }
 }
 

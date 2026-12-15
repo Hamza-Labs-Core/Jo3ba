@@ -9,9 +9,11 @@ using MakeItOffline.Avalonia.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
+[Collection(SqlitePoolCollection.Name)]
 public sealed class LibraryIndexSetupTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"index-{Guid.NewGuid():N}.db");

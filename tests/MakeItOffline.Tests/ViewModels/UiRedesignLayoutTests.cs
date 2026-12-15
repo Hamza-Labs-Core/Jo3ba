@@ -18,6 +18,7 @@ using Xunit;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(SqlitePoolCollection.Name)]
 public class UiRedesignLayoutTests : IDisposable
 {
     private readonly string _tempDir;
@@ -105,6 +106,7 @@ public class UiRedesignLayoutTests : IDisposable
 
         var vm = new LibraryViewModel(_videoRepository, _contextFactory, settings: _settingsService.Settings);
         await vm.RefreshCurrentPageAsync();
+        await TestWait.ForIdleAsync(vm);
 
         var videoA = vm.Videos.First(v => v.Title == "First");
         var videoB = vm.Videos.First(v => v.Title == "In Progress");

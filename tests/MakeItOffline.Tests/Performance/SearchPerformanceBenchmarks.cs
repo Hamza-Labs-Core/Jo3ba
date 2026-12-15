@@ -15,6 +15,7 @@ using MakeItOffline.Avalonia.Services.Search;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Tests.Fixtures;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Performance;
 
@@ -22,6 +23,7 @@ namespace MakeItOffline.Tests.Performance;
 /// Performance benchmarks for search functionality
 /// Target: <100ms for 100k videos, <50ms for suggestions
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public class SearchPerformanceBenchmarks : IDisposable
 {
     private readonly ITestOutputHelper _output;

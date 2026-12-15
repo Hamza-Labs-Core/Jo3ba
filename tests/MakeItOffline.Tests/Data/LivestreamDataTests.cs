@@ -14,6 +14,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
@@ -21,6 +22,7 @@ namespace MakeItOffline.Tests.Data;
 /// What livestreams and metadata refresh keep: the new columns, the Livestreams filter, the single-row live status
 /// update, the metadata update and the settings.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class LivestreamDataTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"livestream-{Guid.NewGuid():N}.db");

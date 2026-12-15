@@ -11,12 +11,14 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using Xunit.Abstractions;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Performance;
 
 /// <summary>
 /// The counts of the Library's system views stay fast on a 100k-video library. Timing based, so not run in CI.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class SystemViewCountsBenchmarks : IDisposable
 {
     private const int VideoCount = 100_000;

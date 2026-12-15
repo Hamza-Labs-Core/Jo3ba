@@ -5,6 +5,7 @@ using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -144,9 +145,7 @@ public class NotificationServiceTests
         };
         service.Show(notification);
 
-        var completed = await Task.WhenAny(tcs.Task, Task.Delay(3000));
-        completed.Should().Be(tcs.Task);
-        (await tcs.Task).Should().Be(notification.Id);
+        (await TestWait.ForAsync(tcs.Task)).Should().Be(notification.Id);
     }
 
     [Fact]

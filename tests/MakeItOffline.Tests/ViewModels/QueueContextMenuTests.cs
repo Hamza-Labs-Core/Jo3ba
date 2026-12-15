@@ -8,6 +8,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using QueueDownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 using QueueDownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 
@@ -27,7 +28,7 @@ public class QueueContextMenuTests
         _queueManager.SetupProperty(q => q.MaxConcurrentDownloads, 3);
         _queueManager.Setup(q => q.GetStatisticsAsync()).ReturnsAsync(new DownloadQueueStatistics());
 
-        _viewModel = new QueueViewModel(_queueManager.Object, _logger.Object, _batchImport.Object);
+        _viewModel = new QueueViewModel(_queueManager.Object, _logger.Object, _batchImport.Object).WithoutTimers();
     }
 
     [Fact]

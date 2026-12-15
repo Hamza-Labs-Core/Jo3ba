@@ -14,6 +14,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -329,10 +330,5 @@ public sealed class AutoDeleteSettingsViewModelTests : IDisposable
 /// <summary>Waits for something that happens after an await in the code under test.</summary>
 internal static class AutoDeleteTestWait
 {
-    public static async Task UntilAsync(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++)
-            await Task.Delay(10);
-        condition().Should().BeTrue();
-    }
+    public static Task UntilAsync(Func<bool> condition) => TestWait.UntilAsync(condition);
 }

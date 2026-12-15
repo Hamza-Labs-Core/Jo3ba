@@ -11,6 +11,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -230,12 +231,8 @@ public sealed class FolderTreeViewModelTests : IDisposable
 
         tree.FindFolder(music.Id)!.IsExpanded = true;
 
-        await FluentActions.Awaiting(async () =>
-        {
-            for (var i = 0; i < 50 && !(await _repository.GetByIdAsync(music.Id))!.IsExpanded; i++)
-                await Task.Delay(20);
-        }).Should().NotThrowAsync();
-        (await _repository.GetByIdAsync(music.Id))!.IsExpanded.Should().BeTrue();
+        // Saved in the background
+        await TestWait.UntilAsync(async () => (await _repository.GetByIdAsync(music.Id))!.IsExpanded, "the expanded folder is saved");
 
         var again = await CreateAsync();
         again.FindFolder(music.Id)!.IsExpanded.Should().BeTrue();

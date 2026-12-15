@@ -8,9 +8,11 @@ using MakeItOffline.Avalonia.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public sealed class DatabaseProfileServiceTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mio-profiles-").FullName;

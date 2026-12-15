@@ -142,8 +142,8 @@ public sealed class LiveRecordingTests : IDisposable
         item.CancellationTokenSource = cts;
 
         var download = service.DownloadVideoAsync(item, profile: null, terminal: null, cts.Token);
-        for (var i = 0; i < 100 && !item.StopRecordingRequested; i++)
-            await Task.Delay(20);
+        // yt-dlp's output is handled in the background
+        await TestWait.UntilAsync(() => item.StopRecordingRequested && item.DownloadedBytes == 2048, "the recorded part is shown");
         item.RecordedDuration.Should().Be(TimeSpan.FromSeconds(2));
         item.DownloadedBytes.Should().Be(2048);
         await cts.CancelAsync();
