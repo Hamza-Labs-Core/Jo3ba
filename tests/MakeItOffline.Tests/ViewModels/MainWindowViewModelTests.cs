@@ -20,6 +20,7 @@ using YoutubeDLSharp.Metadata;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(SqlitePoolCollection.Name)]
 public class MainWindowViewModelTests : IDisposable
 {
     private readonly string _tempDir;

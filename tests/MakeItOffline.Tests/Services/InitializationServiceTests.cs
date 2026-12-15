@@ -12,6 +12,7 @@ using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public class InitializationServiceTests : IDisposable
 {
     private readonly string _tempDir;

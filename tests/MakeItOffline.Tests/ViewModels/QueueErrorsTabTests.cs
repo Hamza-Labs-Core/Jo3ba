@@ -8,6 +8,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -46,7 +47,7 @@ public sealed class QueueErrorsTabTests : IDisposable
         var logger = LoggerService.ForContext<QueueErrorsTabTests>();
 
         OperationsHistoryService.Instance.Operations.Add(_addedOp);
-        var vm = new QueueViewModel(queueManager.Object, logger, batchImport.Object);
+        var vm = new QueueViewModel(queueManager.Object, logger, batchImport.Object).WithoutTimers();
 
         vm.ErrorEntries.Should().Contain(e => e.Title == "Check Failed Channel" && !e.CanRetry);
 
@@ -101,7 +102,7 @@ public sealed class QueueErrorsTabTests : IDisposable
         var logger = LoggerService.ForContext<QueueErrorsTabTests>();
 
         OperationsHistoryService.Instance.Operations.Add(_addedOp);
-        var vm = new QueueViewModel(queueManager.Object, logger, batchImport.Object);
+        var vm = new QueueViewModel(queueManager.Object, logger, batchImport.Object).WithoutTimers();
 
         var dlEntry = vm.ErrorEntries.Single(e => e.DownloadQueueId == failedDownload.QueueId);
         await vm.RetryErrorEntryCommand.ExecuteAsync(dlEntry);

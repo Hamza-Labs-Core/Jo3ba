@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
@@ -22,6 +23,7 @@ namespace MakeItOffline.Tests.Data;
 /// The Library search uses the full-text index instead of reading every video. Checked by the query plan, not by
 /// timing, so that it can run in CI.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Library>
 {
     private readonly string _path;

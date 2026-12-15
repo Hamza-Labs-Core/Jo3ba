@@ -10,6 +10,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;
@@ -186,16 +187,19 @@ public sealed class HoverPreviewServiceTests : IDisposable
             settings,
             extractor,
             cacheRoot: _cacheDir,
-            hoverDebounceDelay: TimeSpan.FromMilliseconds(250),
+            // Longer than the test can take: the pointer leaves while the session still waits, however busy the machine
+            hoverDebounceDelay: TestWait.Timeout,
             frameCycleInterval: TimeSpan.FromMilliseconds(30));
 
         var emittedFrames = new List<string?>();
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(40));
+        using var cts = new CancellationTokenSource();
 
-        await service.RunHoverPreviewSessionAsync(
+        var session = service.RunHoverPreviewSessionAsync(
             CreateVideo(id: 91),
             frame => emittedFrames.Add(frame),
             cts.Token);
+        cts.Cancel();
+        await TestWait.ForAsync(session);
 
         extractor.ExtractCallCount.Should().Be(0, "exiting before debounce must not spawn frame extraction");
         emittedFrames.Should().BeEmpty();

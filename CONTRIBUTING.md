@@ -75,6 +75,7 @@ Tests run in parallel on busy machines, so none of them may depend on how fast t
 - Time the code measures comes from an injected clock: `ManualClock` stands in for `TimeProvider` (for example `DownloadService.Time`). `InlineSynchronizationContext` makes `Progress<T>` handle reports in order, before `Report` returns.
 - Disks come from a fake `IDriveInfoProvider`, or from `SystemDriveInfoProvider`'s test constructor, never from the machine's real free space.
 - A view model loads in the background. Wait for it to finish before seeding an in-memory SQLite connection it shares (`IAsyncLifetime.InitializeAsync`): one connection is not safe across two threads.
+- `SqliteConnection.ClearAllPools()` closes the pooled connections of every test running at the time. A class that calls it, directly or through `DatabaseProfileService`, carries `[Collection(SqlitePoolCollection.Name)]` and runs alone after the parallel tests.
 - Time limits are performance tests. They go in the `MakeItOffline.Tests.Performance` namespace, which CI does not run. A fixed wait is fine only to check that something does *not* happen.
 
 ## Continuous integration

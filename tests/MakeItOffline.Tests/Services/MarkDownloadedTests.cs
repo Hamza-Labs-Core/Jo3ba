@@ -8,9 +8,11 @@ using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public sealed class MarkDownloadedTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"mio-mark-dl-{Guid.NewGuid():N}");

@@ -10,12 +10,14 @@ using MakeItOffline.Avalonia.Services.Import;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Models;
 
 /// <summary>
 /// The length filter uses <see cref="Video.DurationSeconds"/>, so every way a video gets a duration must keep it in step.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class VideoDurationSecondsTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"duration-seconds-{Guid.NewGuid():N}.db");

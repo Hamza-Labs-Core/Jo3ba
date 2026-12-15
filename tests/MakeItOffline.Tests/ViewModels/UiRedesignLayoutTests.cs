@@ -18,6 +18,7 @@ using Xunit;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(SqlitePoolCollection.Name)]
 public class UiRedesignLayoutTests : IDisposable
 {
     private readonly string _tempDir;

@@ -144,7 +144,7 @@ public class ConfirmationPromptSettingsTests : IDisposable
             queueManager.Object,
             new Mock<ILoggerService>().Object,
             new Mock<IBatchImportService>().Object,
-            settings: settings);
+            settings: settings).WithoutTimers();
 
         await vm.ShowClearAllConfirmDialogCommand.ExecuteAsync(null);
 
@@ -169,7 +169,7 @@ public class ConfirmationPromptSettingsTests : IDisposable
             queueManager.Object,
             new Mock<ILoggerService>().Object,
             new Mock<IBatchImportService>().Object,
-            settings: settings);
+            settings: settings).WithoutTimers();
 
         await vm.ShowClearAllConfirmDialogCommand.ExecuteAsync(null);
 

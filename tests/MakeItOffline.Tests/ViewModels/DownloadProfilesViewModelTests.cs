@@ -11,12 +11,14 @@ using MakeItOffline.Avalonia.ViewModels.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
 /// <summary>
 /// The Download profiles section of Settings: list, new, clone, edit and delete.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "ProfilesVM", Guid.NewGuid().ToString("N"));

@@ -15,6 +15,7 @@ using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(SqlitePoolCollection.Name)]
 public class LibrarySidebarNavigationTests : IDisposable
 {
     private readonly string _tempDir;

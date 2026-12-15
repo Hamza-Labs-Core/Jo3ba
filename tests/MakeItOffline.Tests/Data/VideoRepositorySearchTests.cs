@@ -12,12 +12,14 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
 /// <summary>
 /// The Library search box (with the full-text index, and with LIKE before the index is built) and the advanced filters.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class VideoRepositorySearchTests : IAsyncLifetime
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"search-{Guid.NewGuid():N}.db");

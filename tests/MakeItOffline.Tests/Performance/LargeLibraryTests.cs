@@ -15,6 +15,7 @@ using MakeItOffline.Tests.Fixtures;
 using MakeItOffline.Tests.Utilities;
 using Xunit;
 using Xunit.Abstractions;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Performance;
 
@@ -22,6 +23,7 @@ namespace MakeItOffline.Tests.Performance;
 /// Large dataset performance tests to validate 100k+ video support
 /// These tests verify that the application meets performance targets with large libraries
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public class LargeLibraryTests : IDisposable
 {
     private readonly SqliteConnection _connection;

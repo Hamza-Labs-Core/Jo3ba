@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
@@ -16,6 +17,7 @@ namespace MakeItOffline.Tests.Data;
 /// The full-text search index: made on start (or in the background for a large library), kept in step by triggers,
 /// and rebuilt on request.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class SearchIndexSetupTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"fts-{Guid.NewGuid():N}.db");

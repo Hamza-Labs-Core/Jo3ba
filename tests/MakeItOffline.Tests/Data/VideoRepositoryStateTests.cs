@@ -13,6 +13,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Data;
 
@@ -206,6 +207,7 @@ public sealed class VideoRepositoryStateTests : IDisposable
 /// <summary>
 /// An existing database gets the new columns and indexes on start, and keeps its data.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public sealed class VideoStateUpgradeTests : IDisposable
 {
     private static readonly string[] NewColumns = ["IsNew", "NewSince", "IsWatchLater", "WatchLaterSince", "IsBookmarked", "BookmarkedAt"];
