@@ -454,11 +454,8 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     [Fact]
     public async Task ShowTerminal_ShouldOpenTheTerminalOfADownloadAndOfAnOperationAndLeadBack()
     {
-        // Not started yet: nothing to show, and the tooltip says why
+        // Before a download starts the button is off with the reason as its tooltip: see QueueTerminalNavigationTests
         await AddAsync("termshow001");
-        (await app.RunAsync("get", $"{Items} >> row:termshow001 >> Show terminal", "enabled")).Should().Be("no");
-        (await app.RunAsync("get", $"{Items} >> row:termshow001 >> Show terminal", "tooltip")).Should().Contain("has not started");
-
         await app.RunAsync("click", "Start queue");
         await WaitForStatusAsync("termshow001", "Complete");
 
