@@ -1006,6 +1006,8 @@ public partial class QueueViewModel : ViewModelBase
                 string.IsNullOrEmpty(DetailsItem.FilePath) ? null : $"Saved: {DetailsItem.FilePath}",
                 $"Status: {DetailsItem.Status} · {DetailsItem.VpnRouteDisplay}",
                 string.IsNullOrEmpty(DetailsItem.ErrorMessage) ? null : DetailsItem.ErrorMessage,
+                DetailsItem.PartialSummary,
+                DetailsItem.HasWarnings ? $"Warnings:{Environment.NewLine}{DetailsItem.Warnings}" : null,
                 "",
                 DetailsOutput
             }.Where(line => line != null));

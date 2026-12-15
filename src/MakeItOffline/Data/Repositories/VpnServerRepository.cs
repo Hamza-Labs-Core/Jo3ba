@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
@@ -74,7 +75,7 @@ public class VpnServerRepository : IVpnServerRepository
         return new VpnServerSyncResult(added, updated, removed);
     }
 
-    public async Task<VpnServer?> PickAsync(
+    public async Task<VpnServerPick?> PickAsync(
         string provider,
         IReadOnlyCollection<string> countries,
         IReadOnlyCollection<string> excludedNames,
@@ -85,15 +86,16 @@ public class VpnServerRepository : IVpnServerRepository
             .Where(s => s.Provider == provider && s.IsAvailable && !s.IsBlocked);
         if (countries.Count > 0)
             query = query.Where(s => countries.Contains(s.ExitCountry));
-        if (excludedNames.Count > 0)
-            query = query.Where(s => !excludedNames.Contains(s.Name));
+        var usable = await query.ToListAsync(cancellationToken);
+        var excluded = new HashSet<string>(excludedNames, StringComparer.OrdinalIgnoreCase);
+        var candidates = usable.Where(s => !excluded.Contains(s.Name)).ToList();
+        if (candidates.Count == 0)
+            return null;
 
-        var best = await query
-            .OrderBy(s => s.Score)
-            .ThenBy(s => s.Load)
-            .Take(PickPoolSize)
-            .ToListAsync(cancellationToken);
-        return best.Count == 0 ? null : best[Random.Shared.Next(best.Count)];
+        // Large locations first, then quiet servers, then the provider's score (see VpnServerRanking)
+        var best = VpnServerRanking.Rank(candidates).Take(PickPoolSize).ToList();
+        var server = best[Random.Shared.Next(best.Count)];
+        return new VpnServerPick(server, VpnServerRanking.Explain(server, candidates, countries, usable.Count - candidates.Count));
     }
 
     public async Task<VpnServer?> GetAsync(string provider, string name, CancellationToken cancellationToken = default)

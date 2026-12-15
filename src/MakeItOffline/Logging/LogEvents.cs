@@ -183,4 +183,8 @@ public static class LogEvents
     public const string VpnServerRotated = "VpnServerRotated";
     /// <summary>Blocked VPN servers were cleared</summary>
     public const string VpnServersUnblocked = "VpnServersUnblocked";
+    /// <summary>A route was checked for passing traffic before or during a download</summary>
+    public const string VpnRouteChecked = "VpnRouteChecked";
+    /// <summary>A download through a route made no progress and moved to another route</summary>
+    public const string VpnRouteStalled = "VpnRouteStalled";
 }

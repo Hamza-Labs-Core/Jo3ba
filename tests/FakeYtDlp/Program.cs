@@ -38,6 +38,8 @@ internal static class Program
 
         if (url.Contains("fail", StringComparison.Ordinal))
         {
+            // As yt-dlp does, a warning about a request it retried comes before the error that ends the run
+            await Console.Error.WriteLineAsync("WARNING: [youtube] This fake video retried a request before failing");
             await Console.Error.WriteLineAsync("ERROR: [youtube] This fake video always fails");
             return 1;
         }

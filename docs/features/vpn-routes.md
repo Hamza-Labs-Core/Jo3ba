@@ -17,7 +17,7 @@ After sign-in, the app:
 
 Each pool connection picks a server from the database when it starts: an available, unblocked server not used by another connection, chosen at random among the 20 best by Proton's score so parallel jobs exit from different IPs. **Countries** limits the choice, for example `US, CA, GB` (GB and UK both mean the United Kingdom); leave it empty for every country.
 
-When YouTube reports an access/IP block, bot check, or rate limit on a pool connection, that server is marked **blocked** in the database and is never picked again; the connection moves to another server. A tunnel or network failure only skips the server for the current session, since outages are usually temporary. **Clear blocked servers** removes every block mark. The line under the buttons shows how many servers are usable and how many are blocked.
+When YouTube reports an access/IP block, bot check, or rate limit on a pool connection, that server is marked **blocked** in the database and is never picked again; the connection moves to another server. A tunnel or network failure skips the server for 10 minutes, then 30 minutes, then 2 hours if it keeps failing, since outages are usually temporary. A download never goes back to a server it already failed on. When every usable server has failed in the last minutes, the download fails with "Try again later" instead of reusing one. If you change **Countries**, a running connection outside them moves to a server in them before its next download. **Clear blocked servers** removes every block mark. The line under the buttons shows how many servers are usable and how many are blocked.
 
 This feature uses Proton's internal account API, matching the requests made by Proton's open-source web client, but that API is not a stable third-party interface and may change. Proton passwords and browser cookies are not written to Jo3ba settings; the browser controls its own profile and session. Folder import remains available as a fallback.
 
@@ -30,6 +30,8 @@ This feature uses Proton's internal account API, matching the requests made by P
 The copied WireGuard files and generated proxy files stay in Jo3ba's local data folder. Settings store only route names, file identifiers, and loopback ports—not WireGuard keys. Imported servers start on demand and stop when the app shuts down. Use **Remove** beside an imported server to delete its route and private files.
 
 Existing external loopback gateways can still be entered under **Settings → Network → Advanced: manual external gateways**, one per line as `Name=socks5h://127.0.0.1:port`.
+
+Jo3ba checks only the routes it runs itself (imported WireGuard servers and Proton pool connections). Before a download, it checks that the route reaches YouTube. A download that makes no progress for a minute checks the route again, and after 3 minutes without progress it moves to another route. Manual gateways are not checked before a download, because Jo3ba does not control them. Their failures still show in yt-dlp's errors, and the 3-minute no-progress limit still applies.
 
 ## Choose how jobs use the pool
 

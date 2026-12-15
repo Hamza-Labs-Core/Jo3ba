@@ -135,10 +135,16 @@ public class SubscriptionService : ISubscriptionService
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         var pool = vpnRoute == null ? VpnRoutes.Automatic(_settings.VpnGateways, Guid.NewGuid()).Select(r => r.Name).ToList() : [];
         var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var attempt = 0; attempt < routes.Count; attempt++)
+        // A dead route (gateway down, no answer, SOCKS error) does not count as one of the tries: the check moves
+        // on to the next connection of the pool, like a download does
+        var failures = 0;
+        var maxTries = Math.Max(routes.Count, pool.Count);
+        for (var attempt = 0; attempt < maxTries && failures < routes.Count; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var route = routes[attempt];
+            var route = attempt < routes.Count ? routes[attempt] : pool.FirstOrDefault(name => !tried.Contains(name));
+            if (route == null && attempt >= routes.Count)
+                break;
             // One job per connection: a check takes a free connection like a download does
             RouteLease? lease = null;
             if (_vpnGatewayManager != null && route != null && !VpnRoutes.IsDirect(route))
@@ -163,6 +169,15 @@ public class SubscriptionService : ISubscriptionService
                     await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable));
                     continue;
                 }
+
+                var unhealthy = await _vpnGatewayManager.CheckRouteHealthAsync(route, fresh: false, cancellationToken);
+                if (unhealthy != null)
+                {
+                    _logger.LogWarning("Check route does not answer: Route={Route}, URL={Url}, Error={Error}", route, url, unhealthy);
+                    last = new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: '{route}'. {unhealthy}"], null!);
+                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable));
+                    continue;
+                }
             }
 
             _logger.LogInformation("Checking through route: Route={Route}, URL={Url}", route ?? VpnRoutes.Direct, url);
@@ -174,6 +189,8 @@ public class SubscriptionService : ISubscriptionService
             var errorType = DownloadService.ParseYtDlpError(result.ErrorOutput, url);
             if (route == null || VpnRoutes.IsDirect(route) || !DownloadService.ShouldCycleRoute(url, errorType))
                 return result;
+            if (errorType != YtDlpErrorType.VpnRouteUnavailable)
+                failures++;
             if (_vpnGatewayManager != null)
                 await _vpnGatewayManager.RotateRouteAsync(route, DownloadService.IsServerBlock(url, errorType), errorType.ToString());
             _logger.LogWarning("Check failed on route {Route} ({ErrorType}); trying another VPN server", route, errorType);

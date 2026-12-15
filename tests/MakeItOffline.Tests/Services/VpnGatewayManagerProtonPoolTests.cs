@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -255,6 +256,80 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
         await manager.RotateRouteAsync("Manual", blocked: true, reason: "AccessBlocked");
 
         _settings.ManagedVpnRoutes.Single().CurrentServer.Should().Be("X");
+    }
+
+    [Fact]
+    public async Task ServersThisDownloadAlreadyTried_AreNotPickedAgain()
+    {
+        using var manager = CreateManager();
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        var first = route.CurrentServer!;
+
+        await manager.EnsureRouteRunningAsync(route.Name, [first]);
+        var second = route.CurrentServer!;
+        await manager.EnsureRouteRunningAsync(route.Name, [first, second]);
+
+        new[] { first, second, route.CurrentServer }.Should().OnlyHaveUniqueItems();
+        var none = await manager.EnsureRouteRunningAsync(route.Name, [first, second, route.CurrentServer!]);
+        none.Success.Should().BeFalse();
+        none.ErrorMessage.Should().Contain("already tried every usable Proton server");
+    }
+
+    [Fact]
+    public async Task AKeptServer_IsCheckedAgainstTheCountriesChosenSinceItWasPicked()
+    {
+        using var manager = CreateManager();
+        _settings.VpnCountries = "us";
+        await manager.ConfigureProtonPoolAsync(PrivateKey, [Server("US#1", "US", 1), Server("CA#1", "CA", 50)], 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        route.CurrentServer.Should().Be("US#1");
+
+        manager.StopRoute(route.Name);
+        _settings.VpnCountries = "ca";
+        await manager.EnsureRouteRunningAsync(route.Name);
+
+        route.CurrentServer.Should().Be("CA#1");
+    }
+
+    [Fact]
+    public async Task WhenEveryServerIsCoolingDown_NoneIsReused_AndTheDownloadStops()
+    {
+        using var manager = CreateManager();
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(2), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        await manager.RotateRouteAsync(route.Name, blocked: false, reason: nameof(YtDlpErrorType.VpnRouteUnavailable));
+        await manager.EnsureRouteRunningAsync(route.Name);
+        await manager.RotateRouteAsync(route.Name, blocked: false, reason: nameof(YtDlpErrorType.VpnRouteUnavailable));
+
+        // Both failed a moment ago: another download does not get either of them
+        var result = await manager.EnsureRouteRunningAsync(route.Name);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("Every usable Proton server failed in the last minutes");
+        route.CurrentServer.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AConnectionsServer_IsLeftWhenItNoLongerQualifies()
+    {
+        using var manager = CreateManager();
+        await manager.ConfigureProtonPoolAsync(PrivateKey, [Server("US#1", "US", 1)], 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        route.CurrentServer.Should().Be("US#1");
+        var none = new HashSet<string>();
+
+        (await manager.WhyNotKeepServerAsync(route, none, default)).Should().BeNull();
+        (await manager.WhyNotKeepServerAsync(route, new HashSet<string> { "US#1" }, default)).Should().Contain("already tried");
+        _settings.VpnCountries = "ca";
+        (await manager.WhyNotKeepServerAsync(route, none, default)).Should().Contain("outside the VPN countries");
+        _settings.VpnCountries = "";
+        manager.Cooldown.Add("US#1", nameof(YtDlpErrorType.VpnRouteUnavailable));
+        (await manager.WhyNotKeepServerAsync(route, none, default)).Should().Contain("cooling down");
     }
 
     private VpnGatewayManager CreateManager() => new(

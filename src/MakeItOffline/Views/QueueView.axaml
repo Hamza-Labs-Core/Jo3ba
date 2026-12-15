@@ -1123,6 +1123,19 @@
                         <SelectableTextBlock Text="{Binding DetailsItem.ErrorMessage}" TextWrapping="Wrap"
                                              Foreground="{DynamicResource ErrorBrush}"
                                              IsVisible="{Binding DetailsItem.ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <!-- A failed download that kept its part files resumes from them: show it is not lost -->
+                        <TextBlock Text="{Binding DetailsItem.PartialSummary}" Classes="Meta" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Partial download kept for resume"
+                                   IsVisible="{Binding DetailsItem.PartialSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <!-- yt-dlp's warnings are not the reason a download failed: kept apart and collapsed -->
+                        <Expander Header="Warnings" IsExpanded="False" HorizontalAlignment="Stretch"
+                                  AutomationProperties.Name="Download warnings"
+                                  IsVisible="{Binding DetailsItem.HasWarnings}">
+                            <ScrollViewer MaxHeight="140" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <SelectableTextBlock Text="{Binding DetailsItem.Warnings}" FontFamily="Consolas,Menlo,monospace"
+                                                     FontSize="12" TextWrapping="Wrap"/>
+                            </ScrollViewer>
+                        </Expander>
                     </StackPanel>
                     <Border Grid.Row="3" Classes="Card" Padding="8">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
