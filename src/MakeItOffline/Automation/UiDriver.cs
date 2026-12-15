@@ -82,7 +82,7 @@ public sealed class UiDriver
             new("tree", "tree [selector] [--all] [--window <title>]", "List the controls that can be used, with references e1, e2, ...", TreeAsync),
             new("text", "text [selector] [--window <title>]", "Show the visible text", TextAsync),
             new("rows", "rows [selector]", "List the rows of the visible lists", RowsAsync),
-            new("get", "get <selector> [property]", "Show the value of a control (or enabled, label, kind, tooltip)", GetValueAsync),
+            new("get", "get <selector> [property]", "Show the value of a control (or enabled, label, kind, tooltip, bounds)", GetValueAsync),
             new("options", "options <selector>", "List the choices of a drop-down or list", OptionsAsync),
             new("click", "click <selector> [--force] [--no-wait]", "Click a control", ClickAsync),
             new("doubleclick", "doubleclick <selector>", "Double-click a control", DoubleClickAsync),
@@ -219,12 +219,20 @@ public sealed class UiDriver
         return a.Optional(1)?.ToLowerInvariant() switch
         {
             null or "value" => ElementFinder.GetValue(control),
+            "bounds" => ScreenBounds(control),
             "enabled" => control.IsEffectivelyEnabled ? "yes" : "no",
             "label" => ElementFinder.GetLabels(control).FirstOrDefault() ?? string.Empty,
             "kind" => ElementFinder.GetKind(control),
             "tooltip" => ToolTip.GetTip(control)?.ToString() ?? string.Empty,
-            var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind or tooltip.")
+            var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind, tooltip or bounds.")
         };
+    }
+
+    private static string ScreenBounds(Control control)
+    {
+        var start = control.PointToScreen(default);
+        var end = control.PointToScreen(new Point(control.Bounds.Width, control.Bounds.Height));
+        return FormattableString.Invariant($"{Math.Min(start.X, end.X)} {Math.Min(start.Y, end.Y)} {Math.Max(start.X, end.X)} {Math.Max(start.Y, end.Y)}");
     }
 
     private async Task<string> OptionsAsync(Arguments a)

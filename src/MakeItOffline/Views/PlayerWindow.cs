@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Platform;
+using MakeItOffline.Avalonia.Views.Controls;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
@@ -33,19 +35,7 @@ public static class PlayerWindow
         {
             // Open the window at once; the player engine's first load can take a minute (no plugin cache yet,
             // or Rosetta on Intel Macs), and the window should not wait for it
-            var window = new Window
-            {
-                Title = videos[clampedStart].Title,
-                Width = 1000,
-                Height = 700,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Content = new TextBlock
-                {
-                    Text = "Loading video player…",
-                    HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
-                    VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
-                }
-            };
+            var window = CreateWindow(videos[clampedStart].Title, out var surface);
             var startup = Task.CompletedTask;
             var stop = Task.CompletedTask;
             VideoPlayerViewModel? player = null;
@@ -83,7 +73,7 @@ public static class PlayerWindow
                 view.Loaded += (_, _) => startup = videos.Count > 1 || shuffle
                     ? loading.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true)
                     : loading.LoadVideoAsync(videos[clampedStart], autoplay: true);
-                window.Content = view;
+                surface.Content = view;
                 await closed;
             }
             finally
@@ -104,6 +94,41 @@ public static class PlayerWindow
         {
             _isOpen = false;
         }
+    }
+
+    internal static Window CreateWindow(string title, out ContentControl surface)
+    {
+        using var icon = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/make-it-offline.ico"));
+        var window = new Window
+        {
+            Title = title,
+            Icon = new WindowIcon(icon),
+            Width = 1000,
+            Height = 700,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
+        WindowTitleBar.Configure(window);
+        surface = new ContentControl
+        {
+            HorizontalContentAlignment = global::Avalonia.Layout.HorizontalAlignment.Stretch,
+            VerticalContentAlignment = global::Avalonia.Layout.VerticalAlignment.Stretch,
+            Content = new TextBlock
+            {
+                Text = "Loading video player…",
+                HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
+            }
+        };
+        var layout = new DockPanel();
+        if (window.ExtendClientAreaToDecorationsHint)
+        {
+            var titleBar = new WindowTitleBar();
+            DockPanel.SetDock(titleBar, Dock.Top);
+            layout.Children.Add(titleBar);
+        }
+        layout.Children.Add(surface);
+        window.Content = layout;
+        return window;
     }
 
     // Keep the library interactive and let it come in front of the player. Callers

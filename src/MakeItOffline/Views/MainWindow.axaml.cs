@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Controls.WindowTitleBar.Configure(this);
+        MainToolbar.SizeChanged += (_, e) => MainToolbar.Classes.Set("compact", e.NewSize.Width < 700);
         Loaded += OnWindowLoaded;
         Activated += (_, _) => UpdateForeground();
         Deactivated += (_, _) => UpdateForeground();
