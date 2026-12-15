@@ -1,244 +1,97 @@
 # Contributing to Make-It-Offline
 
-Thank you for your interest in contributing to Make-It-Offline! This document provides guidelines and information for contributors.
+Thanks for helping. This page covers reporting problems, setting up the code, the rules the code follows, testing, and how a release is made.
 
-## 🌟 How to Contribute
+## Reporting a bug or asking for a feature
 
-### Ways to Contribute
+- Search the [existing issues](https://github.com/Hamza-Labs-Core/Make-It-Offline/issues) first.
+- For a bug, give the app version (Settings → Tools & updates, or About), your OS, the steps that cause it, and what you expected. Attach the matching `app-YYYYMMDD.log` from the `logs` folder (**View Logs** in the app menu). That log hides URLs, titles, names and paths. Don't attach `makeitoffline-*.log` unless asked: it contains them.
+- For a feature, say whether Tartube has it and how you use it there. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists the known gaps.
 
-1. **Feedback on Roadmap** - Review and provide feedback on our [ROADMAP.md](ROADMAP.md)
-2. **Feature Suggestions** - Suggest new features or improvements
-3. **Documentation** - Help improve documentation and guides
-4. **Design** - Create UI/UX mockups and designs
-5. **Code** - Contribute code once development begins
-6. **Testing** - Test features and report bugs
-7. **Translation** - Help translate the application
+## Setting up
 
-## 📋 Current Phase: Planning
+You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0), plus yt-dlp and FFmpeg on your PATH to try real downloads. On Linux, the player needs VLC's libraries (`libvlc-dev` and `vlc-plugin-base` on Debian/Ubuntu).
 
-We are currently in the planning phase. The most valuable contributions right now are:
-
-### Priority Contributions
-- Review the [ROADMAP.md](ROADMAP.md) and provide feedback
-- Review the [FEATURES.md](FEATURES.md) analysis
-- Suggest additional features we might have missed
-- Share your experience with Tartube or similar tools
-- Propose technology stack choices
-- Create UI/UX mockups
-
-### Opening Issues
-
-When opening an issue, please:
-
-1. **Search existing issues** to avoid duplicates
-2. **Use descriptive titles** that summarize the issue
-3. **Provide context** about why this is important
-4. **Add labels** when appropriate
-5. **Be respectful** and constructive
-
-### Issue Templates
-
-#### Feature Request
-```markdown
-**Feature Description**
-A clear description of the feature you'd like to see.
-
-**Use Case**
-Explain how this feature would be used and who would benefit.
-
-**Tartube Comparison**
-Does Tartube have this feature? If so, how does it work?
-
-**Priority**
-Is this a must-have, nice-to-have, or future feature?
-
-**Additional Context**
-Any other information, mockups, or examples.
+```bash
+dotnet restore
+dotnet build
+dotnet run --project src/MakeItOffline/MakeItOffline.Avalonia.csproj
 ```
 
-#### Roadmap Feedback
-```markdown
-**Section**
-Which section of the roadmap are you commenting on?
+To keep a development copy away from your real library, set `MAKEITOFFLINE_DATA_ROOT` to an empty folder before starting the app. Settings, database and logs then go under that folder.
 
-**Feedback Type**
-[ ] Suggestion
-[ ] Question
-[ ] Concern
-[ ] Improvement
-
-**Details**
-Your detailed feedback here.
-```
-
-#### Bug Report (Future)
-```markdown
-**Description**
-A clear description of the bug.
-
-**Steps to Reproduce**
-1. Step one
-2. Step two
-3. ...
-
-**Expected Behavior**
-What should happen?
-
-**Actual Behavior**
-What actually happens?
-
-**Environment**
-- OS: [e.g., Windows 10, macOS 12, Ubuntu 22.04]
-- Version: [e.g., 0.1.0]
-- Other relevant info
-
-**Screenshots/Logs**
-If applicable, add screenshots or log files.
-```
-
-## 🎨 Design Contributions
-
-### UI/UX Guidelines
-
-When creating design mockups, consider:
-
-1. **Modern and Clean** - Avoid cluttered interfaces
-2. **Intuitive** - Features should be easy to discover
-3. **Accessible** - Consider color contrast, font sizes, keyboard navigation
-4. **Responsive** - Design for different screen sizes
-5. **Consistent** - Use consistent patterns and styles
-
-### Design Tools
-
-Recommended tools for mockups:
-- Figma (free, web-based)
-- Sketch (macOS)
-- Adobe XD (free tier available)
-- Penpot (open-source alternative)
-
-### Submitting Designs
-
-1. Create mockups for key screens
-2. Export as PNG or share Figma/Sketch links
-3. Open an issue with the "design" label
-4. Explain your design decisions
-
-## 💻 Code Contributions (Future)
-
-Once development begins, we'll follow these practices:
-
-### Development Setup
-
-Instructions will be provided once the technology stack is chosen.
-
-### Coding Standards
-
-- Follow the project's code style
-- Write clear, documented code
-- Include tests for new features
-- Keep pull requests focused and small
-
-### Pull Request Process
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes
-4. Write/update tests
-5. Run linters and tests
-6. Commit with clear messages
-7. Push to your fork
-8. Open a Pull Request
-
-### Commit Message Format
+## Project layout
 
 ```
-type: brief description
-
-Longer explanation if needed.
-
-Fixes #issue-number
+src/MakeItOffline/            The app (Avalonia 11, .NET 9, MVVM with CommunityToolkit.Mvvm)
+  Models/                     Settings and data classes (Models/Data = EF Core entities)
+  Data/                       DbContext, repositories, schema and library repairs
+  Migrations/                 EF Core migrations (SQLite)
+  Services/                   Downloads, queue, subscriptions, import, player, updates, VPN, logging
+  ViewModels/  Views/         Screens and dialogs (Views/Settings for the nine settings pages)
+  Localization/               Interface text catalogs (en, ar, es, fr, de)
+  Themes/                     The seven colour themes
+src/MakeItOffline.Cli/        `mio`, which drives the app's windows (see CLI.md)
+tests/MakeItOffline.Tests/    Unit tests (xUnit, FluentAssertions, Moq)
+tests/MakeItOffline.UI.Tests/ Headless Avalonia view and view-model tests
+tests/MakeItOffline.Cli.Tests/ Tests that run the real app through `mio`
+tests/FakeYtDlp/              A stand-in yt-dlp for tests
+tests/playback/               Release-build playback check
+tools/convert_tartube_db.py   Reads tartube.db for the Tartube import (shipped with the app)
+docs/                         User and developer docs; docs/releases holds release notes
 ```
 
-Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`
+## Rules for code
 
-## 📚 Documentation Contributions
+These come from [CLAUDE.md](CLAUDE.md), which has the full list.
 
-### Documentation Needs
+- **Tests first.** Write a failing test, make it pass, then tidy up. New code needs tests.
+- **Log what happens.** Use structured logging at the right level, and log calls to yt-dlp, FFmpeg and the database. Personal details (URLs, titles, paths) go only in the full log, never in `app-*.log`. See [docs/LOGGING-GUIDE.md](docs/LOGGING-GUIDE.md).
+- **No TODO comments** in merged code. Finish the work, or open an issue.
+- **Keep the UI thread free.** Disk, network and database work runs off the UI thread.
+- **Format the code** with `dotnet format`. CI fails on unformatted code.
+- **New settings:** [docs/settings.md](docs/settings.md) says which settings page they belong on.
 
-- User guides
-- Developer documentation
-- API documentation
-- Tutorial videos
-- FAQ entries
+## Tests
 
-### Writing Style
+```bash
+# Unit tests, as CI runs them
+dotnet test tests/MakeItOffline.Tests --filter "Category!=E2E&Category!=RequiresNetwork&FullyQualifiedName!~MakeItOffline.Tests.Performance"
 
-- Clear and concise
-- Use examples
-- Include screenshots where helpful
-- Keep audience in mind (users vs developers)
+# Headless UI view-model tests, as CI runs them
+dotnet test tests/MakeItOffline.UI.Tests --filter "FullyQualifiedName~MakeItOffline.UI.Tests.ViewModels|FullyQualifiedName~MakeItOffline.UI.Tests.Helpers"
 
-## 🌍 Translation Contributions
+# Formatting check
+dotnet format --verify-no-changes --no-restore
+```
 
-We plan to support multiple languages. Translation needs:
+`tests/MakeItOffline.UI.Tests/README.md` explains the UI tests and snapshot baselines. The CLI tests start the real app and need a desktop session.
 
-- Interface translations
-- Documentation translations
-- Maintaining translations as the project evolves
+## Continuous integration
 
-Details on the translation process will be provided once the framework is in place.
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `pr.yml` | Pull requests to `main` | Format check, Release build, unit tests and UI view-model tests with coverage |
+| `build.yml` | Pushes to `main` | Release build and unit tests |
+| `release.yml` | `v*` tags | Self-contained single-file builds for Windows x64, Linux x64 and macOS arm64, a start-up check of each build with `mio`, a playback check on Windows and macOS, `SHA256SUMS.txt`, and a GitHub Release |
 
-## 🧪 Testing Contributions
+## Pull requests
 
-Once we have alpha/beta releases:
+1. Branch from `main`.
+2. Keep each pull request to one complete change. Don't leave stub methods or half-wired features.
+3. Make sure the build, unit tests and `dotnet format` pass locally. CI runs the rest.
+4. Update the docs the change affects: the user guide, the settings page list, and the parity report when a Tartube feature changes status.
+5. Describe what changed and how you tested it.
 
-### Testing Focus
+## Making a release
 
-- Core functionality
-- Edge cases
-- Performance
-- Cross-platform compatibility
-- User experience
+1. Set the version: `./scripts/bump-version.sh 0.3.50-beta` (or `scripts/bump-version.ps1`). See [scripts/README.md](scripts/README.md) for what it changes. Also set the version in `src/MakeItOffline.Cli/MakeItOffline.Cli.csproj` by hand.
+2. Write the `CHANGELOG.md` section for the version.
+3. Add the release notes as `docs/releases/v<version>.md`. The release workflow uses this file as the release text, and the release fails without it.
+4. Merge to `main`, then tag `v<version>` and push the tag.
 
-### Reporting Test Results
+[VERSIONING.md](VERSIONING.md) describes the version numbers.
 
-- Document your testing environment
-- Provide step-by-step reproduction steps
-- Include logs and screenshots
-- Note any workarounds you found
+## Licence
 
-## 🏆 Recognition
-
-Contributors will be recognized in:
-- Contributors list
-- Release notes
-- About section in the app
-- Special thanks for significant contributions
-
-## 📞 Communication
-
-### Where to Discuss
-
-- **GitHub Issues** - Bug reports, feature requests, specific problems
-- **GitHub Discussions** (if enabled) - General questions, ideas, community chat
-- **Discord/Forum** (future) - Real-time chat and community building
-
-### Response Times
-
-Please be patient. Maintainers and contributors work on this project in their spare time.
-
-## ❓ Questions?
-
-If you have questions about contributing, please:
-
-1. Check existing documentation
-2. Search closed issues
-3. Open a new issue with the "question" label
-
-## 🙏 Thank You!
-
-Every contribution, no matter how small, helps make Make-It-Offline better. We appreciate your time and effort!
-
----
-
-**Code of Conduct**: We are committed to providing a welcoming and inclusive environment. Please be respectful, considerate, and constructive in all interactions.
+By contributing you agree that your contribution is released under the [MIT licence](LICENSE).

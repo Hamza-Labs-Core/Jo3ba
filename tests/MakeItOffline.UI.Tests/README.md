@@ -1,184 +1,67 @@
 # MakeItOffline.UI.Tests
 
-This directory contains UI tests for the Make-It-Offline application using Avalonia's headless testing platform.
+Headless UI tests for the Avalonia app. They use `Avalonia.Headless.XUnit`, so no window appears. Tests are marked
+`[AvaloniaFact]` instead of `[Fact]` and run on the Avalonia UI thread.
 
-## Overview
+These tests create views and view models in the test process. To drive the real running app, use the `mio` CLI
+tests in `tests/MakeItOffline.Cli.Tests` instead (see [CLI.md](../../CLI.md)).
 
-UI tests use **Avalonia.Headless.XUnit** to test Avalonia UI components without requiring a visible GUI. This allows tests to run in CI/CD environments and enables parallel test execution.
-
-## Test Structure
-
-- **Views/** - Tests for Avalonia Views and Windows
-  - `MainWindowTests.cs` - Tests for main application window (11 tests)
-  - `SettingsWindowTests.cs` - Tests for settings window (5 tests)
-
-- **Helpers/** - Helper classes for UI testing
-  - `AvaloniaTestBase.cs` - Base class with common UI testing utilities
-  - `SnapshotExtensions.cs` - Extension methods for capturing UI snapshots
-
-**Total UI Tests: 21** ✅ All passing
-
-## Running Tests
+## Running
 
 ```bash
-# Run all UI tests
+# Everything in this project
 dotnet test tests/MakeItOffline.UI.Tests
 
-# Run UI tests with coverage
-dotnet test tests/MakeItOffline.UI.Tests --collect:"XPlat Code Coverage"
-
-# Run specific test class
+# One class
 dotnet test tests/MakeItOffline.UI.Tests --filter "FullyQualifiedName~MainWindowTests"
 
-# Run in verbose mode
-dotnet test tests/MakeItOffline.UI.Tests --verbosity detailed
+# What CI runs (.github/workflows/build.yml and pr.yml)
+dotnet test tests/MakeItOffline.UI.Tests \
+  --filter "FullyQualifiedName~MakeItOffline.UI.Tests.ViewModels|FullyQualifiedName~MakeItOffline.UI.Tests.Helpers"
 ```
 
-## Test Philosophy
+CI runs only the `ViewModels` and `Helpers` folders. Run the rest locally before changing views.
 
-UI tests follow these principles:
-- **Headless Execution**: All tests run without visible GUI using Avalonia's headless platform
-- **Fast**: Tests execute quickly and can run in parallel
-- **Isolation**: Each test is independent and doesn't affect others
-- **AAA Pattern**: Arrange, Act, Assert structure
-- **Descriptive Names**: Test names clearly describe what is being tested
-- **Thread Safety**: All UI interactions happen on the UI thread using `RunOnUIThread` helpers
+## Layout
 
-## Dependencies
+| Folder | What is in it |
+|---|---|
+| `Views/` | Views and windows: main window, library, queue, settings rows, player controls, localization |
+| `ViewModels/` | View models that need the UI thread |
+| `Interactions/` | Clicks and text input |
+| `E2E/` | Longer flows inside one process: navigation, queue, subscriptions, theme, clipboard, status bar |
+| `Integration/` | UI together with a real SQLite database (`Fixtures/DatabaseFixture.cs`) |
+| `Accessibility/` | Focus, keyboard navigation, screen reader names, contrast |
+| `Performance/` | Render, startup, memory and stress checks |
+| `Snapshots/` | Visual regression tests; baselines are in `__snapshots__/` |
+| `Helpers/` | `AvaloniaTestBase`, `VisualRegressionTestBase`, `SnapshotExtensions`, interaction helpers |
+| `Fixtures/` | Test database and test data |
 
-- **Avalonia.Headless.XUnit**: Headless testing support for Avalonia UI
-- **xUnit**: Test framework with `[AvaloniaFact]` attribute support
-- **FluentAssertions**: Readable assertion syntax
-- **Verify.Xunit**: Snapshot testing framework for regression testing
-- **Verify.ImageSharp**: Image comparison support for visual regression testing
-- **coverlet.collector**: Code coverage tool
+## Test setup
 
-## Key Features
+- `TestAppBuilder.cs` starts the headless app with Skia rendering, so frames can be captured.
+- `ModuleInitializer.cs` runs before any test. It points `MAKEITOFFLINE_DATA_ROOT` at a new temporary folder, so
+  tests never read or change your real settings or library, and deletes it when the test run ends. It also sets up
+  Verify with ImageSharp, turns off external diff tools, and stores snapshots in `__snapshots__/`.
+- `AvaloniaTestBase` has `RunOnUIThread`, `RunOnUIThreadAsync`, `ShowWindowAsync` and `WaitForIdle` (lets bindings
+  and layout finish before you assert).
 
-### Headless Testing
+## Snapshot tests
 
-Tests use the `[AvaloniaFact]` attribute instead of `[Fact]` to run within an Avalonia headless application context:
+`Snapshots/MainWindowSnapshotTests.cs` renders the main window in several states and compares each picture with a
+`.verified.png` file in `__snapshots__/` using Verify. Derive new snapshot tests from `VisualRegressionTestBase`,
+which has `CreateWindowWithViewModelAsync`, `CaptureWindowSnapshotAsync`, `CaptureControlSnapshotAsync` and standard
+window sizes. Call `WaitForIdle()` before capturing, and use fixed data (no current dates or random values) so the
+picture is the same on every run.
 
-```csharp
-[AvaloniaFact]
-public void MainWindow_ShouldInitializeSuccessfully()
-{
-    var window = RunOnUIThread(() => new MainWindow());
-    window.Should().NotBeNull();
-}
-```
+When a snapshot differs, or a new test has no baseline yet, the test fails and Verify writes a `.received.png`
+(and `.received.txt`) next to the baseline. To accept it:
 
-### UI Thread Helpers
+1. Look at the `.received.png` and compare it with the `.verified.png`.
+2. If the change is intended, rename or copy each `.received.*` file over the matching `.verified.*` file.
+3. Commit the `.verified.*` files. `.received.*` and `.diff.*` files are in `.gitignore`.
 
-The `AvaloniaTestBase` class provides helpers to safely execute code on the UI thread:
+If the change is not intended, fix the UI instead.
 
-```csharp
-// Synchronous execution
-var result = RunOnUIThread(() => new MainWindow());
-
-// Wait for UI thread to become idle
-WaitForIdle();
-```
-
-### Test Categories
-
-1. **Initialization Tests**: Verify windows and views initialize correctly
-2. **Layout Tests**: Verify window sizes and properties
-3. **Binding Tests**: Verify DataContext and data binding work correctly
-4. **Command Tests**: Verify UI commands execute properly
-5. **Rendering Tests**: Verify windows render without exceptions
-
-## Benefits of Headless Testing
-
-✅ **Fast**: 90% of Avalonia's own tests use headless testing  
-✅ **Portable**: Runs on Windows, Linux, and macOS without GUI  
-✅ **CI/CD Ready**: Runs in GitHub Actions and other CI systems  
-✅ **Parallel**: Tests can run concurrently for faster execution  
-✅ **Reliable**: No GUI timing issues or platform-specific quirks  
-
-## Coverage
-
-UI tests cover:
-- Window initialization and properties
-- Layout and sizing
-- ViewModel binding
-- Command execution
-- Dialog state management
-- Navigation between views
-- Rendering without exceptions
-
-## Future Enhancements
-
-Potential additions for comprehensive UI testing:
-
-### Visual Regression Testing
-
-Visual regression testing is now **available** using Verify.Xunit:
-
-```csharp
-using Avalonia.Headless.XUnit;
-using MakeItOffline.Avalonia.Views;
-using MakeItOffline.UI.Tests.Helpers;
-
-// Snapshot testing using Verify.Xunit and Avalonia's rendering
-[AvaloniaFact]
-public async Task MainWindow_VisualSnapshot_ShouldMatchBaseline()
-{
-    // Arrange
-    var window = RunOnUIThread(() => new MainWindow());
-    RunOnUIThread(() => window.Show());
-    WaitForIdle();
-
-    // Act
-    var snapshot = await window.CaptureSnapshotAsync();
-
-    // Assert - First run creates baseline, subsequent runs compare
-    await Verify(snapshot);
-}
-```
-
-The infrastructure is configured with:
-- **TestAppBuilder.cs**: Configures Avalonia headless app with Skia rendering for snapshots
-- **ModuleInitializer.cs**: Configures Verify.Xunit with ImageSharp support
-- **SnapshotExtensions.cs**: Extension method `CaptureSnapshotAsync()` for capturing window snapshots
-- Snapshots stored in `__snapshots__/` directory for version control
-
-**Note**: On the first test run, Verify will create `.received.txt` files. Review them and accept by renaming to `.verified.txt` to establish the baseline.
-
-### Interaction Testing
-```csharp
-// Test user interactions like clicks and input
-[AvaloniaFact]
-public void AddDownloadButton_Click_ShouldOpenDialog()
-{
-    var window = CreateWindow();
-    var button = window.FindControl<Button>("AddDownloadButton");
-    button.RaiseClick();
-    window.IsDialogOpen.Should().BeTrue();
-}
-```
-
-### Performance Testing
-```csharp
-// Test UI responsiveness with large data sets
-[AvaloniaFact]
-public void DownloadList_With1000Items_ShouldRenderQuickly()
-{
-    var window = CreateWindowWith1000Items();
-    var renderTime = MeasureRenderTime(window);
-    renderTime.Should().BeLessThan(TimeSpan.FromMilliseconds(100));
-}
-```
-
-## Notes
-
-- All tests run in headless mode - no visible windows appear during test execution
-- Tests automatically run on the Avalonia UI thread via `[AvaloniaFact]`
-- Use `RunOnUIThread` helper for any operations that need to run on UI thread
-- Use `WaitForIdle` to ensure bindings and layout passes complete before assertions
-- UI tests complement the existing unit tests in `MakeItOffline.Tests`
-
-## References
-
-- [Avalonia Headless Testing Documentation](https://docs.avaloniaui.net/docs/guides/implementation-guides/testing)
-- [Avalonia.Headless.XUnit GitHub](https://github.com/AvaloniaUI/Avalonia)
+Rendering can differ slightly between operating systems and GPU setups. Update baselines on the platform where the
+existing ones were made, or check the differences closely.

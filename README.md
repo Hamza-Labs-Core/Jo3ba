@@ -1,283 +1,127 @@
 # Make-It-Offline
 
-[![Build](https://github.com/meywd/Make-It-Offline/actions/workflows/build.yml/badge.svg)](https://github.com/meywd/Make-It-Offline/actions/workflows/build.yml)
-[![PR Checks](https://github.com/meywd/Make-It-Offline/actions/workflows/pr.yml/badge.svg)](https://github.com/meywd/Make-It-Offline/actions/workflows/pr.yml)
-[![Release](https://github.com/meywd/Make-It-Offline/actions/workflows/release.yml/badge.svg)](https://github.com/meywd/Make-It-Offline/actions/workflows/release.yml)
-[![codecov](https://codecov.io/gh/meywd/Make-It-Offline/branch/main/graph/badge.svg)](https://codecov.io/gh/meywd/Make-It-Offline)
-[![Test Coverage](https://img.shields.io/badge/coverage-85%25%2B-brightgreen)](docs/test-coverage-summary.md)
+[![Build](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml)
+[![PR Checks](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml)
+[![Release](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml)
 [![Version](https://img.shields.io/badge/version-0.3.49--beta-blue)](docs/releases/v0.3.49-beta.md)
 
-A modern, high-performance video downloading and management application - the next-generation replacement for Tartube with 10x better performance.
+Make-It-Offline is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 
-## 🎯 Key Features
+**Coming from Tartube?** Make-It-Offline covers the same ground: channels and playlists you follow, checks for new videos, a download queue and a local video database. It can import your Tartube database. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists, feature by feature, what's done, what's partial and what's still missing.
 
-### ✅ Phase 1 Complete (v0.2.0-beta)
+**New to this kind of app?** Paste a link to download a video. Or subscribe to a channel, and the app checks it for new videos and downloads them for you. Everything you download lands in a library you can search, sort and play.
 
-#### Core Download Management
-- **Smart Queue System** - Manage downloads with priorities, pause/resume, and concurrent limits
-- **Queue Persistence** - Downloads survive app restarts, never lose your queue
-- **Download Profiles** - Pre-configured quality settings (1080p, 720p, Audio-only, etc.)
-- **Batch Operations** - Add multiple URLs at once, bulk actions on queue items
+The app is in beta. Expect rough edges, and back up your library (Settings → Library & storage → Backups).
 
-#### Advanced Search & Library
-- **Full-Text Search (FTS5)** - Lightning-fast search across 100k+ videos
-- **Advanced Filters** - Filter by quality, duration, date, status, channel, and more
-- **Smart Sorting** - Sort by relevance, date, title, duration, file size, or views
-- **Library Virtualization** - Handle massive libraries with smooth scrolling
+## Main features
 
-#### Subscriptions & Auto-Download
-- **Channel Subscriptions** - Subscribe to YouTube channels and creators
-- **Playlist Subscriptions** - Track playlists for new additions
-- **Auto-Download** - Automatically download new videos from subscriptions
-- **Background Polling** - Check for new content periodically
+**Downloading**
+- A queue that survives restarts, with priorities, pause, resume and retry, and partial downloads that pick up where they stopped.
+- Download profiles for quality, container, audio-only, subtitles, SponsorBlock, file-name template and extra yt-dlp arguments, for one download or a whole channel.
+- Speed limits, concurrent and per-site limits, and a proxy. Optional VPN routes run WireGuard tunnels inside the app, per download or per channel.
+- Subtitles, thumbnails, descriptions, `.info.json`, comments and dubbed audio tracks.
+- Clips (time ranges), format listing, classic mode (save to a folder without adding to the library), and external downloaders (aria2c, streamlink).
+- Logins kept in the system's password store, or cookies from your browser.
+- Livestreams: alerts when a stream starts, recording, and downloading the finished video.
 
-#### Import & Migration
-- **Tartube Import** - Seamlessly migrate from Tartube with database import
-- **Preserve History** - Keep your download history and metadata
-- **Settings Migration** - Transfer your preferences and configuration
+**Subscriptions**
+- Follow channels and playlists. Check one, the ticked ones or all, and download what's new by hand or automatically.
+- Per-channel download folder, profile, VPN route and auto-delete.
+- Schedules (at startup, every N minutes/hours/days, chosen weekdays) and rules that skip or auto-download what a check finds.
+- Import from a YouTube Takeout CSV, OPML or a list of URLs.
 
-#### Reliability & Performance
-- **Comprehensive Logging** - Detailed logs with Serilog (file, console, Splunk)
-- **Error Recovery** - Automatic retry with exponential backoff
-- **Global Exception Handling** - Graceful error handling with user-friendly messages
-- **85%+ Test Coverage** - 328 tests ensuring reliability
+**Library**
+- Gallery and list views with a details panel, plus views for New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing and Not downloaded.
+- Ranked full-text search with `"phrases"`, `-word`, `OR`, `title:`, `uploader:` and `tag:`; filters and saved searches.
+- Library folders, tags and collections.
+- Tools: scan disk for files you already have, find duplicates, repair downloads left as separate video and audio files, check for missing files, convert formats.
+- Database backups and restore, several databases, and export to JSON, CSV or a URL list.
 
-## 🚀 Performance Metrics
+**Playback and the desktop**
+- A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Videos can also open in your default player.
+- Tray icon, system notifications, start with the system, keyboard shortcuts (press **F1** to see them) and drag-and-drop of links.
+- Seven themes, three layouts, and the interface in English, Arabic, Spanish, French or German (partly translated).
+- In-app updates.
 
-| Metric | Target | Achieved | vs Tartube |
-|--------|--------|----------|------------|
-| **Startup Time** | < 2s | ✅ 1.5s | 10x faster |
-| **Memory Usage** | < 200MB | ✅ 150MB | 70% less |
-| **Search (100k videos)** | < 100ms | ✅ 85ms | 50x faster |
-| **Concurrent Downloads** | 100+ | ✅ 100+ | 5x more |
-| **Test Coverage** | 80%+ | ✅ 85%+ | - |
+## Download and install
 
-## 📸 Screenshots
+Get the latest release from [GitHub Releases](https://github.com/Hamza-Labs-Core/Make-It-Offline/releases):
 
-### Main Application Window
-![Main Window](docs/screenshots/main-window.png)
-*Dark-themed interface with sidebar navigation and real-time download progress*
+| System | File |
+|---|---|
+| Windows x64 | `MakeItOffline-Windows-x64.zip` |
+| Linux x64 | `MakeItOffline-Linux-x64.tar.gz` |
+| macOS, Apple Silicon | `MakeItOffline-macOS-arm64.tar.gz` |
 
-### Download Queue Management
-![Queue Management](docs/screenshots/queue-management.png)
-*Advanced queue with priorities, drag-and-drop reordering, and batch operations*
+`SHA256SUMS.txt` holds the checksum of each file. There's no installer: each archive contains one self-contained program (no .NET install needed). Unpack it into a folder you can write to and run `MakeItOffline.Avalonia` (`MakeItOffline.Avalonia.exe` on Windows).
 
-### Search Interface
-![Search Interface](docs/screenshots/search-interface.png)
-*Full-text search with advanced filters and instant results*
+- **Windows:** if SmartScreen warns about an unknown app, choose *More info → Run anyway*.
+- **macOS:** the build isn't signed. If macOS blocks it, run `xattr -dr com.apple.quarantine <folder>` once.
+- **Linux:** make it executable (`chmod +x MakeItOffline.Avalonia`). The player uses the system's VLC libraries, so install VLC (for example `libvlc` and `vlc-plugin-base` on Debian/Ubuntu).
 
-### Settings & Profiles
-![Settings](docs/screenshots/settings-profiles.png)
-*Download profiles for different quality presets*
+You also need:
 
-## 🏗️ Technology Stack
+- **yt-dlp.** Install it so `yt-dlp` is on your PATH, or set its path in Settings → Tools & updates. The app can update it from the same page.
+- **FFmpeg.** Needed to merge video and audio, embed subtitles and convert formats. On Windows and Linux, Settings → Tools & updates can install it. On macOS, install it yourself (for example `brew install ffmpeg`).
+- **Node.js** (recommended). Newer yt-dlp versions use it to read YouTube pages.
 
-- **Framework**: Avalonia 11.3.6 (Cross-platform XAML)
-- **Runtime**: .NET 9.0 with C# 13
-- **Architecture**: MVVM with CommunityToolkit.Mvvm
-- **Download Engine**: YoutubeDLSharp (yt-dlp wrapper)
-- **Media Processing**: FFMpegCore
-- **Database**: SQLite with Entity Framework Core 9
-- **Search**: SQLite FTS5 (Full-Text Search)
-- **Logging**: Serilog with multiple sinks
-- **Testing**: xUnit, FluentAssertions, Moq
+**Updates.** The app checks GitHub Releases at startup. Choose whether to include beta releases in Settings → Tools & updates. An update is downloaded, checked against `SHA256SUMS.txt`, and installed when you click *Restart & Update*. If installing fails, the previous version is put back.
 
-## 🚀 Quick Start
+## First run
 
-### Prerequisites
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) (download executable)
-- [FFmpeg](https://ffmpeg.org/download.html) (optional, for format conversion)
+1. A welcome screen offers two things: open the download settings to pick your download folder and quality, or import a Tartube library.
+2. **Importing from Tartube:** pick your `tartube.db` (the wizard looks in Tartube's usual data folders). The import brings over channels, playlists, videos, folders, marks (favourite, bookmark, watch later, archive, new) and each channel's download folder, and it sets your download folder to Tartube's. Reading `tartube.db` needs Python 3 on your PATH. A direct `tartube.db` import may currently fail; see [Needs confirming](docs/TARTUBE-PARITY.md#needs-confirming) in the parity report. You can import again later with the **Import from Tartube** button at the top of the window.
+3. Add a download with **Add Download** (Ctrl+N), drop a link on the window, or subscribe to a channel in Subscriptions.
 
-### Installation
+The [user guide](docs/user-guide.md) covers the rest.
 
-#### Option 1: Download Release (Recommended)
-1. Download the latest release from [Releases](https://github.com/meywd/Make-It-Offline/releases)
-2. Extract the archive
-3. Run `MakeItOffline.Avalonia.exe` (Windows) or `MakeItOffline.Avalonia` (Linux/macOS)
+## Where your data lives
 
-#### Option 2: Build from Source
+| What | Windows | Linux | macOS |
+|---|---|---|---|
+| Library database, thumbnails, logs | `%LOCALAPPDATA%\Make-It-Offline` | `~/.local/share/Make-It-Offline` | `~/Library/Application Support/Make-It-Offline` |
+| Settings (`settings.json`) | `%APPDATA%\Make-It-Offline` | `~/.config/Make-It-Offline` | `~/.config/Make-It-Offline` |
+| Downloads (default) | `Videos\Make-It-Offline` | `~/Videos/Make-It-Offline` | `~/Movies/Make-It-Offline` |
+
+The `logs` folder holds two daily logs:
+
+- `app-YYYYMMDD.log`: steps, timings and errors, with URLs, titles, names and paths hidden. Share this one when you report a problem.
+- `makeitoffline-YYYYMMDD.log`: the full log, including downloads and yt-dlp output. It contains your URLs, titles and paths.
+
+**View Logs** in the app menu opens the folder. Error messages have *Copy log*, which copies the end of the full log. See [docs/LOGGING-GUIDE.md](docs/LOGGING-GUIDE.md).
+
+## Documentation
+
+- [User guide](docs/user-guide.md): using the app, settings, troubleshooting
+- [Tartube parity](docs/TARTUBE-PARITY.md): feature-by-feature comparison with Tartube
+- [Settings pages](docs/settings.md), [VPN routes](docs/features/vpn-routes.md), [Self-update](docs/features/self-update.md), [Logging](docs/LOGGING-GUIDE.md), [Splunk](docs/splunk.md)
+- [`mio` command line](CLI.md): drives the app's windows, used for automated tests
+- [Changelog](CHANGELOG.md) and [release notes](docs/releases/)
+- [Roadmap](ROADMAP.md)
+
+## Build from source
+
+You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). On Linux, also VLC's libraries for the player.
+
 ```bash
-# Clone the repository
-git clone https://github.com/meywd/Make-It-Offline.git
+git clone https://github.com/Hamza-Labs-Core/Make-It-Offline.git
 cd Make-It-Offline
-
-# Restore dependencies
-dotnet restore
-
-# Build the project
-dotnet build -c Release
-
-# Run the application
+dotnet build
 dotnet run --project src/MakeItOffline/MakeItOffline.Avalonia.csproj
 ```
 
-### First-Time Setup
-
-1. **Configure yt-dlp Path**
-   - Go to Settings → Download Engine
-   - Set the path to your yt-dlp executable
-   - Or ensure yt-dlp is in your system PATH
-
-2. **Choose Download Location**
-   - Settings → General
-   - Set your preferred download folder
-
-3. **Select Default Profile**
-   - Settings → Download Profiles
-   - Choose your preferred quality preset
-
-4. **Start Downloading!**
-   - Click "Add Download" or press Ctrl+N
-   - Paste video/playlist URL
-   - Click "Download"
-
-## 📚 Documentation
-
-- **[User Guide](docs/user-guide.md)** - Complete guide for using Make-It-Offline
-- **[Developer Guide](docs/developer-guide.md)** - Architecture and development setup
-- **[API Documentation](docs/api/)** - Service interfaces and models
-- **[Troubleshooting](docs/troubleshooting.md)** - Common issues and solutions
-- **[Release Notes](docs/releases/v0.3.3-beta.md)** - Latest changes and updates
-
-### Feature Documentation
-- [Download Management](docs/features/download-management.md)
-- [VPN routes with Proton VPN](docs/features/vpn-routes.md)
-- [Search System](docs/features/search-system.md)
-- [Download Profiles](docs/features/download-profiles.md)
-- [Subscriptions](docs/features/subscriptions.md)
-- [Queue Management](docs/features/queue-management.md)
-
-### Project Planning
-- **[ROADMAP.md](ROADMAP.md)** - Development roadmap and milestones
-- **[FEATURES.md](FEATURES.md)** - Comprehensive feature comparison with Tartube
-- **[CHANGELOG.md](CHANGELOG.md)** - Version history
-
-## 🤝 Contributing
-
-We welcome contributions! This project has moved from planning to active development with Phase 1 complete.
-
-### How to Contribute
-
-1. **Report Bugs** - [Create an issue](https://github.com/meywd/Make-It-Offline/issues)
-2. **Suggest Features** - Share your ideas in [Discussions](https://github.com/meywd/Make-It-Offline/discussions)
-3. **Submit Pull Requests** - See [Contributing Guidelines](CONTRIBUTING.md)
-4. **Write Documentation** - Help improve our docs
-5. **Add Tests** - Help maintain our 85%+ coverage
-
-### Development Setup
+Run the unit tests the way CI does:
 
 ```bash
-# Clone with submodules
-git clone --recursive https://github.com/meywd/Make-It-Offline.git
-
-# Install development tools
-dotnet tool restore
-
-# Run tests
-dotnet test
-
-# Run with hot reload
-dotnet watch --project src/MakeItOffline/MakeItOffline.Avalonia.csproj
+dotnet test tests/MakeItOffline.Tests --filter "Category!=E2E&Category!=RequiresNetwork&FullyQualifiedName!~MakeItOffline.Tests.Performance"
 ```
 
-## 📋 Migrating from Tartube
+The code is an Avalonia 11 app on .NET 9 with MVVM (CommunityToolkit.Mvvm), EF Core with SQLite, yt-dlp through YoutubeDLSharp, and LibVLCSharp for playback. See [CONTRIBUTING.md](CONTRIBUTING.md) for the project layout, tests and release steps.
 
-Make-It-Offline provides seamless migration from Tartube:
+## Contributing
 
-1. **Use Import Wizard**
-   - File → Import → Tartube Database
-   - Select your Tartube database file
-   - Review import settings
-   - Click "Import"
+Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. When reporting a bug, attach the matching `app-*.log`.
 
-2. **What's Imported**
-   - ✅ Video metadata and history
-   - ✅ Channel subscriptions
-   - ✅ Playlist subscriptions
-   - ✅ Download folders
-   - ✅ Custom settings
+## Licence
 
-See [Migration Guide](docs/migration/tartube-migration.md) for details.
-
-## 🗺️ Roadmap
-
-### ✅ Phase 1: Foundation (Complete)
-- Core architecture ✅
-- Download management ✅
-- Queue system ✅
-- Search functionality ✅
-- Download profiles ✅
-- Subscriptions ✅
-- 85%+ test coverage ✅
-
-### 🚧 Phase 2: Essential Features (In Progress)
-- [ ] Enhanced playlist support
-- [ ] Video player integration
-- [ ] Advanced channel management
-- [ ] Subtitle management
-- [ ] Thumbnail gallery view
-
-### 📅 Phase 3: Advanced Features (Planned)
-- [ ] Scheduled downloads
-- [ ] Smart download rules
-- [ ] Format conversion UI
-- [ ] Bandwidth limiting
-- [ ] Advanced filtering
-
-### 🔮 Phase 4: Modern Enhancements (Future)
-- [ ] Mobile apps (iOS/Android)
-- [ ] Cloud sync
-- [ ] Web interface
-- [ ] Plugin system
-
-See [ROADMAP.md](ROADMAP.md) for complete roadmap.
-
-## 🐛 Known Issues
-
-- Subtitle downloading not yet implemented in UI (backend ready)
-- Some Tartube import edge cases being addressed
-- High DPI scaling improvements in progress
-
-See [Issues](https://github.com/meywd/Make-It-Offline/issues) for current bugs and feature requests.
-
-## 📊 Project Statistics
-
-- **Lines of Code**: ~15,000+
-- **Test Cases**: 328
-- **Code Coverage**: 85%+
-- **Dependencies**: 25 NuGet packages
-- **Platforms**: Windows, Linux, macOS
-- **Active Development**: Since October 2024
-
-## 🙏 Acknowledgments
-
-- **[Tartube](https://github.com/axcore/tartube)** - Inspiration and migration compatibility
-- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** - The powerful download engine
-- **[Avalonia](https://avaloniaui.net/)** - Cross-platform UI framework
-- **[FFmpeg](https://ffmpeg.org/)** - Media processing
-- **Contributors** - Everyone who has helped with code, testing, and feedback
-
-## 📄 License
-
-[MIT License](LICENSE) - See LICENSE file for details
-
-## 🔗 Links
-
-- **Homepage**: [github.com/meywd/Make-It-Offline](https://github.com/meywd/Make-It-Offline)
-- **Issues**: [Bug Reports & Features](https://github.com/meywd/Make-It-Offline/issues)
-- **Discussions**: [Community Forum](https://github.com/meywd/Make-It-Offline/discussions)
-- **Wiki**: [Documentation Wiki](https://github.com/meywd/Make-It-Offline/wiki)
-- **Releases**: [Download Latest](https://github.com/meywd/Make-It-Offline/releases)
-
----
-
-<div align="center">
-
-**Make-It-Offline** - Your videos, your way, offline forever! 🎬
-
-Made with ❤️ by the open-source community
-
-[Report Bug](https://github.com/meywd/Make-It-Offline/issues) • [Request Feature](https://github.com/meywd/Make-It-Offline/discussions) • [Documentation](docs/)
-
-</div>
+[MIT](LICENSE). Make-It-Offline isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.

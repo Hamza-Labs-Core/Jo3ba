@@ -8,15 +8,15 @@ control moves under its text.
 
 | # | Page (`SettingsSection`) | What is on it |
 |---|---|---|
-| 1 | General (`General`) | Theme; *Notifications*: tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval |
-| 2 | Downloads (`Downloads`) | Download folder (Browse / Open); downloads at the same time; downloads from one site at the same time; pause between downloads (seconds); resume unfinished downloads at start; *Saved with each video*: thumbnail, description, video details (.info.json), dubbed audio tracks; *Advanced*: keep unfinished (.part) files |
+| 1 | General (`General`) | Interface language; theme; layout style; *Library & browsing*: continuous scroll, video hover preview; *Notifications*: start with the system, tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval; *Confirmations*: before removing a video, before removing a channel or playlist, before clearing the queue |
+| 2 | Downloads (`Downloads`) | Download folder (Browse / Open); external downloader (path, extra arguments, aria2c preset); downloads at the same time; downloads from one site at the same time; pause between downloads (seconds); resume unfinished downloads at start; *Saved with each video*: thumbnail, description, video details (.info.json), video comments, dubbed audio tracks; *Advanced: unfinished files & archive*: keep unfinished (.part) files, use the yt-dlp download archive, archive file path |
 | 3 | Quality & formats (`Quality`) | Video quality; *SponsorBlock*: mode and segments; *Download profiles* (built-in and own, editor) |
-| 4 | Subtitles (`Subtitles`) | The subtitle model of `MainWindowViewModel.Subtitles`: save subtitles, languages, machine-made captions, format, embed |
+| 4 | Subtitles (`Subtitles`) | `SubtitleSettingsPanel`, bound to `MainWindowViewModel.Subtitles`: save subtitles, all or chosen languages, languages to save, include auto-generated, include live chat, subtitle format, convert to this format, embed in video file |
 | 5 | Subscriptions (`Subscriptions`) | Check for new videos every N minutes; stop checking a channel after N known videos; *Stop each batch*: after N videos, N MB/GB, N minutes; *Livestreams*: watch upcoming and live streams, check interval, notify when a stream starts / ends, stop watching after N hours, record automatically, record from the beginning, recordings at once, when a stream ends |
-| 6 | Network (`Network`) | *Signing in*: cookies from a browser, browser profile; *Accounts*: site logins; *Speed limit*: on/off, maximum KB/s with presets, only between certain hours; *Proxy*: on/off, kind, server, port, user name, password; *Proton VPN*: setup, import, blocked servers, server list, countries; *Advanced*: manual external gateways |
-| 7 | Library & storage (`Library`) | Export / import the library; data folder; rebuild the search index; *Backups* (mode, how many, back up now, open folder, restore); *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), Preview per item, Delete now (asks first) |
-| 8 | Tools & updates (`Tools`) | yt-dlp program, installed version + Update yt-dlp, check at start, install without asking; FFmpeg program; app version, check for updates, check at start, beta versions |
-| 9 | Advanced (`Advanced`) | Log detail; SponsorBlock server; *Splunk logging*; reset all settings |
+| 6 | Network (`Network`) | *Signing in*: cookies from a browser, browser profile; *Accounts*: site logins (user name and password or a cookies file); *Speed limit*: on/off, maximum KB/s with presets, only between certain hours; *Proxy*: on/off, kind, server, port, user name, password; *Proton VPN*: automatic setup (with a browser choice), import a folder of WireGuard files, clear blocked servers, server list, countries; *Advanced: manual external gateways*; *Mirrors (Invidious / Piped)*: on/off, use for Open in browser, use as download fallback, mirror instances (add, test, remove, choose the active one) |
+| 7 | Library & storage (`Library`) | *Databases*: active database, rename, switch, open folder, remove from list, create a new database, add an existing .db file; *Your library*: export, import, data folder, rebuild the search index, database maintenance (check, tidy & compact); *Backups*: mode, how many, back up now, open folder, restore; *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze, largest videos, size per channel), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), preview per item, Delete now (asks first) |
+| 8 | Tools & updates (`Tools`) | *yt-dlp*: program path with downloader presets (yt-dlp, yt-dlp_x86, youtube-dl, yt-dlc), installed version + update, check at start, install without asking; *FFmpeg*: program path, installed version, Check, Install / Update FFmpeg; *Make-It-Offline*: version, check for app updates, download update / restart and update, check at start, include beta versions |
+| 9 | Advanced (`Advanced`) | Log detail; SponsorBlock server; *Splunk logging* (see [splunk.md](splunk.md)); reset all settings |
 
 ## How a page is built
 
@@ -61,23 +61,12 @@ the Library. Auto-delete there only works while the Settings switch is on.
 
 ## Where new settings go
 
-Settings of v0.3.19 that followed this table: notifications and tray (General → *Notifications*), storage and
-auto-delete (Library & storage → *Storage*), livestreams, stop after known videos and batch limits
-(Subscriptions), site logins (Network → *Accounts*). Rules and schedules are tabs of the Subscriptions screen,
-not settings.
-
-| Setting | Page | Where on the page |
-|---|---|---|
-| Tray icon, close to tray, OS notifications | General | New *Notifications* group under Theme (or a new `Notifications` page after General if it grows past ~5 rows) |
-| File naming / output template | Downloads | Row after Download folder |
-| Disk-space limit, delete old videos automatically | Library & storage | New *Storage* group after *Your library* |
-| Library export / restore | Library & storage | *Your library* group (export is there already) |
-| Download profile per channel (default profile) | Quality & formats | Row after Video quality |
-| Subtitle languages / format per channel | Subtitles | New *Per channel* group at the end |
-| SponsorBlock per channel | Quality & formats | Under the SponsorBlock group |
-| Site logins (accounts, cookies files) | Network | New *Accounts* group after *Signing in* (or an `Accounts` page after Network if it grows) |
-| Download rules, schedules | Subscriptions | New *Rules* and *Schedules* groups after the check interval |
-| Extra yt-dlp arguments | Advanced | Row after Log detail |
+Put a setting on the page whose description in the list fits it (`SettingsViewModel.Categories`): General for
+how the app looks and behaves, Downloads for what one download does and saves, Quality & formats for quality,
+profiles and SponsorBlock, Subtitles for subtitles, Subscriptions for checks and livestreams, Network for
+sign-in, speed, proxy, VPN and mirrors, Library & storage for the database, backups and disk space, Tools &
+updates for yt-dlp, FFmpeg and app updates, and Advanced for logging and anything most people never change.
+Rules and schedules are tabs of the Subscriptions screen, not settings.
 
 A new page needs a value in `SettingsSection` (the order of the enum is the order of the list), an entry in
 `SettingsViewModel.Categories`, a `SettingsPage` in `SettingsView.axaml`, a case in `SettingsDefaults.Reset`, and

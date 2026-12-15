@@ -4,20 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Make-It-Offline** is a modern replacement for [Tartube](https://github.com/axcore/tartube) - a video downloading and management application. The project is in **active development** with a working MVP featuring core download functionality.
+**Make-It-Offline** is a modern replacement for [Tartube](https://github.com/axcore/tartube) - a video downloading and management application built on yt-dlp. It is a working desktop app in public beta.
 
 ### Current Status
-- **Phase**: Phase 1 - Foundation (Active Development)
-- **Version**: 0.1.0-alpha
-- **Technology Stack**: Avalonia + C# .NET 9 ✅ DECIDED
+- **Version**: 0.3.49-beta (see `CHANGELOG.md`; releases are tagged `v<version>` and published by `.github/workflows/release.yml`)
+- **Platforms**: Windows x64, Linux x64, macOS Apple Silicon (self-contained single-file builds on GitHub Releases, with in-app updates)
+- **Technology Stack**: Avalonia + C# .NET 9
+- **Shipped**: download queue and profiles, subscriptions (checks, auto-download, schedules, rules, livestreams), library (FTS5 search, filters, folders, tags, collections, system views), Tartube import, built-in LibVLC player, VPN routes, backups and several databases, tray and notifications, localization (partial), self-update
+- **Tartube parity**: 98 of 143 features done, 26 partial, 19 missing; see `docs/TARTUBE-PARITY.md` for the list and the top gaps
+- **Tests**: about 3,200 unit tests in `tests/MakeItOffline.Tests`, plus headless UI tests and CLI tests that drive the real app
 
 ## Project Goals
 
-1. **Performance**: 10x faster startup, 50% less memory usage than Tartube (target: <2s startup, <200MB idle)
+1. **Performance**: fast startup and low memory use (targets: <2s startup, <200MB idle)
 2. **Modern UI**: Clean, intuitive interface with dark mode
-3. **Cross-Platform**: Desktop (Windows/macOS/Linux) + Mobile (iOS/Android) + Web interface
-4. **Feature Parity**: Implement all essential Tartube features (200+ features analyzed)
-5. **Cloud Sync**: Multi-device library synchronization
+3. **Cross-Platform**: Desktop (Windows/macOS/Linux). Mobile apps and a web interface are later ideas, not started
+4. **Feature Parity**: Implement all essential Tartube features (tracked in `docs/TARTUBE-PARITY.md`)
+5. **Cloud Sync**: Multi-device library synchronization (later idea, not started)
 
 ## Architecture
 
@@ -33,52 +36,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Easy yt-dlp and FFmpeg integration via wrappers
 
 **Core Libraries:**
-- **UI**: Avalonia 11.3.6 (XAML-based)
-- **MVVM**: CommunityToolkit.Mvvm 8.4.0
+- **UI**: Avalonia 11.3.7 (XAML-based)
+- **MVVM**: CommunityToolkit.Mvvm 8.2.1
 - **Download Engine**: YoutubeDLSharp 1.1.2 (yt-dlp wrapper)
 - **Media Processing**: FFMpegCore 5.2.0
-- **Database**: Entity Framework Core 9.0.9 + SQLite (planned)
+- **Database**: Entity Framework Core 9.0.9 + SQLite (with an FTS5 search index)
+- **Playback**: LibVLCSharp 3.10.2
+- **Logging**: Serilog (file sinks and optional Splunk)
 - **JSON**: System.Text.Json (for settings)
 
 ### Core Components (Implemented)
 
 - **Download Engine**: Wrapper around yt-dlp for video downloading
-- **Database**: SQLite (local) or PostgreSQL (cloud) for metadata and library management
+- **Database**: SQLite for metadata and library management
 - **Media Processing**: FFmpeg integration for format conversion
 - **Queue System**: Manage download priorities and concurrent operations
 - **Library Manager**: Organize channels, playlists, and individual videos
 
-## Development Phases
+## Development Status
 
-### Phase 1: Foundation (Months 1-3) - IN PROGRESS
-- [x] Choose technology stack (Avalonia + C# .NET 9)
-- [x] Set up development environment (.NET 9, Avalonia 11.3.6)
-- [x] Implement yt-dlp wrapper (YoutubeDLSharp)
-- [x] Build basic download manager (DownloadService with queue management)
-- [x] Create UI with download functionality (Main Window + Settings Window)
-- [x] Settings persistence (JSON storage in AppData)
-- [ ] Create CI/CD pipeline
-- [ ] Design database schema (SQLite + EF Core)
-- [ ] Implement video library browser
-- [ ] Add unit tests
-
-### Phase 2: Essential Features (Months 4-6)
-- Content organization (folders, tags, search)
-- Playlist and channel subscriptions
-- Media player integration
-- Video library browser
-
-### Phase 3: Advanced Features (Months 7-9)
-- Scheduled downloads and smart rules
-- Batch operations
-- Advanced search and filtering
-- Format conversion
-
-### Phase 4: Modern Enhancements (Months 10-12)
-- Mobile apps (React Native/Flutter)
-- Cloud synchronization
-- Web interface
-- Performance optimization
+The original Phases 1-3 (foundation, essential features, advanced features) have shipped. `ROADMAP.md` lists what comes next, taken from the gaps in `docs/TARTUBE-PARITY.md`. Phase 4 ideas (mobile apps, cloud sync, web interface) are not started.
 
 ## Key Design Principles
 
@@ -90,30 +67,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Important Files and Documentation
 
-- **README.md**: Project overview and quick start
-- **ROADMAP.md**: Complete 6-phase development plan with 50+ milestones
-- **FEATURES.md**: Analysis of 200+ Tartube features, organized by category
-- **PRIORITIES.md**: Top 10 most-requested features based on 500+ user requests
-- **CONTRIBUTING.md**: Guidelines for contributors
-- **EXECUTIVE-SUMMARY.md**: High-level project summary
-- **.github/copilot-instructions.md**: AI assistant role definitions (Architect, Developer, Tester)
-- **.github/implementation-issues/**: Detailed implementation issues for each milestone
+- **README.md**: What the app is, install, first run, data and log locations, build from source
+- **docs/TARTUBE-PARITY.md**: Feature-by-feature comparison with Tartube (Done / Partial / Missing) and the top gaps
+- **ROADMAP.md**: Current status and what comes next
+- **CHANGELOG.md**: What shipped in each version; `docs/releases/<tag>.md` holds release notes (read by the release workflow)
+- **CONTRIBUTING.md**: Setup, project layout, tests, CI and the release steps
+- **VERSIONING.md**: Version numbers and where they live
+- **docs/user-guide.md**: End-user guide, including troubleshooting
+- **docs/settings.md**: Which settings page each setting belongs on
+- **docs/LOGGING-GUIDE.md**: The two logs (`app-*.log` with personal details hidden, `makeitoffline-*.log` full)
+- **CLI.md**: The `mio` command line that drives the app's windows
+- **.github/copilot-instructions.md** and **.github/agents/**: AI assistant role definitions
 
 ## Development Workflow
 
 When implementing features:
 
 1. **Research first**: Before writing any code, research and understand the problem thoroughly
-   - Review existing documentation (ROADMAP.md, FEATURES.md, PRIORITIES.md)
+   - Review existing documentation (ROADMAP.md, docs/TARTUBE-PARITY.md, docs/user-guide.md)
    - Study how Tartube or similar tools implement the feature
    - Understand edge cases and potential pitfalls
    - Check for existing libraries or solutions
 
-2. **Reference the roadmap**: Check ROADMAP.md for phase/milestone context
+2. **Reference the roadmap**: Check ROADMAP.md for what comes next
 
-3. **Review feature analysis**: Consult FEATURES.md for how Tartube implements similar features
+3. **Review feature analysis**: Consult docs/TARTUBE-PARITY.md for how the feature compares with Tartube, and update its row when the status changes
 
-4. **Check priorities**: Verify against PRIORITIES.md to ensure alignment with user needs
+4. **Check priorities**: Verify against the top gaps in docs/TARTUBE-PARITY.md to ensure alignment with user needs
 
 5. **Follow architecture guidelines**: Maintain modularity and testability
 
@@ -185,42 +165,22 @@ Before marking any task as complete:
 8. ✅ **No TODO comments** - All TODOs implemented or converted to GitHub issues
 
 **Never say "done" without:**
-- Running tests: `npm test` / `cargo test` / `pytest` (depending on stack)
-- Building the project: `npm run build` / `cargo build` / etc.
+- Running tests: `dotnet test` (see Testing below for the CI filter)
+- Building the project: `dotnet build`
 - Verifying the feature works in the actual application
 - Removing all TODO comments from the code
 
-## Core Dependencies (Planned)
+## Core Dependencies
 
-- **yt-dlp**: Video downloading backend (supports 1000+ sites)
-- **FFmpeg**: Media processing and format conversion
-- **SQLite/PostgreSQL**: Database for video metadata and library
-- Media player library (VLC, mpv, or web-based - TBD)
+- **yt-dlp**: Video downloading backend (found on PATH or at the path in Settings; not bundled)
+- **FFmpeg**: Merging, embedding and format conversion (Settings can install it on Windows and Linux)
+- **SQLite**: Database for video metadata and library
+- **LibVLC**: Built-in player (bundled on Windows and macOS; the system's VLC on Linux)
+- **Python 3**: Only for reading `tartube.db` during the Tartube import (`tools/convert_tartube_db.py`)
 
-## Feature Priority Categories
+## Feature Priorities
 
-### Must-Have (MVP/Phase 1)
-- Download videos from YouTube and popular sites
-- Queue management
-- Basic folder organization
-- Quality/format selection
-- Simple UI with progress indicators
-
-### Should-Have (v1.0/Phases 2-3)
-- Channel subscriptions with auto-download
-- Playlist management
-- Scheduled downloads
-- Built-in video player
-- Advanced search and filtering
-- Import/Export functionality
-
-### Nice-to-Have (v2.0+/Phases 4-6)
-- Mobile apps
-- Cloud sync
-- Web interface
-- Plugin system
-- Live stream recording
-- Social features
+The MVP and v1.0 feature sets (downloads, queue, subscriptions, schedules, player, search, import/export) have shipped. Priorities now come from the top gaps in `docs/TARTUBE-PARITY.md`, listed in `ROADMAP.md`.
 
 ## Common Tasks
 
@@ -238,11 +198,14 @@ dotnet build -c Release
 
 ### Testing
 ```bash
-# Run all tests
-dotnet test
+# Unit tests, as CI runs them
+dotnet test tests/MakeItOffline.Tests --filter "Category!=E2E&Category!=RequiresNetwork&FullyQualifiedName!~MakeItOffline.Tests.Performance"
 
-# Run tests with coverage
-dotnet test /p:CollectCoverage=true
+# Formatting check (CI fails on unformatted code)
+dotnet format --verify-no-changes --no-restore
+
+# Tests with coverage
+dotnet test tests/MakeItOffline.Tests --collect:"XPlat Code Coverage"
 ```
 
 ### Running
@@ -258,13 +221,21 @@ dotnet watch --project src/MakeItOffline/MakeItOffline.Avalonia.csproj
 ```
 Make-It-Offline/
 ├── src/
-│   └── MakeItOffline/              # Main Avalonia application
-│       ├── Models/                 # Data models (DownloadItem, AppSettings)
-│       ├── ViewModels/             # MVVM ViewModels
-│       ├── Views/                  # XAML views
-│       ├── Services/               # Business logic (DownloadService, SettingsService)
-│       └── Assets/                 # Images, icons
-├── design/                         # Penpot design files
+│   ├── MakeItOffline/              # Main Avalonia application
+│   │   ├── Models/                 # Settings and data models (Models/Data = EF Core entities)
+│   │   ├── Data/                   # DbContext, repositories, library repairs
+│   │   ├── Migrations/             # EF Core migrations
+│   │   ├── ViewModels/             # MVVM ViewModels
+│   │   ├── Views/                  # XAML views (Views/Settings = settings pages)
+│   │   ├── Services/               # Business logic (downloads, queue, subscriptions, import, player, updates, VPN)
+│   │   ├── Localization/           # Interface text catalogs
+│   │   ├── Themes/                 # Colour themes
+│   │   └── Assets/                 # Images, icons
+│   └── MakeItOffline.Cli/          # `mio`, drives the app's windows (CLI.md)
+├── tests/                          # Unit, headless UI, CLI and playback tests
+├── tools/                          # convert_tartube_db.py (shipped with the app)
+├── scripts/                        # Version bump and helper scripts
+├── docs/                           # User and developer docs; docs/releases = release notes
 ├── poc/                            # Proof of concept code (archived)
 ├── MakeItOffline.sln              # Visual Studio solution
 └── *.md                            # Documentation
@@ -282,26 +253,22 @@ Make-It-Offline/
 
 The project aims to provide a smooth migration path for Tartube users:
 
-- Database import tool (convert Tartube DB to Make-It-Offline format)
-- Configuration migration utility
-- Feature parity with Tartube's essential functions
-- Optional "Tartube-like" UI theme for familiarity
+- Database import (shipped): channels, playlists, videos, folders, marks and download folders from `tartube.db` (Services/Import, `tools/convert_tartube_db.py`)
+- Feature parity with Tartube's essential functions: tracked in `docs/TARTUBE-PARITY.md`
+- Not built: migrating Tartube's settings, a "Tartube-like" UI theme
 
 ## Notes for AI Assistants
 
 When working on this codebase:
 
-- **Current phase**: Active Development (Phase 1 - Foundation)
-- **Working code**: MVP with download functionality in `src/MakeItOffline/`
+- **Current state**: Public beta (0.3.49-beta), released for Windows, Linux and macOS
+- **Working code**: The full app in `src/MakeItOffline/`
 - **Technology**: Avalonia + C# .NET 9 with MVVM pattern
-- **Current priorities**:
-  - Add unit tests for existing functionality
-  - Implement database layer for video library
-  - Add channel/playlist subscription features
-- **Reference materials**: Extensive documentation in root *.md files
+- **Current priorities**: The top gaps in `docs/TARTUBE-PARITY.md` (see `ROADMAP.md`)
+- **Reference materials**: README.md, ROADMAP.md, docs/TARTUBE-PARITY.md, docs/user-guide.md
 - **Design philosophy**: Modern, performant, user-friendly (learn from Tartube's strengths, improve on weaknesses)
 - **Permissions**: Full access granted for architecture, development, and testing
-- **Testing mindset**: Write tests for all new functionality (current coverage: 0% - needs improvement)
+- **Testing mindset**: Write tests for all new functionality
 - **Documentation**: Keep .md files updated when making architectural decisions
 - **Build before committing**: Always run `dotnet build` and ensure tests pass
 

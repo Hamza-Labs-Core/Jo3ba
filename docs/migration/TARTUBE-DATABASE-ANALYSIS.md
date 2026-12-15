@@ -2,13 +2,13 @@
 
 **Research Date**: 2025-10-12
 **Tartube Repository**: https://github.com/axcore/tartube
-**Purpose**: Migration tool development for Make-It-Offline
+**Purpose**: Reference for the Tartube import (`tools/convert_tartube_db.py` and `src/MakeItOffline/Services/Import/`)
 
 ---
 
 ## Executive Summary
 
-Tartube uses **Python's pickle module** for database serialization, storing all data in a single binary file (`tartube.db`). The database is NOT SQLite-based but rather a pickled Python dictionary containing hierarchical media objects. This analysis provides the complete data model needed to build a migration tool for importing Tartube databases into Make-It-Offline.
+Tartube uses **Python's pickle module** for database serialization, storing all data in a single binary file (`tartube.db`). The database is NOT SQLite-based but rather a pickled Python dictionary containing hierarchical media objects. This document describes that data model and how Make-It-Offline imports it (section 6).
 
 ---
 
@@ -395,279 +395,38 @@ def save_db(db_file_path, data_dict, backup_mode='default'):
 
 ---
 
-## 6. Migration Considerations for C#/.NET
+## 6. How Make-It-Offline reads it
 
-### Challenge: Pickle is Python-Specific
+C# cannot read a pickle, so the import goes through Python:
 
-Python's pickle format is not natively supported in C#/.NET. Migration strategies:
+1. The import wizard (**Import from Tartube** in the main window, or the first-run welcome window) runs
+   `BackgroundImportService`, which calls
+   `TartubeImportCoordinator.ImportFromTartubeAsync` (`src/MakeItOffline/Services/Import/`). `TartubeLocator` finds
+   Tartube's data folder from Tartube's own `settings.json` so the wizard can suggest `tartube.db`.
+2. A `.json` file is read as it is. A `.db` file (or any file that starts with the pickle header) is converted
+   first: the coordinator runs `python tools/convert_tartube_db.py <tartube.db> <output>` with `python3` or
+   `python`. The script is shipped in the release's `tools` folder; the app looks for it in `tools/`, `../tools/`
+   and `../../tools/` next to the program.
+3. `convert_tartube_db.py` loads the pickle with stub classes for Tartube's modules, reads `media_reg_dict`, and
+   writes the objects in the same shape as Tartube's own JSON dump (section 4): `script_name`, `file_type:
+   db_export` and nested `db_dict`. It treats the output argument as a folder and writes one file per channel
+   (`<name>_<dbid>.json`) plus `_orphaned_objects.json` for objects outside any channel. It keeps every
+   JSON-serializable attribute except private ones and `parent_obj`, so `master_dbid` and `external_dir` (alternative
+   download destinations) reach the importer.
+4. `TartubeImportService` reads files of that shape (`Models/Import/TartubeModels.cs`), validates them, and imports
+   channels, playlists, videos and folders. `TartubeDataMapper` maps the fields and resolves download folders;
+   `TartubeFolderTree` turns Tartube folders into library folders.
 
-#### Option 1: Use JSON Export (RECOMMENDED)
+A JSON dump made in Tartube (**File → Database preferences → Dump database to JSON**) can be imported directly and
+does not need Python.
 
-**Approach**: Have users export Tartube database to JSON, then import JSON into Make-It-Offline.
+Python 3.6 or later must be installed for `.db` imports. Only import a `tartube.db` you trust: loading a pickle
+can run code.
 
-**Pros**:
-- No pickle parsing needed
-- Clean, documented format
-- Cross-platform compatible
-- Human-readable for debugging
+## 7. Data Mapping to Make-It-Offline
 
-**Cons**:
-- Requires user to export from Tartube first
-- Limited to metadata (no settings/options exported)
-
-**Implementation**:
-```csharp
-// C# code to parse Tartube JSON export
-public class TartubeImporter
-{
-    public async Task<ImportResult> ImportFromJson(string jsonPath)
-    {
-        var json = await File.ReadAllTextAsync(jsonPath);
-        var export = JsonSerializer.Deserialize<TartubeExport>(json);
-
-        // Recursively process db_dict
-        ProcessMediaDict(export.DbDict);
-    }
-
-    private void ProcessMediaDict(Dictionary<string, TartubeMediaObject> dict)
-    {
-        foreach (var entry in dict.Values)
-        {
-            switch (entry.Type)
-            {
-                case "video":
-                    ImportVideo(entry);
-                    break;
-                case "channel":
-                    ImportChannel(entry);
-                    break;
-                case "playlist":
-                    ImportPlaylist(entry);
-                    break;
-                case "folder":
-                    ImportFolder(entry);
-                    break;
-            }
-
-            // Recursively process children
-            if (entry.DbDict != null && entry.DbDict.Count > 0)
-            {
-                ProcessMediaDict(entry.DbDict);
-            }
-        }
-    }
-}
-```
-
-#### Option 2: Use Python Script to Convert Pickle to JSON
-
-**Approach**: Create a standalone Python script that reads `tartube.db` and outputs JSON.
-
-**Pros**:
-- Automated conversion
-- Access to full database (including settings)
-- Can be bundled with Make-It-Offline installer
-
-**Cons**:
-- Requires Python runtime on user's system
-- More complex deployment
-
-**Python Conversion Script**:
-```python
-#!/usr/bin/env python3
-"""
-Convert Tartube pickle database to JSON for migration
-"""
-import pickle
-import json
-import sys
-from pathlib import Path
-
-def convert_media_object(obj):
-    """Convert a Tartube media object to dictionary"""
-    if hasattr(obj, 'prepare_export'):
-        return obj.prepare_export()
-
-    # Fallback: extract basic attributes
-    return {
-        'type': obj.__class__.__name__.lower(),
-        'dbid': getattr(obj, 'dbid', None),
-        'name': getattr(obj, 'name', ''),
-        'source': getattr(obj, 'source', None),
-        'vid': getattr(obj, 'vid', None),
-    }
-
-def convert_tartube_db(pickle_path, json_path):
-    """Convert tartube.db to JSON"""
-
-    # Load pickle file
-    with open(pickle_path, 'rb') as f:
-        db_dict = pickle.load(f)
-
-    # Convert media objects
-    media_reg = db_dict.get('media_reg_dict', {})
-
-    export = {
-        'script_name': 'tartube',
-        'file_type': 'db_export',
-        'media_registry': {}
-    }
-
-    for dbid, obj in media_reg.items():
-        export['media_registry'][dbid] = convert_media_object(obj)
-
-    # Write JSON
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(export, f, indent=2, ensure_ascii=False)
-
-    print(f"Converted {len(media_reg)} objects to {json_path}")
-
-if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        print("Usage: convert_tartube.py <tartube.db> <output.json>")
-        sys.exit(1)
-
-    convert_tartube_db(sys.argv[1], sys.argv[2])
-```
-
-#### Option 3: Use IronPython or Python.NET
-
-**Approach**: Embed Python interpreter in C# application to directly load pickle files.
-
-**Pros**:
-- Direct pickle file access
-- No user intervention needed
-
-**Cons**:
-- Complex dependencies
-- Large deployment size
-- Potential compatibility issues
-
-**Not Recommended** due to complexity.
-
----
-
-## 7. Data Mapping to Make-It-Offline Schema
-
-### Entity Mapping
-
-| Tartube Entity | Make-It-Offline Entity | Notes |
-|---------------|------------------------|-------|
-| Video | Video | Direct mapping |
-| Channel | Channel | Direct mapping |
-| Playlist | Playlist | Direct mapping |
-| Folder | Folder | Direct mapping |
-
-### Field Mapping: Video
-
-| Tartube Field | Make-It-Offline Field | Type | Notes |
-|--------------|----------------------|------|-------|
-| dbid | Id (auto-generated) | int | Don't preserve original ID |
-| name | Title | string | Video title |
-| nickname | Nickname | string? | User-assigned name |
-| source | Url | string | Source URL |
-| vid | ExternalId | string | YouTube ID, etc. |
-| file_name | FileName | string? | Without extension |
-| file_ext | FileExtension | string? | e.g., ".mp4" |
-| file_size | FileSizeBytes | long? | File size |
-| upload_time | UploadedAt | DateTime? | Convert from Unix epoch |
-| receive_time | DownloadedAt | DateTime? | Convert from Unix epoch |
-| duration | DurationSeconds | int? | Duration in seconds |
-| descrip | Description | string? | Full description |
-| dl_flag | IsDownloaded | bool | Has been downloaded |
-| bookmark_flag | IsBookmarked | bool | User bookmarked |
-| fav_flag | IsFavorite | bool | User favorite |
-| archive_flag | IsArchived | bool | Archived status |
-| live_mode | LiveStatus | enum | 0=not live, 1=upcoming, 2=live, 3=was live |
-| parent_obj.dbid | ParentId | int | Foreign key to parent |
-
-### Field Mapping: Channel
-
-| Tartube Field | Make-It-Offline Field | Type | Notes |
-|--------------|----------------------|------|-------|
-| dbid | Id (auto-generated) | int | Don't preserve original ID |
-| name | Name | string | Channel name |
-| nickname | DisplayName | string? | User-assigned name |
-| source | Url | string | Channel URL |
-| parent_obj.dbid | ParentFolderId | int? | Parent folder |
-
-### Field Mapping: Playlist
-
-| Tartube Field | Make-It-Offline Field | Type | Notes |
-|--------------|----------------------|------|-------|
-| dbid | Id (auto-generated) | int | Don't preserve original ID |
-| name | Name | string | Playlist name |
-| nickname | DisplayName | string? | User-assigned name |
-| source | Url | string | Playlist URL |
-| parent_obj.dbid | ParentFolderId | int? | Parent folder |
-
-### Field Mapping: Folder
-
-| Tartube Field | Make-It-Offline Field | Type | Notes |
-|--------------|----------------------|------|-------|
-| dbid | Id (auto-generated) | int | Don't preserve original ID |
-| name | Name | string | Folder name |
-| nickname | DisplayName | string? | User-assigned name |
-| parent_obj.dbid | ParentFolderId | int? | Parent folder (null for root) |
-
----
-
-## 8. Migration Tool Implementation Plan
-
-### Phase 1: JSON Import Foundation
-
-**Goal**: Import Tartube JSON exports
-
-**Tasks**:
-1. Create JSON schema classes matching Tartube export format
-2. Implement recursive JSON parser
-3. Map Tartube entities to Make-It-Offline entities
-4. Handle parent-child relationships
-5. Validate imported data
-
-**Deliverable**: Working importer for JSON exports
-
-### Phase 2: Python Conversion Script
-
-**Goal**: Automate pickle-to-JSON conversion
-
-**Tasks**:
-1. Write Python script to load `tartube.db`
-2. Extract all media objects from pickle
-3. Convert to JSON format matching Tartube's export
-4. Handle exceptions and corrupted databases
-5. Bundle script with Make-It-Offline installer
-
-**Deliverable**: Standalone conversion script
-
-### Phase 3: UI Integration
-
-**Goal**: User-friendly migration workflow
-
-**Tasks**:
-1. Add "Import from Tartube" menu option
-2. File picker for tartube.db or JSON export
-3. Preview import (show what will be imported)
-4. Progress bar during import
-5. Summary report after import
-6. Option to map Tartube folders to Make-It-Offline folders
-
-**Deliverable**: Integrated migration wizard
-
-### Phase 4: Advanced Features
-
-**Goal**: Enhanced migration capabilities
-
-**Tasks**:
-1. Import download history and statistics
-2. Preserve custom metadata (bookmarks, favorites)
-3. Import download options and preferences
-4. Handle conflicts (duplicate videos)
-5. Selective import (choose which folders/channels to import)
-
-**Deliverable**: Feature-complete migration tool
-
----
+The field mapping lives in code: `src/MakeItOffline/Services/Import/TartubeDataMapper.cs` and
+`TartubeImportService.cs`. See also [TARTUBE-PARITY.md](../TARTUBE-PARITY.md) for which Tartube features the app covers.
 
 ## 9. Code Snippets from Tartube Codebase
 
@@ -805,133 +564,6 @@ def prepare_export(self, include_video_flag=True,
 
 ---
 
-## 10. Testing Strategy
-
-### Test Cases for Migration Tool
-
-1. **Empty Database**
-   - Import empty Tartube database
-   - Verify no entities created
-
-2. **Single Video**
-   - Import database with one video
-   - Verify all video fields mapped correctly
-   - Verify file path resolution
-
-3. **Nested Folders**
-   - Import database with folder hierarchy
-   - Verify parent-child relationships preserved
-   - Verify folder nesting (3+ levels deep)
-
-4. **Channel with Videos**
-   - Import channel with multiple videos
-   - Verify channel created
-   - Verify all videos associated with channel
-   - Verify video order preserved
-
-5. **Playlist with Videos**
-   - Import playlist with multiple videos
-   - Verify playlist created
-   - Verify video order preserved
-   - Verify `index` field respected
-
-6. **Mixed Hierarchy**
-   - Folders containing channels containing videos
-   - Folders containing playlists containing videos
-   - Folders containing folders containing videos
-
-7. **Special Flags**
-   - Videos with bookmarks, favorites, archive flags
-   - Verify flags imported correctly
-
-8. **Live Streams**
-   - Upcoming live streams
-   - Currently live videos
-   - Past live streams (was_live_flag)
-
-9. **Dummy Videos**
-   - Videos not yet downloaded (dummy_flag=True)
-   - Verify placeholder created correctly
-
-10. **Unicode and Special Characters**
-    - Video names with emoji, foreign characters
-    - File paths with special characters
-
-11. **Large Database**
-    - 1000+ videos
-    - 100+ channels
-    - Performance testing
-
-12. **Corrupted Data**
-    - Missing required fields
-    - Invalid file paths
-    - Broken parent references
-    - Graceful error handling
-
----
-
-## 11. Recommendations
-
-### For Make-It-Offline Development Team
-
-1. **Use JSON Export as Primary Import Method**
-   - Most reliable and documented format
-   - Encourage users to export from Tartube before switching
-   - Provide clear instructions in documentation
-
-2. **Create Python Conversion Script as Fallback**
-   - For users who can't launch Tartube (corrupted database)
-   - Bundle with installer or provide as separate download
-   - Test with multiple Tartube versions
-
-3. **Implement Robust Error Handling**
-   - Tartube databases can be corrupted
-   - Missing files are common
-   - Invalid URLs and broken references
-   - Provide detailed error reports to users
-
-4. **Preserve User Organization**
-   - System folders (Bookmarks, Favorites, etc.)
-   - Custom folder hierarchy
-   - Bookmarks and favorite flags
-   - Archive status
-
-5. **File Path Resolution**
-   - Tartube stores relative paths in some cases
-   - May need to prompt user for Tartube data directory
-   - Verify files exist before importing
-   - Option to import metadata only (without files)
-
-6. **Preview Before Import**
-   - Show user what will be imported
-   - Statistics: X videos, Y channels, Z playlists
-   - Allow selective import (choose which folders)
-
-7. **Import Progress Feedback**
-   - Progress bar for large databases
-   - Current operation (e.g., "Importing channel: Example")
-   - Cancel option with rollback
-
-8. **Post-Import Summary**
-   - Successfully imported: X videos, Y channels
-   - Skipped: Z videos (missing files)
-   - Errors: N items (with details)
-   - Link to error log
-
-9. **Database Schema Considerations**
-   - Don't preserve original `dbid` values (auto-generate new IDs)
-   - Create mapping table: Tartube dbid → Make-It-Offline Id
-   - Handle orphaned videos (no parent)
-   - Resolve duplicate videos (same URL in multiple places)
-
-10. **Testing with Real Data**
-    - Request sample databases from Tartube users
-    - Test with databases from different Tartube versions
-    - Test with very large databases (10,000+ videos)
-    - Test with corrupted databases
-
----
-
 ## 12. Additional Resources
 
 ### Tartube Repository
@@ -970,33 +602,3 @@ Tartube includes several predefined system folders that cannot be deleted:
 | Temporary Videos | Temporary downloads | Yes (on restart) |
 | Unsorted Videos | Videos without channel/playlist | No |
 | Video Clips | Extracted video clips | No |
-
-**Migration Consideration**: These system folders should be handled specially in Make-It-Offline:
-- Map to equivalent Make-It-Offline features (bookmarks, favorites)
-- Don't import "Temporary Videos" (cleared on restart anyway)
-- "Waiting Videos" could map to a "Watch Later" playlist
-
----
-
-## 14. Summary Checklist for Migration Tool
-
-- [ ] JSON parser for Tartube export format
-- [ ] Python script for pickle-to-JSON conversion
-- [ ] Entity mapping (Video, Channel, Playlist, Folder)
-- [ ] Recursive hierarchy processing
-- [ ] Parent-child relationship preservation
-- [ ] File path resolution and validation
-- [ ] User flag migration (bookmarks, favorites, archive)
-- [ ] Live stream status handling
-- [ ] Error handling for corrupted data
-- [ ] Progress indication for large imports
-- [ ] Preview before import
-- [ ] Post-import summary report
-- [ ] Unit tests for all entity types
-- [ ] Integration tests with sample databases
-- [ ] Documentation for end users
-- [ ] Error logging and diagnostics
-
----
-
-**End of Document**
