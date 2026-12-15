@@ -374,7 +374,7 @@ public sealed class UiDriver
         {
             item = ElementActions.FindMenuItem(owner, path);
             command = item.Command;
-            ElementActions.ClickMenuItem(item);
+            await ElementActions.ClickMenuItemAsync(item);
         }
         finally
         {
