@@ -39,6 +39,7 @@ tests/FakeYtDlp/              A stand-in yt-dlp for tests
 tests/playback/               Release-build playback check
 tools/convert_tartube_db.py   Reads tartube.db for the Tartube import (shipped with the app)
 docs/                         User and developer docs; docs/releases holds release notes
+.github/                      CI workflows, issue forms, copilot-instructions.md and agents/ (AI assistant roles)
 ```
 
 ## Rules for code
@@ -82,7 +83,7 @@ Tests run in parallel on busy machines, so none of them may depend on how fast t
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `pr.yml` | Pull requests to `main` | Format check, Release build, unit tests and UI view-model tests with coverage |
+| `pr.yml` | Pull requests to `main` | Format check, Release build, unit tests and UI view-model tests with coverage (`check`); the `mio` CLI suite on Linux (`mio`); title bar and tray tests with real input on Windows (`windows-title-bar`) |
 | `build.yml` | Pushes to `main` | Release build and unit tests |
 | `release.yml` | `v*` tags | Self-contained single-file builds for Windows x64, Linux x64 and macOS arm64, a start-up check of each build with `mio`, a playback check on Windows and macOS, `SHA256SUMS.txt`, and a GitHub Release |
 
