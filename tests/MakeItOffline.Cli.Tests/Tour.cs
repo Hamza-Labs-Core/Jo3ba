@@ -54,6 +54,13 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Close keyboard shortcuts");
 
+        if (OperatingSystem.IsWindows())
+        {
+            await DoAsync("click", "button:Maximize window");
+            await LookAsync();
+            await DoAsync("click", "button:Restore window");
+        }
+
         await RedesignChromeAsync();
 
         await SystemViewsAsync();

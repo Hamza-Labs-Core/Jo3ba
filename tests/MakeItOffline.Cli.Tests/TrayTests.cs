@@ -31,6 +31,18 @@ public sealed class TrayTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TitleBar_ShouldMaximizeAndRestore()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        await app.RunAsync("click", "button:Maximize window");
+        await app.RunAsync("wait", "button:Restore window");
+        await app.RunAsync("click", "button:Restore window");
+        await app.RunAsync("wait", "button:Maximize window");
+    }
+
+    [Fact]
     public async Task CloseToTray_ShouldKeepTheAppRunning_AndTheTrayShowsTheWindowAgain()
     {
         await app.RunAsync("open", "settings", "General");
@@ -39,7 +51,10 @@ public sealed class TrayTests(AppFixture app) : IAsyncLifetime
         app.ReadSettings().Window.CloseToTray.Should().BeTrue();
         await app.RunAsync("home");
 
-        (await app.RunAsync("close")).Should().StartWith("Closed");
+        if (OperatingSystem.IsWindows())
+            await app.RunAsync("click", "button:Close window");
+        else
+            (await app.RunAsync("close")).Should().StartWith("Closed");
         (await app.RunAsync("status")).Should().Be("starting", "the window is hidden, the app still answers");
         (await app.RunAsync("vm", "get", "Tray.LastNotification")).Should().Contain("Still running in the tray");
         app.ReadSettings().Window.TrayNoticeShown.Should().BeTrue("the notice is shown once");

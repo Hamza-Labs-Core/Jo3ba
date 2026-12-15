@@ -124,10 +124,17 @@ public sealed class CoverageTests(AppFixture app)
     private static IEnumerable<Written> ReadControls(string file)
     {
         var view = Path.GetFileNameWithoutExtension(file);
+        // Linux and macOS use native caption buttons. Toolbar content belongs to the
+        // hosting UserControl in the live tree, even though MainWindow supplies it.
+        if (view == "WindowTitleBar" && !OperatingSystem.IsWindows())
+            return [];
+
         return XDocument.Load(file).Descendants()
             .Where(e => InteractiveElements.Contains(e.Name.LocalName))
             .Where(e => !e.Ancestors().Any(a => a.Name.LocalName is "ControlTemplate" or "Style"))
-            .Select(e => new Written(view, e.Name.LocalName, GetCommand(e), GetValue(e), GetLabels(e)));
+            .Select(e => new Written(
+                e.Ancestors().Any(a => a.Name.LocalName == "WindowTitleBar.Toolbar") ? "WindowTitleBar" : view,
+                e.Name.LocalName, GetCommand(e), GetValue(e), GetLabels(e)));
     }
 
     private static string GetCommand(XElement element)

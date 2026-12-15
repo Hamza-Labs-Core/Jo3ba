@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.WindowTitleBar">
+    <UserControl.Styles>
+        <Style Selector="Button.Caption">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
+        </Style>
+        <Style Selector="Button.Caption:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.Caption:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+        </Style>
+        <Style Selector="Button.CloseCaption:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#C42B1C"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.CloseCaption:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#A52115"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="TitlebarChrome" Padding="0">
+        <Grid ColumnDefinitions="*,Auto">
+            <!-- Let Windows handle caption drag, double-click and Snap. The toolbar sits above
+                 this surface and keeps the default Client hit test for all interactive content. -->
+            <Border Background="Transparent" Win32Properties.NonClientHitTestResult="Caption"/>
+            <Grid x:Name="TitleLayout" ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="Auto,*" Margin="14,0" ColumnSpacing="10" IsHitTestVisible="False">
+                    <Image Source="/Assets/make-it-offline.ico" Width="26" Height="26"/>
+                    <TextBlock Grid.Column="1" Text="{Binding $parent[Window].Title}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </Grid>
+                <ContentControl x:Name="ToolbarHost" Grid.Column="1" Margin="0,0,14,0"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            </Grid>
+            <StackPanel x:Name="CaptionButtons" Grid.Column="1" Orientation="Horizontal" FlowDirection="LeftToRight">
+                <Button Classes="Caption" Content="&#xE921;" Click="Minimize"
+                        AutomationProperties.Name="Minimize window" ToolTip.Tip="Minimize"/>
+                <Button x:Name="MaximizeButton" Classes="Caption" Content="&#xE922;" Click="ToggleMaximize"
+                        Win32Properties.NonClientHitTestResult="MaxButton"
+                        AutomationProperties.Name="Maximize window" ToolTip.Tip="Maximize"/>
+                <Button Classes="Caption CloseCaption" Content="&#xE8BB;" Click="Close"
+                        AutomationProperties.Name="Close window" ToolTip.Tip="Close"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>
