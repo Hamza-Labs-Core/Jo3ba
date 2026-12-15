@@ -36,7 +36,7 @@
             <Border Background="Transparent" Win32Properties.NonClientHitTestResult="Caption"/>
             <Grid x:Name="TitleLayout" ColumnDefinitions="*,Auto">
                 <Grid x:Name="WindowIdentity" ColumnDefinitions="Auto,*" Margin="14,0" ColumnSpacing="10" IsHitTestVisible="False">
-                    <Image x:Name="AppIcon" Source="/Assets/Brand/jo3ba-icon-small-64.png" Width="26" Height="26"
+                    <Image x:Name="AppIcon" Source="{DynamicResource BrandIconSmallImage}" Width="26" Height="26"
                            RenderOptions.BitmapInterpolationMode="HighQuality"/>
                     <TextBlock Grid.Column="1" Text="{Binding $parent[Window].Title}"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"

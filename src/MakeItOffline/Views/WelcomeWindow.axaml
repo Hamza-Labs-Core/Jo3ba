@@ -42,19 +42,19 @@
                 BorderThickness="0,0,0,1"
                 Padding="30,20">
             <StackPanel Spacing="8">
-                <!-- Jo3ba logo: the icon and the gold wordmark on their black backing, legible in every theme -->
+                <!-- Jo3ba logo: the icon and the wordmark on their backing; gold on black, or dark gold on cream in the Light theme -->
                 <Border x:Name="BrandLockup"
-                        Background="{StaticResource BrandBlackBrush}"
+                        Background="{DynamicResource BrandLockupBrush}"
                         CornerRadius="14"
                         Padding="8,8,20,8"
                         Margin="0,0,0,6"
                         HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal" Spacing="14">
-                        <Image Source="/Assets/Brand/jo3ba-icon-256.png"
+                        <Image Source="{DynamicResource BrandIconImage}"
                                Width="56" Height="56"
                                RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <Path Data="{StaticResource BrandWordmarkGeometry}"
-                              Fill="{StaticResource BrandGoldBrush}"
+                              Fill="{DynamicResource BrandWordmarkBrush}"
                               Stretch="Uniform"
                               Height="38"
                               VerticalAlignment="Center"
