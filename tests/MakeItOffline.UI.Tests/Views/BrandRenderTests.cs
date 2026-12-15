@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -8,6 +9,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using FluentAssertions;
@@ -159,6 +161,79 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         // WCAG AA asks 4.5:1 for small text; the 16 px icon has to read at least as well
         ContrastRatio(gold, black).Should().BeGreaterThan(7);
     }
+
+    [AvaloniaFact]
+    public void AppIcon_HasEveryFrameFrom16To256()
+    {
+        using var stream = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
+        using var reader = new BinaryReader(stream);
+        reader.ReadUInt16().Should().Be(0);
+        reader.ReadUInt16().Should().Be(1, "it is an icon");
+        var count = reader.ReadUInt16();
+        var sizes = Enumerable.Range(0, count).Select(_ =>
+        {
+            var width = reader.ReadByte();
+            reader.ReadBytes(15);
+            return width == 0 ? 256 : width;
+        }).ToList();
+
+        sizes.Should().BeEquivalentTo([16, 24, 32, 48, 64, 128, 256]);
+    }
+
+    [AvaloniaFact]
+    public void RealisticIcon_HasTransparentCornersAndAnOpaqueTile()
+    {
+        var (pixels, size) = ReadPixels("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-256.png");
+        size.Should().Be(256);
+
+        Alpha(pixels, size, 0, 0).Should().Be(0, "the corner is outside the rounded tile");
+        Alpha(pixels, size, 255, 0).Should().Be(0);
+        Alpha(pixels, size, 0, 255).Should().Be(0);
+        Alpha(pixels, size, 255, 255).Should().Be(0);
+        Alpha(pixels, size, 128, 128).Should().Be(255, "the tile itself is opaque");
+        Alpha(pixels, size, 128, 4).Should().Be(255, "the gold rim reaches the edge");
+    }
+
+    [AvaloniaFact]
+    public void SmallIcon_IsTheFlatGoldMarkOnBlack()
+    {
+        var (pixels, size) = ReadPixels("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-small-64.png");
+        var gold = Color.Parse("#E0B13C");
+        var opaque = Enumerable.Range(0, size * size).Select(i => Pixel(pixels, i)).Where(c => c.A == 255).ToList();
+
+        // The pouch and coin in the brand gold, the tile and the cut-outs in the brand black
+        opaque.Count(c => c == gold).Should().BeGreaterThan(opaque.Count / 5);
+        opaque.Count(c => c == Color.Parse("#0A0A0A")).Should().BeGreaterThan(opaque.Count / 5);
+        Alpha(pixels, size, 0, 0).Should().Be(0);
+    }
+
+    private static (byte[] Pixels, int Size) ReadPixels(string uri)
+    {
+        using var stream = AssetLoader.Open(new Uri(uri));
+        using var bitmap = new Bitmap(stream);
+        var size = bitmap.PixelSize.Width;
+        bitmap.PixelSize.Height.Should().Be(size, "icons are square");
+        var stride = size * 4;
+        var buffer = Marshal.AllocHGlobal(stride * size);
+        try
+        {
+            bitmap.CopyPixels(new PixelRect(0, 0, size, size), buffer, stride * size, stride);
+            var pixels = new byte[stride * size];
+            Marshal.Copy(buffer, pixels, 0, pixels.Length);
+            if (bitmap.Format != PixelFormat.Bgra8888)
+                throw new InvalidOperationException($"Unexpected pixel format {bitmap.Format}");
+            return (pixels, size);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static byte Alpha(byte[] pixels, int size, int x, int y) => pixels[((y * size) + x) * 4 + 3];
+
+    private static Color Pixel(byte[] pixels, int index) =>
+        Color.FromArgb(pixels[index * 4 + 3], pixels[index * 4 + 2], pixels[index * 4 + 1], pixels[index * 4]);
 
     private static void AssertLockup(Window window)
     {

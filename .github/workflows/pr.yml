@@ -69,7 +69,7 @@ jobs:
             --filter "FullyQualifiedName~MakeItOffline.UI.Tests.Views.BrandRenderTests" \
             --blame-hang-timeout 1m \
             --verbosity minimal
-          cp packaging/icons/linux/jo3ba-16.png packaging/icons/linux/jo3ba-32.png packaging/icons/linux/jo3ba-256.png brand-screenshots/
+          cp packaging/icons/linux/jo3ba-16.png packaging/icons/linux/jo3ba-32.png packaging/icons/linux/jo3ba-48.png packaging/icons/linux/jo3ba-256.png brand-screenshots/
 
       - name: Upload the brand screens
         if: always()

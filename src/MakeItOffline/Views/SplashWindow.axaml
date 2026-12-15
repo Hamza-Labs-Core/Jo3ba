@@ -55,16 +55,16 @@
                 <Border x:Name="BrandLockup"
                         Background="{StaticResource BrandBlackBrush}"
                         CornerRadius="14"
-                        Padding="10,8,16,8"
+                        Padding="8,8,18,8"
                         HorizontalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
                         <Image Source="/Assets/Brand/jo3ba-icon-256.png"
-                               Width="44" Height="44"
+                               Width="48" Height="48"
                                RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <Path Data="{StaticResource BrandWordmarkGeometry}"
                               Fill="{StaticResource BrandGoldBrush}"
                               Stretch="Uniform"
-                              Height="34"
+                              Height="32"
                               VerticalAlignment="Center"
                               AutomationProperties.Name="Jo3ba"/>
                     </StackPanel>
