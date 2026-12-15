@@ -85,6 +85,23 @@ public class SubscriptionsViewModelTests
     }
 
     [Fact]
+    public async Task ChannelDetails_ViewInLibraryClosesTheDetailsFirst()
+    {
+        // The Library shows the same panel, so it must not stay open over the videos it leads to
+        var channel = new Channel { Id = 6, Name = "Channel", Url = "https://www.youtube.com/@six", IsSubscribed = true };
+        _service.Setup(s => s.GetChannelStatisticsAsync(6)).ReturnsAsync(new ChannelStatistics());
+        _service.Setup(s => s.GetChannelVideosAsync(6, It.IsAny<int>())).ReturnsAsync(Array.Empty<Video>());
+        await _viewModel.ShowChannelDetailsCommand.ExecuteAsync(channel);
+        bool? openWhenNavigating = null;
+        _viewModel.NavigateToChannelVideos += (id, _) => openWhenNavigating = _viewModel.IsChannelDetailsOpen;
+
+        _viewModel.ViewChannelVideosCommand.Execute(channel);
+
+        openWhenNavigating.Should().BeFalse();
+        _viewModel.DetailsChannel.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ChannelDetails_CopyTextCopiesTheUrlAndFolder()
     {
         var copied = new List<string?>();

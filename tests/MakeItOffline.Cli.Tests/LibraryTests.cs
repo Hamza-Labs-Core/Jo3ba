@@ -331,10 +331,10 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         (await app.RunAsync("vm", "get", "MainWindow.CurrentView")).Trim().Should().Be("Library", "the details open over the Library");
 
         // Every value can be selected and copied
-        (await app.RunAsync("get", "Channel name")).Should().Be("Seeded channel");
-        (await app.RunAsync("get", "Channel name", "selectable")).Should().Be("yes");
-        (await app.RunAsync("get", "Channel address", "selectable")).Should().Be("yes");
-        (await app.RunAsync("get", "Channel folder", "selectable")).Should().Be("yes");
+        (await app.RunAsync("get", "#DetailsChannelName")).Should().Be("Seeded channel");
+        (await app.RunAsync("get", "#DetailsChannelName", "selectable")).Should().Be("yes");
+        (await app.RunAsync("get", "#DetailsChannelUrl", "selectable")).Should().Be("yes");
+        (await app.RunAsync("get", "#DetailsChannelFolder", "selectable")).Should().Be("yes");
         if (!AppFixture.IsVisible)
         {
             await app.RunAsync("click", "Copy channel address");

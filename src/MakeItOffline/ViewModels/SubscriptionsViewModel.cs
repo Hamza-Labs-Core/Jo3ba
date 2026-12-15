@@ -1638,6 +1638,10 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (channel == null)
             return;
 
+        // The Library hosts the same details panel: close it so it does not cover the videos it leads to
+        if (IsChannelDetailsOpen)
+            CloseChannelDetails();
+
         NavigateToChannelVideos?.Invoke(channel.Id, channel.Name ?? "Channel");
     }
 
