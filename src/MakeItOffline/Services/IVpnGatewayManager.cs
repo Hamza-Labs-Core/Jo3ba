@@ -64,6 +64,12 @@ public interface IVpnGatewayManager : IDisposable
     Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(string? routeName, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// As <see cref="EnsureRouteRunningAsync(string?, CancellationToken)"/>, and a Proton pool connection is not put on
+    /// (or kept on) any of <paramref name="avoidServers"/>: the servers this download already failed on.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(string? routeName, IReadOnlyCollection<string> avoidServers, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Stops a running managed VPN route gateway.
     /// </summary>
     void StopRoute(string routeName);
@@ -110,6 +116,15 @@ public interface IVpnGatewayManager : IDisposable
 
     /// <summary>Connections currently in use by a job.</summary>
     int LeasedRouteCount { get; }
+
+    /// <summary>
+    /// Checks that a route passes traffic, with one HTTPS request through its SOCKS gateway that must answer within
+    /// seconds. Returns null when it does, and for Direct, unknown and manual gateways (only the routes the app runs
+    /// are checked); otherwise what failed. A route that passed is not checked again for a short while, unless
+    /// <paramref name="fresh"/> asks for a new check (a download that stopped making progress). A result from
+    /// before the route stopped or moved to another server is never used.
+    /// </summary>
+    Task<string?> CheckRouteHealthAsync(string? routeName, bool fresh, CancellationToken cancellationToken = default);
 
     /// <summary>Clears every blocked mark so those servers can be picked again. Returns how many were cleared.</summary>
     Task<int> UnblockProtonServersAsync(CancellationToken cancellationToken = default);

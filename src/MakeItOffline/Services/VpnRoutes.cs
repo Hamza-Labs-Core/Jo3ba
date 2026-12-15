@@ -70,6 +70,32 @@ internal static class VpnRoutes
         options.Proxy = matches[0].Endpoint;
         // A user or system yt-dlp config could specify a different proxy or an external downloader.
         options.IgnoreConfig = true;
+        ApplyFailFast(options);
+    }
+
+    /// <summary>Seconds a proxied socket may stay silent before yt-dlp gives up on it (yt-dlp's default is 20).</summary>
+    public const int ProxiedSocketTimeoutSeconds = 15;
+
+    /// <summary>HTTP retries through a proxy (yt-dlp's default is 10).</summary>
+    public const int ProxiedRetries = 3;
+
+    /// <summary>Retries of one fragment through a proxy (yt-dlp's default is 10).</summary>
+    public const int ProxiedFragmentRetries = 3;
+
+    /// <summary>Retries of the page, player and JS challenge requests through a proxy (yt-dlp's default is 3).</summary>
+    public const int ProxiedExtractorRetries = 1;
+
+    /// <summary>
+    /// A dead VPN route made yt-dlp wait 20 s per read and retry 10 times per stream and 3 times per page request,
+    /// so one attempt took 20 to 30 minutes to fail. Through a route, fail within a minute or two instead: the
+    /// download then moves to another route and resumes from the part files.
+    /// </summary>
+    public static void ApplyFailFast(OptionSet options)
+    {
+        options.SocketTimeout = ProxiedSocketTimeoutSeconds;
+        options.Retries = ProxiedRetries;
+        options.FragmentRetries = ProxiedFragmentRetries;
+        options.ExtractorRetries = ProxiedExtractorRetries;
     }
 
     public static void ApplyToDownload(OptionSet options, string? configuration, string? name)

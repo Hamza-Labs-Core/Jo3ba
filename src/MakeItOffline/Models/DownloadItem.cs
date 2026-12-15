@@ -139,6 +139,7 @@ public partial class DownloadItem : ObservableObject
     private long _downloadedBytes = 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PartialSummary))]
     private long _totalBytes = 0;
 
     [ObservableProperty]
@@ -146,6 +147,28 @@ public partial class DownloadItem : ObservableObject
 
     [ObservableProperty]
     private string _errorMessage = string.Empty;
+
+    /// <summary>
+    /// What yt-dlp warned about in the last attempt (retried requests, JS challenge notes, a subtitle that could not
+    /// be fetched). Never the reason a download failed: that is <see cref="ErrorMessage"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarnings))]
+    private string _warnings = string.Empty;
+
+    public bool HasWarnings => !string.IsNullOrWhiteSpace(Warnings);
+
+    /// <summary>Bytes of unfinished part files kept on disk after a failed attempt; the next attempt resumes them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PartialSummary))]
+    private long _partialBytes;
+
+    /// <summary>"Partial: 229 MB of ~1.2 GB kept for resume", or null when nothing is kept.</summary>
+    public string? PartialSummary => PartialBytes <= 0
+        ? null
+        : TotalBytes > PartialBytes
+            ? $"Partial: {FormatBytes(PartialBytes)} of ~{FormatBytes(TotalBytes)} kept for resume"
+            : $"Partial: {FormatBytes(PartialBytes)} kept for resume";
 
     /// <summary>
     /// What went wrong in the last attempt, which decides whether to try again

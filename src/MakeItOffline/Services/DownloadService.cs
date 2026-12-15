@@ -10,6 +10,7 @@ using MakeItOffline.Avalonia.Common;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Logging;
 using YoutubeDLSharp;
 using YoutubeDLSharp.Metadata;
 using YoutubeDLSharp.Options;
@@ -416,72 +417,94 @@ public partial class DownloadService
                 // A pinned connection is still one job at a time
                 using var pinnedLease = route == null ? null : await LeaseConnectionAsync(item, [route], cancellationToken);
                 item.ActiveVpnRoute = route ?? VpnRoutes.Direct;
-                AppendRoute(terminal, route, switching: false);
-                var available = await EnsureRouteRunningAsync(route, cancellationToken);
-                if (!available.Success)
+                var triedServers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                // A pinned Proton connection moves to another server when its server fails, up to three servers
+                for (var server = 1; ; server++)
                 {
-                    SetRouteFailure(item, terminal, route, available.ErrorMessage);
+                    AppendRoute(terminal, route, switching: server > 1);
+                    if (await TryRouteAsync(item, profile, terminal, route, triedServers, cancellationToken))
+                        return true;
+                    // A stopped (paused, cancelled) download ends here: its route is not blamed and no other server is tried
+                    if (cancellationToken.IsCancellationRequested)
+                        return false;
+                    RememberTriedServer(item, triedServers);
                     await RotateRouteAfterFailureAsync(route, item, cancellationToken);
-                    return false;
+                    if (cancellationToken.IsCancellationRequested ||
+                        route == null || item.ErrorType != YtDlpErrorType.VpnRouteUnavailable)
+                        return false;
+                    if (server >= MaxServersPerPinnedRoute || !IsPoolConnection(route) || HasStartedRecording(item))
+                    {
+                        DescribeNoRouteWorked(item, terminal, [route]);
+                        return false;
+                    }
+
+                    _logger.LogWarning("Pinned route {Route} failed; moving it to another server (try {Try}/{Max}): {Url}",
+                        route, server + 1, MaxServersPerPinnedRoute, item.Url);
+                    terminal.AppendLine($"VPN route {route} failed. Moving it to another server and resuming...");
+                    item.ProgressInfo = $"Moving {route} to another server...";
+                    item.Status = Models.DownloadStatus.Downloading;
+                    item.ErrorMessage = string.Empty;
                 }
-                ShowActiveServer(item, terminal, route);
-                var downloaded = await DownloadVideoOnceAsync(item, profile, terminal, route, cancellationToken);
-                if (!downloaded)
-                    await RotateRouteAfterFailureAsync(route, item, cancellationToken);
-                return downloaded;
             }
 
-            // One download per connection: each attempt takes a free connection, a retry takes another one
+            // One download per connection: each attempt takes a free connection, a retry takes another one.
+            // A route that fails (dead tunnel, SOCKS error, no progress) does not use up one of the three
+            // attempts: the download moves to the next route and resumes from its part files.
             var connections = automaticRoutes.Select(candidate => candidate.Name).ToList();
             var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var attempts = Math.Min(3, connections.Count);
+            var serversTried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var failedRoutes = new List<string>();
+            var attempts = 0;
             string? previousRoute = null;
-            for (var attempt = 0; attempt < attempts; attempt++)
+            while (true)
             {
                 var candidates = connections.Where(name => !tried.Contains(name)).ToList();
                 if (candidates.Count == 0)
-                    return false;
+                    break;
                 using var lease = await LeaseConnectionAsync(item, candidates, cancellationToken);
-                var route = new { Name = lease?.Route ?? candidates[0] };
-                tried.Add(route.Name);
+                var route = lease?.Route ?? candidates[0];
+                tried.Add(route);
                 if (previousRoute != null)
                 {
-                    terminal.AppendLine($"Switching VPN server: {previousRoute} -> {route.Name}");
-                    item.ProgressInfo = $"Switching from {previousRoute} to {route.Name}...";
+                    // The last route's error stays until another route is tried, for the "no route worked" message
+                    item.ErrorMessage = string.Empty;
+                    terminal.AppendLine($"Switching VPN server: {previousRoute} -> {route}");
+                    item.ProgressInfo = $"Switching from {previousRoute} to {route}...";
                 }
-                item.ActiveVpnRoute = route.Name;
-                AppendRoute(terminal, route.Name, switching: attempt > 0);
-                var available = await EnsureRouteRunningAsync(route.Name, cancellationToken);
-                var success = false;
-                if (available.Success)
-                {
-                    ShowActiveServer(item, terminal, route.Name);
-                    success = await DownloadVideoOnceAsync(item, profile, terminal, route.Name, cancellationToken);
-                    if (success)
-                        return true;
-                }
-                else
-                {
-                    SetRouteFailure(item, terminal, route.Name, available.ErrorMessage);
-                }
+                item.ActiveVpnRoute = route;
+                AppendRoute(terminal, route, switching: previousRoute != null);
+                if (await TryRouteAsync(item, profile, terminal, route, serversTried, cancellationToken))
+                    return true;
+                // A stopped (paused, cancelled) download ends here: its route is not blamed
+                if (cancellationToken.IsCancellationRequested)
+                    return false;
 
-                await RotateRouteAfterFailureAsync(route.Name, item, cancellationToken);
+                RememberTriedServer(item, serversTried);
+                await RotateRouteAfterFailureAsync(route, item, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (attempt + 1 >= attempts || !ShouldCycleRoute(item.Url, item.ErrorType))
+                var routeFailed = item.ErrorType == YtDlpErrorType.VpnRouteUnavailable;
+                if (routeFailed)
+                    failedRoutes.Add(route);
+                else
+                    attempts++;
+                _logger.LogInformation(
+                    "Route attempt failed: Url={Url}, Route={Route}, ErrorType={ErrorType}, RouteFailure={RouteFailure}, Attempts={Attempts}/{MaxAttempts}, RoutesLeft={RoutesLeft}",
+                    item.Url, route, item.ErrorType, routeFailed, attempts, MaxAttemptsAcrossRoutes, connections.Count - tried.Count);
+                if (!ShouldCycleRoute(item.Url, item.ErrorType) || attempts >= MaxAttemptsAcrossRoutes)
                     return false;
                 // Another server would start the recording again from nothing
-                if (item.IsLiveRecording && item.DownloadedBytes > 0)
+                if (HasStartedRecording(item))
                 {
                     _logger.LogWarning("Not switching VPN server for a recording that has started: {Url}", item.Url);
                     return false;
                 }
 
-                previousRoute = route.Name;
+                previousRoute = route;
                 item.Status = Models.DownloadStatus.Downloading;
-                item.ErrorMessage = string.Empty;
-                item.ErrorType = YtDlpErrorType.Unknown;
             }
 
+            if (failedRoutes.Count > 0 && item.ErrorType == YtDlpErrorType.VpnRouteUnavailable)
+                DescribeNoRouteWorked(item, terminal, failedRoutes);
             return false;
         }
         finally
@@ -657,12 +680,17 @@ public partial class DownloadService
                 else
                     progressContext.Post(_ => ShowSpeed(), null);
             }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            // Watches a run through a VPN route for progress (see RunWatchedAsync)
+            RouteStallWatchdog? watchdog = null;
+            var watchdogLock = new object();
             using var progressReporter = new OperationProgress<DownloadProgress>(p =>
             {
                 // Update download item with progress
                 if (p.State == DownloadState.PostProcessing)
                 {
                     item.ProgressInfo = "Processing...";
+                    lock (watchdogLock)
+                        watchdog?.ReportPostProcessing();
                 }
                 else if (p.Progress > 0)
                 {
@@ -672,6 +700,8 @@ public partial class DownloadService
                     item.DownloadedBytes = (long)(item.TotalBytes * p.Progress);
                     fraction = p.Progress;
                     fileSize = item.TotalBytes;
+                    lock (watchdogLock)
+                        watchdog?.ReportBytes(item.DownloadedBytes, DateTime.UtcNow);
                     speed.Report(fraction, fileSize, DateTime.UtcNow);
                     ShowSpeed();
 
@@ -774,8 +804,25 @@ public partial class DownloadService
             VpnRoutes.Apply(fetchOptions, vpnGateways, activeRoute);
             fetchOptions.Format = options.Format;
             login?.ApplyTo(fetchOptions);
-            var metadataResult = await _ytdl.RunVideoDataFetchAsync(item.Url, overrideOptions: fetchOptions, ct: cancellationToken);
+            var routed = activeRoute != null && !VpnRoutes.IsDirect(activeRoute);
+            bool IsRouteFailure(RunResult<VideoData>? fetched) =>
+                routed && fetched is { Success: false } &&
+                ParseYtDlpError(fetched.ErrorOutput, item.Url) == YtDlpErrorType.VpnRouteUnavailable;
+            bool IsRouteFailedRun(RunResult<string> run) =>
+                routed && !run.Success && ParseYtDlpError(run.ErrorOutput, item.Url) == YtDlpErrorType.VpnRouteUnavailable;
+
+            var metadataResult = await FetchMetadataAsync(item.Url, fetchOptions, activeRoute, cancellationToken);
             VideoData? videoData = metadataResult?.Data;
+
+            // A route that cannot even load the page will not download the video: fail now and let the caller
+            // move to another route, instead of letting yt-dlp spend minutes more on it
+            RunResult<string>? routeFailedEarly = null;
+            if (IsRouteFailure(metadataResult))
+            {
+                _logger.LogWarning("Route {Route} failed while loading the video page; not starting the download: {Url}",
+                    activeRoute, item.Url);
+                routeFailedEarly = new RunResult<string>(false, metadataResult!.ErrorOutput, null!);
+            }
 
             if (videoData != null)
             {
@@ -831,12 +878,149 @@ public partial class DownloadService
                 _logger.LogInformation("ExternalDownloader={ExternalDownloader}, Arguments={Arguments}",
                     external.Executable, string.IsNullOrEmpty(external.Arguments) ? "(none)" : "[redacted]");
             var restartedRange = false;
+            var droppedSideFiles = false;
+            var sideFileNotes = new List<string>();
+
+            // One yt-dlp run. Through a VPN route it is watched: no progress for a while checks the route, and no
+            // progress for longer stops the run so the caller continues on another route from the part files.
+            async Task<RunResult<string>> RunWatchedAsync(string url, OptionSet downloadOptions)
+            {
+                if (!routed || item.IsLiveRecording)
+                {
+                    return await _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
+                        output: lineOutput, ct: cancellationToken, overrideOptions: downloadOptions);
+                }
+
+                using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                string? stallReason = null;
+                var checking = 0;
+                Task? probe = null;
+                var dog = new RouteStallWatchdog(DateTime.UtcNow, StallLimit, StallCheckAfter);
+                lock (watchdogLock)
+                    watchdog = dog;
+
+                void Stop(string reason)
+                {
+                    if (Interlocked.CompareExchange(ref stallReason, reason, null) != null)
+                        return;
+                    try
+                    {
+                        stalled.Cancel();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
+                }
+
+                using (var timer = new Timer(_ =>
+                {
+                    StallDecision decision;
+                    TimeSpan quiet;
+                    lock (watchdogLock)
+                    {
+                        decision = dog.Evaluate(DateTime.UtcNow);
+                        quiet = dog.SinceProgress(DateTime.UtcNow);
+                    }
+
+                    if (decision == StallDecision.SwitchRoute)
+                    {
+                        Stop($"No progress through VPN route {activeRoute} for {(int)quiet.TotalSeconds} seconds.");
+                    }
+                    else if (decision == StallDecision.CheckRoute && _vpnGatewayManager != null &&
+                             Interlocked.Exchange(ref checking, 1) == 0)
+                    {
+                        _logger.LogInformation("No progress through {Route} for {Seconds}s; checking the route: {Url}",
+                            activeRoute, (int)quiet.TotalSeconds, url);
+                        // A fresh check: the result cached by the check before the download says nothing about now
+                        Volatile.Write(ref probe, Task.Run(async () =>
+                        {
+                            try
+                            {
+                                var error = await _vpnGatewayManager.CheckRouteHealthAsync(activeRoute, fresh: true, stalled.Token);
+                                if (error != null)
+                                    Stop($"VPN route {activeRoute} stopped answering during the download: {error}");
+                            }
+                            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+                            {
+                            }
+                            finally
+                            {
+                                Volatile.Write(ref checking, 0);
+                            }
+                        }));
+                    }
+                }, null, StallCheckInterval, StallCheckInterval))
+                {
+                    try
+                    {
+                        var run = await _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
+                            output: lineOutput, ct: stalled.Token, overrideOptions: downloadOptions);
+                        if (Volatile.Read(ref stallReason) is not { } reason || cancellationToken.IsCancellationRequested)
+                            return run;
+                        return StalledRun(reason);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested &&
+                                                             Volatile.Read(ref stallReason) != null)
+                    {
+                        return StalledRun(Volatile.Read(ref stallReason)!);
+                    }
+                    finally
+                    {
+                        lock (watchdogLock)
+                            watchdog = null;
+                        // No new check starts once the timer is gone. A check still running belongs to this run: end
+                        // it and wait for it, so it cannot act on the next run or on a route that moved meanwhile
+                        await timer.DisposeAsync();
+                        if (Volatile.Read(ref probe) is { IsCompleted: false } pending)
+                        {
+                            try
+                            {
+                                stalled.Cancel();
+                                await pending;
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                _logger.LogDebug("Route check ended with {Error} after the run: {Url}", ex.Message, url);
+                            }
+                            catch (OperationCanceledException)
+                            {
+                            }
+                        }
+                    }
+                }
+
+                RunResult<string> StalledRun(string reason)
+                {
+                    _logger.LogWarning("Event: {Event}, Route={Route}, Url={Url}, Reason={Reason}",
+                        LogEvents.VpnRouteStalled, activeRoute, url, reason);
+                    terminal.AppendLine($"{reason} Stopping here; the part files are kept so another route resumes them.");
+                    return new RunResult<string>(false, [$"ERROR: VPN route unavailable: {reason}"], null!);
+                }
+            }
+
             async Task<RunResult<string>> RunDownloadAsync(string url, OptionSet downloadOptions)
             {
-                Task<RunResult<string>> RunAsync() => _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
-                    output: lineOutput, ct: cancellationToken, overrideOptions: downloadOptions);
+                Task<RunResult<string>> RunAsync() => RunWatchedAsync(url, downloadOptions);
 
                 var attempt = await RunAsync();
+
+                // Subtitles, a thumbnail or a description that could not be fetched never fail a download: fetch the
+                // video again without them, and say what is missing
+                if (!attempt.Success && !droppedSideFiles && !item.IsLiveRecording && !item.StopRecordingRequested &&
+                    YtDlpDiagnostics.OnlySideFileErrors(attempt.ErrorOutput))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    droppedSideFiles = true;
+                    var notes = YtDlpDiagnostics.DescribeSideFileProblems(attempt.ErrorOutput);
+                    sideFileNotes.AddRange(notes);
+                    _logger.LogWarning("Only companion files failed ({Notes}); downloading without them: DownloadId={DownloadId}",
+                        string.Join("; ", notes), downloadId);
+                    terminal.AppendLine($"Only a companion file failed ({string.Join("; ", notes)}). Downloading the video without it...");
+                    DropSideFiles(downloadOptions);
+                    downloadStartUtc = DateTime.UtcNow;
+                    attempt = await RunAsync();
+                }
+
                 if (attempt.Success || restartedRange || !_settings.AutoResumeEnabled || item.IsLiveRecording ||
                     item.StopRecordingRequested || !YtDlpOutput.IsRangeRejected(attempt.ErrorOutput))
                     return attempt;
@@ -852,12 +1036,14 @@ public partial class DownloadService
                 return await RunAsync();
             }
 
-            var result = runStreamlink
+            var result = routeFailedEarly ?? (runStreamlink
                 ? await external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger)
-                : await RunDownloadAsync(item.Url, options);
+                : await RunDownloadAsync(item.Url, options));
+            // Fallbacks below go through the same route: no use when the route itself failed
+            bool RouteFailed() => IsRouteFailedRun(result);
 
             var usedFallback = false;
-            if (!useStreamlink && !result.Success && IsYouTube(item.Url) && YtDlpOutput.IsForbidden(result.ErrorOutput))
+            if (!useStreamlink && !result.Success && !RouteFailed() && IsYouTube(item.Url) && YtDlpOutput.IsForbidden(result.ErrorOutput))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 _logger.LogWarning("YouTube refused the download, trying the fallback client: DownloadId={DownloadId}, URL={Url}",
@@ -872,10 +1058,18 @@ public partial class DownloadService
 
                 options.ExtractorArgs = FallbackExtractorArgs;
                 fetchOptions.ExtractorArgs = FallbackExtractorArgs;
-                metadataResult = await _ytdl.RunVideoDataFetchAsync(item.Url, overrideOptions: fetchOptions, ct: cancellationToken);
+                metadataResult = await FetchMetadataAsync(item.Url, fetchOptions, activeRoute, cancellationToken);
                 videoData = metadataResult?.Data ?? videoData;
-                downloadStartUtc = DateTime.UtcNow;
-                result = await RunDownloadAsync(item.Url, options);
+                if (IsRouteFailure(metadataResult))
+                {
+                    // The route died meanwhile: the caller moves to another one
+                    result = new RunResult<string>(false, metadataResult!.ErrorOutput, null!);
+                }
+                else
+                {
+                    downloadStartUtc = DateTime.UtcNow;
+                    result = await RunDownloadAsync(item.Url, options);
+                }
             }
 
             var activeUrl = item.Url;
@@ -919,7 +1113,7 @@ public partial class DownloadService
                 result = await RunDownloadAsync(activeUrl, options);
             }
 
-            if (!runStreamlink && !result.Success && !item.StopRecordingRequested && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
+            if (!runStreamlink && !result.Success && !item.StopRecordingRequested && !RouteFailed() && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var primaryResult = result;
@@ -973,10 +1167,18 @@ public partial class DownloadService
                 StripThirdPartyAuth(mirrorOptions);
 
                 activeUrl = mirrorDownloadUrl;
-                var mirrorMetadata = await _ytdl.RunVideoDataFetchAsync(mirrorDownloadUrl, overrideOptions: mirrorFetchOptions, ct: cancellationToken);
+                var mirrorMetadata = await FetchMetadataAsync(mirrorDownloadUrl, mirrorFetchOptions, activeRoute, cancellationToken);
                 videoData = mirrorMetadata?.Data ?? videoData;
-                downloadStartUtc = DateTime.UtcNow;
-                var mirrorResult = await RunDownloadAsync(mirrorDownloadUrl, mirrorOptions);
+                RunResult<string> mirrorResult;
+                if (IsRouteFailure(mirrorMetadata))
+                {
+                    mirrorResult = new RunResult<string>(false, mirrorMetadata!.ErrorOutput, null!);
+                }
+                else
+                {
+                    downloadStartUtc = DateTime.UtcNow;
+                    mirrorResult = await RunDownloadAsync(mirrorDownloadUrl, mirrorOptions);
+                }
 
                 if (mirrorResult.Success)
                 {
@@ -985,6 +1187,14 @@ public partial class DownloadService
                     _logger.LogInformation(
                         "Download succeeded via mirror fallback: DownloadId={DownloadId}, MirrorName={MirrorName}, OriginalUrl={Url}, MirrorUrl={MirrorUrl}",
                         downloadId, activeMirror?.Name ?? "mirror", item.Url, mirrorDownloadUrl);
+                }
+                else if (IsRouteFailedRun(mirrorResult))
+                {
+                    // The route failed while trying the mirror: that is what the caller acts on (another route)
+                    result = mirrorResult;
+                    _logger.LogWarning(
+                        "Mirror fallback failed because VPN route {Route} failed; reporting the route failure: DownloadId={DownloadId}, MirrorUrl={MirrorUrl}",
+                        activeRoute, downloadId, mirrorDownloadUrl);
                 }
                 else
                 {
@@ -1064,7 +1274,22 @@ public partial class DownloadService
                 _logger.LogInformation("Download completed successfully: DownloadId={DownloadId}, VideoId={VideoId}, Title={Title}, Duration={Duration}s, FileSize={FileSize}MB, DownloadTime={DownloadTime}s",
                     downloadId, videoEntity.Id, videoEntity.Title, durationSeconds, fileSizeBytes / 1024.0 / 1024.0, stopwatch.Elapsed.TotalSeconds);
 
+                // What went wrong on the side stays visible as a note; it does not make the download a failure
+                var warnings = DescribeWarnings(sideFileNotes, result.ErrorOutput);
+                // Only something the user would miss (a subtitle, an error yt-dlp printed) changes the status text;
+                // yt-dlp's routine warnings stay in the collapsed Warnings section
+                var notable = sideFileNotes.Count > 0 || YtDlpDiagnostics.DescribeSideFileProblems(result.ErrorOutput).Count > 0 ||
+                              YtDlpDiagnostics.FatalErrors(result.ErrorOutput).Count > 0;
+                if (notable)
+                {
+                    _logger.LogWarning("Download completed with warnings: DownloadId={DownloadId}, Url={Url}, Warnings={Warnings}",
+                        downloadId, item.Url, LoginConfigFiles.Redact(warnings, login?.Secret));
+                }
+
                 item.FilePath = outputPath;
+                item.ErrorMessage = string.Empty;
+                item.Warnings = LoginConfigFiles.Redact(warnings, login?.Secret);
+                item.PartialBytes = 0;
                 item.Status = Models.DownloadStatus.Complete;
                 item.Progress = 100;
                 item.CompletedDate = DateTime.Now;
@@ -1075,7 +1300,7 @@ public partial class DownloadService
                     ? "Complete (via mirror)"
                     : usedFallback
                         ? "Complete in low quality. Update yt-dlp for the best quality"
-                        : "Complete";
+                        : notable ? "Complete with warnings" : "Complete";
 
                 terminal.AppendLine(new string('-', 50));
                 terminal.AppendLine($"Download completed successfully!");
@@ -1092,23 +1317,21 @@ public partial class DownloadService
                 stopwatch.Stop();
                 MarkRecordingInterrupted(videoEntity, item);
 
-                // Update video entity with failure
-                var errorLines = YtDlpOutput.GetErrors(result.ErrorOutput);
-                var errorMessage = errorLines.Length > 0
-                    ? LoginConfigFiles.Redact(string.Join("\n", errorLines), login?.Secret)
-                    : "Download failed";
-
-                // Parse and classify the error type
-                errorMessage = VpnRoutes.DescribeError(activeRoute, errorMessage);
-                var errorType = ParseYtDlpError(errorMessage.Split('\n'), item.Url);
-                errorMessage = ErrorMessageProvider.DescribeYtDlpFailure(errorType, errorMessage);
+                // The fatal ERROR line decides what failed and is what the user reads. Warnings printed before it
+                // (retried requests, JS challenge notes) are kept apart, so they are not mistaken for the reason.
+                var errorType = ParseYtDlpError(result.ErrorOutput, item.Url);
+                var fatalLine = YtDlpDiagnostics.FatalLine(result.ErrorOutput);
+                var errorMessage = fatalLine != null
+                    ? LoginConfigFiles.Redact(fatalLine, login?.Secret)
+                    : YtDlpDiagnostics.NonWarnings(result.ErrorOutput) is { Count: > 0 } printed
+                        ? LoginConfigFiles.Redact(string.Join("\n", printed.TakeLast(3)), login?.Secret)
+                        : "Download failed";
                 var isRetryable = IsRetryableError(errorType);
 
                 _logger.LogWarning("Download error classified: DownloadId={DownloadId}, ErrorType={ErrorType}, IsRetryable={IsRetryable}",
                     downloadId, errorType, isRetryable);
 
                 videoEntity.Status = Models.Data.DownloadStatus.Failed;
-                videoEntity.ErrorMessage = $"[{errorType}] {errorMessage}";
                 if (errorType == YtDlpErrorType.VideoUnavailable)
                 {
                     videoEntity.IsMissing = true;
@@ -1129,14 +1352,32 @@ public partial class DownloadService
                         videoEntity.Id, videoEntity.PartialFilePath);
                 }
 
+                var keptBytes = _settings.KeepPartialDownloads ? KeptBytes(output) : 0;
+                if (errorType == YtDlpErrorType.VpnRouteUnavailable)
+                {
+                    // "Connection through VPN route Proton 1 timed out while downloading the video (gave up after
+                    // 10 retries). 229 MB kept for resume." and yt-dlp's own line under it
+                    var plain = YtDlpDiagnostics.DescribeProxyFailure(fatalLine ?? errorMessage, activeRoute, keptBytes);
+                    errorMessage = $"{plain}\n{errorMessage}";
+                }
+                else if (keptBytes > 0)
+                {
+                    errorMessage = $"{errorMessage}\n{YtDlpDiagnostics.FormatBytes(keptBytes)} kept for resume.";
+                }
+
+                errorMessage = ErrorMessageProvider.DescribeYtDlpFailure(errorType, errorMessage);
+                videoEntity.ErrorMessage = $"[{errorType}] {errorMessage}";
                 await SaveVideoAsync(item, videoEntity);
 
-                _logger.LogError("Download failed: DownloadId={DownloadId}, URL={Url}, Duration={Duration}s, Error={ErrorMessage}",
-                    downloadId, item.Url, stopwatch.Elapsed.TotalSeconds, LoginConfigFiles.Redact(string.Join("\n", result.ErrorOutput ?? []), login?.Secret));
+                var warningText = LoginConfigFiles.Redact(DescribeWarnings([], YtDlpDiagnostics.Warnings(result.ErrorOutput)), login?.Secret);
+                _logger.LogError("Download failed: DownloadId={DownloadId}, URL={Url}, Route={Route}, Duration={Duration}s, ErrorType={ErrorType}, Error={ErrorMessage}, KeptBytes={KeptBytes}, Warnings={Warnings}",
+                    downloadId, item.Url, activeRoute ?? VpnRoutes.Direct, stopwatch.Elapsed.TotalSeconds, errorType, errorMessage, keptBytes, warningText);
 
                 item.Status = Models.DownloadStatus.Failed;
                 item.ErrorMessage = errorMessage;
                 item.ErrorType = errorType;
+                item.Warnings = warningText;
+                item.PartialBytes = keptBytes;
 
                 terminal.AppendLine(new string('-', 50));
                 terminal.AppendLine($"Download FAILED [{errorType}]: {errorMessage}");
@@ -1558,6 +1799,108 @@ public partial class DownloadService
         }
     }
 
+    /// <summary>Failed attempts (other than a failed route) before a download gives up on switching routes.</summary>
+    internal const int MaxAttemptsAcrossRoutes = 3;
+
+    /// <summary>Servers a pinned Proton connection tries before the download fails.</summary>
+    internal const int MaxServersPerPinnedRoute = 3;
+
+    /// <summary>
+    /// One attempt on one route: start its gateway, check that it passes traffic, then download. A route that
+    /// cannot start or does not answer fails at once as <see cref="YtDlpErrorType.VpnRouteUnavailable"/>,
+    /// before yt-dlp spends minutes on it.
+    /// </summary>
+    private async Task<bool> TryRouteAsync(
+        DownloadItem item,
+        DownloadProfile? profile,
+        TerminalInstance terminal,
+        string? route,
+        IReadOnlyCollection<string> avoidServers,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var available = await EnsureRouteRunningAsync(route, avoidServers, cancellationToken);
+            if (!available.Success)
+            {
+                SetRouteFailure(item, terminal, route, available.ErrorMessage);
+                return false;
+            }
+
+            // The server is known before the check, so a failed check moves the route off this server only
+            ShowActiveServer(item, terminal, route);
+
+            // Only the routes this app runs are checked (see CheckRouteHealthAsync); Direct is never checked
+            if (route != null && _vpnGatewayManager != null)
+            {
+                item.ProgressInfo = $"Checking VPN route {route}...";
+                var unhealthy = await _vpnGatewayManager.CheckRouteHealthAsync(route, fresh: false, cancellationToken);
+                if (unhealthy != null)
+                {
+                    _logger.LogWarning("Route {Route} failed its check before the download; trying another: {Error}, Url={Url}",
+                        route, unhealthy, item.Url);
+                    SetRouteFailure(item, terminal, route, unhealthy);
+                    return false;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Paused or cancelled while the route started or was checked: nothing was downloaded, nothing failed
+            _logger.LogInformation("Download stopped while VPN route {Route} was being prepared: Url={Url}, Status={Status}",
+                route ?? VpnRoutes.Direct, item.Url, item.Status);
+            if (item.Status == Models.DownloadStatus.Downloading)
+            {
+                item.Status = Models.DownloadStatus.Cancelled;
+                item.ProgressInfo = "Cancelled";
+            }
+
+            return false;
+        }
+
+        return await DownloadVideoOnceAsync(item, profile, terminal, route, cancellationToken);
+    }
+
+    /// <summary>The server a failed attempt used, so the next attempt of this download is not put on it again.</summary>
+    private static void RememberTriedServer(DownloadItem item, HashSet<string> tried)
+    {
+        if (item.ErrorType == YtDlpErrorType.VpnRouteUnavailable || ShouldCycleRoute(item.Url, item.ErrorType))
+        {
+            if (!string.IsNullOrWhiteSpace(item.ActiveVpnServer))
+                tried.Add(item.ActiveVpnServer);
+        }
+    }
+
+    private bool IsPoolConnection(string route) =>
+        (_vpnGatewayManager?.GetRoutes() ?? [])
+            .Any(candidate => candidate.IsProtonPool && candidate.Name.Equals(route, StringComparison.OrdinalIgnoreCase));
+
+    private static bool HasStartedRecording(DownloadItem item) => item.IsLiveRecording && item.DownloadedBytes > 0;
+
+    /// <summary>
+    /// Every route tried failed. Says so, and why the download does not go direct instead: it was set to use the
+    /// VPN, and there is no setting that allows falling back to a direct connection.
+    /// </summary>
+    private void DescribeNoRouteWorked(DownloadItem item, TerminalInstance terminal, IReadOnlyList<string> failedRoutes)
+    {
+        var names = failedRoutes.Count == 1
+            ? failedRoutes[0]
+            : $"{string.Join(", ", failedRoutes.Take(failedRoutes.Count - 1))} and {failedRoutes[^1]}";
+        var summary = failedRoutes.Count == 1
+            ? $"VPN route {names} failed and no other route is available."
+            : $"No VPN route worked: {names} all failed.";
+        var direct = "Not falling back to a direct connection: this download is set to go through the VPN. " +
+                     "Choose Direct as its route to download without the VPN.";
+        var last = item.ErrorMessage;
+        item.ErrorMessage = string.IsNullOrWhiteSpace(last) ? $"{summary} {direct}" : $"{summary} {direct}\nLast error: {last}";
+        item.ErrorType = YtDlpErrorType.VpnRouteUnavailable;
+        item.Status = Models.DownloadStatus.Failed;
+        item.ProgressInfo = "Failed";
+        terminal.AppendLine($"{summary} {direct}");
+        _logger.LogWarning("No VPN route worked: Url={Url}, FailedRoutes={Routes}, DirectFallback={DirectFallback}",
+            item.Url, string.Join(", ", failedRoutes), false);
+    }
+
     /// <summary>
     /// Takes one of <paramref name="candidates"/> for this download alone, waiting while all are busy.
     /// Null without a gateway manager (manual gateways only), where connections are not tracked.
@@ -1585,11 +1928,20 @@ public partial class DownloadService
 
     private async Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(
         string? route,
+        CancellationToken cancellationToken) =>
+        await EnsureRouteRunningAsync(route, Array.Empty<string>(), cancellationToken);
+
+    private async Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(
+        string? route,
+        IReadOnlyCollection<string> avoidServers,
         CancellationToken cancellationToken)
     {
-        return _vpnGatewayManager == null
-            ? (true, null)
-            : await _vpnGatewayManager.EnsureRouteRunningAsync(route, cancellationToken);
+        if (_vpnGatewayManager == null)
+            return (true, null);
+        // The first try of a download has nothing to avoid
+        return avoidServers.Count == 0
+            ? await _vpnGatewayManager.EnsureRouteRunningAsync(route, cancellationToken)
+            : await _vpnGatewayManager.EnsureRouteRunningAsync(route, avoidServers, cancellationToken);
     }
 
     private void AppendRoute(TerminalInstance terminal, string? route, bool switching)
@@ -1627,6 +1979,17 @@ public partial class DownloadService
         if (_vpnGatewayManager == null || string.IsNullOrWhiteSpace(route) || VpnRoutes.IsDirect(route) ||
             !ShouldCycleRoute(item.Url, item.ErrorType))
         {
+            return;
+        }
+
+        // Another download on the same connection may have moved it already: the server it has now did not fail
+        var current = (_vpnGatewayManager.GetRoutes() ?? [])
+            .FirstOrDefault(candidate => candidate.Name.Equals(route, StringComparison.OrdinalIgnoreCase))?.CurrentServer;
+        if (item.ActiveVpnServer != null && current != null &&
+            !current.Equals(item.ActiveVpnServer, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogInformation("Route {Route} already moved from {Failed} to {Current}; not moving it again: {Url}",
+                route, item.ActiveVpnServer, current, item.Url);
             return;
         }
 
@@ -2035,6 +2398,95 @@ public partial class DownloadService
         (reusedParts || !string.Equals(Path.GetExtension(mergedInto), ".mkv", StringComparison.OrdinalIgnoreCase)) &&
         (errorOutput ?? []).Any(line => line.Contains("Conversion failed", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>No progress through a VPN route for this long moves the download to another route.</summary>
+    internal TimeSpan StallLimit { get; set; } = RouteStallWatchdog.DefaultStallLimit;
+
+    /// <summary>No progress through a VPN route for this long checks the route.</summary>
+    internal TimeSpan StallCheckAfter { get; set; } = RouteStallWatchdog.DefaultCheckAfter;
+
+    /// <summary>How often a download through a VPN route is checked for progress.</summary>
+    internal TimeSpan StallCheckInterval { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>The longest a metadata fetch through a VPN route may take before the route counts as failed.</summary>
+    internal TimeSpan RoutedFetchLimit { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Fetches the video's details. Through a VPN route the fetch has a time limit, so a dead route fails in
+    /// minutes rather than after yt-dlp's own retries.
+    /// </summary>
+    private async Task<RunResult<VideoData>?> FetchMetadataAsync(string url, OptionSet fetchOptions, string? route, CancellationToken cancellationToken)
+    {
+        if (route == null || VpnRoutes.IsDirect(route))
+            return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: fetchOptions, ct: cancellationToken);
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(RoutedFetchLimit);
+        try
+        {
+            return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: fetchOptions, ct: limit.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            var reason = $"No answer through VPN route {route} within {(int)RoutedFetchLimit.TotalSeconds} seconds while loading the video page.";
+            _logger.LogWarning("Event: {Event}, Route={Route}, Url={Url}, Reason={Reason}", LogEvents.VpnRouteStalled, route, url, reason);
+            return new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: {reason}"], null!);
+        }
+    }
+
+    /// <summary>Turns off subtitles, thumbnail, description and comments for a second try without them.</summary>
+    internal static void DropSideFiles(OptionSet options)
+    {
+        options.WriteSubs = false;
+        options.WriteAutoSubs = false;
+        options.EmbedSubs = false;
+        options.WriteThumbnail = false;
+        options.EmbedThumbnail = false;
+        options.WriteDescription = false;
+        options.DeleteCustomOption("--write-comments");
+        // Last on the command line, so they win over a profile's own arguments
+        options.AddCustomOption("--no-write-subs", true);
+        options.AddCustomOption("--no-write-auto-subs", true);
+        options.AddCustomOption("--no-write-thumbnail", true);
+        options.AddCustomOption("--no-write-description", true);
+    }
+
+    /// <summary>
+    /// The warnings to show beside a download: a plain line for each missing companion file ("subtitles for 'en'
+    /// couldn't be downloaded (HTTP 429)"), then what yt-dlp printed. Empty when there is nothing to say.
+    /// </summary>
+    internal static string DescribeWarnings(IEnumerable<string> sideFileNotes, IEnumerable<string>? printed)
+    {
+        var lines = YtDlpDiagnostics.Clean(printed);
+        var notes = sideFileNotes.Concat(YtDlpDiagnostics.DescribeSideFileProblems(lines)).Distinct().ToList();
+        var parts = new List<string>();
+        if (notes.Count > 0)
+            parts.Add($"Completed with warnings: {string.Join("; ", notes)}");
+        parts.AddRange(lines.Take(MaxWarningLines));
+        if (lines.Count > MaxWarningLines)
+            parts.Add($"... and {lines.Count - MaxWarningLines} more lines");
+        return string.Join("\n", parts);
+    }
+
+    private const int MaxWarningLines = 40;
+
+    /// <summary>Bytes in the unfinished files a later attempt resumes.</summary>
+    private static long KeptBytes(DownloadOutput output)
+    {
+        long total = 0;
+        foreach (var file in output.FindUnfinishedFiles())
+        {
+            try
+            {
+                total += new FileInfo(file).Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        return total;
+    }
+
     private static readonly Regex FormatPartPattern = new(@"\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$", RegexOptions.Compiled);
 
     /// <summary>Whether a path is one of yt-dlp's per-format parts ("Talk.f401.mp4"), which it merges and deletes.</summary>
@@ -2263,15 +2715,22 @@ public partial class DownloadService
     /// <returns>The classified error type</returns>
     public static YtDlpErrorType ParseYtDlpError(string[]? errorOutput, string? url = null)
     {
-        if (errorOutput == null || errorOutput.Length == 0)
+        var lines = YtDlpDiagnostics.Clean(errorOutput);
+        if (lines.Count == 0)
         {
             return YtDlpErrorType.Unknown;
         }
 
-        // Warnings can contain the same words as errors
-        var combined = string.Join(" ", YtDlpOutput.GetErrors(errorOutput)).ToLowerInvariant();
+        // Warnings can contain the same words as errors, and yt-dlp prints them for requests it retried and
+        // recovered from. Only the fatal ERROR line decides: the last one, and a companion file (subtitles,
+        // thumbnail) failing only when nothing else failed. An earlier ERROR (a SOCKS timeout yt-dlp got past)
+        // never overrides the one that ended the run (a private video, a sign-in, a geo-block).
+        // With no ERROR line, only what is not a warning counts.
+        var fatal = YtDlpDiagnostics.FatalLine(lines);
+        var combined = (fatal ?? string.Join(" ", YtDlpDiagnostics.NonWarnings(lines))).ToLowerInvariant();
 
-        if (Array.Exists(errorOutput, line => line.StartsWith("VPN route unavailable:", StringComparison.OrdinalIgnoreCase)))
+        if (combined.StartsWith("vpn route unavailable:", StringComparison.Ordinal) ||
+            combined.StartsWith("error: vpn route unavailable:", StringComparison.Ordinal))
             return YtDlpErrorType.VpnRouteUnavailable;
 
         // An option this yt-dlp does not know yet, e.g. SponsorBlock's on a very old one
@@ -2282,6 +2741,11 @@ public partial class DownloadService
         if (combined.Contains("no space left on device") || combined.Contains("not enough space on the disk") ||
             combined.Contains("not enough free space on"))
             return YtDlpErrorType.InsufficientDiskSpace;
+
+        // The SOCKS gateway (a VPN route) failed, not the site: Socks5Error "Host unreachable", "General SOCKS
+        // server failure", or a SocksHTTPSConnectionPool read or connect timeout. Another route may work.
+        if (YtDlpDiagnostics.IsProxyFailure(combined))
+            return YtDlpErrorType.VpnRouteUnavailable;
 
         // Bot detection / sign-in required
         if ((combined.Contains("sign in") && combined.Contains("bot")) ||

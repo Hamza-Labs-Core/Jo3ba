@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
 
@@ -18,10 +19,10 @@ public interface IVpnServerRepository
 
     /// <summary>
     /// Picks a usable server: available, not blocked, in one of <paramref name="countries"/> (empty means any),
-    /// and not in <paramref name="excludedNames"/>. Chooses at random among the best-scored candidates
-    /// so parallel connections spread across different exit IPs.
+    /// and not in <paramref name="excludedNames"/>. Chooses at random among the best-ranked candidates
+    /// (<see cref="VpnServerRanking"/>) so parallel connections spread across different exit IPs, and says why.
     /// </summary>
-    Task<VpnServer?> PickAsync(
+    Task<VpnServerPick?> PickAsync(
         string provider,
         IReadOnlyCollection<string> countries,
         IReadOnlyCollection<string> excludedNames,

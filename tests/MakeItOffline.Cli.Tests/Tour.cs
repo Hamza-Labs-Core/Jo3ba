@@ -614,6 +614,8 @@ internal sealed class Tour(AppFixture app)
         // Details of a failed download, and its page in the browser
         await DoAsync("click", $"{Items} >> row:fail0000091 >> Download details");
         await LookAsync();
+        await DoAsync("click", "expander:Download warnings");
+        await LookAsync();
         await DoAsync("click", "button:Open in browser");
         await DoAsync("click", "button:Close");
 

@@ -52,8 +52,8 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     private readonly SemaphoreSlim _installGate = new(1, 1);
     private readonly SemaphoreSlim _assignGate = new(1, 1);
     private readonly IVpnServerRepository? _servers;
-    // Servers whose tunnel failed this session. Not a block: outages are usually temporary.
-    private readonly HashSet<string> _sessionSkipped = new(StringComparer.OrdinalIgnoreCase);
+    // Servers whose tunnel failed this session, kept out of use for a while. Not a block: outages are usually temporary.
+    internal VpnServerCooldown Cooldown { get; set; } = new();
     private bool _disposed;
 
     public event EventHandler? RoutesChanged;
@@ -532,16 +532,17 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         if (route is not { IsProtonPool: true } || server == null)
             return;
 
+        var cooldown = TimeSpan.Zero;
         if (blocked && _servers != null)
             await _servers.MarkBlockedAsync(ProtonProvider, server, reason, cancellationToken);
         else
-            lock (_sessionSkipped)
-                _sessionSkipped.Add(server);
+            cooldown = Cooldown.Add(server, reason);
 
         route.CurrentServer = null;
+        ForgetHealth(route.Name);
         StopRoute(route.Name);
-        _logger.LogInformation("Event: {Event}, Route={Route}, Server={Server}, Blocked={Blocked}, Reason={Reason}",
-            LogEvents.VpnServerRotated, route.Name, server, blocked, reason);
+        _logger.LogInformation("Event: {Event}, Route={Route}, Server={Server}, Blocked={Blocked}, Reason={Reason}, CooldownMinutes={Cooldown}",
+            LogEvents.VpnServerRotated, route.Name, server, blocked, reason, (int)cooldown.TotalMinutes);
     }
 
     private readonly HashSet<string> _leasedRoutes = new(StringComparer.OrdinalIgnoreCase);
@@ -606,17 +607,42 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         if (_servers == null)
             return 0;
         var count = await _servers.UnblockAllAsync(ProtonProvider, cancellationToken);
-        lock (_sessionSkipped)
-            _sessionSkipped.Clear();
+        Cooldown.Clear();
         _logger.LogInformation("Event: {Event}, Unblocked={Count}", LogEvents.VpnServersUnblocked, count);
         return count;
+    }
+
+    /// <summary>
+    /// Why a pool connection must leave its current server, or null to keep it: the server is cooling down after a
+    /// failure, this download already tried it, it is blocked or gone, or it is outside the countries in Settings
+    /// (which may have changed since it was picked).
+    /// </summary>
+    internal async Task<string?> WhyNotKeepServerAsync(ManagedVpnRoute route, IReadOnlySet<string> avoid, CancellationToken cancellationToken)
+    {
+        var name = route.CurrentServer;
+        if (name == null || _servers == null)
+            return null;
+        if (Cooldown.IsCooling(name))
+            return "it failed a moment ago and is cooling down";
+        if (avoid.Contains(name))
+            return "this download already tried it";
+        var server = await _servers.GetAsync(ProtonProvider, name, cancellationToken);
+        if (server is null or { IsBlocked: true } or { IsAvailable: false })
+            return "it is blocked or no longer offered";
+        var countries = ParseCountries(_settings.VpnCountries);
+        if (countries.Count > 0 && !ParseCountries(server.ExitCountry).Any(countries.Contains))
+            return $"it is in {server.ExitCountry ?? "?"}, outside the VPN countries ({string.Join(", ", countries)})";
+        return null;
     }
 
     /// <summary>
     /// Points a pool connection at a server: keeps its current one while still usable, otherwise picks a
     /// fresh unblocked server not used by another connection. Returns an error message, or null on success.
     /// </summary>
-    private async Task<string?> AssignProtonServerAsync(ManagedVpnRoute route, CancellationToken cancellationToken)
+    private async Task<string?> AssignProtonServerAsync(
+        ManagedVpnRoute route,
+        IReadOnlyCollection<string> avoidServers,
+        CancellationToken cancellationToken)
     {
         if (_servers == null)
             return "The VPN server database is unavailable.";
@@ -627,34 +653,34 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         try
         {
             VpnServer? server = null;
-            bool skipped;
-            lock (_sessionSkipped)
-                skipped = route.CurrentServer != null && _sessionSkipped.Contains(route.CurrentServer);
-            if (route.CurrentServer != null && !skipped)
-            {
-                server = await _servers.GetAsync(ProtonProvider, route.CurrentServer, cancellationToken);
-                if (server is { IsBlocked: true } or { IsAvailable: false })
-                    server = null;
-            }
-
+            var reason = "kept: the connection's server is still usable";
+            var avoid = new HashSet<string>(avoidServers, StringComparer.OrdinalIgnoreCase);
             var countries = ParseCountries(_settings.VpnCountries);
+            if (route.CurrentServer != null && await WhyNotKeepServerAsync(route, avoid, cancellationToken) == null)
+                server = await _servers.GetAsync(ProtonProvider, route.CurrentServer, cancellationToken);
+
             if (server == null)
             {
                 var inUse = _settings.ManagedVpnRoutes
                     .Where(other => other != route && other.CurrentServer != null)
                     .Select(other => other.CurrentServer!)
                     .ToList();
-                List<string> excluded;
-                lock (_sessionSkipped)
-                    excluded = inUse.Concat(_sessionSkipped).ToList();
-                server = await _servers.PickAsync(ProtonProvider, countries, excluded, cancellationToken);
-                if (server == null && excluded.Count > inUse.Count)
+                var excluded = inUse.Concat(Cooldown.Cooling()).Concat(avoid).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var pick = await _servers.PickAsync(ProtonProvider, countries, excluded, cancellationToken);
+                if (pick == null && Cooldown.Cooling().Any())
                 {
-                    // Every candidate failed this session: give the failed ones another chance.
-                    lock (_sessionSkipped)
-                        _sessionSkipped.Clear();
-                    server = await _servers.PickAsync(ProtonProvider, countries, inUse, cancellationToken);
+                    // Every candidate failed a moment ago. A server that just failed would only fail again: stop here
+                    // and let the download fail, rather than reuse one
+                    _logger.LogWarning("Every usable Proton server for {Route} is cooling down after a failure; not starting it: Cooling={Cooling}",
+                        route.Name, string.Join(", ", Cooldown.Cooling()));
+                    return "Every usable Proton server failed in the last minutes. Try again later.";
                 }
+
+                if (pick == null && avoid.Count > 0)
+                    return "This download already tried every usable Proton server. Try again later.";
+
+                server = pick?.Server;
+                reason = pick?.Reason ?? reason;
             }
 
             if (server == null)
@@ -674,10 +700,12 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             if (!File.Exists(GetProxyConfigPath(route)))
                 await WriteProxyConfigAsync(route, cancellationToken);
 
+            if (!string.Equals(route.CurrentServer, server.Name, StringComparison.OrdinalIgnoreCase))
+                ForgetHealth(route.Name);
             route.CurrentServer = server.Name;
             await _servers.MarkUsedAsync(ProtonProvider, server.Name, cancellationToken);
-            _logger.LogInformation("Event: {Event}, Route={Route}, Server={Server}, Country={Country}",
-                LogEvents.VpnServerAssigned, route.Name, server.Name, server.ExitCountry);
+            _logger.LogInformation("Event: {Event}, Route={Route}, Server={Server}, Country={Country}, Load={Load}, Score={Score}, Reason={Reason}",
+                LogEvents.VpnServerAssigned, route.Name, server.Name, server.ExitCountry, server.Load, server.Score, reason);
             return null;
         }
         finally
@@ -728,8 +756,14 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         }
     }
 
+    public Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(
+        string? routeName,
+        CancellationToken cancellationToken = default) =>
+        EnsureRouteRunningAsync(routeName, Array.Empty<string>(), cancellationToken);
+
     public async Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(
         string? routeName,
+        IReadOnlyCollection<string> avoidServers,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(routeName) || VpnRoutes.IsDirect(routeName))
@@ -737,7 +771,6 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         var route = _settings.ManagedVpnRoutes.FirstOrDefault(item => item.Name.Equals(routeName, StringComparison.OrdinalIgnoreCase));
         if (route == null)
             return (true, null);
-
         SemaphoreSlim? routeLock;
         lock (_running)
         {
@@ -751,14 +784,30 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         await routeLock!.WaitAsync(cancellationToken);
         try
         {
+            bool alive;
+            lock (_running)
+                alive = _running.TryGetValue(route.Name, out var live) && !live.Process.HasExited;
+            if (alive)
+            {
+                // A running pool connection is reused only while its server is still one it may use
+                var leave = route.IsProtonPool
+                    ? await WhyNotKeepServerAsync(route, avoidServers.ToHashSet(StringComparer.OrdinalIgnoreCase), cancellationToken)
+                    : null;
+                if (leave == null)
+                    return (true, null);
+                _logger.LogInformation("Route {Route} is running on {Server}, but {Reason}; moving it to another server",
+                    route.Name, route.CurrentServer, leave);
+                StopRoute(route.Name);
+            }
+
             lock (_running)
             {
-                if (_running.TryGetValue(route.Name, out var existing) && !existing.Process.HasExited)
-                    return (true, null);
-                if (existing != null)
+                if (_running.Remove(route.Name, out var existing))
                 {
-                    _running.Remove(route.Name);
+                    // The gateway exited on its own: what was known about its health is no longer true
                     existing.Dispose();
+                    ForgetHealth(route.Name);
+                    _logger.LogWarning("Route {Route} had stopped unexpectedly; starting it again", route.Name);
                 }
             }
 
@@ -768,7 +817,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
 
             if (route.IsProtonPool)
             {
-                var assignError = await AssignProtonServerAsync(route, cancellationToken);
+                var assignError = await AssignProtonServerAsync(route, avoidServers, cancellationToken);
                 if (assignError != null)
                     return FailRoute(route, assignError);
             }
@@ -906,6 +955,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         }
 
         var route = _settings.ManagedVpnRoutes.FirstOrDefault(item => item.Name.Equals(routeName, StringComparison.OrdinalIgnoreCase));
+        ForgetHealth(routeName);
         if (route != null)
         {
             route.IsRunning = false;
@@ -924,6 +974,152 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     {
         foreach (var name in _settings.ManagedVpnRoutes.Select(route => route.Name).ToList())
             StopRoute(name);
+    }
+
+    /// <summary>How long a route that passed the health check is trusted without another check.</summary>
+    internal static readonly TimeSpan HealthyFor = TimeSpan.FromMinutes(2);
+
+    /// <summary>How long the health check waits for an answer through the route.</summary>
+    internal TimeSpan HealthTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The address the health check asks for; YouTube answers it with an empty 204.</summary>
+    internal static readonly Uri HealthCheckUrl = new("https://www.youtube.com/generate_204");
+
+    /// <summary>Sends one request through the SOCKS proxy; tests replace it so no network is used.</summary>
+    internal Func<Uri, CancellationToken, Task> HealthProbe { get; set; } = ProbeThroughProxyAsync;
+
+    internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+
+    private readonly object _healthLock = new();
+
+    internal const string MovedDuringCheck = "The route was stopped or moved to another server while it was being checked.";
+
+    /// <summary>
+    /// When each route last passed, in which generation (see <see cref="ForgetHealth"/>) and on which server: a pass
+    /// is used only for the same server.
+    /// </summary>
+    private readonly Dictionary<string, (DateTime At, int Generation, string? Server)> _healthyAt = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Bumped whenever a route stops or moves to another server: a result from before belongs to another server
+    /// and is neither used nor stored.
+    /// </summary>
+    private readonly Dictionary<string, int> _healthGeneration = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Cancelled when the route stops or moves, so a check still running for the old server ends at once.</summary>
+    private readonly Dictionary<string, CancellationTokenSource> _healthChecks = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task<string?> CheckRouteHealthAsync(string? routeName, bool fresh, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(routeName) || VpnRoutes.IsDirect(routeName))
+            return null;
+        // Only the routes this app runs (WireGuard, Proton) are checked. A manual gateway is someone else's
+        // proxy; its failures still show in yt-dlp's errors and the stall watchdog.
+        var managed = _settings.ManagedVpnRoutes.FirstOrDefault(item => item.Name.Equals(routeName, StringComparison.OrdinalIgnoreCase));
+        if (managed == null)
+            return null;
+        var endpoint = VpnRoutes.Endpoint(_settings.VpnGateways, routeName);
+        if (endpoint == null || !Uri.TryCreate(endpoint, UriKind.Absolute, out var proxy))
+            return null;
+
+        int generation;
+        CancellationToken routeStopped;
+        var server = managed.CurrentServer;
+        lock (_healthLock)
+        {
+            generation = _healthGeneration.GetValueOrDefault(routeName);
+            if (!fresh && _healthyAt.TryGetValue(routeName, out var last) && last.Generation == generation &&
+                string.Equals(last.Server, server, StringComparison.OrdinalIgnoreCase) && Clock() - last.At < HealthyFor)
+            {
+                return null;
+            }
+
+            if (!_healthChecks.TryGetValue(routeName, out var checks))
+            {
+                checks = new CancellationTokenSource();
+                _healthChecks[routeName] = checks;
+            }
+
+            routeStopped = checks.Token;
+        }
+
+        var started = Clock();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, routeStopped);
+        timeout.CancelAfter(HealthTimeout);
+        try
+        {
+            await HealthProbe(proxy, timeout.Token);
+            bool moved;
+            lock (_healthLock)
+            {
+                moved = _healthGeneration.GetValueOrDefault(routeName) != generation ||
+                        !string.Equals(managed.CurrentServer, server, StringComparison.OrdinalIgnoreCase);
+                if (!moved)
+                    _healthyAt[routeName] = (Clock(), generation, server);
+            }
+
+            if (moved)
+            {
+                // The answer came from the server the route had before: it says nothing about the one it has now
+                _logger.LogInformation("Event: {Event}, Route={Route}, Fresh={Fresh}, Healthy={Healthy}, Reason={Reason}",
+                    LogEvents.VpnRouteChecked, routeName, fresh, false, "moved during the check");
+                return MovedDuringCheck;
+            }
+
+            _logger.LogInformation("Event: {Event}, Route={Route}, Server={Server}, Fresh={Fresh}, Healthy={Healthy}, Ms={Ms}",
+                LogEvents.VpnRouteChecked, routeName, managed.CurrentServer ?? "(manual)", fresh, true, (int)(Clock() - started).TotalMilliseconds);
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Net.Sockets.SocketException ||
+                                   ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            var error = routeStopped.IsCancellationRequested
+                ? MovedDuringCheck
+                : ex is OperationCanceledException
+                    ? $"No answer through the route within {Math.Max(1, (int)HealthTimeout.TotalSeconds)} seconds."
+                    : $"The route could not reach the internet: {ex.Message}";
+            lock (_healthLock)
+            {
+                if (_healthGeneration.GetValueOrDefault(routeName) == generation)
+                    _healthyAt.Remove(routeName);
+            }
+
+            _logger.LogWarning("Event: {Event}, Route={Route}, Server={Server}, Fresh={Fresh}, Healthy={Healthy}, Error={Error}",
+                LogEvents.VpnRouteChecked, routeName, managed.CurrentServer ?? "(manual)", fresh, false, error);
+            return error;
+        }
+    }
+
+    /// <summary>
+    /// The route stopped or moved to another server: what was known about its health is forgotten, and checks still
+    /// running for the old server are cancelled.
+    /// </summary>
+    private void ForgetHealth(string routeName)
+    {
+        CancellationTokenSource? running;
+        lock (_healthLock)
+        {
+            _healthyAt.Remove(routeName);
+            _healthGeneration[routeName] = _healthGeneration.GetValueOrDefault(routeName) + 1;
+            _healthChecks.Remove(routeName, out running);
+        }
+
+        if (running != null)
+        {
+            running.Cancel();
+            running.Dispose();
+        }
+    }
+
+    private static async Task ProbeThroughProxyAsync(Uri proxy, CancellationToken cancellationToken)
+    {
+        // .NET knows socks5 (which already resolves names at the proxy), not yt-dlp's socks5h
+        var address = proxy.Scheme == "socks5h" ? new UriBuilder(proxy) { Scheme = "socks5" }.Uri : proxy;
+        using var handler = new HttpClientHandler { Proxy = new WebProxy(address), UseProxy = true };
+        using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        using var request = new HttpRequestMessage(HttpMethod.Head, HealthCheckUrl);
+        // Any answer proves the route reaches the site; only no answer is a failure
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
     }
 
     public async Task<VpnTestResult> TestRouteAsync(string routeName, CancellationToken cancellationToken = default)

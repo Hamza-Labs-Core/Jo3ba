@@ -85,7 +85,7 @@ public sealed class VpnServerRepositoryTests : IDisposable
         for (var attempt = 0; attempt < 20; attempt++)
         {
             var picked = await _repository.PickAsync(Proton, ["US"], ["US#busy"]);
-            picked!.Name.Should().Be("US#free");
+            picked!.Server.Name.Should().Be("US#free");
         }
     }
 
@@ -94,7 +94,7 @@ public sealed class VpnServerRepositoryTests : IDisposable
     {
         await _repository.SyncAsync(Proton, [Server("CA#1", "CA", "192.0.2.1")]);
 
-        (await _repository.PickAsync(Proton, [], []))!.Name.Should().Be("CA#1");
+        (await _repository.PickAsync(Proton, [], []))!.Server.Name.Should().Be("CA#1");
     }
 
     [Fact]
