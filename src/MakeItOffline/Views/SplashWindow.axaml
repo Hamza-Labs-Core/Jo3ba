@@ -51,9 +51,9 @@
                        HorizontalAlignment="Center"
                        Spacing="10">
 
-                <!-- Jo3ba logo: the icon and the gold wordmark on their black backing, legible in every theme -->
+                <!-- Jo3ba logo: the icon and the wordmark on their backing; gold on black, or dark gold on cream in the Light theme -->
                 <Border x:Name="BrandLockup"
-                        Background="{StaticResource BrandBlackBrush}"
+                        Background="{DynamicResource BrandLockupBrush}"
                         CornerRadius="14"
                         Padding="8,8,18,8"
                         HorizontalAlignment="Center">
@@ -62,7 +62,7 @@
                                Width="48" Height="48"
                                RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <Path Data="{StaticResource BrandWordmarkGeometry}"
-                              Fill="{StaticResource BrandGoldBrush}"
+                              Fill="{DynamicResource BrandWordmarkBrush}"
                               Stretch="Uniform"
                               Height="32"
                               VerticalAlignment="Center"

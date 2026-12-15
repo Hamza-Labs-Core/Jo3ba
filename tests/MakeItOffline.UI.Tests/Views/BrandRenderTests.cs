@@ -63,7 +63,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
             WaitForIdle();
             window.Title.Should().Be("Jo3ba");
             window.Icon.Should().NotBeNull();
-            AssertLockup(window);
+            AssertLockup(window, theme == "LightModern");
             Save(window, $"splash-{theme}.png");
         }
         finally
@@ -85,7 +85,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         {
             WaitForIdle();
             window.Title.Should().Be("Welcome to Jo3ba");
-            AssertLockup(window);
+            AssertLockup(window, theme == "LightModern");
             Save(window, $"welcome-{theme}.png");
         }
         finally
@@ -295,12 +295,15 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
     private static Color Pixel(byte[] pixels, int index) =>
         Color.FromArgb(pixels[index * 4 + 3], pixels[index * 4 + 2], pixels[index * 4 + 1], pixels[index * 4]);
 
-    private static void AssertLockup(Window window)
+    private static void AssertLockup(Window window, bool light)
     {
         var lockup = window.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "BrandLockup");
         lockup.Bounds.Width.Should().BeGreaterThan(100, "the wordmark must be laid out");
         lockup.Background.Should().BeAssignableTo<ISolidColorBrush>()
-            .Which.Color.Should().Be(Color.Parse("#0A0A0A"));
+            .Which.Color.Should().Be(Color.Parse(light ? "#FADFC0" : "#0A0A0A"));
+        var wordmark = lockup.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        wordmark.Fill.Should().BeAssignableTo<ISolidColorBrush>()
+            .Which.Color.Should().Be(Color.Parse(light ? "#7A5A10" : "#E0B13C"));
         lockup.GetLogicalDescendants().OfType<Image>().Single().Source.Should().NotBeNull();
     }
 
