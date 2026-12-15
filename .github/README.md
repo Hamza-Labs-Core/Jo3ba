@@ -1,20 +1,14 @@
-# .github Configuration
+# .github
 
-This directory contains GitHub-specific configuration files for the Make-It-Offline project.
+GitHub configuration for Make-It-Offline.
 
-## Files
+| Path | What it is |
+|---|---|
+| `workflows/pr.yml` | Pull request checks: format, build, unit and UI view-model tests |
+| `workflows/build.yml` | Build and unit tests on every push to `main` |
+| `workflows/release.yml` | Release builds for Windows x64, Linux x64 and macOS arm64 on `v*` tags; reads `docs/releases/<tag>.md` |
+| `ISSUE_TEMPLATE/` | Bug report, feature request and implementation task forms |
+| `copilot-instructions.md` | Instructions GitHub Copilot reads for this repository |
+| `agents/` | Role definitions for AI assistants (architect, C#, XAML, threading, performance, tests, UI design) |
 
-### copilot-instructions.md
-Instructions for GitHub Copilot AI assistant, configured to use Claude (Anthropic) as the AI model with full permissions. The agent acts as an architect, developer, and tester for the project.
-
-## Purpose
-
-These configuration files help ensure:
-- Consistent AI assistance across the project
-- Clear understanding of agent roles and responsibilities
-- Proper context for code generation and suggestions
-- Alignment with project goals and standards
-
-## Usage
-
-GitHub Copilot will automatically read these instructions when providing assistance on this repository. No manual configuration is needed.
+`CONTRIBUTING.md` at the repository root describes the CI checks and the release steps in more detail.

@@ -44,15 +44,16 @@ As a tester, you are responsible for:
 Make-It-Offline is a modern replacement for Tartube, designed to provide an efficient solution for downloading and managing video content for offline viewing.
 
 ### Current Status
-- **Phase**: Planning and initial development
-- **Version**: 0.1.0 (Pre-Alpha)
-- **Technology Stack**: To be decided (considering Tauri+Rust, Electron+Node.js, or Python+Qt)
+- **Version**: 0.3.49-beta, a public beta for Windows, Linux and macOS (Apple Silicon)
+- **Technology Stack**: Avalonia 11 + C# .NET 9, MVVM with CommunityToolkit.Mvvm
+- **Status of features**: `docs/TARTUBE-PARITY.md` lists what is done, partial and missing compared with Tartube
 
 ### Key Technologies
-- **Backend**: yt-dlp (video downloading)
+- **Backend**: yt-dlp (video downloading, through YoutubeDLSharp)
 - **Media Processing**: FFmpeg
-- **Database**: SQLite/PostgreSQL (to be decided)
-- **UI Framework**: TBD (Electron/Tauri/Qt)
+- **Database**: SQLite with Entity Framework Core
+- **UI Framework**: Avalonia
+- **Playback**: LibVLCSharp
 
 ## Guidelines
 
@@ -104,23 +105,9 @@ Based on the roadmap and priorities documents:
 4. **User Experience**: Focus on ease of use and reliability
 5. **Extensibility**: Design for future enhancements
 
-## Key Features to Implement
+## What to Work On
 
-### Phase 1: Foundation
-- yt-dlp wrapper implementation
-- Database schema design
-- Download manager
-- Basic queue system
-- Error handling and logging
-- Basic UI
-
-### Future Phases
-- Content organization
-- Playlist/Channel support
-- Media player integration
-- Smart downloads
-- Cloud sync
-- Mobile apps
+`ROADMAP.md` lists the next features, taken from the top gaps in `docs/TARTUBE-PARITY.md`. `CLAUDE.md` has the project rules (tests first, logging, no TODO comments, definition of done).
 
 ## Communication
 
@@ -146,9 +133,8 @@ Always consider the project's goals, existing codebase, and best practices when 
 
 ## Remember
 
-- This is a planning-phase project with no existing codebase yet
-- Technology stack decisions are still being evaluated
-- Focus on creating a solid foundation
+- This is a working app in beta with users and real libraries; keep changes safe for existing data
+- Run the build, the unit tests and `dotnet format` before proposing changes
 - Learn from Tartube's strengths and weaknesses
 - Prioritize user needs and feedback
 - Maintain high code quality from the start
