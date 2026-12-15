@@ -328,9 +328,27 @@ public static class ElementActions
         return menu.Close;
     }
 
+    /// <summary>
+    /// Clicks a menu entry once it can be used. A menu that has just opened binds its entries' commands as it
+    /// joins the window, so an entry can be disabled for a moment: wait for it as a click waits for a button.
+    /// </summary>
+    public static async Task ClickMenuItemAsync(MenuItem item)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (!CanClick(item) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(50);
+        }
+
+        ClickMenuItem(item);
+    }
+
+    private static bool CanClick(MenuItem item) =>
+        item.IsEffectivelyEnabled && item.Command?.CanExecute(item.CommandParameter) != false;
+
     public static void ClickMenuItem(MenuItem item)
     {
-        if (!item.IsEffectivelyEnabled || item.Command?.CanExecute(item.CommandParameter) == false)
+        if (!CanClick(item))
         {
             throw new AutomationException($"{ElementFinder.GetItemText(item.Header)} cannot be used now");
         }

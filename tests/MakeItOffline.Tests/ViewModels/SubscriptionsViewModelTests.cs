@@ -59,6 +59,65 @@ public class SubscriptionsViewModelTests
     }
 
     [Fact]
+    public async Task LibraryMenu_DetailsOpenOverTheLibraryAndClosingStaysThere()
+    {
+        // Details used to switch to Subscriptions, where the panel lived, so closing it left the person there
+        var channel = new Channel { Id = 4, Name = "Channel", Url = "https://www.youtube.com/@channel", IsSubscribed = true };
+        _viewModel.Channels.Add(channel);
+        _viewModel.SelectedTabIndex = SubscriptionsViewModel.PlaylistsTab;
+        _service.Setup(s => s.GetChannelStatisticsAsync(4)).ReturnsAsync(new ChannelStatistics { TotalVideos = 2 });
+        _service.Setup(s => s.GetChannelVideosAsync(4, It.IsAny<int>())).ReturnsAsync(Array.Empty<Video>());
+        var opened = 0;
+        var actions = new LibrarySubscriptionActions(_viewModel, () => opened++,
+            () => Task.CompletedTask, () => Task.CompletedTask);
+
+        await actions.Details.ExecuteAsync(new LibrarySidebarItem(new Channel { Id = 4, Name = "Detached", Url = "x" }));
+
+        actions.Subscriptions.Should().BeSameAs(_viewModel, "the Library shows the same details panel");
+        opened.Should().Be(0, "the details open where the person is, so closing returns there");
+        _viewModel.IsChannelDetailsOpen.Should().BeTrue();
+        _viewModel.DetailsChannel.Should().BeSameAs(channel);
+        _viewModel.SelectedTabIndex.Should().Be(SubscriptionsViewModel.PlaylistsTab, "the Subscriptions screen is left as it was");
+
+        _viewModel.CloseChannelDetailsCommand.Execute(null);
+        _viewModel.IsChannelDetailsOpen.Should().BeFalse();
+        opened.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ChannelDetails_ViewInLibraryClosesTheDetailsFirst()
+    {
+        // The Library shows the same panel, so it must not stay open over the videos it leads to
+        var channel = new Channel { Id = 6, Name = "Channel", Url = "https://www.youtube.com/@six", IsSubscribed = true };
+        _service.Setup(s => s.GetChannelStatisticsAsync(6)).ReturnsAsync(new ChannelStatistics());
+        _service.Setup(s => s.GetChannelVideosAsync(6, It.IsAny<int>())).ReturnsAsync(Array.Empty<Video>());
+        await _viewModel.ShowChannelDetailsCommand.ExecuteAsync(channel);
+        bool? openWhenNavigating = null;
+        _viewModel.NavigateToChannelVideos += (id, _) => openWhenNavigating = _viewModel.IsChannelDetailsOpen;
+
+        _viewModel.ViewChannelVideosCommand.Execute(channel);
+
+        openWhenNavigating.Should().BeFalse();
+        _viewModel.DetailsChannel.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ChannelDetails_CopyTextCopiesTheUrlAndFolder()
+    {
+        var copied = new List<string?>();
+        _viewModel.CopyTextAsync = text =>
+        {
+            copied.Add(text);
+            return Task.FromResult(true);
+        };
+
+        await _viewModel.CopyDetailsTextCommand.ExecuteAsync(@"C:\Videos\Channel");
+        await _viewModel.CopyDetailsTextCommand.ExecuteAsync("  ");
+
+        copied.Should().Equal(@"C:\Videos\Channel");
+    }
+
+    [Fact]
     public async Task LibraryMenu_CanSubscribeAndToggleAutoDownloadForAChannel()
     {
         var channel = new Channel { Id = 5, Name = "Channel", Url = "channel", VpnRoute = "West" };

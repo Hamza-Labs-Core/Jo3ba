@@ -9,6 +9,9 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>Routes a Libraries context menu to the matching row in the shared Subscriptions screen.</summary>
 public sealed class LibrarySubscriptionActions
 {
+    /// <summary>The shared Subscriptions screen, whose channel details panel the Library shows in place.</summary>
+    public SubscriptionsViewModel Subscriptions { get; }
+
     public IAsyncRelayCommand Check { get; }
     public IAsyncRelayCommand DownloadPending { get; }
     public IAsyncRelayCommand Scan { get; }
@@ -28,11 +31,13 @@ public sealed class LibrarySubscriptionActions
     internal LibrarySubscriptionActions(SubscriptionsViewModel vm, Action openSubscriptions,
         Func<Task> reloadSidebar, Func<Task> refreshPage)
     {
+        Subscriptions = vm;
         HasSchedules = vm.HasSchedules;
         Check = Route(vm.CheckChannelForVideosCommand, vm.CheckPlaylistForVideosCommand, reload: true, refresh: true);
         DownloadPending = Route(vm.DownloadPendingCommand, show: true);
         Scan = Route(vm.ScanChannelFilesCommand, vm.ScanPlaylistFilesCommand, show: true, refresh: true);
-        Details = Route(vm.ShowChannelDetailsCommand, show: true);
+        // The Library hosts the same details panel, so Details stays here and closing it returns here
+        Details = Route(vm.ShowChannelDetailsCommand);
         OpenBrowser = Route(vm.OpenChannelInBrowserCommand, vm.OpenPlaylistInBrowserCommand);
         CopyUrl = Route(vm.CopySubscriptionUrlCommand);
         ToggleAutoDownload = Route(vm.ToggleChannelAutoDownloadCommand, vm.TogglePlaylistAutoDownloadCommand, reload: true);

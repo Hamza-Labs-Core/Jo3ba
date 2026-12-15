@@ -14,6 +14,20 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource SecondaryBackgroundBrush}">
 
+    <Window.Styles>
+        <!-- Every value can be selected and copied: right-click > Copy, or Ctrl+C -->
+        <Style Selector="SelectableTextBlock">
+            <Setter Property="ContextFlyout">
+                <MenuFlyout>
+                    <MenuItem Header="Copy" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
+                              InputGesture="Ctrl+C" />
+                    <MenuItem Header="Select all" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
+                              InputGesture="Ctrl+A" />
+                </MenuFlyout>
+            </Setter>
+        </Style>
+    </Window.Styles>
+
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -47,13 +61,13 @@
 
             <!-- Title and basic info -->
             <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Title}"
+                <SelectableTextBlock Text="{Binding Title}"
                            FontSize="18"
                            FontWeight="Bold"
                            TextWrapping="Wrap"
                            MaxLines="2"
                            Foreground="{DynamicResource TextPrimaryBrush}"/>
-                <TextBlock Text="{Binding ChannelName}"
+                <SelectableTextBlock Text="{Binding ChannelName}"
                            FontSize="13"
                            Margin="0,4,0,0"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -62,7 +76,7 @@
                     <Border Background="{DynamicResource SurfaceBrush}"
                             CornerRadius="4"
                             Padding="8,4">
-                        <TextBlock Text="{Binding Status}"
+                        <SelectableTextBlock Text="{Binding Status}"
                                    FontSize="12"
                                    Foreground="{DynamicResource AccentBrush}"/>
                     </Border>
@@ -71,7 +85,7 @@
                             CornerRadius="4"
                             Padding="8,4"
                             IsVisible="{Binding HasLiveStatus}">
-                        <TextBlock Text="{Binding LiveStatus}"
+                        <SelectableTextBlock Text="{Binding LiveStatus}"
                                    FontSize="12"
                                    Foreground="White"/>
                     </Border>
@@ -111,7 +125,7 @@
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,0,0,8"/>
-                        <TextBlock Text="{Binding Description}"
+                        <SelectableTextBlock Text="{Binding Description}"
                                    TextWrapping="Wrap"
                                    MaxLines="8"
                                    FontSize="13"
@@ -135,41 +149,41 @@
                             <!-- Row 1 -->
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Duration:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Duration}"
+                            <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Duration}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,8"/>
                             <TextBlock Grid.Row="0" Grid.Column="2" Text="Format:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
-                            <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Format}"
+                            <SelectableTextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Format}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
 
                             <!-- Row 2 -->
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Quality:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Quality}"
+                            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Quality}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,8"/>
                             <TextBlock Grid.Row="1" Grid.Column="2" Text="File Size:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
-                            <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding FileSize}"
+                            <SelectableTextBlock Grid.Row="1" Grid.Column="3" Text="{Binding FileSize}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
 
                             <!-- Row 3 -->
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Upload Date:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding UploadDate}"
+                            <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding UploadDate}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,8"/>
                             <TextBlock Grid.Row="2" Grid.Column="2" Text="Downloaded:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
-                            <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding DownloadedAt}"
+                            <SelectableTextBlock Grid.Row="2" Grid.Column="3" Text="{Binding DownloadedAt}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
 
                             <!-- Row 4 -->
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="Views:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,0"/>
-                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ViewCount}"
+                            <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ViewCount}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,0"/>
                             <TextBlock Grid.Row="3" Grid.Column="2" Text="Likes:"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,0"/>
-                            <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding LikeCount}"
+                            <SelectableTextBlock Grid.Row="3" Grid.Column="3" Text="{Binding LikeCount}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,0"/>
                         </Grid>
                     </StackPanel>
