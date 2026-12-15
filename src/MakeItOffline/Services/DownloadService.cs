@@ -864,7 +864,8 @@ public partial class DownloadService
                 downloadId, videoData?.Title ?? item.Title, Path.GetDirectoryName(organizedOutput) ?? DownloadFolder);
 
             var downloadStartUtc = DateTime.UtcNow;
-            IProgress<string> lineOutput = item.IsLiveRecording ? new LiveRecording.ProgressOutput(item, outputCapture) : outputCapture;
+            // Guarded as a whole, so no line of this run updates the download or its output after the run ended
+            IProgress<string> lineOutput = output.Guard(item.IsLiveRecording ? new LiveRecording.ProgressOutput(item, outputCapture) : outputCapture);
             var configuredDownloader = string.IsNullOrWhiteSpace(profile?.ExternalDownloader)
                 ? _settings.Download?.ExternalDownloader
                 : profile.ExternalDownloader;

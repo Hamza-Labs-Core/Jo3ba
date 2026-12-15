@@ -39,7 +39,8 @@ public sealed class QueueOperationLog : IOperationLog
     public void Line(string text)
     {
         _terminal.AppendLine(text);
-        global::Avalonia.Threading.Dispatcher.UIThread.Post(() => _operation.AppendOutput(text));
+        // Thread-safe, and shown in batches
+        _operation.AppendOutput(text);
     }
 
     public void Progress(int done, int total) =>

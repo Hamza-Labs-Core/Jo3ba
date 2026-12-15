@@ -119,7 +119,7 @@ public class QueueContextMenuTests
     }
 
     [Fact]
-    public async Task OpenOperationTerminalCommand_ShouldSwitchToTerminalTabAndSelectMatchingSession()
+    public async Task OpenOperationTerminalCommand_ShouldSwitchToTerminalTabAndShowTheOperationsOutput()
     {
         var entry = new OperationHistoryEntry
         {

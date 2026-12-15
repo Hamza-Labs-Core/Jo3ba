@@ -20,14 +20,16 @@ namespace MakeItOffline.Avalonia.Services;
 internal sealed partial class DownloadOutput(TerminalInstance terminal, DownloadAttempt? attempt = null, string? runId = null) : IProgress<string>
 {
     private readonly object _lock = new();
+    // Held through each whole callback, so Close waits for one in flight and nothing of it runs after
+    private readonly object _gate = new();
     private readonly List<string> _destinations = [];
     private readonly string _runId = runId ?? terminal.RunId;
     private bool _closed;
 
-    /// <summary>The run ended: later lines are not its own to show.</summary>
+    /// <summary>The run ended: later lines are not its own to show. Waits for a line being handled.</summary>
     public void Close()
     {
-        lock (_lock)
+        lock (_gate)
             _closed = true;
     }
 
@@ -35,8 +37,26 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
     {
         get
         {
-            lock (_lock)
+            lock (_gate)
                 return _closed;
+        }
+    }
+
+    /// <summary>
+    /// Passes lines to <paramref name="inner"/> (which updates the download and ends in this output) only while the
+    /// run is open, and as a whole: <see cref="Close"/> waits for a line in flight.
+    /// </summary>
+    public IProgress<string> Guard(IProgress<string> inner) => new Guarded(this, inner);
+
+    private sealed class Guarded(DownloadOutput owner, IProgress<string> inner) : IProgress<string>
+    {
+        public void Report(string value)
+        {
+            lock (owner._gate)
+            {
+                if (!owner._closed)
+                    inner.Report(value);
+            }
         }
     }
 
@@ -45,26 +65,29 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
 
     public void Report(string value)
     {
-        if (IsClosed)
-            return;
-        value = LoginConfigFiles.Redact(value, Secret);
-        var match = DestinationPattern().Match(value);
-        if (match.Success)
+        lock (_gate)
         {
-            lock (_lock)
+            if (_closed)
+                return;
+            value = LoginConfigFiles.Redact(value, Secret);
+            var match = DestinationPattern().Match(value);
+            if (match.Success)
             {
-                _destinations.Add(match.Groups["path"].Value.Trim());
+                lock (_lock)
+                {
+                    _destinations.Add(match.Groups["path"].Value.Trim());
+                }
             }
-        }
 
-        if (attempt != null)
-        {
-            attempt.Append(value);
-            terminal.AppendRunLine(value, _runId);
-        }
-        else
-        {
-            terminal.AppendLine(value);
+            if (attempt != null)
+            {
+                attempt.Append(value);
+                terminal.AppendRunLine(value, _runId);
+            }
+            else
+            {
+                terminal.AppendLine(value);
+            }
         }
     }
 

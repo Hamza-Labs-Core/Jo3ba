@@ -94,14 +94,21 @@ public sealed class QueueTerminalNavigationTests : IDisposable
     }
 
     [Fact]
-    public void ShowDownloadTerminal_AfterRetries_ShouldShowTheLatestAttemptAndKeepTheEarlierOnes()
+    public async Task ShowDownloadTerminal_AfterRetries_ShouldShowTheLatestAttemptAndKeepTheEarlierOnes()
     {
         var item = Download("retry000001");
-        var first = item.BeginAttempt(new TerminalInstance());
+        // The queue keeps one terminal for all automatic retries of a download
+        var terminal = new TerminalInstance();
+        var first = item.BeginAttempt(terminal);
         first.Append("ERROR: first try");
         item.EndAttempt(first, DownloadStatus.Failed);
-        var second = item.BeginAttempt(new TerminalInstance());
+        await terminal.StartNewRunAsync();
+        var second = item.BeginAttempt(terminal);
         second.Append("[download] second try");
+
+        second.RunId.Should().NotBeNullOrEmpty().And.NotBe(first.RunId, "each attempt is a run of its own");
+        terminal.AppendRunLine("late line of the first try", first.RunId!);
+        terminal.Output.Should().NotContain("late line", "a line of the earlier attempt is not shown in the next one");
 
         _viewModel.ShowDownloadTerminalCommand.Execute(item);
         _viewModel.TerminalState.SelectedTerminal!.Output.Should().Contain("second try").And.NotContain("first try");
@@ -267,6 +274,70 @@ public sealed class QueueTerminalNavigationTests : IDisposable
 
         _terminals.Sessions.Count(t => t.SnapshotOf != null).Should().BeLessThanOrEqualTo(TerminalService.MaxSnapshots);
         _terminals.SelectedTerminal!.Output.Should().Be($"output {TerminalService.MaxSnapshots + 2}");
+    }
+
+    [Fact]
+    public async Task OpenOperationTerminal_ForTwoOperationsWithTheSameTitle_ShouldShowEachItsOwnOutput()
+    {
+        // Two conversions of the same video, neither with a terminal of its own
+        var first = new OperationHistoryEntry { OperationType = OperationType.Conversion, Title = "Convert: Same video", Status = OperationStatus.Completed };
+        first.AppendOutput("output of the first conversion");
+        var second = new OperationHistoryEntry { OperationType = OperationType.Conversion, Title = "Convert: Same video", Status = OperationStatus.Failed };
+        second.AppendOutput("output of the second conversion");
+
+        await _viewModel.OpenOperationTerminalCommand.ExecuteAsync(first);
+        var shownFirst = _viewModel.TerminalState.SelectedTerminal!;
+        await _viewModel.OpenOperationTerminalCommand.ExecuteAsync(second);
+        var shownSecond = _viewModel.TerminalState.SelectedTerminal!;
+        await _viewModel.OpenOperationTerminalCommand.ExecuteAsync(first);
+
+        shownSecond.Should().NotBeSameAs(shownFirst);
+        shownFirst.Output.Should().Contain("first conversion").And.NotContain("second conversion");
+        shownSecond.Output.Should().Contain("second conversion").And.NotContain("first conversion");
+        shownFirst.Owner.Should().Be(TerminalOwner.For(first));
+        shownSecond.Owner.Should().Be(TerminalOwner.For(second));
+        _viewModel.TerminalState.SelectedTerminal.Should().BeSameAs(shownFirst, "showing it again selects the same copy");
+        _terminals.Sessions.Where(t => t.Title == "Convert: Same video").Should().OnlyContain(t => t.SnapshotOf != null,
+            "copies without a run are kept within the limit of copies too");
+    }
+
+    [Fact]
+    public void SelectedOperation_ShouldBeClearedWhenTheOperationIsRemoved()
+    {
+        var kept = new OperationHistoryEntry { OperationType = OperationType.Check, Title = "Check: Kept" };
+        var removed = new OperationHistoryEntry { OperationType = OperationType.Check, Title = "Check: Removed" };
+        OperationsHistoryService.Instance.Operations.Add(kept);
+        OperationsHistoryService.Instance.Operations.Add(removed);
+        try
+        {
+            _viewModel.SelectedOperation = removed;
+            OperationsHistoryService.Instance.Operations.Remove(removed);
+            _viewModel.SelectedOperation.Should().BeNull();
+
+            _viewModel.SelectedOperation = kept;
+            OperationsHistoryService.Instance.Operations.Add(removed);
+            OperationsHistoryService.Instance.Operations.Remove(removed);
+            _viewModel.SelectedOperation.Should().BeSameAs(kept, "removing another operation keeps it");
+        }
+        finally
+        {
+            OperationsHistoryService.Instance.Operations.Remove(kept);
+        }
+
+        _viewModel.SelectedOperation.Should().BeNull();
+    }
+
+    [Fact]
+    public void TerminalOutput_ShouldKeepOnlyTheLatestLines()
+    {
+        var terminal = new TerminalInstance();
+        foreach (var number in Enumerable.Range(1, TerminalInstance.MaxLines + 10))
+            terminal.AppendLine($"line {number}");
+        terminal.Flush();
+
+        var lines = terminal.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().HaveCount(TerminalInstance.MaxLines);
+        lines[0].Should().Be("line 11");
     }
 
     [Fact]

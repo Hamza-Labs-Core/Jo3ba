@@ -131,6 +131,65 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task AutomaticRetry_ShouldRunEachAttemptAsARunOfItsOwnOnTheSameTerminal()
+    {
+        var directory = System.IO.Directory.CreateTempSubdirectory();
+        var file = System.IO.Path.Combine(directory.FullName, "retried.mp4");
+        var terminal = new TerminalInstance { Title = "Retried" };
+        var firstRun = terminal.RunId;
+        var runner = new MakeItOffline.Tests.Helpers.FakeYtDlpRunner
+        {
+            // Fails until the queue starts a new run on the terminal for its automatic retry
+            DownloadHandler = async (_, _, output, ct, _) =>
+            {
+                if (terminal.RunId == firstRun)
+                {
+                    output?.Report("line of the first try");
+                    return new YoutubeDLSharp.RunResult<string>(false, ["ERROR: something unexpected happened"], null!);
+                }
+                output?.Report("line of the second try");
+                await System.IO.File.WriteAllTextAsync(file, "media", ct);
+                return new YoutubeDLSharp.RunResult<string>(true, [], file);
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var acquired = 0;
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = _ =>
+            {
+                Interlocked.Increment(ref acquired);
+                return Task.FromResult<TerminalInstance?>(terminal);
+            },
+            RetryDelay = TimeSpan.FromMilliseconds(10)
+        };
+        var ended = new TaskCompletionSource<DownloadItem>(TaskCreationOptions.RunContinuationsAsynchronously);
+        queue.DownloadEnded += (_, item) => ended.TrySetResult(item);
+        try
+        {
+            await queue.AddToQueueAsync("https://example.org/retried", DownloadPriority.Normal, null, null, null, true, directory.FullName);
+            var item = await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            terminal.Flush();
+
+            Assert.Equal(DownloadStatus.Complete, item.Status);
+            Assert.Equal(1, acquired);
+            var attempts = item.Attempts.ToList();
+            Assert.True(attempts.Count >= 2, $"expected an automatic retry, got {attempts.Count} attempt(s)");
+            Assert.Equal(attempts.Count, attempts.Select(a => a.RunId).Distinct().Count());
+            Assert.Equal(terminal.RunId, item.LatestAttempt!.RunId);
+            Assert.Contains("line of the first try", attempts[0].GetOutput());
+            Assert.Contains("line of the second try", item.GetOutput());
+            Assert.DoesNotContain("line of the first try", item.GetOutput());
+            Assert.DoesNotContain("line of the first try", terminal.Output);
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+            directory.Delete(true);
+        }
+    }
+
     public async Task DisposeAsync()
     {
         await _queueManager.StopQueueAsync();

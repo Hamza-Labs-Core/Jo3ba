@@ -353,6 +353,9 @@ public partial class QueueViewModel : ViewModelBase
             foreach (OperationHistoryEntry op in e.NewItems)
                 op.PropertyChanged += OnOperationEntryPropertyChanged;
         }
+        // A removed operation (or the history cleared) is not kept alive by the selection
+        if (SelectedOperation != null && !OperationsHistory.Contains(SelectedOperation))
+            SelectedOperation = null;
         RefreshErrorEntries();
     }
 
@@ -1025,7 +1028,7 @@ public partial class QueueViewModel : ViewModelBase
             $"{entry.Title} ({entry.OperationType}, {entry.Status}, {entry.DurationFormatted})",
             string.IsNullOrEmpty(entry.Description) ? null : entry.Description,
             string.IsNullOrEmpty(entry.ErrorMessage) ? null : $"Error: {entry.ErrorMessage}",
-            entry.HasToolOutput ? Environment.NewLine + entry.ToolOutput : null
+            entry.GetOutput() is { Length: > 0 } kept ? Environment.NewLine + kept : null
         };
         await CopyTextAsync(string.Join(Environment.NewLine, lines.Where(l => l != null)));
     }
@@ -1043,17 +1046,16 @@ public partial class QueueViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "ShowOperationTerminal", OperationId = entry.Id, entry.Title, entry.OperationType, entry.TerminalRunId });
 
-        var content = entry.HasToolOutput
-            ? entry.ToolOutput
+        var kept = entry.GetOutput();
+        var content = !string.IsNullOrWhiteSpace(kept)
+            ? kept
             : string.IsNullOrWhiteSpace(entry.ErrorMessage)
                 ? entry.Description
                 : $"{entry.Description}{Environment.NewLine}{entry.ErrorMessage}".Trim();
 
         var failed = entry.Status == OperationStatus.Failed;
-        var terminal = entry.TerminalRunId != null || TerminalState.Sessions.Any(t => t.Owner?.Id == entry.Id)
-            ? TerminalState.ShowRun(entry.TerminalRunId, TerminalOwner.For(entry), entry.Title, content, failed)
-            : TerminalState.OpenOrSelectOperationOutput(entry.Title, content, failed);
-        terminal.Owner ??= TerminalOwner.For(entry);
+        // By its run, or by the operation itself when it had no terminal: never by title, which two operations share
+        TerminalState.ShowRun(entry.TerminalRunId, TerminalOwner.For(entry), entry.Title, content, failed);
         SelectedTabIndex = TerminalTabIndex;
         return Task.CompletedTask;
     }

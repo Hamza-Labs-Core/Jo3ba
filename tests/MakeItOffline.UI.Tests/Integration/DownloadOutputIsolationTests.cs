@@ -63,6 +63,14 @@ public sealed class DownloadOutputIsolationTests : IDisposable
         return terminal;
     }
 
+    /// <summary>Runs what was posted to the UI thread and shows the lines the terminals gathered.</summary>
+    private static void Show(params TerminalInstance[] terminals)
+    {
+        Dispatcher.UIThread.RunJobs();
+        foreach (var terminal in terminals)
+            terminal.Flush();
+    }
+
     private static string Id(string url) => url[(url.IndexOf("v=", StringComparison.Ordinal) + 2)..];
 
     [AvaloniaFact]
@@ -85,7 +93,7 @@ public sealed class DownloadOutputIsolationTests : IDisposable
 
         await Task.WhenAll(items.Select((item, index) =>
             Task.Run(() => service.DownloadVideoAsync(item, null, terminals[index], CancellationToken.None))));
-        Dispatcher.UIThread.RunJobs();
+        Show([.. terminals]);
 
         for (var index = 0; index < ids.Length; index++)
         {
@@ -130,10 +138,10 @@ public sealed class DownloadOutputIsolationTests : IDisposable
         var second = Item("second00002");
 
         await Task.Run(() => service.DownloadVideoAsync(first, null, terminal, CancellationToken.None));
-        Dispatcher.UIThread.RunJobs();
+        Show(terminal);
         terminal.Clear(); // the pool gives the terminal to the next download
         await Task.Run(() => service.DownloadVideoAsync(second, null, terminal, CancellationToken.None));
-        Dispatcher.UIThread.RunJobs();
+        Show(terminal);
 
         terminal.Output.Should().Contain("[second00002] downloading").And.Contain("second00002").And.NotContain("first000001");
         second.GetOutput().Should().Contain("[second00002] downloading").And.NotContain("first000001");
@@ -149,9 +157,61 @@ public sealed class DownloadOutputIsolationTests : IDisposable
 
         terminal.Clear();
         terminal.AppendLine("line of the next download");
-        Dispatcher.UIThread.RunJobs();
+        Show(terminal);
 
         terminal.Output.Should().Contain("line of the next download").And.NotContain("previous download");
+    }
+
+    [AvaloniaFact]
+    public void ACopyOfKeptOutput_ShouldNotBecomeAnotherOperationsTerminal()
+    {
+        var service = TerminalService.Instance;
+        var poolSize = service.MaxTerminals;
+        var before = service.Sessions.ToHashSet();
+        var taken = new List<TerminalInstance>();
+        try
+        {
+            // Every pool slot busy
+            service.InitializePool(2);
+            Dispatcher.UIThread.RunJobs();
+            for (var slot = 0; slot < 2; slot++)
+                taken.Add(service.AcquireTerminalAsync($"Busy {slot}").GetAwaiter().GetResult()!);
+            taken.Should().OnlyContain(t => t != null);
+
+            // As many copies of kept output as pool slots: finished terminals outside the pool
+            var owners = Enumerable.Range(0, 3)
+                .Select(i => new TerminalOwner(TerminalOwnerKind.Operation, $"snapshot-owner-{Guid.NewGuid():N}", $"Kept {i}"))
+                .ToList();
+            var copies = owners.Select((owner, i) => service.ShowRun(null, owner, owner.Title, $"kept output {i}", false)).ToList();
+
+#pragma warning disable CS0618 // as a channel check or a job opens its terminal
+            var other = service.CreateTerminal("Check: Another operation");
+#pragma warning restore CS0618
+            Dispatcher.UIThread.RunJobs();
+            other.AppendLine("line of another operation");
+            Show(other);
+
+            copies.Should().NotContain(other, "a copy of kept output is never given to another operation");
+            var reopened = service.ShowRun(null, owners[0], owners[0].Title, "kept output 0", false);
+            reopened.Should().BeSameAs(copies[0]);
+            reopened.Output.Should().Be("kept output 0");
+            reopened.Owner.Should().Be(owners[0]);
+            reopened.SnapshotOf.Should().NotBeNull();
+            service.Sessions.Should().Contain(other, "closing old copies never closes a running terminal");
+        }
+        finally
+        {
+            foreach (var terminal in taken)
+                service.ReleaseTerminal(terminal, true);
+            Dispatcher.UIThread.RunJobs();
+            foreach (var added in service.Sessions.Where(t => !before.Contains(t)).ToList())
+            {
+                service.Sessions.Remove(added);
+                service.Terminals.Remove(added);
+            }
+            service.InitializePool(poolSize);
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]

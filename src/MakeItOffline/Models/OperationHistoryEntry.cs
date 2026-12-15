@@ -1,5 +1,8 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models.Data;
 
@@ -65,8 +68,14 @@ public partial class OperationHistoryEntry : ObservableObject
     /// </summary>
     public System.Collections.Generic.List<string> OutputLines { get; } = new();
 
+    /// <summary>How long lines are gathered before <see cref="ToolOutput"/> shows them at once.</summary>
+    internal static readonly TimeSpan PublishInterval = TimeSpan.FromMilliseconds(100);
+
+    private int _publishScheduled;
+
     /// <summary>
-    /// Appends a line to the tool output
+    /// Appends a line to the tool output (thread-safe). <see cref="ToolOutput"/> is updated at most once per
+    /// <see cref="PublishInterval"/> on the UI thread, so a busy operation does not post for every line.
     /// </summary>
     public void AppendOutput(string line)
     {
@@ -75,9 +84,29 @@ public partial class OperationHistoryEntry : ObservableObject
             OutputLines.Add(line);
             if (OutputLines.Count > MaxOutputLines)
                 OutputLines.RemoveRange(0, OutputLines.Count - MaxOutputLines);
-            ToolOutput = string.Join(Environment.NewLine, OutputLines);
         }
-        OnPropertyChanged(nameof(ToolOutput));
+
+        if (global::Avalonia.Application.Current == null)
+        {
+            PublishOutput();
+            return;
+        }
+        if (Interlocked.CompareExchange(ref _publishScheduled, 1, 0) != 0)
+            return;
+        _ = Task.Delay(PublishInterval).ContinueWith(_ => Dispatcher.UIThread.Post(PublishOutput), TaskScheduler.Default);
+    }
+
+    /// <summary>All output kept so far, including lines <see cref="ToolOutput"/> does not show yet.</summary>
+    public string GetOutput()
+    {
+        lock (OutputLines)
+            return string.Join(Environment.NewLine, OutputLines);
+    }
+
+    private void PublishOutput()
+    {
+        Volatile.Write(ref _publishScheduled, 0);
+        ToolOutput = GetOutput();
         OnPropertyChanged(nameof(HasToolOutput));
     }
 

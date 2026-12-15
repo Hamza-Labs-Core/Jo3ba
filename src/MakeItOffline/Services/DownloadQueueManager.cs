@@ -1107,6 +1107,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     internal Func<string, Task<TerminalInstance?>> AcquireTerminalAsync { get; init; } =
         TerminalService.Instance.AcquireTerminalAsync;
 
+    /// <summary>The wait before the first automatic retry of a failed download; it doubles for each next one.</summary>
+    internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(5);
+
     private async Task DownloadItemAsync(DownloadItem item)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -1152,7 +1155,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
             // Retry loop with exponential backoff
             var maxRetries = 3;
-            var retryDelayMs = 5000; // Start with 5 seconds
+            var retryDelayMs = (int)RetryDelay.TotalMilliseconds;
             var attempt = 0;
             var success = false;
 
@@ -1161,7 +1164,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 attempt++;
                 if (attempt > 1)
                 {
-                    terminal.AppendLine($"\n--- Retry attempt {attempt}/{maxRetries} ---");
+                    // Each attempt is a run of its own on the terminal it keeps: lines of the earlier yt-dlp
+                    // process can no longer reach it, and the attempt's "Show terminal" finds its own output
+                    await terminal.StartNewRunAsync();
+                    terminal.AppendLine($"--- Retry attempt {attempt}/{maxRetries} ---");
                     _logger.LogInformation("Retrying download: QueueId={QueueId}, Attempt={Attempt}/{MaxRetries}",
                         item.QueueId, attempt, maxRetries);
                 }
@@ -1219,7 +1225,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     {
                         // Wait before retrying with exponential backoff
                         var delay = retryDelayMs * (int)Math.Pow(2, attempt - 1);
-                        terminal.AppendLine($"\nRetryable error ({errorType}). Waiting {delay / 1000}s before retry...");
+                        terminal.AppendLine($"\nRetryable error ({errorType}). Waiting {delay / 1000.0:0.#}s before retry...");
                         item.Status = Models.DownloadStatus.Downloading;
                         item.ProgressInfo = $"Trying again in {delay / 1000} seconds...";
                         await Task.Delay(delay, item.CancellationTokenSource?.Token ?? CancellationToken.None);
