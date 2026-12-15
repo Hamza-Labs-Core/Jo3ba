@@ -14,6 +14,7 @@ using QueueDownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+[Collection(TerminalServiceCollection.Name)]
 public class QueueContextMenuTests
 {
     private readonly Mock<IDownloadQueueManager> _queueManager = new();
@@ -119,7 +120,7 @@ public class QueueContextMenuTests
     }
 
     [Fact]
-    public async Task OpenOperationTerminalCommand_ShouldSwitchToTerminalTabAndSelectMatchingSession()
+    public async Task OpenOperationTerminalCommand_ShouldSwitchToTerminalTabAndShowTheOperationsOutput()
     {
         var entry = new OperationHistoryEntry
         {

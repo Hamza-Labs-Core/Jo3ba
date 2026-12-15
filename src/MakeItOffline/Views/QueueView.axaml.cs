@@ -1,6 +1,12 @@
+using System;
+using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
@@ -9,9 +15,39 @@ namespace MakeItOffline.Avalonia.Views;
 
 public partial class QueueView : UserControl
 {
+    private QueueViewModel? _viewModel;
+
     public QueueView()
     {
         InitializeComponent();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_viewModel != null)
+            _viewModel.RevealRequested -= Reveal;
+        _viewModel = DataContext as QueueViewModel;
+        if (_viewModel != null)
+            _viewModel.RevealRequested += Reveal;
+    }
+
+    /// <summary>
+    /// The way back from a terminal: once its tab is shown, scrolls to the download or operation and focuses its
+    /// "Show terminal" button, so the keyboard is where the trip started.
+    /// </summary>
+    private void Reveal(object item)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var list = item is DownloadItem ? this.FindControl<ItemsControl>("QueueItemsControl") : this.FindControl<ItemsControl>("OperationsHistoryControl");
+            if (list?.ContainerFromItem(item) is not Control row)
+                return;
+            row.BringIntoView();
+            var button = row.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => AutomationProperties.GetName(b) == "Show terminal");
+            (button as Control ?? row).Focus();
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>Plays a finished download in the app's player.</summary>

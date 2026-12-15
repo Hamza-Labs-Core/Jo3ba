@@ -452,6 +452,44 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ShowTerminal_ShouldOpenTheTerminalOfADownloadAndOfAnOperationAndLeadBack()
+    {
+        // Before a download starts the button is off with the reason as its tooltip: see QueueTerminalNavigationTests
+        await AddAsync("termshow001");
+        await app.RunAsync("click", "Start queue");
+        await WaitForStatusAsync("termshow001", "Complete");
+
+        // From the download's row to its terminal, which starts with whose run it is, and back
+        await app.RunAsync("click", $"{Items} >> row:termshow001 >> Show terminal");
+        (await app.RunAsync("vm", "get", "Queue.SelectedTabIndex")).Should().Be("2");
+        await AppFixture.EventuallyAsync(
+            async () => (await app.RunAsync("text")).Contains("[termshow001] · attempt 1 · route"),
+            "the terminal of the download is shown");
+        await app.RunAsync("click", "button:Go to download");
+        (await app.RunAsync("vm", "get", "Queue.SelectedTabIndex")).Should().Be("0");
+        (await app.RunAsync("vm", "get", "Queue.SelectedItem.Url")).Should().Contain("termshow001");
+
+        // From its details dialog too
+        await app.RunAsync("click", $"{Items} >> row:termshow001 >> Download details");
+        await app.RunAsync("click", "button:Show terminal of this download");
+        await app.RunAsync("wait", "Download output", "--gone");
+        (await app.RunAsync("vm", "get", "Queue.SelectedTabIndex")).Should().Be("2");
+
+        // From an operation's row to its terminal, and back
+        await app.RunAsync("open", "subscriptions");
+        await app.RunAsync("click", "row:Seeded channel >> Check for new videos");
+        await app.RunAsync("open", "queue");
+        await app.RunAsync("click", "tab:Operations");
+        await app.RunAsync("wait", "#OperationsHistoryControl >> row:Seeded channel >> Show terminal", "--timeout", "30");
+        await app.RunAsync("click", "#OperationsHistoryControl >> row:Seeded channel >> Show terminal");
+        (await app.RunAsync("vm", "get", "Queue.SelectedTabIndex")).Should().Be("2");
+        (await app.RunAsync("vm", "get", "Queue.TerminalState.SelectedTerminal.Title")).Should().Contain("Seeded channel");
+        await app.RunAsync("click", "button:Go to operation");
+        (await app.RunAsync("vm", "get", "Queue.SelectedTabIndex")).Should().Be("1");
+        (await app.RunAsync("vm", "get", "Queue.SelectedOperation.Title")).Should().Contain("Seeded channel");
+    }
+
+    [Fact]
     public async Task FoundVideos_ShouldBeDownloadableFromOperations()
     {
         await app.RunAsync("click", "tab:Operations");

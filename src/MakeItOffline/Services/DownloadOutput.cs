@@ -8,29 +8,87 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Shows what yt-dlp prints in a terminal, and remembers the files it writes before they become the finished video.
+/// Shows what one yt-dlp run prints in a terminal and in its download attempt, and remembers the files it writes
+/// before they become the finished video.
 /// </summary>
-internal sealed partial class DownloadOutput(TerminalInstance terminal) : IProgress<string>
+/// <remarks>
+/// The lines belong to this run alone. Once it is <see cref="Close">closed</see> (the attempt ended), lines that
+/// still arrive (a stopped process emptying its pipes) are dropped: by then the terminal can show another download.
+/// The terminal is written only while it still shows <paramref name="runId"/>, not through its shared
+/// <see cref="TerminalInstance.Mirror"/>, which belongs to whichever download holds the terminal at that moment.
+/// </remarks>
+internal sealed partial class DownloadOutput(TerminalInstance terminal, DownloadAttempt? attempt = null, string? runId = null) : IProgress<string>
 {
     private readonly object _lock = new();
+    // Held through each whole callback, so Close waits for one in flight and nothing of it runs after
+    private readonly object _gate = new();
     private readonly List<string> _destinations = [];
+    private readonly string _runId = runId ?? terminal.RunId;
+    private bool _closed;
+
+    /// <summary>The run ended: later lines are not its own to show. Waits for a line being handled.</summary>
+    public void Close()
+    {
+        lock (_gate)
+            _closed = true;
+    }
+
+    public bool IsClosed
+    {
+        get
+        {
+            lock (_gate)
+                return _closed;
+        }
+    }
+
+    /// <summary>
+    /// Passes lines to <paramref name="inner"/> (which updates the download and ends in this output) only while the
+    /// run is open, and as a whole: <see cref="Close"/> waits for a line in flight.
+    /// </summary>
+    public IProgress<string> Guard(IProgress<string> inner) => new Guarded(this, inner);
+
+    private sealed class Guarded(DownloadOutput owner, IProgress<string> inner) : IProgress<string>
+    {
+        public void Report(string value)
+        {
+            lock (owner._gate)
+            {
+                if (!owner._closed)
+                    inner.Report(value);
+            }
+        }
+    }
 
     /// <summary>A site password in use for this download; yt-dlp echoing it is shown as ***.</summary>
     public string? Secret { get; set; }
 
     public void Report(string value)
     {
-        value = LoginConfigFiles.Redact(value, Secret);
-        var match = DestinationPattern().Match(value);
-        if (match.Success)
+        lock (_gate)
         {
-            lock (_lock)
+            if (_closed)
+                return;
+            value = LoginConfigFiles.Redact(value, Secret);
+            var match = DestinationPattern().Match(value);
+            if (match.Success)
             {
-                _destinations.Add(match.Groups["path"].Value.Trim());
+                lock (_lock)
+                {
+                    _destinations.Add(match.Groups["path"].Value.Trim());
+                }
+            }
+
+            if (attempt != null)
+            {
+                attempt.Append(value);
+                terminal.AppendRunLine(value, _runId);
+            }
+            else
+            {
+                terminal.AppendLine(value);
             }
         }
-
-        terminal.AppendLine(value);
     }
 
     /// <summary>

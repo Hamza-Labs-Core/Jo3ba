@@ -43,4 +43,9 @@ public interface ICheckTerminal
     void Write(string line);
 
     void Finish(bool success);
+
+    /// <summary>Ties the terminal to the check's operation, for "Show terminal" and the way back.</summary>
+    void LinkTo(Models.OperationHistoryEntry operation)
+    {
+    }
 }

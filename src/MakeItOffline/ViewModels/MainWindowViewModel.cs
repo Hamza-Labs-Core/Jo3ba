@@ -1408,7 +1408,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _ = CloseSettingsOverlayCommand.ExecuteAsync(null);
         NavigateToQueue();
-        _queueViewModel.SelectedTabIndex = 2;
+        _queueViewModel.SelectedTabIndex = QueueViewModel.TerminalTabIndex;
         if (_queueViewModel.TerminalState.Sessions.Contains(terminal))
             _queueViewModel.TerminalState.SelectedTerminal = terminal;
     }

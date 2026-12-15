@@ -177,6 +177,12 @@ public class DuplicateDetectionService : IDuplicateDetectionService
         return null;
     }
 
+    /// <summary>The site's id of the video at this address, or null; for the header of a download's output.</summary>
+    internal static string? VideoIdOf(string? url) =>
+        string.IsNullOrWhiteSpace(url)
+            ? null
+            : VideoIdPatterns.Values.Select(p => p.Match(url)).FirstOrDefault(m => m.Success && m.Groups.Count > 1)?.Groups[1].Value;
+
     /// <inheritdoc />
     public string? ExtractVideoId(string url)
     {

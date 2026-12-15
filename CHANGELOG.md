@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - In the player, click the video to play or pause, and double-click it to go fullscreen and back. Double clicks follow your system's double-click speed and never also pause the video. Keyboard shortcuts keep working after a click.
+- "Show terminal" on each download and on each operation in the Queue, as a row button and in the right-click menu. It opens the Terminal tab on that item's terminal. It also works from the Download details dialog. After the terminal is reused for something else, it shows the output the item kept instead. The button is disabled, with a tooltip saying why, before a download has started or after a restart.
+- A download that was tried several times keeps the output of its last five attempts. The details dialog lists them, each with its own "Show terminal".
+- "Go to download" and "Go to operation" in the Terminal tab lead back to the item the output belongs to.
 
 ### Changed
 - New realistic Jo3ba icon: a black velvet pouch tied with a braided gold cord, an embroidered gold play button and a gold coin with a download arrow, on a black tile with a gold rim. It shows on the program, the About, splash and welcome screens and on Linux and macOS from 48 px up. The taskbar, tray and title bar use a flat gold version of the same pouch, play button and coin, which stays readable at 16 px.
@@ -37,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A download no longer moves to a server it already failed on. When every usable Proton server failed in the last minutes, the download stops with "Try again later" instead of reusing one of them. A running connection whose server is outside the countries in Settings, or is cooling down or blocked, moves to another server before it is reused.
 - Only the routes the app runs (WireGuard and Proton connections) are health-checked. Manual gateways are not, because the app does not control them; their failures still show in yt-dlp's errors, and the no-progress limit still applies. A health result is used only for the server it was made on, and is dropped when the route stops, moves to another server or exits unexpectedly. Pausing during a check is not counted as a route failure.
 - Only the fatal `ERROR:` line decides why a download failed. An earlier, retried SOCKS error no longer turns a private or removed video into a route failure, and a connection-pool name alone in an HTTP error is not a proxy failure. When no line is marked `ERROR:`, `WARNING:` lines are left out of the decision.
+- A download's terminal and log could show lines from other downloads running at the same time. The lines of a stopped or finished yt-dlp run now stay with that run, and are never written into the next download that reuses the terminal. Each run starts with a header naming the video, its ID, the attempt and the route. Each automatic retry of a download is a run of its own, so the earlier attempt's output stays separate from the next one.
+- Two operations with the same title, such as two conversions of one video, no longer open each other's output. Opening a copy of earlier output again shows that output, even after other operations started.
+- Busy downloads and operations no longer slow the window down. The Terminal tab and the operation output are updated at most ten times a second, and a terminal keeps its last 3,000 lines.
 
 ## [0.3.49-beta] - 2026-12-14
 
