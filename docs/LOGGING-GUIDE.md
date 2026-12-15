@@ -28,8 +28,12 @@ Warnings and errors are also written to the console when the app is started from
 
 Error and warning notices, and several Settings actions, show **Copy log** and **Open log folder** buttons
 (`Views/Controls/LogActions`). **Copy log** (`Services/AppLog.cs`) copies the last 2000 lines of the newest
-`makeitoffline-*.log` file, the full log, to the clipboard, with the file's path on the first line. Check it for
-personal details before you paste it anywhere public, or share the matching `app-*.log` file instead.
+`app-*.log` file, the shareable log with personal details hidden, to the clipboard. Its first line names the file,
+without the folder's path, which holds the user's name.
+
+Right-clicking **Copy log** offers **Copy full log**: the last 2000 lines of the newest `makeitoffline-*.log`, with
+the file's path on the first line. It shows addresses, titles, channel names and folders, so check it before you
+paste it anywhere public.
 
 ## How much is logged
 

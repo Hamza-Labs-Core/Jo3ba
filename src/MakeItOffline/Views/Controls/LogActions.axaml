@@ -5,8 +5,17 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
         <Button x:Name="CopyTextButton" Click="CopyText_Click" Padding="10,4"
                 ToolTip.Tip="Copy this to the clipboard" />
+        <!-- Copy log copies the shareable log; the full log, with addresses, titles and paths, is in its menu -->
         <Button x:Name="CopyLogButton" Content="Copy log" Click="CopyLog_Click" Padding="10,4"
-                AutomationProperties.Name="Copy log" />
+                AutomationProperties.Name="Copy log">
+            <Button.ContextMenu>
+                <ContextMenu>
+                    <MenuItem x:Name="CopyFullLogItem" Header="Copy full log (shows addresses, titles and paths)"
+                              Click="CopyFullLog_Click"
+                              AutomationProperties.Name="Copy full log" />
+                </ContextMenu>
+            </Button.ContextMenu>
+        </Button>
         <Button x:Name="OpenLogFolderButton" Content="Open log folder" Click="OpenLogFolder_Click" Padding="10,4"
                 AutomationProperties.Name="Open log folder" />
     </StackPanel>

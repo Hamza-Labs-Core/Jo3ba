@@ -319,31 +319,35 @@ public class TartubeImportCoordinator
         // Find Python executable
         string pythonCommand = await FindPythonCommandAsync();
 
-        // Run the converter
-        var process = new Process
+        // Run the converter. An output path ending in .json makes it write the single nested file read below.
+        var startInfo = new ProcessStartInfo
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = pythonCommand,
-                Arguments = $"\"{pythonScript}\" \"{dbPath}\" \"{tempJsonPath}\"",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                StandardOutputEncoding = System.Text.Encoding.UTF8,
-                StandardErrorEncoding = System.Text.Encoding.UTF8
-            }
+            FileName = pythonCommand,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8
         };
+        startInfo.ArgumentList.Add(pythonScript);
+        startInfo.ArgumentList.Add(dbPath);
+        startInfo.ArgumentList.Add(tempJsonPath);
+        // The output is read as UTF-8: without this, Python on Windows writes the legacy code page to a pipe
+        startInfo.Environment["PYTHONIOENCODING"] = "utf-8";
+        using var process = new Process { StartInfo = startInfo };
 
         _logger?.LogInformation("Converting Tartube database: {DbPath}", dbPath);
-        _logger?.LogDebug("Running: {Command} {Args}", pythonCommand, process.StartInfo.Arguments);
+        _logger?.LogDebug("Running: {Command} {Script} {DbPath} {OutputPath}", pythonCommand, pythonScript, dbPath, tempJsonPath);
 
         process.Start();
 
-        var output = await process.StandardOutput.ReadToEndAsync();
-        var error = await process.StandardError.ReadToEndAsync();
-
+        // Read both streams at once, so a converter that fills one pipe while the other is read cannot hang
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
 
         if (process.ExitCode != 0)
         {
@@ -358,6 +362,7 @@ public class TartubeImportCoordinator
 
         if (!File.Exists(tempJsonPath))
         {
+            _logger?.LogError("Converter exited without writing {Path}. Output: {Output}", tempJsonPath, output);
             throw new Exception(
                 "Conversion completed but output file not found. " +
                 "The converter may have failed silently."
