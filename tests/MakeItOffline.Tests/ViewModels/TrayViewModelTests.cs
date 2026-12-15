@@ -29,16 +29,16 @@ public sealed class TrayViewModelTests
     public void ToolTip_ShouldCountDownloadingAndQueued()
     {
         var tray = Create();
-        tray.ToolTipText.Should().Be("Make-It-Offline — no downloads");
+        tray.ToolTipText.Should().Be("Jo3ba — no downloads");
 
         _items.Add(new DownloadItem { Url = "a", Status = DownloadStatus.Downloading });
         _items.Add(new DownloadItem { Url = "b", Status = DownloadStatus.Queued });
         var waiting = new DownloadItem { Url = "c", Status = DownloadStatus.Queued };
         _items.Add(waiting);
-        tray.ToolTipText.Should().Be("Make-It-Offline — 1 downloading, 2 queued");
+        tray.ToolTipText.Should().Be("Jo3ba — 1 downloading, 2 queued");
 
         waiting.Status = DownloadStatus.Downloading;
-        tray.ToolTipText.Should().Be("Make-It-Offline — 2 downloading, 1 queued");
+        tray.ToolTipText.Should().Be("Jo3ba — 2 downloading, 1 queued");
     }
 
     [Fact]

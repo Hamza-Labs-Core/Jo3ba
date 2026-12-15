@@ -85,7 +85,7 @@
   "General.LayoutHint": "Choisissez Cinema Vault (barre latérale et inspecteur), Archival Deck (onglets en haut et accès rapide) ou Three-Pane Studio.",
   "General.Notifications": "Notifications",
   "General.Startup": "Démarrer avec le système",
-  "General.StartupHint": "Ouvrir Make-It-Offline à la connexion.",
+  "General.StartupHint": "Ouvrir Jo3ba à la connexion.",
   "General.Tray": "Afficher l’icône dans la zone de notification",
   "General.TrayHint": "Une icône avec un menu dans la zone de notification (barre des menus sur macOS). Quittez via ce menu.",
   "General.Minimize": "Réduire dans la zone de notification",

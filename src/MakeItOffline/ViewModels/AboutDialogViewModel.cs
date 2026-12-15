@@ -24,7 +24,7 @@ public partial class AboutDialogViewModel : ViewModelBase
     /// <summary>
     /// Application name
     /// </summary>
-    public string AppName => "Make It Offline";
+    public string AppName => "Jo3ba";
 
     /// <summary>
     /// Application version
@@ -51,7 +51,7 @@ public partial class AboutDialogViewModel : ViewModelBase
     /// <summary>
     /// Copyright text
     /// </summary>
-    public string Copyright => $"© {DateTime.Now.Year} Make It Offline Contributors";
+    public string Copyright => $"© {DateTime.Now.Year} Jo3ba Contributors";
 
     /// <summary>
     /// Project description

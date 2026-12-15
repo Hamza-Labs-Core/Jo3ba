@@ -96,7 +96,7 @@
                         Command="{Binding CheckFFmpegVersionCommand}"/>
                 <Button Content="{Binding FFmpegInstallButtonText}" Classes="SecondaryButton"
                         AutomationProperties.Name="Install or update FFmpeg"
-                        ToolTip.Tip="Download and install the latest static FFmpeg build into Make-It-Offline"
+                        ToolTip.Tip="Download and install the latest static FFmpeg build into Jo3ba"
                         Command="{Binding InstallFFmpegCommand}"/>
             </StackPanel>
         </settings:SettingRow>
@@ -106,7 +106,7 @@
                    AutomationProperties.Name="FFmpeg status"
                    IsVisible="{Binding FfmpegStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Make-It-Offline"/>
+        <TextBlock Classes="SettingsGroupTitle" Text="Jo3ba"/>
         <settings:SettingRow Title="Version"
                              Keywords="app update version upgrade release">
             <StackPanel Orientation="Horizontal" Spacing="12">

@@ -779,7 +779,7 @@
                     Classes.Active="{Binding IsOrganizerFoldersActive}"
                     Content="Library folders"
                     AutomationProperties.Name="Library folders"
-                    ToolTip.Tip="Groups videos inside Make-It-Offline. Files on disk are not moved."
+                    ToolTip.Tip="Groups videos inside Jo3ba. Files on disk are not moved."
                     Command="{Binding SelectOrganizerTabCommand}"
                     CommandParameter="Folders" />
             <Button x:Name="OrganizerSavedSearchesTab"
@@ -2506,7 +2506,7 @@
           <TextBlock Text="{Binding LibraryFolderPickerTitle}"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Library folders group videos inside Make-It-Offline. Files on disk are not moved, and a video is in one library folder at a time."
+          <TextBlock Text="Library folders group videos inside Jo3ba. Files on disk are not moved, and a video is in one library folder at a time."
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <Border BorderBrush="{DynamicResource BorderBrush}"
@@ -2572,7 +2572,7 @@
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Groups videos inside Make-It-Offline. Files on disk are not moved."
+          <TextBlock Text="Groups videos inside Jo3ba. Files on disk are not moved."
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBox x:Name="LibraryFolderNameBox"

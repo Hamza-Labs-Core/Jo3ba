@@ -257,7 +257,7 @@ public class MainWindowViewModelTests : IDisposable
         var viewModel = CreateViewModel();
 
         // Assert
-        viewModel.Title.Should().Be("Make-It-Offline");
+        viewModel.Title.Should().Be("Jo3ba");
         viewModel.CurrentView.Should().Be("Library");
         viewModel.IsLibraryActive.Should().BeTrue();
         viewModel.IsQueueActive.Should().BeFalse();

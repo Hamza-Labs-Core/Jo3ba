@@ -48,7 +48,7 @@ public class UiRedesignRenderTests : AvaloniaTestBase, IDisposable
         RunOnUIThread(() => window.FindControl<Border>("MainLeftNavRail")).Should().NotBeNull();
         RunOnUIThread(() => window.Icon).Should().NotBeNull();
 
-        using var iconStream = global::Avalonia.Platform.AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/make-it-offline.ico"));
+        using var iconStream = global::Avalonia.Platform.AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
         var icon = RunOnUIThread(() => new WindowIcon(iconStream));
         icon.Should().NotBeNull();
     }

@@ -16,6 +16,7 @@
                 <ResourceInclude Source="avares://MakeItOffline.Avalonia/Themes/BaseTheme.axaml"/>
                 <ResourceInclude Source="avares://MakeItOffline.Avalonia/Themes/ClassicDarkTheme.axaml"/>
                 <ResourceInclude Source="avares://MakeItOffline.Avalonia/Styles/Icons.axaml"/>
+                <ResourceInclude Source="avares://MakeItOffline.Avalonia/Styles/Brand.axaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Converters -->

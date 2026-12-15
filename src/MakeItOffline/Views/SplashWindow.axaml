@@ -6,8 +6,8 @@
         mc:Ignorable="d" d:DesignWidth="380" d:DesignHeight="280"
         x:Class="MakeItOffline.Avalonia.Views.SplashWindow"
         x:DataType="vm:SplashViewModel"
-        Title="Make-It-Offline"
-        Icon="/Assets/make-it-offline.ico"
+        Title="Jo3ba"
+        Icon="/Assets/Brand/jo3ba.ico"
         Width="380"
         Height="280"
         WindowStartupLocation="CenterScreen"
@@ -51,31 +51,24 @@
                        HorizontalAlignment="Center"
                        Spacing="10">
 
-                <!-- App Icon/Logo - Compact -->
-                <Border Width="48"
-                       Height="48"
-                       CornerRadius="10"
-                       Background="{DynamicResource AccentBrush}"
-                       HorizontalAlignment="Center">
-
-                    <Viewbox Width="28" Height="28">
-                        <Canvas Width="24" Height="24">
-                            <!-- Download Icon -->
-                            <Path Data="M12,2 L12,14 M12,14 L8,10 M12,14 L16,10 M4,16 L4,18 C4,19.1046 4.89543,20 6,20 L18,20 C19.1046,20 20,19.1046 20,18 L20,16"
-                                  Stroke="{DynamicResource OnAccentBrush}"
-                                  StrokeThickness="2"
-                                  StrokeLineCap="Round"/>
-                        </Canvas>
-                    </Viewbox>
+                <!-- Jo3ba logo: the icon and the gold wordmark on their black backing, legible in every theme -->
+                <Border x:Name="BrandLockup"
+                        Background="{StaticResource BrandBlackBrush}"
+                        CornerRadius="14"
+                        Padding="10,8,16,8"
+                        HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="/Assets/Brand/jo3ba-icon-256.png"
+                               Width="44" Height="44"
+                               RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        <Path Data="{StaticResource BrandWordmarkGeometry}"
+                              Fill="{StaticResource BrandGoldBrush}"
+                              Stretch="Uniform"
+                              Height="34"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="Jo3ba"/>
+                    </StackPanel>
                 </Border>
-
-                <!-- App Name -->
-                <TextBlock Text="Make-It-Offline"
-                          FontSize="20"
-                          FontWeight="SemiBold"
-                          Foreground="{DynamicResource TextPrimaryBrush}"
-                          HorizontalAlignment="Center"
-                          TextAlignment="Center"/>
 
                 <!-- App Tagline -->
                 <TextBlock Text="Video Downloading &amp; Management"
@@ -150,7 +143,7 @@
                 </StackPanel>
 
                 <!-- Copyright -->
-                <TextBlock Text="© 2024-2025 Make-It-Offline Contributors"
+                <TextBlock Text="© 2024-2026 Jo3ba Contributors"
                           FontSize="11"
                           Foreground="{DynamicResource TextTertiaryBrush}"
                           HorizontalAlignment="Center"/>

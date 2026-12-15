@@ -1,6 +1,6 @@
 # Sending the log to Splunk
 
-Make-It-Offline can send its log to a Splunk HTTP Event Collector (HEC) as well as to its log files. It is off by
+Jo3ba can send its log to a Splunk HTTP Event Collector (HEC) as well as to its log files. It is off by
 default. It uses the `Serilog.Sinks.Splunk` package; the setup is in `ConfigureSerilog` in
 `src/MakeItOffline/Program.cs`.
 

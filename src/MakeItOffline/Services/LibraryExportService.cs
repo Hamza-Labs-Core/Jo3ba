@@ -32,8 +32,8 @@ public class LibraryExportService : ILibraryExportService
     /// <summary>The format this version writes. 1.0 files (and the old Export Data files) are still read.</summary>
     public const string CurrentVersion = "2.0";
 
-    /// <summary>"make-it-offline-export-2026-12-01-093000.json"</summary>
-    public static string GetDefaultExportFileName() => $"make-it-offline-export-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
+    /// <summary>"jo3ba-export-2026-12-01-093000.json"</summary>
+    public static string GetDefaultExportFileName() => $"jo3ba-export-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

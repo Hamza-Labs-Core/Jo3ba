@@ -1,10 +1,10 @@
 # VPN routes with Proton VPN
 
-Make-It-Offline can run separate userspace WireGuard tunnels through WireProxy and pass their local SOCKS5 addresses to its own yt-dlp processes. It does not change the system VPN, routing, or proxy settings. Different jobs can use different tunnels at the same time.
+Jo3ba can run separate userspace WireGuard tunnels through WireProxy and pass their local SOCKS5 addresses to its own yt-dlp processes. It does not change the system VPN, routing, or proxy settings. Different jobs can use different tunnels at the same time.
 
 ## Automatic Proton setup (experimental)
 
-Open **Settings → Network → Proton VPN** and click **Automatic Proton setup** on the **Proton VPN servers** row. Make-It-Offline opens Proton sign-in in a separate browser window with an app-owned profile. Sign in there, including 2FA or CAPTCHA when requested.
+Open **Settings → Network → Proton VPN** and click **Automatic Proton setup** on the **Proton VPN servers** row. Jo3ba opens Proton sign-in in a separate browser window with an app-owned profile. Sign in there, including 2FA or CAPTCHA when requested.
 
 **Automatic Proton setup** tries Brave first, then the Windows default browser when it is Chromium-based, then every other installed Edge, Chrome, Opera, Vivaldi, or Chromium browser until one starts. **Open in ▾** lists the supported browsers installed on this computer; pick one to sign in with it (if it cannot start, the others are tried). A browser without Chromium automation, such as Firefox, is never used: setup controls the browser through the Chrome DevTools Protocol, which Firefox no longer provides.
 
@@ -19,15 +19,15 @@ Each pool connection picks a server from the database when it starts: an availab
 
 When YouTube reports an access/IP block, bot check, or rate limit on a pool connection, that server is marked **blocked** in the database and is never picked again; the connection moves to another server. A tunnel or network failure only skips the server for the current session, since outages are usually temporary. **Clear blocked servers** removes every block mark. The line under the buttons shows how many servers are usable and how many are blocked.
 
-This feature uses Proton's internal account API, matching the requests made by Proton's open-source web client, but that API is not a stable third-party interface and may change. Proton passwords and browser cookies are not written to Make-It-Offline settings; the browser controls its own profile and session. Folder import remains available as a fallback.
+This feature uses Proton's internal account API, matching the requests made by Proton's open-source web client, but that API is not a stable third-party interface and may change. Proton passwords and browser cookies are not written to Jo3ba settings; the browser controls its own profile and session. Folder import remains available as a fallback.
 
 ## Import Proton servers in bulk
 
 1. Download the WireGuard configuration files you want from Proton and put them in one folder. Keep the files private because they contain WireGuard keys. Check your Proton plan's connection limit. [Proton WireGuard configurations](https://protonvpn.com/support/wireguard-configurations)
 2. Open **Settings → Network → Proton VPN**, click **Import folder** and select that folder once.
-3. Make-It-Offline validates and imports every `.conf` file in the folder, skips duplicates, assigns distinct loopback ports, and generates the WireProxy configurations. If WireProxy is missing, the app downloads the current release and verifies its SHA-256 digest before installing it locally.
+3. Jo3ba validates and imports every `.conf` file in the folder, skips duplicates, assigns distinct loopback ports, and generates the WireProxy configurations. If WireProxy is missing, the app downloads the current release and verifies its SHA-256 digest before installing it locally.
 
-The copied WireGuard files and generated proxy files stay in Make-It-Offline's local data folder. Settings store only route names, file identifiers, and loopback ports—not WireGuard keys. Imported servers start on demand and stop when the app shuts down. Use **Remove** beside an imported server to delete its route and private files.
+The copied WireGuard files and generated proxy files stay in Jo3ba's local data folder. Settings store only route names, file identifiers, and loopback ports—not WireGuard keys. Imported servers start on demand and stop when the app shuts down. Use **Remove** beside an imported server to delete its route and private files.
 
 Existing external loopback gateways can still be entered under **Settings → Network → Advanced: manual external gateways**, one per line as `Name=socks5h://127.0.0.1:port`.
 

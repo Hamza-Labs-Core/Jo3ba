@@ -102,7 +102,7 @@ public sealed class TrayIconController : IDisposable
         menu.Items.Add(new NativeMenuItemSeparator());
         Add("Quit", _viewModel.QuitCommand);
 
-        using var stream = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/make-it-offline.ico"));
+        using var stream = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
         return new TrayIcon
         {
             Icon = new WindowIcon(stream),

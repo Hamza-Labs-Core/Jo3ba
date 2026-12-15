@@ -1,6 +1,6 @@
 # Tartube feature parity
 
-What Make-It-Offline does compared with [Tartube](https://github.com/axcore/tartube), checked against the code of **0.3.49-beta**.
+What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), checked against the code of **0.3.49-beta**.
 
 ## Summary
 
@@ -254,7 +254,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 
 ## Beyond Tartube
 
-Things Make-It-Offline does that Tartube doesn't:
+Things Jo3ba does that Tartube doesn't:
 
 - **Built-in player** (LibVLC) in its own window: resume position, dubbed audio tracks and subtitles, playback queue with shuffle and repeat, keyboard control.
 - **VPN routes:** per download or per channel, through WireGuard tunnels run by the app (no system VPN change), with automatic Proton VPN setup (experimental) and failover to another server when YouTube blocks one. See [features/vpn-routes.md](features/vpn-routes.md).

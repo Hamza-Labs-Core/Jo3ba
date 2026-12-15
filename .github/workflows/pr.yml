@@ -58,6 +58,28 @@ jobs:
             --collect:"XPlat Code Coverage" \
             --results-directory ./coverage
 
+      # The splash, welcome and main windows with the Jo3ba logo, rendered headless
+      - name: Render the brand screens
+        timeout-minutes: 5
+        env:
+          BRAND_SCREENSHOTS_DIR: ${{ github.workspace }}/brand-screenshots
+        run: |
+          dotnet test tests/MakeItOffline.UI.Tests/MakeItOffline.UI.Tests.csproj \
+            --no-build --configuration Release \
+            --filter "FullyQualifiedName~MakeItOffline.UI.Tests.Views.BrandRenderTests" \
+            --blame-hang-timeout 1m \
+            --verbosity minimal
+          cp packaging/icons/linux/jo3ba-16.png packaging/icons/linux/jo3ba-32.png packaging/icons/linux/jo3ba-256.png brand-screenshots/
+
+      - name: Upload the brand screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brand-screenshots
+          path: brand-screenshots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Upload snapshot failures
         if: failure() && steps.tests.outcome == 'failure'
         uses: actions/upload-artifact@v4
@@ -174,7 +196,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: >
           dotnet test tests/MakeItOffline.UI.Tests --configuration Release --no-build
-          --filter "FullyQualifiedName~WindowTitleBarTests|FullyQualifiedName~PlayerWindowTests"
+          --filter "FullyQualifiedName~WindowTitleBarTests|FullyQualifiedName~PlayerWindowTests|FullyQualifiedName~BrandRenderTests.TitleBar"
           --blame-hang-timeout 2m --logger "console;verbosity=normal"
 
       - name: Exercise caption and tray commands and tour the screens

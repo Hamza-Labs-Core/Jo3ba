@@ -7,7 +7,7 @@
         x:Class="MakeItOffline.Avalonia.Views.FileScannerView"
         x:DataType="vm:FileScannerViewModel"
         Title="Scan for Video Files"
-        Icon="/Assets/make-it-offline.ico"
+        Icon="/Assets/Brand/jo3ba.ico"
         Width="900" Height="650"
         MinWidth="800" MinHeight="600"
         WindowStartupLocation="CenterOwner"

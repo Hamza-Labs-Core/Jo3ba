@@ -1,6 +1,6 @@
 # .github
 
-GitHub configuration for Make-It-Offline.
+GitHub configuration for Jo3ba.
 
 | Path | What it is |
 |---|---|

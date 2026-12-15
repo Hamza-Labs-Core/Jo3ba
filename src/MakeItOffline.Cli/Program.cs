@@ -10,7 +10,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Cli;
 
 /// <summary>
-/// mio: controls the windows of Make-It-Offline by commands.
+/// mio: controls the windows of Jo3ba by commands.
 /// </summary>
 internal static class Program
 {
@@ -80,7 +80,7 @@ internal static class Program
                 return Success;
             }
 
-            await Console.Error.WriteLineAsync("Make-It-Offline is not running. Start it with: mio start");
+            await Console.Error.WriteLineAsync("Jo3ba is not running. Start it with: mio start");
             return NotRunning;
         }
 
@@ -165,7 +165,7 @@ internal static class Program
     private static void PrintUsage()
     {
         Console.WriteLine("""
-            mio controls the windows of Make-It-Offline by commands.
+            mio controls the windows of Jo3ba by commands.
 
               mio start [--headless]   Start the application, with or without visible windows
               mio stop                 Close it

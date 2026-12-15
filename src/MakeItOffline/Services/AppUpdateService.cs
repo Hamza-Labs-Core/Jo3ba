@@ -320,7 +320,7 @@ public class AppUpdateService : IAppUpdateService
         }
 
         LastErrorMessage = null;
-        var terminal = TerminalService.Instance.CreateStandaloneTerminal("Make-It-Offline update");
+        var terminal = TerminalService.Instance.CreateStandaloneTerminal("Jo3ba update");
         LastUpdateTerminal = terminal;
         var success = false;
         string? stagingDir = null;
@@ -350,7 +350,7 @@ public class AppUpdateService : IAppUpdateService
             Directory.CreateDirectory(stagingDir);
             var archivePath = Path.Combine(stagingDir, safeAssetName);
 
-            terminal.AppendLine($"Updating Make-It-Offline from {GetCurrentVersion()} to {targetVersion}");
+            terminal.AppendLine($"Updating Jo3ba from {GetCurrentVersion()} to {targetVersion}");
             terminal.AppendLine($"Asset: {safeAssetName}");
             Log.Information("Event: {Event}, Data: {@Data}", LogEvents.AppUpdateDownloadStarted,
                 new { From = GetCurrentVersion(), To = targetVersion, Asset = safeAssetName, Url = checkResult.DownloadUrl });

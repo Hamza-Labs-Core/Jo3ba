@@ -230,7 +230,7 @@ public class RestoreBackupViewModelTests
     public async Task UseFile_WhenTheCheckFails_ShouldSayWhyAndNotOfferIt()
     {
         _backups.Setup(b => b.CheckAsync("x.db", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BackupCheck(false, "The file is from a newer version of Make-It-Offline (X)."));
+            .ReturnsAsync(new BackupCheck(false, "The file is from a newer version of Jo3ba (X)."));
         var viewModel = Create();
 
         await viewModel.UseFileAsync("x.db");

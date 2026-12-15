@@ -195,7 +195,7 @@
                Orientation="Horizontal"
                Margin="0,6,0,0">
       <Button Command="{Binding CreateFolderCommand}"
-              ToolTip.Tip="Make a library folder. It groups videos inside Make-It-Offline; files on disk are not moved."
+              ToolTip.Tip="Make a library folder. It groups videos inside Jo3ba; files on disk are not moved."
               Margin="0,0,6,4">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"

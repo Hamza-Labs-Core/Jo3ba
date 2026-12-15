@@ -71,7 +71,7 @@ public partial class TrayViewModel : ViewModelBase
     public static bool IsTrayAvailable { get; set; }
 
     [ObservableProperty]
-    private string _toolTipText = "Make-It-Offline";
+    private string _toolTipText = "Jo3ba";
 
     /// <summary>The last OS notification (with external programs suppressed, the one that would have been shown).</summary>
     public string LastNotification => _desktop?.LastNotified is { } last ? $"{last.Title}: {last.Body}" : "(none)";
@@ -85,12 +85,12 @@ public partial class TrayViewModel : ViewModelBase
     /// <summary>Minimising the window hides it to the tray.</summary>
     public bool ShouldHideOnMinimize => IsTrayAvailable && _settings.Window.ShowTrayIcon && _settings.Window.MinimizeToTray;
 
-    /// <summary>"Make-It-Offline — 3 downloading, 12 queued", or "no downloads".</summary>
+    /// <summary>"Jo3ba — 3 downloading, 12 queued", or "no downloads".</summary>
     public static string DescribeQueue(int downloading, int queued)
     {
         if (downloading == 0 && queued == 0)
-            return "Make-It-Offline — no downloads";
-        return $"Make-It-Offline — {downloading} downloading, {queued} queued";
+            return "Jo3ba — no downloads";
+        return $"Jo3ba — {downloading} downloading, {queued} queued";
     }
 
     private void UpdateToolTip()

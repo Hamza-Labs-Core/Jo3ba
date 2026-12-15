@@ -1,6 +1,6 @@
-# Make-It-Offline User Guide
+# Jo3ba User Guide
 
-This guide covers Make-It-Offline 0.3.49-beta.
+This guide covers Jo3ba 0.3.49-beta.
 
 ## Contents
 
@@ -498,7 +498,7 @@ Switching reloads the Library, Subscriptions and Queue.
   downloads.
 - **FFmpeg**: **Check** shows the installed version. **Install / Update FFmpeg** downloads a build into the app's
   own folder (Windows and Linux).
-- **Make-It-Offline**: **Check for App Updates**, then **Download Update**, then **Restart & Update**. The download
+- **Jo3ba**: **Check for App Updates**, then **Download Update**, then **Restart & Update**. The download
   is checked against the release's checksums, and the replaced files are backed up so a failed update can be rolled
   back. **Check for
   a new version when the app starts** and **Include beta versions** control automatic checks. If the app's folder

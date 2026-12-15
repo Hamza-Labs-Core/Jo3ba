@@ -213,11 +213,13 @@ public class LibraryViewModelTests : IDisposable
         });
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        // The first, unfiltered load must not finish after the search and show every video again
+        await viewModel.InitialLoad;
 
         // Act
         viewModel.SearchQuery = "Tutorial";
-        await Task.Delay(400); // Wait for debounce + execution
+        // Replaces the search the property started and waits until its page is loaded
+        await viewModel.SearchCommand.ExecuteAsync(null);
 
         // Assert
         viewModel.Videos.Should().HaveCount(2);
@@ -240,15 +242,15 @@ public class LibraryViewModelTests : IDisposable
         }
 
         var viewModel = new LibraryViewModel(_repository, _contextFactory);
-        await Task.Delay(500);
+        await viewModel.InitialLoad;
 
         // First search
         viewModel.SearchQuery = "Video";
-        await Task.Delay(400);
+        await viewModel.SearchCommand.ExecuteAsync(null);
 
         // Act - Clear search
         viewModel.SearchQuery = "";
-        await Task.Delay(400);
+        await viewModel.SearchCommand.ExecuteAsync(null);
 
         // Assert
         viewModel.Videos.Should().HaveCount(10);

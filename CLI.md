@@ -1,4 +1,4 @@
-# mio: control Make-It-Offline by commands
+# mio: control Jo3ba by commands
 
 `mio` does what a person does with the mouse and keyboard: it opens windows, fills in forms, clicks buttons and reads the
 screen. It acts on the real windows of the running application.

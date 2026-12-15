@@ -1,6 +1,6 @@
 # Application self-update
 
-Make-It-Offline checks GitHub Releases for a newer version, downloads and verifies the archive for the current
+Jo3ba checks GitHub Releases for a newer version, downloads and verifies the archive for the current
 platform, and replaces its own files with a separate updater process that can roll back.
 
 The code:
@@ -33,7 +33,7 @@ The release job also uploads `SHA256SUMS.txt` with the SHA-256 of every archive.
 
 ## Settings
 
-**Settings → Tools & updates → Make-It-Offline**:
+**Settings → Tools & updates → Jo3ba**:
 
 - **Version** shows the running version and the update status, with **Check for App Updates**, **Download Update**
   (when a newer version can be installed) and **Restart & Update** (when one is downloaded and verified). A progress
@@ -58,12 +58,12 @@ does not show a notice for the skipped version.
   offers the release page instead of an in-app download.
 
 At startup (when the setting is on) the check runs in the background. A newer version shows a
-"Make-It-Offline Update Available" notice with **Download Update**, or **Open Release Page** when it cannot be
+"Jo3ba Update Available" notice with **Download Update**, or **Open Release Page** when it cannot be
 installed in the app.
 
 ### 2. Download and verify
 
-Progress and messages also go to a terminal session named "Make-It-Offline update" (Queue → Terminal).
+Progress and messages also go to a terminal session named "Jo3ba update" (Queue → Terminal).
 
 1. A staging folder `updates/staging-<version>-<id>/` is created under the app's local data folder.
 2. The expected SHA-256 comes from `SHA256SUMS.txt` in the release, or else from the asset's `digest` field.
@@ -108,7 +108,7 @@ it sets up logging or the UI:
 ### 4. After the restart
 
 At startup the app reads and deletes `update-result.json` and removes old staging folders. Success shows
-"Make-It-Offline Updated"; failure shows "App Update Failed" with **View update logs**.
+"Jo3ba Updated"; failure shows "App Update Failed" with **View update logs**.
 
 ## Files
 

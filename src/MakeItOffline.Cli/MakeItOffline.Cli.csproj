@@ -6,8 +6,8 @@
     <AssemblyName>mio</AssemblyName>
     <RootNamespace>MakeItOffline.Cli</RootNamespace>
     <Version>0.3.49-beta</Version>
-    <Product>Make-It-Offline</Product>
-    <Description>Controls Make-It-Offline from the command line</Description>
+    <Product>Jo3ba</Product>
+    <Description>Controls Jo3ba from the command line</Description>
   </PropertyGroup>
 
   <!-- The application is copied next to mio, so that 'mio start' finds it -->

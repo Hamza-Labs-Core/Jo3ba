@@ -52,7 +52,7 @@ public class MainWindowTests : AvaloniaTestBase
         WaitForIdle();
 
         // Assert
-        window.Title.Should().Be("Make-It-Offline");
+        window.Title.Should().Be("Jo3ba");
     }
 
     [AvaloniaFact]

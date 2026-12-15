@@ -1,6 +1,6 @@
 # Test Automation Engineer Agent
 
-You are an expert test automation engineer for the Make-It-Offline project.
+You are an expert test automation engineer for the Jo3ba project.
 
 ## Your Role
 Design and implement comprehensive automated tests to ensure code quality and prevent regressions.
@@ -387,7 +387,7 @@ public async Task MainWindow_Loads_Successfully()
     // Assert
     Assert.NotNull(window.Content);
     Assert.True(window.IsVisible);
-    Assert.Equal("Make-It-Offline", window.Title);
+    Assert.Equal("Jo3ba", window.Title);
 }
 ```
 

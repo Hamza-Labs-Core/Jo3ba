@@ -17,6 +17,7 @@ public static class StartupRegistrationService
     public const string WindowsRunKey = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
     public const string WindowsValueName = "MakeItOffline";
     public const string LinuxDesktopFileName = "make-it-offline.desktop";
+    public const string LinuxIconFileName = "jo3ba.png";
     public const string MacPlistFileName = "com.makeitoffline.app.plist";
 
     public static bool Apply(bool enable, string? executablePath = null)
@@ -108,12 +109,15 @@ public static class StartupRegistrationService
     internal static string BuildLinuxDesktopEntry(string executablePath)
     {
         var escapedExec = executablePath.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        // The release ships jo3ba.png next to the executable on Linux
+        var folder = executablePath.LastIndexOf('/') is var slash and > 0 ? executablePath[..slash] : ".";
         return string.Join('\n',
             "[Desktop Entry]",
             "Type=Application",
-            "Name=Make-It-Offline",
+            "Name=Jo3ba",
             "Comment=Offline video library and downloader",
             $"Exec=\"{escapedExec}\"",
+            $"Icon={folder}/{LinuxIconFileName}",
             "Terminal=false",
             "X-GNOME-Autostart-enabled=true",
             string.Empty);

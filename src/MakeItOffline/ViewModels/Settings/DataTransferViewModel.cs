@@ -114,7 +114,7 @@ public partial class DataTransferViewModel : ViewModelBase
             DefaultExtension = "json",
             FileTypeChoices =
             [
-                new FilePickerFileType("Make-It-Offline export (JSON)") { Patterns = ["*.json"] },
+                new FilePickerFileType("Jo3ba export (JSON)") { Patterns = ["*.json"] },
                 new FilePickerFileType("CSV spreadsheet") { Patterns = ["*.csv"] },
                 new FilePickerFileType("Plain-text URL list") { Patterns = ["*.txt"] },
                 new FilePickerFileType("All files") { Patterns = ["*.*"] }
@@ -221,7 +221,7 @@ public partial class ImportDataViewModel : ViewModelBase
         {
             FilePath = null;
             FileSummary = null;
-            ResultText = $"{Path.GetFileName(path)} is not a Make-It-Offline export.";
+            ResultText = $"{Path.GetFileName(path)} is not a Jo3ba export.";
             _logger.LogWarning("Not an export file: {Path}", path);
             return;
         }

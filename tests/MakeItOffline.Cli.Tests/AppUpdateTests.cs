@@ -80,7 +80,7 @@ public sealed class AppUpdateTests(AppFixture app)
 
         await other.RunAsync("click", "button:View update output");
         var text = await other.RunAsync("text");
-        text.Should().Contain("Make-It-Offline update").And.Contain("checksum");
+        text.Should().Contain("Jo3ba update").And.Contain("checksum");
     }
 
     private static byte[] CreatePlatformArchive(string assetName, string executableName, string content)

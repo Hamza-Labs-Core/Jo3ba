@@ -85,7 +85,7 @@
   "General.LayoutHint": "Switch between Cinema Vault (left rail & inspector), Archival Deck (sharp top tabs & quick dock), and Three-Pane Studio.",
   "General.Notifications": "Notifications",
   "General.Startup": "Start with the system",
-  "General.StartupHint": "Launch Make-It-Offline automatically when you sign in to your computer.",
+  "General.StartupHint": "Launch Jo3ba automatically when you sign in to your computer.",
   "General.Tray": "Show tray icon",
   "General.TrayHint": "An icon in the system tray (the menu bar on macOS) with a menu. Quit from its menu.",
   "General.Minimize": "Minimise to tray",

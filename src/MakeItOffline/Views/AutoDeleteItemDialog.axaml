@@ -7,7 +7,7 @@
         x:Class="MakeItOffline.Avalonia.Views.AutoDeleteItemDialog"
         x:DataType="vm:AutoDeleteItemViewModel"
         Title="{Binding Title}"
-        Icon="/Assets/make-it-offline.ico"
+        Icon="/Assets/Brand/jo3ba.ico"
         Width="460" SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"

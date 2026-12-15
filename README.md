@@ -1,13 +1,17 @@
-# Make-It-Offline
+<img src="src/MakeItOffline/Assets/Brand/jo3ba-icon-256.png" alt="Jo3ba icon" width="96" align="right">
+
+# Jo3ba
 
 [![Build](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml)
 [![PR Checks](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml)
 [![Release](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml)
 [![Version](https://img.shields.io/badge/version-0.3.49--beta-blue)](docs/releases/v0.3.49-beta.md)
 
-Make-It-Offline is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
+Jo3ba is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 
-**Coming from Tartube?** Make-It-Offline covers the same ground: channels and playlists you follow, checks for new videos, a download queue and a local video database. It can import your Tartube database. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists, feature by feature, what's done, what's partial and what's still missing.
+Jo3ba (جعبة, a quiver or pouch) was called Make-It-Offline before. The program, its data folders and the release downloads keep the old name, so existing installs update as before.
+
+**Coming from Tartube?** Jo3ba covers the same ground: channels and playlists you follow, checks for new videos, a download queue and a local video database. It can import your Tartube database. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists, feature by feature, what's done, what's partial and what's still missing.
 
 **New to this kind of app?** Paste a link to download a video. Or subscribe to a channel, and the app checks it for new videos and downloads them for you. Everything you download lands in a library you can search, sort and play.
 
@@ -124,4 +128,4 @@ Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIB
 
 ## Licence
 
-[MIT](LICENSE). Make-It-Offline isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.
+[MIT](LICENSE). Jo3ba isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.

@@ -156,7 +156,7 @@
 
         <TextBlock Classes="SettingsGroupTitle" Text="Proton VPN"/>
         <settings:SettingRow Classes="Stacked" Title="Proton VPN servers"
-                             Description="Automatic setup opens Proton sign-in in a separate browser, then saves every server on your plan and one WireGuard key. Downloads use up to 9 connections at once; a server YouTube blocks is never used again. This uses Proton's internal account API and is experimental. Only Make-It-Offline uses the tunnels; your system VPN is unchanged."
+                             Description="Automatic setup opens Proton sign-in in a separate browser, then saves every server on your plan and one WireGuard key. Downloads use up to 9 connections at once; a server YouTube blocks is never used again. This uses Proton's internal account API and is experimental. Only Jo3ba uses the tunnels; your system VPN is unchanged."
                              Keywords="vpn proton wireguard tunnel servers blocked">
             <StackPanel Spacing="8">
                 <WrapPanel Orientation="Horizontal">

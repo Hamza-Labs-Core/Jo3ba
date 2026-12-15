@@ -188,7 +188,7 @@ public sealed class DesktopNotificationTests
         await Task.Delay(50);
 
         _notifier.Shown.Should().HaveCount(2);
-        _notifier.Shown[1].Title.Should().Be("Make-It-Offline: 2 notifications");
+        _notifier.Shown[1].Title.Should().Be("Jo3ba: 2 notifications");
         _notifier.Shown[1].Body.Should().Be("Download finished\nDownload finished");
         _notifier.Shown[1].Screen.Should().Be("Queue");
     }
@@ -217,7 +217,7 @@ public sealed class DesktopNotificationTests
         service.ShowEvent(AppEvent.DownloadFailed, new AppNotification { Type = NotificationType.Error, Title = "Download failed", Message = "Talk" }, screen: "Queue");
 
         toasts.Should().ContainSingle();
-        _notifier.Shown.Single().Body.Should().Be("Talk Open Make-It-Offline for details.");
+        _notifier.Shown.Single().Body.Should().Be("Talk Open Jo3ba for details.");
     }
 
     [Fact]
