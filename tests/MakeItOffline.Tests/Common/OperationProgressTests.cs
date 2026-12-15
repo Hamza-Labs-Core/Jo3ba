@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Common;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Common;
 
@@ -17,7 +18,7 @@ public class OperationProgressTests
 
         progress.Report(7);
 
-        (await arrived.Task.WaitAsync(TimeSpan.FromSeconds(5))).Should().Be(7);
+        (await arrived.Task.WaitAsync(TestWait.Timeout)).Should().Be(7);
     }
 
     [Fact]

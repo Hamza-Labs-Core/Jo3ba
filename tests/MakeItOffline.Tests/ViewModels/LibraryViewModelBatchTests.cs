@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Tests.Fixtures;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -18,7 +19,7 @@ namespace MakeItOffline.Tests.ViewModels;
 /// Unit tests for LibraryViewModel batch operations
 /// Tests selection mode, batch commands, and multi-video operations
 /// </summary>
-public class LibraryViewModelBatchTests : IDisposable
+public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
 {
     private readonly SqliteConnection _connection;
     private readonly MakeItOfflineDbContext _context;
@@ -60,6 +61,14 @@ public class LibraryViewModelBatchTests : IDisposable
 
         _viewModel = new LibraryViewModel(_videoRepository, _contextFactory, _batchOperationService);
     }
+
+    /// <summary>
+    /// The view model loads in the background on the test's only connection: a test seeding it at the same time would
+    /// use that connection from two threads, which SQLite does not allow.
+    /// </summary>
+    public Task InitializeAsync() => TestWait.ForIdleAsync(_viewModel);
+
+    Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
 
     public void Dispose()
     {
@@ -368,13 +377,7 @@ public class LibraryViewModelBatchTests : IDisposable
         // Act
         var task = _viewModel.DeleteSelectedCommand.ExecuteAsync(null);
 
-        // Brief delay to allow operation to start
-        await Task.Delay(50);
-
-        // Assert - Check that operation started (might complete too quickly in tests)
-        // Note: This is a timing-sensitive test and may not always catch the progress state
-
-        await task; // Wait for completion
+        await TestWait.ForAsync(task);
 
         // After completion, progress should be reset
         _viewModel.IsPerformingBatchOperation.Should().BeFalse();

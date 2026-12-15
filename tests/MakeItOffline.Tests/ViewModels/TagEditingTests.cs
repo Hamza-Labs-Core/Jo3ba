@@ -11,6 +11,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -170,7 +171,8 @@ public sealed class TagEditingTests : IDisposable
         manager.Tags.Single().VideoCount.Should().Be(2);
 
         manager.SelectedTag = manager.Tags.Single();
-        await Task.Delay(100);
+        // The tag's details load in the background
+        await TestWait.UntilAsync(() => manager.IsEditMode && manager.TagName == manager.SelectedTag!.Name, "the tag opens for editing");
         manager.IsEditMode.Should().BeTrue();
         manager.TagName = "talks";
         manager.SelectedColor = TagManagerViewModel.Colors.Single(c => c.Name == "Green");
@@ -191,7 +193,8 @@ public sealed class TagEditingTests : IDisposable
         var manager = new TagManagerViewModel(_tags);
         await manager.InitializeAsync();
         manager.SelectedTag = manager.Tags.Single(t => t.Name == "talks");
-        await Task.Delay(100);
+        // The tag's details load in the background
+        await TestWait.UntilAsync(() => manager.IsEditMode && manager.TagName == manager.SelectedTag!.Name, "the tag opens for editing");
 
         manager.TagName = "MUSIC";
         await manager.SaveCommand.ExecuteAsync(null);
@@ -209,7 +212,8 @@ public sealed class TagEditingTests : IDisposable
         var manager = new TagManagerViewModel(_tags);
         await manager.InitializeAsync();
         manager.SelectedTag = manager.Tags.Single();
-        await Task.Delay(100);
+        // The tag's details load in the background
+        await TestWait.UntilAsync(() => manager.IsEditMode && manager.TagName == manager.SelectedTag!.Name, "the tag opens for editing");
 
         manager.RequestDeleteTagCommand.Execute(null);
         manager.DeleteQuestion.Should().Contain("1 videos");

@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -88,6 +89,7 @@ public class ConfirmationPromptSettingsTests : IDisposable
         var settings = new AppSettings { ConfirmBeforeDeleteVideo = false };
         var vm = new LibraryViewModel(_repository, _contextFactory, settings: settings);
         await vm.RefreshCurrentPageAsync();
+        await TestWait.ForIdleAsync(vm);
 
         await vm.RequestDeleteVideoCommand.ExecuteAsync(video);
 
@@ -113,6 +115,7 @@ public class ConfirmationPromptSettingsTests : IDisposable
         var settings = new AppSettings { ConfirmBeforeRemoveChannel = false };
         var vm = new LibraryViewModel(_repository, _contextFactory, settings: settings);
         await vm.RefreshCurrentPageAsync();
+        await TestWait.ForIdleAsync(vm);
 
         await vm.RequestRemoveChannelCommand.ExecuteAsync(channel);
 

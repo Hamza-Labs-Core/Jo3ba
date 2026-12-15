@@ -13,6 +13,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -20,7 +21,7 @@ namespace MakeItOffline.Tests.ViewModels;
 /// Livestreams and metadata refresh in the Library: asking before queueing a stream, recording it, and refreshing
 /// the metadata of one video or the selected ones.
 /// </summary>
-public sealed class LibraryViewModelLivestreamTests : IDisposable
+public sealed class LibraryViewModelLivestreamTests : IDisposable, IAsyncLifetime
 {
     private readonly SqliteConnection _connection;
     private readonly MakeItOfflineDbContext _context;
@@ -45,6 +46,14 @@ public sealed class LibraryViewModelLivestreamTests : IDisposable
         };
         _recorder.Setup(r => r.RecordAsync(It.IsAny<Video>())).ReturnsAsync(true);
     }
+
+    /// <summary>
+    /// The view model loads its videos and tags in the background: a test that sets tags before that load ends would
+    /// see them replaced by the (empty) ones from the database, and would share the only connection with it.
+    /// </summary>
+    public Task InitializeAsync() => TestWait.ForIdleAsync(_viewModel);
+
+    Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
 
     public void Dispose()
     {

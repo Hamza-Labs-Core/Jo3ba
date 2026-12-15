@@ -15,6 +15,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels.Settings;
 
@@ -129,9 +130,9 @@ public sealed class SiteLoginsViewModelTests : IDisposable
         await AddAsync("vimeo.com");
 
         _viewModel.Logins.Single().IsEnabled = false;
-        await Task.Delay(200);
 
-        (await _repository.GetAllAsync()).Single().IsEnabled.Should().BeFalse();
+        // The switch saves in the background
+        await TestWait.UntilAsync(async () => !(await _repository.GetAllAsync()).Single().IsEnabled, "the login is saved as off");
     }
 
     [Fact]
@@ -207,8 +208,7 @@ public sealed class SiteLoginsViewModelTests : IDisposable
 
         _viewModel.UseCookiesFile = true;
 
-        for (var i = 0; i < 100 && _viewModel.FormCookiesFile.Length == 0; i++)
-            await Task.Delay(20);
+        await TestWait.UntilAsync(() => _viewModel.FormCookiesFile.Length > 0, "a cookies file is found");
         _viewModel.FormCookiesFile.Should().Be(file);
     }
 }

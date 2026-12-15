@@ -13,6 +13,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 
 namespace MakeItOffline.Tests.Services;
@@ -314,8 +315,9 @@ public sealed class ScheduleTargetsTests : IDisposable
 
         batches[0].TryBeginStop();
         batches[0].MarkStopped(new BatchStop("2 videos", 2, ["x"]));
-        await Task.Delay(200);
 
+        // The schedule hears of the stop in the background
+        await TestWait.UntilAsync(async () => (await _repository.GetByIdAsync(schedule.Id))!.LastResult!.Contains("stopped"), "the stop is saved");
         (await _repository.GetByIdAsync(schedule.Id))!.LastResult.Should().Be("Checked 2 of 2: queued 6 of 6 videos; stopped at limit (2 videos)");
     }
 }

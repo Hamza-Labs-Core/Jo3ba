@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -252,9 +253,8 @@ public class SubscriptionsViewModelTests
         vm.CheckProfiles.Add(stale);
         vm.SelectedCheckProfile = stale;
         vm.SelectedCheckCount.Should().Be(0);
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        await vm.CheckProfileCommand.ExecuteAsync(null);
-        sw.ElapsedMilliseconds.Should().BeLessThan(2000);
+        // A check that waited for subscriptions that are gone would never end: the wait fails the test instead
+        await TestWait.ForAsync(vm.CheckProfileCommand.ExecuteAsync(null));
         runner.VerifyNoOtherCalls();
 
         // Concurrent check guard prevents clobbering current selection

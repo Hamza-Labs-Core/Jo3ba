@@ -3,6 +3,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -236,10 +237,8 @@ public class ConversionQueueServiceTests : IDisposable
         await _service.QueueConversionAsync(inputPath, outputPath, preset);
 
         // Act
+        // Starting logs before it returns
         await _service.StartProcessingAsync();
-
-        // Give it time to start processing
-        await Task.Delay(100);
 
         // Assert
         _mockLogger.Verify(
@@ -279,10 +278,8 @@ public class ConversionQueueServiceTests : IDisposable
         var jobId = await _service.QueueConversionAsync("/videos/input.mp4", "/videos/output.mp4", preset);
 
         // Act
+        // The event is raised before the cancel returns
         await _service.CancelConversionAsync(jobId);
-
-        // Give event handlers time to execute
-        await Task.Delay(50);
 
         // Assert
         eventRaised.Should().BeTrue();
@@ -295,10 +292,13 @@ public class ConversionQueueServiceTests : IDisposable
     {
         // Arrange
         var progressEvents = new List<double>();
+        var progressSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         _service.JobProgressChanged += (sender, args) =>
         {
-            progressEvents.Add(args.Job.Progress);
+            lock (progressEvents)
+                progressEvents.Add(args.Job.Progress);
+            progressSeen.TrySetResult();
         };
 
         var inputPath = "/videos/input.mp4";
@@ -314,12 +314,12 @@ public class ConversionQueueServiceTests : IDisposable
                 It.IsAny<CancellationToken>()))
             .Returns(async (string input, string output, ConversionPreset p, IProgress<double>? progress, CancellationToken ct) =>
             {
+                // Reports are handled on the thread pool and dropped once the conversion ends, so it ends only
+                // after one was handled
                 progress?.Report(25);
-                await Task.Delay(10);
                 progress?.Report(50);
-                await Task.Delay(10);
                 progress?.Report(75);
-                await Task.Delay(10);
+                await TestWait.ForAsync(progressSeen.Task);
                 progress?.Report(100);
                 return output;
             });
@@ -328,10 +328,11 @@ public class ConversionQueueServiceTests : IDisposable
 
         // Act
         await _service.StartProcessingAsync();
-        await Task.Delay(200);
+        await TestWait.ForAsync(progressSeen.Task);
 
         // Assert
-        progressEvents.Should().NotBeEmpty();
+        lock (progressEvents)
+            progressEvents.Should().NotBeEmpty();
     }
 
     [Fact]
@@ -371,7 +372,7 @@ public class ConversionQueueServiceTests : IDisposable
         await _service.StartProcessingAsync();
 
         // Wait for all three, however slow the machine is, instead of a fixed time
-        await allFinished.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await allFinished.Task.WaitAsync(TestWait.Timeout);
 
         // Assert
         maxConcurrent.Should().Be(1); // Should process one at a time

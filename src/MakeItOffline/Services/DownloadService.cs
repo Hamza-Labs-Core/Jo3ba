@@ -61,6 +61,9 @@ public partial class DownloadService
     /// <summary>Reads the free space of the drive a download goes to (tests use fake drives).</summary>
     public IDriveInfoProvider DriveSpace { get; set; } = SystemDriveInfoProvider.Instance;
 
+    /// <summary>The clock the download speed is measured with (tests use one they move by hand).</summary>
+    internal TimeProvider Time { get; set; } = TimeProvider.System;
+
     private readonly IYtDlpRunner _ytdl;
     private readonly SemaphoreSlim _throttle;
     private readonly object _throttleSync = new();
@@ -667,13 +670,13 @@ public partial class DownloadService
                     return;
                 }
 
-                item.DownloadSpeedBytesPerSecond = speed.BytesPerSecond(DateTime.UtcNow);
+                item.DownloadSpeedBytesPerSecond = speed.BytesPerSecond(Time.GetUtcNow().UtcDateTime);
                 item.EstimatedTimeRemaining = SpeedMeter.Remaining(fraction, fileSize, item.DownloadSpeedBytesPerSecond);
             }
 
             // Also while yt-dlp is silent, so a stalled download drops to 0; on the same thread as the progress reports
             var progressContext = SynchronizationContext.Current;
-            using var speedRefresh = new Timer(_ =>
+            using var speedRefresh = Time.CreateTimer(_ =>
             {
                 if (progressContext == null)
                     ShowSpeed();
@@ -702,7 +705,7 @@ public partial class DownloadService
                     fileSize = item.TotalBytes;
                     lock (watchdogLock)
                         watchdog?.ReportBytes(item.DownloadedBytes, DateTime.UtcNow);
-                    speed.Report(fraction, fileSize, DateTime.UtcNow);
+                    speed.Report(fraction, fileSize, Time.GetUtcNow().UtcDateTime);
                     ShowSpeed();
 
                     // Log progress every 10% or every 10 seconds

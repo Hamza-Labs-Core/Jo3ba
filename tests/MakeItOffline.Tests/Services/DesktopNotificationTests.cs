@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.DesktopNotifications;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -185,8 +186,9 @@ public sealed class DesktopNotificationTests
         _notifier.Shown.Should().ContainSingle("the others wait for the interval");
         _delays.Should().ContainSingle();
         _delays[0].SetResult();
-        await Task.Delay(50);
 
+        // The merged notification is shown when the interval's wait resumes
+        await TestWait.UntilAsync(() => _notifier.Shown.Count >= 2, "the merged notification is shown");
         _notifier.Shown.Should().HaveCount(2);
         _notifier.Shown[1].Title.Should().Be("Jo3ba: 2 notifications");
         _notifier.Shown[1].Body.Should().Be("Download finished\nDownload finished");

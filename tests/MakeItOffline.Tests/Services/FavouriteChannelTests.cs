@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -112,6 +113,7 @@ public class FavouriteChannelTests : IDisposable
 
         var vm = new LibraryViewModel(_videoRepository, _contextFactory);
         await vm.RefreshCurrentPageAsync();
+        await TestWait.ForIdleAsync(vm);
 
         await vm.ToggleChannelFavoriteCommand.ExecuteAsync(channel);
 

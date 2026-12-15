@@ -346,6 +346,14 @@ public partial class LibraryViewModel : ViewModelBase
 
     internal Task InitialLoad { get; }
 
+    private int _busyCount;
+
+    /// <summary>
+    /// True while the first load runs, a page loads, or a typed search waits out its pause: what the list shows can
+    /// still change. Tests wait for it to turn false instead of sleeping.
+    /// </summary>
+    internal bool IsBusy => Volatile.Read(ref _busyCount) > 0 || InitialLoad is { IsCompleted: false };
+
     internal async Task ReloadDatabaseAsync()
     {
         IsRepairSplitTabOpen = false;
@@ -648,6 +656,19 @@ public partial class LibraryViewModel : ViewModelBase
 
     private async Task LoadPageAsync(int page)
     {
+        Interlocked.Increment(ref _busyCount);
+        try
+        {
+            await LoadPageCoreAsync(page);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _busyCount);
+        }
+    }
+
+    private async Task LoadPageCoreAsync(int page)
+    {
         var effectivePage = ContinuousScrollMode ? 1 : page;
         if (IsLoading)
         {
@@ -797,6 +818,19 @@ public partial class LibraryViewModel : ViewModelBase
 
     [RelayCommand]
     private async Task SearchAsync()
+    {
+        Interlocked.Increment(ref _busyCount);
+        try
+        {
+            await DebouncedSearchAsync();
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _busyCount);
+        }
+    }
+
+    private async Task DebouncedSearchAsync()
     {
         // Cancel any ongoing search
         _searchCts?.Cancel();

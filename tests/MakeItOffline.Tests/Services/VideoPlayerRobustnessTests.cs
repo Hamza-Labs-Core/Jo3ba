@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -34,7 +35,7 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
         var (vm, player) = CreatePlayer(60, historyRepository: repository);
         repository.Setup(h => h.GetByVideoIdAsync(7)).Callback(() => reading.SetResult()).Returns(history.Task);
         var loading = vm.LoadVideoAsync(new Video { Id = 7, Title = "Clip", Url = "u", FilePath = Touch("Clip.webm") }, autoplay: true);
-        await reading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await reading.Task.WaitAsync(TestWait.Timeout);
         await vm.StopCommand.ExecuteAsync(null);
         history.SetResult(null);
         await loading;
@@ -53,11 +54,11 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
         player.Setup(p => p.Stop()).Callback(() =>
         {
             stopping.SetResult();
-            finish.Wait(TimeSpan.FromSeconds(10));
+            finish.Wait(TestWait.Timeout);
         });
 
         var stop = vm.StopCommand.ExecuteAsync(null);
-        await stopping.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await stopping.Task.WaitAsync(TestWait.Timeout);
         var play = vm.TogglePlayPauseCommand.ExecuteAsync(null);
         try
         {
@@ -68,7 +69,7 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
         {
             finish.Set();
         }
-        await Task.WhenAll(stop, play).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(stop, play).WaitAsync(TestWait.Timeout);
         player.Verify(p => p.TogglePlayPause(), Times.Once);
     }
 

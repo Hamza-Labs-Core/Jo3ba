@@ -13,6 +13,7 @@ using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -119,8 +120,9 @@ public class CheckAllParallelAndCancelTests : IDisposable
             if (Interlocked.Increment(ref inFlight) >= 2)
                 twoRunning.TrySetResult();
 
-            // Wait briefly so another concurrent worker overlaps (proves parallelism)
-            await Task.WhenAny(twoRunning.Task, Task.Delay(2000, ct));
+            // Each check waits for a second one to run beside it (proves parallelism); checked one at a time, the
+            // first would wait in vain and the test fail on the timeout
+            await twoRunning.Task.WaitAsync(TestWait.Timeout, ct);
             return new ChannelCheckRun(
                 new OperationHistoryEntry { OperationType = OperationType.Check, Title = $"Check {id}" },
                 new ChannelCheckResult { Success = true });
@@ -167,15 +169,15 @@ public class CheckAllParallelAndCancelTests : IDisposable
         var vm = CreateViewModel(channels, runner, maxConcurrent: 2);
 
         var checkTask = vm.CheckAllNowCommand.ExecuteAsync(null);
-        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await firstStarted.Task.WaitAsync(TestWait.Timeout);
 
         vm.IsCheckingInProgress.Should().BeTrue();
         vm.CancelCheckAllCommand.CanExecute(null).Should().BeTrue();
 
         vm.CancelCheckAllCommand.Execute(null);
 
-        await observedCancel.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await checkTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await observedCancel.Task.WaitAsync(TestWait.Timeout);
+        await checkTask.WaitAsync(TestWait.Timeout);
 
         vm.IsCheckingInProgress.Should().BeFalse();
         vm.IsCheckingSubscriptions.Should().BeFalse();

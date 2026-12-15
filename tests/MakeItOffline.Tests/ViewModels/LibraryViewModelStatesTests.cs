@@ -12,6 +12,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -64,12 +65,7 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         return library;
     }
 
-    private static async Task WaitAsync(LibraryViewModel library)
-    {
-        await Task.Delay(500);
-        for (var i = 0; i < 100 && library.IsLoading; i++)
-            await Task.Delay(20);
-    }
+    private static Task WaitAsync(LibraryViewModel library) => TestWait.ForIdleAsync(library);
 
     private static string[] Shown(LibraryViewModel library) => library.Videos.Select(v => v.Title).Order().ToArray();
 

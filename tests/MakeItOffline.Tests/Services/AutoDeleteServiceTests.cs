@@ -14,6 +14,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;
@@ -339,7 +340,7 @@ public sealed class AutoDeleteServiceTests : IDisposable
                 stop.Cancel();
                 return Task.CompletedTask;
             },
-            TimeSpan.Zero, TimeSpan.FromMilliseconds(10), () => Now, stop.Token, deleted: r => told = r).WaitAsync(TimeSpan.FromSeconds(10));
+            TimeSpan.Zero, TimeSpan.FromMilliseconds(10), () => Now, stop.Token, deleted: r => told = r).WaitAsync(TestWait.Timeout);
 
         told!.Deleted.Should().Be(2);
     }
@@ -384,7 +385,7 @@ public sealed class AutoDeleteServiceTests : IDisposable
                 return Task.CompletedTask;
             },
             TimeSpan.Zero, TimeSpan.FromMilliseconds(10), () => Now, stop.Token);
-        await loop.WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.WaitAsync(TestWait.Timeout);
 
         autoDelete.Runs.Should().Be(1);
         saved.Should().Be(1);
@@ -398,7 +399,7 @@ public sealed class AutoDeleteServiceTests : IDisposable
         using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await AutoDeleteRunner.RunInBackgroundAsync(autoDelete, () => _settings, null, _ => Task.CompletedTask,
-            TimeSpan.Zero, TimeSpan.FromMilliseconds(10), () => Now, stop.Token).WaitAsync(TimeSpan.FromSeconds(10));
+            TimeSpan.Zero, TimeSpan.FromMilliseconds(10), () => Now, stop.Token).WaitAsync(TestWait.Timeout);
 
         autoDelete.Runs.Should().Be(0);
         _settings.AutoDeleteLastRunUtc.Should().BeNull();

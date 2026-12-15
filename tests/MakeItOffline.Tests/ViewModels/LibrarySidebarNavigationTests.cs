@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -41,15 +42,7 @@ public class LibrarySidebarNavigationTests : IDisposable
 
     private LibraryViewModel CreateViewModel() => new(_videoRepository, _contextFactory, settings: _settings);
 
-    private static async Task WaitUntilLoadedAsync(LibraryViewModel vm)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < deadline && (vm.IsLoading || (vm.Channels.Count == 0 && vm.StandalonePlaylists.Count == 0)))
-        {
-            await Task.Delay(25);
-        }
-        await Task.Delay(50);
-    }
+    private static Task WaitUntilLoadedAsync(LibraryViewModel vm) => TestWait.ForIdleAsync(vm);
 
     public void Dispose()
     {
@@ -178,6 +171,7 @@ public class LibrarySidebarNavigationTests : IDisposable
         vm.SelectedLibraryEntry = vm.FilteredLibraries.Single(i => i.IsChannel);
         vm.SearchQuery = "lesson";
         await vm.SearchCommand.ExecuteAsync(null);
+        await WaitUntilLoadedAsync(vm);
         vm.Videos.Should().ContainSingle().Which.Id.Should().Be(first.Id);
         vm.SelectedVideo = vm.Videos.Single();
 
@@ -222,11 +216,7 @@ public class LibrarySidebarNavigationTests : IDisposable
 
         vm.SelectedLibraryEntry = entry;
 
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < deadline && (vm.IsLoading || vm.Videos.Count != 1))
-        {
-            await Task.Delay(25);
-        }
+        await WaitUntilLoadedAsync(vm);
 
         vm.PlaylistFilter.Should().NotBeNull();
         vm.PlaylistFilter!.Id.Should().Be(playlistId);

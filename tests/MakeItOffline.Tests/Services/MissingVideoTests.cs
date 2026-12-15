@@ -13,6 +13,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;
@@ -165,16 +166,12 @@ public sealed class MissingVideoTests : IDisposable
         }
 
         var vm = new LibraryViewModel(_repository, _factory, folderRepository: new FolderRepository(_factory), videoStateService: _stateService);
-        await Task.Delay(300);
-        for (var i = 0; i < 100 && vm.IsLoading; i++)
-            await Task.Delay(20);
+        await TestWait.ForIdleAsync(vm);
 
         vm.SystemViews.Should().Contain(v => v.Show == LibraryShow.Missing && v.Count == 1);
 
         vm.ShowSystemViewCommand.Execute(LibraryShow.Missing);
-        await Task.Delay(200);
-        for (var i = 0; i < 100 && vm.IsLoading; i++)
-            await Task.Delay(20);
+        await TestWait.ForIdleAsync(vm);
 
         vm.IsMissingView.Should().BeTrue();
         vm.Videos.Select(v => v.Id).Should().Equal(videoId);

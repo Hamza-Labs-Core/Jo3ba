@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -62,8 +63,12 @@ public class DownloadQueueManagerTests : IAsyncLifetime
             _throttleService,
             _settings);
 
-        // Give a moment for initialization
-        await Task.Delay(100);
+        // The persisted queue loads in the background
+        await TestWait.ForAsync(_queueManager.QueueLoaded);
+
+        // Adding to a queue that is not paused starts real downloads in the background, which would change the
+        // items while a test looks at them. Tests that want the queue running start it themselves.
+        await _queueManager.PauseAllAsync();
     }
 
     [Fact]
@@ -90,7 +95,7 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         try
         {
             await queue.AddToQueueAsync("https://example.org/one", DownloadPriority.Normal, null, null, null, true, directory.FullName);
-            var item = await ended.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var item = await TestWait.ForAsync(ended.Task);
             Assert.Equal(DownloadStatus.Complete, item.Status);
             Assert.Equal(100, item.Progress);
             Assert.Equal(file, item.FilePath);
@@ -106,9 +111,7 @@ public class DownloadQueueManagerTests : IAsyncLifetime
             var restored = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings);
             try
             {
-                var deadline = DateTime.UtcNow.AddSeconds(5);
-                while (restored.QueueItems.Count == 0 && DateTime.UtcNow < deadline)
-                    await Task.Delay(25);
+                await TestWait.ForAsync(restored.QueueLoaded);
 
                 var completed = Assert.Single(restored.QueueItems);
                 Assert.True(completed.SkipLibrary);
@@ -145,7 +148,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
 
         // Act
         await _queueManager.AddToQueueAsync(url);
-        await Task.Delay(100); // Wait for UI thread
 
         // Assert
         Assert.Single(_queueManager.QueueItems);
@@ -188,9 +190,7 @@ public class DownloadQueueManagerTests : IAsyncLifetime
 
         // Act
         await _queueManager.AddToQueueAsync(url);
-        await Task.Delay(100);
         await _queueManager.AddToQueueAsync(url); // Duplicate
-        await Task.Delay(100);
 
         // Assert
         Assert.Single(_queueManager.QueueItems);
@@ -204,7 +204,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
 
         // Act
         await _queueManager.AddToQueueAsync(url, DownloadPriority.High);
-        await Task.Delay(100);
 
         // Assert
         Assert.Equal(DownloadPriority.High, _queueManager.QueueItems[0].Priority);
@@ -223,7 +222,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
 
         // Act
         await _queueManager.AddBatchToQueueAsync(urls);
-        await Task.Delay(300);
 
         // Assert
         Assert.Equal(3, _queueManager.QueueItems.Count);
@@ -234,12 +232,10 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     {
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
-        await Task.Delay(100);
         var queueId = _queueManager.QueueItems[0].QueueId;
 
         // Act
         await _queueManager.RemoveFromQueueAsync(queueId);
-        await Task.Delay(100);
 
         // Assert
         Assert.Empty(_queueManager.QueueItems);
@@ -250,12 +246,10 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     {
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
-        await Task.Delay(100);
         var queueId = _queueManager.QueueItems[0].QueueId;
 
         // Act
         await _queueManager.SetPriorityAsync(queueId, DownloadPriority.High);
-        await Task.Delay(100);
 
         // Assert
         Assert.Equal(DownloadPriority.High, _queueManager.QueueItems[0].Priority);
@@ -268,14 +262,12 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
         await _queueManager.AddToQueueAsync("https://example.com/video3");
-        await Task.Delay(300);
 
         var secondItemId = _queueManager.QueueItems[1].QueueId;
         var secondItemUrl = _queueManager.QueueItems[1].Url;
 
         // Act
         await _queueManager.MoveToTopAsync(secondItemId);
-        await Task.Delay(100);
 
         // Assert
         Assert.Equal(secondItemUrl, _queueManager.QueueItems[0].Url);
@@ -288,14 +280,12 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
         await _queueManager.AddToQueueAsync("https://example.com/video3");
-        await Task.Delay(300);
 
         var firstItemId = _queueManager.QueueItems[0].QueueId;
         var firstItemUrl = _queueManager.QueueItems[0].Url;
 
         // Act
         await _queueManager.MoveToBottomAsync(firstItemId);
-        await Task.Delay(100);
 
         // Assert
         Assert.Equal(firstItemUrl, _queueManager.QueueItems[^1].Url);
@@ -307,14 +297,12 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
-        await Task.Delay(200);
 
         var secondItemId = _queueManager.QueueItems[1].QueueId;
         var secondItemUrl = _queueManager.QueueItems[1].Url;
 
         // Act
         await _queueManager.MoveUpAsync(secondItemId);
-        await Task.Delay(100);
 
         // Assert
         Assert.Equal(secondItemUrl, _queueManager.QueueItems[0].Url);
@@ -326,14 +314,12 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
-        await Task.Delay(200);
 
         var firstItemId = _queueManager.QueueItems[0].QueueId;
         var firstItemUrl = _queueManager.QueueItems[0].Url;
 
         // Act
         await _queueManager.MoveDownAsync(firstItemId);
-        await Task.Delay(100);
 
         // Assert
         Assert.Equal(firstItemUrl, _queueManager.QueueItems[1].Url);
@@ -345,7 +331,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
-        await Task.Delay(200);
 
         // Act
         var stats = await _queueManager.GetStatisticsAsync();
@@ -362,13 +347,11 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
-        await Task.Delay(200);
 
         _queueManager.QueueItems[0].Status = DownloadStatus.Complete;
 
         // Act
         await _queueManager.ClearCompletedAsync();
-        await Task.Delay(100);
 
         // Assert
         Assert.Single(_queueManager.QueueItems);
@@ -381,17 +364,16 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1");
         await _queueManager.AddToQueueAsync("https://example.com/video2");
-        await Task.Delay(200);
 
         // Act
         await _queueManager.ClearAllAsync();
-        await Task.Delay(100);
 
         // Assert
         Assert.Empty(_queueManager.QueueItems);
     }
 
-    private async Task<(DownloadItem Item, TaskCompletionSource<DownloadStatus> StatusWhenStopped)> AddRunningItemAsync(TimeSpan stopDuration)
+    /// <param name="holdStop">When given, ending the process blocks until it is set, like a yt-dlp that is slow to exit.</param>
+    private async Task<(DownloadItem Item, TaskCompletionSource<DownloadStatus> StatusWhenStopped)> AddRunningItemAsync(ManualResetEventSlim? holdStop = null)
     {
         await _queueManager.AddToQueueAsync("https://example.com/running");
         await _queueManager.StopQueueAsync();
@@ -404,7 +386,7 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         {
             // Ending the yt-dlp process can take a long time
             statusWhenStopped.TrySetResult(item.Status);
-            Thread.Sleep(stopDuration);
+            holdStop?.Wait(TestWait.Timeout);
         });
         return (item, statusWhenStopped);
     }
@@ -412,23 +394,23 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     [Fact]
     public async Task ClearAllAsync_ShouldStopRunningDownloads()
     {
-        var (item, stopped) = await AddRunningItemAsync(TimeSpan.Zero);
+        var (item, stopped) = await AddRunningItemAsync();
 
         await _queueManager.ClearAllAsync();
 
         Assert.True(item.CancellationTokenSource!.IsCancellationRequested);
-        Assert.Equal(DownloadStatus.Cancelled, await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(DownloadStatus.Cancelled, await TestWait.ForAsync(stopped.Task));
         Assert.Empty(_queueManager.QueueItems);
     }
 
     [Fact]
     public async Task ShutdownAsync_ShouldStopDownloadsAndKeepThemForTheNextStart()
     {
-        var (item, stopped) = await AddRunningItemAsync(TimeSpan.Zero);
+        var (item, stopped) = await AddRunningItemAsync();
 
         await _queueManager.ShutdownAsync();
 
-        Assert.Equal(DownloadStatus.Queued, await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(DownloadStatus.Queued, await TestWait.ForAsync(stopped.Task));
         Assert.Equal(DownloadStatus.Queued, item.Status);
         Assert.Single(_queueManager.QueueItems);
     }
@@ -436,28 +418,36 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     [Fact]
     public async Task PauseDownloadAsync_ShouldNotWaitForTheProcessToEnd()
     {
-        var (item, stopped) = await AddRunningItemAsync(TimeSpan.FromSeconds(5));
+        using var holdStop = new ManualResetEventSlim();
+        var (item, stopped) = await AddRunningItemAsync(holdStop);
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        await _queueManager.PauseDownloadAsync(item.QueueId);
+        try
+        {
+            // The process does not end until the test lets it, so a pause that waited for it would never return
+            await TestWait.ForAsync(_queueManager.PauseDownloadAsync(item.QueueId));
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"Pausing took {watch.Elapsed.TotalSeconds:0.0} s");
-        Assert.Equal(DownloadStatus.Paused, await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.Equal(DownloadStatus.Paused, item.Status);
+            Assert.Equal(DownloadStatus.Paused, await TestWait.ForAsync(stopped.Task));
+            Assert.Equal(DownloadStatus.Paused, item.Status);
+        }
+        finally
+        {
+            holdStop.Set();
+        }
     }
 
     [Fact]
     public async Task PauseAll_ShouldHoldTheQueueSoNothingNewStartsUntilResumed()
     {
-        var (item, stopped) = await AddRunningItemAsync(TimeSpan.Zero);
+        var (item, stopped) = await AddRunningItemAsync();
         await _queueManager.StartQueueAsync();
 
         await _queueManager.PauseAllAsync();
-        Assert.Equal(DownloadStatus.Paused, await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(DownloadStatus.Paused, await TestWait.ForAsync(stopped.Task));
         Assert.True(_queueManager.IsPausedByUser);
 
         // A video found by a subscription check must not start while everything is paused
         await _queueManager.AddToQueueAsync("https://example.com/found-while-paused");
+        // Something that must not happen has no signal to wait for: give a wrongly started download time to show
         await Task.Delay(300);
         var found = _queueManager.QueueItems.Single(q => q.Url.EndsWith("found-while-paused"));
         Assert.Equal(DownloadStatus.Queued, found.Status);
@@ -501,13 +491,20 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     [Fact]
     public async Task CancelDownloadAsync_ShouldNotWaitForTheProcessToEnd()
     {
-        var (item, stopped) = await AddRunningItemAsync(TimeSpan.FromSeconds(5));
+        using var holdStop = new ManualResetEventSlim();
+        var (item, stopped) = await AddRunningItemAsync(holdStop);
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        await _queueManager.CancelDownloadAsync(item.QueueId);
+        try
+        {
+            // The process does not end until the test lets it, so a cancel that waited for it would never return
+            await TestWait.ForAsync(_queueManager.CancelDownloadAsync(item.QueueId));
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"Cancelling took {watch.Elapsed.TotalSeconds:0.0} s");
-        Assert.Equal(DownloadStatus.Cancelled, await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(DownloadStatus.Cancelled, await TestWait.ForAsync(stopped.Task));
+        }
+        finally
+        {
+            holdStop.Set();
+        }
     }
 
     [Fact]
@@ -516,7 +513,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         // Arrange
         await _queueManager.AddToQueueAsync("https://example.com/video1", DownloadPriority.High);
         await _queueManager.AddToQueueAsync("https://example.com/video2", DownloadPriority.Normal);
-        await Task.Delay(200);
 
         // Simulate app restart - create new queue manager with same repository
         var newThrottleService = new DownloadThrottleService(_settings, _logger);
@@ -527,7 +523,7 @@ public class DownloadQueueManagerTests : IAsyncLifetime
             newThrottleService,
             _settings);
 
-        await Task.Delay(200); // Wait for loading
+        await TestWait.ForAsync(newQueueManager.QueueLoaded);
 
         // Assert
         Assert.Equal(2, newQueueManager.QueueItems.Count);
@@ -558,7 +554,7 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         Assert.Null(manager.QueueItems.Single(i => i.Url.EndsWith("without-profile")).ProfileDisplay);
 
         var restarted = new DownloadQueueManager(_queueRepository, downloads, _logger, new DownloadThrottleService(_settings, _logger), _settings);
-        await Task.Delay(300);
+        await TestWait.ForAsync(restarted.QueueLoaded);
         var restored = restarted.QueueItems.Single(i => i.Url.EndsWith("with-profile"));
         Assert.Equal(profile.Id, restored.ProfileId);
         Assert.Equal("Profile: Audio Only (MP3)", restored.ProfileDisplay);
@@ -608,7 +604,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
 
         // Act
         await _queueManager.AddToQueueAsync(url);
-        await Task.Delay(100);
 
         // Assert
         Assert.Single(_queueManager.QueueItems);
@@ -622,7 +617,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         await _queueManager.AddToQueueAsync("https://www.youtube.com/watch?v=test1");
         await _queueManager.AddToQueueAsync("https://www.youtube.com/watch?v=test2");
         await _queueManager.AddToQueueAsync("https://vimeo.com/video1");
-        await Task.Delay(300);
 
         // Act
         var stats = await _queueManager.GetStatisticsAsync();
@@ -642,7 +636,6 @@ public class DownloadQueueManagerTests : IAsyncLifetime
 
         // Act
         await _queueManager.AddToQueueAsync(invalidUrl);
-        await Task.Delay(100);
 
         // Assert
         Assert.Single(_queueManager.QueueItems);

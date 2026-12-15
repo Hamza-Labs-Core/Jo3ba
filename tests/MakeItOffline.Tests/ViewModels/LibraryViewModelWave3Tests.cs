@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Tests.Fixtures;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -21,7 +22,7 @@ namespace MakeItOffline.Tests.ViewModels;
 /// Tests sidebar visibility toggle, tag search/filtering, and tag management
 /// Covers all sidebar-related functionality with comprehensive edge cases
 /// </summary>
-public class LibraryViewModelWave3Tests : IDisposable
+public class LibraryViewModelWave3Tests : IDisposable, IAsyncLifetime
 {
     private readonly SqliteConnection _connection;
     private readonly MakeItOfflineDbContext _context;
@@ -46,6 +47,14 @@ public class LibraryViewModelWave3Tests : IDisposable
         _repository = new VideoRepository(_contextFactory);
         _viewModel = new LibraryViewModel(_repository, _contextFactory);
     }
+
+    /// <summary>
+    /// The view model loads its videos and tags in the background: a test that sets tags before that load ends would
+    /// see them replaced by the (empty) ones from the database, and would share the only connection with it.
+    /// </summary>
+    public Task InitializeAsync() => TestWait.ForIdleAsync(_viewModel);
+
+    Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
 
     public void Dispose()
     {
@@ -225,8 +234,6 @@ public class LibraryViewModelWave3Tests : IDisposable
         // Manual trigger since event wiring happens in property changed handler
         _viewModel.TagSearchQuery = string.Empty;
 
-        // Wait for any async operations
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(3);
@@ -248,8 +255,6 @@ public class LibraryViewModelWave3Tests : IDisposable
         // Act
         _viewModel.TagSearchQuery = "Important";
 
-        // Wait for filter to process
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(2);
@@ -270,8 +275,6 @@ public class LibraryViewModelWave3Tests : IDisposable
         // Act
         _viewModel.TagSearchQuery = "IMPORTANT";
 
-        // Wait for filter to process
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(1);
@@ -290,8 +293,6 @@ public class LibraryViewModelWave3Tests : IDisposable
         // Act
         _viewModel.TagSearchQuery = "imp";
 
-        // Wait for filter to process
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(1);
@@ -310,8 +311,6 @@ public class LibraryViewModelWave3Tests : IDisposable
         // Act
         _viewModel.TagSearchQuery = "nonexistent";
 
-        // Wait for filter to process
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().BeEmpty();
@@ -329,7 +328,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act - First search
         _viewModel.TagSearchQuery = "Important";
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(1);
@@ -337,7 +335,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act - Change search
         _viewModel.TagSearchQuery = "Later";
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(2);
@@ -346,7 +343,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act - Clear search
         _viewModel.TagSearchQuery = string.Empty;
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(3);
@@ -380,7 +376,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act
         _viewModel.AllTags = new ObservableCollection<TagViewModel> { tag1, tag2 };
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(2);
@@ -425,7 +420,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act - Search tags while sidebar is hidden
         _viewModel.TagSearchQuery = "Later";
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(2);
@@ -444,7 +438,6 @@ public class LibraryViewModelWave3Tests : IDisposable
         // Arrange
         _viewModel.AllTags = new ObservableCollection<TagViewModel>();
         _viewModel.TagSearchQuery = "anything";
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().BeEmpty();
@@ -477,7 +470,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act
         _viewModel.TagSearchQuery = "&";
-        System.Threading.Thread.Sleep(100);
 
         // Assert
         _viewModel.FilteredTags.Should().HaveCount(1);
@@ -495,7 +487,6 @@ public class LibraryViewModelWave3Tests : IDisposable
 
         // Act
         _viewModel.TagSearchQuery = "   Important   ";
-        System.Threading.Thread.Sleep(100);
 
         // Assert - Should match despite whitespace
         _viewModel.FilteredTags.Should().HaveCount(1);

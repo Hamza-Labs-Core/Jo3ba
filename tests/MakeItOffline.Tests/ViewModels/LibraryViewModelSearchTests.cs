@@ -12,6 +12,7 @@ using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using MakeItOffline.Tests.Helpers;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.ViewModels;
@@ -63,15 +64,12 @@ public sealed class LibraryViewModelSearchTests : IDisposable
         _connection.Dispose();
     }
 
-    private static async Task EventuallyAsync(Func<bool> condition, string because)
+    private async Task LoadedAsync(int count)
     {
-        for (var i = 0; i < 100 && !condition(); i++)
-            await Task.Delay(50);
-        condition().Should().BeTrue(because);
+        // Waits out the pause after typing and every load it starts, so the count is the final one
+        await TestWait.ForIdleAsync(_viewModel);
+        _viewModel.TotalCount.Should().Be(count, $"{count} videos are listed");
     }
-
-    private async Task LoadedAsync(int count) =>
-        await EventuallyAsync(() => !_viewModel.IsLoading && _viewModel.TotalCount == count, $"{count} videos are listed");
 
     [Fact]
     public async Task Search_ShouldSortByRelevanceAndClearingShouldBringTheSortBack()

@@ -67,6 +67,16 @@ dotnet format --verify-no-changes --no-restore
 
 `tests/MakeItOffline.UI.Tests/README.md` explains the UI tests and snapshot baselines. The CLI tests start the real app and need a desktop session.
 
+### Waiting and timing in tests
+
+Tests run in parallel on busy machines, so none of them may depend on how fast the machine is:
+
+- Don't sleep a fixed time before an assertion. Await the real signal: the task, a `TaskCompletionSource`, `QueueLoaded`, or `TestWait.ForIdleAsync(libraryViewModel)` for the library's loads and typed searches. Otherwise poll with `TestWait.UntilAsync`, which allows 30 s and returns as soon as the condition holds.
+- Time the code measures comes from an injected clock: `ManualClock` stands in for `TimeProvider` (for example `DownloadService.Time`). `InlineSynchronizationContext` makes `Progress<T>` handle reports in order, before `Report` returns.
+- Disks come from a fake `IDriveInfoProvider`, or from `SystemDriveInfoProvider`'s test constructor, never from the machine's real free space.
+- A view model loads in the background. Wait for it to finish before seeding an in-memory SQLite connection it shares (`IAsyncLifetime.InitializeAsync`): one connection is not safe across two threads.
+- Time limits are performance tests. They go in the `MakeItOffline.Tests.Performance` namespace, which CI does not run. A fixed wait is fine only to check that something does *not* happen.
+
 ## Continuous integration
 
 | Workflow | Runs on | What it does |

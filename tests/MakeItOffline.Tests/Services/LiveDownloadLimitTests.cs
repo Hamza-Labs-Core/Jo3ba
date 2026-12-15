@@ -59,6 +59,7 @@ public sealed class LiveDownloadLimitTests : IDisposable
         var first = service.DownloadVideoAsync(new DownloadItem { Url = "https://www.youtube.com/watch?v=one", VpnRoute = VpnRoutes.Direct });
         await WaitUntil(() => started == 1);
         var second = service.DownloadVideoAsync(new DownloadItem { Url = "https://www.youtube.com/watch?v=two", VpnRoute = VpnRoutes.Direct });
+        // A download that must not start has no signal to wait for: give a wrong one time to show
         await Task.Delay(300);
         started.Should().Be(1, "only one slot is open");
 
@@ -70,12 +71,7 @@ public sealed class LiveDownloadLimitTests : IDisposable
         await Task.WhenAll(first, second, third);
     }
 
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 100 && !condition(); attempt++)
-            await Task.Delay(50);
-        condition().Should().BeTrue();
-    }
+    private static Task WaitUntil(Func<bool> condition) => TestWait.UntilAsync(condition, "the downloads start");
 
     public void Dispose()
     {
