@@ -420,7 +420,9 @@ On **Settings → General**:
   livestreams, and low disk space or auto-delete. By default they appear only when the window is hidden or not
   focused.
 
-Error messages have **Copy**, **Copy log** and **Open log folder** buttons.
+Error messages have **Copy**, **Copy log** and **Open log folder** buttons. **Copy log** copies the end of the
+shareable log, with addresses, titles, names and paths hidden. Right-click it and choose **Copy full log** for the
+full log, which shows them.
 
 ---
 

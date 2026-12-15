@@ -10,7 +10,15 @@ automated Tartube database conversion.
 
 Usage:
     python convert_tartube_db.py <tartube.db> <output.json>
-    python convert_tartube_db.py ~/tartube-data/tartube.db tartube_export.json
+    python convert_tartube_db.py <tartube.db> [output_directory]
+
+    With an output path ending in ".json", writes one file shaped like Tartube's own
+    JSON export: every folder, channel, playlist and video nested under its parent.
+    This is what Make-It-Offline's importer reads.
+
+    With any other output path (default "tartube_export"), treats it as a folder and
+    writes one JSON file per channel, plus "_orphaned_objects.json" for everything
+    that is in no channel.
 
 Requirements:
     - Python 3.6+
@@ -59,9 +67,12 @@ class TartubeUnpickler(pickle.Unpickler):
 class TartubeConverter:
     """Converts Tartube pickle database to JSON format"""
 
-    def __init__(self, pickle_path: str, output_dir: str):
+    def __init__(self, pickle_path: str, output_path: str):
         self.pickle_path = Path(pickle_path)
-        self.output_dir = Path(output_dir)
+        self.output_path = Path(output_path)
+        # An output path ending in .json is the single nested file; anything else is a folder of channel files
+        self.single_file = self.output_path.suffix.lower() == '.json'
+        self.output_dir = self.output_path.parent if self.single_file else self.output_path
         self.stats = {
             'videos': 0,
             'channels': 0,
@@ -73,7 +84,7 @@ class TartubeConverter:
 
     def convert(self) -> bool:
         """
-        Main conversion method - creates one JSON file per channel for memory efficiency
+        Main conversion method: writes the single nested JSON file, or one JSON file per channel
 
         Returns:
             bool: True if conversion successful, False otherwise
@@ -83,7 +94,7 @@ class TartubeConverter:
 
             # Create output directory
             self.output_dir.mkdir(parents=True, exist_ok=True)
-            print(f"Output directory: {self.output_dir}")
+            print(f"Output: {self.output_path}")
 
             # Load pickle file
             db_dict = self._load_pickle()
@@ -107,13 +118,22 @@ class TartubeConverter:
 
             print(f"DEBUG: Media registry has {len(media_reg)} items")
 
-            # Convert to individual channel files (memory efficient)
-            self._create_channel_files(media_reg)
+            if self.single_file:
+                self._create_single_file(media_reg)
+            else:
+                # Convert to individual channel files (memory efficient)
+                self._create_channel_files(media_reg)
 
             # Print statistics
             self._print_stats()
 
-            print(f"\nConversion complete! Created {self.stats['files_created']} channel files in: {self.output_dir}")
+            if self.single_file:
+                if not self.output_path.exists():
+                    print(f"ERROR: Output file was not written: {self.output_path}", file=sys.stderr)
+                    return False
+                print(f"\nConversion complete! Exported to: {self.output_path}")
+            else:
+                print(f"\nConversion complete! Created {self.stats['files_created']} channel files in: {self.output_dir}")
             return True
 
         except Exception as e:
@@ -135,6 +155,66 @@ class TartubeConverter:
             return db_dict
         except Exception as e:
             raise Exception(f"Failed to load pickle file: {e}")
+
+    def _new_export(self) -> Dict[str, Any]:
+        """The header every exported file starts with, matching Tartube's own JSON export"""
+        return {
+            'script_name': 'tartube',
+            'script_version': 'unknown',
+            'save_date': datetime.now().strftime('%Y-%m-%d'),
+            'save_time': datetime.now().strftime('%H:%M:%S'),
+            'file_type': 'db_export',
+            'db_dict': {}
+        }
+
+    def _create_single_file(self, media_reg: Dict[int, Any]):
+        """
+        Write one JSON file shaped like Tartube's own export: top-level objects in db_dict, and every other
+        object in the db_dict of its parent (folder, channel or playlist).
+        """
+        print(f"Converting {len(media_reg)} media objects into one nested file...")
+
+        converted = {}
+        for dbid, obj in media_reg.items():
+            try:
+                obj_dict = self._convert_media_object(obj)
+            except Exception as e:
+                print(f"  ERROR: Failed to convert object {dbid}: {e}")
+                self.stats['errors'] += 1
+                continue
+            if obj_dict:
+                converted[dbid] = (obj_dict, self._get_parent_dbid(obj))
+
+        export = self._new_export()
+        for dbid, (obj_dict, parent_dbid) in converted.items():
+            if self._has_converted_ancestry(dbid, converted):
+                converted[parent_dbid][0]['db_dict'][str(dbid)] = obj_dict
+            else:
+                export['db_dict'][str(dbid)] = obj_dict
+
+        with open(self.output_path, 'w', encoding='utf-8') as f:
+            json.dump(export, f, indent=2, ensure_ascii=False)
+
+        self.stats['files_created'] += 1
+        print(f"  Created: {self.output_path.name} ({len(export['db_dict'])} top-level objects)")
+
+    @staticmethod
+    def _has_converted_ancestry(dbid: Any, converted: Dict[Any, Any]) -> bool:
+        """
+        True when the object's parent was converted and following parents never loops back, so the object
+        can be nested under its parent. A broken or looping parent chain puts the object at the top instead.
+        """
+        parent_dbid = converted[dbid][1]
+        if parent_dbid is None or parent_dbid not in converted:
+            return False
+        seen = {dbid}
+        current = parent_dbid
+        while current is not None and current in converted:
+            if current in seen:
+                return False
+            seen.add(current)
+            current = converted[current][1]
+        return True
 
     def _create_channel_files(self, media_reg: Dict[int, Any]):
         """
@@ -287,14 +367,7 @@ class TartubeConverter:
         """Write a single channel and its children to a JSON file"""
         try:
             # Create export structure for this channel
-            export = {
-                'script_name': 'tartube',
-                'script_version': 'unknown',
-                'save_date': datetime.now().strftime('%Y-%m-%d'),
-                'save_time': datetime.now().strftime('%H:%M:%S'),
-                'file_type': 'db_export',
-                'db_dict': {}
-            }
+            export = self._new_export()
 
             # Add channel with its children
             channel_dict = channel_data['dict'].copy()
@@ -321,14 +394,7 @@ class TartubeConverter:
     def _write_orphans_file(self, orphans: list):
         """Write orphaned objects (no channel parent) to a separate file"""
         try:
-            export = {
-                'script_name': 'tartube',
-                'script_version': 'unknown',
-                'save_date': datetime.now().strftime('%Y-%m-%d'),
-                'save_time': datetime.now().strftime('%H:%M:%S'),
-                'file_type': 'db_export',
-                'db_dict': {}
-            }
+            export = self._new_export()
 
             # Add all orphaned objects
             for dbid, obj_dict in orphans:
@@ -538,8 +604,9 @@ class TartubeConverter:
 
     def _update_stats(self, obj_type: str):
         """Update conversion statistics"""
-        if obj_type in self.stats:
-            self.stats[obj_type + 's'] += 1
+        key = obj_type + 's'
+        if key in self.stats:
+            self.stats[key] += 1
 
     def _print_stats(self):
         """Print conversion statistics"""
@@ -580,12 +647,18 @@ def find_tartube_database() -> Optional[Path]:
 
 def main():
     """Main entry point"""
-    print("Tartube Database Converter (Per-Channel Export)")
+    # When another program reads the output through a pipe, Windows would otherwise encode it in the
+    # legacy code page and fail on the first non-ASCII character (a check mark, a channel name)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
+
+    print("Tartube Database Converter")
     print("="*50)
 
     # Parse command line arguments
     if len(sys.argv) < 2:
-        print("Usage: python convert_tartube_db.py <tartube.db> [output_directory]")
+        print("Usage: python convert_tartube_db.py <tartube.db> [output.json | output_directory]")
         print("\nTrying to find Tartube database automatically...")
 
         auto_db = find_tartube_database()
@@ -596,7 +669,7 @@ def main():
         else:
             print("ERROR: Could not find Tartube database")
             print("Please specify the path manually:")
-            print("  python convert_tartube_db.py <path/to/tartube.db> [output_directory]")
+            print("  python convert_tartube_db.py <path/to/tartube.db> [output.json | output_directory]")
             sys.exit(1)
     else:
         pickle_path = sys.argv[1]

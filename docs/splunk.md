@@ -69,8 +69,8 @@ When the switch in Settings is off, the app still looks in two older places, in 
    | `MAKEITOFFLINE_SPLUNK_SOURCETYPE` | Source type (default `_json`) |
    | `MAKEITOFFLINE_SPLUNK_SKIP_CERT_VALIDATION` | `true` to skip certificate checks |
 
-   Set the address explicitly: the fallback address for the environment variables uses port 8089, which is
-   Splunk's management port, not the collector.
+   Without `MAKEITOFFLINE_SPLUNK_HOST` the address is `https://127.0.0.1:8088`, the collector on this computer.
+   Port 8089 is Splunk's management port and does not accept events.
 
 ## Searching
 
@@ -94,8 +94,14 @@ The panels search `index=main source="makeitoffline"`; change the queries if you
 duration panels read a field named `duration`, while the download messages use `Duration`; Splunk field names are
 case-sensitive, so change the field name in those queries if the panels stay empty.
 
-`docs/splunk/deploy_dashboard.ps1` posts the dashboard through the Splunk REST API. It has a server address, user
-name, password and file path written into it; change all four before you run it.
+`docs/splunk/deploy_dashboard.ps1` posts the dashboard through the Splunk REST API, which is on the management port
+(8089 by default). Give it the server's address; it asks for the user name and password:
+
+```powershell
+.\docs\splunk\deploy_dashboard.ps1 -SplunkUrl https://splunk.example.com:8089
+```
+
+Add `-SkipCertificateCheck` only for a test server with a self-signed certificate.
 
 ## Troubleshooting
 

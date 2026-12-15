@@ -10,26 +10,44 @@ using Serilog;
 
 namespace MakeItOffline.Avalonia.Services;
 
+/// <summary>Which of the app's two logs to read.</summary>
+public enum LogKind
+{
+    /// <summary>The app log (app-*.log): addresses, titles, names and paths are hidden, so it can be shared.</summary>
+    Shareable,
+
+    /// <summary>The full log (makeitoffline-*.log): every detail, including addresses, titles and paths.</summary>
+    Full
+}
+
 /// <summary>
 /// The app's log and the clipboard, for every place that shows what happened: open the log folder, copy the
-/// latest log, or copy a result.
+/// latest log, or copy a result. "Copy log" copies the shareable log; the full log is only copied when asked for.
 /// </summary>
 public static class AppLog
 {
     /// <summary>How many of the newest log lines "Copy log" copies.</summary>
     public const int CopiedLines = 2000;
 
+    /// <summary>Files of the shareable log, written by <see cref="AppHealthLog"/>.</summary>
+    public const string ShareableFilePattern = "app-*.log";
+
+    /// <summary>Files of the full log.</summary>
+    public const string FullFilePattern = "makeitoffline-*.log";
+
     /// <summary>The folder the app writes its log files to.</summary>
     public static string Folder => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "logs");
 
-    /// <summary>The newest log file, or null when there is none.</summary>
-    public static string? LatestFile()
+    /// <summary>The newest file of the log, or null when there is none.</summary>
+    public static string? LatestFile(LogKind kind = LogKind.Shareable, string? folder = null)
     {
+        folder ??= Folder;
         try
         {
-            return Directory.Exists(Folder)
-                ? new DirectoryInfo(Folder).GetFiles("makeitoffline-*.log")
+            return Directory.Exists(folder)
+                ? new DirectoryInfo(folder).GetFiles(kind == LogKind.Full ? FullFilePattern : ShareableFilePattern)
                     .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .ThenByDescending(f => f.Name, StringComparer.OrdinalIgnoreCase)
                     .Select(f => f.FullName)
                     .FirstOrDefault()
                 : null;
@@ -41,11 +59,12 @@ public static class AppLog
     }
 
     /// <summary>
-    /// The last lines of the newest log file, read while the app keeps writing to it. Null when there is no log.
+    /// The last lines of the newest file of the log, read while the app keeps writing to it. Null when there is no
+    /// log. The shareable log is headed by its file name only, since the folder's path holds the user's name.
     /// </summary>
-    public static string? ReadLatest(int lines = CopiedLines)
+    public static string? ReadLatest(int lines = CopiedLines, LogKind kind = LogKind.Shareable, string? folder = null)
     {
-        var file = LatestFile();
+        var file = LatestFile(kind, folder);
         if (file == null)
             return null;
         try
@@ -60,7 +79,10 @@ public static class AppLog
                 kept.Enqueue(line);
             }
 
-            return $"Log: {file}{Environment.NewLine}{string.Join(Environment.NewLine, kept)}";
+            var heading = kind == LogKind.Full
+                ? $"Full log: {file}"
+                : $"Log: {Path.GetFileName(file)} (addresses, titles, names and paths hidden)";
+            return $"{heading}{Environment.NewLine}{string.Join(Environment.NewLine, kept)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -114,5 +136,9 @@ public static class AppLog
     }
 
     /// <summary>Copies the newest lines of the log. False when there is no log or no clipboard.</summary>
-    public static async Task<bool> CopyLatestAsync() => await CopyAsync(ReadLatest());
+    public static async Task<bool> CopyLatestAsync(LogKind kind = LogKind.Shareable)
+    {
+        Log.Information("Copying the newest lines of the {LogKind} log", kind);
+        return await CopyAsync(ReadLatest(kind: kind));
+    }
 }

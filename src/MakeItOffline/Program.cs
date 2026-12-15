@@ -314,23 +314,8 @@ class Program
             var legacy = Services.StartupSettings.Read(Services.StartupSettings.LegacySettingsPath);
             if (saved?.Splunk is not { Enabled: true } && legacy == null)
             {
-                // Try environment variables as fallback
-                var envEnabled = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_ENABLED");
-                if (envEnabled?.ToLowerInvariant() == "true")
-                {
-                    return new SplunkSettings
-                    {
-                        Enabled = true,
-                        Host = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_HOST") ?? "https://127.0.0.1:8089",
-                        Token = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_TOKEN") ?? string.Empty,
-                        Index = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_INDEX") ?? "main",
-                        Source = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_SOURCE") ?? "makeitoffline",
-                        SourceType = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_SOURCETYPE") ?? "_json",
-                        SkipCertificateValidation = Environment.GetEnvironmentVariable("MAKEITOFFLINE_SPLUNK_SKIP_CERT_VALIDATION")?.ToLowerInvariant() == "true"
-                    };
-                }
-
-                return null;
+                // Environment variables as fallback
+                return Services.StartupSettings.SplunkFromEnvironment(Environment.GetEnvironmentVariable);
             }
 
             return Services.StartupSettings.Splunk(saved, legacy);

@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Operating-system notifications are always sent from a background thread, so a slow or stuck notification cannot hold up the window or the downloads. A Windows toast that was shown is no longer logged as failed when its PowerShell process is slow to exit.
 - Closing a channel's details opened from the Library no longer switches to Subscriptions. The details now open over the Library, so closing them leaves the same selection and scroll.
 - Text in the channel details and video information windows can be selected and copied: name, address, description, channel ID, folder and counts. Right-click a value for Copy, or use the new Copy buttons for the channel's address and folder.
+- Importing a `tartube.db` file directly works again. The converter wrote one file per channel into a folder named after the expected output file, so the import stopped with "Conversion completed but output file not found". Given a `.json` path, `tools/convert_tartube_db.py` now writes one file shaped like Tartube's own JSON export, with folders, channels, playlists and videos nested as in Tartube. A folder path still gives one file per channel. On Windows, the converter also no longer fails on non-ASCII text when the app reads its output.
+- **Copy log** copies the end of the shareable `app-*.log`, which hides addresses, titles, names and paths, instead of the full log. Right-click it for **Copy full log**, whose tooltip says what that log shows.
+- Splunk set through environment variables without `MAKEITOFFLINE_SPLUNK_HOST` now sends to the HTTP Event Collector port (8088) instead of the management port (8089).
+- `docs/splunk/deploy_dashboard.ps1` takes the server address and credentials as parameters instead of a built-in server and password.
 
 ## [0.3.49-beta] - 2026-12-14
 

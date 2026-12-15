@@ -92,7 +92,7 @@ The `logs` folder holds two daily logs:
 - `app-YYYYMMDD.log`: steps, timings and errors, with URLs, titles, names and paths hidden. Share this one when you report a problem.
 - `makeitoffline-YYYYMMDD.log`: the full log, including downloads and yt-dlp output. It contains your URLs, titles and paths.
 
-**View Logs** in the app menu opens the folder. Error messages have *Copy log*, which copies the end of the full log. See [docs/LOGGING-GUIDE.md](docs/LOGGING-GUIDE.md).
+**View Logs** in the app menu opens the folder. Error messages have *Copy log*, which copies the end of the shareable `app-*.log`; right-click it to copy the full log instead. See [docs/LOGGING-GUIDE.md](docs/LOGGING-GUIDE.md).
 
 ## Documentation
 
