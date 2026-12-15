@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.50-beta] - 2026-12-15
+
 ### Added
 - In the player, click the video to play or pause, and double-click it to go fullscreen and back. Double clicks follow your system's double-click speed and never also pause the video. Keyboard shortcuts keep working after a click.
 - "Show terminal" on each download and on each operation in the Queue, as a row button and in the right-click menu. It opens the Terminal tab on that item's terminal. It also works from the Download details dialog. After the terminal is reused for something else, it shows the output the item kept instead. The button is disabled, with a tooltip saying why, before a download has started or after a restart.
@@ -14,13 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Go to download" and "Go to operation" in the Terminal tab lead back to the item the output belongs to.
 
 ### Changed
-- New realistic Jo3ba icon: a black velvet pouch tied with a braided gold cord, an embroidered gold play button and a gold coin with a download arrow, on a black tile with a gold rim. It shows on the program, the About, splash and welcome screens and on Linux and macOS from 48 px up. The taskbar, tray and title bar use a flat gold version of the same pouch, play button and coin, which stays readable at 16 px.
 - The app is now called Jo3ba (جعبة, a quiver or pouch). Window titles, the tray, notifications, the About, splash and welcome screens, and the file details of the program show the new name.
-- New gold-on-black icon: a pouch with a play button and a download arrow. The splash and welcome screens show the Jo3ba wordmark. Small sizes use a simpler pouch, so the icon stays readable at 16 px.
+- New realistic Jo3ba icon: a black velvet pouch tied with a braided gold cord, an embroidered gold play button and a gold coin with a download arrow, on a black tile with a gold rim. It shows on the program, the About, splash and welcome screens and on Linux and macOS from 48 px up. The taskbar, tray and title bar use a flat gold version of the same pouch, play button and coin, which stays readable at 16 px.
+- The splash and welcome screens show the Jo3ba wordmark.
+- On Windows, the library and the player share one title bar that follows the app's light or dark theme. Minimize, maximize, close, snapping and resizing work as before, and the player hides the title bar in fullscreen.
 - On Linux, the autostart entry shows the new icon.
 - Your library, settings, downloads and updates are unchanged. The data folder, the program name and the download names of releases stay the same, so updating from an earlier version works as before.
 
 ### Fixed
+- Stopping a video could hang the player while it was updating the playback position. The position no longer waits on the video engine, so Stop always finishes.
 - The window no longer freezes for several seconds when a download finishes or fails, or while a check fetches channels. The Subscriptions counts and the Library view counts and pages are now read on a background thread, because SQLite runs its queries on the calling thread. A slow query is logged.
 - Operating-system notifications are always sent from a background thread, so a slow or stuck notification cannot hold up the window or the downloads. A Windows toast that was shown is no longer logged as failed when its PowerShell process is slow to exit.
 - Closing a channel's details opened from the Library no longer switches to Subscriptions. The details now open over the Library, so closing them leaves the same selection and scroll.
