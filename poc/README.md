@@ -1,6 +1,6 @@
-# Make-It-Offline Technology Stack POCs
+# Jo3ba Technology Stack POCs
 
-This directory contains proof-of-concept (POC) implementations for evaluating technology stacks for the Make-It-Offline project.
+This directory contains proof-of-concept (POC) implementations for evaluating technology stacks for the Jo3ba project.
 
 ## Overview
 
@@ -191,7 +191,7 @@ When comparing the POCs, consider:
 
 ### Overall Recommendation
 
-**For Make-It-Offline: Avalonia + C#** (9.0/10)
+**For Jo3ba: Avalonia + C#** (9.0/10)
 
 **Reasoning:**
 1. Meets all performance targets comfortably

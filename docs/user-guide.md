@@ -28,20 +28,20 @@ This guide covers Jo3ba 0.3.50-beta.
 ## Install
 
 Download the archive for your system from
-[GitHub Releases](https://github.com/Hamza-Labs-Core/Make-It-Offline/releases):
+[GitHub Releases](https://github.com/Hamza-Labs-Core/Jo3ba/releases):
 
 | System | File |
 |---|---|
-| Windows x64 | `MakeItOffline-Windows-x64.zip` |
-| Linux x64 | `MakeItOffline-Linux-x64.tar.gz` |
-| macOS on Apple Silicon | `MakeItOffline-macOS-arm64.tar.gz` |
+| Windows x64 | the Windows x64 `.zip` |
+| Linux x64 | the Linux x64 `.tar.gz` |
+| macOS on Apple Silicon | the macOS arm64 `.tar.gz` |
 
 `SHA256SUMS.txt` on the same page lists the checksum of each file. Each build is self-contained: you do not need
 to install .NET. There is no installer and no build for Intel Macs.
 
 1. Extract the archive into a folder you can write to, for example a folder in your home or user folder. The
    app updates itself in place, so avoid read-only folders such as `C:\Program Files`.
-2. Start `MakeItOffline.Avalonia.exe` (Windows) or `MakeItOffline.Avalonia` (Linux and macOS).
+2. Start the program in that folder (the `.exe` file on Windows). On Linux, make it executable with `chmod +x` first.
 
 What else you need:
 
@@ -62,7 +62,7 @@ What else you need:
 The welcome screen offers two shortcuts:
 
 - **Open download settings** opens **Settings → Downloads**. Set the **Download folder** there. Each channel gets
-  its own folder inside it. The default is a `Make-It-Offline` folder in your Videos folder.
+  its own folder inside it. The default is a folder in your Videos folder (Movies on macOS).
 - **Import Tartube library** opens the Tartube import.
 
 Then check **Settings → Tools & updates**: the **Installed version** of yt-dlp should show a version number.
@@ -615,11 +615,11 @@ Install Python 3 and make sure `python3` or `python` runs in a terminal, then re
 - **Windows**: SmartScreen may warn about an unknown app. Click **More info → Run anyway**, or before extracting,
   open the zip's **Properties** and tick **Unblock**.
 - **macOS**: if macOS refuses to open the app, run `xattr -dr com.apple.quarantine` on the extracted folder.
-- **Linux**: if it does not start, run `chmod +x MakeItOffline.Avalonia`.
+- **Linux**: if it does not start, make the program file executable with `chmod +x`.
 
 ### Reporting a problem
 
-Report problems on [GitHub Issues](https://github.com/Hamza-Labs-Core/Make-It-Offline/issues). Include the app
+Report problems on [GitHub Issues](https://github.com/Hamza-Labs-Core/Jo3ba/issues). Include the app
 version (**More options → About**), your system, the steps, the error message and the log. Prefer the
 `app-YYYYMMDD.log` file, which hides personal details.
 
@@ -627,20 +627,20 @@ version (**More options → About**), your system, the steps, the error message 
 
 ## Where files are kept
 
-| What | Windows | Linux | macOS |
-|---|---|---|---|
-| Settings (`settings.json`) | `%APPDATA%\Make-It-Offline` | `~/.config/Make-It-Offline` | `~/.config/Make-It-Offline` |
-| Library database (`makeitoffline.db`) | `%LOCALAPPDATA%\Make-It-Offline` | `~/.local/share/Make-It-Offline` | `~/Library/Application Support/Make-It-Offline` |
-| Logs | `%LOCALAPPDATA%\Make-It-Offline\logs` | `~/.local/share/Make-It-Offline/logs` | `~/Library/Application Support/Make-It-Offline/logs` |
-| Backups | `%LOCALAPPDATA%\Make-It-Offline\backups` | `~/.local/share/Make-It-Offline/backups` | `~/Library/Application Support/Make-It-Offline/backups` |
-| Downloads (default) | `Videos\Make-It-Offline` | `~/Videos/Make-It-Offline` | `~/Movies/Make-It-Offline` |
+| What | Where |
+|---|---|
+| Settings (`settings.json`) | The app's folder in your user settings folder: `%APPDATA%` on Windows, `~/.config` on Linux and macOS |
+| Library database | The data folder |
+| Logs | The `logs` folder in the data folder |
+| Backups | The `backups` folder in the data folder. **Settings → Library & storage → Backups → Open backups folder** opens it. |
+| Downloads | A folder in your Videos folder (Movies on macOS) unless you change it. **Settings → Downloads → Download folder → Open** opens it. |
 
 **Settings → Library & storage → Data folder → Open Folder** opens the data folder.
 
 The logs folder has two logs per day:
 
 - `app-YYYYMMDD.log`: steps, timings and errors, with addresses, titles, names and paths hidden. Share this one.
-- `makeitoffline-YYYYMMDD.log`: the full log, including download details.
+- The other daily log is the full log, including download details.
 
 Extra databases made under **Databases** can be anywhere you chose; the list of them is `databases.json` in the
 settings folder.

@@ -25,7 +25,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public class AppUpdateService : IAppUpdateService
 {
-    public const string DefaultReleasesApiUrl = "https://api.github.com/repos/Hamza-Labs-Core/Make-It-Offline/releases?per_page=20";
+    public const string DefaultReleasesApiUrl = "https://api.github.com/repos/Hamza-Labs-Core/Jo3ba/releases?per_page=20";
     public const string ReleasesApiOverrideVariable = "MAKEITOFFLINE_APP_UPDATE_URL";
     public const string ResultMarkerFileName = "update-result.json";
     public const string ChecksumsAssetName = "SHA256SUMS.txt";
@@ -86,7 +86,7 @@ public class AppUpdateService : IAppUpdateService
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
         {
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", $"Make-It-Offline/{GetCurrentVersion()}");
+            _httpClient.DefaultRequestHeaders.Add("User-Agent", $"Jo3ba/{GetCurrentVersion()}");
         }
     }
 

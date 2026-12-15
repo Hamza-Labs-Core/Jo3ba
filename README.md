@@ -2,14 +2,12 @@
 
 # Jo3ba
 
-[![Build](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/build.yml)
-[![PR Checks](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/pr.yml)
-[![Release](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Make-It-Offline/actions/workflows/release.yml)
+[![Build](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml)
+[![PR Checks](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml)
+[![Release](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml)
 [![Version](https://img.shields.io/badge/version-0.3.50--beta-blue)](docs/releases/v0.3.50-beta.md)
 
-Jo3ba is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
-
-Jo3ba (جعبة, a quiver or pouch) was called Make-It-Offline before. The program, its data folders and the release downloads keep the old name, so existing installs update as before.
+Jo3ba (جعبة, a quiver or pouch) is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 
 **Coming from Tartube?** Jo3ba covers the same ground: channels and playlists you follow, checks for new videos, a download queue and a local video database. It can import your Tartube database. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists, feature by feature, what's done, what's partial and what's still missing.
 
@@ -51,19 +49,19 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 
 ## Download and install
 
-Get the latest release from [GitHub Releases](https://github.com/Hamza-Labs-Core/Make-It-Offline/releases):
+Get the latest release from [GitHub Releases](https://github.com/Hamza-Labs-Core/Jo3ba/releases):
 
 | System | File |
 |---|---|
-| Windows x64 | `MakeItOffline-Windows-x64.zip` |
-| Linux x64 | `MakeItOffline-Linux-x64.tar.gz` |
-| macOS, Apple Silicon | `MakeItOffline-macOS-arm64.tar.gz` |
+| Windows x64 | the Windows x64 `.zip` |
+| Linux x64 | the Linux x64 `.tar.gz` |
+| macOS, Apple Silicon | the macOS arm64 `.tar.gz` |
 
-`SHA256SUMS.txt` holds the checksum of each file. There's no installer: each archive contains one self-contained program (no .NET install needed). Unpack it into a folder you can write to and run `MakeItOffline.Avalonia` (`MakeItOffline.Avalonia.exe` on Windows).
+`SHA256SUMS.txt` holds the checksum of each file. There's no installer: each archive contains one self-contained program (no .NET install needed). Unpack it into a folder you can write to and run the program in it (the `.exe` file on Windows).
 
 - **Windows:** if SmartScreen warns about an unknown app, choose *More info → Run anyway*.
 - **macOS:** the build isn't signed. If macOS blocks it, run `xattr -dr com.apple.quarantine <folder>` once.
-- **Linux:** make it executable (`chmod +x MakeItOffline.Avalonia`). The player uses the system's VLC libraries, so install VLC (for example `libvlc` and `vlc-plugin-base` on Debian/Ubuntu).
+- **Linux:** make the program file executable with `chmod +x`. The player uses the system's VLC libraries, so install VLC (for example `libvlc` and `vlc-plugin-base` on Debian/Ubuntu).
 
 You also need:
 
@@ -83,16 +81,16 @@ The [user guide](docs/user-guide.md) covers the rest.
 
 ## Where your data lives
 
-| What | Windows | Linux | macOS |
-|---|---|---|---|
-| Library database, thumbnails, logs | `%LOCALAPPDATA%\Make-It-Offline` | `~/.local/share/Make-It-Offline` | `~/Library/Application Support/Make-It-Offline` |
-| Settings (`settings.json`) | `%APPDATA%\Make-It-Offline` | `~/.config/Make-It-Offline` | `~/.config/Make-It-Offline` |
-| Downloads (default) | `Videos\Make-It-Offline` | `~/Videos/Make-It-Offline` | `~/Movies/Make-It-Offline` |
+| What | Where |
+|---|---|
+| Library database, thumbnails, logs and backups | The app's data folder. Settings → Library & storage → **Data folder** → *Open Folder* shows it. |
+| Settings (`settings.json`) | The app's folder in your user settings folder: `%APPDATA%` on Windows, `~/.config` on Linux and macOS. |
+| Downloads | A folder in your Videos folder (Movies on macOS) unless you change it. Settings → Downloads → **Download folder** → *Open* shows it. |
 
-The `logs` folder holds two daily logs:
+The `logs` folder in the data folder holds two daily logs:
 
 - `app-YYYYMMDD.log`: steps, timings and errors, with URLs, titles, names and paths hidden. Share this one when you report a problem.
-- `makeitoffline-YYYYMMDD.log`: the full log, including downloads and yt-dlp output. It contains your URLs, titles and paths.
+- The other daily log is the full log, including downloads and yt-dlp output. It contains your URLs, titles and paths.
 
 **View Logs** in the app menu opens the folder. Error messages have *Copy log*, which copies the end of the shareable `app-*.log`; right-click it to copy the full log instead. See [docs/LOGGING-GUIDE.md](docs/LOGGING-GUIDE.md).
 
@@ -110,8 +108,8 @@ The `logs` folder holds two daily logs:
 You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). On Linux, also VLC's libraries for the player.
 
 ```bash
-git clone https://github.com/Hamza-Labs-Core/Make-It-Offline.git
-cd Make-It-Offline
+git clone https://github.com/Hamza-Labs-Core/Jo3ba.git
+cd Jo3ba
 dotnet build
 dotnet run --project src/MakeItOffline/MakeItOffline.Avalonia.csproj
 ```

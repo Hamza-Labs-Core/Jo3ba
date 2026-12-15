@@ -46,7 +46,7 @@ public sealed partial class FFmpegInstallerService
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
         {
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "Make-It-Offline");
+            _httpClient.DefaultRequestHeaders.Add("User-Agent", "Jo3ba");
         }
         _logger = logger ?? LoggerService.ForContext<FFmpegInstallerService>();
     }

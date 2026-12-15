@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Jo3ba** is a modern replacement for [Tartube](https://github.com/axcore/tartube) - a video downloading and management application built on yt-dlp. It is a working desktop app in public beta.
 
-The product was renamed from Make-It-Offline to Jo3ba. Use "Jo3ba" in user-facing text. Internal identifiers keep the old name because existing installs and the updater depend on them: the data folders (`Make-It-Offline`), `AppPaths`, the `MAKEITOFFLINE_*` variables, namespaces, project, assembly and executable names, release archive names (`MakeItOffline-<OS>-<arch>`), the repository URL, the automation pipe, secret-store names and the Proton WireGuard device name. Brand sources and render scripts are in `src/MakeItOffline/Assets/Brand`, `design/brand` and `scripts/brand`.
+Use "Jo3ba" in all user-facing text, docs and links, and do not mention any earlier product name. The GitHub repository is `Hamza-Labs-Core/Jo3ba`. Internal identifiers keep the `MakeItOffline` / `Make-It-Offline` spelling because existing installs and the updater depend on them: the data folders (`Make-It-Offline`), `AppPaths`, the `MAKEITOFFLINE_*` variables, namespaces, project, assembly and executable names, release archive names (`MakeItOffline-<OS>-<arch>`), log and database file names (`makeitoffline-*.log`, `makeitoffline.db`), the automation pipe, secret-store names and the Proton WireGuard device name. Brand sources and render scripts are in `src/MakeItOffline/Assets/Brand`, `design/brand` and `scripts/brand`.
 
 ### Current Status
 - **Version**: 0.3.49-beta (see `CHANGELOG.md`; releases are tagged `v<version>` and published by `.github/workflows/release.yml`)
@@ -221,7 +221,7 @@ dotnet watch --project src/MakeItOffline/MakeItOffline.Avalonia.csproj
 
 ### Project Structure
 ```
-Make-It-Offline/
+Jo3ba/
 ├── src/
 │   ├── MakeItOffline/              # Main Avalonia application
 │   │   ├── Models/                 # Settings and data models (Models/Data = EF Core entities)

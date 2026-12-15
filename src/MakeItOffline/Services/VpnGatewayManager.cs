@@ -85,7 +85,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
         _ownsHttpClient = httpClient == null;
         if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "Make-It-Offline");
+            _httpClient.DefaultRequestHeaders.Add("User-Agent", "Jo3ba");
 
         var root = storageRoot ?? Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "vpn");
         _configDirectory = Path.Combine(root, "configs");

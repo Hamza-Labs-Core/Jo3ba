@@ -32,7 +32,7 @@ public static class LoginConfigFiles
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         using (var writer = new StreamWriter(new FileStream(file, options), new System.Text.UTF8Encoding(false)))
         {
-            writer.WriteLine("# Written by Make-It-Offline for one download; deleted when it ends");
+            writer.WriteLine("# Written by Jo3ba for one download; deleted when it ends");
             writer.WriteLine($"--username {Quote(username)}");
             writer.WriteLine($"--password {Quote(password)}");
         }

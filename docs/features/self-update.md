@@ -49,7 +49,7 @@ does not show a notice for the skipped version.
 ### 1. Check
 
 - The installed version comes from the assembly's informational version without the `+build` part.
-- The app reads `https://api.github.com/repos/Hamza-Labs-Core/Make-It-Offline/releases?per_page=20`. The
+- The app reads `https://api.github.com/repos/Hamza-Labs-Core/Jo3ba/releases?per_page=20`. The
   `MAKEITOFFLINE_APP_UPDATE_URL` environment variable replaces this address; the CLI tests use it to serve a fake
   release.
 - Drafts are skipped, prereleases are skipped unless **Include beta versions** is on, and tags that are not

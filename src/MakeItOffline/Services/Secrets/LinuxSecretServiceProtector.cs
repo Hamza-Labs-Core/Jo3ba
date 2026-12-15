@@ -26,7 +26,7 @@ public sealed class LinuxSecretServiceProtector : ISecretProtector
     public string Protect(string secret)
     {
         var reference = Guid.NewGuid().ToString("N");
-        var (code, _, error) = Run(secret, "store", "--label=Make-It-Offline site login", "service", Service, "account", reference);
+        var (code, _, error) = Run(secret, "store", "--label=Jo3ba site login", "service", Service, "account", reference);
         if (code != 0)
             throw new InvalidOperationException($"The Secret Service refused to save the password: {error.Trim()}");
         return reference;

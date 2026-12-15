@@ -3,9 +3,9 @@
 convert_tartube_db.py
 
 Convert Tartube pickle database (tartube.db) to JSON format for migration
-to Make-It-Offline.
+to Jo3ba.
 
-This script can be bundled with Make-It-Offline installer to provide
+This script can be bundled with Jo3ba installer to provide
 automated Tartube database conversion.
 
 Usage:
@@ -14,7 +14,7 @@ Usage:
 
     With an output path ending in ".json", writes one file shaped like Tartube's own
     JSON export: every folder, channel, playlist and video nested under its parent.
-    This is what Make-It-Offline's importer reads.
+    This is what Jo3ba's importer reads.
 
     With any other output path (default "tartube_export"), treats it as a folder and
     writes one JSON file per channel, plus "_orphaned_objects.json" for everything
@@ -24,7 +24,7 @@ Requirements:
     - Python 3.6+
     - No external dependencies (uses only standard library)
 
-Author: Make-It-Offline Team
+Author: Jo3ba Team
 Based on: Tartube database structure analysis (TARTUBE-DATABASE-ANALYSIS.md)
 """
 

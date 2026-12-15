@@ -65,7 +65,7 @@ internal static class ProtonWireGuardExporter
         string? privateKey = null;
         if (createKey)
         {
-            progress?.Report("Creating the Make-It-Offline WireGuard key...");
+            progress?.Report("Creating the Jo3ba WireGuard key...");
             privateKey = await RegisterKeyAsync(transport, cancellationToken);
         }
 

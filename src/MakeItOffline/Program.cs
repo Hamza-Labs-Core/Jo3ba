@@ -65,7 +65,7 @@ class Program
             }
 
             var isHeadless = args.Contains("--headless");
-            Log.Information("Starting Make-It-Offline application. Headless: {Headless}", isHeadless);
+            Log.Information("Starting Jo3ba application. Headless: {Headless}", isHeadless);
             (isHeadless ? BuildHeadlessApp() : BuildAvaloniaApp())
                 .StartWithClassicDesktopLifetime(args);
         }

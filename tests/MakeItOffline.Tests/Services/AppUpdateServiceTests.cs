@@ -73,14 +73,14 @@ public class AppUpdateServiceTests : IDisposable
             "tag_name": "v0.3.5-beta",
             "draft": true,
             "prerelease": true,
-            "html_url": "https://github.com/Hamza-Labs-Core/Make-It-Offline/releases/tag/v0.3.5-beta",
+            "html_url": "https://github.com/Hamza-Labs-Core/Jo3ba/releases/tag/v0.3.5-beta",
             "assets": []
           },
           {
             "tag_name": "v0.3.4-beta",
             "draft": false,
             "prerelease": true,
-            "html_url": "https://github.com/Hamza-Labs-Core/Make-It-Offline/releases/tag/v0.3.4-beta",
+            "html_url": "https://github.com/Hamza-Labs-Core/Jo3ba/releases/tag/v0.3.4-beta",
             "body": "Self-update release",
             "published_at": "2026-11-28T14:00:00Z",
             "assets": [
@@ -381,7 +381,7 @@ public class AppUpdateServiceTests : IDisposable
             downloadUrl: "https://example.test/MakeItOffline-Windows-x64.zip",
             checksumUrl: null,
             expectedSha256: null,
-            releasePageUrl: "https://github.com/Hamza-Labs-Core/Make-It-Offline/releases/tag/v0.3.4-beta",
+            releasePageUrl: "https://github.com/Hamza-Labs-Core/Jo3ba/releases/tag/v0.3.4-beta",
             releaseNotes: null,
             releaseDate: null,
             isPrerelease: true,
@@ -394,7 +394,7 @@ public class AppUpdateServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("https://github.com/Hamza-Labs-Core/Make-It-Offline/releases/tag/v0.3.4-beta", true)]
+    [InlineData("https://github.com/Hamza-Labs-Core/Jo3ba/releases/tag/v0.3.4-beta", true)]
     [InlineData("file:///C:/Windows/System32/calc.exe", false)]
     [InlineData("http://evil.example.com/release", false)]
     [InlineData("javascript:alert(1)", false)]
