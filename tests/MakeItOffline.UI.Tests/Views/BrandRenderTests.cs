@@ -92,7 +92,9 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         }
     }
 
-    // The main window needs the app's services and database; its title bar is where the name and icon show
+    // The main window needs the app's services and database; its title bar is where the name and icon show.
+    // The bar draws them only in its Windows layout (an extended client area); elsewhere the native frame shows
+    // the window's own title and icon. Both layouts are checked on every OS, the way WindowTitleBarTests does.
     [AvaloniaTheory]
     [InlineData("ClassicDark")]
     [InlineData("LightModern")]
@@ -100,22 +102,16 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
     {
         using var _ = UseTheme(theme);
         var bar = new WindowTitleBar();
-        var window = new Window
-        {
-            Title = "Jo3ba",
-            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"))),
-            Width = 900,
-            Height = 60,
-            Content = bar
-        };
+        var window = CreateTitleBarWindow(bar, extended: true);
         window.Show();
         try
         {
             WaitForIdle();
             var icon = bar.GetLogicalDescendants().OfType<Image>().Single(i => i.Name == "AppIcon");
+            icon.IsEffectivelyVisible.Should().BeTrue();
             icon.Source.Should().NotBeNull();
             icon.Bounds.Width.Should().BeGreaterThan(0);
-            bar.GetLogicalDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "Jo3ba");
+            bar.GetLogicalDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "Jo3ba" && t.IsEffectivelyVisible);
             Save(window, $"title-bar-{theme}.png");
         }
         finally
@@ -123,6 +119,35 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void NativeTitleBar_GetsTheJo3baNameAndIconFromTheWindow()
+    {
+        var bar = new WindowTitleBar();
+        var window = CreateTitleBarWindow(bar, extended: false);
+        window.Show();
+        try
+        {
+            WaitForIdle();
+            window.Title.Should().Be("Jo3ba");
+            window.Icon.Should().NotBeNull();
+            bar.GetLogicalDescendants().OfType<Image>().Single(i => i.Name == "AppIcon").IsEffectivelyVisible.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static Window CreateTitleBarWindow(WindowTitleBar bar, bool extended) => new()
+    {
+        Title = "Jo3ba",
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"))),
+        ExtendClientAreaToDecorationsHint = extended,
+        Width = 900,
+        Height = 60,
+        Content = bar
+    };
 
     [AvaloniaFact]
     public void BrandColors_AreGoldOnBlackWithEnoughContrast()

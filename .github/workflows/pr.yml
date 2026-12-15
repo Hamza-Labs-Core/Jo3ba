@@ -196,7 +196,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: >
           dotnet test tests/MakeItOffline.UI.Tests --configuration Release --no-build
-          --filter "FullyQualifiedName~WindowTitleBarTests|FullyQualifiedName~PlayerWindowTests"
+          --filter "FullyQualifiedName~WindowTitleBarTests|FullyQualifiedName~PlayerWindowTests|FullyQualifiedName~BrandRenderTests.TitleBar"
           --blame-hang-timeout 2m --logger "console;verbosity=normal"
 
       - name: Exercise caption and tray commands and tour the screens
