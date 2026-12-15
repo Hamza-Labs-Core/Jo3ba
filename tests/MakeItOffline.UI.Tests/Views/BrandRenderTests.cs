@@ -301,7 +301,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         lockup.Bounds.Width.Should().BeGreaterThan(100, "the wordmark must be laid out");
         lockup.Background.Should().BeAssignableTo<ISolidColorBrush>()
             .Which.Color.Should().Be(Color.Parse(light ? "#FADFC0" : "#0A0A0A"));
-        var wordmark = lockup.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        var wordmark = lockup.GetLogicalDescendants().OfType<global::Avalonia.Controls.Shapes.Path>().Single();
         wordmark.Fill.Should().BeAssignableTo<ISolidColorBrush>()
             .Which.Color.Should().Be(Color.Parse(light ? "#7A5A10" : "#E0B13C"));
         lockup.GetLogicalDescendants().OfType<Image>().Single().Source.Should().NotBeNull();
