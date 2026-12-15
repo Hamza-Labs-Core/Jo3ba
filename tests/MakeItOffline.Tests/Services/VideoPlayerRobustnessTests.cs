@@ -270,6 +270,54 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
         vm.IsMuted.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task ClickOnVideo_ShouldPlayOrPause_AfterWaitingForASecondClick()
+    {
+        var (vm, player) = CreatePlayer(duration: 60);
+        vm.DoubleClickWait = TimeSpan.FromMilliseconds(50);
+
+        await vm.VideoAreaClickedAsync(1);
+
+        player.Verify(p => p.TogglePlayPause(), Times.Once);
+        vm.IsFullscreen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DoubleClickOnVideo_ShouldOnlyToggleFullscreen()
+    {
+        var (vm, player) = CreatePlayer(duration: 60);
+        vm.DoubleClickWait = TimeSpan.FromSeconds(5);
+        var fullscreen = new List<bool>();
+        vm.FullscreenRequested += (_, on) => fullscreen.Add(on);
+
+        // The first click of a double click is still waiting when the second one comes
+        var first = vm.VideoAreaClickedAsync(1);
+        await vm.VideoAreaClickedAsync(2);
+        await first;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+        vm.IsFullscreen.Should().BeTrue();
+        fullscreen.Should().Equal(true);
+
+        // A second double click leaves fullscreen
+        await vm.VideoAreaClickedAsync(2);
+        vm.IsFullscreen.Should().BeFalse();
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ClickOnVideo_ShouldDoNothing_WhenThePlayerClosesBeforeItsWaitEnds()
+    {
+        var (vm, player) = CreatePlayer(duration: 60);
+        vm.DoubleClickWait = TimeSpan.FromMilliseconds(200);
+
+        var click = vm.VideoAreaClickedAsync(1);
+        vm.Dispose();
+        await click;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Never);
+    }
+
     private (VideoPlayerViewModel Vm, Mock<IVideoPlayerService> Player) CreatePlayer(
         double duration,
         WatchHistory? history = null,

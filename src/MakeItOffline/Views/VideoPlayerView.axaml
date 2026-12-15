@@ -3,10 +3,11 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
-             xmlns:vlc="using:LibVLCSharp.Avalonia"
+             xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              x:Class="MakeItOffline.Avalonia.Views.VideoPlayerView"
-             x:DataType="vm:VideoPlayerViewModel">
+             x:DataType="vm:VideoPlayerViewModel"
+             Focusable="True">
 
   <UserControl.Resources>
     <ControlTheme x:Key="TrackMenu" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource {x:Type MenuFlyoutPresenter}}">
@@ -69,9 +70,13 @@
     <!-- Video Display Area -->
     <Grid Grid.Row="1" Background="{DynamicResource SecondaryBackgroundBrush}">
 
-      <!-- LibVLC Video View (hidden when loading or showing error to prevent Win32 HWND airspace obscuring overlays) -->
-      <vlc:VideoView x:Name="VideoView"
-                     IsVisible="{Binding IsVideoSurfaceVisible}" />
+      <!-- LibVLC Video View (hidden when loading or showing error to prevent Win32 HWND airspace obscuring overlays).
+           Its native surface lets mouse clicks through to the window, where the view takes them: one click plays
+           or pauses, a double click toggles fullscreen. -->
+      <controls:ClickThroughVideoView x:Name="VideoView"
+                                      AutomationProperties.Name="Video"
+                                      IsVisible="{Binding IsVideoSurfaceVisible}"
+                                      PointerPressed="OnVideoAreaPressed" />
 
       <!-- Loading Indicator -->
       <Border IsVisible="{Binding IsLoading}"

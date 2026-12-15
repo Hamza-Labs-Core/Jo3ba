@@ -181,6 +181,45 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("close");
     }
 
+    [Fact]
+    public async Task Player_ClicksOnTheVideo_ShouldPlayPauseAndGoFullscreen()
+    {
+        var sound = await Workflows.WriteSoundAsync(app, seconds: 60);
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video
+            {
+                Url = "https://example.com/clicks",
+                Title = "Clicks on the video",
+                FilePath = sound,
+                Status = DownloadStatus.Complete,
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await app.RunAsync("open", "player", "Clicks on the video");
+        await app.RunAsync("click", "Play/Pause (Space)");
+        await AppFixture.EventuallyAsync(async () => await app.RunAsync("vm", "get", "VideoPlayer.IsPlaying") == "True", "it plays");
+
+        // One click pauses once the wait for a second click is over, and another plays again
+        await app.RunAsync("click", "Video");
+        await AppFixture.EventuallyAsync(async () => await app.RunAsync("vm", "get", "VideoPlayer.IsPlaying") == "False", "a click pauses");
+        await app.RunAsync("click", "Video");
+        await AppFixture.EventuallyAsync(async () => await app.RunAsync("vm", "get", "VideoPlayer.IsPlaying") == "True", "a click plays");
+
+        // A double click goes fullscreen and back, and leaves playing alone
+        await app.RunAsync("doubleclick", "Video");
+        await AppFixture.EventuallyAsync(async () => await app.RunAsync("vm", "get", "VideoPlayer.IsFullscreen") == "True", "a double click goes fullscreen");
+        await app.RunAsync("sleep", "1");
+        (await app.RunAsync("vm", "get", "VideoPlayer.IsPlaying")).Should().Be("True");
+        await app.RunAsync("doubleclick", "Video");
+        await AppFixture.EventuallyAsync(async () => await app.RunAsync("vm", "get", "VideoPlayer.IsFullscreen") == "False", "a double click leaves fullscreen");
+
+        await app.RunAsync("click", "Stop");
+        await app.RunAsync("close");
+    }
+
     private async Task<double> PositionAsync()
     {
         return double.Parse(await app.RunAsync("vm", "get", "VideoPlayer.Position"), System.Globalization.CultureInfo.InvariantCulture);

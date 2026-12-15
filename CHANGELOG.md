@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- In the player, click the video to play or pause, and double-click it to go fullscreen and back. A double click does not also pause the video, and the keyboard shortcuts keep working after a click.
+
 ### Changed
 - The app is now called Jo3ba (جعبة, a quiver or pouch). Window titles, the tray, notifications, the About, splash and welcome screens, and the file details of the program show the new name.
 - New gold-on-black icon: a pouch with a play button and a download arrow. The splash and welcome screens show the Jo3ba wordmark. Small sizes use a simpler pouch, so the icon stays readable at 16 px.

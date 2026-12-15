@@ -118,6 +118,26 @@ public partial class VideoPlayerView : UserControl
         }
     }
 
+    private async void OnVideoAreaPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not VideoPlayerViewModel viewModel || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+            return;
+        e.Handled = true;
+
+        // The keys are read on the way down to the focused control: keep the focus inside the player so Space,
+        // arrows and F still work after a click on the video took it from a button or the window
+        Focus(NavigationMethod.Pointer);
+
+        try
+        {
+            await viewModel.VideoAreaClickedAsync(e.ClickCount);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Could not handle a click on the video");
+        }
+    }
+
     public void DetachPlayer()
     {
         UnsubscribeViewModel();

@@ -462,6 +462,45 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         FullscreenRequested?.Invoke(this, IsFullscreen);
     }
 
+    /// <summary>
+    /// How long a click on the video waits for a second click before it plays or pauses. A double click only
+    /// toggles fullscreen, so the video does not stutter between pause and play under it.
+    /// </summary>
+    public TimeSpan DoubleClickWait { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    private CancellationTokenSource? _pendingVideoClick;
+
+    /// <summary>A click on the video: one click plays or pauses, a double click toggles fullscreen.</summary>
+    public async Task VideoAreaClickedAsync(int clickCount)
+    {
+        _pendingVideoClick?.Cancel();
+        _pendingVideoClick = null;
+
+        if (clickCount >= 2)
+        {
+            _logger.LogDebug("Video double-clicked: toggling fullscreen");
+            ToggleFullscreen();
+            return;
+        }
+
+        var pending = _pendingVideoClick = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(DoubleClickWait, pending.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // A second click came: it was a double click
+            return;
+        }
+
+        if (!ReferenceEquals(_pendingVideoClick, pending) || _isDisposed)
+            return;
+        _pendingVideoClick = null;
+        _logger.LogDebug("Video clicked: toggling play and pause");
+        await TogglePlayPauseAsync();
+    }
+
     [RelayCommand]
     private void SeekForward10()
     {
@@ -789,6 +828,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
         _logger.LogDebug("Disposing VideoPlayerViewModel");
 
+        _pendingVideoClick?.Cancel();
+        _pendingVideoClick = null;
         _watchHistoryUpdateTimer.Stop();
 
         _playerService.StateChanged -= OnPlayerStateChanged;

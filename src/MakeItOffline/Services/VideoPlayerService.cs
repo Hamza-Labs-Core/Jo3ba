@@ -211,7 +211,13 @@ public class VideoPlayerService : IVideoPlayerService
                 return;
             }
 
-            _mediaPlayer = new MediaPlayer(_libVLC);
+            _mediaPlayer = new MediaPlayer(_libVLC)
+            {
+                // The app handles clicks and keys on the video (play/pause, fullscreen, shortcuts); VLC's own
+                // window must not take them first
+                EnableMouseInput = false,
+                EnableKeyInput = false
+            };
 
             AttachEventHandlers();
 
