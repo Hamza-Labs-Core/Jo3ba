@@ -512,7 +512,8 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     public async Task NetworkOptions_ShouldBeSentToYtDlp()
     {
         await PageAsync("Network");
-        await app.RunAsync("click", "expander:Advanced: timeouts, retries and IP");
+        // "set ... on" opens it whatever an earlier test left; "click" would close it if it is already open
+        await app.RunAsync("set", "expander:Advanced: timeouts, retries and IP", "on");
         await app.RunAsync("type", "Source address", "not-an-ip");
         await app.RunAsync("wait", "text:Use an IP address of this computer");
         await app.RunAsync("clear", "Source address");
