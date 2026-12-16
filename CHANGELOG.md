@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
 - **Play** and **Open in built-in player** in a video's right-click menu in the Library.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+- Download profiles have a Chapters part. "Split into chapters" also saves one file per chapter, in a `<title> - chapters` folder next to the video. The video stays whole and stays the item in the library. "Remove chapters matching" cuts chapters out of the file by title (a regular expression) or by time range (for example `*10:15-15:00`). Both need FFmpeg. Without it the video downloads whole and a notice says why. Profile export and import, and library export, keep both choices.
+- The profile editor says that SponsorBlock "Remove segments" cuts them out of the file and needs FFmpeg.
 
 ### Changed
 - A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.

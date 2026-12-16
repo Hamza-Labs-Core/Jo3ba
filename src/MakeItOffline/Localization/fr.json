@@ -159,5 +159,10 @@
   "Rename.NameBox": "Nouveau nom",
   "Rename.AlsoFile": "Renommer aussi le fichier sur le disque",
   "Rename.AlsoFileHint": "La miniature, le fichier d'infos et les sous-titres prennent aussi le nouveau nom. Un fichier existant n'est jamais remplacé.",
-  "Rename.Save": "Renommer"
+  "Rename.Save": "Renommer",
+  "Profile.Chapters": "Chapitres",
+  "Profile.SplitChapters": "Découper en chapitres",
+  "Profile.SplitChaptersHint": "Enregistre aussi un fichier par chapitre, dans un dossier « <title> - chapters » à côté de la vidéo. La vidéo reste entière et c'est elle qui figure dans la bibliothèque. Nécessite FFmpeg.",
+  "Profile.RemoveChapters": "Supprimer les chapitres correspondant à",
+  "Profile.RemoveChaptersHint": "Une expression régulière pour les titres de chapitre, ou une plage comme *10:15-15:00. Les chapitres correspondants sont coupés du fichier. Nécessite FFmpeg."
 }

@@ -159,5 +159,10 @@
   "Rename.NameBox": "الاسم الجديد",
   "Rename.AlsoFile": "إعادة تسمية الملف على القرص أيضًا",
   "Rename.AlsoFileHint": "تأخذ الصورة المصغرة وملف المعلومات والترجمات الاسم الجديد أيضًا. لا يُستبدل أي ملف موجود أبدًا.",
-  "Rename.Save": "إعادة التسمية"
+  "Rename.Save": "إعادة التسمية",
+  "Profile.Chapters": "الفصول",
+  "Profile.SplitChapters": "التقسيم إلى فصول",
+  "Profile.SplitChaptersHint": "يحفظ أيضًا ملفًا لكل فصل في مجلد \"<title> - chapters\" بجانب الفيديو. يبقى الفيديو كاملًا وهو العنصر في المكتبة. يحتاج FFmpeg.",
+  "Profile.RemoveChapters": "إزالة الفصول المطابقة",
+  "Profile.RemoveChaptersHint": "تعبير نمطي لعناوين الفصول، أو مدى زمني مثل *10:15-15:00. تُقص الفصول المطابقة من الملف. يحتاج FFmpeg."
 }

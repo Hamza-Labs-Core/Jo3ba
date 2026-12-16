@@ -159,5 +159,10 @@
   "Rename.NameBox": "Neuer Name",
   "Rename.AlsoFile": "Auch die Datei auf der Festplatte umbenennen",
   "Rename.AlsoFileHint": "Vorschaubild, Infodatei und Untertitel bekommen den neuen Namen auch. Eine vorhandene Datei wird nie ersetzt.",
-  "Rename.Save": "Umbenennen"
+  "Rename.Save": "Umbenennen",
+  "Profile.Chapters": "Kapitel",
+  "Profile.SplitChapters": "In Kapitel aufteilen",
+  "Profile.SplitChaptersHint": "Speichert zusätzlich eine Datei pro Kapitel in einem Ordner „<title> - chapters“ neben dem Video. Das Video bleibt ganz und ist der Eintrag in der Mediathek. Benötigt FFmpeg.",
+  "Profile.RemoveChapters": "Kapitel entfernen, die passen zu",
+  "Profile.RemoveChaptersHint": "Ein regulärer Ausdruck für Kapiteltitel oder ein Zeitbereich wie *10:15-15:00. Passende Kapitel werden aus der Datei geschnitten. Benötigt FFmpeg."
 }

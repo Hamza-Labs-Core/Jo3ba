@@ -1284,6 +1284,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("check", "Profile all subtitle languages");
         await DoAsync("set", "Profile SponsorBlock", "Remove segments");
         await LookAsync();
+        await DoAsync("check", "Profile split into chapters");
+        await DoAsync("type", "Profile remove chapters matching", "(");
+        await LookAsync();
+        await DoAsync("type", "Profile remove chapters matching", "(?i)intro|outro");
+        await LookAsync();
         await DoAsync("check", "Audio only");
         await DoAsync("vm", "set", "ProfileEditor.ErrorMessage", "Example");
         await LookAsync();

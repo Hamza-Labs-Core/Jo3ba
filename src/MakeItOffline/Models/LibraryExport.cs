@@ -361,6 +361,8 @@ public class ExportDownloadProfile
     public ProfileSubtitleMode SubtitleMode { get; set; }
     public SubtitleFormat? SubtitleFormat { get; set; }
     public SponsorBlockMode? SponsorBlockMode { get; set; }
+    public bool SplitChapters { get; set; }
+    public string? RemoveChapters { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }

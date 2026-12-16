@@ -159,5 +159,10 @@
   "Rename.NameBox": "New name",
   "Rename.AlsoFile": "Also rename the file on disk",
   "Rename.AlsoFileHint": "Its thumbnail, info file and subtitles get the new name too. An existing file is never replaced.",
-  "Rename.Save": "Rename"
+  "Rename.Save": "Rename",
+  "Profile.Chapters": "Chapters",
+  "Profile.SplitChapters": "Split into chapters",
+  "Profile.SplitChaptersHint": "Also saves one file per chapter, in a \"<title> - chapters\" folder next to the video. The video stays whole and is the item in the library. Needs FFmpeg.",
+  "Profile.RemoveChapters": "Remove chapters matching",
+  "Profile.RemoveChaptersHint": "A regular expression for chapter titles, or a time range such as *10:15-15:00. Matching chapters are cut out of the file. Needs FFmpeg."
 }

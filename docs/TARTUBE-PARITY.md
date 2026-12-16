@@ -8,7 +8,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 43 | 34 | 6 | 3 | 79% |
+| [Downloading](#downloading) | 43 | 35 | 6 | 2 | 81% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
 | [Library and organisation](#library-and-organisation) | 27 | 19 | 3 | 5 | 70% |
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
@@ -101,7 +101,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | DL33 | External downloaders (aria2c, streamlink) | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
 | DL34 | Classic mode (save to a folder, not the library) | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
 | DL35 | Clips and time ranges | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. |
-| DL36 | Split by chapters, remove chapters or slices | Missing | | No `--split-chapters` or `--remove-chapters`. |
+| DL36 | Split by chapters, remove chapters or slices | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. Split into chapters saves one file per chapter in a `<title> - chapters` folder next to the video; the video stays whole and is the library item. Remove chapters matching cuts chapters by title or time range. SponsorBlock "Remove segments" cuts slices (DL26). Needs FFmpeg. |
 | DL37 | Dubbed and extra audio tracks | Done | `DownloadService.DownloadDubsAsync`; Settings → Downloads; `tests/.../DownloadServiceTests.cs` | |
 | DL38 | Clipboard URL monitoring | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
 | DL39 | Many URLs at once, URL list from a file | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |
