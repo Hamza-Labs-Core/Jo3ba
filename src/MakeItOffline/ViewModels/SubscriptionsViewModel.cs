@@ -386,6 +386,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             foreach (var channel in Channels.Where(c =>
                 (c.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                c.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (c.Url?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)))
             {
                 FilteredChannels.Add(channel);
@@ -393,6 +394,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
             foreach (var playlist in Playlists.Where(p =>
                 (p.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                p.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (p.Url?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)))
             {
                 FilteredPlaylists.Add(playlist);
@@ -967,7 +969,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             {
                 _ = ShowCheckStatusAsync(channel == null
                     ? "Nothing to move: every channel's videos and their files are in its folder"
-                    : $"{channel.Name}: nothing to move", 4000);
+                    : $"{channel.DisplayName}: nothing to move", 4000);
                 return;
             }
 
@@ -1207,8 +1209,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
     public string EditingDownloadFolderName => EditingDownloadFolderOf switch
     {
-        Channel channel => channel.Name,
-        Playlist playlist => playlist.Name,
+        Channel channel => channel.DisplayName,
+        Playlist playlist => playlist.DisplayName,
         _ => string.Empty
     };
 
@@ -1297,8 +1299,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
     public string EditingVpnRouteName => EditingVpnRouteOf switch
     {
-        Channel channel => channel.Name,
-        Playlist playlist => playlist.Name,
+        Channel channel => channel.DisplayName,
+        Playlist playlist => playlist.DisplayName,
         _ => string.Empty
     };
 
@@ -1431,7 +1433,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             EditingUrlsChannel = null;
             EditUrlsError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{saved.Name}: {saved.AllUrls.Count} address(es) saved");
+            _ = ShowCheckStatusAsync($"{saved.DisplayName}: {saved.AllUrls.Count} address(es) saved");
         }
         catch (ArgumentException ex)
         {

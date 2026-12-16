@@ -154,5 +154,10 @@
   "General.RemoveChannelHint": "Ask before removing a channel or playlist from the library.",
   "General.ClearQueue": "Confirm before clearing the download queue",
   "General.ClearQueueHint": "Ask before clearing all items from the download queue.",
-  "Action.ResetFilters": "Reset filters"
+  "Action.ResetFilters": "Reset filters",
+  "Action.Rename": "Rename…",
+  "Rename.NameBox": "New name",
+  "Rename.AlsoFile": "Also rename the file on disk",
+  "Rename.AlsoFileHint": "Its thumbnail, info file and subtitles get the new name too. An existing file is never replaced.",
+  "Rename.Save": "Rename"
 }

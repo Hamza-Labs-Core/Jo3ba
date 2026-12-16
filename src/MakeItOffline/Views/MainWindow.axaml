@@ -602,7 +602,7 @@
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="DOWNLOADS &amp; DIALOGS" Classes="NavGroupLabel"/>
-                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+N / Ctrl+D" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Text="Open Add Download dialog" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Drag &amp; Drop" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -611,6 +611,8 @@
                                     <TextBlock Grid.Row="2" Grid.Column="1" Text="Close active dialog or overlay" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="0" Text="F1 / ?" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="Show or hide Keyboard Shortcuts" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="F2" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="Rename the chosen video, channel or playlist in the Library" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
 

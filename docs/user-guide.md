@@ -167,8 +167,8 @@ menu.
 
 The Library lists the videos in your library. The left sidebar lists your channels and playlists, with
 **Filter libraries…** and **All Videos** at the top. Right-click a channel or playlist there for its actions,
-such as **Check for new videos**, **Download pending videos**, **Scan**, **Repair split downloads…** and
-**Auto-delete…**.
+such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**
+and **Auto-delete…**.
 
 ### Views
 
@@ -244,6 +244,20 @@ library and Jo3ba says why. Every deleted file is written to the log.
 
 To skip the question, turn off **Settings → General → Confirm before removing a video**. Videos are then removed
 from the library and their files are kept.
+
+### Rename a video
+
+Right-click a video and choose **Rename…**, or select it and press `F2`. Type the new title and choose **Rename**.
+
+- The new title shows in the library and search finds it. **Refresh metadata** keeps it.
+- The title on the site stays in the video's details and in the tooltip of its title.
+- Leave the box empty to go back to the title on the site.
+- Tick **Also rename the file on disk** to give the video's file the new title as its name. Its thumbnail, info file
+  and subtitles are renamed with it, so `Talk.en.vtt` becomes `New title.en.vtt`. The folder stays the same.
+- A file name can't have `\ / : * ? " < > |`, can't end with a dot or a space, and can't be a name Windows keeps for
+  itself, such as `CON`. These rules apply on every system, so a library can move between them.
+- If a file with the new name is already there, nothing is renamed and the dialog says so. A file is never
+  replaced. If one file can't be renamed, the files already renamed are put back.
 
 ### Tools
 
@@ -356,6 +370,12 @@ channels), **Edit URLs…** (extra addresses such as its `/streams` tab), **Down
 playlist** or **Convert to channel**, **Open via mirror**, **Unsubscribe** and **Remove from library…**.
 
 Removing a channel removes it and its videos from the library. Downloaded files stay on disk.
+
+**Rename…** gives a channel or playlist a name of its own in Jo3ba. It is in the **⋯** menu and the right-click
+menu here, and in the right-click menu of the Library sidebar, where `F2` renames the selected one. The new name
+shows everywhere in the app. Checks keep the name on the site, which shows in the tooltip of the name and in
+**Details…**. Its folder on disk keeps its name, so downloads go where they did before. Leave the name empty to go
+back to the name on the site.
 
 Mark a channel **★ Favourite** to mark its new videos as favourites.
 
@@ -616,6 +636,7 @@ app. On macOS, use `Cmd` instead of `Ctrl`.
 | `Escape` | Close the open dialog or overlay |
 | `Delete` | In the video list: remove the selected or ticked videos (asks first) |
 | `F1` or `?` | Show or hide the shortcuts |
+| `F2` | In the Library, rename the selected video, channel or playlist |
 
 In the player window:
 

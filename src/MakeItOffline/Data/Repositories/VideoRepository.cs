@@ -989,8 +989,7 @@ public partial class VideoRepository : IVideoRepository
         if (video == null)
             return null;
 
-        if (!string.IsNullOrWhiteSpace(update.Title))
-            video.Title = update.Title;
+        video.SetTitleFromSite(update.Title);
         video.Description = update.Description ?? video.Description;
         video.Uploader = update.Uploader ?? video.Uploader;
         video.UploadDate = update.UploadDate ?? video.UploadDate;

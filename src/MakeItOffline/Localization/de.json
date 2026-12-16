@@ -154,5 +154,10 @@
   "General.RemoveChannelHint": "Vor dem Entfernen eines Kanals oder einer Playlist aus der Mediathek nachfragen.",
   "General.ClearQueue": "Leeren der Downloadwarteschlange bestätigen",
   "General.ClearQueueHint": "Vor dem Entfernen aller Einträge aus der Downloadwarteschlange nachfragen.",
-  "Action.ResetFilters": "Filter zurücksetzen"
+  "Action.ResetFilters": "Filter zurücksetzen",
+  "Action.Rename": "Umbenennen…",
+  "Rename.NameBox": "Neuer Name",
+  "Rename.AlsoFile": "Auch die Datei auf der Festplatte umbenennen",
+  "Rename.AlsoFileHint": "Vorschaubild, Infodatei und Untertitel bekommen den neuen Namen auch. Eine vorhandene Datei wird nie ersetzt.",
+  "Rename.Save": "Umbenennen"
 }

@@ -154,5 +154,10 @@
   "General.RemoveChannelHint": "Demander avant de retirer une chaîne ou playlist de la bibliothèque.",
   "General.ClearQueue": "Confirmer avant de vider la file de téléchargement",
   "General.ClearQueueHint": "Demander avant de retirer tous les éléments de la file de téléchargement.",
-  "Action.ResetFilters": "Réinitialiser les filtres"
+  "Action.ResetFilters": "Réinitialiser les filtres",
+  "Action.Rename": "Renommer…",
+  "Rename.NameBox": "Nouveau nom",
+  "Rename.AlsoFile": "Renommer aussi le fichier sur le disque",
+  "Rename.AlsoFileHint": "La miniature, le fichier d'infos et les sous-titres prennent aussi le nouveau nom. Un fichier existant n'est jamais remplacé.",
+  "Rename.Save": "Renommer"
 }

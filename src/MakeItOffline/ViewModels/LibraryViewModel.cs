@@ -87,7 +87,7 @@ public partial class LibraryViewModel : ViewModelBase
         {
             var parts = new[]
             {
-                PlaylistFilter?.Name ?? SelectedLibraryFolder?.Name ?? SelectedCollection?.Name,
+                PlaylistFilter?.DisplayName ?? SelectedLibraryFolder?.Name ?? SelectedCollection?.Name,
                 SelectedTagFilter is { } tag ? $"#{tag.Name}" : null
             }.Where(p => !string.IsNullOrEmpty(p)).ToList();
             return parts.Count == 0 ? null : string.Join(" · ", parts);
@@ -1846,8 +1846,8 @@ public partial class LibraryViewModel : ViewModelBase
         {
             var changed = await _videoStateService.MarkChannelDownloadedAsync(channel.Id);
             ShowResult(changed == 0
-                ? $"All videos in \"{channel.Name}\" are already marked as downloaded."
-                : $"Marked {changed} {(changed == 1 ? "video" : "videos")} in \"{channel.Name}\" as downloaded.");
+                ? $"All videos in \"{channel.DisplayName}\" are already marked as downloaded."
+                : $"Marked {changed} {(changed == 1 ? "video" : "videos")} in \"{channel.DisplayName}\" as downloaded.");
         }
         catch (Exception ex)
         {

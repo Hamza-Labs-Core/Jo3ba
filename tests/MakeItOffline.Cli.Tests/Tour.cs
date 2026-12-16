@@ -118,6 +118,12 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Close convert dialog");
 
+        // Renaming a video: the dialog with "Also rename the file on disk", then cancelled
+        await DoAsync("menu", "#VideoListBox >> row:1", "Rename…");
+        await DoAsync("vm", "set", "Library.RenameDialog.CanRenameFile", "true");
+        await LookAsync();
+        await DoAsync("click", "#RenameOverlay >> button:Cancel");
+
         // Removing a channel from the library: its menu, then the confirmation (cancelled)
         await DoAsync("contextmenu", "item:Seeded channel");
         await LookAsync();
@@ -833,6 +839,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Rename…");
+        await LookAsync();
+        await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
         // "Don't check" and "Don't download": on from the menu (the row shows both), then off again from the menu
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't check");

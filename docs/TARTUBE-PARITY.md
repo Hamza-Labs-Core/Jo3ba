@@ -161,7 +161,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI19 | Missing videos (file gone, removed by uploader) | Done | `Services/MissingVideoDetector.cs`; **Check missing files**, Missing view; `tests/.../MissingVideoTests.cs` | |
 | LI20 | Disk space and storage statistics | Done | `Services/StorageOverview.cs`; Settings → Library & storage; `tests/.../StorageOverviewTests.cs` | |
 | LI21 | Find duplicates | Done | `Services/LibraryDuplicateFinder.cs`; Library → Tools; `tests/.../LibraryDuplicateFinderTests.cs` | |
-| LI22 | Rename a video or its file | Missing | | |
+| LI22 | Rename a video or its file | Done | `Data/LibraryRename.cs`, `Video.OriginalTitle`; **Rename…** in a video's menu, `F2`; `tests/.../LibraryRenameTests.cs` | **Also rename the file on disk** renames the thumbnail, info file and subtitles with it, and never replaces a file. |
 | LI23 | Copy (not move) a video into another folder | Missing | | A video is in one library folder. Collections can hold any video. |
 | LI24 | Check for corrupted files, tidy leftover files | Partial | ffprobe checks in Repair Split | No general corrupted-file check. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
 | LI25 | Temporary folder emptied at shutdown | Missing | | |
