@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 
+### Fixed
+- Pausing a download in the moment it starts no longer turns it into a cancelled download. It stays paused and can be resumed.
+
 ## [0.3.50-beta] - 2026-12-15
 
 ### Added
