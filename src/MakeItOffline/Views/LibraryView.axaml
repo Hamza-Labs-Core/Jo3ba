@@ -573,6 +573,9 @@
               <MenuItem Header="Repair Split"
                         Command="{Binding RepairSplitDownloadsCommand}"
                         ToolTip.Tip="Find and merge downloads split into separate video and audio files" />
+              <MenuItem Header="Repair Failed"
+                        Command="{Binding RepairFailedDownloadsCommand}"
+                        ToolTip.Tip="Find downloads marked Failed whose file is complete, and mark them downloaded after you confirm" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>

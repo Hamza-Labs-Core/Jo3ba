@@ -977,6 +977,64 @@ public partial class LibraryViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Shows the Repair failed downloads window; replaced in unit tests.</summary>
+    internal Func<FailedDownloadRepairViewModel, Task>? ShowRepairFailedOverride { get; set; }
+
+    /// <summary>
+    /// Library → Tools → Repair failed: checks the entries marked Failed and lists those whose file is complete. They
+    /// are marked downloaded only after the user confirms.
+    /// </summary>
+    [RelayCommand]
+    private async Task RepairFailedDownloadsAsync()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick, new { Action = "OpenRepairFailedDownloads" });
+        var settings = _settings ?? App.ServiceProvider?.GetService<AppSettings>() ?? new AppSettings();
+        var queue = App.ServiceProvider?.GetService<IDownloadQueueManager>();
+        var service = new FailedDownloadRepairService(
+            _contextFactory,
+            () => new CompletedDownloadVerifier(FfprobeMediaDetailProbe.ForSettings(() => settings.FFmpegPath, _logger),
+                probeTimeout: TimeSpan.FromSeconds(30)),
+            url => IsInDownloadQueue(queue, url),
+            _logger);
+        var dialog = new FailedDownloadRepairViewModel(service, _logger);
+        dialog.LibraryChanged += () => _ = RefreshAsync();
+        if (ShowRepairFailedOverride != null)
+        {
+            await ShowRepairFailedOverride(dialog);
+            return;
+        }
+
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+        {
+            var window = new FailedDownloadRepairView(dialog);
+            window.Show(owner);
+            await dialog.ScanCommand.ExecuteAsync(null);
+        }
+    }
+
+    /// <summary>True when a download of this video is queued, running or paused.</summary>
+    internal static bool IsInDownloadQueue(IDownloadQueueManager? queue, string url)
+    {
+        if (queue == null)
+            return false;
+        var id = DuplicateDetectionService.VideoIdOf(url);
+        DownloadItem[] items;
+        try
+        {
+            items = queue.QueueItems.ToArray();
+        }
+        catch (InvalidOperationException)
+        {
+            // The queue changed while it was read: treat the video as queued, so nothing is written for it
+            return true;
+        }
+
+        return items.Any(item =>
+            (item.Status is Models.DownloadStatus.Queued or Models.DownloadStatus.Downloading or Models.DownloadStatus.Paused) &&
+            (string.Equals(item.Url, url, StringComparison.OrdinalIgnoreCase) ||
+             (id != null && DuplicateDetectionService.VideoIdOf(item.Url) == id)));
+    }
+
     /// <summary>Inline Repair Split Downloads tab ViewModel (replaces the old popup window).</summary>
     [ObservableProperty]
     private SplitDownloadRepairViewModel? _splitDownloadRepair;

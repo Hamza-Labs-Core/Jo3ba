@@ -31,6 +31,12 @@ public partial class DownloadItem : ObservableObject
 
     /// <summary>Optional yt-dlp <c>--download-sections</c> range (e.g. <c>*01:30-03:00</c>) for clip downloads.</summary>
     public string? DownloadSections { get; init; }
+    /// <summary>
+    /// The unfinished files the last failed run left, with their format, exact size, route and server. The next run
+    /// continues them only on the same connection or a proven match (<see cref="PartResumeGuard"/>).
+    /// </summary>
+    internal IReadOnlyList<PartFacts> ResumeFacts { get; set; } = [];
+
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;

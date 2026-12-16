@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
+- A download that yt-dlp ends with an error is saved as downloaded when its file is complete. Jo3ba checks the file the run itself reported as finished: it must carry the video's ID or be written by that run, have no unfinished parts beside it, and every picture and sound stream must run the video's full length (within 1% of it, at least 1 s and at most 10 s). The error stays in the terminal, the log and the download's warnings. When anything is unknown (no ffprobe, no known length, a clip, a slow drive), the download stays Failed and its part files are kept.
+- **Library → Tools → Repair Failed** finds entries marked Failed whose file is complete. It lists them first and changes nothing until you confirm. An entry is marked downloaded only if it is still Failed and unchanged, its file is unchanged and it is not in the download queue. Nothing is deleted. A slow or disconnected drive is given up on after 5 seconds and skipped.
+- Before a download continues a part file through another VPN route or server, Jo3ba checks that the new server offers the same format at the same exact size. Otherwise the part is renamed to `….set-aside-<time>.part` and that file starts again, so bytes from two different streams are never joined.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 
 ## [0.3.50-beta] - 2026-12-15
