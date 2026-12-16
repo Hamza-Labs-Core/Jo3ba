@@ -116,7 +116,7 @@ public partial class TranslationSettingsViewModel : ViewModelBase
     /// <summary>
     /// Text for show/hide API key button
     /// </summary>
-    public string ShowApiKeyText => ShowApiKey ? "Hide" : "Show";
+    public string ShowApiKeyText => ShowApiKey ? Loc.T("TranslationSettings.Hide") : Loc.T("Library.Show");
 
     /// <summary>
     /// Background color for connection status
@@ -242,13 +242,13 @@ public partial class TranslationSettingsViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(ApiKey))
         {
-            ConnectionStatus = "Please enter an API key";
+            ConnectionStatus = Loc.T("TranslationSettings.PleaseEnterAnAPIKey");
             IsConnected = false;
             return;
         }
 
         IsTesting = true;
-        ConnectionStatus = "Testing connection...";
+        ConnectionStatus = Loc.T("TranslationSettings.TestingConnection");
         IsConnected = false;
 
         try
@@ -261,7 +261,7 @@ public partial class TranslationSettingsViewModel : ViewModelBase
 
             // Simulate success
             IsConnected = true;
-            ConnectionStatus = "Connected successfully!";
+            ConnectionStatus = Loc.T("TranslationSettings.ConnectedSuccessfully");
 
             _logger?.LogInformation("DeepL API connection test successful");
         }
@@ -269,7 +269,7 @@ public partial class TranslationSettingsViewModel : ViewModelBase
         {
             _logger?.LogError(ex, "DeepL API connection test failed");
             IsConnected = false;
-            ConnectionStatus = $"Connection failed: {ex.Message}";
+            ConnectionStatus = Loc.F("TranslationSettings.ConnectionFailed", ex.Message);
         }
         finally
         {

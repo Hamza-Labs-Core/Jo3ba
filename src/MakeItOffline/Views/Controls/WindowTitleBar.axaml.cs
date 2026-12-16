@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Hit = Avalonia.Controls.Win32Properties.Win32HitTestValue;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Views.Controls;
 
@@ -126,8 +127,8 @@ public partial class WindowTitleBar : UserControl
         IsVisible = window.WindowState != WindowState.FullScreen;
         var maximized = window.WindowState == WindowState.Maximized;
         MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
-        AutomationProperties.SetName(MaximizeButton, maximized ? "Restore window" : "Maximize window");
-        ToolTip.SetTip(MaximizeButton, maximized ? "Restore" : "Maximize");
+        AutomationProperties.SetName(MaximizeButton, maximized ? Loc.T("WindowTitleBar.RestoreWindow") : Loc.T("WindowTitleBar.MaximizeWindow"));
+        ToolTip.SetTip(MaximizeButton, maximized ? Loc.T("WindowTitleBar.Restore") : Loc.T("WindowTitleBar.Maximize"));
     }
 
     private void Minimize(object? sender, RoutedEventArgs e)

@@ -331,22 +331,22 @@ public class AppUpdateService : IAppUpdateService
         catch (OperationCanceledException)
         {
             Log.Information("Event: {Event}, Reason: Cancelled", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed("Update check was cancelled.", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.T("AppUpdate.UpdateCheckWasCancelled"), currentVersionStr);
         }
         catch (HttpRequestException ex)
         {
             Log.Warning(ex, "Event: {Event}, Reason: NetworkError", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed("Network error: Could not connect to GitHub Releases.", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.T("AppUpdate.NetworkErrorCouldNotConnect"), currentVersionStr);
         }
         catch (JsonException ex)
         {
             Log.Warning(ex, "Event: {Event}, Reason: JsonParseError", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed("Error parsing release information from GitHub.", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.T("AppUpdate.ErrorParsingReleaseInformationFrom"), currentVersionStr);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Event: {Event}, Reason: UnexpectedError", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed($"Error checking for app updates: {ex.Message}", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.F("AppUpdate.ErrorCheckingForAppUpdates", ex.Message), currentVersionStr);
         }
     }
 
@@ -359,7 +359,7 @@ public class AppUpdateService : IAppUpdateService
 
         if (!await _downloadGate.WaitAsync(0, cancellationToken))
         {
-            LastErrorMessage = "An application update download is already in progress.";
+            LastErrorMessage = Loc.T("AppUpdate.AnApplicationUpdateDownloadIs");
             Log.Warning("Concurrent DownloadAndStageUpdateAsync call rejected.");
             return null;
         }
@@ -374,7 +374,7 @@ public class AppUpdateService : IAppUpdateService
         {
             if (!checkResult.CanDownloadInApp || string.IsNullOrWhiteSpace(checkResult.DownloadUrl) || string.IsNullOrWhiteSpace(checkResult.AssetName))
             {
-                return Fail("This release does not include an automatic download package for your platform.", terminal);
+                return Fail(Loc.T("AppUpdate.ThisReleaseDoesNotInclude"), terminal);
             }
 
             if (!IsTrustedDownloadUrl(checkResult.DownloadUrl, _allowCustomTestUrls))
@@ -400,7 +400,7 @@ public class AppUpdateService : IAppUpdateService
             Log.Information("Event: {Event}, Data: {@Data}", LogEvents.AppUpdateDownloadStarted,
                 new { From = GetCurrentVersion(), To = targetVersion, Asset = safeAssetName, Url = checkResult.DownloadUrl });
 
-            progress?.Report(new AppUpdateDownloadProgress(0, 0, checkResult.AssetSizeBytes, "Preparing download..."));
+            progress?.Report(new AppUpdateDownloadProgress(0, 0, checkResult.AssetSizeBytes, Loc.T("AppUpdate.PreparingDownload")));
 
             // Step 1: Resolve expected SHA-256 checksum (fail closed when missing)
             string? expectedSha256 = NormalizeSha256(checkResult.ExpectedSha256);
@@ -471,7 +471,7 @@ public class AppUpdateService : IAppUpdateService
                     if (pct - lastReportedPercent >= 1.0 || received == totalBytes)
                     {
                         lastReportedPercent = pct;
-                        progress?.Report(new AppUpdateDownloadProgress(pct, received, totalBytes, "Downloading update..."));
+                        progress?.Report(new AppUpdateDownloadProgress(pct, received, totalBytes, Loc.T("AppUpdate.DownloadingUpdate")));
                     }
                 }
 
@@ -481,7 +481,7 @@ public class AppUpdateService : IAppUpdateService
             }
 
             // Step 3: Verify SHA-256 integrity (80% -> 85%)
-            progress?.Report(new AppUpdateDownloadProgress(82, 0, null, "Verifying integrity..."));
+            progress?.Report(new AppUpdateDownloadProgress(82, 0, null, Loc.T("AppUpdate.VerifyingIntegrity")));
             var actualSha256 = await ComputeFileSha256Async(archivePath, cancellationToken);
             terminal.AppendLine($"Computed SHA-256: {actualSha256}");
 
@@ -497,7 +497,7 @@ public class AppUpdateService : IAppUpdateService
                 new { Version = targetVersion, Sha256 = actualSha256 });
 
             // Step 4: Extract archive safely (85% -> 98%)
-            progress?.Report(new AppUpdateDownloadProgress(88, 0, null, "Extracting update..."));
+            progress?.Report(new AppUpdateDownloadProgress(88, 0, null, Loc.T("AppUpdate.ExtractingUpdate")));
             terminal.AppendLine($"Extracting archive to {extractedDir}...");
             await Task.Run(() => UpdateArchiveExtractor.Extract(archivePath, extractedDir), cancellationToken);
 
@@ -534,8 +534,8 @@ public class AppUpdateService : IAppUpdateService
             };
 
             StagedUpdate = staged;
-            progress?.Report(new AppUpdateDownloadProgress(100, 0, null, "Ready to restart and update"));
-            terminal.AppendLine($"Update {targetVersion} verified and staged. Click 'Restart & Update' to install.");
+            progress?.Report(new AppUpdateDownloadProgress(100, 0, null, Loc.T("AppUpdate.ReadyToRestartAndUpdate")));
+            terminal.AppendLine(Loc.F("AppUpdate.UpdateVerifiedAndStagedClick", targetVersion));
             Log.Information("Event: {Event}, Data: {@Data}", LogEvents.AppUpdateStaged,
                 new { Version = targetVersion, StagedExecutable = stagedExePath });
 
@@ -544,19 +544,19 @@ public class AppUpdateService : IAppUpdateService
         }
         catch (OperationCanceledException)
         {
-            return Fail("Update download was cancelled.", terminal);
+            return Fail(Loc.T("AppUpdate.UpdateDownloadWasCancelled"), terminal);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Event: {Event}", LogEvents.AppUpdateDownloadFailed);
-            return Fail($"Update failed: {ex.Message}", terminal);
+            return Fail(Loc.F("MainWindow.UpdateFailed", ex.Message), terminal);
         }
         finally
         {
             if (!success)
                 TryDeleteDirectory(stagingDir);
 
-            terminal.AppendLine(success ? "Staging completed." : "Update failed.");
+            terminal.AppendLine(success ? "Staging completed." : Loc.T("AppUpdate.UpdateFailed"));
             terminal.Complete(success);
             _downloadGate.Release();
         }
@@ -569,7 +569,7 @@ public class AppUpdateService : IAppUpdateService
         {
             if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
             {
-                reason = "Installation directory could not be determined.";
+                reason = Loc.T("AppUpdate.InstallationDirectoryCouldNotBe");
                 return false;
             }
 
@@ -581,7 +581,7 @@ public class AppUpdateService : IAppUpdateService
         }
         catch (Exception ex)
         {
-            reason = $"Cannot update in place because '{installDir}' is not writable ({ex.Message}). Download the update from GitHub instead.";
+            reason = Loc.F("AppUpdate.CannotUpdateInPlaceBecause", installDir, ex.Message);
             return false;
         }
     }
@@ -593,7 +593,7 @@ public class AppUpdateService : IAppUpdateService
 
         if (Interlocked.CompareExchange(ref _applyLaunched, 1, 0) != 0)
         {
-            errorMessage = "Update installation is already in progress.";
+            errorMessage = Loc.T("AppUpdate.UpdateInstallationIsAlreadyIn");
             return false;
         }
 
@@ -601,7 +601,7 @@ public class AppUpdateService : IAppUpdateService
         {
             if (!File.Exists(stagedUpdate.StagedExecutablePath))
             {
-                errorMessage = "Staged update executable is no longer present. Please download the update again.";
+                errorMessage = Loc.T("AppUpdate.StagedUpdateExecutableIsNo");
                 LastErrorMessage = errorMessage;
                 Log.Error("Event: {Event}, Error: {Error}", LogEvents.AppUpdateApplyFailed, errorMessage);
                 Interlocked.Exchange(ref _applyLaunched, 0);
@@ -653,7 +653,7 @@ public class AppUpdateService : IAppUpdateService
             var process = _processStarter(psi);
             if (process == null)
             {
-                errorMessage = "Could not start the staged updater process.";
+                errorMessage = Loc.T("AppUpdate.CouldNotStartTheStaged");
                 LastErrorMessage = errorMessage;
                 Log.Error("Event: {Event}, Error: {Error}", LogEvents.AppUpdateApplyFailed, errorMessage);
                 Interlocked.Exchange(ref _applyLaunched, 0);
@@ -666,7 +666,7 @@ public class AppUpdateService : IAppUpdateService
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to launch updater: {ex.Message}";
+            errorMessage = Loc.F("AppUpdate.FailedToLaunchUpdater", ex.Message);
             LastErrorMessage = errorMessage;
             Log.Error(ex, "Event: {Event}", LogEvents.AppUpdateApplyFailed);
             Interlocked.Exchange(ref _applyLaunched, 0);
@@ -725,21 +725,21 @@ public class AppUpdateService : IAppUpdateService
     {
         var terminal = updater.LastUpdateTerminal;
         var detail = string.IsNullOrWhiteSpace(message)
-            ? updater.LastErrorMessage ?? "Open the update output to see what went wrong."
+            ? updater.LastErrorMessage ?? Loc.T("AppUpdate.OpenTheUpdateOutputTo")
             : message;
 
         if (terminal == null)
         {
-            notifications?.ShowError("App update failed", detail);
+            notifications?.ShowError(Loc.T("AppUpdate.AppUpdateFailed"), detail);
             return;
         }
 
         notifications?.Show(new AppNotification
         {
             Type = NotificationType.Error,
-            Title = "App update failed",
+            Title = Loc.T("AppUpdate.AppUpdateFailed"),
             Message = detail,
-            ActionText = "View update output",
+            ActionText = Loc.T("AppUpdate.ViewUpdateOutput"),
             OnAction = () => Dispatcher.UIThread.Post(() =>
             {
                 if (App.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime

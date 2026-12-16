@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="640"
         x:Class="MakeItOffline.Avalonia.Views.DuplicatesView"
         x:DataType="vm:DuplicatesViewModel"
-        Title="Find duplicates - Jo3ba"
+        Title="{DynamicResource Loc.Duplicates.FindDuplicatesJo3ba}"
         Icon="/Assets/Brand/jo3ba.ico"
         Width="960" Height="640"
         MinWidth="680" MinHeight="440"
@@ -16,28 +16,28 @@
 
     <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto">
         <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
-            <TextBlock Text="Find duplicates" FontSize="18" FontWeight="SemiBold"
+            <TextBlock Text="{DynamicResource Loc.Duplicates.FindDuplicates}" FontSize="18" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"/>
-            <TextBlock Text="The same video more than once in the library: by its video ID, and optionally by the contents of its files."
+            <TextBlock Text="{DynamicResource Loc.Duplicates.TheSameVideoMoreThan}"
                        FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
         </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,10">
             <WrapPanel Orientation="Horizontal">
-                <CheckBox Content="Check if files exist on disk"
+                <CheckBox Content="{DynamicResource Loc.Duplicates.CheckIfFilesExistOn}"
                           Margin="0,0,16,4"
                           IsChecked="{Binding CheckFilesExist}"
                           IsEnabled="{Binding IsNotBusy}"
-                          ToolTip.Tip="Checks whether each duplicate's file is currently on disk and shows On disk / Missing on disk"/>
-                <CheckBox Content="Also compare file contents (slower)"
+                          ToolTip.Tip="{DynamicResource Loc.Duplicates.ChecksWhetherEachDuplicateS}"/>
+                <CheckBox Content="{DynamicResource Loc.Duplicates.AlsoCompareFileContentsSlower}"
                           Margin="0,0,16,4"
                           IsChecked="{Binding CompareFiles}"
                           IsEnabled="{Binding IsNotBusy}"
-                          ToolTip.Tip="Hashes files of the same size that have no stored hash; the hashes are kept"/>
-                <CheckBox Content="Also delete files"
+                          ToolTip.Tip="{DynamicResource Loc.Duplicates.HashesFilesOfTheSame}"/>
+                <CheckBox Content="{DynamicResource Loc.Duplicates.AlsoDeleteFiles}"
                           Margin="0,0,16,4"
                           IsChecked="{Binding AlsoDeleteFiles}"
-                          ToolTip.Tip="When checked, removing a duplicate also deletes the video file and its thumbnail, subtitles and info file after you confirm"/>
+                          ToolTip.Tip="{DynamicResource Loc.Duplicates.WhenCheckedRemovingADuplicate}"/>
             </WrapPanel>
             <Border Background="{DynamicResource CardBrush}"
                     BorderBrush="{DynamicResource BorderBrush}"
@@ -50,9 +50,9 @@
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Find duplicates" Command="{Binding FindCommand}" Classes="PrimaryButton" Padding="12,4"/>
+                <Button Content="{DynamicResource Loc.Duplicates.FindDuplicates}" Command="{Binding FindCommand}" Classes="PrimaryButton" Padding="12,4"/>
                 <Button Content="{DynamicResource Loc.Queue.Stop}" Command="{Binding CancelFindCommand}" IsVisible="{Binding IsBusy}"
-                        AutomationProperties.Name="Stop looking for duplicates" Padding="12,4"/>
+                        AutomationProperties.Name="{DynamicResource Loc.Duplicates.StopLookingForDuplicates}" Padding="12,4"/>
                 <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" FontSize="12"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
@@ -159,7 +159,7 @@
                                         ToolTip.Tip="{Binding PlayTip}"
                                         AutomationProperties.Name="{Binding PlayTip}"
                                         Click="PlayDuplicate_Click"/>
-                                <Button Content="Show in folder"
+                                <Button Content="{DynamicResource Loc.Common.ShowInFolder}"
                                         Classes="ChipButton"
                                         Padding="10,4"
                                         IsVisible="{Binding HasFolder}"
@@ -187,8 +187,8 @@
             <StackPanel Spacing="8">
                 <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                    <Button Content="Keep the files" Command="{Binding CancelDeleteCommand}" Padding="12,4"/>
-                    <Button Content="Delete files" Command="{Binding ConfirmDeleteCommand}" Classes="Danger" Padding="12,4"/>
+                    <Button Content="{DynamicResource Loc.Duplicates.KeepTheFiles}" Command="{Binding CancelDeleteCommand}" Padding="12,4"/>
+                    <Button Content="{DynamicResource Loc.Duplicates.DeleteFiles}" Command="{Binding ConfirmDeleteCommand}" Classes="Danger" Padding="12,4"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -197,7 +197,7 @@
             <StackPanel Spacing="6" IsVisible="{Binding HasStatus}">
                 <TextBlock Text="{Binding StatusText}" FontSize="12" TextWrapping="Wrap"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
-                <controls:LogActions Text="{Binding StatusText}" CopyLabel="Copy duplicates result"/>
+                <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Duplicates.CopyDuplicatesResult}"/>
             </StackPanel>
             <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseCommand}" VerticalAlignment="Bottom" Padding="16,6"/>
         </Grid>

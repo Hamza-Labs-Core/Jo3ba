@@ -41,9 +41,13 @@ public partial class SettingsViewModel
 
     public string SettingsImportQuestion => PendingSettingsImport is not { } preview
         ? string.Empty
-        : $"Change {preview.Changes.Count} setting{(preview.Changes.Count == 1 ? "" : "s")}" +
-          (preview.AppVersion != null ? $" from a file made by Jo3ba {preview.AppVersion}" : "") +
-          "? Your current settings are backed up first.";
+        : (preview.Changes.Count, preview.AppVersion) switch
+        {
+            (1, null) => Loc.T("Settings.Transfer.ChangeOneSetting"),
+            (1, var version) => Loc.F("Settings.Transfer.ChangeOneSettingFrom", version),
+            (var count, null) => Loc.F("Settings.Transfer.ChangeSettings", count),
+            (var count, var version) => Loc.F("Settings.Transfer.ChangeSettingsFrom", count, version)
+        };
 
     /// <summary>Each change, then each setting the import leaves as it is.</summary>
     public IReadOnlyList<string> SettingsImportLines => PendingSettingsImport is not { } preview
@@ -61,13 +65,13 @@ public partial class SettingsViewModel
 
         var path = await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
         {
-            Title = "Export settings",
+            Title = Loc.T("Settings.Transfer.Export"),
             SuggestedFileName = $"jo3ba-settings-{DateTime.Now:yyyy-MM-dd}.json",
             DefaultExtension = "json",
             FileTypeChoices =
             [
-                new FilePickerFileType("Jo3ba settings (JSON)") { Patterns = ["*.json"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("Settings.Transfer.SettingsFileType")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
         if (!string.IsNullOrEmpty(path))
@@ -80,12 +84,12 @@ public partial class SettingsViewModel
         try
         {
             await SettingsPortabilityService.ExportToFileAsync(Settings, path, CurrentAppVersion());
-            SettingsTransferStatus = $"Settings exported to {path}. Passwords, keys and VPN servers were left out.";
+            SettingsTransferStatus = Loc.F("Settings.Transfer.ExportedTo", path);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Settings export to {Path} failed", path);
-            SettingsTransferStatus = $"Could not export the settings to {path}: {ex.Message}";
+            SettingsTransferStatus = Loc.F("Settings.Transfer.CouldNotExportTo", path, ex.Message);
         }
     }
 
@@ -98,12 +102,12 @@ public partial class SettingsViewModel
 
         var path = await FilePickers.PickFileAsync(owner, new FilePickerOpenOptions
         {
-            Title = "Import settings",
+            Title = Loc.T("Settings.Transfer.Import"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Jo3ba settings (JSON)") { Patterns = ["*.json"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("Settings.Transfer.SettingsFileType")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
         if (!string.IsNullOrEmpty(path))
@@ -119,7 +123,7 @@ public partial class SettingsViewModel
             var preview = await SettingsPortabilityService.PreviewFileAsync(Settings, path);
             if (!preview.HasChanges)
             {
-                SettingsTransferStatus = "Nothing to change: your settings already match this file." + Notes(preview);
+                SettingsTransferStatus = Loc.T("Settings.Transfer.NothingToChange") + Notes(preview);
                 return;
             }
 
@@ -129,7 +133,7 @@ public partial class SettingsViewModel
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning("Settings file not imported: {Path}: {Error}", path, ex.Message);
-            SettingsTransferStatus = $"Could not import {path}: {ex.Message}";
+            SettingsTransferStatus = Loc.F("Settings.Transfer.CouldNotImportFile", path, ex.Message);
         }
     }
 
@@ -156,7 +160,7 @@ public partial class SettingsViewModel
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "Settings not imported: the backup failed");
-            SettingsTransferStatus = $"Nothing was changed: the current settings could not be backed up: {ex.Message}";
+            SettingsTransferStatus = Loc.F("Settings.Transfer.CouldNotBackUp", ex.Message);
             return;
         }
 
@@ -167,24 +171,25 @@ public partial class SettingsViewModel
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException)
         {
             _logger.LogError(ex, "Settings import failed");
-            SettingsTransferStatus = $"Could not import the settings: {ex.Message}";
+            SettingsTransferStatus = Loc.F("Settings.Transfer.CouldNotImport", ex.Message);
             return;
         }
 
         AfterReset(null);
         await SaveNowAsync();
         SettingsTransferStatus =
-            $"Imported {preview.Changes.Count} setting{(preview.Changes.Count == 1 ? "" : "s")}. " +
-            $"The old settings are in {backup}. Restart Jo3ba so every screen uses them." + Notes(preview);
+            (preview.Changes.Count == 1
+                ? Loc.F("Settings.Transfer.ImportedOneSetting", backup)
+                : Loc.F("Settings.Transfer.ImportedSettings", preview.Changes.Count, backup)) + Notes(preview);
     }
 
     private static string Notes(SettingsImportPreview preview)
     {
         var notes = string.Empty;
         if (preview.Skipped.Count > 0)
-            notes += $" {preview.Skipped.Count} kept as they are: {string.Join("; ", preview.Skipped.Select(s => $"{s.Name} ({s.Reason})"))}.";
+            notes += " " + Loc.F("Settings.Transfer.KeptAsTheyAre", preview.Skipped.Count, string.Join("; ", preview.Skipped.Select(s => $"{s.Name} ({s.Reason})")));
         if (preview.Unknown.Count > 0)
-            notes += $" Ignored, not known to this version: {string.Join(", ", preview.Unknown)}.";
+            notes += " " + Loc.F("Settings.Transfer.IgnoredUnknown", string.Join(", ", preview.Unknown));
         return notes;
     }
 }

@@ -4,7 +4,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 109 Done (76%), 23 Partial, 11 Missing.**
+**143 Tartube features checked: 110 Done (77%), 22 Partial, 11 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
@@ -15,9 +15,9 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
 | [Playback](#playback) | 6 | 6 | 0 | 0 | 100% |
 | [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
-| [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
+| [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **109** | **23** | **11** | **76%** |
+| **Total** | **143** | **110** | **22** | **11** | **77%** |
 
 ### Most important gaps
 
@@ -36,7 +36,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 9 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
 | 10 | No sound when downloads finish. | SY9 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
+Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
 
 ### Needs confirming
 
@@ -228,7 +228,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | ST3 | FFmpeg conversion of downloaded files | Done | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs` | |
 | ST4 | File-name templates | Done | `Services/OutputTemplatePresets.cs`, presets and preview in the profile editor; `tests/.../OutputTemplatePresetsTests.cs` | |
 | ST5 | Themes | Done | 7 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
-| ST6 | Interface languages | Partial | `Services/LocalizationService.cs`; English, Arabic (right to left), Spanish, French, German | About 15% of the interface text is translated; most settings pages and messages are English. |
+| ST6 | Interface languages | Done | `Services/LocalizationService.cs`, `Services/Loc.cs`, `Localization/*.json`; English, Arabic (right to left), Spanish, French, German; `tests/.../LocalizationCoverageTests.cs` | Every screen, menu, dialog, tooltip, message and notification is translated. Tool output, logs and error details that come from yt-dlp stay in English. |
 | ST7 | First-run setup | Partial | `Views/WelcomeWindow.axaml` | Get started, Import Tartube library or open download settings. No guided yt-dlp or FFmpeg setup. |
 | ST8 | Help | Partial | F1 shortcut and tips overlay, About | No help pages in the app. |
 | ST9 | Reset to defaults | Done | Reset per page and Reset all; `tests/.../SettingsLogicTests.cs` | |

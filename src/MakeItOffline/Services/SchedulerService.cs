@@ -412,7 +412,7 @@ public class SchedulerService : IDisposable
         {
             targets = targets.Where(t => !t.DontCheck).ToList();
             if (targets.Count == 0)
-                return "Nothing to check: Don't check is on for all of them";
+                return Loc.T("Subscriptions.NothingToCheckAllSkippedShort");
         }
 
         var limits = LimitsFor(schedule);

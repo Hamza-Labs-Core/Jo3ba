@@ -4,6 +4,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -25,7 +26,7 @@ public partial class StatusBarViewModel : ViewModelBase
     private bool _hasActiveJobs = false;
 
     [ObservableProperty]
-    private string _statusSummary = "Ready";
+    private string _statusSummary = Loc.T("Splash.Ready");
 
     [ObservableProperty]
     private int _totalActiveJobs = 0;
@@ -92,7 +93,7 @@ public partial class StatusBarViewModel : ViewModelBase
     /// <summary>
     /// Network status string
     /// </summary>
-    public string NetworkStatus => IsNetworkOnline ? "Online" : "Offline";
+    public string NetworkStatus => IsNetworkOnline ? Loc.T("StatusBar.Online") : Loc.T("StatusBar.Offline");
 
     /// <summary>
     /// Formatted session download total
@@ -199,7 +200,7 @@ public partial class StatusBarViewModel : ViewModelBase
 
         if (!HasActiveJobs)
         {
-            StatusSummary = "Ready";
+            StatusSummary = Loc.T("Splash.Ready");
             OverallProgress = 0;
             TotalDownloadSpeed = 0;
             return;

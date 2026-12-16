@@ -43,7 +43,7 @@ public sealed class FileTrash : IFileTrash
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full))
-            throw new FileNotFoundException("The file is not there.", full);
+            throw new FileNotFoundException(Loc.T("FileTrash.FileNotThere"), full);
 
         try
         {
@@ -145,9 +145,9 @@ public sealed class FileTrash : IFileTrash
         };
         var result = SHFileOperation(ref op);
         if (result != 0)
-            throw new IOException($"The Recycle Bin did not take the file (code {result}).");
+            throw new IOException(Loc.F("FileTrash.RecycleBinRefused", result));
         if (op.fAnyOperationsAborted)
-            throw new IOException("Moving the file to the Recycle Bin was stopped.");
+            throw new IOException(Loc.T("FileTrash.RecycleBinStopped"));
         return !File.Exists(full);
     }
 

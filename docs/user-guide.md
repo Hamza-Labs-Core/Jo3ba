@@ -669,8 +669,8 @@ In the player window:
 
 - **Removing a channel from the library keeps its files on disk.** Delete them yourself, or remove its videos with
   **Remove and delete files** first, or use auto-delete.
-- **The interface is only partly translated.** **Settings → General → Interface language** offers English, Arabic,
-  Spanish, French and German, but most screens are still in English.
+- **Some text stays in English in every language:** the output of yt-dlp and FFmpeg in the Terminal tab, the logs, and
+  error details that come from the download tools.
 - **Log detail** and the Splunk settings take effect when the app starts again.
 - There is no subtitle translation in the app, and the proxy has no connection test or bypass list.
 
@@ -708,6 +708,23 @@ A drive is below the **Pause downloads below** limit. Free space or lower the li
 
 FFmpeg is missing. Install it (see [Updates](#updates)). Use **Library → Tools → Repair Split** for downloads that
 are already split.
+
+### A download is Failed, but the video is on disk
+
+yt-dlp sometimes ends with an error after the file is finished. Jo3ba checks such a file with ffprobe and saves it
+as downloaded when it is complete; the error stays in the download's warnings. The check needs ffprobe (installed with
+FFmpeg) and the video's length, and it only accepts a file whose embedded tags name the video. Keep **Embed metadata**
+on in your profile (it is on in the built-in profiles), so new downloads carry them.
+
+The file is always checked against the video you asked for. If a mirror or the fallback client describes another
+video (another ID or another length), a file it left is not accepted.
+
+When the file cannot be checked either way, the download stays Failed and nothing of it is deleted, even with **Keep
+partial downloads** off: not when it fails, is paused or cancelled, or when a later retry finishes. It is not retried
+on its own or moved to another VPN route once a transfer has started, so the file is not replaced while you look at it.
+A route that fails before anything is downloaded still hands the download to the next route. Its error says how much
+is kept; files on a drive that stopped answering are not counted. Play the file to see whether it is whole, then
+**Retry** the download or remove it.
 
 ### Videos do not play
 

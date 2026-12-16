@@ -97,7 +97,7 @@ public partial class RenameDialogViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Rename failed: {Heading} to {Name}", Heading, NewName);
-            Error = $"Could not rename: {ex.Message}";
+            Error = Loc.F("Rename.CouldNotRename", ex.Message);
         }
         finally
         {

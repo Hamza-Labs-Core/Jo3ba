@@ -51,10 +51,10 @@ public partial class QueueViewModel
     public string LivestreamWarning => PendingLivestream == null
         ? string.Empty
         : PendingLivestream.LiveStatus == VideoLiveStatus.Upcoming
-            ? $"This livestream has not started ({PendingLivestream.LiveBadge}). A download now would fail."
-            : "This livestream is live now. A download now would save it unfinished.";
+            ? Loc.F("Queue.ThisLivestreamHasNotStarted", PendingLivestream.LiveBadge)
+            : Loc.T("Queue.ThisLivestreamIsLiveNow");
 
-    public string RecordPendingLabel => PendingLivestream?.LiveStatus == VideoLiveStatus.Upcoming ? "Record when it starts" : "Record now";
+    public string RecordPendingLabel => PendingLivestream?.LiveStatus == VideoLiveStatus.Upcoming ? Loc.T("Library.RecordWhenItStarts") : Loc.T("Library.RecordNow");
 
 
 

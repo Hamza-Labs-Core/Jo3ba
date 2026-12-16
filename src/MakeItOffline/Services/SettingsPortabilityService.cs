@@ -139,21 +139,20 @@ public static class SettingsPortabilityService
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"This file is not valid JSON: {ex.Message}", ex);
+            throw new InvalidDataException(Loc.F("Settings.Transfer.NotValidJson", ex.Message), ex);
         }
 
         if (root is not JsonObject file || !string.Equals(Text(file["format"]), FormatName, StringComparison.Ordinal))
-            throw new InvalidDataException("This is not a Jo3ba settings file.");
+            throw new InvalidDataException(Loc.T("Settings.Transfer.NotASettingsFile"));
 
         if (file["formatVersion"] is not JsonValue versionValue || !versionValue.TryGetValue<int>(out var version) || version < 1)
-            throw new InvalidDataException("This settings file has no valid format version.");
+            throw new InvalidDataException(Loc.T("Settings.Transfer.NoFormatVersion"));
 
         if (version > CurrentFormatVersion)
-            throw new InvalidDataException(
-                $"This settings file is from a newer Jo3ba (format {version}). Update Jo3ba, then import it again.");
+            throw new InvalidDataException(Loc.F("Settings.Transfer.FromNewerVersion", version));
 
         if (file["settings"] is not JsonObject incoming)
-            throw new InvalidDataException("This settings file has no settings in it.");
+            throw new InvalidDataException(Loc.T("Settings.Transfer.NoSettingsInFile"));
 
         var merged = ToNode(current);
         var changes = new List<SettingsChange>();
@@ -180,7 +179,7 @@ public static class SettingsPortabilityService
     public static void Apply(AppSettings target, SettingsImportPreview preview)
     {
         var incoming = JsonSerializer.Deserialize<AppSettings>(preview.Merged.ToJsonString(), JsonOptions)
-                       ?? throw new InvalidDataException("The settings could not be read.");
+                       ?? throw new InvalidDataException(Loc.T("Settings.Transfer.CouldNotRead"));
         foreach (var change in preview.Changes)
             SetValue(target, incoming, change.Name.Split('.'));
 
@@ -252,7 +251,7 @@ public static class SettingsPortabilityService
             var currentValue = existing.Value;
             if (Secrets.Contains(name) || ThisComputerOnly.Contains(name))
             {
-                skipped.Add(new SettingsSkip(name, "Kept: it belongs to this computer"));
+                skipped.Add(new SettingsSkip(name, Loc.T("Settings.Transfer.KeptBelongsToThisComputer")));
                 continue;
             }
 
@@ -264,7 +263,7 @@ public static class SettingsPortabilityService
 
             if (!SameKind(currentValue, value))
             {
-                skipped.Add(new SettingsSkip(name, "Skipped: the value is empty or has the wrong form"));
+                skipped.Add(new SettingsSkip(name, Loc.T("Settings.Transfer.SkippedEmptyOrWrongForm")));
                 continue;
             }
 
@@ -273,7 +272,7 @@ public static class SettingsPortabilityService
 
             if (Text(value) is { } path && !PathIsHere(name, path))
             {
-                skipped.Add(new SettingsSkip(name, $"Kept: {path} is not on this computer"));
+                skipped.Add(new SettingsSkip(name, Loc.F("Settings.Transfer.KeptPathNotOnThisComputer", path)));
                 continue;
             }
 
@@ -281,7 +280,7 @@ public static class SettingsPortabilityService
             if (!CanRead(merged))
             {
                 merged[existing.Key] = currentValue?.DeepClone();
-                skipped.Add(new SettingsSkip(name, "Skipped: the value is not valid"));
+                skipped.Add(new SettingsSkip(name, Loc.T("Settings.Transfer.SkippedNotValid")));
                 continue;
             }
 
@@ -364,7 +363,7 @@ public static class SettingsPortabilityService
             JsonArray array when array.All(i => i is JsonValue) => array.Count == 0
                 ? "(none)"
                 : string.Join(", ", array.Select(i => Text(i) ?? i?.ToJsonString() ?? "")),
-            JsonArray array => $"{array.Count} item{(array.Count == 1 ? "" : "s")}",
+            JsonArray array => array.Count == 1 ? Loc.T("Settings.Transfer.OneItem") : Loc.F("Settings.Transfer.Items", array.Count),
             JsonValue value when Text(value) is { } s => s.Length == 0 ? "(empty)" : s,
             JsonValue value when value.GetValueKind() is JsonValueKind.True => "on",
             JsonValue value when value.GetValueKind() is JsonValueKind.False => "off",

@@ -36,14 +36,14 @@ public sealed class DownloadProfileRow(DownloadProfile profile, int usageCount)
 
     public string UsageText => UsageCount switch
     {
-        0 => "Not used by any channel or playlist",
-        1 => "Used by 1 channel or playlist",
-        _ => $"Used by {UsageCount} channels or playlists"
+        0 => Loc.T("DownloadProfiles.NotUsedByAnyChannel"),
+        1 => Loc.T("DownloadProfiles.UsedBy1ChannelOr"),
+        _ => Loc.F("DownloadProfiles.UsedByChannelsOrPlaylists", UsageCount)
     };
 
-    public string EditTip => IsBuiltIn ? BuiltInEditTip : $"Change {Name}";
+    public string EditTip => IsBuiltIn ? BuiltInEditTip : Loc.F("DownloadProfiles.Change", Name);
 
-    public string DeleteTip => IsBuiltIn ? "Built-in profiles cannot be deleted" : $"Delete {Name}";
+    public string DeleteTip => IsBuiltIn ? Loc.T("DownloadProfiles.BuiltInProfilesCannotBe") : Loc.F("DownloadProfiles.Delete", Name);
 }
 
 /// <summary>
@@ -95,7 +95,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"The download profiles could not be read: {ex.Message}";
+            ErrorMessage = Loc.F("DownloadProfiles.TheDownloadProfilesCouldNot", ex.Message);
             _logger.LogError(ex, "Listing the download profiles failed");
         }
     }
@@ -118,7 +118,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
 
         var path = await FilePickers.PickSaveFileAsync(window, new FilePickerSaveOptions
         {
-            Title = "Export download profiles",
+            Title = Loc.T("Settings.DownloadProfiles.ExportDownloadProfiles"),
             SuggestedFileName = $"download-profiles-{DateTime.Now:yyyyMMdd}.json",
             DefaultExtension = "json",
             FileTypeChoices =
@@ -140,12 +140,12 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         {
             var all = (await _profiles.GetAllProfilesAsync()).ToList();
             await ProfilePortabilityService.ExportToFileAsync(all, filePath);
-            StatusMessage = $"Exported {all.Count} profile(s) to {Path.GetFileName(filePath)}.";
+            StatusMessage = Loc.F("DownloadProfiles.ExportedProfileSTo", all.Count, Path.GetFileName(filePath));
             _logger.LogInformation("Exported {Count} download profiles to {FilePath}", all.Count, filePath);
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not export download profiles: {ex.Message}";
+            ErrorMessage = Loc.F("DownloadProfiles.CouldNotExportDownloadProfiles", ex.Message);
             _logger.LogError(ex, "Exporting download profiles to {FilePath} failed", filePath);
         }
     }
@@ -160,7 +160,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
 
         var path = await FilePickers.PickFileAsync(window, new FilePickerOpenOptions
         {
-            Title = "Import download profiles",
+            Title = Loc.T("Settings.DownloadProfiles.ImportDownloadProfiles"),
             AllowMultiple = false,
             FileTypeFilter =
             [
@@ -185,7 +185,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
 
             if (result.ImportedCount == 0 && result.SkippedCount == 0)
             {
-                ErrorMessage = "No download profiles were found in that file.";
+                ErrorMessage = Loc.T("DownloadProfiles.NoDownloadProfilesWereFound");
             }
             else if (result.SkippedCount > 0)
             {
@@ -193,12 +193,12 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             }
             else
             {
-                StatusMessage = $"Imported {result.ImportedCount} profile(s) from {Path.GetFileName(filePath)}.";
+                StatusMessage = Loc.F("DownloadProfiles.ImportedProfileSFrom", result.ImportedCount, Path.GetFileName(filePath));
             }
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not import download profiles: {ex.Message}";
+            ErrorMessage = Loc.F("DownloadProfiles.CouldNotImportDownloadProfiles", ex.Message);
             _logger.LogError(ex, "Importing download profiles from {FilePath} failed", filePath);
         }
     }
@@ -224,7 +224,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         _logger.LogInformation("User action: edit download profile {ProfileId} ({ProfileName})", row.Id, row.Name);
         if (row.IsBuiltIn)
         {
-            ErrorMessage = $"'{row.Name}' is built in. {DownloadProfileRow.BuiltInEditTip}.";
+            ErrorMessage = Loc.F("DownloadProfiles.IsBuiltIn", row.Name, DownloadProfileRow.BuiltInEditTip);
             _logger.LogWarning("Built-in profile {ProfileId} ({ProfileName}) cannot be edited", row.Id, row.Name);
             return;
         }
@@ -244,7 +244,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         try
         {
             await _profiles.DeleteProfileAsync(row.Id);
-            StatusMessage = $"Deleted the profile '{row.Name}'.";
+            StatusMessage = Loc.F("DownloadProfiles.DeletedTheProfile", row.Name);
             _logger.LogInformation("Download profile deleted: {ProfileId} ({ProfileName})", row.Id, row.Name);
             await LoadAsync();
         }
@@ -255,7 +255,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"The profile '{row.Name}' could not be deleted: {ex.Message}";
+            ErrorMessage = Loc.F("DownloadProfiles.TheProfileCouldNotBe2", row.Name, ex.Message);
             _logger.LogError(ex, "Deleting download profile {ProfileId} ({ProfileName}) failed", row.Id, row.Name);
         }
     }
@@ -269,13 +269,13 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             if (profile != null)
                 return profile;
 
-            ErrorMessage = $"The profile '{row.Name}' no longer exists.";
+            ErrorMessage = Loc.F("DownloadProfiles.TheProfileNoLongerExists", row.Name);
             _logger.LogWarning("Download profile {ProfileId} ({ProfileName}) no longer exists", row.Id, row.Name);
             await LoadAsync();
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"The profile '{row.Name}' could not be read: {ex.Message}";
+            ErrorMessage = Loc.F("DownloadProfiles.TheProfileCouldNotBe", row.Name, ex.Message);
             _logger.LogError(ex, "Reading download profile {ProfileId} failed", row.Id);
         }
 
@@ -284,7 +284,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
 
     private async Task OnSavedAsync(DownloadProfile profile)
     {
-        StatusMessage = $"Saved the profile '{profile.Name}'.";
+        StatusMessage = Loc.F("DownloadProfiles.SavedTheProfile", profile.Name);
         await LoadAsync();
     }
 

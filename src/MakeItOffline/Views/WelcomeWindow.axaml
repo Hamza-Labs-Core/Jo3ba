@@ -6,7 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="720"
         x:Class="MakeItOffline.Avalonia.Views.WelcomeWindow"
         x:DataType="vm:WelcomeViewModel"
-        Title="Welcome to Jo3ba"
+        Title="{DynamicResource Loc.Welcome.WelcomeToJo3ba}"
         Width="700"
         Height="720"
         WindowStartupLocation="CenterScreen"
@@ -61,11 +61,11 @@
                               AutomationProperties.Name="Jo3ba"/>
                     </StackPanel>
                 </Border>
-                <TextBlock Text="Welcome to Jo3ba"
+                <TextBlock Text="{DynamicResource Loc.Welcome.WelcomeToJo3ba}"
                           FontSize="24"
                           FontWeight="Bold"
                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                <TextBlock Text="A modern, high-performance video downloading and management application"
+                <TextBlock Text="{DynamicResource Loc.Welcome.AModernHighPerformanceVideo}"
                           FontSize="14"
                           Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
@@ -77,7 +77,7 @@
 
                 <!-- Getting Started Section -->
                 <StackPanel Spacing="10">
-                    <TextBlock Text="Getting Started"
+                    <TextBlock Text="{DynamicResource Loc.Welcome.GettingStarted}"
                               FontSize="16"
                               FontWeight="SemiBold"
                               Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -86,13 +86,13 @@
                               FontSize="12"
                               Foreground="{DynamicResource TextSecondaryBrush}"
                               LineHeight="18">
-                        <Run Text="Thank you for choosing Jo3ba! This application allows you to download and manage videos from YouTube and 1000+ other sites with ease."/>
+                        <Run Text="{DynamicResource Loc.Welcome.ThankYouForChoosingJo3ba}"/>
                     </TextBlock>
                 </StackPanel>
 
                 <!-- Key Features -->
                 <StackPanel Spacing="12">
-                    <TextBlock Text="Key Features"
+                    <TextBlock Text="{DynamicResource Loc.Welcome.KeyFeatures}"
                               FontSize="16"
                               FontWeight="SemiBold"
                               Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -102,11 +102,11 @@
                         <Border Classes="Card FeatureCard">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="📥" FontSize="24"/>
-                                <TextBlock Text="Smart Downloads"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.SmartDownloads}"
                                           FontSize="13"
                                           FontWeight="SemiBold"
                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Download from 1000+ sites with quality selection"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.DownloadFrom1000SitesWith}"
                                           TextWrapping="Wrap"
                                           FontSize="12"
                                           Foreground="{DynamicResource TextSecondaryBrush}"
@@ -118,11 +118,11 @@
                         <Border Classes="Card FeatureCard">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="📚" FontSize="24"/>
-                                <TextBlock Text="Library Management"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.LibraryManagement}"
                                           FontSize="13"
                                           FontWeight="SemiBold"
                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Organize with folders, tags, and search"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.OrganizeWithFoldersTagsAnd}"
                                           TextWrapping="Wrap"
                                           FontSize="12"
                                           Foreground="{DynamicResource TextSecondaryBrush}"
@@ -138,7 +138,7 @@
                                           FontSize="13"
                                           FontWeight="SemiBold"
                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Auto-download from channels and playlists"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.AutoDownloadFromChannelsAnd}"
                                           TextWrapping="Wrap"
                                           FontSize="12"
                                           Foreground="{DynamicResource TextSecondaryBrush}"
@@ -150,11 +150,11 @@
                         <Border Classes="Card FeatureCard">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="⚡" FontSize="24"/>
-                                <TextBlock Text="High Performance"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.HighPerformance}"
                                           FontSize="13"
                                           FontWeight="SemiBold"
                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Fast startup and efficient resource usage"
+                                <TextBlock Text="{DynamicResource Loc.Welcome.FastStartupAndEfficientResource}"
                                           TextWrapping="Wrap"
                                           FontSize="12"
                                           Foreground="{DynamicResource TextSecondaryBrush}"
@@ -171,7 +171,7 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="💡" FontSize="16" VerticalAlignment="Center"/>
-                            <TextBlock Text="First Time Setup"
+                            <TextBlock Text="{DynamicResource Loc.Welcome.FirstTimeSetup}"
                                       FontSize="14"
                                       FontWeight="SemiBold"
                                       Foreground="{DynamicResource TextPrimaryBrush}"
@@ -182,10 +182,10 @@
                                   FontSize="12"
                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                   LineHeight="16">
-                            <Run Text="Open Settings to choose where videos are saved and how they are downloaded."/>
+                            <Run Text="{DynamicResource Loc.Welcome.OpenSettingsToChooseWhere}"/>
                         </TextBlock>
 
-                        <CheckBox Content="Open download settings"
+                        <CheckBox Content="{DynamicResource Loc.Welcome.OpenDownloadSettings}"
                                  IsChecked="{Binding ShowSetupWizard}"
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  Margin="0,4,0,0"/>
@@ -200,7 +200,7 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="🔄" FontSize="16" VerticalAlignment="Center"/>
-                            <TextBlock Text="Migrate from Tartube"
+                            <TextBlock Text="{DynamicResource Loc.Welcome.MigrateFromTartube}"
                                       FontSize="14"
                                       FontWeight="SemiBold"
                                       Foreground="{DynamicResource TextPrimaryBrush}"
@@ -211,10 +211,10 @@
                                   FontSize="12"
                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                   LineHeight="16">
-                            <Run Text="Import your existing Tartube library, channels, and playlists."/>
+                            <Run Text="{DynamicResource Loc.Welcome.ImportYourExistingTartubeLibrary}"/>
                         </TextBlock>
 
-                        <CheckBox Content="Import Tartube library"
+                        <CheckBox Content="{DynamicResource Loc.Welcome.ImportTartubeLibrary}"
                                  IsChecked="{Binding ImportTartubeData}"
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  Margin="0,4,0,0"/>
@@ -236,7 +236,7 @@
                 </Grid.ColumnDefinitions>
 
                 <CheckBox Grid.Column="0"
-                         Content="Don't show this welcome screen again"
+                         Content="{DynamicResource Loc.Welcome.DonTShowThisWelcome}"
                          IsChecked="{Binding DontShowAgain}"
                          Foreground="{DynamicResource TextSecondaryBrush}"
                          VerticalAlignment="Center"/>
@@ -244,11 +244,11 @@
                 <StackPanel Grid.Column="1"
                            Orientation="Horizontal"
                            Spacing="12">
-                    <Button Content="Skip"
+                    <Button Content="{DynamicResource Loc.Common.Skip}"
                            Classes="SecondaryButton"
                            Command="{Binding SkipCommand}"
                            Width="120"/>
-                    <Button Content="Get Started"
+                    <Button Content="{DynamicResource Loc.Welcome.GetStarted}"
                            Classes="PrimaryButton"
                            Command="{Binding GetStartedCommand}"
                            Width="140"/>

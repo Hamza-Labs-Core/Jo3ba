@@ -1587,7 +1587,7 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         IsPerformingBatchOperation = true;
-        BatchOperationStatus = $"Adding {SelectedVideos.Count} videos to collection...";
+        BatchOperationStatus = Loc.F("Library.AddingVideosToCollection", SelectedVideos.Count);
 
         try
         {
@@ -1606,7 +1606,7 @@ public partial class LibraryViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding videos to collection");
-            BatchOperationStatus = "Add to collection failed";
+            BatchOperationStatus = Loc.T("Library.AddToCollectionFailed");
         }
         finally
         {
@@ -1623,7 +1623,7 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         IsPerformingBatchOperation = true;
-        BatchOperationStatus = $"Adding tags to {SelectedVideos.Count} videos...";
+        BatchOperationStatus = Loc.F("Library.AddingTagsToVideos", SelectedVideos.Count);
 
         try
         {
@@ -1642,7 +1642,7 @@ public partial class LibraryViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding tags to videos");
-            BatchOperationStatus = "Add tags failed";
+            BatchOperationStatus = Loc.T("Library.AddTagsFailed");
         }
         finally
         {
@@ -1682,7 +1682,7 @@ public partial class LibraryViewModel : ViewModelBase
         _videosToFile = ids;
         _channelToFile = null;
         PickedLibraryFolder = null;
-        LibraryFolderPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : $"Add {ids.Count} videos to:";
+        LibraryFolderPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : Loc.F("Library.AddVideosTo", ids.Count);
         IsLibraryFolderPickerOpen = true;
         _logger.LogInformation("Choosing a library folder for {Count} videos", ids.Count);
     }
@@ -1741,8 +1741,8 @@ public partial class LibraryViewModel : ViewModelBase
 
         IsPerformingBatchOperation = true;
         BatchOperationStatus = folderId == null
-            ? $"Removing {videoIds.Count} videos from their library folder..."
-            : $"Adding {videoIds.Count} videos to library folder {folderName}...";
+            ? Loc.F("Library.RemovingVideosFromTheirLibrary", videoIds.Count)
+            : Loc.F("Library.AddingVideosToLibraryFolder", videoIds.Count, folderName);
         _logger.LogInformation("Library folder of {Count} videos set to {FolderId} {Name}", videoIds.Count, folderId?.ToString() ?? "none", folderName ?? "(none)");
 
         try
@@ -1754,16 +1754,16 @@ public partial class LibraryViewModel : ViewModelBase
             });
 
             var count = await _batchOperationService.MoveToFolderAsync(videoIds, folderId, progress);
-            var videos = count == 1 ? "1 video" : $"{count} videos";
+            var videos = count == 1 ? Loc.T("Library.T1Video") : $"{count} videos";
             ShowResult(folderId == null
-                ? $"Removed {videos} from their library folder. Files on disk were not moved."
-                : $"Added {videos} to library folder \"{folderName}\". Files on disk were not moved.");
+                ? Loc.F("Library.RemovedFromTheirLibraryFolder", videos)
+                : Loc.F("Library.AddedToLibraryFolderFiles", videos, folderName));
             _logger.LogInformation("Library folder of {Count} of {Total} videos set to {FolderId}", count, videoIds.Count, folderId?.ToString() ?? "none");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error setting the library folder of {Count} videos to {FolderId}", videoIds.Count, folderId?.ToString() ?? "none");
-            ShowResult($"Could not change the library folder: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotChangeTheLibrary", ex.Message), isError: true);
         }
         finally
         {
@@ -1805,15 +1805,15 @@ public partial class LibraryViewModel : ViewModelBase
                 SelectedVideos.Clear();
             ShowResult(ids.Count == 1 && video != null
                 ? archived
-                    ? $"Archived \"{video.Title}\": it is kept and never auto-deleted. Its file did not move."
-                    : $"Unarchived \"{video.Title}\"."
-                : $"{(archived ? "Archived" : "Unarchived")} {ids.Count} videos ({changed} changed). Files did not move.");
+                    ? Loc.F("Library.ArchivedItIsKeptAnd", video.Title)
+                    : Loc.F("Library.Unarchived2", video.Title)
+                : $"{(archived ? "Archived" : Loc.T("Library.Unarchived"))} {ids.Count} videos ({changed} changed). Files did not move.");
             _logger.LogInformation("{State} {Changed} of {Count} videos", state, changed, ids.Count);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error setting {Count} videos {State}", ids.Count, state);
-            ShowResult($"Could not change the archive state: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotChangeTheArchive", ex.Message), isError: true);
         }
 
         await LoadPageAsync(CurrentPage);
@@ -1846,13 +1846,15 @@ public partial class LibraryViewModel : ViewModelBase
         {
             var changed = await _videoStateService.MarkChannelDownloadedAsync(channel.Id);
             ShowResult(changed == 0
-                ? $"All videos in \"{channel.DisplayName}\" are already marked as downloaded."
-                : $"Marked {changed} {(changed == 1 ? "video" : "videos")} in \"{channel.DisplayName}\" as downloaded.");
+                ? Loc.F("Library.AllVideosInAreAlready", channel.DisplayName)
+                : changed == 1
+                    ? Loc.F("Library.MarkedOneVideoDownloadedIn", channel.DisplayName)
+                    : Loc.F("Library.MarkedVideosDownloadedIn", changed, channel.DisplayName));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking channel {ChannelId} videos as downloaded", channel.Id);
-            ShowResult($"Could not mark channel videos as downloaded: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotMarkChannelVideos", ex.Message), isError: true);
         }
 
         await LoadPageAsync(CurrentPage);
@@ -1871,13 +1873,13 @@ public partial class LibraryViewModel : ViewModelBase
             if (video == null)
                 SelectedVideos.Clear();
             ShowResult(ids.Count == 1 && video != null
-                ? $"Marked \"{video.Title}\" as {state}."
-                : $"Marked {ids.Count} videos as {state} ({changed} changed).");
+                ? Loc.F("Library.MarkedAs", video.Title, state)
+                : Loc.F("Library.MarkedVideosAsChanged", ids.Count, state, changed));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking {Count} videos as {State}", ids.Count, state);
-            ShowResult($"Could not mark the videos as {state}: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotMarkTheVideos", state, ex.Message), isError: true);
         }
 
         await LoadPageAsync(CurrentPage);
@@ -1896,13 +1898,13 @@ public partial class LibraryViewModel : ViewModelBase
             if (video == null)
                 SelectedVideos.Clear();
             ShowResult(ids.Count == 1 && video != null
-                ? $"Marked \"{video.Title}\" as {state}."
-                : $"Marked {ids.Count} videos as {state} ({changed} changed).");
+                ? Loc.F("Library.MarkedAs", video.Title, state)
+                : Loc.F("Library.MarkedVideosAsChanged", ids.Count, state, changed));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking {Count} videos as {State}", ids.Count, state);
-            ShowResult($"Could not mark the videos as {state}: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotMarkTheVideos", state, ex.Message), isError: true);
         }
 
         await LoadPageAsync(CurrentPage);
@@ -1942,7 +1944,7 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         IsPerformingBatchOperation = true;
-        BatchOperationStatus = $"Exporting {SelectedVideos.Count} videos...";
+        BatchOperationStatus = Loc.F("Library.ExportingVideos", SelectedVideos.Count);
 
         try
         {
@@ -1963,9 +1965,9 @@ public partial class LibraryViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error exporting videos");
-            BatchOperationStatus = "Export failed";
+            BatchOperationStatus = Loc.T("Library.ExportFailed2");
             IsActionError = true;
-            ActionResult = $"Export failed: {ex.Message}";
+            ActionResult = Loc.F("Library.ExportFailed", ex.Message);
         }
         finally
         {
@@ -1982,7 +1984,7 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         IsPerformingBatchOperation = true;
-        BatchOperationStatus = $"Queueing {SelectedVideos.Count} videos for re-download...";
+        BatchOperationStatus = Loc.F("Library.QueueingVideosForReDownload", SelectedVideos.Count);
 
         try
         {
@@ -2001,7 +2003,7 @@ public partial class LibraryViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error queueing videos for re-download");
-            BatchOperationStatus = "Re-download queue failed";
+            BatchOperationStatus = Loc.T("Library.ReDownloadQueueFailed");
         }
         finally
         {

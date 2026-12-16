@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
@@ -93,7 +94,7 @@
                     IsVisible="{Binding ShowUnifiedRailNav}">
           <Button Classes="RailNavButton Active"
                   Padding="8,5" MinHeight="28"
-                  AutomationProperties.Name="Library"
+                  AutomationProperties.Name="{DynamicResource Loc.Nav.Library}"
                   IsEnabled="False"
                   Command="{Binding NavigateToShellSectionCommand}"
                   CommandParameter="Library">
@@ -105,7 +106,7 @@
           </Button>
           <Button Classes="RailNavButton"
                   Padding="8,5" MinHeight="28"
-                  AutomationProperties.Name="Queue"
+                  AutomationProperties.Name="{DynamicResource Loc.Nav.Queue}"
                   Command="{Binding NavigateToShellSectionCommand}"
                   CommandParameter="Queue">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -118,7 +119,7 @@
           </Button>
           <Button Classes="RailNavButton"
                   Padding="8,5" MinHeight="28"
-                  AutomationProperties.Name="Subscriptions"
+                  AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions}"
                   Command="{Binding NavigateToShellSectionCommand}"
                   CommandParameter="Subscriptions">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -138,7 +139,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
             <TextBox Grid.Column="0"
                      x:Name="LibrarySidebarSearchBox"
-                     AutomationProperties.Name="Filter libraries"
+                     AutomationProperties.Name="{DynamicResource Loc.Library.FilterLibraries}"
                      Text="{Binding LibrarySidebarSearchQuery}"
                      Watermark="{DynamicResource Loc.Library.Filter}"
                      MinHeight="28" Height="28" FontSize="12" Padding="8,4" />
@@ -147,8 +148,8 @@
                     Width="26" Height="26"
                     Command="{Binding ClearLibrarySidebarSearchCommand}"
                     IsVisible="{Binding HasLibrarySidebarSearchQuery}"
-                    ToolTip.Tip="Clear library filter"
-                    AutomationProperties.Name="Clear library filter">
+                    ToolTip.Tip="{DynamicResource Loc.Library.ClearLibraryFilter}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.ClearLibraryFilter}">
               <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" Width="10" Height="10"/>
             </Button>
           </Grid>
@@ -157,7 +158,7 @@
           <Button Classes="RailNavButton"
                   Classes.Active="{Binding !IsFilteredBySource}"
                   Command="{Binding ClearChannelFilterCommand}"
-                  AutomationProperties.Name="All Videos"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.All}"
                   Padding="8,5" MinHeight="30">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
               <PathIcon Grid.Column="0"
@@ -192,7 +193,7 @@
         <!-- Row 3: Full-Height Virtualized Libraries List (Channels + standalone Playlists) -->
         <Panel Grid.Row="3">
           <ListBox x:Name="LibrariesListBox"
-                   AutomationProperties.Name="Libraries list"
+                   AutomationProperties.Name="{DynamicResource Loc.Library.LibrariesList}"
                    ItemsSource="{Binding FilteredLibraries}"
                    SelectedItem="{Binding SelectedLibraryEntry}"
                    Background="Transparent"
@@ -212,78 +213,78 @@
                         IsVisible="{Binding IsChannel}">
                     <Grid.ContextMenu>
                       <ContextMenu>
-                        <MenuItem Header="Check for new videos"
+                        <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Check}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Download pending videos"
+                        <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Scan"
+                        <MenuItem Header="{DynamicResource Loc.Common.Scan}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Scan}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Details…"
+                        <MenuItem Header="{DynamicResource Loc.Common.Details}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Details}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Open in browser"
+                        <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Copy URL"
+                        <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Action.Rename}"
                                   InputGesture="F2"
-                                  ToolTip.Tip="Give it a name of its own in Jo3ba. Checks and folders keep the name on the site."
+                                  ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
-                                  ToolTip.Tip="Choose whether new videos from this channel download automatically"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom2}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAutoDownload}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Download profile…"
+                        <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Download folder…"
+                        <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditFolder}" CommandParameter="{Binding}" />
-                        <MenuItem Header="VPN route…"
+                        <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditRoute}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Edit URLs…"
+                        <MenuItem Header="{DynamicResource Loc.Common.EditURLs}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditUrls}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Schedule checks…"
+                        <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}"
                                   IsVisible="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.HasSchedules}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Schedule}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Subscribe"
+                        <MenuItem Header="{DynamicResource Loc.Common.Subscribe}"
                                   IsVisible="{Binding !IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Subscribe}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Unsubscribe"
+                        <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Unsubscribe}" CommandParameter="{Binding}" />
                         <Separator />
-                        <MenuItem Header="Open folder"
-                                  ToolTip.Tip="Open this channel's download folder on disk"
+                        <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.OpenThisChannelSDownload}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenSidebarItemFolderCommand}"
                                   CommandParameter="{Binding}" />
-                        <MenuItem Header="Repair split downloads…"
-                                  ToolTip.Tip="Find and merge split video and audio files inside this channel's folder"
+                        <MenuItem Header="{DynamicResource Loc.Library.RepairSplitDownloads}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo2}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RepairSplitForSidebarItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
-                        <MenuItem Header="Add channel to library folder…"
-                                  ToolTip.Tip="All of its videos show in the library folder, also ones downloaded later. Files on disk are not moved."
+                        <MenuItem Header="{DynamicResource Loc.Library.AddChannelToLibraryFolder}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.AllOfItsVideosShow}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestAddChannelToLibraryFolderCommand}"
                                   CommandParameter="{Binding Channel}" />
-                        <MenuItem Header="Remove channel from library folder"
+                        <MenuItem Header="{DynamicResource Loc.Library.RemoveChannelFromLibraryFolder}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveChannelFromLibraryFolderCommand}"
                                   CommandParameter="{Binding Channel}"
                                   IsEnabled="{Binding Channel.LibraryFolderId, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <MenuItem Header="{Binding Channel.FavoriteMenuHeader}"
-                                  ToolTip.Tip="New videos from favourite channels are automatically marked as favourites"
+                                  ToolTip.Tip="{DynamicResource Loc.Common.NewVideosFromFavouriteChannels}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ToggleChannelFavoriteCommand}"
                                   CommandParameter="{Binding Channel}" />
-                        <MenuItem Header="Auto-delete…"
-                                  ToolTip.Tip="Delete old downloaded files of this channel every day"
+                        <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}"
+                                  ToolTip.Tip="{DynamicResource Loc.Common.DeleteOldDownloadedFilesOf}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AutoDeleteChannelCommand}"
                                   CommandParameter="{Binding Channel}" />
-                        <MenuItem Header="Mark all as downloaded"
-                                  ToolTip.Tip="Mark all undownloaded videos of this channel as downloaded without modifying files on disk"
+                        <MenuItem Header="{DynamicResource Loc.Library.MarkAllAsDownloaded}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.MarkAllUndownloadedVideosOf}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkChannelDownloadedCommand}"
                                   CommandParameter="{Binding Channel}" />
                         <Separator />
-                        <MenuItem Header="Remove from library…"
+                        <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestRemoveChannelCommand}"
                                   CommandParameter="{Binding Channel}" />
                       </ContextMenu>
@@ -316,13 +317,13 @@
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Channel.IsFavorite}"
                                  Foreground="{DynamicResource WarningBrush}"
-                                 ToolTip.Tip="Favourite channel (new videos are automatically marked as favourites)"
-                                 AutomationProperties.Name="Favourite channel" />
-                      <TextBlock DockPanel.Dock="Right" Text="auto-delete" FontSize="10" Margin="4,0,0,0"
+                                 ToolTip.Tip="{DynamicResource Loc.Library.FavouriteChannelNewVideosAre}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.FavouriteChannel}" />
+                      <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Loc.Common.AutoDelete3}" FontSize="10" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Channel.AutoDelete}"
-                                 ToolTip.Tip="Auto-delete on"
-                                 AutomationProperties.Name="Auto-delete on"
+                                 ToolTip.Tip="{DynamicResource Loc.Common.AutoDeleteOn}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Common.AutoDeleteOn}"
                                  Foreground="{DynamicResource TextTertiaryBrush}" />
                       <TextBlock Text="{Binding Channel.DisplayName, FallbackValue=''}"
                                  ToolTip.Tip="{Binding Channel.NameOnSiteText, FallbackValue={x:Null}}"
@@ -338,7 +339,7 @@
                             Padding="6,0"
                             Margin="6,0,0,0"
                             VerticalAlignment="Center"
-                            ToolTip.Tip="New videos">
+                            ToolTip.Tip="{DynamicResource Loc.Library.NewVideos}">
                       <Border.IsVisible>
                         <MultiBinding Converter="{StaticResource ChannelNewCountConverter}">
                           <Binding Path="ChannelId" />
@@ -360,50 +361,50 @@
                   <Grid ColumnDefinitions="Auto,*,Auto"
                         Margin="4,3"
                         Background="Transparent"
-                        ToolTip.Tip="Standalone playlist"
+                        ToolTip.Tip="{DynamicResource Loc.Library.StandalonePlaylist}"
                         IsVisible="{Binding IsPlaylist}">
                     <Grid.ContextMenu>
                       <ContextMenu>
-                        <MenuItem Header="Check for new videos"
+                        <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Check}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Download pending videos"
+                        <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Scan"
+                        <MenuItem Header="{DynamicResource Loc.Common.Scan}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Scan}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Open in browser"
+                        <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Copy URL"
+                        <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Action.Rename}"
                                   InputGesture="F2"
-                                  ToolTip.Tip="Give it a name of its own in Jo3ba. Checks and folders keep the name on the site."
+                                  ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
-                                  ToolTip.Tip="Choose whether new videos from this playlist download automatically"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAutoDownload}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Download profile…"
+                        <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Download folder…"
+                        <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditFolder}" CommandParameter="{Binding}" />
-                        <MenuItem Header="VPN route…"
+                        <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditRoute}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Subscribe"
+                        <MenuItem Header="{DynamicResource Loc.Common.Subscribe}"
                                   IsVisible="{Binding !IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Subscribe}" CommandParameter="{Binding}" />
-                        <MenuItem Header="Unsubscribe"
+                        <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Unsubscribe}" CommandParameter="{Binding}" />
                         <Separator />
-                        <MenuItem Header="Open folder"
-                                  ToolTip.Tip="Open this playlist's download folder on disk"
+                        <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.OpenThisPlaylistSDownload}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenSidebarItemFolderCommand}"
                                   CommandParameter="{Binding}" />
-                        <MenuItem Header="Repair split downloads…"
-                                  ToolTip.Tip="Find and merge split video and audio files inside this playlist's folder"
+                        <MenuItem Header="{DynamicResource Loc.Library.RepairSplitDownloads}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RepairSplitForSidebarItemCommand}"
                                   CommandParameter="{Binding}" />
                       </ContextMenu>
@@ -453,7 +454,7 @@
             </ListBox.Styles>
           </ListBox>
 
-          <TextBlock Text="No matching libraries"
+          <TextBlock Text="{DynamicResource Loc.Library.NoMatchingLibraries}"
                      FontSize="12"
                      Foreground="{DynamicResource TextTertiaryBrush}"
                      HorizontalAlignment="Center"
@@ -467,7 +468,7 @@
     <!-- Resizable Splitter -->
     <Thumb Grid.Column="1"
            x:Name="SidebarHandle"
-           AutomationProperties.Name="Resize channels panel"
+           AutomationProperties.Name="{DynamicResource Loc.Library.ResizeChannelsPanel}"
            Width="6"
            Cursor="SizeWestEast"
            DragDelta="SidebarHandle_DragDelta"
@@ -493,7 +494,7 @@
                 Command="{Binding ToggleSidebarCommand}"
                 Classes="SmallIconButton"
                 Width="28" Height="28"
-                ToolTip.Tip="Toggle channels panel">
+                ToolTip.Tip="{DynamicResource Loc.Library.ToggleChannelsPanel}">
           <PathIcon Data="M3 5v14h18V5H3zm6 12H5V7h4v10zm10 0h-8V7h8v10z"
                     Width="15" Height="15" />
         </Button>
@@ -523,8 +524,8 @@
                 Classes="ChipButton"
                 Click="PlayAllVideos"
                 IsEnabled="{Binding HasVideos}"
-                ToolTip.Tip="Play downloaded videos in this view continuously"
-                AutomationProperties.Name="Play all videos">
+                ToolTip.Tip="{DynamicResource Loc.Library.PlayDownloadedVideosInThis2}"
+                AutomationProperties.Name="{DynamicResource Loc.Library.PlayAllVideos}">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <TextBlock Text="▶" FontSize="10" VerticalAlignment="Center"/>
             <TextBlock Text="{DynamicResource Loc.Action.PlayAll}" FontSize="12"/>
@@ -535,8 +536,8 @@
                 Classes="ChipButton"
                 Click="ShuffleAllVideos"
                 IsEnabled="{Binding HasVideos}"
-                ToolTip.Tip="Play downloaded videos in this view in shuffled order"
-                AutomationProperties.Name="Shuffle videos">
+                ToolTip.Tip="{DynamicResource Loc.Library.PlayDownloadedVideosInThis}"
+                AutomationProperties.Name="{DynamicResource Loc.Library.ShuffleVideos}">
           <TextBlock Text="{DynamicResource Loc.Action.Shuffle}" FontSize="12"/>
         </Button>
       </Grid>
@@ -545,7 +546,7 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
         <ToggleButton Classes="ChipButton"
                       IsChecked="{Binding IsSelectionMode}"
-                      ToolTip.Tip="Select multiple videos for batch operations">
+                      ToolTip.Tip="{DynamicResource Loc.Library.SelectMultipleVideosForBatch}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <PathIcon Data="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"
                       Width="13" Height="13" />
@@ -557,8 +558,8 @@
         <ToggleButton x:Name="OrganizeToggleButton"
                       Classes="ChipButton"
                       IsChecked="{Binding IsOrganizerOpen}"
-                      AutomationProperties.Name="Organize"
-                      ToolTip.Tip="Library folders, saved searches, tags and collections">
+                      AutomationProperties.Name="{DynamicResource Loc.Action.Organize}"
+                      ToolTip.Tip="{DynamicResource Loc.Library.LibraryFoldersSavedSearchesTags}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
                       Width="13" Height="13" />
@@ -568,26 +569,26 @@
 
         <Button x:Name="LibraryToolsButton"
                 Classes="ChipButton"
-                AutomationProperties.Name="Tools"
-                ToolTip.Tip="Library folder and maintenance tools">
+                AutomationProperties.Name="{DynamicResource Loc.Action.Tools}"
+                ToolTip.Tip="{DynamicResource Loc.Library.LibraryFolderAndMaintenanceTools}">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <TextBlock Text="{DynamicResource Loc.Action.Tools}" FontSize="12" />
             <PathIcon Data="M7 10l5 5 5-5z" Width="11" Height="11" />
           </StackPanel>
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem Header="Open Folder"
+              <MenuItem Header="{DynamicResource Loc.Common.OpenFolder}"
                         Command="{Binding OpenLibraryFolderCommand}"
-                        ToolTip.Tip="Open library folder on disk" />
-              <MenuItem Header="Scan Files"
+                        ToolTip.Tip="{DynamicResource Loc.Library.OpenLibraryFolderOnDisk}" />
+              <MenuItem Header="{DynamicResource Loc.Library.ScanFiles}"
                         Command="{Binding ScanFilesCommand}"
-                        ToolTip.Tip="Scan for video files on disk" />
-              <MenuItem Header="Find Duplicates"
+                        ToolTip.Tip="{DynamicResource Loc.Library.ScanForVideoFilesOn}" />
+              <MenuItem Header="{DynamicResource Loc.Library.FindDuplicates}"
                         Command="{Binding FindDuplicatesCommand}"
-                        ToolTip.Tip="The same video more than once in the library" />
-              <MenuItem Header="Repair Split"
+                        ToolTip.Tip="{DynamicResource Loc.Library.TheSameVideoMoreThan}" />
+              <MenuItem Header="{DynamicResource Loc.Library.RepairSplit}"
                         Command="{Binding RepairSplitDownloadsCommand}"
-                        ToolTip.Tip="Find and merge downloads split into separate video and audio files" />
+                        ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeDownloadsSplit}" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>
@@ -595,8 +596,8 @@
         <!-- List / Gallery View Toggle -->
         <Button Classes="ChipButton"
                 Command="{Binding ToggleViewModeCommand}"
-                ToolTip.Tip="Toggle between list and gallery view"
-                AutomationProperties.Name="Toggle between list and gallery view">
+                ToolTip.Tip="{DynamicResource Loc.Library.ToggleBetweenListAndGallery}"
+                AutomationProperties.Name="{DynamicResource Loc.Library.ToggleBetweenListAndGallery}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <PathIcon Data="{Binding CurrentViewMode, Converter={StaticResource ViewModeToIconConverter}}"
                       Width="13" Height="13"/>
@@ -607,8 +608,8 @@
 
         <ToggleButton Classes="ChipButton"
                       IsChecked="{Binding IsInspectorOpen}"
-                      ToolTip.Tip="Toggle video inspector panel"
-                      AutomationProperties.Name="Inspector">
+                      ToolTip.Tip="{DynamicResource Loc.Library.ToggleVideoInspectorPanel}"
+                      AutomationProperties.Name="{DynamicResource Loc.Action.Inspector}">
           <TextBlock Text="{DynamicResource Loc.Action.Inspector}" FontSize="12"/>
         </ToggleButton>
 
@@ -649,17 +650,17 @@
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
         <Button Classes="ChipButton"
-                Content="Mark all as not new"
+                Content="{DynamicResource Loc.Library.MarkAllAsNotNew}"
                 Command="{Binding MarkAllNotNewCommand}"
                 IsVisible="{Binding CanMarkAllNotNew}"
-                ToolTip.Tip="Every new video in this list stops being new" />
+                ToolTip.Tip="{DynamicResource Loc.Library.EveryNewVideoInThis}" />
         <Button Classes="ChipButton"
-                Content="Check missing files"
+                Content="{DynamicResource Loc.Library.CheckMissingFiles}"
                 Command="{Binding CheckMissingVideosCommand}"
                 IsVisible="{Binding IsMissingView}"
                 IsEnabled="{Binding !IsCheckingMissingFiles}"
-                ToolTip.Tip="Scan downloaded videos in parallel for missing local files and unavailable online errors"
-                AutomationProperties.Name="Check missing files" />
+                ToolTip.Tip="{DynamicResource Loc.Library.ScanDownloadedVideosInParallel}"
+                AutomationProperties.Name="{DynamicResource Loc.Library.CheckMissingFiles}" />
       </StackPanel>
     </Grid>
 
@@ -668,15 +669,15 @@
       <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
         <TextBox Grid.Column="0"
                  x:Name="SearchBox"
-                 AutomationProperties.Name="Search videos..."
+                 AutomationProperties.Name="{DynamicResource Loc.Library.Search}"
                  Text="{Binding SearchQuery}"
                  Watermark="{DynamicResource Loc.Library.Search}"
                  MinHeight="28" Height="28" FontSize="12" Padding="8,4"
                  VerticalAlignment="Center" />
         <Button Grid.Column="1"
                 x:Name="SearchHelpButton"
-                AutomationProperties.Name="Search syntax help"
-                ToolTip.Tip="How to search"
+                AutomationProperties.Name="{DynamicResource Loc.Library.SearchSyntaxHelp}"
+                ToolTip.Tip="{DynamicResource Loc.Library.HowToSearch}"
                 Content="?"
                 MinHeight="28" Height="28"
                 Margin="4,0,0,0"
@@ -685,25 +686,25 @@
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight">
               <StackPanel x:Name="SearchHelp" Spacing="6" MaxWidth="420">
-                <TextBlock Text="Search syntax" FontWeight="Bold" />
-                <TextBlock TextWrapping="Wrap" Text="Words: every word must be found in the title, description or uploader. A word also finds longer words (seed finds seeded)." />
-                <TextBlock TextWrapping="Wrap" Text="&quot;exact phrase&quot;: the words together, as typed." />
-                <TextBlock TextWrapping="Wrap" Text="-word or NOT word: leave out videos with the word. a OR b: either word." />
-                <TextBlock TextWrapping="Wrap" Text="title:word, uploader:word, description:word: search one field. tag:name: videos with that tag." />
-                <TextBlock TextWrapping="Wrap" Text="re:/pattern/: a regular expression, ignoring case, in the title, uploader or description. title:re:/pattern/ searches one field; -re:/pattern/ leaves matches out." />
-                <TextBlock TextWrapping="Wrap" Text="While searching, the list is sorted by Relevance: matches in the title first, then the uploader, then the description." />
-                <TextBlock TextWrapping="Wrap" Text="Chinese and Japanese are searched letter by letter, which is slower on large libraries." />
-                <TextBlock TextWrapping="Wrap" Text="Filters: uploader, length, size, dates, quality and format. Save search… keeps everything shown under a name." />
+                <TextBlock Text="{DynamicResource Loc.Library.SearchSyntax}" FontWeight="Bold" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.WordsEveryWordMustBe}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.ExactPhraseTheWordsTogether}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.WordOrNOTWordLeave}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.TitleWordUploaderWordDescription}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.RegexSearchHelp}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.WhileSearchingTheListIs}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.ChineseAndJapaneseAreSearched}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.FiltersUploaderLengthSizeDates}" />
               </StackPanel>
             </Flyout>
           </Button.Flyout>
         </Button>
         <Button Grid.Column="2"
                 x:Name="FiltersButton"
-                AutomationProperties.Name="Filters"
+                AutomationProperties.Name="{DynamicResource Loc.Action.Filters}"
                 Command="{Binding Filters.ToggleCommand}"
                 Content="{Binding Filters.ButtonLabel}"
-                ToolTip.Tip="Filter by uploader, length, file size, dates, quality and format"
+                ToolTip.Tip="{DynamicResource Loc.Library.FilterByUploaderLengthFile}"
                 MinHeight="28" Height="28" FontSize="12"
                 Margin="4,0,0,0"
                 Padding="9,2"
@@ -713,20 +714,20 @@
       <!-- Sort Dropdown and Direction -->
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <ComboBox x:Name="SortComboBox"
-                  AutomationProperties.Name="Sort by"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.SortBy}"
                   SelectedValue="{Binding SelectedSort}"
                   SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}"
                   VerticalAlignment="Center"
                   MinHeight="28" Height="28" FontSize="12" Padding="8,2"
                   MinWidth="148">
-          <ComboBoxItem Content="Date Downloaded" Tag="{x:Static repositories:VideoSortBy.DateDownloaded}" />
-          <ComboBoxItem Content="Date Created" Tag="{x:Static repositories:VideoSortBy.DateCreated}" />
-          <ComboBoxItem Content="Title" Tag="{x:Static repositories:VideoSortBy.Title}" />
-          <ComboBoxItem Content="File Size" Tag="{x:Static repositories:VideoSortBy.FileSize}" />
-          <ComboBoxItem Content="Duration" Tag="{x:Static repositories:VideoSortBy.Duration}" />
-          <ComboBoxItem Content="Uploader" Tag="{x:Static repositories:VideoSortBy.Uploader}" />
-          <ComboBoxItem Content="Has Thumbnail" Tag="{x:Static repositories:VideoSortBy.HasThumbnail}" />
-          <ComboBoxItem Content="Relevance" Tag="{x:Static repositories:VideoSortBy.Relevance}"
+          <ComboBoxItem Content="{DynamicResource Loc.Library.DateDownloaded}" Tag="{x:Static repositories:VideoSortBy.DateDownloaded}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.DateCreated}" Tag="{x:Static repositories:VideoSortBy.DateCreated}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.Title}" Tag="{x:Static repositories:VideoSortBy.Title}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.FileSize}" Tag="{x:Static repositories:VideoSortBy.FileSize}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.Duration}" Tag="{x:Static repositories:VideoSortBy.Duration}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Common.Uploader}" Tag="{x:Static repositories:VideoSortBy.Uploader}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.HasThumbnail}" Tag="{x:Static repositories:VideoSortBy.HasThumbnail}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.Relevance}" Tag="{x:Static repositories:VideoSortBy.Relevance}"
                         IsVisible="{Binding HasSearchText}" />
         </ComboBox>
         <ToggleButton Classes="TwoState"
@@ -734,7 +735,7 @@
                       VerticalAlignment="Center"
                       Margin="4,0,0,0"
                       MinHeight="28" Height="28" Padding="6,2"
-                      ToolTip.Tip="Toggle sort direction (Ascending/Descending)">
+                      ToolTip.Tip="{DynamicResource Loc.Library.ToggleSortDirectionAscendingDescending}">
           <Panel>
             <PathIcon Data="M7 10l5 5 5-5z" Width="13" Height="13" IsVisible="{Binding SortDescending}" />
             <PathIcon Data="M7 14l5-5 5 5z" Width="13" Height="13" IsVisible="{Binding !SortDescending}" />
@@ -745,30 +746,30 @@
       <!-- Status Filter -->
       <ComboBox Grid.Column="2"
                 x:Name="StatusFilterComboBox"
-                AutomationProperties.Name="Show"
+                AutomationProperties.Name="{DynamicResource Loc.Library.Show}"
                 VerticalAlignment="Center"
                 MinHeight="28" Height="28" FontSize="12" Padding="8,2"
                 MinWidth="136"
                 SelectedIndex="0"
                 SelectionChanged="StatusFilterComboBox_SelectionChanged">
         <ComboBoxItem Content="{DynamicResource Loc.Library.All}" Tag="All" />
-        <ComboBoxItem Content="Favorites" Tag="Favorites" />
-        <ComboBoxItem Content="Archived" Tag="Archived" />
-        <ComboBoxItem Content="Downloaded" Tag="Downloaded" />
-        <ComboBoxItem Content="Not Downloaded" Tag="NotDownloaded" />
-        <ComboBoxItem Content="Livestreams" Tag="Livestreams" />
-        <ComboBoxItem Content="Complete" Tag="Complete" />
-        <ComboBoxItem Content="Downloading" Tag="Downloading" />
-        <ComboBoxItem Content="Failed" Tag="Failed" />
-        <ComboBoxItem Content="Queued" Tag="Queued" />
-        <ComboBoxItem Content="Unwatched" Tag="Unwatched" />
-        <ComboBoxItem Content="Watched" Tag="Watched" />
-        <ComboBoxItem Content="Continue watching" Tag="ContinueWatching" />
-        <ComboBoxItem Content="New" Tag="New" />
-        <ComboBoxItem Content="Watch later" Tag="WatchLater" />
-        <ComboBoxItem Content="Bookmarks" Tag="Bookmarks" />
-        <ComboBoxItem Content="Recent" Tag="Recent" />
-        <ComboBoxItem Content="Unsorted" Tag="Unsorted" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Favorites}" Tag="Favorites" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Archived}" Tag="Archived" />
+        <ComboBoxItem Content="{DynamicResource Loc.Common.Downloaded}" Tag="Downloaded" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.NotDownloaded}" Tag="NotDownloaded" />
+        <ComboBoxItem Content="{DynamicResource Loc.Common.Livestreams}" Tag="Livestreams" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Complete}" Tag="Complete" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Downloading}" Tag="Downloading" />
+        <ComboBoxItem Content="{DynamicResource Loc.Common.Failed}" Tag="Failed" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Queued}" Tag="Queued" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Unwatched}" Tag="Unwatched" />
+        <ComboBoxItem Content="{DynamicResource Loc.Common.Watched}" Tag="Watched" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.ContinueWatching}" Tag="ContinueWatching" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.New}" Tag="New" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.WatchLater}" Tag="WatchLater" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Bookmarks}" Tag="Bookmarks" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Recent}" Tag="Recent" />
+        <ComboBoxItem Content="{DynamicResource Loc.Library.Unsorted}" Tag="Unsorted" />
       </ComboBox>
     </Grid>
 
@@ -778,7 +779,7 @@
                TextWrapping="Wrap"
                FontSize="12"
                Foreground="{DynamicResource ErrorBrush}"
-               AutomationProperties.Name="Search error"
+               AutomationProperties.Name="{DynamicResource Loc.Library.SearchError}"
                IsVisible="{Binding HasSearchError}" />
 
     <!-- Advanced filters: applied to the list below -->
@@ -802,33 +803,33 @@
             <Button x:Name="OrganizerFoldersTab"
                     Classes="OrganizerTab"
                     Classes.Active="{Binding IsOrganizerFoldersActive}"
-                    Content="Library folders"
-                    AutomationProperties.Name="Library folders"
-                    ToolTip.Tip="Groups videos inside Jo3ba. Files on disk are not moved."
+                    Content="{DynamicResource Loc.Library.LibraryFolders}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.LibraryFolders}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.GroupsVideosInsideJo3baFiles}"
                     Command="{Binding SelectOrganizerTabCommand}"
                     CommandParameter="Folders" />
             <Button x:Name="OrganizerSavedSearchesTab"
                     Classes="OrganizerTab"
                     Classes.Active="{Binding IsOrganizerSavedSearchesActive}"
-                    Content="Saved searches"
-                    AutomationProperties.Name="Saved searches"
-                    ToolTip.Tip="Searches and filters saved with Filters, then Save search…"
+                    Content="{DynamicResource Loc.Library.SavedSearches}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.SavedSearches}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.SearchesAndFiltersSavedWith}"
                     Command="{Binding SelectOrganizerTabCommand}"
                     CommandParameter="SavedSearches" />
             <Button x:Name="OrganizerTagsTab"
                     Classes="OrganizerTab"
                     Classes.Active="{Binding IsOrganizerTagsActive}"
-                    Content="Tags"
-                    AutomationProperties.Name="Tags"
-                    ToolTip.Tip="Labels for videos. A video can have many tags."
+                    Content="{DynamicResource Loc.Common.Tags}"
+                    AutomationProperties.Name="{DynamicResource Loc.Common.Tags}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.LabelsForVideosAVideo}"
                     Command="{Binding SelectOrganizerTabCommand}"
                     CommandParameter="Tags" />
             <Button x:Name="OrganizerCollectionsTab"
                     Classes="OrganizerTab"
                     Classes.Active="{Binding IsOrganizerCollectionsActive}"
-                    Content="Collections"
-                    AutomationProperties.Name="Collections"
-                    ToolTip.Tip="Hand-picked lists of videos from any channel. A video can be in many collections."
+                    Content="{DynamicResource Loc.Library.Collections}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.Collections}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.HandPickedListsOfVideos}"
                     Command="{Binding SelectOrganizerTabCommand}"
                     CommandParameter="Collections" />
           </StackPanel>
@@ -836,8 +837,8 @@
                   Classes="SmallIconButton"
                   Width="24" Height="24"
                   Command="{Binding CloseOrganizerCommand}"
-                  ToolTip.Tip="Close organizer"
-                  AutomationProperties.Name="Close organizer">
+                  ToolTip.Tip="{DynamicResource Loc.Library.CloseOrganizer}"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.CloseOrganizer}">
             <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" Width="10" Height="10" />
           </Button>
         </Grid>
@@ -850,11 +851,11 @@
                       IsVisible="{Binding IsOrganizerFoldersActive}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
               <CheckBox Grid.Column="0"
-                        Content="Include subfolders"
+                        Content="{DynamicResource Loc.Library.IncludeSubfolders}"
                         IsChecked="{Binding IncludeSubfolders}"
-                        ToolTip.Tip="When a library folder is chosen, also show the videos of its subfolders" />
+                        ToolTip.Tip="{DynamicResource Loc.Library.WhenALibraryFolderIs}" />
               <TextBlock Grid.Column="1"
-                         Text="Drag videos or library folders onto a folder to put them in it. Files on disk are not moved."
+                         Text="{DynamicResource Loc.Library.DragVideosOrLibraryFolders}"
                          FontSize="11"
                          VerticalAlignment="Center"
                          TextWrapping="Wrap"
@@ -868,7 +869,7 @@
                         HorizontalScrollBarVisibility="Disabled"
                         IsVisible="{Binding IsOrganizerSavedSearchesActive}">
             <StackPanel x:Name="SavedSearchesSection" Spacing="4">
-              <TextBlock Text="None yet. Open Filters and choose Save search…"
+              <TextBlock Text="{DynamicResource Loc.Library.NoneYetOpenFiltersAnd}"
                          Classes="Meta"
                          TextWrapping="Wrap"
                          IsVisible="{Binding !HasSavedSearches}" />
@@ -888,18 +889,18 @@
                             CommandParameter="{Binding}">
                       <Button.ContextMenu>
                         <ContextMenu>
-                          <MenuItem Header="Rename…"
+                          <MenuItem Header="{DynamicResource Loc.Common.Rename}"
                                     Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RequestRenameSavedSearchCommand}"
                                     CommandParameter="{Binding}" />
-                          <MenuItem Header="Pin to top"
+                          <MenuItem Header="{DynamicResource Loc.Library.PinToTop}"
                                     IsVisible="{Binding !IsFavorite}"
                                     Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).ToggleSavedSearchFavoriteCommand}"
                                     CommandParameter="{Binding}" />
-                          <MenuItem Header="Unpin"
+                          <MenuItem Header="{DynamicResource Loc.Library.Unpin}"
                                     IsVisible="{Binding IsFavorite}"
                                     Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).ToggleSavedSearchFavoriteCommand}"
                                     CommandParameter="{Binding}" />
-                          <MenuItem Header="Delete"
+                          <MenuItem Header="{DynamicResource Loc.Common.Delete}"
                                     Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).DeleteSavedSearchCommand}"
                                     CommandParameter="{Binding}" />
                         </ContextMenu>
@@ -907,7 +908,7 @@
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <PathIcon Data="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
                                   Width="12" Height="12"
-                                  ToolTip.Tip="Pinned to top"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.PinnedToTop}"
                                   IsVisible="{Binding IsFavorite}"
                                   Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -943,12 +944,12 @@
                              Foreground="{DynamicResource TextPrimaryBrush}" />
         <controls:LogActions Grid.Column="1"
                              Text="{Binding ActionResult}"
-                             CopyLabel="Copy result"
+                             CopyLabel="{DynamicResource Loc.Common.CopyResult}"
                              Margin="8,0" />
         <Button Grid.Column="2"
-                Content="Dismiss"
+                Content="{DynamicResource Loc.Common.Dismiss}"
                 Command="{Binding DismissActionResultCommand}"
-                ToolTip.Tip="Hide this message" />
+                ToolTip.Tip="{DynamicResource Loc.Library.HideThisMessage}" />
       </Grid>
     </Border>
 
@@ -963,12 +964,12 @@
         <!-- Selection count, select/clear, and active batch progress -->
         <Grid ColumnDefinitions="Auto,*">
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="{Binding SelectedCount, StringFormat='{}{0} selected'}"
+            <TextBlock Text="{Binding SelectedCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Library.SelectedFormat}"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource OnAccentBrush}"
                        VerticalAlignment="Center" />
 
-            <Button Content="Select All"
+            <Button Content="{DynamicResource Loc.Common.SelectAll}"
                     Command="{Binding SelectAllCommand}"
                     Classes="OnAccentButton" />
 
@@ -996,90 +997,90 @@
         <WrapPanel Orientation="Horizontal"
                    IsVisible="{Binding !IsPerformingBatchOperation}">
           <Button Content="{DynamicResource Loc.Library.RemoveSelected}"
-                  AutomationProperties.Name="Remove selected videos"
-                  ToolTip.Tip="Remove the ticked videos from the library, and their files if you choose"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.RemoveSelectedVideos}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.RemoveSelectedTip}"
                   Margin="0,0,6,4"
                   Command="{Binding DeleteSelectedCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   Classes="DangerButton" />
 
-          <Button Content="Re-Download"
+          <Button Content="{DynamicResource Loc.Library.ReDownload}"
                   Margin="0,0,6,4"
                   Command="{Binding ReDownloadSelectedCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Export…"
+          <Button Content="{DynamicResource Loc.Common.Export}"
                   Margin="0,0,6,4"
                   Click="ExportSelectedVideos"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
-                  ToolTip.Tip="Export metadata of the selected videos to JSON"
-                  AutomationProperties.Name="Export selected videos"
+                  ToolTip.Tip="{DynamicResource Loc.Library.ExportMetadataOfTheSelected}"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.ExportSelectedVideos}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Add to library folder…"
+          <Button Content="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                   Margin="0,0,6,4"
                   Command="{Binding RequestAddToLibraryFolderCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
-                  ToolTip.Tip="Group the selected videos in a library folder. Files on disk are not moved."
+                  ToolTip.Tip="{DynamicResource Loc.Library.GroupTheSelectedVideosIn}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Tag…"
+          <Button Content="{DynamicResource Loc.Library.Tag}"
                   Margin="0,0,6,4"
                   Command="{Binding EditTagsCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
-                  ToolTip.Tip="Add tags to the selected videos, or take tags off them"
+                  ToolTip.Tip="{DynamicResource Loc.Library.AddTagsToTheSelected}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Add to collection…"
+          <Button Content="{DynamicResource Loc.Library.AddToCollection}"
                   Margin="0,0,6,4"
                   Command="{Binding RequestAddToCollectionCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Remove from collection"
+          <Button Content="{DynamicResource Loc.Library.RemoveFromCollection}"
                   Margin="0,0,6,4"
                   Command="{Binding RemoveFromCollectionCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   IsVisible="{Binding IsViewingCollection}"
-                  ToolTip.Tip="Take the selected videos out of this collection. They stay in the library."
+                  ToolTip.Tip="{DynamicResource Loc.Library.TakeTheSelectedVideosOut}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Mark as watched"
+          <Button Content="{DynamicResource Loc.Library.MarkAsWatched}"
                   Margin="0,0,6,4"
                   Command="{Binding MarkWatchedCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   Classes="OnAccentButton" />
 
-          <Button Content="Mark as unwatched"
+          <Button Content="{DynamicResource Loc.Library.MarkAsUnwatched}"
                   Margin="0,0,6,4"
                   Command="{Binding MarkUnwatchedCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   Classes="OnAccentButton" />
 
-          <Button Content="More marks…"
+          <Button Content="{DynamicResource Loc.Library.MoreMarks}"
                   Margin="0,0,6,4"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
-                  ToolTip.Tip="New, watch later, bookmarks and archive for the selected videos"
+                  ToolTip.Tip="{DynamicResource Loc.Library.NewWatchLaterBookmarksAnd}"
                   Classes="OnAccentButton">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="Mark as not new" Command="{Binding MarkNotNewCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotNew}" Command="{Binding MarkNotNewCommand}" />
                 <Separator />
-                <MenuItem Header="Add to watch later" Command="{Binding AddToWatchLaterCommand}" />
-                <MenuItem Header="Remove from watch later" Command="{Binding RemoveFromWatchLaterCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.AddToWatchLater}" Command="{Binding AddToWatchLaterCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.RemoveFromWatchLater}" Command="{Binding RemoveFromWatchLaterCommand}" />
                 <Separator />
-                <MenuItem Header="Bookmark" Command="{Binding BookmarkCommand}" />
-                <MenuItem Header="Remove bookmark" Command="{Binding RemoveBookmarkCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.Bookmark}" Command="{Binding BookmarkCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.RemoveBookmark}" Command="{Binding RemoveBookmarkCommand}" />
                 <Separator />
-                <MenuItem Header="Archive (keep)" Command="{Binding ArchiveCommand}"
-                          ToolTip.Tip="Keep the selected videos: archived videos are never auto-deleted. Files do not move." />
-                <MenuItem Header="Unarchive" Command="{Binding UnarchiveCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}" Command="{Binding ArchiveCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Library.KeepTheSelectedVideosArchived}" />
+                <MenuItem Header="{DynamicResource Loc.Library.Unarchive}" Command="{Binding UnarchiveCommand}" />
                 <Separator />
-                <MenuItem Header="Mark as downloaded" Command="{Binding MarkDownloadedCommand}"
-                          ToolTip.Tip="Mark the selected videos as Complete without touching files on disk" />
-                <MenuItem Header="Mark as not downloaded" Command="{Binding MarkNotDownloadedCommand}"
-                          ToolTip.Tip="Mark the selected videos as Queued without deleting files on disk" />
+                <MenuItem Header="{DynamicResource Loc.Library.MarkAsDownloaded}" Command="{Binding MarkDownloadedCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Library.MarkTheSelectedVideosAs2}" />
+                <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotDownloaded}" Command="{Binding MarkNotDownloadedCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Library.MarkTheSelectedVideosAs}" />
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -1087,7 +1088,7 @@
                   Margin="0,0,6,4"
                   Command="{Binding RefreshMetadataCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
-                  ToolTip.Tip="Fetch the title, description, counts and thumbnail of the selected videos again, without downloading them"
+                  ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts2}"
                   Classes="OnAccentButton" />
         </WrapPanel>
       </StackPanel>
@@ -1140,8 +1141,8 @@
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,0,0">
             <Button Classes="PrimaryButton"
                     Click="PlayFeaturedVideo"
-                    AutomationProperties.Name="Play featured video"
-                    ToolTip.Tip="Play featured video"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.PlayFeaturedVideo}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.PlayFeaturedVideo}"
                     Padding="14,7"
                     CornerRadius="7"
                     IsEnabled="{Binding FeaturedVideo.FilePath, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -1219,22 +1220,22 @@
                 <Border.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
-                              AutomationProperties.Name="Play"
+                              AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
-                              AutomationProperties.Name="Open in built-in player"
+                              AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
-                              AutomationProperties.Name="Open with default app"
+                              AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <MenuItem Header="Open in browser"
+                    <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <MenuItem Header="Open via mirror"
+                    <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenInMirrorCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
@@ -1242,62 +1243,62 @@
                     <Separator />
                     <MenuItem Header="{DynamicResource Loc.Action.Rename}"
                               InputGesture="F2"
-                              ToolTip.Tip="Change the title shown in the library, and if you like the file name"
+                              ToolTip.Tip="{DynamicResource Loc.Rename.VideoTip}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
                               CommandParameter="{Binding}" />
-                    <MenuItem Header="Add to library folder…"
+                    <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                               CommandParameter="{Binding}" />
-                    <MenuItem Header="Remove from library folder"
+                    <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FolderId, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <MenuItem Header="Tags…"
+                    <MenuItem Header="{DynamicResource Loc.Library.Tags}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).EditTagsCommand}"
                               CommandParameter="{Binding}" />
-                    <MenuItem Header="Add to collection…"
+                    <MenuItem Header="{DynamicResource Loc.Library.AddToCollection}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestAddToCollectionCommand}"
                               CommandParameter="{Binding}" />
-                    <MenuItem Header="Remove from this collection"
+                    <MenuItem Header="{DynamicResource Loc.Library.RemoveFromThisCollection}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveFromCollectionCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).IsViewingCollection}" />
                     <Separator />
-                    <MenuItem Header="Mark as watched"
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsWatched}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkWatchedCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding !IsWatched}" />
-                    <MenuItem Header="Mark as unwatched"
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsUnwatched}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkUnwatchedCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsWatched}" />
-                    <MenuItem Header="Mark as not new"
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotNew}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkNotNewCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsNew}" />
-                    <MenuItem Header="Mark as downloaded"
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsDownloaded}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkDownloadedCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding !IsDownloaded}" />
-                    <MenuItem Header="Mark as not downloaded"
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotDownloaded}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkNotDownloadedCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsDownloaded}" />
                     <Separator />
-                    <MenuItem Header="Add to watch later"
+                    <MenuItem Header="{DynamicResource Loc.Library.AddToWatchLater}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToWatchLaterCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding !IsWatchLater}"
-                              ToolTip.Tip="Tartube calls this Waiting. It never downloads the video." />
-                    <MenuItem Header="Remove from watch later"
+                              ToolTip.Tip="{DynamicResource Loc.Library.TartubeCallsThisWaitingIt}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.RemoveFromWatchLater}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveFromWatchLaterCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding IsWatchLater}" />
-                    <MenuItem Header="Bookmark"
+                    <MenuItem Header="{DynamicResource Loc.Library.Bookmark}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).BookmarkCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding !IsBookmarked}" />
-                    <MenuItem Header="Remove bookmark"
+                    <MenuItem Header="{DynamicResource Loc.Library.RemoveBookmark}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveBookmarkCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding IsBookmarked}" />
@@ -1305,40 +1306,40 @@
                     <MenuItem Header="{DynamicResource Loc.Action.RefreshMetadata}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                               CommandParameter="{Binding}"
-                              ToolTip.Tip="Fetch the title, description, counts and thumbnail again, without downloading the video" />
-                    <MenuItem Header="Convert format…"
+                              ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                              ToolTip.Tip="Convert this video to MP4, WebM, MP3, or M4A with FFmpeg" />
-                    <MenuItem Header="Record livestream"
+                              ToolTip.Tip="{DynamicResource Loc.Library.ConvertThisVideoToMP4}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.RecordLivestream}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RecordLivestreamCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsWaitingLivestream}"
-                              ToolTip.Tip="Record a live stream now, or an upcoming one when it starts" />
+                              ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
                     <Separator />
-                    <MenuItem Header="Archive (keep)"
+                    <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ArchiveCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding !IsArchived}" />
-                    <MenuItem Header="Unarchive"
+                    <MenuItem Header="{DynamicResource Loc.Library.Unarchive}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).UnarchiveCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsArchived}" />
-                    <MenuItem Header="Mark as missing"
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsMissing}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkMissingCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding !IsMissing}" />
-                    <MenuItem Header="Clear missing mark"
+                    <MenuItem Header="{DynamicResource Loc.Library.ClearMissingMark}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ClearMissingCommand}"
                               CommandParameter="{Binding}"
                               IsVisible="{Binding IsMissing}" />
-                    <MenuItem Header="Download again"
+                    <MenuItem Header="{DynamicResource Loc.Library.DownloadAgain}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsFileRemoved}" />
                     <Separator />
-                    <MenuItem Header="Remove from library…"
+                    <MenuItem Header="{DynamicResource Loc.Library.RemoveFromLibraryMenu}"
                               InputGesture="Delete"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
                               CommandParameter="{Binding}" />
@@ -1414,7 +1415,7 @@
                                    MinHeight="3"
                                    Height="3"
                                    VerticalAlignment="Bottom"
-                                   ToolTip.Tip="Partly watched"
+                                   ToolTip.Tip="{DynamicResource Loc.Library.PartlyWatched}"
                                    IsVisible="{Binding IsPartlyWatched}" />
 
                       <!-- Hover overlay with play button -->
@@ -1471,7 +1472,7 @@
                               Margin="0,0,8,2"
                               VerticalAlignment="Center"
                               IsVisible="{Binding IsWatched}">
-                        <TextBlock Text="Watched"
+                        <TextBlock Text="{DynamicResource Loc.Common.Watched}"
                                    FontSize="11"
                                    Foreground="{DynamicResource OnAccentBrush}" />
                       </Border>
@@ -1481,9 +1482,9 @@
                               Padding="6,1"
                               Margin="0,0,8,2"
                               VerticalAlignment="Center"
-                              ToolTip.Tip="Downloaded and not watched yet"
+                              ToolTip.Tip="{DynamicResource Loc.Library.DownloadedAndNotWatchedYet}"
                               IsVisible="{Binding IsNew}">
-                        <TextBlock Text="New"
+                        <TextBlock Text="{DynamicResource Loc.Library.New}"
                                    FontSize="11"
                                    Foreground="{DynamicResource OnAccentBrush}" />
                       </Border>
@@ -1493,17 +1494,17 @@
                         <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
                                   Width="14" Height="14"
                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                  ToolTip.Tip="In watch later"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.InWatchLater}"
                                   IsVisible="{Binding IsWatchLater}" />
                         <PathIcon Data="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"
                                   Width="14" Height="14"
                                   Foreground="{DynamicResource AccentBrush}"
-                                  ToolTip.Tip="Bookmarked"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.Bookmarked}"
                                   IsVisible="{Binding IsBookmarked}" />
                         <PathIcon Data="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"
                                   Width="14" Height="14"
                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                  ToolTip.Tip="Archived"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.Archived}"
                                   IsVisible="{Binding IsArchived}" />
                       </StackPanel>
 
@@ -1516,7 +1517,7 @@
                               VerticalAlignment="Center"
                               ToolTip.Tip="Auto-delete removed the files; right-click > Download again brings it back"
                               IsVisible="{Binding IsFileRemoved}">
-                        <TextBlock Text="Removed (auto-delete)"
+                        <TextBlock Text="{DynamicResource Loc.Library.RemovedAutoDelete}"
                                    FontSize="11"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                       </Border>
@@ -1530,7 +1531,7 @@
                               VerticalAlignment="Center"
                               ToolTip.Tip="{Binding MissingReason, FallbackValue='Video is missing on disk or unavailable online'}"
                               IsVisible="{Binding IsMissing}">
-                        <TextBlock Text="Missing"
+                        <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                    FontSize="11"
                                    Foreground="{DynamicResource ErrorBrush}" />
                       </Border>
@@ -1581,7 +1582,7 @@
                                       Background="Transparent"
                                       Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).FilterByTagCommand}"
                                       CommandParameter="{Binding}"
-                                      ToolTip.Tip="Show the videos with this tag" />
+                                      ToolTip.Tip="{DynamicResource Loc.Library.ShowTheVideosWithThis}" />
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -1599,7 +1600,7 @@
                             CommandParameter="{Binding}"
                             Classes="RowAction"
                             Margin="8,0,0,0"
-                            ToolTip.Tip="Toggle favorite"
+                            ToolTip.Tip="{DynamicResource Loc.Library.ToggleFavorite2}"
                             VerticalAlignment="Center">
                       <Panel>
                         <!-- Filled heart when favorited -->
@@ -1623,8 +1624,8 @@
                             CommandParameter="{Binding}"
                             Classes="RowAction Add"
                             IsVisible="{Binding ShowDownloadAction}"
-                            AutomationProperties.Name="Add to download queue"
-                            ToolTip.Tip="Download video">
+                            AutomationProperties.Name="{DynamicResource Loc.Library.AddToDownloadQueue}"
+                            ToolTip.Tip="{DynamicResource Loc.Library.DownloadVideo}">
                       <PathIcon Data="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"
                                 Width="17" Height="17" />
                     </Button>
@@ -1633,7 +1634,7 @@
                     <Button Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                             CommandParameter="{Binding}"
                             Classes="RowAction"
-                            ToolTip.Tip="Open in browser">
+                            ToolTip.Tip="{DynamicResource Loc.Common.OpenInBrowser}">
                       <PathIcon Data="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
                                 Width="17" Height="17" />
                     </Button>
@@ -1643,7 +1644,7 @@
                             CommandParameter="{Binding}"
                             Classes="RowAction"
                             IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            ToolTip.Tip="Open folder">
+                            ToolTip.Tip="{DynamicResource Loc.Common.OpenFolder2}">
                       <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
                                 Width="17" Height="17" />
                     </Button>
@@ -1652,7 +1653,7 @@
                     <Button Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowVideoDetailsCommand}"
                             CommandParameter="{Binding}"
                             Classes="RowAction"
-                            ToolTip.Tip="Video info">
+                            ToolTip.Tip="{DynamicResource Loc.Library.VideoInfo}">
                       <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
                                 Width="17" Height="17" />
                     </Button>
@@ -1661,7 +1662,7 @@
                     <Button Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
                             CommandParameter="{Binding}"
                             Classes="RowAction Danger"
-                            ToolTip.Tip="Remove from library">
+                            ToolTip.Tip="{DynamicResource Loc.Library.RemoveFromLibrary2}">
                       <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
                                 Width="17" Height="17" />
                     </Button>
@@ -1701,84 +1702,84 @@
                   <Border.ContextMenu>
                     <ContextMenu>
                       <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
-                                AutomationProperties.Name="Play"
+                                AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
-                                AutomationProperties.Name="Open in built-in player"
+                                AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
-                                AutomationProperties.Name="Open with default app"
+                                AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      <MenuItem Header="Open in browser"
+                      <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <MenuItem Header="Open via mirror"
+                      <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenInMirrorCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Action.Rename}"
-                                ToolTip.Tip="Change the title shown in the library, and if you like the file name"
+                                ToolTip.Tip="{DynamicResource Loc.Rename.VideoTip}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
                                 CommandParameter="{Binding}" />
-                      <MenuItem Header="Add to library folder…"
+                      <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                                 CommandParameter="{Binding}" />
-                      <MenuItem Header="Remove from library folder"
+                      <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FolderId, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      <MenuItem Header="Tags…"
+                      <MenuItem Header="{DynamicResource Loc.Library.Tags}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).EditTagsCommand}"
                                 CommandParameter="{Binding}" />
-                      <MenuItem Header="Add to collection…"
+                      <MenuItem Header="{DynamicResource Loc.Library.AddToCollection}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RequestAddToCollectionCommand}"
                                 CommandParameter="{Binding}" />
-                      <MenuItem Header="Remove from this collection"
+                      <MenuItem Header="{DynamicResource Loc.Library.RemoveFromThisCollection}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveFromCollectionCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).IsViewingCollection}" />
                       <Separator />
-                      <MenuItem Header="Mark as watched"
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsWatched}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkWatchedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsWatched}" />
-                      <MenuItem Header="Mark as unwatched"
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsUnwatched}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkUnwatchedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWatched}" />
-                      <MenuItem Header="Mark as not new"
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotNew}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkNotNewCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsNew}" />
-                      <MenuItem Header="Mark as downloaded"
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsDownloaded}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkDownloadedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsDownloaded}" />
-                      <MenuItem Header="Mark as not downloaded"
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotDownloaded}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkNotDownloadedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsDownloaded}" />
                       <Separator />
-                      <MenuItem Header="Add to watch later"
+                      <MenuItem Header="{DynamicResource Loc.Library.AddToWatchLater}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToWatchLaterCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding !IsWatchLater}"
-                                ToolTip.Tip="Tartube calls this Waiting. It never downloads the video." />
-                      <MenuItem Header="Remove from watch later"
+                                ToolTip.Tip="{DynamicResource Loc.Library.TartubeCallsThisWaitingIt}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.RemoveFromWatchLater}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveFromWatchLaterCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding IsWatchLater}" />
-                      <MenuItem Header="Bookmark"
+                      <MenuItem Header="{DynamicResource Loc.Library.Bookmark}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).BookmarkCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding !IsBookmarked}" />
-                      <MenuItem Header="Remove bookmark"
+                      <MenuItem Header="{DynamicResource Loc.Library.RemoveBookmark}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveBookmarkCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding IsBookmarked}" />
@@ -1786,40 +1787,40 @@
                       <MenuItem Header="{DynamicResource Loc.Action.RefreshMetadata}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                                 CommandParameter="{Binding}"
-                                ToolTip.Tip="Fetch the title, description, counts and thumbnail again, without downloading the video" />
-                      <MenuItem Header="Convert format…"
+                                ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                ToolTip.Tip="Convert this video to MP4, WebM, MP3, or M4A with FFmpeg" />
-                      <MenuItem Header="Record livestream"
+                                ToolTip.Tip="{DynamicResource Loc.Library.ConvertThisVideoToMP4}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.RecordLivestream}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RecordLivestreamCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWaitingLivestream}"
-                                ToolTip.Tip="Record a live stream now, or an upcoming one when it starts" />
+                                ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
                       <Separator />
-                      <MenuItem Header="Archive (keep)"
+                      <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ArchiveCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsArchived}" />
-                      <MenuItem Header="Unarchive"
+                      <MenuItem Header="{DynamicResource Loc.Library.Unarchive}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).UnarchiveCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsArchived}" />
-                      <MenuItem Header="Mark as missing"
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsMissing}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkMissingCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding !IsMissing}" />
-                      <MenuItem Header="Clear missing mark"
+                      <MenuItem Header="{DynamicResource Loc.Library.ClearMissingMark}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ClearMissingCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding IsMissing}" />
-                      <MenuItem Header="Download again"
+                      <MenuItem Header="{DynamicResource Loc.Library.DownloadAgain}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsFileRemoved}" />
                       <Separator />
-                      <MenuItem Header="Remove from library…"
+                      <MenuItem Header="{DynamicResource Loc.Library.RemoveFromLibraryMenu}"
                                 InputGesture="Delete"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
                                 CommandParameter="{Binding}" />
@@ -1870,7 +1871,7 @@
                                        MinHeight="3"
                                        Height="3"
                                        VerticalAlignment="Bottom"
-                                       ToolTip.Tip="Partly watched"
+                                       ToolTip.Tip="{DynamicResource Loc.Library.PartlyWatched}"
                                        IsVisible="{Binding IsPartlyWatched}" />
 
                           <!-- Watched mark -->
@@ -1881,7 +1882,7 @@
                                   Padding="4,1"
                                   CornerRadius="3"
                                   IsVisible="{Binding IsWatched}">
-                            <TextBlock Text="Watched"
+                            <TextBlock Text="{DynamicResource Loc.Common.Watched}"
                                        FontSize="11"
                                        Foreground="{DynamicResource OnAccentBrush}" />
                           </Border>
@@ -1895,16 +1896,16 @@
                             <Border Background="{DynamicResource SuccessBrush}"
                                     Padding="4,1"
                                     CornerRadius="3"
-                                    ToolTip.Tip="Downloaded and not watched yet"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.DownloadedAndNotWatchedYet}"
                                     IsVisible="{Binding IsNew}">
-                              <TextBlock Text="New"
+                              <TextBlock Text="{DynamicResource Loc.Library.New}"
                                          FontSize="11"
                                          Foreground="{DynamicResource OnAccentBrush}" />
                             </Border>
                             <Border Background="{DynamicResource OverlayBackgroundBrush}"
                                     Padding="3"
                                     CornerRadius="3"
-                                    ToolTip.Tip="In watch later"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.InWatchLater}"
                                     IsVisible="{Binding IsWatchLater}">
                               <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
                                         Width="12" Height="12"
@@ -1913,7 +1914,7 @@
                             <Border Background="{DynamicResource OverlayBackgroundBrush}"
                                     Padding="3"
                                     CornerRadius="3"
-                                    ToolTip.Tip="Bookmarked"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.Bookmarked}"
                                     IsVisible="{Binding IsBookmarked}">
                               <PathIcon Data="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"
                                         Width="12" Height="12"
@@ -1922,7 +1923,7 @@
                             <Border Background="{DynamicResource OverlayBackgroundBrush}"
                                     Padding="3"
                                     CornerRadius="3"
-                                    ToolTip.Tip="Archived"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.Archived}"
                                     IsVisible="{Binding IsArchived}">
                               <PathIcon Data="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"
                                         Width="12" Height="12"
@@ -1939,7 +1940,7 @@
                                   CornerRadius="3"
                                   ToolTip.Tip="Auto-delete removed the files; right-click > Download again brings it back"
                                   IsVisible="{Binding IsFileRemoved}">
-                            <TextBlock Text="Removed (auto-delete)"
+                            <TextBlock Text="{DynamicResource Loc.Library.RemovedAutoDelete}"
                                        FontSize="11"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                           </Border>
@@ -1954,7 +1955,7 @@
                                   CornerRadius="3"
                                   ToolTip.Tip="{Binding MissingReason, FallbackValue='Video is missing on disk or unavailable online'}"
                                   IsVisible="{Binding IsMissing}">
-                            <TextBlock Text="Missing"
+                            <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"
                                        Foreground="{DynamicResource ErrorBrush}" />
                           </Border>
@@ -2016,8 +2017,8 @@
                                           Padding="6"
                                           Cursor="Hand"
                                           IsVisible="{Binding ShowDownloadAction}"
-                                          AutomationProperties.Name="Add to download queue"
-                                          ToolTip.Tip="Download video">
+                                          AutomationProperties.Name="{DynamicResource Loc.Library.AddToDownloadQueue}"
+                                          ToolTip.Tip="{DynamicResource Loc.Library.DownloadVideo}">
                                     <PathIcon Data="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"
                                               Width="14" Height="14"
                                               Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2030,7 +2031,7 @@
                                           BorderThickness="0"
                                           Padding="6"
                                           Cursor="Hand"
-                                          ToolTip.Tip="Open in browser">
+                                          ToolTip.Tip="{DynamicResource Loc.Common.OpenInBrowser}">
                                     <PathIcon Data="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
                                               Width="14" Height="14"
                                               Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2044,7 +2045,7 @@
                                           Padding="6"
                                           Cursor="Hand"
                                           IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                          ToolTip.Tip="Open folder">
+                                          ToolTip.Tip="{DynamicResource Loc.Common.OpenFolder2}">
                                     <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
                                               Width="14" Height="14"
                                               Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2057,7 +2058,7 @@
                                           BorderThickness="0"
                                           Padding="6"
                                           Cursor="Hand"
-                                          ToolTip.Tip="Remove from library">
+                                          ToolTip.Tip="{DynamicResource Loc.Library.RemoveFromLibrary2}">
                                     <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
                                               Width="14" Height="14"
                                               Foreground="{DynamicResource ErrorBrush}" />
@@ -2080,7 +2081,7 @@
                               Cursor="Hand"
                               Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ToggleFavoriteCommand}"
                               CommandParameter="{Binding}"
-                              ToolTip.Tip="Toggle favorite">
+                              ToolTip.Tip="{DynamicResource Loc.Library.ToggleFavorite2}">
                         <Panel>
                           <!-- Filled heart (favorite) -->
                           <PathIcon Data="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
@@ -2137,7 +2138,7 @@
                      FontSize="12"
                      Foreground="{DynamicResource TextSecondaryBrush}">
             <Run Text="{Binding TotalCount}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <Run Text="videos" />
+            <Run Text="{DynamicResource Loc.Common.Videos}" />
           </TextBlock>
 
           <StackPanel x:Name="ArchivalDeckQuickBar"
@@ -2145,10 +2146,10 @@
                       Spacing="4"
                       IsVisible="{Binding ShowDockedQuickBar}">
             <Rectangle Width="1" Height="14" Fill="{DynamicResource BorderBrush}" Margin="4,0" VerticalAlignment="Center"/>
-            <Button Classes="ChipButton" Content="{DynamicResource Loc.Action.PlayAll}" Click="PlayAllVideos" IsEnabled="{Binding HasVideos}" AutomationProperties.Name="Play all videos (dock)" MinHeight="24" Padding="8,2"/>
-            <Button Classes="ChipButton" Content="{DynamicResource Loc.Action.Shuffle}" Click="ShuffleAllVideos" IsEnabled="{Binding HasVideos}" AutomationProperties.Name="Shuffle videos (dock)" MinHeight="24" Padding="8,2"/>
-            <Button Classes="ChipButton" Content="Scan Files" Command="{Binding ScanFilesCommand}" MinHeight="24" Padding="8,2"/>
-            <Button Classes="ChipButton" Content="Open Folder" Command="{Binding OpenLibraryFolderCommand}" MinHeight="24" Padding="8,2"/>
+            <Button Classes="ChipButton" Content="{DynamicResource Loc.Action.PlayAll}" Click="PlayAllVideos" IsEnabled="{Binding HasVideos}" AutomationProperties.Name="{DynamicResource Loc.Library.PlayAllVideosDock}" MinHeight="24" Padding="8,2"/>
+            <Button Classes="ChipButton" Content="{DynamicResource Loc.Action.Shuffle}" Click="ShuffleAllVideos" IsEnabled="{Binding HasVideos}" AutomationProperties.Name="{DynamicResource Loc.Library.ShuffleVideosDock}" MinHeight="24" Padding="8,2"/>
+            <Button Classes="ChipButton" Content="{DynamicResource Loc.Library.ScanFiles}" Command="{Binding ScanFilesCommand}" MinHeight="24" Padding="8,2"/>
+            <Button Classes="ChipButton" Content="{DynamicResource Loc.Common.OpenFolder}" Command="{Binding OpenLibraryFolderCommand}" MinHeight="24" Padding="8,2"/>
           </StackPanel>
         </StackPanel>
 
@@ -2160,14 +2161,14 @@
                       IsVisible="{Binding IsPagedMode}">
             <!-- First Page -->
             <Button Command="{Binding GoToFirstPageCommand}"
-                    ToolTip.Tip="First page"
+                    ToolTip.Tip="{DynamicResource Loc.Library.FirstPage}"
                     Padding="6,4"
                     MinWidth="28">
               <PathIcon Data="M18.41 16.59L13.82 12l4.59-4.59L17 6l-6 6 6 6zM6 6h2v12H6z" Width="14" Height="14" />
             </Button>
             <!-- Previous Page -->
             <Button Command="{Binding GoToPreviousPageCommand}"
-                    ToolTip.Tip="Previous page"
+                    ToolTip.Tip="{DynamicResource Loc.Library.PreviousPage}"
                     Padding="6,4"
                     MinWidth="28">
               <PathIcon Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" Width="14" Height="14" />
@@ -2179,23 +2180,23 @@
                     Padding="12,4"
                     Margin="4,0">
               <TextBlock VerticalAlignment="Center" FontSize="12">
-                <Run Text="Page" />
+                <Run Text="{DynamicResource Loc.Library.Page}" />
                 <Run Text="{Binding CurrentPage}" FontWeight="SemiBold" />
-                <Run Text="of" />
+                <Run Text="{DynamicResource Loc.Library.Of}" />
                 <Run Text="{Binding TotalPages}" FontWeight="SemiBold" />
               </TextBlock>
             </Border>
 
             <!-- Next Page -->
             <Button Command="{Binding GoToNextPageCommand}"
-                    ToolTip.Tip="Next page"
+                    ToolTip.Tip="{DynamicResource Loc.Library.NextPage}"
                     Padding="6,4"
                     MinWidth="28">
               <PathIcon Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Width="14" Height="14" />
             </Button>
             <!-- Last Page -->
             <Button Command="{Binding GoToLastPageCommand}"
-                    ToolTip.Tip="Last page"
+                    ToolTip.Tip="{DynamicResource Loc.Library.LastPage}"
                     Padding="6,4"
                     MinWidth="28">
               <PathIcon Data="M5.59 7.41L10.18 12l-4.59 4.59L7 18l6-6-6-6zM16 6h2v12h-2z" Width="14" Height="14" />
@@ -2213,18 +2214,18 @@
                        VerticalAlignment="Center"
                        FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}" />
-            <TextBlock Text="Loading more…"
+            <TextBlock Text="{DynamicResource Loc.Library.LoadingMore}"
                        VerticalAlignment="Center"
                        FontSize="11.5"
                        Foreground="{DynamicResource AccentBrush}"
                        IsVisible="{Binding IsLoadingMore}" />
             <Button Classes="ChipButton"
-                    Content="Load more"
+                    Content="{DynamicResource Loc.Library.LoadMore}"
                     Command="{Binding LoadNextChunkCommand}"
                     IsVisible="{Binding CanLoadMoreChunks}"
                     MinHeight="24"
                     Padding="8,2"
-                    ToolTip.Tip="Load the next chunk of videos" />
+                    ToolTip.Tip="{DynamicResource Loc.Library.LoadTheNextChunkOf}" />
           </StackPanel>
         </Panel>
 
@@ -2239,16 +2240,16 @@
                         MinHeight="26"
                         Padding="8,2"
                         FontSize="11.5"
-                        AutomationProperties.Name="Continuous scroll mode"
-                        ToolTip.Tip="Switch between paged navigation and continuous virtualized scrolling for large libraries">
-            <TextBlock Text="Continuous scroll" />
+                        AutomationProperties.Name="{DynamicResource Loc.Library.ContinuousScrollMode}"
+                        ToolTip.Tip="{DynamicResource Loc.Library.SwitchBetweenPagedNavigationAnd}">
+            <TextBlock Text="{DynamicResource Loc.Library.ContinuousScroll}" />
           </ToggleButton>
           <TextBlock Text="{Binding PageSizeLabel}"
                      VerticalAlignment="Center"
                      FontSize="12"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <ComboBox x:Name="PageSizeComboBox"
-                    AutomationProperties.Name="Per page"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.PerPage}"
                     SelectionChanged="PageSizeComboBox_SelectionChanged"
                     MinWidth="80"
                     Padding="8,4"
@@ -2277,13 +2278,13 @@
               BorderBrush="{DynamicResource BorderBrush}"
               BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Text="INSPECTOR" Classes="NavGroupLabel" Margin="0" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.INSPECTOR}" Classes="NavGroupLabel" Margin="0" VerticalAlignment="Center"/>
           <Button Grid.Column="1"
                   Classes="SmallIconButton"
                   Width="24" Height="24"
                   Command="{Binding ToggleInspectorCommand}"
-                  ToolTip.Tip="Close inspector"
-                  AutomationProperties.Name="Close inspector">
+                  ToolTip.Tip="{DynamicResource Loc.Library.CloseInspector}"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.CloseInspector}">
             <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" Width="11" Height="11"/>
           </Button>
         </Grid>
@@ -2301,12 +2302,12 @@
                   Width="32" Height="32"
                   Foreground="{DynamicResource TextTertiaryBrush}"
                   HorizontalAlignment="Center"/>
-        <TextBlock Text="Pick a video to inspect"
+        <TextBlock Text="{DynamicResource Loc.Library.PickAVideoToInspect}"
                    FontSize="13"
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource TextPrimaryBrush}"
                    HorizontalAlignment="Center"/>
-        <TextBlock Text="Click any video card or row to inspect its local file details and quick offline actions."
+        <TextBlock Text="{DynamicResource Loc.Library.ClickAnyVideoCardOr}"
                    FontSize="11"
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    TextWrapping="Wrap"
@@ -2373,7 +2374,7 @@
                     Command="{Binding OpenVideoFolderCommand}"
                     CommandParameter="{Binding InspectorVideo}"
                     IsEnabled="{Binding InspectorVideo.FilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    ToolTip.Tip="Reveal in folder">
+                    ToolTip.Tip="{DynamicResource Loc.Library.RevealInFolder}">
               <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" Width="14" Height="14"/>
             </Button>
           </Grid>
@@ -2387,32 +2388,32 @@
                   Padding="12">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.Quality, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Grid.Column="0" Text="Quality" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Common.Quality}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Quality}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right" TextTrimming="CharacterEllipsis" MaxLines="1" ToolTip.Tip="{Binding InspectorVideo.Quality}"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.Format, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Grid.Column="0" Text="Format" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Common.Format}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Format}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right" TextTrimming="CharacterEllipsis" MaxLines="1" ToolTip.Tip="{Binding InspectorVideo.Format}"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.Duration, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Grid.Column="0" Text="Duration" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.Duration}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Duration, StringFormat='{}{0:hh\\:mm\\:ss}'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.FileSizeBytes, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Grid.Column="0" Text="File Size" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.FileSize}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.FileSizeBytes, Converter={StaticResource FileSizeConverter}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <TextBlock Grid.Column="0" Text="Status" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.Status}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right" TextTrimming="CharacterEllipsis" MaxLines="1"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.IsPartlyWatched}">
-                <TextBlock Grid.Column="0" Text="Progress" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.Progress}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.WatchPercent, StringFormat='{}{0:F0}%'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right"/>
               </Grid>
@@ -2425,13 +2426,13 @@
                     HorizontalAlignment="Stretch"
                     Command="{Binding ToggleFavoriteCommand}"
                     CommandParameter="{Binding InspectorVideo}">
-              <TextBlock Text="Toggle Favorite" FontSize="12"/>
+              <TextBlock Text="{DynamicResource Loc.Library.ToggleFavorite}" FontSize="12"/>
             </Button>
             <Button Classes="ChromePillButton"
                     HorizontalAlignment="Stretch"
                     Command="{Binding ShowVideoDetailsCommand}"
                     CommandParameter="{Binding InspectorVideo}">
-              <TextBlock Text="Full Video Info…" FontSize="12"/>
+              <TextBlock Text="{DynamicResource Loc.Library.FullVideoInfo}" FontSize="12"/>
             </Button>
           </StackPanel>
         </StackPanel>
@@ -2457,7 +2458,7 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="14">
-          <TextBlock Text="This is a livestream"
+          <TextBlock Text="{DynamicResource Loc.Common.ThisIsALivestream}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2470,10 +2471,10 @@
                       Margin="0,6,0,0">
             <Button Content="{DynamicResource Loc.Action.Cancel}"
                     Command="{Binding CancelLivestreamQueueCommand}" />
-            <Button Content="Queue anyway"
+            <Button Content="{DynamicResource Loc.Common.QueueAnyway}"
                     Command="{Binding QueueLivestreamAnywayCommand}" />
             <Button Content="{Binding RecordChoiceLabel}"
-                    AutomationProperties.Name="Record"
+                    AutomationProperties.Name="{DynamicResource Loc.Common.Record}"
                     Classes="PrimaryButton"
                     Command="{Binding RecordLivestreamToQueueCommand}" />
           </StackPanel>
@@ -2515,13 +2516,13 @@
                     Margin="0,0,8,4"
                     Command="{Binding CancelDeleteVideoCommand}" />
             <Button Content="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
-                    AutomationProperties.Name="Remove and delete files"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
                     ToolTip.Tip="{DynamicResource Loc.Library.RemoveAndDeleteFilesHint}"
                     Margin="0,0,8,4"
                     Classes="DangerButton"
                     Command="{Binding ConfirmDeleteVideoAndFilesCommand}" />
-            <Button Content="{DynamicResource Loc.Library.RemoveFromLibrary}"
-                    AutomationProperties.Name="Remove from library only"
+            <Button Content="{DynamicResource Loc.Library.RemoveFromLibrary2}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.RemoveFromLibraryOnly}"
                     Margin="0,0,0,4"
                     Classes="PrimaryButton"
                     Command="{Binding ConfirmDeleteVideoCommand}" />
@@ -2539,7 +2540,7 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="14">
-          <TextBlock Text="Remove channel from library?"
+          <TextBlock Text="{DynamicResource Loc.Library.RemoveChannelFromLibrary}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2547,7 +2548,7 @@
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="This removes the channel and all its videos from the library and stops checking it. It cannot be undone. Downloaded files stay on disk."
+          <TextBlock Text="{DynamicResource Loc.Library.ThisRemovesTheChannelAnd}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <StackPanel Orientation="Horizontal"
@@ -2556,7 +2557,7 @@
                       Margin="0,6,0,0">
             <Button Content="{DynamicResource Loc.Action.Cancel}"
                     Command="{Binding CancelRemoveChannelCommand}" />
-            <Button Content="Remove"
+            <Button Content="{DynamicResource Loc.Common.Remove}"
                     Classes="DangerButton"
                     Command="{Binding ConfirmRemoveChannelCommand}" />
           </StackPanel>
@@ -2570,7 +2571,7 @@
             IsVisible="{Binding IsLoading}">
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
         <ProgressBar IsIndeterminate="True" Width="200" Margin="0,0,0,10" />
-        <TextBlock Text="Loading videos..."
+        <TextBlock Text="{DynamicResource Loc.Library.LoadingVideos}"
                    Foreground="{DynamicResource TextPrimaryBrush}"
                    HorizontalAlignment="Center" />
       </StackPanel>
@@ -2586,14 +2587,14 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Add to library folder"
+          <TextBlock Text="{DynamicResource Loc.Library.AddToLibraryFolder}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
           <TextBlock Text="{Binding LibraryFolderPickerTitle}"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Library folders group videos inside Jo3ba. Files on disk are not moved, and a video is in one library folder at a time."
+          <TextBlock Text="{DynamicResource Loc.Library.LibraryFoldersGroupVideosInside}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <Border BorderBrush="{DynamicResource BorderBrush}"
@@ -2602,7 +2603,7 @@
                   MinHeight="80"
                   MaxHeight="300">
             <Grid>
-              <TextBlock Text="No library folders yet"
+              <TextBlock Text="{DynamicResource Loc.Common.NoLibraryFoldersYet}"
                          Margin="12"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center"
@@ -2629,14 +2630,14 @@
           </Border>
           <Grid ColumnDefinitions="Auto,*,Auto,Auto">
             <Button Grid.Column="0"
-                    Content="New library folder…"
+                    Content="{DynamicResource Loc.Library.NewLibraryFolder}"
                     Command="{Binding FolderTreeViewModel.CreateFolderCommand}" />
             <Button Grid.Column="2"
                     Content="{DynamicResource Loc.Action.Cancel}"
                     Margin="0,0,8,0"
                     Command="{Binding CancelAddToLibraryFolderCommand}" />
             <Button Grid.Column="3"
-                    Content="Add"
+                    Content="{DynamicResource Loc.Common.Add}"
                     Classes="PrimaryButton"
                     IsDefault="True"
                     Command="{Binding ConfirmAddToLibraryFolderCommand}" />
@@ -2659,12 +2660,12 @@
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Groups videos inside Jo3ba. Files on disk are not moved."
+          <TextBlock Text="{DynamicResource Loc.Library.GroupsVideosInsideJo3baFiles}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBox x:Name="LibraryFolderNameBox"
-                   AutomationProperties.Name="Library folder name"
-                   Watermark="Library folder name"
+                   AutomationProperties.Name="{DynamicResource Loc.Library.LibraryFolderName}"
+                   Watermark="{DynamicResource Loc.Library.LibraryFolderName}"
                    Text="{Binding FolderTreeViewModel.FolderEditor.FolderName}" />
           <TextBlock Text="{Binding FolderTreeViewModel.FolderEditor.ValidationMessage}"
                      TextWrapping="Wrap"
@@ -2694,7 +2695,7 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Delete library folder?"
+          <TextBlock Text="{DynamicResource Loc.Library.DeleteLibraryFolder2}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2702,10 +2703,10 @@
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Only the library folder is deleted. Its videos stay in the library, their files stay on disk, and its subfolders move up."
+          <TextBlock Text="{DynamicResource Loc.Library.OnlyTheLibraryFolderIs}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
-          <CheckBox AutomationProperties.Name="Put its videos in the parent folder"
+          <CheckBox AutomationProperties.Name="{DynamicResource Loc.Library.PutItsVideosInThe}"
                     IsChecked="{Binding FolderTreeViewModel.MoveVideosToParent}"
                     IsVisible="{Binding FolderTreeViewModel.CanMoveVideosToParent}">
             <TextBlock Text="{Binding FolderTreeViewModel.MoveVideosToParentLabel}" TextWrapping="Wrap" />
@@ -2714,14 +2715,14 @@
             <SelectableTextBlock Text="{Binding FolderTreeViewModel.DeleteError}"
                                  TextWrapping="Wrap"
                                  Foreground="{DynamicResource ErrorBrush}" />
-            <controls:LogActions Text="{Binding FolderTreeViewModel.DeleteError}" CopyLabel="Copy error" />
+            <controls:LogActions Text="{Binding FolderTreeViewModel.DeleteError}" CopyLabel="{DynamicResource Loc.Common.CopyError}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal"
                       HorizontalAlignment="Right"
                       Spacing="8">
             <Button Content="{DynamicResource Loc.Action.Cancel}"
                     Command="{Binding FolderTreeViewModel.CancelDeleteFolderCommand}" />
-            <Button Content="Delete library folder"
+            <Button Content="{DynamicResource Loc.Library.DeleteLibraryFolder}"
                     Classes="DangerButton"
                     Command="{Binding FolderTreeViewModel.ConfirmDeleteFolderCommand}" />
           </StackPanel>
@@ -2743,11 +2744,11 @@
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Keeps the search text, Show, the channel, playlist or library folder and the filters."
+          <TextBlock Text="{DynamicResource Loc.Library.KeepsTheSearchTextShow}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
-          <TextBox AutomationProperties.Name="Saved search name"
-                   Watermark="Saved search name"
+          <TextBox AutomationProperties.Name="{DynamicResource Loc.Library.SavedSearchName}"
+                   Watermark="{DynamicResource Loc.Library.SavedSearchName}"
                    Text="{Binding SavedSearchName}" />
           <TextBlock Text="{Binding SavedSearchNameError}"
                      TextWrapping="Wrap"
@@ -2786,7 +2787,7 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Convert Video Format"
+          <TextBlock Text="{DynamicResource Loc.Library.ConvertVideoFormat}"
                      FontSize="18"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2800,8 +2801,8 @@
                      Foreground="{DynamicResource TextTertiaryBrush}" />
 
           <StackPanel Spacing="4">
-            <TextBlock Text="Output preset" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-            <ComboBox AutomationProperties.Name="Conversion preset"
+            <TextBlock Text="{DynamicResource Loc.Library.OutputPreset}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.ConversionPreset}"
                       HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Presets}"
                       SelectedItem="{Binding SelectedPreset}"
@@ -2818,10 +2819,10 @@
           </StackPanel>
 
           <StackPanel Spacing="4">
-            <TextBlock Text="Additional FFmpeg arguments (optional)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-            <TextBox AutomationProperties.Name="Additional FFmpeg arguments"
+            <TextBlock Text="{DynamicResource Loc.Library.AdditionalFFmpegArgumentsOptional}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Library.AdditionalFFmpegArguments}"
                      Text="{Binding AdditionalArgs}"
-                     Watermark="-preset medium -movflags +faststart"
+                     Watermark="{DynamicResource Loc.Library.PresetMediumMovflagsFaststart}"
                      IsEnabled="{Binding !IsConverting}" />
           </StackPanel>
 
@@ -2838,19 +2839,19 @@
                      IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-            <Button Content="Show output"
+            <Button Content="{DynamicResource Loc.Library.ShowOutput}"
                     Classes="SecondaryButton"
                     Command="{Binding RevealOutputCommand}"
                     IsEnabled="{Binding HasOutputFile}"
-                    AutomationProperties.Name="Show converted file" />
+                    AutomationProperties.Name="{DynamicResource Loc.Library.ShowConvertedFile}" />
             <Button Content="{DynamicResource Loc.Action.Close}"
                     Classes="SecondaryButton"
                     Command="{Binding CloseCommand}"
-                    AutomationProperties.Name="Close convert dialog" />
-            <Button Content="Convert"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.CloseConvertDialog}" />
+            <Button Content="{DynamicResource Loc.Library.Convert}"
                     Classes="PrimaryButton"
                     Command="{Binding StartConversionCommand}"
-                    AutomationProperties.Name="Start conversion" />
+                    AutomationProperties.Name="{DynamicResource Loc.Library.StartConversion}" />
           </StackPanel>
         </StackPanel>
       </Border>

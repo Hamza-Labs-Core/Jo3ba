@@ -187,4 +187,7 @@ public static class LogEvents
     public const string VpnRouteChecked = "VpnRouteChecked";
     /// <summary>A download through a route made no progress and moved to another route</summary>
     public const string VpnRouteStalled = "VpnRouteStalled";
+
+    /// <summary>yt-dlp reported a failed run, but the file it recorded was checked and is complete.</summary>
+    public const string DownloadVerifiedComplete = "DownloadVerifiedComplete";
 }

@@ -64,7 +64,7 @@ public class InitializationService
         }
 
         _splashViewModel.SetComplete();
-        UiFreezeWatch.Activity = "Opening the main window";
+        UiFreezeWatch.Activity = Loc.T("Initialization.OpeningTheMainWindow");
         Log.Information("Application initialization completed successfully");
     }
 
@@ -77,55 +77,55 @@ public class InitializationService
         {
             new InitializationTask
             {
-                StatusMessage = "Checking application directories...",
+                StatusMessage = Loc.T("Initialization.CheckingApplicationDirectories"),
                 Action = async () => await EnsureDirectoriesExistAsync(),
                 IsCritical = true
             },
             new InitializationTask
             {
-                StatusMessage = "Loading configuration...",
+                StatusMessage = Loc.T("Initialization.LoadingConfiguration"),
                 Action = async () => await LoadSettingsAsync(),
                 IsCritical = true
             },
             new InitializationTask
             {
-                StatusMessage = "Initializing database...",
+                StatusMessage = Loc.T("Initialization.InitializingDatabase"),
                 Action = async () => await InitializeDatabaseAsync(),
                 IsCritical = true
             },
             new InitializationTask
             {
-                StatusMessage = "Verifying yt-dlp installation...",
+                StatusMessage = Loc.T("Initialization.VerifyingYtDlpInstallation"),
                 Action = async () => await VerifyYtDlpAsync(),
                 IsCritical = false
             },
             new InitializationTask
             {
-                StatusMessage = "Checking for yt-dlp updates...",
+                StatusMessage = Loc.T("Initialization.CheckingForYtDlpUpdates"),
                 Action = async () => await CheckYtDlpUpdatesAsync(),
                 IsCritical = false
             },
             new InitializationTask
             {
-                StatusMessage = "Checking for application updates...",
+                StatusMessage = Loc.T("Initialization.CheckingForApplicationUpdates"),
                 Action = async () => await CheckAppUpdatesAsync(),
                 IsCritical = false
             },
             new InitializationTask
             {
-                StatusMessage = "Verifying FFmpeg installation...",
+                StatusMessage = Loc.T("Initialization.VerifyingFFmpegInstallation"),
                 Action = async () => await VerifyFFmpegAsync(),
                 IsCritical = false
             },
             new InitializationTask
             {
-                StatusMessage = "Loading download queue...",
+                StatusMessage = Loc.T("Initialization.LoadingDownloadQueue"),
                 Action = async () => await LoadDownloadQueueAsync(),
                 IsCritical = false
             },
             new InitializationTask
             {
-                StatusMessage = "Starting background services...",
+                StatusMessage = Loc.T("Initialization.StartingBackgroundServices"),
                 Action = async () => await StartBackgroundServicesAsync(),
                 IsCritical = false
             },
@@ -180,7 +180,7 @@ public class InitializationService
             Models.BackgroundJob? job = null;
             if (jobs != null)
             {
-                job = await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs.CreateDatabaseJob("Building search index"));
+                job = await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs.CreateDatabaseJob(Loc.T("Initialization.BuildingSearchIndex")));
             }
 
             try
@@ -303,7 +303,7 @@ public class InitializationService
                 var result = await backupService.RunScheduledBackupAsync();
                 if (result is { Success: false })
                 {
-                    ShowBackupProblem(notificationService, "Backup Failed", result.Message);
+                    ShowBackupProblem(notificationService, Loc.T("Initialization.BackupFailed"), result.Message);
                 }
             });
         }
@@ -337,17 +337,17 @@ public class InitializationService
             if (restore.Success)
             {
                 Log.Information("Library restored at startup: {Message}", restore.Message);
-                notificationService?.ShowSuccess("Library Restored", restore.Message, autoDismissSeconds: 15);
+                notificationService?.ShowSuccess(Loc.T("Initialization.LibraryRestored"), restore.Message, autoDismissSeconds: 15);
             }
             else
             {
-                ShowBackupProblem(notificationService, "Restore Failed", restore.Message);
+                ShowBackupProblem(notificationService, Loc.T("Initialization.RestoreFailed"), restore.Message);
             }
         }
 
         if (report.BeforeChange is { Success: false } beforeChange)
         {
-            ShowBackupProblem(notificationService, "Backup Failed", beforeChange.Message);
+            ShowBackupProblem(notificationService, Loc.T("Initialization.BackupFailed"), beforeChange.Message);
         }
     }
 
@@ -423,13 +423,13 @@ public class InitializationService
                 if (settings.Update.AutoUpdateYtDlp)
                 {
                     Log.Information("Auto-updating yt-dlp to {LatestVersion}...", result.LatestVersion);
-                    notificationService?.ShowInfo("Updating yt-dlp", $"Updating to version {result.LatestVersion}...");
+                    notificationService?.ShowInfo(Loc.T("Initialization.UpdatingYtDlp"), Loc.F("Initialization.UpdatingToVersion", result.LatestVersion));
 
                     var updateSuccess = await updateService.UpdateYtDlpAsync();
                     if (updateSuccess)
                     {
                         Log.Information("yt-dlp auto-update completed successfully");
-                        notificationService?.ShowSuccess("yt-dlp Updated", $"Updated to version {result.LatestVersion}");
+                        notificationService?.ShowSuccess("yt-dlp Updated", Loc.F("Initialization.UpdatedToVersion", result.LatestVersion));
                         // Save updated version after update
                         if (settingsService != null)
                         {
@@ -447,21 +447,21 @@ public class InitializationService
                     // Show notification with action button
                     notificationService?.ShowUpdate(
                         "yt-dlp Update Available",
-                        $"Version {result.LatestVersion} is available (you have {result.CurrentVersion})",
+                        Loc.F("Initialization.VersionIsAvailableYouHave2", result.LatestVersion, result.CurrentVersion),
                         async () =>
                         {
                             Log.Information("User initiated yt-dlp update from notification");
                             var success = await updateService.UpdateYtDlpAsync();
                             if (success)
                             {
-                                notificationService?.ShowSuccess("yt-dlp Updated", "Update completed successfully!");
+                                notificationService?.ShowSuccess("yt-dlp Updated", Loc.T("Initialization.UpdateCompletedSuccessfully"));
                             }
                             else
                             {
                                 UpdateService.ShowUpdateFailure(notificationService, updateService);
                             }
                         },
-                        "Update Now"
+                        Loc.T("Initialization.UpdateNow")
                     );
                 }
             }
@@ -495,8 +495,8 @@ public class InitializationService
                 if (pendingResult.Success)
                 {
                     notificationService?.ShowSuccess(
-                        "Jo3ba Updated",
-                        $"Successfully updated to version {pendingResult.TargetVersion}.",
+                        Loc.T("Initialization.Jo3baUpdated"),
+                        Loc.F("Initialization.SuccessfullyUpdatedToVersion", pendingResult.TargetVersion),
                         autoDismissSeconds: 10);
                 }
                 else
@@ -507,9 +507,9 @@ public class InitializationService
                     notificationService?.Show(new Models.AppNotification
                     {
                         Type = Models.NotificationType.Error,
-                        Title = "App Update Failed",
-                        Message = $"Update to {pendingResult.TargetVersion} failed and was rolled back. {pendingResult.ErrorMessage}",
-                        ActionText = "View update logs",
+                        Title = Loc.T("Initialization.AppUpdateFailed"),
+                        Message = Loc.F("Initialization.UpdateToFailedAndWas", pendingResult.TargetVersion, pendingResult.ErrorMessage),
+                        ActionText = Loc.T("Initialization.ViewUpdateLogs"),
                         OnAction = () =>
                         {
                             if (!string.IsNullOrWhiteSpace(logDir) && System.IO.Directory.Exists(logDir))
@@ -563,22 +563,22 @@ public class InitializationService
                     if (result.CanDownloadInApp)
                     {
                         notificationService?.ShowUpdate(
-                            "Jo3ba Update Available",
-                            $"Version {result.LatestVersion} is available (you have {result.CurrentVersion}).",
+                            Loc.T("Initialization.Jo3baUpdateAvailable"),
+                            Loc.F("Initialization.VersionIsAvailableYouHave", result.LatestVersion, result.CurrentVersion),
                             () => _ = DownloadAndNotifyAppUpdateAsync(appUpdateService, notificationService, result),
-                            "Download Update");
+                            Loc.T("Settings.Tools.DownloadUpdate"));
                     }
                     else if (AppUpdateService.IsSafeReleaseUrl(result.ReleasePageUrl))
                     {
                         notificationService?.ShowUpdate(
-                            "Jo3ba Update Available",
-                            $"Version {result.LatestVersion} is available on GitHub.",
+                            Loc.T("Initialization.Jo3baUpdateAvailable"),
+                            Loc.F("Initialization.VersionIsAvailableOnGitHub", result.LatestVersion),
                             () => SystemShell.Start(new System.Diagnostics.ProcessStartInfo
                             {
                                 FileName = result.ReleasePageUrl!,
                                 UseShellExecute = true
                             }),
-                            "Open Release Page");
+                            Loc.T("Initialization.OpenReleasePage"));
                     }
                 }
                 catch (Exception bgEx)
@@ -601,8 +601,8 @@ public class InitializationService
         try
         {
             notificationService?.ShowInfo(
-                "Downloading Update",
-                $"Downloading Jo3ba {checkResult.LatestVersion}...");
+                Loc.T("Initialization.DownloadingUpdate"),
+                Loc.F("Initialization.DownloadingJo3ba", checkResult.LatestVersion));
 
             var staged = await appUpdateService.DownloadAndStageUpdateAsync(checkResult);
             if (staged == null)
@@ -612,8 +612,8 @@ public class InitializationService
             }
 
             notificationService?.ShowUpdate(
-                "Update Ready to Install",
-                $"Jo3ba {staged.Version} has been verified and staged. Restart to finish updating.",
+                Loc.T("Initialization.UpdateReadyToInstall"),
+                Loc.F("Initialization.Jo3baHasBeenVerifiedAnd", staged.Version),
                 // The same as Settings' Restart & Update, which first shows that the app is closing to install it
                 () => global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
@@ -623,7 +623,7 @@ public class InitializationService
                         main.RestartAndApplyAppUpdateCommand.Execute(null);
                     }
                 }),
-                "Restart & Update");
+                Loc.T("Settings.Tools.RestartUpdate"));
         }
         catch (Exception ex)
         {
@@ -723,7 +723,7 @@ public class InitializationService
                     deleted: result => _serviceProvider.GetService<INotificationService>()?.ShowEvent(DesktopNotifications.AppEvent.AutoDeleted, new Models.AppNotification
                     {
                         Type = Models.NotificationType.Info,
-                        Title = "Auto-delete removed old downloads",
+                        Title = Loc.T("Initialization.AutoDeleteRemovedOldDownloads"),
                         Message = result.Summary,
                         Details = string.Join(Environment.NewLine, result.Lines),
                         AutoDismissSeconds = 20

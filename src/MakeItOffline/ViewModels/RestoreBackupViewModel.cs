@@ -42,7 +42,7 @@ public partial class RestoreBackupViewModel : ViewModelBase
 
     /// <summary>What the check found, or what went wrong. Shown with the log buttons.</summary>
     [ObservableProperty]
-    private string _checkText = "Pick a backup to check it.";
+    private string _checkText = Loc.T("RestoreBackup.PickABackupToCheck");
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
@@ -60,7 +60,7 @@ public partial class RestoreBackupViewModel : ViewModelBase
     public bool IsChoosing => !IsConfirming;
 
     public string ConfirmText =>
-        $"This replaces the whole library — channels, playlists, videos, their folders and the download queue — with " +
+        Loc.T("RestoreBackup.ThisReplacesTheWholeLibrary") +
         $"{Path.GetFileName(ChosenPath)}. Changes made since that backup are lost. The current library is backed up " +
         "first, and the app restarts to finish.";
 
@@ -96,7 +96,7 @@ public partial class RestoreBackupViewModel : ViewModelBase
         ChosenPath = path;
         CanRestore = false;
         IsConfirming = false;
-        CheckText = $"Checking {Path.GetFileName(path)}…";
+        CheckText = Loc.F("RestoreBackup.Checking", Path.GetFileName(path));
 
         var check = await _backups.CheckAsync(path);
         if (number != _checkNumber)
@@ -144,7 +144,7 @@ public partial class RestoreBackupViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Restore from {Path} failed", ChosenPath);
-            CheckText = $"The restore failed: {ex.Message}";
+            CheckText = Loc.F("RestoreBackup.TheRestoreFailed", ex.Message);
             IsConfirming = false;
         }
         finally

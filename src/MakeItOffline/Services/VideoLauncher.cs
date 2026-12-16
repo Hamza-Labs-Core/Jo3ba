@@ -20,7 +20,7 @@ namespace MakeItOffline.Avalonia.Services;
 public sealed class VideoLauncher
 {
     /// <summary>Title of the notice shown when a video could not be played.</summary>
-    public const string ErrorTitle = "Could not play the video";
+    public static string ErrorTitle => Loc.T("Player.CouldNotPlayTitle");
 
     private readonly AppSettings _settings;
     private readonly ILoggerService _logger;
@@ -116,7 +116,7 @@ public sealed class VideoLauncher
         {
             VideoPlayerChoice.SystemDefault => OpenFileWithDefaultApp(files[0]),
             VideoPlayerChoice.External => OpenWithPlayerProgram(files),
-            _ => "The built-in player opens in Jo3ba's window."
+            _ => Loc.T("Player.BuiltInOpensInWindow")
         };
     }
 
@@ -133,7 +133,7 @@ public sealed class VideoLauncher
         return OpenFileWithDefaultApp(path);
     }
 
-    private const string MissingFileMessage = "The video file is missing. Download it again, or check the download folder in Settings.";
+    private static string MissingFileMessage => Loc.T("Player.VideoFileMissing");
 
     private string? OpenFileWithDefaultApp(string file)
     {
@@ -146,7 +146,7 @@ public sealed class VideoLauncher
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
         {
             _logger.LogError(ex, "The default app could not open the video");
-            return $"No app opened the video: {ex.Message}";
+            return Loc.F("Player.NoAppOpenedTheVideo", ex.Message);
         }
     }
 
@@ -157,20 +157,20 @@ public sealed class VideoLauncher
         if (program.Length == 0)
         {
             _logger.LogWarning("External player chosen but no program set");
-            return "Choose the player program in Settings → General → Playback.";
+            return Loc.T("Player.ChooseProgramInSettings");
         }
 
         var bundle = OperatingSystem.IsMacOS() && ExternalPlayer.IsAppBundle(program) && _directoryExists(program);
         if (!bundle && Path.IsPathFullyQualified(program) && !_fileExists(program))
         {
             _logger.LogWarning("External player not found at {Program}", program);
-            return $"The player program was not found: {program}. Check Settings → General → Playback.";
+            return Loc.F("Player.ProgramNotFound", program);
         }
 
         if (ExternalPlayer.SplitArguments(_settings.ExternalPlayerArguments) == null)
         {
             _logger.LogWarning("External player arguments have a quote that is not closed");
-            return "A quote in the player arguments is not closed. Check Settings → General → Playback.";
+            return Loc.T("Player.ArgsQuoteNotClosed");
         }
 
         var start = ExternalPlayer.BuildStartInfo(program, _settings.ExternalPlayerArguments, files, bundle);
@@ -184,7 +184,7 @@ public sealed class VideoLauncher
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
         {
             _logger.LogError(ex, "External player {Program} could not start", program);
-            return $"{Path.GetFileName(program.TrimEnd('/'))} could not start: {ex.Message}";
+            return Loc.F("Player.ProgramCouldNotStart", Path.GetFileName(program.TrimEnd('/')), ex.Message);
         }
     }
 }

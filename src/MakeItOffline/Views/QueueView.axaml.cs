@@ -45,7 +45,7 @@ public partial class QueueView : UserControl
                 return;
             row.BringIntoView();
             var button = row.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(b => AutomationProperties.GetName(b) == "Show terminal");
+                .FirstOrDefault(b => AutomationProperties.GetName(b) == Loc.T("Queue.ShowTerminal"));
             (button as Control ?? row).Focus();
         }, DispatcherPriority.Loaded);
     }
@@ -85,7 +85,7 @@ public partial class QueueView : UserControl
         {
             button.Content = "Copied";
             await Task.Delay(1500);
-            button.Content = "Copy output";
+            button.Content = Loc.T("Queue.CopyOutput");
         }
     }
 }

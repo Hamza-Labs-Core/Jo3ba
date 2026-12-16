@@ -13,20 +13,18 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public static class SubscriptionSwitches
 {
-    public const string DontCheckLabel = "Don't check";
-    public const string DontDownloadLabel = "Don't download";
+    public static string DontCheckLabel => Loc.T("Subscriptions.DontCheck");
+    public static string DontDownloadLabel => Loc.T("Subscriptions.DontDownload");
 
-    public const string DontCheckTip =
-        "Check All, ticked checks, background checks and schedules skip it. Its own Check still works.";
+    public static string DontCheckTip => Loc.T("Subscriptions.DontCheckTip");
 
-    public const string DontDownloadTip =
-        "Checks still add its new videos to the library, but nothing downloads them by itself.";
+    public static string DontDownloadTip => Loc.T("Subscriptions.DontDownloadTip");
 
     /// <summary>The menu item that turns "Don't check" on, or off again.</summary>
-    public static string DontCheckMenuHeader(bool on) => on ? "Allow checks" : DontCheckLabel;
+    public static string DontCheckMenuHeader(bool on) => on ? Loc.T("Subscriptions.AllowChecks") : DontCheckLabel;
 
     /// <summary>The menu item that turns "Don't download" on, or off again.</summary>
-    public static string DontDownloadMenuHeader(bool on) => on ? "Allow downloads" : DontDownloadLabel;
+    public static string DontDownloadMenuHeader(bool on) => on ? Loc.T("Subscriptions.AllowDownloads") : DontDownloadLabel;
 
     /// <summary>The channels a check of many runs on: those with "Don't check" are left out and logged.</summary>
     public static List<Channel> Checkable(IEnumerable<Channel> channels, string check, ILoggerService logger)

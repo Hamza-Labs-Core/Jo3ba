@@ -24,27 +24,27 @@
     <WrapPanel Orientation="Horizontal">
       <!-- Uploader -->
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Uploader" />
-        <TextBox AutomationProperties.Name="Uploader"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.Common.Uploader}" />
+        <TextBox AutomationProperties.Name="{DynamicResource Loc.Common.Uploader}"
                  Text="{Binding Uploader}"
-                 Watermark="Part of the name"
+                 Watermark="{DynamicResource Loc.LibraryFiltersPanel.PartOfTheName}"
                  Width="200" />
       </StackPanel>
 
       <!-- Length -->
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Length (minutes)" />
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.LengthMinutes}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <NumericUpDown AutomationProperties.Name="Shortest (minutes)"
+          <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Common.ShortestMinutes}"
                          Value="{Binding MinDurationMinutes}"
-                         Watermark="Min"
+                         Watermark="{DynamicResource Loc.LibraryFiltersPanel.Min}"
                          Minimum="0"
                          FormatString="0.##"
                          Width="110" />
-          <TextBlock Text="to" VerticalAlignment="Center" />
-          <NumericUpDown AutomationProperties.Name="Longest (minutes)"
+          <TextBlock Text="{DynamicResource Loc.Common.To}" VerticalAlignment="Center" />
+          <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Common.LongestMinutes}"
                          Value="{Binding MaxDurationMinutes}"
-                         Watermark="Max"
+                         Watermark="{DynamicResource Loc.LibraryFiltersPanel.Max}"
                          Minimum="0"
                          FormatString="0.##"
                          Width="110" />
@@ -53,18 +53,18 @@
 
       <!-- File size -->
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="File size (MB)" />
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.FileSizeMB}" />
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <NumericUpDown AutomationProperties.Name="Smallest (MB)"
+          <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.SmallestMB}"
                          Value="{Binding MinFileSizeMB}"
-                         Watermark="Min"
+                         Watermark="{DynamicResource Loc.LibraryFiltersPanel.Min}"
                          Minimum="0"
                          FormatString="0.##"
                          Width="110" />
-          <TextBlock Text="to" VerticalAlignment="Center" />
-          <NumericUpDown AutomationProperties.Name="Largest (MB)"
+          <TextBlock Text="{DynamicResource Loc.Common.To}" VerticalAlignment="Center" />
+          <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.LargestMB}"
                          Value="{Binding MaxFileSizeMB}"
-                         Watermark="Max"
+                         Watermark="{DynamicResource Loc.LibraryFiltersPanel.Max}"
                          Minimum="0"
                          FormatString="0.##"
                          Width="110" />
@@ -73,29 +73,29 @@
 
       <!-- Quality and format -->
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Quality" />
-        <TextBox AutomationProperties.Name="Quality"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.Common.Quality}" />
+        <TextBox AutomationProperties.Name="{DynamicResource Loc.Common.Quality}"
                  Text="{Binding Quality}"
-                 Watermark="e.g. 1080p"
+                 Watermark="{DynamicResource Loc.LibraryFiltersPanel.EG1080p}"
                  Width="120" />
       </StackPanel>
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Format" />
-        <TextBox AutomationProperties.Name="Format"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.Common.Format}" />
+        <TextBox AutomationProperties.Name="{DynamicResource Loc.Common.Format}"
                  Text="{Binding Format}"
-                 Watermark="e.g. mp4"
+                 Watermark="{DynamicResource Loc.LibraryFiltersPanel.EGMp4}"
                  Width="120" />
       </StackPanel>
 
       <!-- Tag: the same filter as the Tags section of the sidebar; it applies at once -->
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Tag" />
-        <ComboBox AutomationProperties.Name="Filter by tag"
-                  PlaceholderText="Any tag"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.Tag}" />
+        <ComboBox AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.FilterByTag}"
+                  PlaceholderText="{DynamicResource Loc.LibraryFiltersPanel.AnyTag}"
                   Width="180"
                   ItemsSource="{Binding $parent[views:LibraryView].((vm:LibraryViewModel)DataContext).AllTags, FallbackValue={x:Null}}"
                   SelectedItem="{Binding $parent[views:LibraryView].((vm:LibraryViewModel)DataContext).SelectedTagFilter, FallbackValue={x:Null}}"
-                  ToolTip.Tip="Only videos with this tag. Reset filters clears it.">
+                  ToolTip.Tip="{DynamicResource Loc.LibraryFiltersPanel.OnlyVideosWithThisTag}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:TagViewModel">
               <TextBlock Text="{Binding Name}" />
@@ -107,23 +107,23 @@
 
     <WrapPanel Orientation="Horizontal">
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Downloaded after" />
-        <DatePicker AutomationProperties.Name="Downloaded after"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.DownloadedAfter}" />
+        <DatePicker AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.DownloadedAfter}"
                     SelectedDate="{Binding DownloadedAfter}" />
       </StackPanel>
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Downloaded before" />
-        <DatePicker AutomationProperties.Name="Downloaded before"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.DownloadedBefore}" />
+        <DatePicker AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.DownloadedBefore}"
                     SelectedDate="{Binding DownloadedBefore}" />
       </StackPanel>
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Uploaded after" />
-        <DatePicker AutomationProperties.Name="Uploaded after"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.UploadedAfter}" />
+        <DatePicker AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.UploadedAfter}"
                     SelectedDate="{Binding UploadedAfter}" />
       </StackPanel>
       <StackPanel Margin="0,0,16,8">
-        <TextBlock Classes="FilterLabel" Text="Uploaded before" />
-        <DatePicker AutomationProperties.Name="Uploaded before"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.UploadedBefore}" />
+        <DatePicker AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.UploadedBefore}"
                     SelectedDate="{Binding UploadedBefore}" />
       </StackPanel>
     </WrapPanel>
@@ -131,13 +131,13 @@
     <!-- Find videos near a date (±N days) -->
     <WrapPanel Orientation="Horizontal">
       <StackPanel Margin="0,0,12,4">
-        <TextBlock Classes="FilterLabel" Text="Find videos near date" />
-        <DatePicker AutomationProperties.Name="Near date"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.FindVideosNearDate}" />
+        <DatePicker AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.NearDate}"
                     SelectedDate="{Binding NearDate}" />
       </StackPanel>
       <StackPanel Margin="0,0,12,4">
-        <TextBlock Classes="FilterLabel" Text="Within (± days)" />
-        <NumericUpDown AutomationProperties.Name="Near date window days"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.WithinDays}" />
+        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.NearDateWindowDays}"
                        Value="{Binding NearDateDays}"
                        Minimum="0"
                        Maximum="3650"
@@ -146,24 +146,24 @@
                        Width="105" />
       </StackPanel>
       <StackPanel Margin="0,0,12,4">
-        <TextBlock Classes="FilterLabel" Text="Date type" />
-        <ComboBox AutomationProperties.Name="Near date field"
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.LibraryFiltersPanel.DateType}" />
+        <ComboBox AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.NearDateField}"
                   Width="130"
                   ItemsSource="{Binding NearDateFieldChoices}"
                   SelectedItem="{Binding NearDateField}" />
       </StackPanel>
-      <Button Content="Find near date"
+      <Button Content="{DynamicResource Loc.LibraryFiltersPanel.FindNearDate}"
               VerticalAlignment="Bottom"
               Margin="0,0,0,4"
               Command="{Binding ApplyNearDateCommand}"
-              AutomationProperties.Name="Find near date"
-              ToolTip.Tip="Filter videos uploaded or downloaded within ±N days of the chosen date" />
+              AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.FindNearDate}"
+              ToolTip.Tip="{DynamicResource Loc.LibraryFiltersPanel.FilterVideosUploadedOrDownloaded}" />
     </WrapPanel>
 
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-      <Button Content="Save search…"
+      <Button Content="{DynamicResource Loc.LibraryFiltersPanel.SaveSearch}"
               Command="{Binding RequestSaveCommand}"
-              ToolTip.Tip="Keep this search, Show and these filters under a name in the sidebar" />
+              ToolTip.Tip="{DynamicResource Loc.LibraryFiltersPanel.KeepThisSearchShowAnd}" />
       <Button Content="{DynamicResource Loc.Action.ResetFilters}"
               Command="{Binding ResetCommand}" />
       <Button Content="{DynamicResource Loc.Action.Apply}"

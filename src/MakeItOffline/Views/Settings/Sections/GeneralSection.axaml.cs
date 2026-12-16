@@ -17,7 +17,7 @@ public partial class GeneralSection : UserControl
     private async void BrowsePlayer_Click(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } owner && DataContext is MainWindowViewModel vm &&
-            await FilePickers.PickFileAsync(owner, new FilePickerOpenOptions { Title = "Choose the video player program" }) is { } file)
+            await FilePickers.PickFileAsync(owner, new FilePickerOpenOptions { Title = Loc.T("General.ChoosePlayerProgram") }) is { } file)
             vm.SettingsScreen.ExternalPlayerPath = file;
     }
 }
