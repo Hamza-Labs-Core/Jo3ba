@@ -215,7 +215,8 @@ their metadata, mark them downloaded or not downloaded, **Remove…** them, or *
 
 ### A video's menu
 
-Right-click a video for, among others: **Open in default player**, **Open in browser**, **Open via mirror**,
+Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**,
+**Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
 **Convert format…** (needs FFmpeg), **Refresh metadata**, **Mark as downloaded** or **Mark as not downloaded**,
 **Mark as missing**, **Record livestream**, **Download again** and **Remove from library…**.
@@ -271,9 +272,29 @@ one after another.
 - **Speed**, **Audio** and **CC** menus choose the speed, the audio track (including dubbed tracks) and subtitles.
   Subtitles start off. Click **CC** or press `C` to turn them on.
 - Playback progress is saved. At 90% the video is marked watched and taken off Watch later.
-- To use another player, choose **Open in default player** in the video's menu.
 
 See [Keyboard shortcuts](#keyboard-shortcuts) for the player keys.
+
+### Use another player
+
+**Settings → General → Playback → Play videos with** chooses what plays videos:
+
+- **Built-in player**, the default. It saves where you stopped and marks videos watched.
+- **System default app**: the app your system opens video files with. It gets one video at a time.
+- **Another program**: a player such as mpv, VLC, MPC-HC or IINA. Pick one from **Players found on this computer**,
+  or type its path or use **Browse…**. **Player arguments** are passed to it. `{file}` stands for the video; on
+  its own it stands for every video of **Play All** or **Shuffle**. Without `{file}` the videos come last. For
+  example, `--fs {file}` starts mpv in fullscreen.
+
+The play buttons, **Play** in a video's menu, **Play All**, **Shuffle**, and **Play** in the Queue and Find
+Duplicates all use this choice. A video's menu still has **Open in built-in player** and **Open with default app**.
+
+Another player doesn't tell Jo3ba how far you watched. So Jo3ba doesn't mark the video watched, doesn't save where
+you stopped, and it doesn't show in **Continue watching**. Mark it watched from its menu. The built-in player still
+resumes from where it last stopped.
+
+Jo3ba starts the player directly, never through a command shell, so file names can't run commands. If the player
+can't start, a notice says why. The log notes which player started and how many files it got.
 
 ---
 
@@ -410,7 +431,7 @@ save by themselves. Each page has **Reset to defaults**.
 
 | Page | What is on it |
 |---|---|
-| General | Interface language, theme, layout style; library scrolling and hover preview; start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
+| General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
 | Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
@@ -623,7 +644,8 @@ are already split.
 - On Linux, install VLC.
 - Check that the file is complete. **Library → Tools → Scan Files** and the **Missing** view help find moved or
   deleted files.
-- Try **Open in default player** from the video's menu.
+- Try **Open with default app** or **Open in built-in player** from the video's menu.
+- If you chose another player, check its path in **Settings → General → Playback**.
 
 ### Library search misses videos
 

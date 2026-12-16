@@ -140,7 +140,7 @@ def main() -> int:
                 if clip.name in mio("text"):
                     break
                 time.sleep(0.2)
-            print(use_play_button("menu", "Open in default player"))
+            print(use_play_button("menu", "Open with default app"))
             if str(clip).casefold() not in mio("opened").casefold():
                 failed.append(f"default player menu for {clip.name}")
             print(use_play_button("click"))

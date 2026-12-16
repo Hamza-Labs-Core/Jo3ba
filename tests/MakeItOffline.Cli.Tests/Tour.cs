@@ -1110,6 +1110,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Check the clipboard all the time", "off");
         await DoAsync("set", "Watch the clipboard for video links", watching);
 
+        // Playback: another player program shows its program, the players found and its arguments
+        await DoAsync("set", "Play videos with", "Another program");
+        await LookAsync();
+        await DoAsync("set", "Play videos with", "Built-in player");
+
         await DoAsync("click", "item:Downloads");
         await DoAsync("set", "expander:Advanced: unfinished files", "on");
         await DoAsync("set", "Use yt-dlp download archive", "on");

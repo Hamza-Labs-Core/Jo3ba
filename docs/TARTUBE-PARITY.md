@@ -200,8 +200,8 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
-| PL1 | Play in the system's default player | Done | **Open in default player** in Library menus | Doesn't record watch progress. |
-| PL2 | Choose an external player program | Missing | | |
+| PL1 | Play in the system's default player | Done | **Play videos with** → System default app (Settings → General → Playback); **Open with default app** in Library menus | Doesn't record watch progress. |
+| PL2 | Choose an external player program | Done | `Services/ExternalPlayer.cs`, `Services/VideoLauncher.cs`, `Views/VideoPlayback.cs`; Settings → General → Playback (program, arguments with `{file}`, players found); `tests/.../ExternalPlayerTests.cs` | Doesn't mark videos watched or save where you stopped. **Open in built-in player** stays in Library menus. |
 | PL3 | Player with seek, speed, fullscreen, audio and subtitle tracks | Done | LibVLC, `ViewModels/VideoPlayerViewModel.cs`, `Views/PlayerWindow.cs`; `tests/.../PlayerSeekTests.cs` | Tartube has no built-in player. |
 | PL4 | Watched state, resume position | Done | Marks watched at 90%; resumes; Continue watching view; `tests/.../WatchHistoryRepositoryTests.cs` | Built-in player only. |
 | PL5 | Continuous, playlist, shuffle, repeat | Done | Play All, Shuffle; `tests/.../PlaybackQueueTests.cs` | |

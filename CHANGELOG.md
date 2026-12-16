@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
+- Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
+- **Play** and **Open in built-in player** in a video's right-click menu in the Library.
+- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+
 ### Changed
 - A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
@@ -19,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 - Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
 - The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
+- **Open in default player** in a video's menu is now called **Open with default app**.
+- Only the built-in player marks videos watched and saves where you stopped. Another player doesn't tell Jo3ba how far you got.
 
 ## [0.3.50-beta] - 2026-12-15
 

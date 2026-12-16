@@ -8,7 +8,7 @@ control moves under its text.
 
 | # | Page (`SettingsSection`) | What is on it |
 |---|---|---|
-| 1 | General (`General`) | Interface language; theme; layout style; *Library & browsing*: continuous scroll, video hover preview; *Notifications*: start with the system, tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval; *Confirmations*: before removing a video, before removing a channel or playlist, before clearing the queue |
+| 1 | General (`General`) | Interface language; theme; layout style; *Library & browsing*: continuous scroll, video hover preview; *Playback*: play videos with (built-in player, system default app, another program), and for another program: players found on this computer, player program (Browse…), player arguments with `{file}`; *Notifications*: start with the system, tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval; *Confirmations*: before removing a video, before removing a channel or playlist, before clearing the queue |
 | 2 | Downloads (`Downloads`) | Download folder (Browse / Open); external downloader (path, extra arguments, aria2c preset); downloads at the same time; downloads from one site at the same time; pause between downloads (seconds); resume unfinished downloads at start; *Saved with each video*: thumbnail, description, video details (.info.json), video comments, dubbed audio tracks; *Advanced: unfinished files & archive*: keep unfinished (.part) files, use the yt-dlp download archive, archive file path |
 | 3 | Quality & formats (`Quality`) | Video quality; *SponsorBlock*: mode and segments; *Download profiles* (built-in and own, editor) |
 | 4 | Subtitles (`Subtitles`) | `SubtitleSettingsPanel`, bound to `MainWindowViewModel.Subtitles`: save subtitles, all or chosen languages, languages to save, include auto-generated, include live chat, subtitle format, convert to this format, embed in video file |
@@ -62,7 +62,7 @@ the Library. Auto-delete there only works while the Settings switch is on.
 ## Where new settings go
 
 Put a setting on the page whose description in the list fits it (`SettingsViewModel.Categories`): General for
-how the app looks and behaves, Downloads for what one download does and saves, Quality & formats for quality,
+how the app looks and behaves (including which player plays videos), Downloads for what one download does and saves, Quality & formats for quality,
 profiles and SponsorBlock, Subtitles for subtitles, Subscriptions for checks and livestreams, Network for
 sign-in, speed, proxy, VPN and mirrors, Library & storage for the database, backups and disk space, Tools &
 updates for yt-dlp, FFmpeg and app updates, and Advanced for logging and anything most people never change.
