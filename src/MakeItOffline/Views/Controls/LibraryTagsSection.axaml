@@ -8,8 +8,8 @@
   <StackPanel x:Name="TagsSection" Spacing="6">
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
       <TextBox Grid.Column="0"
-               AutomationProperties.Name="Filter tags"
-               Watermark="Filter tags"
+               AutomationProperties.Name="{DynamicResource Loc.LibraryTagsSection.FilterTags}"
+               Watermark="{DynamicResource Loc.LibraryTagsSection.FilterTags}"
                MinHeight="28" Height="28" FontSize="12" Padding="8,4"
                Text="{Binding TagSearchQuery}"
                IsVisible="{Binding HasTags}" />
@@ -18,14 +18,14 @@
                     Content="{Binding ShowAllTagsLabel}"
                     IsChecked="{Binding ShowAllTags}"
                     IsVisible="{Binding HasMoreTags}"
-                    ToolTip.Tip="Show every tag, not only the most used" />
+                    ToolTip.Tip="{DynamicResource Loc.LibraryTagsSection.ShowEveryTagNotOnly}" />
       <Button Grid.Column="2"
               Classes="ChipButton"
-              Content="Manage tags…"
+              Content="{DynamicResource Loc.LibraryTagsSection.ManageTags}"
               Command="{Binding ManageTagsCommand}"
-              ToolTip.Tip="Rename, recolour or delete tags. Deleting a tag keeps its videos." />
+              ToolTip.Tip="{DynamicResource Loc.LibraryTagsSection.RenameRecolourOrDeleteTags}" />
     </Grid>
-    <TextBlock Text="No tags yet. Tag videos from their menu (Tags…) or the selection toolbar."
+    <TextBlock Text="{DynamicResource Loc.LibraryTagsSection.NoTagsYetTagVideos}"
                FontSize="12"
                TextWrapping="Wrap"
                Foreground="{DynamicResource TextTertiaryBrush}"

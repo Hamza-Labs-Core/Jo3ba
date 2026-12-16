@@ -13,9 +13,9 @@
         <Style Selector="SelectableTextBlock">
             <Setter Property="ContextFlyout">
                 <MenuFlyout>
-                    <MenuItem Header="Copy" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
+                    <MenuItem Header="{DynamicResource Loc.Common.Copy}" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
                               InputGesture="Ctrl+C" />
-                    <MenuItem Header="Select all" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
+                    <MenuItem Header="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
                               InputGesture="Ctrl+A" />
                 </MenuFlyout>
             </Setter>
@@ -62,33 +62,33 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                         <SelectableTextBlock x:Name="DetailsChannelName" Text="{Binding DetailsChannel.Name}"
                                              FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis"
-                                             AutomationProperties.Name="Channel name" />
+                                             AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelName}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <SelectableTextBlock x:Name="DetailsChannelUrl" Text="{Binding DetailsChannel.Url}"
                                                  FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
                                                  TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                  ToolTip.Tip="{Binding DetailsChannel.Url}"
-                                                 AutomationProperties.Name="Channel address" />
-                            <Button Grid.Column="1" Content="Copy" Classes="SecondaryButton CopyValue"
+                                                 AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelAddress}" />
+                            <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Copy}" Classes="SecondaryButton CopyValue"
                                     Command="{Binding CopyDetailsTextCommand}"
                                     CommandParameter="{Binding DetailsChannel.Url}"
-                                    ToolTip.Tip="Copy the channel's address"
-                                    AutomationProperties.Name="Copy channel address" />
+                                    ToolTip.Tip="{DynamicResource Loc.ChannelDetailsPanel.CopyTheChannelSAddress}"
+                                    AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.CopyChannelAddress}" />
                         </Grid>
                         <SelectableTextBlock Text="{Binding DetailsProfile}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                         <SelectableTextBlock Text="{Binding DetailsChannel.Description}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
                                              TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
                                              ToolTip.Tip="{Binding DetailsChannel.Description}"
-                                             AutomationProperties.Name="Channel description"
+                                             AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelDescription}"
                                              IsVisible="{Binding DetailsChannel.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
-                    <Button Grid.Column="2" Content="Refresh avatar" Classes="SecondaryButton"
+                    <Button Grid.Column="2" Content="{DynamicResource Loc.ChannelDetailsPanel.RefreshAvatar}" Classes="SecondaryButton"
                             VerticalAlignment="Top" Padding="10,5" FontSize="12"
                             Command="{Binding RefreshChannelAvatarCommand}"
                             CommandParameter="{Binding DetailsChannel}"
                             IsEnabled="{Binding !IsRefreshingAvatar}"
-                            ToolTip.Tip="Re-download and cache this channel's avatar and banner locally"
-                            AutomationProperties.Name="Refresh channel avatar" />
+                            ToolTip.Tip="{DynamicResource Loc.ChannelDetailsPanel.ReDownloadAndCacheThis}"
+                            AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.RefreshChannelAvatar}" />
                 </Grid>
 
                 <!-- Rich Channel Statistics -->
@@ -97,86 +97,86 @@
                     <UniformGrid Columns="4" Rows="2">
                         <Border Classes="Card" Padding="10,7" Margin="0,0,6,6">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Total videos" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.TotalVideos}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.TotalVideos, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,6,6">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Downloaded" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.Common.Downloaded}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.DownloadedCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,6,6">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Pending" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.Pending}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.PendingCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,0,6">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Missing" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.Common.Missing}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.MissingCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,6,0">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Favourites" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.Favourites}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.FavoritesCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,6,0">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Watched" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.Common.Watched}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.WatchedCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,6,0">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Disk size" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.DiskSize}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.TotalSizeFormatted}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Classes="Card" Padding="10,7" Margin="0,0,0,0">
                             <StackPanel Spacing="1">
-                                <TextBlock Text="Total duration" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.TotalDuration}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                                 <SelectableTextBlock Text="{Binding DetailsStats.TotalDurationFormatted}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                     </UniformGrid>
                     <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
-                        <Run Text="Subscribers: " Foreground="{DynamicResource TextTertiaryBrush}" />
+                        <Run Text="{DynamicResource Loc.ChannelDetailsPanel.Subscribers}" Foreground="{DynamicResource TextTertiaryBrush}" />
                         <Run Text="{Binding DetailsStats.SubscriberCountFormatted}" FontWeight="SemiBold" />
-                        <Run Text="  ·  Last checked: " Foreground="{DynamicResource TextTertiaryBrush}" />
+                        <Run Text="{DynamicResource Loc.ChannelDetailsPanel.LastChecked}" Foreground="{DynamicResource TextTertiaryBrush}" />
                         <Run Text="{Binding DetailsStats.LastCheckedFormatted}" FontWeight="SemiBold" />
                     </SelectableTextBlock>
                 </StackPanel>
 
                 <!-- Identity: the site's channel ID and the folder its videos go to -->
                 <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4" Margin="0,8,0,0">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Channel ID:" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.ChannelDetailsPanel.ChannelID2}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"
                                IsVisible="{Binding DetailsChannel.ChannelId, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                     <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DetailsChannel.ChannelId}" FontSize="12"
                                          VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                         AutomationProperties.Name="Channel ID"
+                                         AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelID}"
                                          IsVisible="{Binding DetailsChannel.ChannelId, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Folder:" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.ChannelDetailsPanel.Folder}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
                     <TextBox Grid.Row="1" Grid.Column="1" x:Name="DetailsChannelFolder"
                              Text="{Binding DetailsChannel.DownloadFolder, Mode=OneWay}"
                              IsReadOnly="True" FontSize="12" MinHeight="0" Padding="6,3" VerticalAlignment="Center"
-                             Watermark="Chosen when its first video downloads"
-                             AutomationProperties.Name="Channel folder" />
-                    <Button Grid.Row="1" Grid.Column="2" Content="Copy" Classes="SecondaryButton CopyValue"
+                             Watermark="{DynamicResource Loc.ChannelDetailsPanel.ChosenWhenItsFirstVideo}"
+                             AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelFolder}" />
+                    <Button Grid.Row="1" Grid.Column="2" Content="{DynamicResource Loc.Common.Copy}" Classes="SecondaryButton CopyValue"
                             Command="{Binding CopyDetailsTextCommand}"
                             CommandParameter="{Binding DetailsChannel.DownloadFolder}"
                             IsEnabled="{Binding DetailsChannel.DownloadFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
-                            ToolTip.Tip="Copy the channel's folder"
-                            AutomationProperties.Name="Copy channel folder" />
+                            ToolTip.Tip="{DynamicResource Loc.ChannelDetailsPanel.CopyTheChannelSFolder}"
+                            AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.CopyChannelFolder}" />
                 </Grid>
 
                 <!-- Section Title -->
-                <TextBlock Grid.Row="4" Text="Recent videos in the library" FontSize="14" FontWeight="SemiBold" Margin="0,12,0,6" />
+                <TextBlock Grid.Row="4" Text="{DynamicResource Loc.ChannelDetailsPanel.RecentVideosInTheLibrary}" FontSize="14" FontWeight="SemiBold" Margin="0,12,0,6" />
 
                 <!-- Videos List -->
                 <ScrollViewer Grid.Row="5" MaxHeight="220">
@@ -206,9 +206,9 @@
 
                 <!-- Footer Actions -->
                 <StackPanel Grid.Row="6" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,12,0,0">
-                    <Button Content="Open Folder" Command="{Binding OpenChannelFolderCommand}" CommandParameter="{Binding DetailsChannel}" />
-                    <Button Content="Check for Videos" Classes="PrimaryButton" Command="{Binding CheckChannelForVideosCommand}" CommandParameter="{Binding DetailsChannel}" />
-                    <Button Content="View in Library" Command="{Binding ViewChannelVideosCommand}" CommandParameter="{Binding DetailsChannel}" />
+                    <Button Content="{DynamicResource Loc.Common.OpenFolder}" Command="{Binding OpenChannelFolderCommand}" CommandParameter="{Binding DetailsChannel}" />
+                    <Button Content="{DynamicResource Loc.ChannelDetailsPanel.CheckForVideos}" Classes="PrimaryButton" Command="{Binding CheckChannelForVideosCommand}" CommandParameter="{Binding DetailsChannel}" />
+                    <Button Content="{DynamicResource Loc.ChannelDetailsPanel.ViewInLibrary}" Command="{Binding ViewChannelVideosCommand}" CommandParameter="{Binding DetailsChannel}" />
                     <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseChannelDetailsCommand}" />
                 </StackPanel>
             </Grid>

@@ -24,11 +24,11 @@
                     Margin="8"
                     Spacing="4"
                     IsVisible="{Binding IsEmpty}">
-          <TextBlock Text="No library folders yet"
+          <TextBlock Text="{DynamicResource Loc.Common.NoLibraryFoldersYet}"
                      FontSize="13"
                      Foreground="{DynamicResource TextSecondaryBrush}"
                      HorizontalAlignment="Center" />
-          <TextBlock Text="Group videos here. Files on disk are not moved."
+          <TextBlock Text="{DynamicResource Loc.FolderTree.GroupVideosHereFilesOn}"
                      FontSize="12"
                      TextWrapping="Wrap"
                      TextAlignment="Center"
@@ -69,11 +69,11 @@
 
                   <!-- Folder Name, and whether auto-delete is on -->
                   <DockPanel Grid.Column="1">
-                    <TextBlock DockPanel.Dock="Right" Text="auto-delete" FontSize="10" Margin="4,0,0,0"
+                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Loc.Common.AutoDelete3}" FontSize="10" Margin="4,0,0,0"
                                VerticalAlignment="Center"
                                IsVisible="{Binding AutoDelete}"
-                               ToolTip.Tip="Auto-delete on"
-                               AutomationProperties.Name="Auto-delete on"
+                               ToolTip.Tip="{DynamicResource Loc.Common.AutoDeleteOn}"
+                               AutomationProperties.Name="{DynamicResource Loc.Common.AutoDeleteOn}"
                                Foreground="{DynamicResource TextTertiaryBrush}" />
                     <TextBlock Text="{Binding Name}"
                                VerticalAlignment="Center"
@@ -89,7 +89,7 @@
                           Padding="6,1"
                           Margin="4,0,0,0"
                           VerticalAlignment="Center"
-                          ToolTip.Tip="Videos in this library folder and its subfolders">
+                          ToolTip.Tip="{DynamicResource Loc.FolderTree.VideosInThisLibraryFolder}">
                     <TextBlock Text="{Binding VideoCount}"
                                FontSize="11"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -99,29 +99,29 @@
                 <!-- Context Menu -->
                 <Border.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="New subfolder…"
+                    <MenuItem Header="{DynamicResource Loc.FolderTree.NewSubfolder}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CreateFolderCommand}"
                               CommandParameter="{Binding Id}">
                       <MenuItem.Icon>
                         <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
                       </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="Rename…"
+                    <MenuItem Header="{DynamicResource Loc.Common.Rename}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RenameFolderCommand}"
                               CommandParameter="{Binding}">
                       <MenuItem.Icon>
                         <PathIcon Data="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
                       </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="Auto-delete…"
-                              ToolTip.Tip="Delete old downloaded files of the videos in this library folder every day"
+                    <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.DeleteOldDownloadedFilesOf}"
                               Command="{Binding AutoDeleteCommand}">
                       <MenuItem.Icon>
                         <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator />
-                    <MenuItem Header="Delete…"
+                    <MenuItem Header="{DynamicResource Loc.FolderTree.Delete}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RequestDeleteFolderCommand}"
                               CommandParameter="{Binding}">
                       <MenuItem.Icon>
@@ -160,8 +160,8 @@
                 </Grid>
                 <Border.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="Remove from library folder"
-                              ToolTip.Tip="Its videos and files stay where they are"
+                    <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.ItsVideosAndFilesStay}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RemoveSourceCommand}"
                               CommandParameter="{Binding}" />
                   </ContextMenu>
@@ -195,17 +195,17 @@
                Orientation="Horizontal"
                Margin="0,6,0,0">
       <Button Command="{Binding CreateFolderCommand}"
-              ToolTip.Tip="Make a library folder. It groups videos inside Jo3ba; files on disk are not moved."
+              ToolTip.Tip="{DynamicResource Loc.FolderTree.MakeALibraryFolderIt}"
               Margin="0,0,6,4">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
                     Width="14" Height="14" />
-          <TextBlock Text="New library folder" />
+          <TextBlock Text="{DynamicResource Loc.FolderTree.NewLibraryFolder}" />
         </StackPanel>
       </Button>
-      <Button Content="Collapse All"
+      <Button Content="{DynamicResource Loc.FolderTree.CollapseAll}"
               Command="{Binding CollapseAllCommand}"
-              ToolTip.Tip="Collapse all library folders"
+              ToolTip.Tip="{DynamicResource Loc.FolderTree.CollapseAllLibraryFolders}"
               Margin="0,0,0,4"
               IsVisible="{Binding HasFolders}" />
     </WrapPanel>
