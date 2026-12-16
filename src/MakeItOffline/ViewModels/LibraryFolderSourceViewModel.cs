@@ -1,4 +1,5 @@
 using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -25,7 +26,7 @@ public sealed class LibraryFolderSourceViewModel : ViewModelBase
     public bool IsChannel => Source.Kind == LibraryFolderSourceKind.Channel;
 
     /// <summary>"Channel" or "Playlist", for the tooltip and the result text.</summary>
-    public string KindName => IsChannel ? "Channel" : "Playlist";
+    public string KindName => IsChannel ? Loc.T("ClipboardNotification.Channel") : Loc.T("ClipboardNotification.Playlist");
 
     /// <summary>A channel or playlist has nothing inside it in the tree; kept for the tree's item style.</summary>
     public bool IsExpanded { get; set; }

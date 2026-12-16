@@ -1221,7 +1221,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     _logger.LogWarning("Download attempt failed: QueueId={QueueId}, Attempt={Attempt}, ErrorType={ErrorType}, IsRetryable={IsRetryable}",
                         item.QueueId, attempt, errorType, isRetryable);
 
-                    if (isRetryable && attempt < maxRetries)
+                    // A finished file that could not be checked is left as it is: no automatic retry starts it again
+                    if (isRetryable && attempt < maxRetries && !item.KeepUnprovenFiles)
                     {
                         // Wait before retrying with exponential backoff
                         var delay = retryDelayMs * (int)Math.Pow(2, attempt - 1);
@@ -1257,6 +1258,12 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                                 item.Title, item.QueueId, errorType);
                             if (errorType == YtDlpErrorType.InsufficientDiskSpace)
                                 PauseForDiskSpace(item);
+                        }
+                        else if (item.KeepUnprovenFiles)
+                        {
+                            terminal.AppendLine("\nThe finished file could not be checked. It and its parts are kept; not retrying automatically.");
+                            _logger.LogWarning("Download failed with an unchecked finished file; not retrying: Title={Title}, QueueId={QueueId}, ErrorType={ErrorType}, Attempts={Attempts}",
+                                item.Title, item.QueueId, errorType, attempt);
                         }
                         else
                         {

@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -27,7 +28,7 @@ public partial class SubscriptionsViewModel
         if (channel == null || LibraryFolders == null || _folderRepository == null)
             return;
 
-        await LibraryFolders.OpenAsync($"Channel \"{channel.Name}\"", channel.LibraryFolderId, async folder =>
+        await LibraryFolders.OpenAsync(Loc.F("Subscriptions.Channel", channel.Name), channel.LibraryFolderId, async folder =>
         {
             try
             {
@@ -40,7 +41,7 @@ public partial class SubscriptionsViewModel
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error putting channel {ChannelId} in a library folder", channel.Id);
-                _ = ShowCheckStatusAsync($"Could not change the library folder of {channel.Name}: {ex.Message}", 8000);
+                _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeTheLibrary", channel.Name, ex.Message), 8000);
             }
         });
     }
@@ -52,7 +53,7 @@ public partial class SubscriptionsViewModel
         if (playlist == null || LibraryFolders == null || _folderRepository == null)
             return;
 
-        await LibraryFolders.OpenAsync($"Playlist \"{playlist.Name}\"", playlist.LibraryFolderId, async folder =>
+        await LibraryFolders.OpenAsync(Loc.F("Subscriptions.Playlist", playlist.Name), playlist.LibraryFolderId, async folder =>
         {
             try
             {
@@ -65,7 +66,7 @@ public partial class SubscriptionsViewModel
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error putting playlist {PlaylistId} in a library folder", playlist.Id);
-                _ = ShowCheckStatusAsync($"Could not change the library folder of {playlist.Name}: {ex.Message}", 8000);
+                _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeTheLibrary", playlist.Name, ex.Message), 8000);
             }
         });
     }

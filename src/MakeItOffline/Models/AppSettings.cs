@@ -157,6 +157,13 @@ public partial class AppSettings : ObservableObject
     private int _subscriptionPollingIntervalMinutes = 30;
 
     /// <summary>
+    /// Check all subscriptions in the background every <see cref="SubscriptionPollingIntervalMinutes"/> minutes.
+    /// Off: subscriptions are checked only by hand and by schedules. Default: on.
+    /// </summary>
+    [ObservableProperty]
+    private bool _subscriptionBackgroundChecks = true;
+
+    /// <summary>
     /// Stop checking a channel address after this many videos already in the library in a row (newest come first).
     /// 0 checks every entry.
     /// </summary>
@@ -335,4 +342,19 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _enableHoverPreview = true;
+
+    /// <summary>What plays a video from Play, Play All and Shuffle. The built-in player by default.</summary>
+    [ObservableProperty]
+    private VideoPlayerChoice _videoPlayer = VideoPlayerChoice.BuiltIn;
+
+    /// <summary>The player program used when <see cref="VideoPlayer"/> is <see cref="VideoPlayerChoice.External"/>.</summary>
+    [ObservableProperty]
+    private string _externalPlayerPath = string.Empty;
+
+    /// <summary>
+    /// Arguments for the external player. <c>{file}</c> stands for the video file; on its own it stands for every
+    /// file of Play All or Shuffle. Without it the files come last.
+    /// </summary>
+    [ObservableProperty]
+    private string _externalPlayerArguments = Services.ExternalPlayer.FilePlaceholder;
 }

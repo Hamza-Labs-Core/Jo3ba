@@ -16,13 +16,13 @@
                 BorderBrush="{DynamicResource BorderBrush}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox Name="SearchBox" Grid.Column="0"
-                         AutomationProperties.Name="Search settings"
+                         AutomationProperties.Name="{DynamicResource Loc.Settings.SearchSettings}"
                          Watermark="{DynamicResource Loc.Settings.Search}"
                          Text="{Binding SettingsScreen.SearchText}"
                          KeyDown="SearchBox_KeyDown"/>
                 <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Clear}" Classes="SecondaryButton"
-                        AutomationProperties.Name="Clear search"
-                        ToolTip.Tip="Show all settings again (Esc)"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.ClearSearch}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.ShowAllSettingsAgainEsc}"
                         IsVisible="{Binding SettingsScreen.IsSearching}"
                         Command="{Binding SettingsScreen.ClearSearchCommand}"/>
             </Grid>
@@ -32,7 +32,7 @@
         <ListBox Name="Nav" Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Width="200"
                  Classes="SettingsNav" Padding="8" Background="Transparent"
                  BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}"
-                 AutomationProperties.Name="Settings pages"
+                 AutomationProperties.Name="{DynamicResource Loc.Settings.SettingsPages}"
                  DataContext="{Binding SettingsScreen}" x:DataType="settingsvm:SettingsViewModel"
                  IsVisible="{Binding !IsNarrow}"
                  ItemsSource="{Binding Categories}"
@@ -57,7 +57,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
         <ComboBox Grid.Row="1" Grid.Column="1" Margin="16,12,16,0" HorizontalAlignment="Stretch"
-                  AutomationProperties.Name="Settings page"
+                  AutomationProperties.Name="{DynamicResource Loc.Settings.SettingsPage}"
                   DataContext="{Binding SettingsScreen}" x:DataType="settingsvm:SettingsViewModel"
                   IsVisible="{Binding IsNarrow}"
                   ItemsSource="{Binding Categories}"
@@ -77,47 +77,47 @@
                            IsVisible="{Binding SettingsScreen.IsSearching}"/>
 
                 <settings:SettingsPage Section="General" Title="{DynamicResource Loc.Settings.General}"
-                                       Description="How the app looks, and what it does with links you copy."
+                                       Description="{DynamicResource Loc.Settings.HowTheAppLooksAnd}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:GeneralSection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Downloads" Title="{DynamicResource Loc.Settings.Downloads}"
-                                       Description="Where videos go, how many download at once, and what is saved with them."
+                                       Description="{DynamicResource Loc.Settings.WhereVideosGoHowMany}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:DownloadsSection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Quality" Title="{DynamicResource Loc.Settings.Quality}"
-                                       Description="The quality of downloads, SponsorBlock, and saved download profiles."
+                                       Description="{DynamicResource Loc.Settings.TheQualityOfDownloadsSponsorBlock}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:QualitySection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Subtitles" Title="{DynamicResource Loc.Settings.Subtitles}"
-                                       Description="Which subtitles are saved with each video."
+                                       Description="{DynamicResource Loc.Settings.WhichSubtitlesAreSavedWith}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:SubtitlesSection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Subscriptions" Title="{DynamicResource Loc.Settings.Subscriptions}"
-                                       Description="How subscribed channels and playlists are checked for new videos."
+                                       Description="{DynamicResource Loc.Settings.HowSubscribedChannelsAndPlaylists}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:SubscriptionsSection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Network" Title="{DynamicResource Loc.Settings.Network}"
-                                       Description="Signing in with browser cookies, the speed limit, a proxy, Proton VPN, and YouTube mirrors."
+                                       Description="{DynamicResource Loc.Settings.SigningInWithBrowserCookies}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:NetworkSection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Library" Title="{DynamicResource Loc.Settings.Library}"
-                                       Description="Switch databases, transfer your library, and manage backups and storage."
+                                       Description="{DynamicResource Loc.Settings.SwitchDatabasesTransferYourLibrary}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:LibrarySection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Tools" Title="{DynamicResource Loc.Settings.Tools}"
-                                       Description="The yt-dlp and FFmpeg programs downloads use, and updates."
+                                       Description="{DynamicResource Loc.Settings.TheYtDlpAndFFmpeg}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:ToolsSection/>
                 </settings:SettingsPage>
                 <settings:SettingsPage Section="Advanced" Title="{DynamicResource Loc.Settings.Advanced}"
-                                       Description="Logging, a different SponsorBlock server, and starting over."
+                                       Description="{DynamicResource Loc.Settings.LoggingADifferentSponsorBlockServer}"
                                        ResetCommand="{Binding SettingsScreen.ResetSectionCommand}">
                     <sections:AdvancedSection/>
                 </settings:SettingsPage>

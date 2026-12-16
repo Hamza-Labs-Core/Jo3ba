@@ -8,13 +8,13 @@ control moves under its text.
 
 | # | Page (`SettingsSection`) | What is on it |
 |---|---|---|
-| 1 | General (`General`) | Interface language; theme; layout style; *Library & browsing*: continuous scroll, video hover preview; *Notifications*: start with the system, tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval; *Confirmations*: before removing a video, before removing a channel or playlist, before clearing the queue |
+| 1 | General (`General`) | Interface language; theme; layout style; *Library & browsing*: continuous scroll, video hover preview; *Playback*: play videos with (built-in player, system default app, another program), and for another program: players found on this computer, player program (Browse…), player arguments with `{file}`; *Notifications*: start with the system, tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval; *Confirmations*: before removing a video, before removing a channel or playlist, before clearing the queue |
 | 2 | Downloads (`Downloads`) | Download folder (Browse / Open); external downloader (path, extra arguments, aria2c preset); downloads at the same time; downloads from one site at the same time; pause between downloads (seconds); resume unfinished downloads at start; *Saved with each video*: thumbnail, description, video details (.info.json), video comments, dubbed audio tracks; *Advanced: unfinished files & archive*: keep unfinished (.part) files, use the yt-dlp download archive, archive file path |
-| 3 | Quality & formats (`Quality`) | Video quality; *SponsorBlock*: mode and segments; *Download profiles* (built-in and own, editor) |
+| 3 | Quality & formats (`Quality`) | Video quality; *SponsorBlock*: mode and segments; *Download profiles* (built-in and own, editor with subtitles, SponsorBlock and *Chapters*: split into chapters, remove chapters matching) |
 | 4 | Subtitles (`Subtitles`) | `SubtitleSettingsPanel`, bound to `MainWindowViewModel.Subtitles`: save subtitles, all or chosen languages, languages to save, include auto-generated, include live chat, subtitle format, convert to this format, embed in video file |
-| 5 | Subscriptions (`Subscriptions`) | Check for new videos every N minutes; stop checking a channel after N known videos; *Stop each batch*: after N videos, N MB/GB, N minutes; *Livestreams*: watch upcoming and live streams, check interval, notify when a stream starts / ends, stop watching after N hours, record automatically, record from the beginning, recordings at once, when a stream ends |
+| 5 | Subscriptions (`Subscriptions`) | Check in the background (on or off, with the next check time); check for new videos every N minutes (applies at once); stop checking a channel after N known videos; *Stop each batch*: after N videos, N MB/GB, N minutes; *Livestreams*: watch upcoming and live streams, check interval, notify when a stream starts / ends, stop watching after N hours, record automatically, record from the beginning, recordings at once, when a stream ends |
 | 6 | Network (`Network`) | *Signing in*: cookies from a browser, browser profile; *Accounts*: site logins (user name and password or a cookies file); *Speed limit*: on/off, maximum KB/s with presets, only between certain hours; *Proxy*: on/off, kind, server, port, user name, password; *Proton VPN*: automatic setup (with a browser choice), import a folder of WireGuard files, clear blocked servers, server list, countries; *Advanced: manual external gateways*; *Mirrors (Invidious / Piped)*: on/off, use for Open in browser, use as download fallback, mirror instances (add, test, remove, choose the active one) |
-| 7 | Library & storage (`Library`) | *Databases*: active database, rename, switch, open folder, remove from list, create a new database, add an existing .db file; *Your library*: export, import, data folder, rebuild the search index, database maintenance (check, tidy & compact); *Backups*: mode, how many, back up now, open folder, restore; *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze, largest videos, size per channel), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), preview per item, Delete now (asks first) |
+| 7 | Library & storage (`Library`) | *Databases*: active database, rename, switch, open folder, remove from list, create a new database, add an existing .db file; *Your library*: export, import, data folder, rebuild the search index, database maintenance (check, tidy & compact); *Your settings*: export settings, import settings (shows the changes, asks first, backs up the old settings); *Backups*: mode, how many, back up now, open folder, restore; *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze, largest videos, size per channel), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), preview per item, Delete now (asks first) |
 | 8 | Tools & updates (`Tools`) | *yt-dlp*: program path with downloader presets (yt-dlp, yt-dlp_x86, youtube-dl, yt-dlc), installed version + update, check at start, install without asking; *FFmpeg*: program path, installed version, Check, Install / Update FFmpeg; *Jo3ba*: version, check for app updates, download update / restart and update, check at start, include beta versions |
 | 9 | Advanced (`Advanced`) | Log detail; SponsorBlock server; *Splunk logging* (see [splunk.md](splunk.md)); reset all settings |
 
@@ -46,6 +46,22 @@ control moves under its text.
 - `SettingsDefaults.Reset(settings, section)` decides what each page's **Reset to defaults** touches. Add a new
   setting there, under its page.
 
+## Exporting and importing settings
+
+`Services/SettingsPortabilityService.cs` writes the settings file and reads it back. The file has `format`
+(`jo3ba-settings`), `formatVersion`, `appVersion`, `exportedAtUtc`, `pathsFromThisComputer` and `settings`, which
+holds the same names and values as `settings.json`.
+
+- `Secrets` (proxy user and password, Splunk token, DeepL key, VPN routes and gateways) and `ThisComputerOnly`
+  (records such as the welcome screen, update checks and starting with the system) are never written, and are kept
+  when a file has them.
+- `ProgramPaths` are taken only when the program exists here or is a bare name found on the PATH. `CreatedPaths`
+  are taken when they, or the folder they go in, exist.
+- A newer `formatVersion` is refused; unknown settings are ignored; a value of the wrong kind is skipped.
+- Import only sets the values that changed, in the objects the app already holds, so watchers keep working.
+
+A new setting is exported by itself. If it is a secret or belongs to one computer, add it to one of these lists.
+
 ## Adding a setting
 
 1. Add the property to `AppSettings` (or its nested settings class).
@@ -62,7 +78,7 @@ the Library. Auto-delete there only works while the Settings switch is on.
 ## Where new settings go
 
 Put a setting on the page whose description in the list fits it (`SettingsViewModel.Categories`): General for
-how the app looks and behaves, Downloads for what one download does and saves, Quality & formats for quality,
+how the app looks and behaves (including which player plays videos), Downloads for what one download does and saves, Quality & formats for quality,
 profiles and SponsorBlock, Subtitles for subtitles, Subscriptions for checks and livestreams, Network for
 sign-in, speed, proxy, VPN and mirrors, Library & storage for the database, backups and disk space, Tools &
 updates for yt-dlp, FFmpeg and app updates, and Advanced for logging and anything most people never change.

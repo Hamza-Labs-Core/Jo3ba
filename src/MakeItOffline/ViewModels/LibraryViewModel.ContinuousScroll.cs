@@ -67,11 +67,11 @@ public partial class LibraryViewModel
     /// <summary>Footer summary shown while in continuous scroll mode (e.g. "Showing 150 of 179,485 videos").</summary>
     public string ContinuousScrollStatusText =>
         TotalCount == 0
-            ? "Showing 0 videos"
-            : $"Showing {LoadedCount:N0} of {TotalCount:N0} videos";
+            ? Loc.T("Library.Showing0Videos")
+            : Loc.F("Library.ShowingOfVideos", LoadedCount, TotalCount);
 
     /// <summary>Label for the footer batch/page size dropdown.</summary>
-    public string PageSizeLabel => ContinuousScrollMode ? "Chunk size:" : "Per page:";
+    public string PageSizeLabel => ContinuousScrollMode ? Loc.T("Library.ChunkSize") : Loc.T("Library.PerPage2");
 
     private void InitializeContinuousScroll()
     {

@@ -96,14 +96,18 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
     /// </summary>
     public string? FindPartialFile() => FindUnfinishedFiles().LastOrDefault();
 
-    public IReadOnlyList<string> FindUnfinishedFiles()
+    public IReadOnlyList<string> FindUnfinishedFiles() => UnfinishedCandidates().Where(File.Exists).ToList();
+
+    /// <summary>
+    /// The unfinished files this run could have left (its own <c>Destination:</c> lines), without looking at the disk.
+    /// </summary>
+    public IReadOnlyList<string> UnfinishedCandidates()
     {
         lock (_lock)
         {
             return _destinations
                 .Distinct()
                 .SelectMany(d => SingleFormatPattern().IsMatch(d) ? new[] { d, d + ".part" } : [d + ".part"])
-                .Where(File.Exists)
                 .ToList();
         }
     }

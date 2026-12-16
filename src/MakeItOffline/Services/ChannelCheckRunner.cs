@@ -75,7 +75,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         cancellationToken.ThrowIfCancellationRequested();
         var channel = await _subscriptions.GetChannelByIdAsync(channelId).ConfigureAwait(false);
         var name = channel?.Name ?? $"channel {channelId}";
-        return await RunAsync(name, trigger, channel != null, channel?.VpnRoute, (channelId, null),
+        LogDontCheck(channel?.DontCheck == true, name, trigger);
+        return await RunAsync(name, trigger, channel != null, channel?.VpnRoute, (channelId, null), channel?.DontDownload == true,
             output => cancellationToken.CanBeCanceled
                 ? _subscriptions.CheckChannelForNewVideosStreamingAsync(channelId, output, cancellationToken)
                 : _subscriptions.CheckChannelForNewVideosStreamingAsync(channelId, output),
@@ -103,7 +104,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         cancellationToken.ThrowIfCancellationRequested();
         var playlist = await _subscriptions.GetPlaylistByIdAsync(playlistId).ConfigureAwait(false);
         var name = playlist?.Name ?? $"playlist {playlistId}";
-        return await RunAsync(name, trigger, playlist != null, playlist?.VpnRoute, (null, playlistId),
+        LogDontCheck(playlist?.DontCheck == true, name, trigger);
+        return await RunAsync(name, trigger, playlist != null, playlist?.VpnRoute, (null, playlistId), playlist?.DontDownload == true,
             output => cancellationToken.CanBeCanceled
                 ? _subscriptions.CheckPlaylistForNewVideosStreamingAsync(playlistId, output, cancellationToken)
                 : _subscriptions.CheckPlaylistForNewVideosStreamingAsync(playlistId, output),
@@ -122,12 +124,23 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// A check of one channel or playlist with "Don't check" on runs only when the person asked for it. Checks of many
+    /// and schedules leave it out before they get here.
+    /// </summary>
+    private void LogDontCheck(bool dontCheck, string name, CheckTrigger trigger)
+    {
+        if (dontCheck)
+            _logger.LogInformation("Checking {Name} although Don't check is on: Trigger={Trigger}", name, trigger);
+    }
+
     private async Task<ChannelCheckRun> RunAsync(
         string name,
         CheckTrigger trigger,
         bool exists,
         string? vpnRoute,
         (int? ChannelId, int? PlaylistId) source,
+        bool dontDownload,
         Func<Action<string>, Task<ChannelCheckResult>> check,
         Action<ChannelCheckResult, Exception?> logChecked,
         Func<int, object> foundData,
@@ -163,6 +176,17 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
 
             // Rules decide first: skipped videos are not offered, Download matches are queued below
             var applied = result.Success ? await ApplyRulesAsync(result, source, Write).ConfigureAwait(false) : null;
+            if (dontDownload && applied is { ToDownload.Count: > 0 })
+            {
+                // "Don't download": what rules would queue stays offered with the other new videos instead
+                result.NewVideos = result.NewVideos.Concat(applied.ToDownload.Select(m => m.Video)).ToList();
+                result.QueuedByRules = 0;
+                Write($"  Don't download is on: rules queue none of the {applied.ToDownload.Count} video(s) they chose");
+                _logger.LogInformation("Rules queue nothing from {Name}: Don't download is on ({Count} video(s) chosen)",
+                    name, applied.ToDownload.Count);
+                applied = null;
+            }
+
             var newVideoCount = result.NewVideos.Count;
             logChecked(result, null);
 

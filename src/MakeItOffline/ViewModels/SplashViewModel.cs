@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using System;
 using System.Reflection;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -44,7 +45,7 @@ public partial class SplashViewModel : ViewModelBase
             version = version.Substring(0, plusIndex);
         }
 
-        Version = $"Version {version}";
+        Version = Loc.F("About.VersionFormat", version);
     }
 
     /// <summary>
@@ -95,7 +96,7 @@ public partial class SplashViewModel : ViewModelBase
     public void SetComplete()
     {
         IsLoading = false;
-        StatusMessage = "Ready";
+        StatusMessage = Loc.T("Splash.Ready");
         ProgressValue = ProgressMaximum;
         ProgressText = "100%";
     }

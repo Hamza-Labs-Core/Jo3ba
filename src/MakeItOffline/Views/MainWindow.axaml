@@ -51,7 +51,7 @@
                               VerticalAlignment="Center">
                             <TextBox x:Name="GlobalSearchBox"
                                      Text="{Binding GlobalSearchQuery}"
-                                     AutomationProperties.Name="Global search"
+                                     AutomationProperties.Name="{DynamicResource Loc.Main.GlobalSearch}"
                                      Watermark="{DynamicResource Loc.Nav.GlobalSearch}"
                                      Padding="32,5,54,5"
                                      MinHeight="30"
@@ -74,7 +74,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     IsHitTestVisible="False">
-                                <TextBlock Text="Ctrl K" FontSize="10" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                <TextBlock Text="{DynamicResource Loc.Main.CtrlK}" FontSize="10" Foreground="{DynamicResource TextTertiaryBrush}"/>
                             </Border>
                         </Grid>
 
@@ -87,7 +87,7 @@
                             <Button Classes="DeckTabButton"
                                     Classes.Active="{Binding IsLibraryActive}"
                                     ToolTip.Tip="{DynamicResource Loc.Nav.Library}"
-                                    AutomationProperties.Name="Library"
+                                    AutomationProperties.Name="{DynamicResource Loc.Nav.Library}"
                                     Command="{Binding NavigateToLibraryCommand}"
                                     IsEnabled="{Binding !IsLibraryActive}">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -98,7 +98,7 @@
                             <Button Classes="DeckTabButton"
                                     Classes.Active="{Binding IsQueueActive}"
                                     ToolTip.Tip="{DynamicResource Loc.Nav.Queue}"
-                                    AutomationProperties.Name="Queue"
+                                    AutomationProperties.Name="{DynamicResource Loc.Nav.Queue}"
                                     Command="{Binding NavigateToQueueCommand}"
                                     IsEnabled="{Binding !IsQueueActive}">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -113,7 +113,7 @@
                             <Button Classes="DeckTabButton"
                                     Classes.Active="{Binding IsSubscriptionsActive}"
                                     ToolTip.Tip="{DynamicResource Loc.Nav.Subscriptions}"
-                                    AutomationProperties.Name="Subscriptions"
+                                    AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions}"
                                     Command="{Binding NavigateToSubscriptionsCommand}"
                                     IsEnabled="{Binding !IsSubscriptionsActive}">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -132,7 +132,7 @@
                             <Button Classes="NavTabButton"
                                     Classes.Active="{Binding IsLibraryActive}"
                                     ToolTip.Tip="{DynamicResource Loc.Nav.Library}"
-                                    AutomationProperties.Name="Library"
+                                    AutomationProperties.Name="{DynamicResource Loc.Nav.Library}"
                                     Command="{Binding NavigateToLibraryCommand}"
                                     IsEnabled="{Binding !IsLibraryActive}"
                                     Padding="12,5" MinHeight="30" CornerRadius="6">
@@ -144,7 +144,7 @@
                             <Button Classes="NavTabButton"
                                     Classes.Active="{Binding IsQueueActive}"
                                     ToolTip.Tip="{DynamicResource Loc.Nav.Queue}"
-                                    AutomationProperties.Name="Queue"
+                                    AutomationProperties.Name="{DynamicResource Loc.Nav.Queue}"
                                     Command="{Binding NavigateToQueueCommand}"
                                     IsEnabled="{Binding !IsQueueActive}"
                                     Padding="12,5" MinHeight="30" CornerRadius="6">
@@ -159,7 +159,7 @@
                             <Button Classes="NavTabButton"
                                     Classes.Active="{Binding IsSubscriptionsActive}"
                                     ToolTip.Tip="{DynamicResource Loc.Nav.Subscriptions}"
-                                    AutomationProperties.Name="Subscriptions"
+                                    AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions}"
                                     Command="{Binding NavigateToSubscriptionsCommand}"
                                     IsEnabled="{Binding !IsSubscriptionsActive}"
                                     Padding="12,5" MinHeight="30" CornerRadius="6">
@@ -178,7 +178,7 @@
                                 MinHeight="30"
                                 CornerRadius="7"
                                 ToolTip.Tip="{DynamicResource Loc.Nav.AddDownload}"
-                                AutomationProperties.Name="Add Download"
+                                AutomationProperties.Name="{DynamicResource Loc.Nav.AddDownload}"
                                 Command="{Binding ShowAddDownloadDialogCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" Width="13" Height="13"/>
@@ -188,7 +188,7 @@
 
                         <Button Classes="ChromePillButton"
                                 ToolTip.Tip="{DynamicResource Loc.Nav.ImportTartube}"
-                                AutomationProperties.Name="Import from Tartube"
+                                AutomationProperties.Name="{DynamicResource Loc.Nav.ImportTartube}"
                                 Click="ImportFromTartube_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-6-2l4-4h-3v-3h-2v3H8l4 4z" Width="13" Height="13"/>
@@ -197,13 +197,13 @@
                         </Button>
 
                         <Button Classes="SmallIconButton" ToolTip.Tip="{DynamicResource Loc.Nav.Settings}"
-                                AutomationProperties.Name="Settings"
+                                AutomationProperties.Name="{DynamicResource Loc.Nav.Settings}"
                                 Command="{Binding NavigateToSettingsCommand}">
                             <PathIcon Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" Width="16" Height="16"/>
                         </Button>
 
                         <!-- Menu Dropdown -->
-                        <Button Classes="SmallIconButton" ToolTip.Tip="{DynamicResource Loc.Nav.More}" AutomationProperties.Name="More options">
+                        <Button Classes="SmallIconButton" ToolTip.Tip="{DynamicResource Loc.Nav.More}" AutomationProperties.Name="{DynamicResource Loc.Nav.More}">
                             <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                             <Button.Flyout>
                                 <MenuFlyout Placement="Bottom">
@@ -247,7 +247,7 @@
                 <StackPanel Spacing="3">
                     <Button Classes="RailNavButton"
                             Classes.Active="{Binding IsLibraryActive}"
-                            AutomationProperties.Name="Library"
+                            AutomationProperties.Name="{DynamicResource Loc.Nav.Library}"
                             Command="{Binding NavigateToLibraryCommand}"
                             IsEnabled="{Binding !IsLibraryActive}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -257,7 +257,7 @@
                     </Button>
                     <Button Classes="RailNavButton"
                             Classes.Active="{Binding IsQueueActive}"
-                            AutomationProperties.Name="Queue"
+                            AutomationProperties.Name="{DynamicResource Loc.Nav.Queue}"
                             Command="{Binding NavigateToQueueCommand}"
                             IsEnabled="{Binding !IsQueueActive}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -270,7 +270,7 @@
                     </Button>
                     <Button Classes="RailNavButton"
                             Classes.Active="{Binding IsSubscriptionsActive}"
-                            AutomationProperties.Name="Subscriptions"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions}"
                             Command="{Binding NavigateToSubscriptionsCommand}"
                             IsEnabled="{Binding !IsSubscriptionsActive}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -315,7 +315,7 @@
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Grid.Column="0" Spacing="2">
                                 <TextBlock Text="{DynamicResource Loc.Nav.AddDownload}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Queue a video, playlist, or livestream for offline playback" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                <TextBlock Text="{DynamicResource Loc.Main.QueueAVideoPlaylistOr}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
                             </StackPanel>
                             <Button Grid.Column="1"
                                     Classes="SmallIconButton"
@@ -337,7 +337,7 @@
                                         FlowDirection="LeftToRight"
                                         Text="{Binding NewDownloadUrl}"
                                         AutomationProperties.Name="URL"
-                                        Watermark="https://www.youtube.com/watch?v=..."
+                                        Watermark="{DynamicResource Loc.Main.HttpsWwwYoutubeComWatch}"
                                         Classes="DarkTextBox"
                                         Height="34" FontSize="12"/>
                                 <Button Grid.Column="1"
@@ -345,8 +345,8 @@
                                         Classes="SecondaryButton"
                                         Command="{Binding ListFormatsCommand}"
                                         Height="34" FontSize="12" Padding="10,4"
-                                        ToolTip.Tip="Inspect available video and audio formats with yt-dlp --list-formats"
-                                        AutomationProperties.Name="List available formats"/>
+                                        ToolTip.Tip="{DynamicResource Loc.Main.InspectAvailableVideoAndAudio}"
+                                        AutomationProperties.Name="{DynamicResource Loc.Main.ListAvailableFormats}"/>
                             </Grid>
                             <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsListingFormats}"/>
                             <TextBlock Text="{Binding FormatListStatus}" FontSize="11"
@@ -377,7 +377,7 @@
                         </StackPanel>
 
                         <StackPanel Spacing="5">
-                            <TextBlock Text="Save to" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock Text="{DynamicResource Loc.Main.SaveTo}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                 <TextBox Text="{Binding SaveFolder}"
                                         FlowDirection="LeftToRight"
@@ -389,13 +389,13 @@
                                        Grid.Column="1"
                                        Height="34" FontSize="12" Padding="12,4"/>
                             </Grid>
-                            <CheckBox Content="Classic mode (don't add to library)" IsChecked="{Binding SkipLibrary}"/>
+                            <CheckBox Content="{DynamicResource Loc.Main.ClassicModeDonTAdd}" IsChecked="{Binding SkipLibrary}"/>
                         </StackPanel>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                             <StackPanel Grid.Column="0" Spacing="5">
                                 <TextBlock Text="{DynamicResource Loc.Download.Route}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                <ComboBox AutomationProperties.Name="VPN route"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
                                           ItemsSource="{Binding AvailableVpnRoutes}"
                                           SelectedItem="{Binding SelectedVpnRoute}"
                                           HorizontalAlignment="Stretch"/>
@@ -403,7 +403,7 @@
 
                             <StackPanel Grid.Column="1" Spacing="5">
                                 <TextBlock Text="{DynamicResource Loc.Download.Profile}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                <ComboBox AutomationProperties.Name="Download profile"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Profile}"
                                           ItemsSource="{Binding AvailableProfiles}"
                                           SelectedItem="{Binding SelectedProfile}"
                                           HorizontalAlignment="Stretch"/>
@@ -415,15 +415,15 @@
                             <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
                                 <TextBox Grid.Column="0"
                                          Text="{Binding ClipStartTime}"
-                                         AutomationProperties.Name="Clip start time"
-                                         Watermark="Start (e.g. 0:30)"
+                                         AutomationProperties.Name="{DynamicResource Loc.Main.ClipStartTime}"
+                                         Watermark="{DynamicResource Loc.Main.StartEG030}"
                                          Classes="DarkTextBox"
                                          Height="32" FontSize="12"/>
                                 <TextBlock Grid.Column="1" Text="–" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <TextBox Grid.Column="2"
                                          Text="{Binding ClipEndTime}"
-                                         AutomationProperties.Name="Clip end time"
-                                         Watermark="End (e.g. 2:15)"
+                                         AutomationProperties.Name="{DynamicResource Loc.Main.ClipEndTime}"
+                                         Watermark="{DynamicResource Loc.Main.EndEG215}"
                                          Classes="DarkTextBox"
                                          Height="32" FontSize="12"/>
                             </Grid>
@@ -432,7 +432,7 @@
                                        FontSize="11" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
 
-                        <TextBlock Text="App default automatically routes via VPN when needed. Profiles override quality, format, and yt-dlp flags."
+                        <TextBlock Text="{DynamicResource Loc.Main.AppDefaultAutomaticallyRoutesVia}"
                                    FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
 
@@ -466,7 +466,7 @@
                 <Button Grid.Column="0"
                         Background="Transparent"
                         BorderThickness="0"
-                        AutomationProperties.Name="Close settings"
+                        AutomationProperties.Name="{DynamicResource Loc.Main.CloseSettings}"
                         Command="{Binding CloseSettingsOverlayCommand}"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
@@ -513,7 +513,7 @@
                                     <TextBlock Name="SettingsSaveStatus" Text="{Binding SettingsScreen.SaveStatusText}" FontSize="12"
                                                Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                     <Button Content="{DynamicResource Loc.Action.Retry}" Classes="SecondaryButton" Padding="10,2" Height="28"
-                                            ToolTip.Tip="Save the settings again"
+                                            ToolTip.Tip="{DynamicResource Loc.Main.SaveTheSettingsAgain}"
                                             IsVisible="{Binding SettingsScreen.HasSaveError}"
                                             Command="{Binding SaveSettingsCommand}"/>
                                 </StackPanel>
@@ -526,7 +526,7 @@
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{Binding SettingsScreen.SaveError}" TextWrapping="Wrap" FontSize="12"
                                            Foreground="{DynamicResource ErrorBrush}"/>
-                                <controls:LogActions Text="{Binding SettingsScreen.SaveError}" CopyLabel="Copy error"/>
+                                <controls:LogActions Text="{Binding SettingsScreen.SaveError}" CopyLabel="{DynamicResource Loc.Common.CopyError}"/>
                             </StackPanel>
                         </Border>
 
@@ -571,58 +571,62 @@
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Keyboard Shortcuts &amp; Tips" FontSize="19" FontWeight="Bold"
+                            <TextBlock Text="{DynamicResource Loc.Main.KeyboardShortcutsTips}" FontSize="19" FontWeight="Bold"
                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            <TextBlock Text="Press F1 or ? anywhere to toggle this cheat sheet. On macOS, use Cmd instead of Ctrl."
+                            <TextBlock Text="{DynamicResource Loc.Main.PressF1OrAnywhereTo}"
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Close}" Classes="SecondaryButton"
                                 VerticalAlignment="Top"
                                 Command="{Binding CloseShortcutsHelpCommand}"
-                                AutomationProperties.Name="Close keyboard shortcuts"/>
+                                AutomationProperties.Name="{DynamicResource Loc.Main.CloseKeyboardShortcuts}"/>
                     </Grid>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="14">
                             <StackPanel Spacing="6">
-                                <TextBlock Text="NAVIGATION" Classes="NavGroupLabel"/>
-                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+1 / Ctrl+2 / Ctrl+3" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Switch between Library, Queue, and Subscriptions" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Ctrl+," FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Open or close Settings" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Ctrl+K / Ctrl+F" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Focus search bar" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="F5 / Ctrl+R" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Refresh the active view" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{DynamicResource Loc.Main.NAVIGATION}" Classes="NavGroupLabel"/>
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Main.Ctrl1Ctrl2Ctrl}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Loc.Main.SwitchBetweenLibraryQueueAnd}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.Main.Ctrl}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource Loc.Main.OpenOrCloseSettings}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.Main.CtrlKCtrlF}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Loc.Main.FocusSearchBar}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.Main.F5CtrlR}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{DynamicResource Loc.Main.RefreshTheActiveView}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Loc.Common.Delete}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{DynamicResource Loc.Main.DeleteKeyRemovesVideos}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
 
                             <StackPanel Spacing="6">
-                                <TextBlock Text="DOWNLOADS &amp; DIALOGS" Classes="NavGroupLabel"/>
-                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+N / Ctrl+D" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Open Add Download dialog" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Drag &amp; Drop" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Drop browser links, .url/.webloc/.desktop shortcuts, or .txt URL lists" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Escape" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Close active dialog or overlay" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="F1 / ?" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Show or hide Keyboard Shortcuts" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{DynamicResource Loc.Main.DOWNLOADSDIALOGS}" Classes="NavGroupLabel"/>
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Main.CtrlNCtrlD}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Loc.Main.OpenAddDownloadDialog}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.Main.DragDrop}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource Loc.Main.DropBrowserLinksUrlWebloc}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.Main.Escape}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Loc.Main.CloseActiveDialogOrOverlay}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.Main.F1}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{DynamicResource Loc.Main.ShowOrHideKeyboardShortcuts}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Loc.Main.F2}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{DynamicResource Loc.Main.F2RenamesInLibrary}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
 
                             <StackPanel Spacing="6">
-                                <TextBlock Text="BUILT-IN VIDEO PLAYER" Classes="NavGroupLabel"/>
+                                <TextBlock Text="{DynamicResource Loc.Main.BUILTINVIDEOPLAYER}" Classes="NavGroupLabel"/>
                                 <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Space" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Play / Pause" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="N / P" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Next / Previous video in queue" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="S / R" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Toggle Shuffle / Cycle Repeat (Off, All, One)" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="F / M / ← / →" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Fullscreen, Mute, and Seek backward / forward" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Main.Space}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Loc.Main.PlayPause}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.Main.NP}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource Loc.Main.NextPreviousVideoInQueue}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.Main.SR}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Loc.Main.ToggleShuffleCycleRepeatOff}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.Main.FM}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{DynamicResource Loc.Main.FullscreenMuteAndSeekBackward}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </Grid>
                             </StackPanel>
                         </StackPanel>
@@ -645,12 +649,12 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <TextBlock Text="Drop link to add download"
+                    <TextBlock Text="{DynamicResource Loc.Main.DropLinkToAddDownload}"
                                FontSize="18"
                                FontWeight="SemiBold"
                                HorizontalAlignment="Center"
                                Foreground="{DynamicResource TextPrimaryBrush}"/>
-                    <TextBlock Text="Drop a video, playlist, or multiple links to open Add Download"
+                    <TextBlock Text="{DynamicResource Loc.Main.DropAVideoPlaylistOr}"
                                FontSize="12"
                                HorizontalAlignment="Center"
                                Foreground="{DynamicResource TextSecondaryBrush}"/>

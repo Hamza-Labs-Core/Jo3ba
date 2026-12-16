@@ -199,12 +199,12 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
     {
         return result.UrlType switch
         {
-            UrlType.Video => "Video Detected",
+            UrlType.Video => Loc.T("ClipboardNotification.VideoDetected"),
             UrlType.Channel => $"Channel Detected: {result.ChannelUsername ?? result.ChannelId ?? "Unknown"}",
-            UrlType.Playlist => "Playlist Detected",
-            UrlType.Short => "YouTube Short Detected",
-            UrlType.LiveStream => "Live Stream Detected",
-            _ => "URL Detected"
+            UrlType.Playlist => Loc.T("Queue.PlaylistDetected"),
+            UrlType.Short => Loc.T("ClipboardNotification.YouTubeShortDetected"),
+            UrlType.LiveStream => Loc.T("ClipboardNotification.LiveStreamDetected"),
+            _ => Loc.T("ClipboardNotification.URLDetected")
         };
     }
 
@@ -212,11 +212,11 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
     {
         return urlType switch
         {
-            UrlType.Video => "Video",
-            UrlType.Channel => "Channel",
-            UrlType.Playlist => "Playlist",
-            UrlType.Short => "Short",
-            UrlType.LiveStream => "Live Stream",
+            UrlType.Video => Loc.T("VideoPlayer.Video"),
+            UrlType.Channel => Loc.T("ClipboardNotification.Channel"),
+            UrlType.Playlist => Loc.T("ClipboardNotification.Playlist"),
+            UrlType.Short => Loc.T("ClipboardNotification.Short"),
+            UrlType.LiveStream => Loc.T("ClipboardNotification.LiveStream"),
             _ => "URL"
         };
     }

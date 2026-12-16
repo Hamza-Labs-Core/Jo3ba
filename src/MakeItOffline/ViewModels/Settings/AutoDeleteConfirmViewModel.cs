@@ -42,7 +42,7 @@ public partial class AutoDeleteConfirmViewModel : ViewModelBase
     public string Explanation { get; }
 
     [ObservableProperty]
-    private string _countText = "Counting what would be deleted now…";
+    private string _countText = Loc.T("AutoDeleteConfirm.CountingWhatWouldBeDeleted");
 
     [ObservableProperty]
     private bool _isCounting = true;
@@ -68,13 +68,13 @@ public partial class AutoDeleteConfirmViewModel : ViewModelBase
             foreach (var group in groups)
                 Groups.Add(group.Text);
             CountText = candidates.Count == 0
-                ? "Right now nothing would be deleted."
-                : $"Right now {AutoDeleteCounts.Describe(candidates.Count, candidates.Sum(c => c.Bytes))} would be deleted.";
+                ? Loc.T("AutoDeleteConfirm.RightNowNothingWouldBe")
+                : Loc.F("AutoDeleteConfirm.RightNowWouldBeDeleted", AutoDeleteCounts.Describe(candidates.Count, candidates.Sum(c => c.Bytes)));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Counting what auto-delete would delete failed");
-            CountText = $"Could not count what would be deleted: {ex.Message}";
+            CountText = Loc.F("AutoDeleteConfirm.CouldNotCountWhatWould", ex.Message);
         }
         finally
         {
@@ -128,21 +128,21 @@ public static class AutoDeleteText
         if (settings.AutoDeleteOnlyWatched)
             which.Add("only watched ones");
         which.Add(settings.AutoDeleteKeepFavorites ? "favourites are kept" : "favourites are deleted too");
-        return $"Downloaded video files{whose} older than {days} days will be permanently deleted from disk every day: " +
+        return Loc.F("AutoDeleteConfirm.DownloadedVideoFilesOlderThan", whose, days) +
                $"{string.Join(", and ", which)}. Archived videos are never deleted, nor files on a drive that is not connected. " +
-               "The videos stay in the library as removed; Download again brings them back.";
+               Loc.T("AutoDeleteConfirm.TheVideosStayInThe");
     }
 
     /// <summary>The explanation before the switch in Settings is turned on.</summary>
     public static string ForSettings(AppSettings settings, int itemsOn) =>
         Rules(settings, settings.AutoDeleteOlderThanDays, "") + " " + (itemsOn == 0
-            ? "Only channels, playlists and library folders that have auto-delete on are cleaned, and none has it on yet: turn it on in their menus (Auto-delete…)."
-            : $"Only channels, playlists and library folders that have auto-delete on are cleaned ({itemsOn} now); each can have its own days.");
+            ? Loc.T("AutoDeleteConfirm.OnlyChannelsPlaylistsAndLibrary2")
+            : Loc.F("AutoDeleteConfirm.OnlyChannelsPlaylistsAndLibrary", itemsOn));
 
     /// <summary>The explanation before auto-delete is turned on for one channel, playlist or library folder.</summary>
     public static string ForItem(AppSettings settings, AutoDeleteItem item, int days) =>
-        Rules(settings, days, $" of {item.KindText} {item.Name}") +
-        (item.Kind == AutoDeleteItemKind.Folder ? " That includes the videos of its channels and playlists." : "") +
-        " When another channel, playlist or folder with auto-delete on also contains a video, the longest number of days applies." +
-        (settings.AutoDeleteEnabled ? "" : " Auto-delete is off in Settings → Library & storage, so nothing is deleted until you turn it on there.");
+        Rules(settings, days, Loc.F("AutoDeleteConfirm.Of", item.KindText, item.Name)) +
+        (item.Kind == AutoDeleteItemKind.Folder ? Loc.T("AutoDeleteConfirm.ThatIncludesTheVideosOf") : "") +
+        Loc.T("AutoDeleteConfirm.WhenAnotherChannelPlaylistOr") +
+        (settings.AutoDeleteEnabled ? "" : Loc.T("AutoDeleteConfirm.AutoDeleteIsOffIn"));
 }

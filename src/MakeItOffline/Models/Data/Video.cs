@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -11,7 +12,41 @@ public class Video
 {
     public int Id { get; set; }
     public required string Url { get; set; }
+    /// <summary>The title shown in the library and searched. The site's title, unless the video was renamed.</summary>
     public required string Title { get; set; }
+
+    /// <summary>
+    /// The site's title when the video was renamed in Jo3ba (then <see cref="Title"/> holds the new one); null when it
+    /// was not renamed. Metadata refreshes update this one, so a rename is kept.
+    /// </summary>
+    public string? OriginalTitle { get; set; }
+
+    [NotMapped]
+    public bool IsRenamed => OriginalTitle != null;
+
+    /// <summary>"Title on the site: …" when renamed, for a tooltip; null otherwise.</summary>
+    [NotMapped]
+    public string? TitleOnSiteText => IsRenamed ? Loc.F("Library.TitleOnSite", OriginalTitle) : null;
+
+    /// <summary>The title, and the title on the site when it was renamed.</summary>
+    [NotMapped]
+    public string TitleTooltip => IsRenamed ? $"{Title}\n{TitleOnSiteText}" : Title;
+
+    /// <summary>
+    /// Stores a title the site reported: in <see cref="OriginalTitle"/> when the video was renamed, so the new name
+    /// stays, otherwise in <see cref="Title"/>. Blank titles are ignored.
+    /// </summary>
+    public void SetTitleFromSite(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            return;
+
+        if (IsRenamed)
+            OriginalTitle = title;
+        else
+            Title = title;
+    }
+
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
     public string? FilePath { get; set; }

@@ -262,7 +262,7 @@ public partial class LibraryViewModel
     /// <summary>Marks one video (from its menu) or the selected videos (from the toolbar) as not new.</summary>
     [RelayCommand]
     private Task MarkNotNewAsync(Video? video) =>
-        ChangeMarkAsync(video, "not new", subject => $"Marked {subject} as not new.", ids => _videoStateService.SetNewAsync(ids, false));
+        ChangeMarkAsync(video, "not new", subject => Loc.F("Library.MarkedAsNotNew", subject), ids => _videoStateService.SetNewAsync(ids, false));
 
     /// <summary>"Mark all as not new": every new video the list shows, on all its pages.</summary>
     [RelayCommand]
@@ -271,12 +271,12 @@ public partial class LibraryViewModel
         try
         {
             var cleared = await _videoStateService.ClearNewAsync(CurrentFilter);
-            ShowResult(cleared == 1 ? "Marked 1 video as not new." : $"Marked {cleared} videos as not new.");
+            ShowResult(cleared == 1 ? Loc.T("Library.Marked1VideoAsNot") : Loc.F("Library.MarkedVideosAsNotNew", cleared));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking all videos of the view as not new");
-            ShowResult($"Could not mark the videos as not new: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotMarkTheVideos2", ex.Message), isError: true);
         }
 
         await LoadPageAsync(1);
@@ -285,27 +285,27 @@ public partial class LibraryViewModel
     /// <summary>Adds one video or the selected videos to watch later. Never queues a download.</summary>
     [RelayCommand]
     private Task AddToWatchLaterAsync(Video? video) =>
-        ChangeMarkAsync(video, "watch later", subject => $"Added {subject} to watch later.", ids => _videoStateService.SetWatchLaterAsync(ids, true));
+        ChangeMarkAsync(video, "watch later", subject => Loc.F("Library.AddedToWatchLater", subject), ids => _videoStateService.SetWatchLaterAsync(ids, true));
 
     [RelayCommand]
     private Task RemoveFromWatchLaterAsync(Video? video) =>
-        ChangeMarkAsync(video, "not watch later", subject => $"Removed {subject} from watch later.", ids => _videoStateService.SetWatchLaterAsync(ids, false));
+        ChangeMarkAsync(video, "not watch later", subject => Loc.F("Library.RemovedFromWatchLater", subject), ids => _videoStateService.SetWatchLaterAsync(ids, false));
 
     [RelayCommand]
     private Task BookmarkAsync(Video? video) =>
-        ChangeMarkAsync(video, "bookmarked", subject => $"Bookmarked {subject}.", ids => _videoStateService.SetBookmarkedAsync(ids, true));
+        ChangeMarkAsync(video, "bookmarked", subject => Loc.F("Library.Bookmarked2", subject), ids => _videoStateService.SetBookmarkedAsync(ids, true));
 
     [RelayCommand]
     private Task RemoveBookmarkAsync(Video? video) =>
-        ChangeMarkAsync(video, "not bookmarked", subject => $"Removed the bookmark of {subject}.", ids => _videoStateService.SetBookmarkedAsync(ids, false));
+        ChangeMarkAsync(video, "not bookmarked", subject => Loc.F("Library.RemovedTheBookmarkOf", subject), ids => _videoStateService.SetBookmarkedAsync(ids, false));
 
     [RelayCommand]
     private Task MarkMissingAsync(Video? video) =>
-        ChangeMarkAsync(video, "missing", subject => $"Marked {subject} as missing.", ids => _videoStateService.SetMissingAsync(ids, true, "Marked missing"));
+        ChangeMarkAsync(video, "missing", subject => Loc.F("Library.MarkedAsMissing", subject), ids => _videoStateService.SetMissingAsync(ids, true, Loc.T("Library.MarkedMissing")));
 
     [RelayCommand]
     private Task ClearMissingAsync(Video? video) =>
-        ChangeMarkAsync(video, "not missing", subject => $"Cleared missing mark on {subject}.", ids => _videoStateService.SetMissingAsync(ids, false));
+        ChangeMarkAsync(video, "not missing", subject => Loc.F("Library.ClearedMissingMarkOn", subject), ids => _videoStateService.SetMissingAsync(ids, false));
 
     /// <summary>Checks downloaded videos in parallel for missing files on disk and unavailable/removed errors.</summary>
     [RelayCommand]
@@ -319,14 +319,14 @@ public partial class LibraryViewModel
         {
             var audit = await _videoStateService.ScanMissingVideosAsync();
             var summary = audit.NewlyMarkedCount == 0 && audit.RestoredOnDiskIds.Count == 0
-                ? $"Checked {audit.CheckedLocalFiles} downloaded file(s) — no new missing videos found."
-                : $"Checked {audit.CheckedLocalFiles} file(s): {audit.MissingOnDiskIds.Count} missing on disk, {audit.UnavailableOnlineIds.Count} unavailable online, {audit.RestoredOnDiskIds.Count} restored.";
+                ? Loc.F("Library.CheckedDownloadedFileSNo", audit.CheckedLocalFiles)
+                : Loc.F("Library.CheckedFileSMissingOn", audit.CheckedLocalFiles, audit.MissingOnDiskIds.Count, audit.UnavailableOnlineIds.Count, audit.RestoredOnDiskIds.Count);
             ShowResult(summary);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking for missing videos");
-            ShowResult($"Could not check for missing videos: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotCheckForMissing", ex.Message), isError: true);
         }
         finally
         {
@@ -358,7 +358,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking {Count} videos as {State}", ids.Count, state);
-            ShowResult($"Could not mark the videos as {state}: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotMarkTheVideos", state, ex.Message), isError: true);
         }
 
         await LoadPageAsync(CurrentPage);

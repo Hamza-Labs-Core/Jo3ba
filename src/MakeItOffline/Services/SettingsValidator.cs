@@ -35,6 +35,7 @@ public static class SettingsFields
     public const string Proxy = nameof(Proxy);
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
+    public const string ExternalPlayer = nameof(ExternalPlayer);
 }
 
 /// <summary>
@@ -63,6 +64,7 @@ public sealed partial class SettingsValidator
         CheckProxy(settings.Proxy, problems);
         CheckBandwidthSchedule(settings.Bandwidth, problems);
         CheckSplunk(settings.Splunk, problems);
+        CheckExternalPlayer(settings, problems);
         return problems;
     }
 
@@ -70,19 +72,19 @@ public sealed partial class SettingsValidator
     {
         if (string.IsNullOrWhiteSpace(folder))
         {
-            problems.Add(Error(SettingsFields.DownloadFolder, "Choose a folder for downloads."));
+            problems.Add(Error(SettingsFields.DownloadFolder, Loc.T("SettingsValidator.ChooseAFolderForDownloads")));
         }
         else if (!Path.IsPathFullyQualified(folder.Trim()))
         {
             problems.Add(Error(SettingsFields.DownloadFolder,
                 OperatingSystem.IsWindows()
                     ? "Use a full path, for example C:\\Videos."
-                    : "Use a full path, for example /home/you/Videos."));
+                    : Loc.T("SettingsValidator.UseAFullPathFor")));
         }
         else if (!_directoryExists(folder.Trim()))
         {
             problems.Add(Warning(SettingsFields.DownloadFolder,
-                "This folder does not exist yet. It is made when the first download starts."));
+                Loc.T("SettingsValidator.ThisFolderDoesNotExist")));
         }
     }
 
@@ -90,11 +92,34 @@ public sealed partial class SettingsValidator
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            problems.Add(Error(field, $"Enter where {program} is, or just \"{program}\" to use the one on the system path."));
+            problems.Add(Error(field, Loc.F("SettingsValidator.EnterWhereIsOrJust", program, program)));
         }
         else if (LooksLikePath(path) && !_fileExists(path.Trim()))
         {
-            problems.Add(Warning(field, "There is no program at this path."));
+            problems.Add(Warning(field, Loc.T("SettingsValidator.ThereIsNoProgramAt")));
+        }
+    }
+
+    /// <summary>Only warns: Play still tells what is wrong when the video can't be played.</summary>
+    private void CheckExternalPlayer(AppSettings settings, List<SettingsProblem> problems)
+    {
+        if (settings.VideoPlayer != VideoPlayerChoice.External)
+        {
+            return;
+        }
+
+        var program = settings.ExternalPlayerPath?.Trim().Trim('"');
+        if (string.IsNullOrEmpty(program))
+        {
+            problems.Add(Warning(SettingsFields.ExternalPlayer, Loc.T("General.PlayerProgramMissing")));
+        }
+        else if (LooksLikePath(program) && !_fileExists(program) && !_directoryExists(program))
+        {
+            problems.Add(Warning(SettingsFields.ExternalPlayer, Loc.T("General.PlayerProgramNotFound")));
+        }
+        else if (Services.ExternalPlayer.SplitArguments(settings.ExternalPlayerArguments) == null)
+        {
+            problems.Add(Warning(SettingsFields.ExternalPlayer, Loc.T("General.PlayerArgsQuoteNotClosed")));
         }
     }
 
@@ -129,7 +154,7 @@ public sealed partial class SettingsValidator
             var problem = VpnRoutes.DescribeLineProblem(line);
             if (problem != null)
             {
-                messages.Add($"Line {index + 1}: {problem}");
+                messages.Add(Loc.F("SettingsValidator.Line", index + 1, problem));
             }
         }
 
@@ -171,7 +196,7 @@ public sealed partial class SettingsValidator
         if (bandwidth is { LimitEnabled: true, ScheduleEnabled: true } && bandwidth.ScheduleStart == bandwidth.ScheduleEnd)
         {
             problems.Add(Warning(SettingsFields.BandwidthSchedule,
-                "Start and end are the same time, so the limit is on for only one minute a day."));
+                Loc.T("SettingsValidator.StartAndEndAreThe")));
         }
     }
 

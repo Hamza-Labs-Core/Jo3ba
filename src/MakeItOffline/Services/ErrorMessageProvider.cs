@@ -12,38 +12,38 @@ public static class ErrorMessageProvider
     private static readonly Dictionary<string, ErrorMessageInfo> _errorMessages = new()
     {
         ["DOWNLOAD_NetworkError"] = new(
-            "Connection Failed",
-            "Unable to connect to the server. Please check your internet connection and try again.",
-            "• Check your internet connection\n• Try again in a few moments\n• Check if the website is accessible in a browser"),
+            Loc.T("ErrorMessageProvider.ConnectionFailed"),
+            Loc.T("ErrorMessageProvider.UnableToConnectToThe2"),
+            Loc.T("ErrorMessageProvider.CheckYourInternetConnectionTry")),
 
         ["DOWNLOAD_VideoUnavailable"] = new(
-            "Video Not Available",
-            "This video is no longer available. It may have been deleted or made private.",
-            "• The video may have been removed by the uploader\n• The video may be private or region-locked\n• Check if you can view the video in a web browser"),
+            Loc.T("ErrorMessageProvider.VideoNotAvailable"),
+            Loc.T("ErrorMessageProvider.ThisVideoIsNoLonger"),
+            Loc.T("ErrorMessageProvider.TheVideoMayHaveBeen")),
 
         ["DOWNLOAD_UnsupportedSite"] = new(
-            "Unsupported Website",
-            "This website is not currently supported.",
-            "• Check the list of supported sites in Help > Supported Sites\n• Request support for this site on GitHub"),
+            Loc.T("ErrorMessageProvider.UnsupportedWebsite"),
+            Loc.T("ErrorMessageProvider.ThisWebsiteIsNotCurrently"),
+            Loc.T("ErrorMessageProvider.CheckTheListOfSupported")),
 
         ["DOWNLOAD_InsufficientDiskSpace"] = new(
-            "Not Enough Disk Space",
-            "You don't have enough free disk space to download this video.",
-            "• Free up disk space by deleting unnecessary files\n• Change the download location to a drive with more space\n• Delete old downloaded videos from the library"),
+            Loc.T("ErrorMessageProvider.NotEnoughDiskSpace"),
+            Loc.T("ErrorMessageProvider.YouDonTHaveEnough"),
+            Loc.T("ErrorMessageProvider.FreeUpDiskSpaceBy")),
 
         ["DOWNLOAD_AuthenticationRequired"] = new(
-            "Login Required",
-            "This video requires authentication. Please provide login credentials.",
-            "• Go to Settings > Account and add your login credentials\n• Some videos require a premium account\n• Ensure your credentials are correct"),
+            Loc.T("ErrorMessageProvider.LoginRequired"),
+            Loc.T("ErrorMessageProvider.ThisVideoRequiresAuthenticationPlease"),
+            Loc.T("ErrorMessageProvider.GoToSettingsAccountAnd")),
 
         ["DOWNLOAD_RateLimited"] = new(
-            "Too Many Requests",
-            "The server has rate-limited your requests. Please wait and try again later.",
-            "• Wait a few minutes before trying again\n• Reduce the number of concurrent downloads\n• The website may be experiencing high traffic"),
+            Loc.T("ErrorMessageProvider.TooManyRequests"),
+            Loc.T("ErrorMessageProvider.TheServerHasRateLimited"),
+            Loc.T("ErrorMessageProvider.WaitAFewMinutesBefore")),
 
         ["DOWNLOAD_YtDlpNotFound"] = new(
             "yt-dlp Not Found",
-            "The yt-dlp downloader is not installed or not found.",
+            Loc.T("ErrorMessageProvider.TheYtDlpDownloaderIs"),
             "• Install yt-dlp from https://github.com/yt-dlp/yt-dlp\n• Ensure yt-dlp is in your system PATH\n• Manually specify the yt-dlp path in Settings"),
 
         ["DOWNLOAD_OutdatedYtDlp"] = new(
@@ -52,19 +52,19 @@ public static class ErrorMessageProvider
             "• Press Update yt-dlp in Settings → Updates, then retry the download\n• Or turn the option off in Settings, e.g. SponsorBlock"),
 
         ["DATABASE_ConnectionFailed"] = new(
-            "Database Connection Failed",
-            "Unable to connect to the database. Your videos may not be saved.",
-            "• Restart the application\n• Check if the database file is locked by another application\n• Ensure you have write permissions to the application data folder"),
+            Loc.T("ErrorMessageProvider.DatabaseConnectionFailed"),
+            Loc.T("ErrorMessageProvider.UnableToConnectToThe"),
+            Loc.T("ErrorMessageProvider.RestartTheApplicationCheckIf")),
 
         ["DATABASE_MigrationFailed"] = new(
-            "Database Update Failed",
-            "Failed to update the database to the latest version.",
-            "• Restart the application\n• Your database file may be corrupted\n• You may need to backup and reset the database"),
+            Loc.T("ErrorMessageProvider.DatabaseUpdateFailed"),
+            Loc.T("ErrorMessageProvider.FailedToUpdateTheDatabase"),
+            Loc.T("ErrorMessageProvider.RestartTheApplicationYourDatabase")),
 
         ["VALIDATION_FAILED"] = new(
-            "Invalid Input",
-            "Please check your input and try again.",
-            "• Ensure all required fields are filled\n• Check that URLs are valid\n• Follow the format requirements shown"),
+            Loc.T("ErrorMessageProvider.InvalidInput"),
+            Loc.T("ErrorMessageProvider.PleaseCheckYourInputAnd"),
+            Loc.T("ErrorMessageProvider.EnsureAllRequiredFieldsAre")),
     };
 
     public static ErrorMessageInfo GetMessageInfo(string errorCode)
@@ -73,8 +73,8 @@ public static class ErrorMessageProvider
             ? info
             : new ErrorMessageInfo(
                 "Error",
-                "An unexpected error occurred.",
-                "• Try again\n• Restart the application if the problem persists\n• Report this issue on GitHub");
+                Loc.T("ErrorMessageProvider.AnUnexpectedErrorOccurred"),
+                Loc.T("ErrorMessageProvider.TryAgainRestartTheApplication"));
     }
 
     /// <summary>

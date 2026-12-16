@@ -20,7 +20,7 @@ public partial class MainWindowViewModel
     internal FFmpegInstallerService? FFmpegInstaller { get; set; }
 
     [ObservableProperty]
-    private string _installedFFmpegVersion = "Not checked";
+    private string _installedFFmpegVersion = Loc.T("Duplicates.NotChecked");
 
     [ObservableProperty]
     private string _ffmpegStatusText = string.Empty;
@@ -39,7 +39,7 @@ public partial class MainWindowViewModel
     private bool _isInstallingFFmpeg;
 
     public bool IsFFmpegNotBusy => !IsInstallingFFmpeg;
-    public string FFmpegInstallButtonText => IsInstallingFFmpeg ? "Installing…" : "Install / Update FFmpeg";
+    public string FFmpegInstallButtonText => IsInstallingFFmpeg ? Loc.T("MainWindow.Installing") : Loc.T("MainWindow.InstallUpdateFFmpeg");
 
     /// <summary>Switches the configured downloader binary to one of the known presets.</summary>
     [RelayCommand]
@@ -62,26 +62,26 @@ public partial class MainWindowViewModel
         {
             IsInstallingFFmpeg = true;
             FfmpegActionSucceeded = null;
-            FfmpegStatusText = "Checking FFmpeg…";
+            FfmpegStatusText = Loc.T("MainWindow.CheckingFFmpeg");
 
             var version = await installer.GetInstalledVersionAsync(Settings.FFmpegPath);
             if (!string.IsNullOrWhiteSpace(version))
             {
                 InstalledFFmpegVersion = version;
-                FfmpegStatusText = $"FFmpeg {version} is ready.";
+                FfmpegStatusText = Loc.F("MainWindow.FFmpegIsReady", version);
                 FfmpegActionSucceeded = true;
             }
             else
             {
-                InstalledFFmpegVersion = "Not found";
-                FfmpegStatusText = "FFmpeg was not found at the configured path. Click Install / Update FFmpeg or browse to it.";
+                InstalledFFmpegVersion = Loc.T("MainWindow.NotFound");
+                FfmpegStatusText = Loc.T("MainWindow.FFmpegWasNotFoundAt");
                 FfmpegActionSucceeded = false;
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking FFmpeg version");
-            FfmpegStatusText = $"Could not check FFmpeg: {ex.Message}";
+            FfmpegStatusText = Loc.F("MainWindow.CouldNotCheckFFmpeg", ex.Message);
             FfmpegActionSucceeded = false;
         }
         finally
@@ -99,7 +99,7 @@ public partial class MainWindowViewModel
         {
             IsInstallingFFmpeg = true;
             FfmpegActionSucceeded = null;
-            FfmpegStatusText = "Downloading FFmpeg…";
+            FfmpegStatusText = Loc.T("MainWindow.DownloadingFFmpeg");
             _logger.LogInformation("User started FFmpeg install/update from Settings");
 
             var progress = new Progress<string>(status => FfmpegStatusText = status);
@@ -114,17 +114,17 @@ public partial class MainWindowViewModel
                 if (!string.IsNullOrWhiteSpace(result.Version))
                     InstalledFFmpegVersion = result.Version;
                 await _settingsService.SaveSettingsAsync(Settings);
-                _notificationService?.ShowSuccess("FFmpeg installed", result.Message);
+                _notificationService?.ShowSuccess(Loc.T("MainWindow.FFmpegInstalled"), result.Message);
             }
             else if (!result.Success)
             {
-                _notificationService?.ShowError("FFmpeg install failed", result.Message);
+                _notificationService?.ShowError(Loc.T("MainWindow.FFmpegInstallFailed"), result.Message);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unexpected error installing FFmpeg");
-            FfmpegStatusText = $"FFmpeg installation failed: {ex.Message}";
+            FfmpegStatusText = Loc.F("MainWindow.FFmpegInstallationFailed", ex.Message);
             FfmpegActionSucceeded = false;
         }
         finally

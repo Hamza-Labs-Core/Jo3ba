@@ -42,7 +42,9 @@ public partial class App : Application
 
             // Configure DI container
             ServiceProvider = ConfigureServices();
-            Resources.MergedDictionaries.Add(ServiceProvider.GetRequiredService<ILocalizationService>().Resources);
+            var localization = ServiceProvider.GetRequiredService<ILocalizationService>();
+            Resources.MergedDictionaries.Add(localization.Resources);
+            Loc.Use(localization);
 
             // Load saved theme before showing any windows
             LoadSavedTheme();

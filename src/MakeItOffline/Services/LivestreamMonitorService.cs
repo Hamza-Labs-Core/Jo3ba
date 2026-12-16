@@ -326,7 +326,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         await SaveStatusAsync(video, VideoLiveStatus.Live, null);
         tick.WentLive++;
         tick.Lines.Add($"  WENT LIVE: {video.Title}");
-        var channel = video.Channel?.Name ?? video.Uploader ?? "A channel";
+        var channel = video.Channel?.Name ?? video.Uploader ?? Loc.T("LivestreamMonitor.AChannel");
         _logger.LogInformation("Stream went live: {Url}, Channel={Channel}", video.Url, channel);
 
         var record = ShouldAutoRecord(video) && video.LiveRecording != LiveRecordingState.Recording;
@@ -337,10 +337,10 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             {
                 Type = NotificationType.Info,
                 Title = $"{channel} is live: {video.Title}",
-                Message = record ? "Recording it, as Settings → Subscriptions → Livestreams says." : video.Title,
-                ActionText = "Open in browser",
+                Message = record ? Loc.T("LivestreamMonitor.RecordingItAsSettingsSubscriptions") : video.Title,
+                ActionText = Loc.T("Common.OpenInBrowser"),
                 OnAction = () => _openInBrowser(video.Url),
-                SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : "Record",
+                SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : Loc.T("Common.Record"),
                 OnSecondaryAction = () => _ = RecordFromNotificationAsync(video),
                 AutoDismissSeconds = 0
             }, screen: "Library");
@@ -372,6 +372,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
     private bool ShouldAutoRecord(Video video) => Settings.AutoRecord switch
     {
+        // "Don't download" on its channel: nothing records or downloads its videos by itself
+        _ when video.Channel is { DontDownload: true } => false,
         AutoRecordMode.AllChannels => true,
         AutoRecordMode.AutoDownloadChannels => video.Channel is { IsSubscribed: true, AutoDownload: true },
         _ => false
@@ -429,9 +431,11 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
         var action = Settings.WhenStreamEnds;
         if (action == StreamEndAction.Automatic)
-            action = video.Channel is { IsSubscribed: true, AutoDownload: true } ? StreamEndAction.DownloadFinished : StreamEndAction.DoNothing;
-        var download = action == StreamEndAction.DownloadFinished ||
-                       (action == StreamEndAction.DownloadIfInterrupted && video.LiveRecording == LiveRecordingState.Interrupted);
+            action = video.Channel is { IsSubscribed: true, AutoDownload: true, DontDownload: false } ? StreamEndAction.DownloadFinished : StreamEndAction.DoNothing;
+        // "Don't download" on its channel: the finished stream stays in the library, not downloaded
+        var download = video.Channel is not { DontDownload: true } &&
+                       (action == StreamEndAction.DownloadFinished ||
+                        (action == StreamEndAction.DownloadIfInterrupted && video.LiveRecording == LiveRecordingState.Interrupted));
         _logger.LogInformation("Stream finished: {Url}, Recording={Recording}, Setting={Setting}, Action={Action}, Download={Download}",
             video.Url, video.LiveRecording, Settings.WhenStreamEnds, action, download);
         if (!download)

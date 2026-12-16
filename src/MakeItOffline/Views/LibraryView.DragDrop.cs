@@ -113,13 +113,13 @@ public partial class LibraryView
         {
             _draggedVideoIds = library.GetDraggedVideoIds(_pressedVideo);
             library.DragHint = _draggedVideoIds.Count == 1
-                ? "Drop on a library folder to add this video to it"
-                : $"Drop on a library folder to add these {_draggedVideoIds.Count} videos to it";
+                ? Loc.T("Library.DropOnALibraryFolder2")
+                : Loc.F("Library.DropOnALibraryFolder", _draggedVideoIds.Count);
             _dragLogger.LogInformation("Dragging {Count} videos", _draggedVideoIds.Count);
         }
         else if (_pressedFolder != null)
         {
-            library.DragHint = $"Drop on another library folder to put \"{_pressedFolder.Name}\" inside it";
+            library.DragHint = Loc.F("Library.DropOnAnotherLibraryFolder", _pressedFolder.Name);
             _dragLogger.LogInformation("Dragging library folder {FolderId} {Name}", _pressedFolder.Id, _pressedFolder.Name);
         }
     }
@@ -138,7 +138,7 @@ public partial class LibraryView
         item.Classes.Set("dropTarget", refusal == null);
         item.Classes.Set("dropRefused", refusal != null);
         library.DragHint = refusal ?? (_pressedFolder != null
-            ? $"Put \"{_pressedFolder.Name}\" inside \"{target.Name}\""
+            ? Loc.F("Library.PutInside", _pressedFolder.Name, target.Name)
             : $"Add {(_draggedVideoIds.Count == 1 ? "this video" : $"{_draggedVideoIds.Count} videos")} to \"{target.Name}\"");
     }
 

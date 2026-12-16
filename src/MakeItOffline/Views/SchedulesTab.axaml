@@ -10,11 +10,11 @@
         <!-- What schedules do, and adding one -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,14,8">
             <TextBlock Grid.Column="0" TextWrapping="Wrap" VerticalAlignment="Center" Classes="Meta"
-                       Text="A schedule checks channels and playlists at the times you choose, each check its own operation in Queue → Operations, and downloads the new videos it finds or leaves them for Download All. A URL schedule downloads the URL. Times are your computer's local time. A schedule missed while the app was closed runs once when it starts." />
+                       Text="{DynamicResource Loc.SchedulesTab.AScheduleChecksChannelsAnd}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Top">
                 <Button Content="{DynamicResource Loc.Action.Refresh}" Command="{Binding LoadCommand}" Padding="10,4"
-                        AutomationProperties.Name="Refresh schedules" ToolTip.Tip="Show the schedules' latest runs" />
-                <Button Content="+ Add schedule" Command="{Binding ShowAddDialogCommand}" Classes="PrimaryButton" />
+                        AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.RefreshSchedules}" ToolTip.Tip="{DynamicResource Loc.SchedulesTab.ShowTheSchedulesLatestRuns}" />
+                <Button Content="{DynamicResource Loc.SchedulesTab.AddSchedule}" Command="{Binding ShowAddDialogCommand}" Classes="PrimaryButton" />
             </StackPanel>
         </Grid>
 
@@ -24,9 +24,9 @@
                 <SelectableTextBlock Text="{Binding RunResult}" TextWrapping="Wrap" FontWeight="SemiBold"
                                      Foreground="{DynamicResource TextPrimaryBrush}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <controls:LogActions Text="{Binding RunResult}" CopyLabel="Copy result" />
+                    <controls:LogActions Text="{Binding RunResult}" CopyLabel="{DynamicResource Loc.Common.CopyResult}" />
                     <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseRunResultCommand}" Padding="10,4"
-                            AutomationProperties.Name="Close result" IsEnabled="{Binding !IsRunning}" />
+                            AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.CloseResult}" IsEnabled="{Binding !IsRunning}" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -37,13 +37,13 @@
                 <TextBlock Text="{Binding FormTitle}" FontSize="16" FontWeight="SemiBold" />
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Name" Classes="SectionHeader" />
-                    <TextBox AutomationProperties.Name="Schedule name" Text="{Binding NewScheduleName}" Watermark="e.g. Nightly check" />
+                    <TextBlock Text="{DynamicResource Loc.Common.Name}" Classes="SectionHeader" />
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleName}" Text="{Binding NewScheduleName}" Watermark="{DynamicResource Loc.SchedulesTab.EGNightlyCheck}" />
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="What it checks" Classes="SectionHeader" />
-                    <ComboBox AutomationProperties.Name="What it checks" MinWidth="280"
+                    <TextBlock Text="{DynamicResource Loc.SchedulesTab.WhatItChecks}" Classes="SectionHeader" />
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.WhatItChecks}" MinWidth="280"
                               ItemsSource="{x:Static vm:ScheduledDownloadViewModel.TargetKinds}"
                               SelectedItem="{Binding SelectedTargetKind}" />
 
@@ -62,39 +62,39 @@
                             </ScrollViewer>
                         </Border>
                         <Button Content="{DynamicResource Loc.Action.Clear}" Command="{Binding ClearTargetsCommand}" Padding="10,4" HorizontalAlignment="Left"
-                                AutomationProperties.Name="Clear targets" ToolTip.Tip="Untick every channel and playlist" />
+                                AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ClearTargets}" ToolTip.Tip="{DynamicResource Loc.SchedulesTab.UntickEveryChannelAndPlaylist}" />
                     </StackPanel>
 
-                    <TextBox AutomationProperties.Name="URL to download" Text="{Binding NewScheduleUrl}" IsVisible="{Binding IsUrlTarget}"
-                             Watermark="e.g. https://www.youtube.com/watch?v=..." />
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.URLToDownload}" Text="{Binding NewScheduleUrl}" IsVisible="{Binding IsUrlTarget}"
+                             Watermark="{DynamicResource Loc.SchedulesTab.EGHttpsWwwYoutube}" />
                     <TextBlock Classes="Meta" TextWrapping="Wrap" IsVisible="{Binding !IsChosenTarget}"
-                               Text="All checks every subscribed channel and playlist as they are when it runs, one after another." />
+                               Text="{DynamicResource Loc.SchedulesTab.AllChecksEverySubscribedChannel}" />
                 </StackPanel>
 
                 <StackPanel Spacing="4" IsVisible="{Binding IsModeShown}">
-                    <TextBlock Text="What it does" Classes="SectionHeader" />
-                    <ComboBox AutomationProperties.Name="What it does" MinWidth="200"
+                    <TextBlock Text="{DynamicResource Loc.Common.WhatItDoes}" Classes="SectionHeader" />
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Common.WhatItDoes}" MinWidth="200"
                               ItemsSource="{x:Static vm:ScheduledDownloadViewModel.Modes}"
                               SelectedItem="{Binding SelectedMode}" />
                     <TextBlock Classes="Meta" TextWrapping="Wrap"
-                               Text="Check only leaves the new videos on each check's operation in Queue → Operations, for its Download All button." />
+                               Text="{DynamicResource Loc.SchedulesTab.CheckOnlyLeavesTheNew}" />
                 </StackPanel>
 
                 <StackPanel Spacing="4" IsEnabled="{Binding !UseCronExpression}">
-                    <TextBlock Text="When" Classes="SectionHeader" />
+                    <TextBlock Text="{DynamicResource Loc.SchedulesTab.When}" Classes="SectionHeader" />
                     <WrapPanel Orientation="Horizontal">
-                        <ComboBox AutomationProperties.Name="Repeat" MinWidth="120" Margin="0,0,8,4"
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.Repeat}" MinWidth="120" Margin="0,0,8,4"
                                   ItemsSource="{x:Static vm:ScheduledDownloadViewModel.RepeatChoices}"
                                   SelectedItem="{Binding SelectedRepeat}" />
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,4" IsVisible="{Binding IsInterval}">
-                            <NumericUpDown AutomationProperties.Name="Every" Value="{Binding IntervalValue}" Minimum="1" Maximum="100000"
+                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.Every}" Value="{Binding IntervalValue}" Minimum="1" Maximum="100000"
                                            Increment="1" FormatString="0" Width="110" />
-                            <ComboBox AutomationProperties.Name="Every unit" ItemsSource="{x:Static vm:ScheduledDownloadViewModel.IntervalUnits}"
+                            <ComboBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.EveryUnit}" ItemsSource="{x:Static vm:ScheduledDownloadViewModel.IntervalUnits}"
                                       SelectedItem="{Binding IntervalUnit}" MinWidth="100" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4" IsVisible="{Binding HasTime}">
-                            <DatePicker AutomationProperties.Name="Date" SelectedDate="{Binding NewScheduleDate}" />
-                            <TimePicker AutomationProperties.Name="Time" SelectedTime="{Binding NewScheduleTime}" ClockIdentifier="24HourClock" />
+                            <DatePicker AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.Date}" SelectedDate="{Binding NewScheduleDate}" />
+                            <TimePicker AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.Time}" SelectedTime="{Binding NewScheduleTime}" ClockIdentifier="24HourClock" />
                         </StackPanel>
                     </WrapPanel>
                     <ItemsControl ItemsSource="{Binding WeekdayChoices}" IsVisible="{Binding IsWeekly}">
@@ -111,33 +111,33 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Classes="Meta" TextWrapping="Wrap"
-                               Text="Daily, Weekly and Monthly repeat from this date at this time; Weekly runs on the ticked days, or the date's day. Every… starts at this date and time. At startup runs each time the app starts. A time that has passed starts at its next repeat." />
+                               Text="{DynamicResource Loc.SchedulesTab.DailyWeeklyAndMonthlyRepeat}" />
                 </StackPanel>
 
                 <Expander Header="{DynamicResource Loc.Settings.Advanced}" HorizontalAlignment="Stretch">
                     <StackPanel Spacing="6">
-                        <CheckBox Content="Use a cron expression instead" IsChecked="{Binding UseCronExpression}" />
-                        <TextBox AutomationProperties.Name="Cron expression" Text="{Binding NewScheduleCronExpression}"
-                                 Watermark="minute hour day month weekday, e.g. 0 2 * * 1-5" IsEnabled="{Binding UseCronExpression}" />
-                        <Expander Header="Limits" HorizontalAlignment="Stretch" Margin="0,4,0,0">
+                        <CheckBox Content="{DynamicResource Loc.SchedulesTab.UseACronExpressionInstead}" IsChecked="{Binding UseCronExpression}" />
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.CronExpression}" Text="{Binding NewScheduleCronExpression}"
+                                 Watermark="{DynamicResource Loc.SchedulesTab.MinuteHourDayMonthWeekday}" IsEnabled="{Binding UseCronExpression}" />
+                        <Expander Header="{DynamicResource Loc.SchedulesTab.Limits}" HorizontalAlignment="Stretch" Margin="0,4,0,0">
                             <StackPanel Spacing="6">
                                 <TextBlock Classes="Meta" TextWrapping="Wrap"
-                                           Text="Each channel or playlist this schedule downloads from is a batch. Stop each batch after these limits; empty uses Settings → Download Behavior, 0 is no limit." />
+                                           Text="{DynamicResource Loc.SchedulesTab.EachChannelOrPlaylistThis}" />
                                 <WrapPanel Orientation="Horizontal">
                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
-                                        <NumericUpDown AutomationProperties.Name="Schedule video limit" Value="{Binding LimitVideos}"
+                                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleVideoLimit}" Value="{Binding LimitVideos}"
                                                        Minimum="0" Maximum="100000" Increment="1" FormatString="0" Width="110" />
-                                        <TextBlock Text="videos" VerticalAlignment="Center" Classes="Meta" />
+                                        <TextBlock Text="{DynamicResource Loc.Common.Videos}" VerticalAlignment="Center" Classes="Meta" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
-                                        <NumericUpDown AutomationProperties.Name="Schedule size limit" Value="{Binding LimitMegabytes}"
+                                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleSizeLimit}" Value="{Binding LimitMegabytes}"
                                                        Minimum="0" Maximum="10000000" Increment="100" FormatString="0" Width="120" />
-                                        <TextBlock Text="MB" VerticalAlignment="Center" Classes="Meta" />
+                                        <TextBlock Text="{DynamicResource Loc.SchedulesTab.MB}" VerticalAlignment="Center" Classes="Meta" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
-                                        <NumericUpDown AutomationProperties.Name="Schedule time limit" Value="{Binding LimitMinutes}"
+                                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleTimeLimit}" Value="{Binding LimitMinutes}"
                                                        Minimum="0" Maximum="100000" Increment="10" FormatString="0" Width="110" />
-                                        <TextBlock Text="minutes" VerticalAlignment="Center" Classes="Meta" />
+                                        <TextBlock Text="{DynamicResource Loc.Common.Minutes}" VerticalAlignment="Center" Classes="Meta" />
                                     </StackPanel>
                                 </WrapPanel>
                             </StackPanel>
@@ -149,9 +149,9 @@
                            IsVisible="{Binding HasValidationMessage}" />
 
                 <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseFormCommand}" AutomationProperties.Name="Cancel schedule" />
+                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseFormCommand}" AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.CancelSchedule}" />
                     <Button Content="{Binding SaveLabel}" Classes="PrimaryButton" Command="{Binding SaveScheduleCommand}"
-                            AutomationProperties.Name="Save schedule" />
+                            AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.SaveSchedule}" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -159,20 +159,20 @@
         <!-- Delete, after asking -->
         <Border Grid.Row="3" Classes="Card" Margin="0,0,14,8" IsVisible="{Binding IsDeleteConfirmOpen}">
             <StackPanel Spacing="10">
-                <TextBlock Text="Delete this schedule?" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock Text="{DynamicResource Loc.SchedulesTab.DeleteThisSchedule}" FontSize="16" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding PendingDelete.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="Its channels, playlists and downloads stay. Only the schedule is deleted." Classes="Meta" TextWrapping="Wrap" />
+                <TextBlock Text="{DynamicResource Loc.SchedulesTab.ItsChannelsPlaylistsAndDownloads}" Classes="Meta" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelDeleteCommand}" AutomationProperties.Name="Keep schedule" />
-                    <Button Content="Delete" Classes="DangerButton" Command="{Binding ConfirmDeleteCommand}"
-                            AutomationProperties.Name="Confirm delete" />
+                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelDeleteCommand}" AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.KeepSchedule}" />
+                    <Button Content="{DynamicResource Loc.Common.Delete}" Classes="DangerButton" Command="{Binding ConfirmDeleteCommand}"
+                            AutomationProperties.Name="{DynamicResource Loc.Common.ConfirmDelete}" />
                 </StackPanel>
             </StackPanel>
         </Border>
 
         <!-- The schedules -->
         <Grid Grid.Row="4">
-            <TextBlock Text="No schedules yet. Click '+ Add schedule' to check your channels every night."
+            <TextBlock Text="{DynamicResource Loc.SchedulesTab.NoSchedulesYetClickAdd}"
                        IsVisible="{Binding !Schedules.Count}" HorizontalAlignment="Center" VerticalAlignment="Center"
                        FontSize="13" Foreground="{DynamicResource TextTertiaryBrush}" />
             <ScrollViewer>
@@ -196,21 +196,21 @@
                                         <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=OneWay}" OnContent="On" OffContent="Off"
                                                       Command="{Binding $parent[ItemsControl].((vm:ScheduledDownloadViewModel)DataContext).ToggleScheduleCommand}"
                                                       CommandParameter="{Binding}"
-                                                      AutomationProperties.Name="Schedule on" ToolTip.Tip="Switch this schedule on or off" />
-                                        <Button Content="Run now" Padding="10,4"
+                                                      AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleOn}" ToolTip.Tip="{DynamicResource Loc.SchedulesTab.SwitchThisScheduleOnOr}" />
+                                        <Button Content="{DynamicResource Loc.SchedulesTab.RunNow}" Padding="10,4"
                                                 Command="{Binding $parent[ItemsControl].((vm:ScheduledDownloadViewModel)DataContext).ExecuteNowCommand}"
                                                 CommandParameter="{Binding}"
-                                                ToolTip.Tip="Run it now; its next time stays as it is" />
+                                                ToolTip.Tip="{DynamicResource Loc.SchedulesTab.RunItNowItsNext}" />
                                         <Button Classes="RowAction"
                                                 Command="{Binding $parent[ItemsControl].((vm:ScheduledDownloadViewModel)DataContext).ShowEditDialogCommand}"
                                                 CommandParameter="{Binding}"
-                                                ToolTip.Tip="Edit schedule">
+                                                ToolTip.Tip="{DynamicResource Loc.SchedulesTab.EditSchedule}">
                                             <PathIcon Data="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" Width="14" Height="14"/>
                                         </Button>
                                         <Button Classes="RowAction Danger"
                                                 Command="{Binding $parent[ItemsControl].((vm:ScheduledDownloadViewModel)DataContext).RequestDeleteScheduleCommand}"
                                                 CommandParameter="{Binding}"
-                                                ToolTip.Tip="Delete schedule">
+                                                ToolTip.Tip="{DynamicResource Loc.SchedulesTab.DeleteSchedule}">
                                             <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" Width="14" Height="14" />
                                         </Button>
                                     </StackPanel>

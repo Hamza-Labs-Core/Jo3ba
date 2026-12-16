@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
@@ -112,6 +113,48 @@ public partial class VideoRepository
             return ApplyIndexSearch(context, query, search);
 
         return ApplyLikeSearch(query, search);
+    }
+
+    /// <summary>The longest a regex search reads videos; what is not read by then is left out, and a warning is logged.</summary>
+    private static readonly TimeSpan PatternScanLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// The <c>re:/pattern/</c> part of a search. SQLite's full-text index cannot run regular expressions, so the videos
+    /// the rest of the filter keeps are read (title, uploader and description only) and checked one by one, with a time
+    /// limit for each match and for the whole read. Library queries run off the UI thread.
+    /// </summary>
+    private static async Task<IQueryable<Video>> ApplyPatternsAsync(IQueryable<Video> query, string? searchText)
+    {
+        var search = LibrarySearchQuery.Parse(searchText);
+        if (search.Patterns.Count == 0)
+            return query;
+
+        var watch = Stopwatch.StartNew();
+        var matched = new List<int>();
+        var read = 0;
+        var stopped = false;
+        var rows = query.Select(v => new { v.Id, v.Title, v.Uploader, v.Description });
+        await foreach (var row in rows.AsAsyncEnumerable())
+        {
+            read++;
+            if (search.MatchesPatterns(row.Title, row.Uploader, row.Description))
+                matched.Add(row.Id);
+
+            if (watch.Elapsed > PatternScanLimit)
+            {
+                stopped = true;
+                break;
+            }
+        }
+
+        if (stopped)
+            SearchLogger.LogWarning("Regex search stopped after {Seconds} s: {Read} videos read, {Matched} matched",
+                PatternScanLimit.TotalSeconds, read, matched.Count);
+        else
+            SearchLogger.LogDebug("Regex search read {Read} videos in {Milliseconds} ms, {Matched} matched",
+                read, watch.ElapsedMilliseconds, matched.Count);
+
+        return query.Where(v => matched.Contains(v.Id));
     }
 
     // Older scans could attach a file in another channel's folder by a partial title match.

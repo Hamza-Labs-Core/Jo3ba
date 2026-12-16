@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
@@ -24,7 +25,7 @@
             <TextBlock Text="{DynamicResource Loc.Nav.ImportTartube}"
                        FontSize="24"
                        FontWeight="Bold"/>
-            <TextBlock Text="Import your Tartube database into Jo3ba"
+            <TextBlock Text="{DynamicResource Loc.ImportWizard.ImportYourTartubeDatabaseInto}"
                        Foreground="{DynamicResource TextTertiaryBrush}"
                        Margin="0,5,0,0"/>
         </StackPanel>
@@ -58,33 +59,33 @@
                     </StackPanel>
                 </Border>
 
-                <TextBlock Text="Step 1: Select Tartube Database"
+                <TextBlock Text="{DynamicResource Loc.ImportWizard.Step1SelectTartubeDatabase}"
                            FontSize="18"
                            FontWeight="SemiBold"/>
 
-                <TextBlock Text="Select your Tartube database file (tartube.db) or JSON export. The app will automatically convert pickle databases."
+                <TextBlock Text="{DynamicResource Loc.ImportWizard.SelectYourTartubeDatabaseFile}"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="0,0,0,10"/>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Tartube Database File:" FontWeight="Medium"/>
+                    <TextBlock Text="{DynamicResource Loc.ImportWizard.TartubeDatabaseFile}" FontWeight="Medium"/>
                     <Grid ColumnDefinitions="*,Auto,Auto">
                         <TextBox Grid.Column="0"
                                  Text="{Binding SelectedFilePath}"
-                                 Watermark="Select tartube.db or tartube_export.json..."
+                                 Watermark="{DynamicResource Loc.ImportWizard.SelectTartubeDbOrTartube}"
                                  IsReadOnly="True"/>
                         <Button Grid.Column="1"
-                                Content="Browse..."
+                                Content="{DynamicResource Loc.Common.Browse}"
                                 Margin="5,0,0,0"
                                 Click="BrowseFile_Click"/>
                         <Button Grid.Column="2"
-                                Content="Auto-Detect"
+                                Content="{DynamicResource Loc.ImportWizard.AutoDetect}"
                                 Margin="5,0,0,0"
                                 Command="{Binding AutoDetectCommand}"
-                                ToolTip.Tip="Automatically find Tartube database in common locations"/>
+                                ToolTip.Tip="{DynamicResource Loc.ImportWizard.AutomaticallyFindTartubeDatabaseIn}"/>
                     </Grid>
-                    <TextBlock Text="💡 Tip: Tartube database is usually at ~/tartube-data/tartube.db"
+                    <TextBlock Text="{DynamicResource Loc.ImportWizard.TipTartubeDatabaseIsUsually}"
                                FontSize="12"
                                Foreground="{DynamicResource TextTertiaryBrush}"/>
                 </StackPanel>
@@ -99,12 +100,12 @@
                     <StackPanel Spacing="8">
                         <DockPanel>
                             <Button DockPanel.Dock="Right"
-                                    Content="📋 Copy"
+                                    Content="{DynamicResource Loc.ImportWizard.Copy}"
                                     Command="{Binding CopyErrorCommand}"
                                     Padding="8,4"
                                     Margin="5,0,0,0"
-                                    ToolTip.Tip="Copy error message to clipboard"/>
-                            <TextBlock Text="Error:"
+                                    ToolTip.Tip="{DynamicResource Loc.ImportWizard.CopyErrorMessageToClipboard}"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.Error}"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ErrorBrush}"/>
                         </DockPanel>
@@ -134,7 +135,7 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding IsLoadingPreview}">
                         <StackPanel Spacing="15" HorizontalAlignment="Center">
-                            <TextBlock Text="Loading preview..."
+                            <TextBlock Text="{DynamicResource Loc.Common.LoadingPreview}"
                                        FontSize="16"
                                        FontWeight="SemiBold"
                                        HorizontalAlignment="Center"/>
@@ -147,14 +148,14 @@
                                        TextAlignment="Center"
                                        MaxWidth="400"
                                        Foreground="{DynamicResource TextSecondaryBrush}"/>
-                            <TextBlock Text="This may take a moment for large databases..."
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.ThisMayTakeAMoment}"
                                        HorizontalAlignment="Center"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        FontSize="12"/>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Step 2: Review &amp; Configure"
+                    <TextBlock Text="{DynamicResource Loc.ImportWizard.Step2ReviewConfigure}"
                                FontSize="18"
                                FontWeight="SemiBold"/>
 
@@ -166,29 +167,29 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding PreviewStatistics, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <StackPanel Spacing="8">
-                            <TextBlock Text="What will be imported:" FontWeight="SemiBold"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.WhatWillBeImported}" FontWeight="SemiBold"/>
                             <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Channels:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Channels}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PreviewStatistics.TotalChannels}" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Playlists:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Playlists}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PreviewStatistics.TotalPlaylists}" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Videos:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Videos}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PreviewStatistics.TotalVideos}" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Files found:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.FilesFound}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PreviewStatistics.FilesFound}" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Files missing:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.FilesMissing}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding PreviewStatistics.FilesMissing}" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Marked videos:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.MarkedVideos}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"
                                            IsVisible="{Binding ImportUserMarks}"/>
                                 <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding PreviewStatistics.MarkedVideosSummary}" Margin="0,2"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding ImportUserMarks}"/>
-                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Folders:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Folders}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding PreviewStatistics.TotalFolders}" Margin="0,2"/>
                             </Grid>
                         </StackPanel>
@@ -196,46 +197,46 @@
 
                     <!-- Import Options -->
                     <StackPanel Spacing="10">
-                        <TextBlock Text="Import Options:" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource Loc.ImportWizard.ImportOptions}" FontWeight="SemiBold"/>
 
                         <StackPanel Spacing="8">
-                            <TextBlock Text="Tartube Downloads Folder:" FontWeight="Medium"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.TartubeDownloadsFolder}" FontWeight="Medium"/>
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBox Grid.Column="0"
                                          Text="{Binding TartubeDownloadsPath}"
-                                         Watermark="Path to Tartube downloads folder (supports network paths)..."/>
+                                         Watermark="{DynamicResource Loc.ImportWizard.PathToTartubeDownloadsFolder}"/>
                                 <Button Grid.Column="1"
-                                        Content="Browse..."
+                                        Content="{DynamicResource Loc.Common.Browse}"
                                         Margin="5,0,0,0"
                                         Click="BrowseDownloadsFolder_Click"
-                                        ToolTip.Tip="Browse for Tartube downloads folder"/>
+                                        ToolTip.Tip="{DynamicResource Loc.ImportWizard.BrowseForTartubeDownloadsFolder}"/>
                             </Grid>
-                            <TextBlock Text="💡 Used to validate downloaded files. Supports network paths (SMB, NFS, GVFS mounts)"
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.UsedToValidateDownloadedFiles}"
                                        FontSize="12"
                                        Foreground="{DynamicResource TextTertiaryBrush}"/>
                         </StackPanel>
 
-                        <CheckBox Content="Skip duplicates (don't import existing channels/videos)"
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.SkipDuplicatesDonTImport}"
                                   IsChecked="{Binding SkipDuplicates}"/>
 
-                        <CheckBox Content="Mark all channels as subscribed"
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.MarkAllChannelsAsSubscribed}"
                                   IsChecked="{Binding MarkChannelsAsSubscribed}"/>
 
-                        <CheckBox Content="Preserve Tartube auto-download settings"
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.PreserveTartubeAutoDownloadSettings}"
                                   IsChecked="{Binding PreserveAutoDownloadSettings}"/>
 
-                        <CheckBox Content="Import playlists"
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportPlaylists}"
                                   IsChecked="{Binding ImportPlaylists}"/>
 
-                        <CheckBox Content="Import videos"
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportVideos}"
                                   IsChecked="{Binding ImportVideos}"/>
 
-                        <CheckBox Content="Import favourites, bookmarks, watch-later and archive marks"
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportFavouritesBookmarksWatchLater}"
                                   IsChecked="{Binding ImportUserMarks}"
-                                  ToolTip.Tip="Keeps Tartube's favourite, bookmark, waiting (watch later), archive and new marks. Importing again adds marks to videos imported before and never removes one."/>
-                        <CheckBox Content="Import folders (as library folders)"
+                                  ToolTip.Tip="{DynamicResource Loc.ImportWizard.KeepsTartubeSFavouriteBookmark}"/>
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportFoldersAsLibraryFolders}"
                                   IsChecked="{Binding ImportFolders}"
-                                  ToolTip.Tip="Tartube's folders such as Music or Science become library folders with their channels in them. Files on disk are not moved."/>
+                                  ToolTip.Tip="{DynamicResource Loc.ImportWizard.TartubeSFoldersSuchAs}"/>
                     </StackPanel>
 
                     <!-- Warnings -->
@@ -246,7 +247,7 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding Warnings.Count}">
                         <StackPanel Spacing="5">
-                            <TextBlock Text="⚠ Warnings:" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.Warnings2}" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
                             <ItemsControl ItemsSource="{Binding Warnings}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -266,7 +267,7 @@
             <StackPanel IsVisible="{Binding IsStep3}"
                         Spacing="20"
                         VerticalAlignment="Center">
-                <TextBlock Text="Step 3: Importing..."
+                <TextBlock Text="{DynamicResource Loc.ImportWizard.Step3Importing}"
                            FontSize="18"
                            FontWeight="SemiBold"
                            HorizontalAlignment="Center"/>
@@ -281,23 +282,23 @@
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
 
-                <TextBlock Text="You can hide this window - the import will continue and progress shows in the main window."
+                <TextBlock Text="{DynamicResource Loc.ImportWizard.YouCanHideThisWindow}"
                            HorizontalAlignment="Center"
                            Foreground="{DynamicResource TextTertiaryBrush}"
                            FontSize="12"/>
 
-                <Button Content="Hide Import Window"
+                <Button Content="{DynamicResource Loc.ImportWizard.HideImportWindow}"
                         Command="{Binding HideWindowCommand}"
                         HorizontalAlignment="Center"
                         Width="180"
                         Margin="10,5,10,0"
-                        ToolTip.Tip="Hide this window - import continues and progress shows in main window"/>
+                        ToolTip.Tip="{DynamicResource Loc.ImportWizard.HideThisWindowImportContinues}"/>
             </StackPanel>
 
             <!-- Step 4: Results -->
             <ScrollViewer IsVisible="{Binding IsStep4}">
                 <StackPanel Spacing="15">
-                    <TextBlock Text="Step 4: Import Complete"
+                    <TextBlock Text="{DynamicResource Loc.ImportWizard.Step4ImportComplete}"
                                FontSize="18"
                                FontWeight="SemiBold"/>
 
@@ -309,11 +310,11 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding ImportSuccessful}">
                         <StackPanel Spacing="10">
-                            <TextBlock Text="✓ Import Successful!"
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.ImportSuccessful}"
                                        FontSize="16"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource SuccessBrush}"/>
-                            <TextBlock Text="Your Tartube library has been successfully imported into Jo3ba."
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.YourTartubeLibraryHasBeen}"
                                        TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
@@ -328,11 +329,11 @@
                         <StackPanel Spacing="10">
                             <DockPanel>
                                 <Button DockPanel.Dock="Right"
-                                        Content="📋 Copy Error"
+                                        Content="{DynamicResource Loc.ImportWizard.CopyError}"
                                         Command="{Binding CopyErrorCommand}"
                                         Padding="8,4"
-                                        ToolTip.Tip="Copy error message to clipboard"/>
-                                <TextBlock Text="✗ Import Failed"
+                                        ToolTip.Tip="{DynamicResource Loc.ImportWizard.CopyErrorMessageToClipboard}"/>
+                                <TextBlock Text="{DynamicResource Loc.ImportWizard.ImportFailed}"
                                            FontSize="16"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource ErrorBrush}"/>
@@ -359,50 +360,50 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding ImportResult, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <StackPanel Spacing="10">
-                            <TextBlock Text="Import Statistics:" FontWeight="SemiBold"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.ImportStatistics}" FontWeight="SemiBold"/>
                             <Grid ColumnDefinitions="200,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                                 <!-- Headers -->
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Imported" FontWeight="Medium" Margin="10,3"/>
-                                <TextBlock Grid.Row="0" Grid.Column="2" Text="Skipped" FontWeight="Medium" Margin="10,3"/>
-                                <TextBlock Grid.Row="0" Grid.Column="3" Text="Failed" FontWeight="Medium" Margin="10,3"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Loc.ImportWizard.Imported}" FontWeight="Medium" Margin="10,3"/>
+                                <TextBlock Grid.Row="0" Grid.Column="2" Text="{DynamicResource Loc.ImportWizard.Skipped}" FontWeight="Medium" Margin="10,3"/>
+                                <TextBlock Grid.Row="0" Grid.Column="3" Text="{DynamicResource Loc.Common.Failed}" FontWeight="Medium" Margin="10,3"/>
 
                                 <!-- Channels -->
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Channels:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Channels}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ImportResult.ImportedChannels}" Margin="10,3"/>
                                 <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ImportResult.SkippedChannels}" Margin="10,3"/>
                                 <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding ImportResult.FailedChannels}" Margin="10,3"/>
 
                                 <!-- Playlists -->
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Playlists:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Playlists}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ImportResult.ImportedPlaylists}" Margin="10,3"/>
                                 <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding ImportResult.SkippedPlaylists}" Margin="10,3"/>
                                 <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding ImportResult.FailedPlaylists}" Margin="10,3"/>
 
                                 <!-- Videos -->
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Videos:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Videos}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
                                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ImportResult.ImportedVideos}" Margin="10,3"/>
                                 <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding ImportResult.SkippedVideos}" Margin="10,3"/>
                                 <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding ImportResult.FailedVideos}" Margin="10,3"/>
 
                                 <!-- Tartube marks kept -->
-                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Marked videos:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.MarkedVideos}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
                                 <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3"
                                            Text="{Binding ImportResult.MarkedVideosSummary}"
                                            TextWrapping="Wrap"
                                            Margin="10,3"/>
                                 <!-- Folders -->
-                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Folders:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Folders}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ImportResult.ImportedFolders}" Margin="10,3"/>
                                 <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding ImportResult.SkippedFolders}" Margin="10,3"/>
                                 <TextBlock Grid.Row="4" Grid.Column="3" Text="{Binding ImportResult.FailedFolders}" Margin="10,3"/>
 
                                 <!-- Duration -->
-                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Duration:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Loc.Common.Duration}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3"/>
                                 <TextBlock Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="3"
                                            Text="{Binding ImportResult.Duration}"
                                            Margin="10,3"/>
                             </Grid>
-                            <TextBlock Text="{Binding ImportResult.ImportedFolders, StringFormat='{}{0} folders imported. They appear under Library folders in the Library.'}"
+                            <TextBlock Text="{Binding ImportResult.ImportedFolders, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=ImportWizard.FoldersImportedTheyAppearUnderFormat}"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        IsVisible="{Binding ImportResult.ImportedFolders, Converter={StaticResource GreaterThanZeroConverter}, FallbackValue=False}"/>
@@ -417,7 +418,7 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding Errors.Count}">
                         <StackPanel Spacing="5">
-                            <TextBlock Text="Errors:" FontWeight="SemiBold" Foreground="{DynamicResource ErrorBrush}"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.Errors}" FontWeight="SemiBold" Foreground="{DynamicResource ErrorBrush}"/>
                             <ScrollViewer MaxHeight="150">
                                 <ItemsControl ItemsSource="{Binding Errors}">
                                     <ItemsControl.ItemTemplate>
@@ -442,7 +443,7 @@
                             Background="{DynamicResource SurfaceBrush}"
                             IsVisible="{Binding Warnings.Count}">
                         <StackPanel Spacing="5">
-                            <TextBlock Text="Warnings:" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
+                            <TextBlock Text="{DynamicResource Loc.ImportWizard.Warnings}" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
                             <ScrollViewer MaxHeight="150">
                                 <ItemsControl ItemsSource="{Binding Warnings}">
                                     <ItemsControl.ItemTemplate>
@@ -469,20 +470,20 @@
               Margin="0,20,0,0">
 
             <Button Grid.Column="0"
-                    Content="← Back"
+                    Content="{DynamicResource Loc.Common.Back}"
                     Command="{Binding GoBackCommand}"
                     IsVisible="{Binding CanGoBack}"
                     Width="100"/>
 
             <Button Grid.Column="2"
-                    Content="Next →"
+                    Content="{DynamicResource Loc.ImportWizard.Next}"
                     Command="{Binding GoNextCommand}"
                     IsVisible="{Binding CanGoNext}"
                     Width="100"
                     Margin="5,0"/>
 
             <Button Grid.Column="3"
-                    Content="Start Import"
+                    Content="{DynamicResource Loc.ImportWizard.StartImport}"
                     Command="{Binding StartImportCommand}"
                     IsVisible="{Binding CanStartImport}"
                     Width="120"

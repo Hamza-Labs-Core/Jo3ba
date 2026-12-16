@@ -35,7 +35,7 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
     {
         var active = _profiles.GetActiveProfile();
         var file = new FileInfo(active.DatabasePath);
-        var size = file.Exists ? $"{file.Length / 1048576d:N2} MB" : "File unavailable";
+        var size = file.Exists ? $"{file.Length / 1048576d:N2} MB" : Loc.T("DatabaseProfiles.FileUnavailable");
         ActiveName = $"{active.Name}  ·  {size}";
         ActivePath = active.DatabasePath;
         Rows = _profiles.GetProfiles().Select(p => new DatabaseRow(this, p, p.Id == active.Id)).ToList();
@@ -47,7 +47,7 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
         var profile = await _profiles.CreateProfileAsync(Name, string.IsNullOrWhiteSpace(Location) ? null : Location.Trim());
         Name = "";
         Location = null;
-        Message = $"Created {profile.Name}. Select Switch to open it.";
+        Message = Loc.F("DatabaseProfiles.CreatedSelectSwitchToOpen", profile.Name);
     });
 
     internal Task AddAsync(string path) => RunAsync(async () =>
@@ -55,7 +55,7 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
         var name = string.IsNullOrWhiteSpace(Name) ? Path.GetFileNameWithoutExtension(path) : Name;
         var profile = await _profiles.AddExistingDatabaseAsync(name, path);
         Name = "";
-        Message = $"Added {profile.Name}. Select Switch to open it.";
+        Message = Loc.F("DatabaseProfiles.AddedSelectSwitchToOpen", profile.Name);
     });
 
     internal Task SwitchAsync(string id) => RunAsync(async () =>
@@ -73,7 +73,7 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
     internal Task RemoveAsync(string id) => RunAsync(() =>
     {
         _profiles.RemoveProfile(id);
-        Message = "Removed from the list. The database file is still on disk.";
+        Message = Loc.T("DatabaseProfiles.RemovedFromTheListThe");
         return Task.CompletedTask;
     });
 
