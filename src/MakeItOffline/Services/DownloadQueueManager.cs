@@ -197,24 +197,6 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         }
     }
 
-    /// <summary>
-    /// Runs <paramref name="work"/> while no download can be added to the queue: every addition takes the same lock.
-    /// Repair Failed writes an entry this way, so a retry queued at the same moment is either seen or starts after it.
-    /// </summary>
-    internal async Task WhileAdmissionClosedAsync(Func<Task> work)
-    {
-        await QueueLoaded.ConfigureAwait(false);
-        await _queueLock.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            await work().ConfigureAwait(false);
-        }
-        finally
-        {
-            _queueLock.Release();
-        }
-    }
-
     public Task AddToQueueAsync(string url, Models.DownloadPriority priority = Models.DownloadPriority.Normal)
         => AddToQueueAsync(url, priority, null);
 
@@ -1239,7 +1221,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     _logger.LogWarning("Download attempt failed: QueueId={QueueId}, Attempt={Attempt}, ErrorType={ErrorType}, IsRetryable={IsRetryable}",
                         item.QueueId, attempt, errorType, isRetryable);
 
-                    if (isRetryable && attempt < maxRetries)
+                    // A finished file that could not be checked is left as it is: no automatic retry starts it again
+                    if (isRetryable && attempt < maxRetries && !item.KeepUnprovenFiles)
                     {
                         // Wait before retrying with exponential backoff
                         var delay = retryDelayMs * (int)Math.Pow(2, attempt - 1);
@@ -1275,6 +1258,12 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                                 item.Title, item.QueueId, errorType);
                             if (errorType == YtDlpErrorType.InsufficientDiskSpace)
                                 PauseForDiskSpace(item);
+                        }
+                        else if (item.KeepUnprovenFiles)
+                        {
+                            terminal.AppendLine("\nThe finished file could not be checked. It and its parts are kept; not retrying automatically.");
+                            _logger.LogWarning("Download failed with an unchecked finished file; not retrying: Title={Title}, QueueId={QueueId}, ErrorType={ErrorType}, Attempts={Attempts}",
+                                item.Title, item.QueueId, errorType, attempt);
                         }
                         else
                         {

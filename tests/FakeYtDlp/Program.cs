@@ -15,10 +15,6 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
-        // A copy named ffprobe stands in for ffprobe: it answers from files beside the media
-        if (args.Contains("-show_streams") || args.Contains("-read_intervals"))
-            return Probe(args);
-
         Log(args);
 
         if (args.Contains("--version"))
@@ -453,24 +449,6 @@ internal static class Program
         var lines = File.ReadAllLines(config);
         return lines.Any(l => l.StartsWith("--username ", StringComparison.Ordinal))
             && lines.Any(l => l.StartsWith("--password ", StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// ffprobe: prints <c>FILE.fake-probe.json</c> for the streams and tags, or <c>FILE.fake-packets.json</c> for the
-    /// packets near the end, and fails like ffprobe on a file it cannot read when there is none.
-    /// </summary>
-    private static int Probe(string[] args)
-    {
-        var file = args[^1];
-        var answer = file + (args.Contains("-read_intervals") ? ".fake-packets.json" : ".fake-probe.json");
-        if (!File.Exists(answer))
-        {
-            Console.Error.WriteLine($"{file}: Invalid data found when processing input");
-            return 1;
-        }
-
-        Console.Write(File.ReadAllText(answer));
-        return 0;
     }
 
     private static void Log(string[] args)

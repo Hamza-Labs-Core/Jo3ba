@@ -231,12 +231,6 @@ The **Tools** menu in the Library header has:
   and merges them with FFmpeg without re-encoding. Choose a folder and options, then **Scan Folders**. Per row:
   **Merge**, **Check & Delete Splits** (deletes the pieces only after the merged file is checked with ffprobe),
   **Delete Splits** and **Remove** (takes the row off the list; files are not touched).
-- **Repair Failed**: finds entries marked Failed whose file is complete. A file counts only when its own embedded
-  tags name the video (and no other one), no unfinished parts are beside it, and every stream runs the video's full
-  length to its last packet. The list shows each file first. Untick any you do not want, then **Mark checked as
-  downloaded...** and confirm. Each file is checked again before its entry is written. Entries that changed since
-  the check, whose file another entry holds, or that are in the download queue (in any state but Complete) are left
-  as they are. No file is deleted.
 
 ---
 
@@ -595,10 +589,14 @@ are already split.
 ### A download is Failed, but the video is on disk
 
 yt-dlp sometimes ends with an error after the file is finished. Jo3ba checks such a file with ffprobe and saves it
-as downloaded when it is complete; the error stays in the download's warnings. For entries that failed before, use
-**Library → Tools → Repair Failed**. It needs ffprobe (installed with FFmpeg) and the video's length, and it only
-accepts a file whose embedded tags name the video. Keep **Embed metadata** on in your profile (it is on in the
-built-in profiles), so new downloads carry them.
+as downloaded when it is complete; the error stays in the download's warnings. The check needs ffprobe (installed with
+FFmpeg) and the video's length, and it only accepts a file whose embedded tags name the video. Keep **Embed metadata**
+on in your profile (it is on in the built-in profiles), so new downloads carry them.
+
+When the file cannot be checked either way, the download stays Failed and nothing of it is deleted, even with **Keep
+partial downloads** off. It is not retried on its own or moved to another VPN route, so the file is not replaced while
+you look at it. Its error says how much is kept. Play the file to see whether it is whole, then **Retry** the download
+or remove it.
 
 ### Videos do not play
 

@@ -329,36 +329,111 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
 
         runner.DownloadCalls.Should().ContainSingle();
         item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.KeepUnprovenFiles.Should().BeTrue();
         File.Exists(part).Should().BeTrue("an unproven file keeps its parts whatever the setting");
         File.Exists(final).Should().BeTrue();
+        item.PartialBytes.Should().Be(new FileInfo(part).Length, "the kept parts are reported even with Keep partial downloads off");
     }
 
     [Fact]
-    public async Task AFailedDownload_KeepsTheVideosLength_SoRepairFailedCanCheckItLater()
+    public async Task AnUnprovenFinishedFile_IsNotStartedAgainOnAnotherVpnRoute_AndKeepsItsParts()
     {
+        // The route failed (SOCKS error), which normally moves the download to the next route with the parts deleted
+        // when Keep partial downloads is off. The run also recorded a finished file that cannot be proven either way
+        _settings.KeepPartialDownloads = false;
+        _settings.VpnGateways = "Route 1=socks5h://127.0.0.1:18121\nRoute 2=socks5h://127.0.0.1:18122";
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var part = Path.Combine(_folder, "Talk.f251.webm.part");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, output, _, options) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                File.WriteAllText(part, "audio piece");
+                File.WriteAllText(final, "video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(Failed(YtDlpDiagnosticsTests.HostUnreachableWarning, YtDlpDiagnosticsTests.GaveUpError));
+            }
+        };
+        var item = new DownloadItem { Url = Url };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+
+        runner.DownloadCalls.Should().ContainSingle("no other route starts the download again");
+        item.KeepUnprovenFiles.Should().BeTrue();
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        File.Exists(part).Should().BeTrue("an unproven file keeps its parts whatever the setting");
+        File.Exists(final).Should().BeTrue();
+        item.PartialBytes.Should().Be(new FileInfo(part).Length, "the kept parts are reported even with Keep partial downloads off");
+    }
+
+    [Fact]
+    public async Task AnAttemptAfterAnUnprovenFile_DeletesNothing()
+    {
+        // An earlier attempt of this queue item left a finished file that could not be checked. The next attempt fails
+        // in an ordinary way, with Keep partial downloads off: its parts stay, and no fallback starts it again
+        _settings.KeepPartialDownloads = false;
+        var part = Path.Combine(_folder, "Talk.f251.webm.part");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, output, _, _) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                File.WriteAllText(part, "audio piece");
+                return Task.FromResult(Failed("ERROR: unable to download video data: HTTP Error 403: Forbidden"));
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, KeepUnprovenFiles = true };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+
+        runner.DownloadCalls.Should().ContainSingle("the fallback client would delete the parts and start again");
+        File.Exists(part).Should().BeTrue();
+        item.KeepUnprovenFiles.Should().BeTrue("it lasts for the rest of the queue item's life");
+    }
+
+    [Fact]
+    public async Task AVerifiedFileThatChangesWhileDubsDownload_IsNotSaved()
+    {
+        // The file passes its check, then changes during the dubbed-audio downloads, before the entry is written
+        var final = Path.Combine(_folder, "Talk.mp4");
         var saved = new System.Collections.Generic.List<Video>();
         var runner = new FakeYtDlpRunner
         {
-            FetchHandler = (_, _, _) => Task.FromResult(Metadata(seconds: 321)),
-            DownloadHandler = (_, _, _, _, _) => Task.FromResult(Failed(YtDlpDiagnosticsTests.GaveUpError))
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                ID = "wZDwbsrpICA",
+                Title = "Talk",
+                Duration = 100,
+                Formats =
+                [
+                    new FormatData { FormatId = "251", VideoCodec = "none", AudioCodec = "opus", Language = "en", FormatNote = "original" },
+                    new FormatData { FormatId = "251-1", VideoCodec = "none", AudioCodec = "opus", Language = "fr" }
+                ]
+            })),
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                if (options!.Output?.Contains("Talk.fr.", StringComparison.Ordinal) == true)
+                {
+                    File.AppendAllText(final, " and more");
+                    return Task.FromResult(new RunResult<string>(true, [], Path.Combine(_folder, "Talk.fr.m4a")));
+                }
+
+                File.WriteAllText(final, "whole video");
+                File.WriteAllText(FinalPathFile(options), final);
+                return Task.FromResult(Failed(YtDlpDiagnosticsTests.GaveUpError));
+            }
         };
-        var service = CreateService(runner, null, saved);
         var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
 
-        (await service.DownloadVideoAsync(item)).Should().BeFalse();
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100), saved).DownloadVideoAsync(item)).Should().BeFalse();
 
-        var last = saved.Last();
-        last.Status.Should().Be(MakeItOffline.Avalonia.Models.Data.DownloadStatus.Failed);
-        last.DurationSeconds.Should().Be(321);
+        runner.DownloadCalls.Should().HaveCount(2, "the dubbed track ran after the check");
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.KeepUnprovenFiles.Should().BeTrue();
+        saved.Should().NotContain(video => video.Status == MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete);
+        File.Exists(final).Should().BeTrue();
     }
-}
-
-/// <summary>The SOCKS failure lines the route tests use.</summary>
-internal static class DownloadRouteFailureSocks
-{
-    public static readonly string[] Lines =
-    [
-        YtDlpDiagnosticsTests.HostUnreachableWarning,
-        YtDlpDiagnosticsTests.GaveUpError
-    ];
 }

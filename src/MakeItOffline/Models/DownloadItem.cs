@@ -279,6 +279,13 @@ public partial class DownloadItem : ObservableObject
     [ObservableProperty]
     private int _retryCount = 0;
 
+    /// <summary>
+    /// A failed run left a finished file that could not be checked either way. From then on, for as long as this queue
+    /// item lives, no attempt deletes its files (whatever Keep partial downloads says), and no automatic retry, route
+    /// change, fallback client, merge retry or mirror starts the download again. A retry the user asks for still runs.
+    /// </summary>
+    public bool KeepUnprovenFiles { get; set; }
+
     [ObservableProperty]
     private long _fileSizeBytes = 0;
 

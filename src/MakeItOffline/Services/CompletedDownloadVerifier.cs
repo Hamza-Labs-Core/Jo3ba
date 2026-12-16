@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -97,9 +98,9 @@ public interface IMediaDetailProbe
 }
 
 /// <summary>
-/// File checks that give up after a time limit, so a disconnected network drive or a sleeping disk cannot hang a scan.
-/// A location that timed out once is skipped for the rest of the work this instance is used for (one check, or one
-/// scan). Nothing else is remembered: every folder listing is read fresh.
+/// File checks that give up after a time limit, so a disconnected network drive or a sleeping disk cannot hang a
+/// download. A location that timed out once is skipped for the rest of the work this instance is used for (usually one
+/// check). Nothing else is remembered: every folder listing is read fresh.
 /// </summary>
 public class BoundedFileSystem
 {
@@ -247,8 +248,8 @@ public sealed partial class CompletedDownloadVerifier
     /// <param name="expected">What the file should hold.</param>
     /// <param name="ct">Stops the check.</param>
     /// <param name="files">
-    /// The file access to use. A scan passes one for all its checks, so a dead drive is given up on once; otherwise a
-    /// fresh one is made for this check.
+    /// The file access to use. Several checks may share one, so a dead drive is given up on once; otherwise a fresh
+    /// one is made for this check.
     /// </param>
     public async Task<CompletionCheck> VerifyAsync(CompletionExpectation expected, CancellationToken ct, BoundedFileSystem? files = null)
     {
@@ -534,8 +535,11 @@ public sealed partial class CompletedDownloadVerifier
     }
 
     /// <summary>
-    /// Which streams the chosen format should give, from the formats yt-dlp picked. Unknown formats expect both,
-    /// unless the options ask for sound only or picture only.
+    /// Which streams the file must have. A stream is left out only when yt-dlp says every chosen format lacks it
+    /// (<c>vcodec</c> or <c>acodec</c> is <c>none</c>), or, when nothing is known about the formats, when a single
+    /// format is asked for that clearly has no such stream (<c>bestvideo</c> has no sound, <c>bestaudio</c> no picture).
+    /// A codec that is not stated is unknown, not absent: the stream is still required. A combined selection
+    /// (<c>137+140</c>) always needs both streams unless every chosen format says it lacks one.
     /// </summary>
     public static (bool Video, bool Audio) ExpectedStreams(VideoData? data, string? formatSelector, bool extractAudio)
     {
@@ -543,23 +547,49 @@ public sealed partial class CompletedDownloadVerifier
             return (false, true);
 
         var selector = (formatSelector ?? string.Empty).Trim().ToLowerInvariant();
-        bool? video = null, audio = null;
-        if (PickedFormats(data) is { } picked)
-        {
-            video = picked.Any(f => HasCodec(f.VideoCodec));
-            audio = picked.Any(f => HasCodec(f.AudioCodec));
-        }
+        var single = selector.Length > 0 && !selector.Contains('+') && !selector.Contains('/') && !selector.Contains(',');
+        var selectorAudioOnly = single && (selector.StartsWith("bestaudio") || selector.StartsWith("ba") ||
+                                           selector.StartsWith("worstaudio") || selector.StartsWith("wa") ||
+                                           selector.Contains("[vcodec=none]"));
+        var selectorVideoOnly = single && (selector.StartsWith("bestvideo") || selector.StartsWith("bv") ||
+                                           selector.StartsWith("worstvideo") || selector.StartsWith("wv") ||
+                                           selector.Contains("[acodec=none]"));
 
-        if (video == null && audio == null)
-        {
-            var single = !selector.Contains('+') && !selector.Contains('/');
-            var audioOnly = single && (selector.StartsWith("bestaudio") || selector.StartsWith("ba") || selector.StartsWith("worstaudio") || selector.StartsWith("wa"));
-            var videoOnly = single && (selector.StartsWith("bestvideo") || selector.StartsWith("bv") || selector.StartsWith("worstvideo") || selector.StartsWith("wv"));
-            return (!audioOnly, !videoOnly);
-        }
-
-        return (video ?? true, audio ?? true);
+        var picked = PickedFormats(data);
+        // A selection of several formats is merged into one file with both streams
+        var combined = picked is { Count: > 1 } || (data?.FormatID?.Contains('+') ?? false);
+        var video = Required(picked?.Select(f => f.VideoCodec), selectorAudioOnly && !combined);
+        var audio = Required(picked?.Select(f => f.AudioCodec), selectorVideoOnly && !combined);
+        return (video, audio);
     }
+
+    /// <summary>
+    /// Whether a stream is required, from the chosen formats' codecs: yes when one has it, no only when every one
+    /// says <c>none</c>. Otherwise (no formats, or codecs not stated) it is required unless the selection excludes it.
+    /// </summary>
+    private static bool Required(IEnumerable<string?>? codecs, bool selectionExcludes)
+    {
+        if (codecs == null)
+            return !selectionExcludes;
+        var states = codecs.Select(Codec).ToList();
+        if (states.Contains(CodecState.Present))
+            return true;
+        if (states.Count > 0 && states.All(state => state == CodecState.None))
+            return false;
+        return !selectionExcludes;
+    }
+
+    private enum CodecState
+    {
+        Unknown,
+        None,
+        Present
+    }
+
+    private static CodecState Codec(string? codec) =>
+        string.IsNullOrWhiteSpace(codec) ? CodecState.Unknown
+        : codec.Trim().Equals("none", StringComparison.OrdinalIgnoreCase) ? CodecState.None
+        : CodecState.Present;
 
     /// <summary>The picture size of the format yt-dlp chose, when it says.</summary>
     public static (int? Width, int? Height) ExpectedPicture(VideoData? data, bool extractAudio)
@@ -584,7 +614,7 @@ public sealed partial class CompletedDownloadVerifier
         return picked.All(f => f != null) ? picked.Select(f => f!).ToList() : null;
     }
 
-    private static bool HasCodec(string? codec) => !string.IsNullOrWhiteSpace(codec) && !codec.Equals("none", StringComparison.OrdinalIgnoreCase);
+    private static bool HasCodec(string? codec) => Codec(codec) == CodecState.Present;
 
     // A media extension only: subtitles such as Talk.fr.vtt are not format pieces
     [GeneratedRegex(@"^f[\w-]+\.(mp4|webm|m4a|mkv|mov|flv|3gp|ts|mp3|opus|ogg|aac|weba|mka)(\.(part|ytdl)\S*)?$", RegexOptions.IgnoreCase)]
@@ -599,8 +629,11 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
 {
     private static readonly HashSet<string> IdentityTags = new(StringComparer.OrdinalIgnoreCase) { "purl", "comment" };
 
-    /// <summary>The packet read near the end gives up its output past this size.</summary>
-    private const int MaxTailOutputChars = 16 * 1024 * 1024;
+    /// <summary>ffprobe is stopped, and the probe gives no answer, when its output grows past this size.</summary>
+    internal const int MaxOutputChars = 16 * 1024 * 1024;
+
+    /// <summary>ffprobe is stopped when its error output grows past this size.</summary>
+    internal const int MaxErrorChars = 1024 * 1024;
 
     private readonly Func<string?> _resolveFfprobe;
     private readonly ILoggerService _logger;
@@ -660,23 +693,21 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
                 return null;
 
             // Registered right after the start: a cancellation from now on ends the process
-            using var reg = cancellationToken.Register(() =>
-            {
-                try
-                {
-                    if (!process.HasExited)
-                        process.Kill(entireProcessTree: true);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-                {
-                }
-            });
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            var started = process;
+            using var reg = cancellationToken.Register(() => Kill(started));
+            // The limits hold while the output is read: a probe that writes too much is stopped, not read to its end
+            var stdoutTask = ReadCappedAsync(process.StandardOutput, MaxOutputChars, () => Kill(started), cancellationToken);
+            var stderrTask = ReadCappedAsync(process.StandardError, MaxErrorChars, () => Kill(started), cancellationToken);
             await process.WaitForExitAsync(cancellationToken);
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
-            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout) || stdout.Length > MaxTailOutputChars)
+            if (stdout == null || stderr == null)
+            {
+                _logger.LogDebug("ffprobe wrote more than allowed for {FilePath} and was stopped", filePath);
+                return null;
+            }
+
+            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
             {
                 _logger.LogDebug("ffprobe returned {ExitCode} for {FilePath}: {Stderr}", process.ExitCode, filePath, stderr.Trim());
                 return null;
@@ -696,6 +727,41 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
         finally
         {
             process?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Reads a stream to its end, or until it holds more than <paramref name="maxChars"/> characters: then
+    /// <paramref name="exceeded"/> runs (it stops the process) and the answer is null.
+    /// </summary>
+    internal static async Task<string?> ReadCappedAsync(TextReader reader, int maxChars, Action exceeded, CancellationToken cancellationToken)
+    {
+        var text = new StringBuilder();
+        var buffer = new char[81920];
+        while (true)
+        {
+            var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (read == 0)
+                return text.ToString();
+            if (text.Length + read > maxChars)
+            {
+                exceeded();
+                return null;
+            }
+
+            text.Append(buffer, 0, read);
+        }
+    }
+
+    private static void Kill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
         }
     }
 

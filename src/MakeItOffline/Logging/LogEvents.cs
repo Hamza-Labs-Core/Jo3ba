@@ -190,7 +190,4 @@ public static class LogEvents
 
     /// <summary>yt-dlp reported a failed run, but the file it recorded was checked and is complete.</summary>
     public const string DownloadVerifiedComplete = "DownloadVerifiedComplete";
-
-    /// <summary>A library entry marked Failed was marked downloaded after its file was checked.</summary>
-    public const string FailedDownloadRepaired = "FailedDownloadRepaired";
 }

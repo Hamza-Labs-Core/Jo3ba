@@ -135,6 +135,64 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnUncheckableFinishedFile_IsNotRetriedAutomatically_AndKeepsItsParts()
+    {
+        // The error is retryable, so the queue would try again, and with Keep partial downloads off the next attempt
+        // would start by deleting the parts. The run recorded a finished file that cannot be proven either way
+        var directory = System.IO.Directory.CreateTempSubdirectory();
+        var final = System.IO.Path.Combine(directory.FullName, "Talk.mp4");
+        var part = System.IO.Path.Combine(directory.FullName, "Talk.f251.webm.part");
+        _settings.KeepPartialDownloads = false;
+        var runner = new MakeItOffline.Tests.Helpers.FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>(true, [],
+                new YoutubeDLSharp.Metadata.VideoData { ID = "wZDwbsrpICA", Title = "Talk", Duration = 100 })),
+            DownloadHandler = (_, _, output, _, options) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                System.IO.File.WriteAllText(part, "audio piece");
+                System.IO.File.WriteAllText(final, "video");
+                var record = System.Text.RegularExpressions.Regex.Match(options!.ToString(),
+                    "--print-to-file after_move:filepath \"(?<file>[^\"]+)\"").Groups["file"].Value;
+                System.IO.File.WriteAllText(record, final);
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, [YtDlpDiagnosticsTests.GaveUpError], null!));
+            }
+        };
+        // ffprobe cannot read the file: the check is inconclusive
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner)
+        {
+            TartubeLibraryFolder = () => null,
+            CompletionVerifier = new CompletedDownloadVerifier(FakeMediaProbe.Answering(null))
+        };
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title }),
+            RetryDelay = TimeSpan.FromMilliseconds(10)
+        };
+        var ended = new TaskCompletionSource<DownloadItem>(TaskCreationOptions.RunContinuationsAsynchronously);
+        queue.DownloadEnded += (_, item) => ended.TrySetResult(item);
+        try
+        {
+            await queue.AddToQueueAsync("https://www.youtube.com/watch?v=wZDwbsrpICA", DownloadPriority.Normal,
+                VpnRoutes.Direct, null, null, true, directory.FullName);
+            var item = await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
+
+            Assert.True(DownloadService.IsRetryableError(item.ErrorType), $"the error ({item.ErrorType}) would normally be retried");
+            Assert.Equal(DownloadStatus.Failed, item.Status);
+            Assert.True(item.KeepUnprovenFiles);
+            Assert.Single(runner.DownloadCalls);
+            Assert.True(System.IO.File.Exists(part), "the parts of an unproven file are kept whatever the setting");
+            Assert.True(System.IO.File.Exists(final));
+            Assert.Equal(new System.IO.FileInfo(part).Length, item.PartialBytes);
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task AutomaticRetry_ShouldRunEachAttemptAsARunOfItsOwnOnTheSameTerminal()
     {
         var directory = System.IO.Directory.CreateTempSubdirectory();

@@ -446,7 +446,7 @@ public sealed class CompletedDownloadVerifierTests : IDisposable
     }
 
     [Fact]
-    public async Task ADisconnectedDrive_IsInconclusive_AndIsNotAskedAgainWithinTheSameScan()
+    public async Task ADisconnectedDrive_IsInconclusive_AndIsNotAskedAgainByTheSameFileAccess()
     {
         var files = new HangingFileSystem();
         var probe = FakeMediaProbe.Answering(FakeMediaProbe.Tagged(600, 600));
@@ -462,7 +462,7 @@ public sealed class CompletedDownloadVerifierTests : IDisposable
         (await verifier.VerifyAsync(Expect(second), CancellationToken.None, files)).Verdict.Should().Be(CompletionVerdict.Inconclusive);
 
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2), "each operation gives up after its time limit");
-        files.Calls.Should().Be(callsAfterFirst + 1, "a dead drive is skipped for the rest of the scan");
+        files.Calls.Should().Be(callsAfterFirst + 1, "a dead drive is skipped for the rest of the work");
         probe.Calls.Should().Be(0);
     }
 
@@ -599,6 +599,74 @@ public sealed class CompletedDownloadVerifierTests : IDisposable
         CompletedDownloadVerifier.ExpectedStreams(null, "bestaudio", false).Should().Be((false, true));
         CompletedDownloadVerifier.ExpectedStreams(null, null, false).Should().Be((true, true));
         CompletedDownloadVerifier.ExpectedStreams(data, null, extractAudio: true).Should().Be((false, true));
+    }
+
+    [Fact]
+    public void AnUnstatedCodec_IsUnknown_NotAbsent()
+    {
+        // yt-dlp states the picture codec but not the sound codec: the sound is still required, so a silent file fails
+        var unstated = new VideoData
+        {
+            FormatID = "22",
+            Formats = [new FormatData { FormatId = "22", VideoCodec = "avc1", AudioCodec = null }]
+        };
+        CompletedDownloadVerifier.ExpectedStreams(unstated, "bv*+ba/b", false).Should().Be((true, true));
+        CompletedDownloadVerifier.ExpectedStreams(unstated, null, false).Should().Be((true, true));
+
+        // Only a single format that clearly has no sound leaves it out
+        CompletedDownloadVerifier.ExpectedStreams(unstated, "bestvideo", false).Should().Be((true, false));
+        CompletedDownloadVerifier.ExpectedStreams(unstated, "best[acodec=none]", false).Should().Be((true, false));
+
+        // A combined selection needs both streams when a codec is not stated, whatever the selector says
+        var combined = new VideoData
+        {
+            FormatID = "137+140",
+            Formats =
+            [
+                new FormatData { FormatId = "137", VideoCodec = "avc1", AudioCodec = "none" },
+                new FormatData { FormatId = "140", VideoCodec = "none", AudioCodec = "" }
+            ]
+        };
+        CompletedDownloadVerifier.ExpectedStreams(combined, "bestvideo", false).Should().Be((true, true));
+
+        // Explicit "none" on every chosen format is the only evidence that a stream is not there
+        var silent = new VideoData
+        {
+            FormatID = "137",
+            Formats = [new FormatData { FormatId = "137", VideoCodec = "avc1", AudioCodec = "none" }]
+        };
+        CompletedDownloadVerifier.ExpectedStreams(silent, "bv*+ba/b", false).Should().Be((true, false));
+    }
+
+    [Fact]
+    public async Task ASilentFile_FailsWhenTheSoundCodecIsNotStated()
+    {
+        var path = Make("Talk.mp4");
+        var (video, audio) = CompletedDownloadVerifier.ExpectedStreams(new VideoData
+        {
+            FormatID = "22",
+            Formats = [new FormatData { FormatId = "22", VideoCodec = "avc1" }]
+        }, "bv*+ba/b", false);
+        var silent = new MediaProbeDetail([FakeMediaProbe.Stream("video", 600)], 600, [FakeMediaProbe.TaggedUrl]);
+
+        var check = await Verify(Expect(path) with { ExpectsVideo = video, ExpectsAudio = audio }, silent);
+
+        check.Verdict.Should().Be(CompletionVerdict.Incomplete);
+    }
+
+    [Fact]
+    public async Task ProbeOutput_PastItsLimit_StopsTheProbeWhileReading()
+    {
+        var stopped = 0;
+        using var reader = new StringReader(new string('x', 1000));
+
+        var text = await FfprobeMediaDetailProbe.ReadCappedAsync(reader, 100, () => stopped++, CancellationToken.None);
+
+        text.Should().BeNull();
+        stopped.Should().Be(1);
+        using var small = new StringReader("{}");
+        (await FfprobeMediaDetailProbe.ReadCappedAsync(small, 100, () => stopped++, CancellationToken.None)).Should().Be("{}");
+        stopped.Should().Be(1);
     }
 
     [Fact]
