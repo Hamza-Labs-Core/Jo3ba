@@ -519,15 +519,24 @@ public class AppUpdateApplierTests : IDisposable
         UpdateHealth.BeginUpdaterRun(root);
         try
         {
-            // Another start runs on another thread (in real use, another process)
-            Task.Run(() => UpdateHealth.IsUpdaterRunning(root)).GetAwaiter().GetResult().Should().BeTrue();
+            // Another start asks from another thread (in real use, another process); the lock belongs to a thread
+            AskFromAnotherThread(root).Should().BeTrue();
         }
         finally
         {
             UpdateHealth.EndUpdaterRun();
         }
 
-        Task.Run(() => UpdateHealth.IsUpdaterRunning(root)).GetAwaiter().GetResult().Should().BeFalse();
+        AskFromAnotherThread(root).Should().BeFalse();
+    }
+
+    private static bool AskFromAnotherThread(string root)
+    {
+        var running = false;
+        var thread = new System.Threading.Thread(() => running = UpdateHealth.IsUpdaterRunning(root));
+        thread.Start();
+        thread.Join();
+        return running;
     }
 
     [Fact]
