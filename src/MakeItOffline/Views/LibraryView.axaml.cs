@@ -137,7 +137,7 @@ public partial class LibraryView : UserControl
 
             var path = await FilePickers.PickSaveFileAsync(topLevel, new FilePickerSaveOptions
             {
-                Title = "Export selected videos metadata",
+                Title = Loc.T("Library.ExportSelectedVideosMetadata"),
                 SuggestedFileName = "selected-videos.json",
                 DefaultExtension = "json",
                 FileTypeChoices =

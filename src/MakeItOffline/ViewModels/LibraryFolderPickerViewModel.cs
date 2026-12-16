@@ -87,7 +87,7 @@ public partial class LibraryFolderPickerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error loading library folders for the picker");
-            Error = $"Could not load the library folders: {ex.Message}";
+            Error = Loc.F("LibraryFolderPicker.CouldNotLoadTheLibrary", ex.Message);
         }
 
         OnPropertyChanged(nameof(HasFolders));
@@ -133,7 +133,7 @@ public partial class LibraryFolderPickerViewModel : ViewModelBase
         var name = NewFolderName.Trim();
         if (name.Length == 0)
         {
-            Error = "Type a name for the new library folder.";
+            Error = Loc.T("LibraryFolderPicker.TypeANameForThe");
             return;
         }
 
@@ -141,7 +141,7 @@ public partial class LibraryFolderPickerViewModel : ViewModelBase
         {
             if (await _folderRepository.NameExistsAsync(name, null))
             {
-                Error = $"There is already a library folder called \"{name}\".";
+                Error = Loc.F("LibraryFolderPicker.ThereIsAlreadyALibrary", name);
                 return;
             }
 
@@ -155,7 +155,7 @@ public partial class LibraryFolderPickerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error making library folder {Name}", name);
-            Error = $"Could not make the library folder: {ex.Message}";
+            Error = Loc.F("LibraryFolderPicker.CouldNotMakeTheLibrary", ex.Message);
         }
     }
 }

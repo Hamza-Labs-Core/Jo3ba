@@ -152,7 +152,7 @@ public partial class SubscriptionsViewModel
         {
             _logger.LogWarning("CheckProfile had no remaining subscribed items. ProfileId={ProfileId}, ProfileName={ProfileName}",
                 SelectedCheckProfile.Id, SelectedCheckProfile.Name);
-            _ = ShowCheckStatusAsync("No subscriptions from this profile remain.");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NoSubscriptionsFromThisProfile"));
             return Task.CompletedTask;
         }
 
@@ -168,13 +168,13 @@ public partial class SubscriptionsViewModel
         {
             _logger.LogWarning("SaveCheckProfile rejected: NameLength={NameLength}, SelectedCheckCount={Count}",
                 name.Length, SelectedCheckCount);
-            _ = ShowCheckStatusAsync("Select subscriptions and enter a profile name.");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.SelectSubscriptionsAndEnterA"));
             return;
         }
         if (CheckProfiles.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
             _logger.LogWarning("SaveCheckProfile rejected: duplicate profile name '{ProfileName}'", name);
-            _ = ShowCheckStatusAsync("That check profile name is already in use.");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.ThatCheckProfileNameIs"));
             return;
         }
         var profile = new SubscriptionCheckProfile(Guid.NewGuid(), name,
@@ -223,7 +223,7 @@ public partial class SubscriptionsViewModel
         {
             _settings.SubscriptionCheckProfiles = previous;
             _logger.LogError(ex, "Could not save check profiles");
-            _ = ShowCheckStatusAsync("Could not save check profiles.");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.CouldNotSaveCheckProfiles"));
             return false;
         }
     }
@@ -258,7 +258,7 @@ public partial class SubscriptionsViewModel
                 await RefreshAsync();
                 _logger.LogInformation("DownloadPending found 0 pending videos for ChannelId={ChannelId}, PlaylistId={PlaylistId}",
                     channelId ?? 0, playlistId ?? 0);
-                _ = ShowCheckStatusAsync("No downloads pending.");
+                _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NoDownloadsPending"));
                 return;
             }
             if (!limits.IsOff)
@@ -266,7 +266,7 @@ public partial class SubscriptionsViewModel
                 var batch = await _queue.AddBatchToQueueAsync(items, limits);
                 _logger.LogInformation("DownloadPending batch queued {Queued} of {Total} videos ({Limits})",
                     batch.Queued, items.Count, limits.Describe());
-                _ = ShowCheckStatusAsync($"Queued {batch.Queued} of {items.Count} videos ({limits.Describe()}).");
+                _ = ShowCheckStatusAsync(Loc.F("Subscriptions.QueuedOfVideos", batch.Queued, items.Count, limits.Describe()));
                 return;
             }
 
@@ -303,8 +303,8 @@ public partial class SubscriptionsViewModel
                 queued, alreadyQueued, failed, items.Count);
 
             var summary = alreadyQueued > 0
-                ? $"Queued {queued} of {items.Count} pending videos ({alreadyQueued} already in queue)."
-                : $"Queued {queued} of {items.Count} pending videos.";
+                ? Loc.F("Subscriptions.QueuedOfPendingVideosAlready", queued, items.Count, alreadyQueued)
+                : Loc.F("Subscriptions.QueuedOfPendingVideos", queued, items.Count);
             _ = ShowCheckStatusAsync(summary);
         }
         catch (OperationCanceledException)
@@ -314,7 +314,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not queue pending subscription downloads");
-            _ = ShowCheckStatusAsync("Could not queue all pending downloads.");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.CouldNotQueueAllPending"));
         }
         finally
         {

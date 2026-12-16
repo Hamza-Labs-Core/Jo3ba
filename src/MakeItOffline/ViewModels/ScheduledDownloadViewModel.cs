@@ -24,7 +24,7 @@ public partial class ScheduleTargetChoice : ObservableObject
     public required string Name { get; init; }
 
     /// <summary>"Channel: Seeded channel" or "Playlist: Lectures".</summary>
-    public string Label => $"{(ChannelId.HasValue ? "Channel" : "Playlist")}: {Name}";
+    public string Label => $"{(ChannelId.HasValue ? "Channel" : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
 
     [ObservableProperty]
     private bool _isChosen;
@@ -182,9 +182,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
     public bool HasValidationMessage => ValidationMessage.Length > 0;
 
-    public string FormTitle => EditingSchedule == null ? "Add schedule" : "Edit schedule";
+    public string FormTitle => EditingSchedule == null ? Loc.T("ScheduledDownload.AddSchedule") : Loc.T("SchedulesTab.EditSchedule");
 
-    public string SaveLabel => EditingSchedule == null ? "Add schedule" : "Save schedule";
+    public string SaveLabel => EditingSchedule == null ? Loc.T("ScheduledDownload.AddSchedule") : Loc.T("SchedulesTab.SaveSchedule");
 
     /// <summary>The repeats offered in the form; cron is under Advanced.</summary>
     public static IReadOnlyList<FormChoice<ScheduleType>> RepeatChoices { get; } =
@@ -193,21 +193,21 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         new(ScheduleType.Daily, "Daily"),
         new(ScheduleType.Weekly, "Weekly"),
         new(ScheduleType.Monthly, "Monthly"),
-        new(ScheduleType.AtStartup, "At startup"),
-        new(ScheduleType.Interval, "Every…")
+        new(ScheduleType.AtStartup, Loc.T("ScheduledDownload.AtStartup")),
+        new(ScheduleType.Interval, Loc.T("ScheduledDownload.Every"))
     ];
 
     public static IReadOnlyList<FormChoice<ScheduleTargetKind>> TargetKinds { get; } =
     [
-        new(ScheduleTargetKind.Chosen, "Chosen channels and playlists"),
-        new(ScheduleTargetKind.All, "All channels and playlists"),
-        new(ScheduleTargetKind.Url, "A URL to download")
+        new(ScheduleTargetKind.Chosen, Loc.T("ScheduledDownload.ChosenChannelsAndPlaylists")),
+        new(ScheduleTargetKind.All, Loc.T("DownloadRules.AllChannelsAndPlaylists")),
+        new(ScheduleTargetKind.Url, Loc.T("ScheduledDownload.AURLToDownload"))
     ];
 
     public static IReadOnlyList<FormChoice<ScheduleMode>> Modes { get; } =
     [
-        new(ScheduleMode.CheckAndDownload, "Check and download"),
-        new(ScheduleMode.CheckOnly, "Check only")
+        new(ScheduleMode.CheckAndDownload, Loc.T("ScheduledDownload.CheckAndDownload")),
+        new(ScheduleMode.CheckOnly, Loc.T("ScheduledDownload.CheckOnly"))
     ];
 
     public static IReadOnlyList<string> IntervalUnits { get; } = ["minutes", "hours", "days"];
@@ -263,7 +263,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error loading scheduled downloads");
-            RunResult = $"Could not load the schedules: {ex.Message}";
+            RunResult = Loc.F("ScheduledDownload.CouldNotLoadTheSchedules", ex.Message);
         }
         finally
         {
@@ -326,7 +326,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         }
 
         choice.IsChosen = true;
-        NewScheduleName = $"Check {channel.Name}";
+        NewScheduleName = Loc.F("ScheduledDownload.Check", channel.Name);
     }
 
     [RelayCommand]
@@ -436,17 +436,17 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     {
         nextRunUtc = default;
         if (string.IsNullOrWhiteSpace(NewScheduleName))
-            return "Give the schedule a name";
+            return Loc.T("ScheduledDownload.GiveTheScheduleAName");
 
         var url = NewScheduleUrl.Trim();
         switch (SelectedTargetKind.Value)
         {
             case ScheduleTargetKind.Chosen when ChosenTargets.Count == 0:
-                return "Choose at least one channel or playlist";
+                return Loc.T("ScheduledDownload.ChooseAtLeastOneChannel");
             case ScheduleTargetKind.Url when url.Length == 0:
-                return "Enter a URL to download";
+                return Loc.T("ScheduledDownload.EnterAURLToDownload");
             case ScheduleTargetKind.Url when !(Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)):
-                return $"Not a web address: {url}";
+                return Loc.F("ScheduledDownload.NotAWebAddress", url);
         }
 
         if (!UseCronExpression && NewScheduleType == ScheduleType.AtStartup)
@@ -456,19 +456,19 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         }
 
         if (!UseCronExpression && NewScheduleType == ScheduleType.Interval && IntervalInMinutes <= 0)
-            return "Enter how often it runs, e.g. every 6 hours";
+            return Loc.T("ScheduledDownload.EnterHowOftenItRuns");
 
         if (UseCronExpression)
         {
             if (!IsCronExpression(NewScheduleCronExpression))
-                return "Not a cron expression: use five parts, minute hour day month weekday, e.g. 0 2 * * *";
+                return Loc.T("ScheduledDownload.NotACronExpressionUse");
             var nextLocal = SchedulerService.ParseCronExpression(NewScheduleCronExpression.Trim(), nowUtc.ToLocalTime());
             nextRunUtc = DateTime.SpecifyKind(nextLocal, DateTimeKind.Local).ToUniversalTime();
             return null;
         }
 
         if (NewScheduleDate is not { } date || NewScheduleTime is not { } time)
-            return "Choose a date and a time";
+            return Loc.T("ScheduledDownload.ChooseADateAndA");
 
         var chosenUtc = DateTime.SpecifyKind(date.Date + time, DateTimeKind.Local).ToUniversalTime();
         if (chosenUtc > nowUtc && !(NewScheduleType == ScheduleType.Weekly && ChosenWeekdays != ScheduleWeekdays.None))
@@ -485,7 +485,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         }
 
         if (NewScheduleType == ScheduleType.Once)
-            return "That time has passed: choose a time in the future";
+            return Loc.T("ScheduledDownload.ThatTimeHasPassedChoose");
 
         // A repeating schedule starts at its next time from now
         nextRunUtc = SchedulerService.NextRunAfter(new ScheduledDownload
@@ -574,7 +574,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving schedule: {ScheduleName}", schedule.Name);
-            ValidationMessage = $"Could not save: {ex.Message}";
+            ValidationMessage = Loc.F("DownloadRules.CouldNotSave", ex.Message);
         }
     }
 
@@ -606,7 +606,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting schedule: {ScheduleName}", schedule.Name);
-            RunResult = $"Could not delete {schedule.Name}: {ex.Message}";
+            RunResult = Loc.F("DownloadRules.CouldNotDelete", schedule.Name, ex.Message);
         }
     }
 
@@ -643,7 +643,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         {
             _logger.LogError(ex, "Error toggling schedule: {ScheduleName}", schedule.Name);
             schedule.IsEnabled = !schedule.IsEnabled;
-            RunResult = $"Could not switch {schedule.Name}: {ex.Message}";
+            RunResult = Loc.F("DownloadRules.CouldNotSwitch", schedule.Name, ex.Message);
         }
     }
 

@@ -65,7 +65,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private bool _isFullscreen;
 
     [ObservableProperty]
-    private string _videoTitle = "No video loaded";
+    private string _videoTitle = Loc.T("VideoPlayer.NoVideoLoaded");
 
     [ObservableProperty]
     private string _positionText = "00:00";
@@ -124,9 +124,9 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     public string RepeatModeLabel => RepeatMode switch
     {
-        RepeatMode.All => "Repeat: All",
-        RepeatMode.One => "Repeat: One",
-        _ => "Repeat: Off"
+        RepeatMode.All => Loc.T("VideoPlayer.RepeatAll"),
+        RepeatMode.One => Loc.T("VideoPlayer.RepeatOne"),
+        _ => Loc.T("VideoPlayer.RepeatOff")
     };
 
     public bool CanPlayNext => _queue.CanGoNext;
@@ -186,20 +186,20 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     internal static async Task<string?> CheckVideoFileAsync(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            return "This video has no downloaded file.";
+            return Loc.T("VideoPlayer.ThisVideoHasNoDownloaded");
         var check = Task.Run(() =>
         {
             if (File.Exists(path))
                 return null;
             var root = Path.GetPathRoot(path);
             return !string.IsNullOrEmpty(root) && !Directory.Exists(root)
-                ? $"The drive {root} that holds this video is not connected. Connect it and try again.\n{path}"
-                : $"The video file was not found. It may have been moved or deleted.\n{path}";
+                ? Loc.F("VideoPlayer.TheDriveThatHoldsThis", root, path)
+                : Loc.F("VideoPlayer.TheVideoFileWasNot", path);
         });
         var finished = await Task.WhenAny(check, Task.Delay(FileCheckTimeout));
         return finished == check
             ? await check
-            : $"The drive holding this video is not responding. Check that it is connected.\n{path}";
+            : Loc.F("VideoPlayer.TheDriveHoldingThisVideo", path);
     }
 
     /// <summary>Loads an ordered playback queue and starts playing at <paramref name="startIndex"/>.</summary>
@@ -219,7 +219,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         if (_queue.Current is not { } current)
         {
             HasError = true;
-            ErrorMessage = "No playable videos in queue.";
+            ErrorMessage = Loc.T("VideoPlayer.NoPlayableVideosInQueue");
             return;
         }
 
@@ -304,7 +304,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         {
             _logger.LogError(ex, "Failed to load video: {Title}", video.Title);
             HasError = true;
-            ErrorMessage = $"Failed to load video: {ex.Message}";
+            ErrorMessage = Loc.F("VideoPlayer.FailedToLoadVideo", ex.Message);
         }
     }
 
@@ -389,7 +389,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         RepeatMode = _queue.RepeatMode;
         QueuePositionText = _queue.PositionLabel;
         UpNextTitle = _queue.UpNext is { } upNext && HasQueue
-            ? $"Up next: {upNext.Title}"
+            ? Loc.F("VideoPlayer.UpNext", upNext.Title)
             : string.Empty;
         OnPropertyChanged(nameof(CanPlayNext));
         OnPropertyChanged(nameof(CanPlayPrevious));
@@ -557,11 +557,11 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     public static IReadOnlyList<double> Speeds { get; } = [0.5, 0.75, 1, 1.25, 1.5, 2];
     public static string FormatSpeed(double speed) => FormattableString.Invariant($"{speed:0.##}×");
-    public string SpeedTip => $"Playback speed · {FormatSpeed(PlaybackSpeed)}";
+    public string SpeedTip => Loc.F("VideoPlayer.PlaybackSpeed2", FormatSpeed(PlaybackSpeed));
     public string AudioTip => $"Audio · {AvailableAudioTracks.ElementAtOrDefault(SelectedAudioTrack) ?? "No audio"}";
     public string CaptionsTip => HasSubtitleChoice
         ? $"Closed captions (C) · {AvailableSubtitleTracks.ElementAtOrDefault(SelectedSubtitleTrack) ?? "Off"}"
-        : "No captions available";
+        : Loc.T("VideoPlayer.NoCaptionsAvailable");
 
     [RelayCommand]
     private void SetSpeed(double speed)

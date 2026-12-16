@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private async void BrowseSaveFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm &&
-            await FilePickers.PickFolderAsync(this, new FolderPickerOpenOptions { Title = "Save to" }) is { } folder)
+            await FilePickers.PickFolderAsync(this, new FolderPickerOpenOptions { Title = Loc.T("Main.SaveTo") }) is { } folder)
             vm.SaveFolder = folder;
     }
 
@@ -292,8 +292,8 @@ public partial class MainWindow : Window
         var notice = new AppNotification
         {
             Type = NotificationType.Info,
-            Title = "Still running in the tray",
-            Message = "Jo3ba keeps downloading. Click its tray icon to show the window; Quit is in its menu.",
+            Title = Loc.T("Main.StillRunningInTheTray"),
+            Message = Loc.T("Main.Jo3baKeepsDownloadingClickIts"),
             AutoDismissSeconds = 15
         };
         App.ServiceProvider?.GetService<INotificationService>()?.Show(notice);

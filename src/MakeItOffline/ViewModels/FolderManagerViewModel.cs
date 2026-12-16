@@ -109,7 +109,7 @@ public partial class FolderManagerViewModel : ViewModelBase
         FolderName = folder.Name;
         Description = folder.Description;
         Color = folder.Color ?? "#3B82F6";
-        Icon = folder.Icon ?? "Folder";
+        Icon = folder.Icon ?? Loc.T("FolderManager.Folder");
 
         await LoadAvailableParentsAsync(excludeFolderId: folderId);
 
@@ -188,7 +188,7 @@ public partial class FolderManagerViewModel : ViewModelBase
                 var folder = await _folderRepository.GetByIdAsync(folderId);
                 if (folder == null)
                 {
-                    return Refuse("Folder not found");
+                    return Refuse(Loc.T("FolderManager.FolderNotFound"));
                 }
 
                 if (parentId.HasValue)
@@ -197,13 +197,13 @@ public partial class FolderManagerViewModel : ViewModelBase
                     if (parentId.Value == folderId || descendants.Any(d => d.Id == parentId.Value))
                     {
                         _logger.LogWarning("Refused to put library folder {FolderId} inside itself or its subfolder {ParentId}", folderId, parentId);
-                        return Refuse("A library folder cannot go inside itself or one of its subfolders");
+                        return Refuse(Loc.T("FolderManager.ALibraryFolderCannotGo"));
                     }
                 }
 
                 if (await _folderRepository.NameExistsAsync(name, parentId, excludeFolderId: folderId))
                 {
-                    return Refuse("A folder with this name already exists in the selected parent");
+                    return Refuse(Loc.T("FolderManager.AFolderWithThisName"));
                 }
 
                 var oldName = folder.Name;
@@ -222,7 +222,7 @@ public partial class FolderManagerViewModel : ViewModelBase
             {
                 if (await _folderRepository.NameExistsAsync(name, parentId))
                 {
-                    return Refuse("A folder with this name already exists in the selected parent");
+                    return Refuse(Loc.T("FolderManager.AFolderWithThisName"));
                 }
 
                 var newFolder = new Folder
@@ -244,7 +244,7 @@ public partial class FolderManagerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving folder");
-            return Refuse($"Error saving folder: {ex.Message}");
+            return Refuse(Loc.F("FolderManager.ErrorSavingFolder", ex.Message));
         }
     }
 
@@ -277,7 +277,7 @@ public partial class FolderManagerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting folder: {FolderId}", EditingFolderId.Value);
-            ValidationMessage = $"Error deleting folder: {ex.Message}";
+            ValidationMessage = Loc.F("FolderManager.ErrorDeletingFolder", ex.Message);
             HasValidationError = true;
             return false;
         }
@@ -294,21 +294,21 @@ public partial class FolderManagerViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(FolderName))
         {
-            ValidationMessage = "Folder name is required";
+            ValidationMessage = Loc.T("FolderManager.FolderNameIsRequired");
             HasValidationError = true;
             return false;
         }
 
         if (FolderName.Trim().Length > 200)
         {
-            ValidationMessage = "Folder name must be 200 characters or less";
+            ValidationMessage = Loc.T("FolderManager.FolderNameMustBe200");
             HasValidationError = true;
             return false;
         }
 
         if (Description?.Length > 1000)
         {
-            ValidationMessage = "Description must be 1000 characters or less";
+            ValidationMessage = Loc.T("FolderManager.DescriptionMustBe1000Characters");
             HasValidationError = true;
             return false;
         }

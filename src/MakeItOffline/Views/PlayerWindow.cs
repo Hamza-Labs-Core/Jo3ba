@@ -114,7 +114,7 @@ public static class PlayerWindow
             VerticalContentAlignment = global::Avalonia.Layout.VerticalAlignment.Stretch,
             Content = new TextBlock
             {
-                Text = "Loading video player…",
+                Text = Loc.T("Player.LoadingVideoPlayer"),
                 HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
                 VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
             }

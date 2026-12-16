@@ -26,7 +26,7 @@ public partial class RestoreBackupDialog : Window
 
         var path = await FilePickers.PickFileAsync(this, new FilePickerOpenOptions
         {
-            Title = "Choose a database to restore",
+            Title = Loc.T("RestoreBackup.ChooseADatabaseToRestore"),
             AllowMultiple = false,
             FileTypeFilter =
             [

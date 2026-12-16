@@ -85,7 +85,7 @@ public partial class QueueView : UserControl
         {
             button.Content = "Copied";
             await Task.Delay(1500);
-            button.Content = "Copy output";
+            button.Content = Loc.T("Queue.CopyOutput");
         }
     }
 }

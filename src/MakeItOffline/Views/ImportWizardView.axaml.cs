@@ -32,19 +32,19 @@ public partial class ImportWizardView : Window
     {
         var filePickerOptions = new FilePickerOpenOptions
         {
-            Title = "Select Tartube Database or JSON Export",
+            Title = Loc.T("ImportWizard.SelectTartubeDatabaseOrJSON"),
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("Tartube Database")
+                new FilePickerFileType(Loc.T("ImportWizard.TartubeDatabase"))
                 {
                     Patterns = new[] { "*.db" }
                 },
-                new FilePickerFileType("JSON Files")
+                new FilePickerFileType(Loc.T("ImportWizard.JSONFiles"))
                 {
                     Patterns = new[] { "*.json" }
                 },
-                new FilePickerFileType("All Files")
+                new FilePickerFileType(Loc.T("Queue.AllFiles"))
                 {
                     Patterns = new[] { "*.*" }
                 }
@@ -64,7 +64,7 @@ public partial class ImportWizardView : Window
     {
         var folderPickerOptions = new FolderPickerOpenOptions
         {
-            Title = "Select Tartube Downloads Folder",
+            Title = Loc.T("ImportWizard.SelectTartubeDownloadsFolder"),
             AllowMultiple = false
         };
 

@@ -37,12 +37,12 @@ public partial class SubscriptionImportRow : ObservableObject
             CanSelect = match.State is MatchState.New or MatchState.Merge or MatchState.Resubscribe;
             StateText = match.State switch
             {
-                MatchState.New when match.PossibleDuplicateOf != null => $"New (same name as {match.PossibleDuplicateOf}, not merged)",
-                MatchState.New => "New",
-                MatchState.Merge => $"Will merge into {match.ExistingName}",
-                MatchState.Resubscribe => $"Will subscribe again: {match.ExistingName}",
-                MatchState.AlreadySubscribed => "Already subscribed",
-                _ => "Not a valid URL"
+                MatchState.New when match.PossibleDuplicateOf != null => Loc.F("SubscriptionImport.NewSameNameAsNot", match.PossibleDuplicateOf),
+                MatchState.New => Loc.T("Library.New"),
+                MatchState.Merge => Loc.F("SubscriptionImport.WillMergeInto", match.ExistingName),
+                MatchState.Resubscribe => Loc.F("SubscriptionImport.WillSubscribeAgain", match.ExistingName),
+                MatchState.AlreadySubscribed => Loc.T("SubscriptionImport.AlreadySubscribed"),
+                _ => Loc.T("SubscriptionImport.NotAValidURL")
             };
         }
         else
@@ -51,7 +51,7 @@ public partial class SubscriptionImportRow : ObservableObject
             Url = string.Empty;
             LineNumber = unreadable.LineNumber;
             CanSelect = false;
-            StateText = $"Not readable (line {unreadable.LineNumber})";
+            StateText = Loc.F("SubscriptionImport.NotReadableLine", unreadable.LineNumber);
         }
 
         _isSelected = CanSelect;
@@ -244,7 +244,7 @@ public partial class SubscriptionImportViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not read the subscription file {File}", path);
-            Status = $"Could not read {path}: {ex.Message}";
+            Status = Loc.F("SubscriptionImport.CouldNotRead", path, ex.Message);
         }
 
         SelectionChanged();
@@ -291,7 +291,7 @@ public partial class SubscriptionImportViewModel : ViewModelBase
         IOperationLog? log = null;
         try
         {
-            log = OperationLogFactory($"Import {candidates.Count} subscription(s) from {FileName}");
+            log = OperationLogFactory(Loc.F("SubscriptionImport.ImportSubscriptionSFrom", candidates.Count, FileName));
             var result = await _subscriptionService.AddManyAsync(candidates, AutoDownload, _settings == null ? null : SelectedVpnRoute,
                 new Progress<int>(done =>
                 {
@@ -317,9 +317,9 @@ public partial class SubscriptionImportViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Importing subscriptions from {File} failed", FileName);
-            log?.Finish(false, $"Import stopped: {ex.Message}");
+            log?.Finish(false, Loc.F("SubscriptionImport.ImportStopped", ex.Message));
             ResultDetails = string.Empty;
-            ResultSummary = $"Import stopped: {ex.Message}. What was added before stays.";
+            ResultSummary = Loc.F("SubscriptionImport.ImportStoppedWhatWasAdded", ex.Message);
         }
         finally
         {
@@ -337,12 +337,12 @@ public partial class SubscriptionImportViewModel : ViewModelBase
 
         return await FilePickers.PickFileAsync(window, new FilePickerOpenOptions
         {
-            Title = "Choose a subscription list",
+            Title = Loc.T("SubscriptionImport.ChooseASubscriptionList"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Subscription lists") { Patterns = ["*.csv", "*.opml", "*.xml", "*.txt"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("SubscriptionImport.SubscriptionLists")) { Patterns = ["*.csv", "*.opml", "*.xml", "*.txt"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
     }

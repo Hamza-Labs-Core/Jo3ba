@@ -48,7 +48,7 @@ public partial class LibraryViewModel
     private bool _isSavedSearchDialogOpen;
 
     [ObservableProperty]
-    private string _savedSearchDialogTitle = "Save search";
+    private string _savedSearchDialogTitle = Loc.T("Library.SaveSearch");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSavedSearchNameError))]
@@ -127,7 +127,7 @@ public partial class LibraryViewModel
     private void RequestSaveSearch()
     {
         _savedSearchToRename = null;
-        SavedSearchDialogTitle = "Save search";
+        SavedSearchDialogTitle = Loc.T("Library.SaveSearch");
         SavedSearchName = string.Empty;
         SavedSearchNameError = null;
         IsSavedSearchDialogOpen = true;
@@ -140,7 +140,7 @@ public partial class LibraryViewModel
             return;
 
         _savedSearchToRename = search;
-        SavedSearchDialogTitle = "Rename saved search";
+        SavedSearchDialogTitle = Loc.T("Library.RenameSavedSearch");
         SavedSearchName = search.Name ?? string.Empty;
         SavedSearchNameError = null;
         IsSavedSearchDialogOpen = true;
@@ -160,7 +160,7 @@ public partial class LibraryViewModel
         var name = SavedSearchName.Trim();
         if (name.Length == 0)
         {
-            SavedSearchNameError = "Type a name.";
+            SavedSearchNameError = Loc.T("Library.TypeAName");
             return;
         }
 
@@ -168,7 +168,7 @@ public partial class LibraryViewModel
         var sameName = renaming != null && string.Equals(renaming.Name, name, StringComparison.OrdinalIgnoreCase);
         if (!sameName && SavedSearchStore.Exists(name))
         {
-            SavedSearchNameError = $"A saved search called \"{name}\" already exists.";
+            SavedSearchNameError = Loc.F("Library.ASavedSearchCalledAlready", name);
             return;
         }
 
@@ -193,7 +193,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not save the search {Name}", name);
-            SavedSearchNameError = $"Could not save the search: {ex.Message}";
+            SavedSearchNameError = Loc.F("Library.CouldNotSaveTheSearch", ex.Message);
         }
     }
 
@@ -221,7 +221,7 @@ public partial class LibraryViewModel
         }
         catch (Exception ex)
         {
-            ShowResult($"Could not delete the saved search \"{search.Name}\": {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotDeleteTheSaved", search.Name, ex.Message), isError: true);
         }
     }
 

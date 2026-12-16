@@ -90,7 +90,7 @@ public partial class SubscriptionsViewModel
         if (!IsScanningFiles)
             return;
 
-        ScanFilesProgress = "Cancelling scan...";
+        ScanFilesProgress = Loc.T("FileScanner.CancellingScan");
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "CancelScanFiles" });
         try
         {
@@ -125,7 +125,7 @@ public partial class SubscriptionsViewModel
         IsScanningFiles = true;
         ScanFilesFailed = false;
         ScanFilesResult = string.Empty;
-        ScanFilesProgress = name == null ? "Scanning every folder of the library..." : $"Scanning the folders of {name}...";
+        ScanFilesProgress = name == null ? Loc.T("Subscriptions.ScanningEveryFolderOfThe") : Loc.F("Subscriptions.ScanningTheFoldersOf", name);
         try
         {
             var result = await Task.Run(async () =>
@@ -163,7 +163,7 @@ public partial class SubscriptionsViewModel
         {
             _logger.LogError(ex, "File scan of {What} failed", name ?? "everything");
             ScanFilesFailed = true;
-            ScanFilesResult = $"The scan failed: {ex.Message}";
+            ScanFilesResult = Loc.F("Subscriptions.TheScanFailed", ex.Message);
         }
         finally
         {
@@ -177,7 +177,7 @@ public partial class SubscriptionsViewModel
     /// <summary>One or two sentences about a finished scan, for the result bar.</summary>
     internal static string DescribeScan(string? name, FileScanResult result)
     {
-        var what = name ?? "Scan all";
+        var what = name ?? Loc.T("Subscriptions.ScanAll");
         if (!result.Success)
             return result.MissingFolders.Count > 0 && result.FoldersScanned.Count == 0
                 ? $"{what}: none of its folders is there. Is the drive connected? ({string.Join(", ", result.MissingFolders.Take(3))})"
@@ -199,8 +199,8 @@ public partial class SubscriptionsViewModel
         // A channel's scan also tries folders where it may have been saved; only Scan all's folders are all real ones
         if (name == null && result.MissingFolders.Count > 0)
             text += result.MissingFolders.Count == 1
-                ? $" Not there: {result.MissingFolders[0]}"
-                : $" {result.MissingFolders.Count} folders are not there, e.g. {result.MissingFolders[0]}";
+                ? Loc.F("Subscriptions.NotThere", result.MissingFolders[0])
+                : Loc.F("Subscriptions.FoldersAreNotThereE", result.MissingFolders.Count, result.MissingFolders[0]);
         return text;
     }
 }

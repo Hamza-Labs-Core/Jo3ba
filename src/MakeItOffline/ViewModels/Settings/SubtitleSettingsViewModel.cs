@@ -83,10 +83,10 @@ public partial class SubtitleSettingsViewModel : ViewModelBase
         get
         {
             if (!SaveSubtitles)
-                return "Subtitles are not saved.";
+                return Loc.T("SubtitleSettings.SubtitlesAreNotSaved");
             if (!AllLanguages && Languages.HasNone)
-                return "No language is chosen: yt-dlp saves its default language.";
-            return "Saved: " + _settings.GetDescription() + ".";
+                return Loc.T("SubtitleSettings.NoLanguageIsChosenYt");
+            return Loc.T("TranslateSubtitle.Saved") + _settings.GetDescription() + ".";
         }
     }
 

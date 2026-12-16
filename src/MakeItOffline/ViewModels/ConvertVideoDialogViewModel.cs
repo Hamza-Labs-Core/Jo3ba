@@ -99,7 +99,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         AdditionalArgs = SelectedPreset.AdditionalArgs ?? string.Empty;
         Progress = 0;
         StatusText = string.IsNullOrWhiteSpace(SourceFilePath)
-            ? "This video has no local file path recorded."
+            ? Loc.T("ConvertVideoDialog.ThisVideoHasNoLocal")
             : null;
         IsError = string.IsNullOrWhiteSpace(SourceFilePath);
         OutputFilePath = null;
@@ -136,7 +136,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         if (!File.Exists(SourceFilePath))
         {
             IsError = true;
-            StatusText = $"Source file was not found on disk: {SourceFilePath}";
+            StatusText = Loc.F("ConvertVideoDialog.SourceFileWasNotFound", SourceFilePath);
             _logger.LogWarning("Cannot convert missing file: {FilePath}", SourceFilePath);
             return;
         }
@@ -162,11 +162,11 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         IsError = false;
         OutputFilePath = null;
         Progress = 0;
-        StatusText = $"Converting to {preset.Name}…";
+        StatusText = Loc.F("ConvertVideoDialog.ConvertingTo2", preset.Name);
 
         var op = OperationsHistoryService.Instance.AddOperation(
             OperationType.Conversion,
-            $"Convert: {TargetVideoTitle}",
+            Loc.F("ConvertVideoDialog.Convert", TargetVideoTitle),
             $"{preset.Name} → {Path.GetFileName(outputPath)}");
 
         _logger.LogInformation(
@@ -183,7 +183,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
                     if (!IsConverting)
                         return;
                     Progress = Math.Clamp(pct, 0, 100);
-                    StatusText = $"Converting to {preset.Name}… {Progress:F0}%";
+                    StatusText = Loc.F("ConvertVideoDialog.ConvertingTo", preset.Name, Progress);
                 }
 
                 if (global::Avalonia.Application.Current != null && !Dispatcher.UIThread.CheckAccess())
@@ -200,21 +200,21 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
             Progress = 100;
             OutputFilePath = resultPath;
-            StatusText = $"Converted to {Path.GetFileName(resultPath)}.";
+            StatusText = Loc.F("ConvertVideoDialog.ConvertedTo", Path.GetFileName(resultPath));
             OperationsHistoryService.Instance.Complete(op, OperationStatus.Completed);
             _logger.LogInformation("Format conversion succeeded: Output={Output}", resultPath);
         }
         catch (OperationCanceledException)
         {
             IsError = false;
-            StatusText = "Conversion cancelled.";
+            StatusText = Loc.T("ConvertVideoDialog.ConversionCancelled");
             OperationsHistoryService.Instance.Complete(op, OperationStatus.Cancelled);
             _logger.LogInformation("Format conversion cancelled for {Title}", TargetVideoTitle);
         }
         catch (Exception ex)
         {
             IsError = true;
-            StatusText = $"Conversion failed: {ex.Message}";
+            StatusText = Loc.F("ConvertVideoDialog.ConversionFailed", ex.Message);
             OperationsHistoryService.Instance.Complete(op, OperationStatus.Failed, ex.Message);
             _logger.LogError(ex, "Format conversion failed for {Title}", TargetVideoTitle);
         }

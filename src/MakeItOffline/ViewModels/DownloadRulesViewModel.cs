@@ -29,11 +29,11 @@ public sealed class RuleRow
         var names = scope.SelectMany(s => s!.ChannelIds.Select(id => channelNames.TryGetValue(id, out var n) ? n : "a removed channel")
                 .Concat(s.PlaylistIds.Select(id => playlistNames.TryGetValue(id, out var n) ? n : "a removed playlist")))
             .ToList();
-        ScopeText = names.Count == 0 ? "All channels and playlists" : $"Only {string.Join(", ", names)}";
+        ScopeText = names.Count == 0 ? Loc.T("DownloadRules.AllChannelsAndPlaylists") : $"Only {string.Join(", ", names)}";
         var rest = conditions.Where(c => c.Type != RuleConditionType.ChannelIs).Select(ConditionEditor.Describe).ToList();
         ConditionsText = rest.Count == 0
-            ? "Every video"
-            : string.Join(rule.LogicOperator == RuleLogicOperator.All ? " and " : " or ", rest);
+            ? Loc.T("DownloadRules.EveryVideo")
+            : string.Join(rule.LogicOperator == RuleLogicOperator.All ? Loc.T("DownloadRules.And") : Loc.T("DownloadRules.Or"), rest);
     }
 
     public DownloadRule Rule { get; }
@@ -43,7 +43,7 @@ public sealed class RuleRow
     public bool IsEnabled => Rule.IsEnabled;
 
     /// <summary>"Skip" or "Download".</summary>
-    public string EffectText => Rule.GetActions().Effect == RuleEffect.Skip ? "Skip" : "Download";
+    public string EffectText => Rule.GetActions().Effect == RuleEffect.Skip ? Loc.T("Common.Skip") : Loc.T("Action.Download");
 
     /// <summary>"All channels and playlists" or "Only Seeded channel, Lectures".</summary>
     public string ScopeText { get; }
@@ -53,7 +53,7 @@ public sealed class RuleRow
 
     /// <summary>"3 matches, last 01/12/2026 02:00", or "No matches yet".</summary>
     public string MatchText => Rule.MatchCount == 0
-        ? "No matches yet"
+        ? Loc.T("DownloadRules.NoMatchesYet")
         : $"{Rule.MatchCount} {(Rule.MatchCount == 1 ? "match" : "matches")}, last {(Rule.LastMatchedAt is { } last ? DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : "never")}";
 }
 
@@ -130,7 +130,7 @@ public partial class ConditionEditor : ObservableObject
         {
             case RuleConditionType.TitleContains or RuleConditionType.UploaderMatches or RuleConditionType.ResolutionMatches:
                 if (string.IsNullOrWhiteSpace(Text))
-                    return (null, $"Enter the text for '{label}'");
+                    return (null, Loc.F("DownloadRules.EnterTheTextFor", label));
                 value = Text.Trim();
                 break;
             case RuleConditionType.TitleMatchesRegex:
@@ -142,7 +142,7 @@ public partial class ConditionEditor : ObservableObject
                 break;
             case RuleConditionType.DurationRange:
                 if (MinMinutes == null && MaxMinutes == null)
-                    return (null, "Enter a shortest or longest duration");
+                    return (null, Loc.T("DownloadRules.EnterAShortestOrLongest"));
                 value = JsonSerializer.Serialize(new DurationRange
                 {
                     MinSeconds = MinMinutes is { } min ? (int)(min * 60) : null,
@@ -151,17 +151,17 @@ public partial class ConditionEditor : ObservableObject
                 break;
             case RuleConditionType.UploadDateRange:
                 if (StartDate == null && EndDate == null)
-                    return (null, "Choose a first or last upload date");
+                    return (null, Loc.T("DownloadRules.ChooseAFirstOrLast"));
                 value = JsonSerializer.Serialize(new DateRange { StartDate = StartDate?.Date, EndDate = EndDate?.Date.AddDays(1).AddTicks(-1) });
                 break;
             case RuleConditionType.UploadedWithinDays:
                 if (Days is not { } days || days < 1)
-                    return (null, "Enter how many days, 1 or more");
+                    return (null, Loc.T("DownloadRules.EnterHowManyDays1"));
                 value = ((int)days).ToString(CultureInfo.InvariantCulture);
                 break;
             case RuleConditionType.ViewCountRange:
                 if (MinViews == null && MaxViews == null)
-                    return (null, "Enter fewest or most views");
+                    return (null, Loc.T("DownloadRules.EnterFewestOrMostViews"));
                 value = JsonSerializer.Serialize(new ViewCountRange { MinViews = (long?)MinViews, MaxViews = (long?)MaxViews });
                 break;
             case RuleConditionType.HasSubtitles:
@@ -170,7 +170,7 @@ public partial class ConditionEditor : ObservableObject
         }
 
         var condition = new RuleCondition { Type = Type.Value, Value = value ?? string.Empty };
-        return condition.IsValid() ? (condition, null) : (null, $"'{label}' is not complete");
+        return condition.IsValid() ? (condition, null) : (null, Loc.F("DownloadRules.IsNotComplete", label));
     }
 
     /// <summary>An editor showing a saved condition.</summary>
@@ -271,13 +271,13 @@ public partial class DownloadRulesViewModel : ViewModelBase
 
     public static IReadOnlyList<FormChoice<RuleConditionType>> BasicConditionTypes { get; } =
     [
-        new(RuleConditionType.TitleContains, "Title contains"),
-        new(RuleConditionType.UploaderMatches, "Uploader is"),
+        new(RuleConditionType.TitleContains, Loc.T("DownloadRules.TitleContains")),
+        new(RuleConditionType.UploaderMatches, Loc.T("DownloadRules.UploaderIs")),
         new(RuleConditionType.DurationRange, "Duration"),
-        new(RuleConditionType.UploadedWithinDays, "Uploaded in the last N days"),
-        new(RuleConditionType.UploadDateRange, "Upload date between"),
+        new(RuleConditionType.UploadedWithinDays, Loc.T("DownloadRules.UploadedInTheLastN")),
+        new(RuleConditionType.UploadDateRange, Loc.T("DownloadRules.UploadDateBetween")),
         new(RuleConditionType.ViewCountRange, "Views"),
-        new(RuleConditionType.HasSubtitles, "Has subtitles")
+        new(RuleConditionType.HasSubtitles, Loc.T("DownloadRules.HasSubtitles"))
     ];
 
     /// <summary>The condition types under Advanced.</summary>
@@ -291,14 +291,14 @@ public partial class DownloadRulesViewModel : ViewModelBase
 
     public static IReadOnlyList<FormChoice<RuleEffect>> Effects { get; } =
     [
-        new(RuleEffect.Skip, "Skip: do not offer it for download"),
-        new(RuleEffect.Download, "Download: queue it, even without auto-download")
+        new(RuleEffect.Skip, Loc.T("DownloadRules.SkipDoNotOfferIt")),
+        new(RuleEffect.Download, Loc.T("DownloadRules.DownloadQueueItEvenWithout"))
     ];
 
     public static IReadOnlyList<FormChoice<RuleLogicOperator>> LogicOperators { get; } =
     [
-        new(RuleLogicOperator.All, "All conditions"),
-        new(RuleLogicOperator.Any, "Any condition")
+        new(RuleLogicOperator.All, Loc.T("DownloadRules.AllConditions")),
+        new(RuleLogicOperator.Any, Loc.T("DownloadRules.AnyCondition"))
     ];
 
     /// <summary>The rules, highest priority first.</summary>
@@ -347,15 +347,15 @@ public partial class DownloadRulesViewModel : ViewModelBase
 
     public bool HasValidationMessage => ValidationMessage.Length > 0;
 
-    public string EditorTitle => EditingRule == null ? "Add rule" : "Edit rule";
+    public string EditorTitle => EditingRule == null ? Loc.T("DownloadRules.AddRule") : Loc.T("RulesTab.EditRule");
 
-    public string SaveLabel => EditingRule == null ? "Add rule" : "Save rule";
+    public string SaveLabel => EditingRule == null ? Loc.T("DownloadRules.AddRule") : Loc.T("RulesTab.SaveRule");
 
     // ===== Test =====
 
     /// <summary>The library videos a test looks at: all, or one channel's.</summary>
     [ObservableProperty]
-    private ObservableCollection<FormChoice<int?>> _testSources = new() { new FormChoice<int?>(null, "The whole library") };
+    private ObservableCollection<FormChoice<int?>> _testSources = new() { new FormChoice<int?>(null, Loc.T("DownloadRules.TheWholeLibrary")) };
 
     [ObservableProperty]
     private FormChoice<int?>? _selectedTestSource;
@@ -408,7 +408,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error loading download rules");
-            TestResult = $"Could not load the rules: {ex.Message}";
+            TestResult = Loc.F("DownloadRules.CouldNotLoadTheRules", ex.Message);
         }
     }
 
@@ -425,7 +425,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
                 .Concat(playlists.Select(p => new ScheduleTargetChoice { PlaylistId = p.Id, Name = p.Name, IsChosen = chosen.Contains((null, p.Id)) })));
         var source = SelectedTestSource?.Value;
         TestSources = new ObservableCollection<FormChoice<int?>>(
-            new[] { new FormChoice<int?>(null, "The whole library") }.Concat(channels.Select(c => new FormChoice<int?>(c.Id, $"Channel: {c.Name}"))));
+            new[] { new FormChoice<int?>(null, Loc.T("DownloadRules.TheWholeLibrary")) }.Concat(channels.Select(c => new FormChoice<int?>(c.Id, Loc.F("DownloadRules.Channel", c.Name)))));
         SelectedTestSource = TestSources.FirstOrDefault(s => s.Value == source) ?? TestSources[0];
     }
 
@@ -527,7 +527,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
     internal (DownloadRule? Rule, string? Problem) BuildRule()
     {
         if (string.IsNullOrWhiteSpace(RuleName))
-            return (null, "Give the rule a name");
+            return (null, Loc.T("DownloadRules.GiveTheRuleAName"));
 
         var conditions = new List<RuleCondition>();
         foreach (var editor in Conditions)
@@ -546,7 +546,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         if (scope.ChannelIds.Count + scope.PlaylistIds.Count > 0)
             conditions.Add(new RuleCondition { Type = RuleConditionType.ChannelIs, Value = JsonSerializer.Serialize(scope) });
         if (conditions.Count == 0)
-            return (null, "Add a condition, or limit the rule to channels or playlists");
+            return (null, Loc.T("DownloadRules.AddAConditionOrLimit"));
 
         var rule = new DownloadRule
         {
@@ -599,7 +599,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving rule {RuleName}", RuleName);
-            ValidationMessage = $"Could not save: {ex.Message}";
+            ValidationMessage = Loc.F("DownloadRules.CouldNotSave", ex.Message);
         }
     }
 
@@ -621,7 +621,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         {
             row.Rule.IsEnabled = !row.Rule.IsEnabled;
             _logger.LogError(ex, "Error switching rule {RuleName}", row.Name);
-            TestResult = $"Could not switch {row.Name}: {ex.Message}";
+            TestResult = Loc.F("DownloadRules.CouldNotSwitch", row.Name, ex.Message);
         }
 
         await LoadRulesAsync();
@@ -660,7 +660,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error moving rule {RuleName}", row.Name);
-            TestResult = $"Could not move {row.Name}: {ex.Message}";
+            TestResult = Loc.F("DownloadRules.CouldNotMove", row.Name, ex.Message);
         }
 
         await LoadRulesAsync();
@@ -689,7 +689,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting rule {RuleName}", row.Name);
-            TestResult = $"Could not delete {row.Name}: {ex.Message}";
+            TestResult = Loc.F("DownloadRules.CouldNotDelete", row.Name, ex.Message);
         }
     }
 
@@ -749,7 +749,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error testing rule {RuleName}", rule.Name);
-            TestResult = $"Could not test {rule.Name}: {ex.Message}";
+            TestResult = Loc.F("DownloadRules.CouldNotTest", rule.Name, ex.Message);
         }
     }
 

@@ -41,7 +41,7 @@ public partial class FileScannerViewModel : ObservableObject
     private bool _scanSuccessful;
 
     [ObservableProperty]
-    private string _statusMessage = "Ready to scan";
+    private string _statusMessage = Loc.T("FileScanner.ReadyToScan");
 
     [ObservableProperty]
     private int _progressPercent;
@@ -159,7 +159,7 @@ public partial class FileScannerViewModel : ObservableObject
 
         try
         {
-            StatusMessage = "Scanning for video files and thumbnails...";
+            StatusMessage = Loc.T("FileScanner.ScanningForVideoFilesAnd");
 
             var progress = new Progress<FileScanProgress>(p =>
             {
@@ -261,7 +261,7 @@ public partial class FileScannerViewModel : ObservableObject
             if (!result.Success)
             {
                 ErrorMessage = result.ErrorMessage;
-                StatusMessage = "Scan failed";
+                StatusMessage = Loc.T("FileScanner.ScanFailed2");
                 _logger?.LogError("Scan failed: {Error}", result.ErrorMessage);
                 return;
             }
@@ -271,7 +271,7 @@ public partial class FileScannerViewModel : ObservableObject
                 result.MatchedVideos, result.TotalVideosWithoutPaths, MatchPercentage, result.ThumbnailsMatched, result.Duration);
 
             ProgressPercent = 100;
-            StatusMessage = $"Scan complete! Matched {MatchedVideos} files and {VideosWithThumbnailsUpdated} thumbnails.";
+            StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated);
 
             // Raise event to notify parent window that scan completed successfully
             if (result.MatchedVideos > 0 || result.ThumbnailsMatched > 0)
@@ -283,7 +283,7 @@ public partial class FileScannerViewModel : ObservableObject
         {
             ScanSuccessful = false;
             ErrorMessage = ex.Message;
-            StatusMessage = "Scan failed with error";
+            StatusMessage = Loc.T("FileScanner.ScanFailedWithError");
             _logger?.LogError(ex, "Error during scan");
         }
         finally
@@ -301,7 +301,7 @@ public partial class FileScannerViewModel : ObservableObject
     {
         _logger?.LogInformation("Cancelling file scan");
         _cancellationTokenSource?.Cancel();
-        StatusMessage = "Cancelling scan...";
+        StatusMessage = Loc.T("FileScanner.CancellingScan");
     }
 
     /// <summary>

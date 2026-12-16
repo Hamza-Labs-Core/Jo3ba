@@ -420,7 +420,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to open folder of {What}: {Folder}", what, existing);
-            ActionResult = $"Could not open {existing}: {ex.Message}";
+            ActionResult = Loc.F("Library.CouldNotOpen", existing, ex.Message);
             IsActionError = true;
         }
     }

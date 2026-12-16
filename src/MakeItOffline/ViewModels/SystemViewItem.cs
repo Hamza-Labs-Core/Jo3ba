@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -36,16 +37,16 @@ public partial class SystemViewItem : ObservableObject
     /// <summary>The views in the order the sidebar shows them.</summary>
     public static IReadOnlyList<SystemViewItem> CreateAll() =>
     [
-        new(LibraryShow.All, "All videos", "All videos in the current selection and search"),
-        new(LibraryShow.NotDownloaded, "Not downloaded", "Videos without a local file that are not marked downloaded"),
-        new(LibraryShow.New, "New", "Downloads marked new until you watch them or clear the mark"),
-        new(LibraryShow.ContinueWatching, "Continue watching", "Started but not finished, the most recently played first"),
-        new(LibraryShow.WatchLater, "Watch later", "Videos to watch next, the oldest added first (Tartube: Waiting)"),
-        new(LibraryShow.Bookmarks, "Bookmarks", "Videos you saved for reference, independent of Favorites"),
-        new(LibraryShow.Favorites, "Favorites", "Videos you liked or that were marked automatically by a favorite channel"),
-        new(LibraryShow.Unwatched, "Unwatched", "Videos not watched yet"),
-        new(LibraryShow.Recent, "Recent", $"Downloaded in the last {LibraryShowFilter.RecentDays} days, including watched videos"),
-        new(LibraryShow.Unsorted, "Unsorted", "Videos with no channel and no library folder"),
-        new(LibraryShow.Missing, "Missing", "Videos removed online or whose local file is missing on disk")
+        new(LibraryShow.All, Loc.T("SystemViewItem.AllVideos"), Loc.T("SystemViewItem.AllVideosInTheCurrent")),
+        new(LibraryShow.NotDownloaded, Loc.T("Duplicates.NotDownloaded"), Loc.T("SystemViewItem.VideosWithoutALocalFile")),
+        new(LibraryShow.New, "New", Loc.T("SystemViewItem.DownloadsMarkedNewUntilYou")),
+        new(LibraryShow.ContinueWatching, Loc.T("Library.ContinueWatching"), Loc.T("SystemViewItem.StartedButNotFinishedThe")),
+        new(LibraryShow.WatchLater, Loc.T("Library.WatchLater"), Loc.T("SystemViewItem.VideosToWatchNextThe")),
+        new(LibraryShow.Bookmarks, "Bookmarks", Loc.T("SystemViewItem.VideosYouSavedForReference")),
+        new(LibraryShow.Favorites, "Favorites", Loc.T("SystemViewItem.VideosYouLikedOrThat")),
+        new(LibraryShow.Unwatched, "Unwatched", Loc.T("SystemViewItem.VideosNotWatchedYet")),
+        new(LibraryShow.Recent, "Recent", Loc.F("SystemViewItem.DownloadedInTheLastDays", LibraryShowFilter.RecentDays)),
+        new(LibraryShow.Unsorted, "Unsorted", Loc.T("SystemViewItem.VideosWithNoChannelAnd")),
+        new(LibraryShow.Missing, "Missing", Loc.T("SystemViewItem.VideosRemovedOnlineOrWhose"))
     ];
 }
