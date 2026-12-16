@@ -82,7 +82,7 @@ You also need:
 ## First run
 
 1. A welcome screen offers two things: open the download settings to pick your download folder and quality, or import a Tartube library.
-2. **Importing from Tartube:** pick your `tartube.db` (the wizard looks in Tartube's usual data folders). The import brings over channels, playlists, videos, folders, marks (favourite, bookmark, watch later, archive, new) and each channel's download folder, and it sets your download folder to Tartube's. Reading `tartube.db` needs Python 3 on your PATH. A direct `tartube.db` import may currently fail; see [Needs confirming](docs/TARTUBE-PARITY.md#needs-confirming) in the parity report. You can import again later with the **Import from Tartube** button at the top of the window.
+2. **Importing from Tartube:** pick your `tartube.db` (the wizard looks in Tartube's usual data folders). The import brings over channels, playlists, videos, folders, marks (favourite, bookmark, watch later, archive, new) and each channel's download folder, and it sets your download folder to Tartube's. Reading `tartube.db` needs Python 3 on your PATH. You can import again later with the **Import from Tartube** button at the top of the window.
 3. Add a download with **Add Download** (Ctrl+N), drop a link on the window, or subscribe to a channel in Subscriptions.
 
 The [user guide](docs/user-guide.md) covers the rest.

@@ -364,10 +364,6 @@ of them must be on your PATH. Install Python from [python.org](https://www.pytho
 import says Python was not found. The wizard also accepts a `.json` file made by that script, which does not need
 Python on this computer.
 
-**Known problem:** importing `tartube.db` directly may stop with "Conversion completed but output file not found".
-The script writes one JSON file per channel into a folder, while the import expects a single file. See
-[Needs confirming](TARTUBE-PARITY.md#needs-confirming) in the parity report.
-
 ---
 
 ## Settings
