@@ -42,6 +42,9 @@ public interface IPlaylistRepository
 
     /// <summary>Sets or clears a playlist's VPN route; null follows App default.</summary>
     Task SetVpnRouteAsync(int playlistId, string? vpnRoute);
+
+    /// <summary>Sets its "Don't check" and "Don't download" switches. Throws when the playlist is gone.</summary>
+    Task SetSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload);
     Task<Playlist?> GetAutoDownloadPlaylistForVideoAsync(int videoId);
 
     /// <summary>

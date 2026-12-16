@@ -186,10 +186,17 @@ public static class SubscriptionListParser
             else if (playlistId != null)
                 candidates.Add(new SubscriptionCandidate(SubscriptionKind.Playlist,
                     $"https://www.youtube.com/playlist?list={playlistId}", null, title, line));
+            else if (IsPageItself(feed, (string?)outline.Attribute("htmlUrl")))
+                // Jo3ba writes a subscription without a YouTube feed with its address as both the feed and the page
+                candidates.Add(FromAddress(feed.Trim(), line, title));
             else
                 unreadable.Add(new UnreadableLine(line, $"{title} ({feed})".Trim()));
         }
     }
+
+    /// <summary>Whether an outline's feed and page are the same web address, so the address itself is the subscription.</summary>
+    private static bool IsPageItself(string feed, string? page) =>
+        SubscriptionUrls.IsWebAddress(feed) && page != null && string.Equals(feed.Trim(), page.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static string? QueryValue(string url, string name)
     {

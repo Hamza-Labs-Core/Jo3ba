@@ -152,6 +152,34 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task OldProfiles_ShouldKeepWholeVideosAfterTheChapterColumnsAreAdded()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var context = Open())
+        {
+            context.DownloadProfiles.Add(new DownloadProfile { Name = "Old chapters", VideoQuality = "720" });
+            await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE DownloadProfiles DROP COLUMN SplitChapters; ALTER TABLE DownloadProfiles DROP COLUMN RemoveChapters");
+        }
+
+        await new DatabaseService(_path).InitializeAsync();
+
+        await using var other = Open();
+        var profile = await other.DownloadProfiles.SingleAsync(p => p.Name == "Old chapters");
+        profile.SplitChapters.Should().BeFalse();
+        profile.RemoveChapters.Should().BeNull();
+
+        profile.SplitChapters = true;
+        profile.RemoveChapters = "(?i)intro";
+        await other.SaveChangesAsync();
+        await using var third = Open();
+        var saved = await third.DownloadProfiles.SingleAsync(p => p.Name == "Old chapters");
+        saved.SplitChapters.Should().BeTrue();
+        saved.RemoveChapters.Should().Be("(?i)intro");
+    }
+
+    [Fact]
     public async Task FindMissingParts_ShouldListWhatWouldBeAddedWithoutAddingIt()
     {
         await new DatabaseService(_path).InitializeAsync();

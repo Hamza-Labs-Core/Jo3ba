@@ -87,8 +87,20 @@
                             <TextBlock Text="SponsorBlock" Classes="SectionHeader"/>
                             <ComboBox AutomationProperties.Name="Profile SponsorBlock" Width="260"
                                       ItemsSource="{Binding SponsorBlockChoices}" SelectedItem="{Binding SponsorBlock}"/>
-                            <TextBlock Text="App setting follows Settings → Download Behavior. The categories always come from there. A channel or playlist with this profile uses it for its videos."
+                            <TextBlock Text="App setting follows Settings → Download Behavior. The categories always come from there. A channel or playlist with this profile uses it for its videos. Remove segments cuts them out of the file. Needs FFmpeg."
                                        Classes="Meta" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <!-- Chapters: one file per chapter next to the video, and chapters cut out by title -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Loc.Profile.Chapters}" Classes="SectionHeader"/>
+                            <CheckBox Content="{DynamicResource Loc.Profile.SplitChapters}" AutomationProperties.Name="Profile split into chapters"
+                                      IsChecked="{Binding SplitChapters}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.SplitChaptersHint}" Classes="Meta" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.RemoveChapters}"/>
+                            <TextBox AutomationProperties.Name="Profile remove chapters matching" Text="{Binding RemoveChapters}"
+                                     Watermark="e.g. (?i)intro|outro"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.RemoveChaptersHint}" Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <StackPanel Spacing="6">
