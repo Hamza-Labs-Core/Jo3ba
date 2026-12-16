@@ -37,6 +37,9 @@ public partial class SettingsProblems : ObservableObject
     [ObservableProperty]
     private SettingsProblem? _splunk;
 
+    [ObservableProperty]
+    private SettingsProblem? _externalPlayer;
+
     /// <summary>How many fields have an error that stops saving.</summary>
     [ObservableProperty]
     private int _errorCount;
@@ -54,6 +57,7 @@ public partial class SettingsProblems : ObservableObject
         Proxy = Find(SettingsFields.Proxy);
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
+        ExternalPlayer = Find(SettingsFields.ExternalPlayer);
         ErrorCount = problems.Count(p => p.IsError);
     }
 }

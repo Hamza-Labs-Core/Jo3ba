@@ -140,6 +140,40 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Chapters_ShouldBeSavedAndShownAgain()
+    {
+        _viewModel.NewProfileCommand.Execute(null);
+        var editor = _viewModel.Editor;
+        editor.SplitChapters.Should().BeFalse();
+        editor.RemoveChapters.Should().BeNullOrEmpty();
+
+        editor.Name = "Lectures";
+        editor.SplitChapters = true;
+        editor.RemoveChapters = "(";
+        editor.CanSave.Should().BeFalse("the pattern is not a regular expression");
+        editor.ValidationError.Should().Contain("Remove chapters matching");
+        editor.RemoveChapters = " (?i)intro|outro ";
+        editor.CanSave.Should().BeTrue();
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        var saved = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Lectures");
+        saved.SplitChapters.Should().BeTrue();
+        saved.RemoveChapters.Should().Be("(?i)intro|outro");
+
+        await _viewModel.LoadAsync();
+        await _viewModel.EditProfileCommand.ExecuteAsync(Row("Lectures"));
+        editor.SplitChapters.Should().BeTrue();
+        editor.RemoveChapters.Should().Be("(?i)intro|outro");
+
+        editor.SplitChapters = false;
+        editor.RemoveChapters = "  ";
+        await editor.SaveCommand.ExecuteAsync(null);
+        var changed = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Lectures");
+        changed.SplitChapters.Should().BeFalse();
+        changed.RemoveChapters.Should().BeNull();
+    }
+
+    [Fact]
     public async Task BuiltInProfiles_ShouldFollowSettingsForSubtitlesAndSponsorBlock()
     {
         foreach (var profile in (await _service.GetAllProfilesAsync()).Where(p => p.IsBuiltIn))

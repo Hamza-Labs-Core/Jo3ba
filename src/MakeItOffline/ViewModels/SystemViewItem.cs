@@ -46,6 +46,8 @@ public partial class SystemViewItem : ObservableObject
         new(LibraryShow.Unwatched, "Unwatched", "Videos not watched yet"),
         new(LibraryShow.Recent, "Recent", $"Downloaded in the last {LibraryShowFilter.RecentDays} days, including watched videos"),
         new(LibraryShow.Unsorted, "Unsorted", "Videos with no channel and no library folder"),
-        new(LibraryShow.Missing, "Missing", "Videos removed online or whose local file is missing on disk")
+        new(LibraryShow.Missing, "Missing", "Videos removed online or whose local file is missing on disk"),
+        new(LibraryShow.Livestreams, "Livestreams", "Streams that have not started yet or are live now"),
+        new(LibraryShow.Archived, "Archived", "Videos you archived. Auto-delete keeps them")
     ];
 }

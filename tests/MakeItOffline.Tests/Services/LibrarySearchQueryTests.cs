@@ -184,4 +184,103 @@ public sealed class LibrarySearchQueryTests : IAsyncLifetime
             .Equal(("Seeded", SearchField.Any), ("Video", SearchField.Title));
         query.Excluded.Select(t => t.Text).Should().Equal("x");
     }
+
+    [Fact]
+    public void Regex_BetweenSlashes_MayHoldSpacesAndSlashes()
+    {
+        var query = LibrarySearchQuery.Parse(@"cats re:/part \d+ a/b/ dogs");
+
+        query.Patterns.Should().ContainSingle();
+        query.Patterns[0].Regex.ToString().Should().Be(@"part \d+ a/b");
+        query.Patterns[0].Field.Should().Be(SearchField.Any);
+        query.Patterns[0].Excluded.Should().BeFalse();
+        query.MatchExpression.Should().Be("\"cats\"* AND \"dogs\"*", "the words around the regex stay words");
+        query.PatternError.Should().BeNull();
+        query.IsEmpty.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("re:/abc/", "abc")]
+    [InlineData("regex:/abc/", "abc")]
+    [InlineData("RE:abc", "abc")]
+    [InlineData("re:\"a b\"", "a b")]
+    [InlineData("re:/a\\/ b/", "a\\/ b")]
+    [InlineData("re:/no closing slash", "no closing slash")]
+    public void Regex_ShouldBeReadInEachForm(string input, string pattern)
+    {
+        LibrarySearchQuery.Parse(input).Patterns.Should().ContainSingle().Which.Regex.ToString().Should().Be(pattern);
+    }
+
+    [Fact]
+    public void Regex_ShouldTakeAFieldAndAMinusOrNot()
+    {
+        var query = LibrarySearchQuery.Parse("title:re:/^a/ -re:/b/ NOT uploader:re:/c/");
+
+        query.Patterns.Select(p => (p.Regex.ToString(), p.Field, p.Excluded)).Should().Equal(
+            ("^a", SearchField.Title, false), ("b", SearchField.Any, true), ("c", SearchField.Uploader, true));
+        query.Groups.Should().BeEmpty();
+        query.MatchExpression.Should().BeNull();
+    }
+
+    [Fact]
+    public void TagStartingWithRe_ShouldStayATag()
+    {
+        var query = LibrarySearchQuery.Parse("tag:re:x");
+
+        query.Tags.Should().Equal("re:x");
+        query.Patterns.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("re:/(unclosed/")]
+    [InlineData("re:/[a-/")]
+    [InlineData("re:/*x/")]
+    public void InvalidRegex_ShouldBeLeftOutWithAMessage(string input)
+    {
+        var query = LibrarySearchQuery.Parse("word " + input);
+
+        query.Patterns.Should().BeEmpty();
+        query.PatternError.Should().StartWith("The regex /").And.Contain("is not valid");
+        query.MatchExpression.Should().Be("\"word\"*", "the rest of the search still runs");
+    }
+
+    [Fact]
+    public void TooLongRegex_ShouldBeLeftOutWithAMessage()
+    {
+        var query = LibrarySearchQuery.Parse("re:/" + new string('a', LibrarySearchQuery.MaxPatternLength + 1) + "/");
+
+        query.Patterns.Should().BeEmpty();
+        query.PatternError.Should().Contain("too long");
+    }
+
+    [Fact]
+    public void MatchesPatterns_ShouldIgnoreCaseAndUseTheField()
+    {
+        var any = LibrarySearchQuery.Parse(@"re:/episode \d+/");
+        any.MatchesPatterns("EPISODE 4", null, null).Should().BeTrue();
+        any.MatchesPatterns("Intro", "Episode 9 uploads", null).Should().BeTrue();
+        any.MatchesPatterns("Intro", null, "see episode 2").Should().BeTrue();
+        any.MatchesPatterns("Intro", null, null).Should().BeFalse();
+
+        var title = LibrarySearchQuery.Parse("title:re:/^intro$/");
+        title.MatchesPatterns("Intro", null, null).Should().BeTrue();
+        title.MatchesPatterns("Other", "intro", "intro").Should().BeFalse();
+
+        var excluded = LibrarySearchQuery.Parse("-re:/live/");
+        excluded.MatchesPatterns("Concert", null, null).Should().BeTrue();
+        excluded.MatchesPatterns("Live concert", null, null).Should().BeFalse();
+
+        LibrarySearchQuery.Parse("plain words").MatchesPatterns(null, null, null).Should().BeTrue();
+    }
+
+    [Fact]
+    public void SlowRegex_ShouldTimeOutAsNoMatchInsteadOfHanging()
+    {
+        var query = LibrarySearchQuery.Parse("re:/^(a+)+$/");
+        var text = new string('a', 40) + "!";
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        query.MatchesPatterns(text, null, null).Should().BeFalse();
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+    }
 }

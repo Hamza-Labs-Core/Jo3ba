@@ -350,8 +350,8 @@ public class SchedulerService : IDisposable
         }
     }
 
-    /// <summary>One channel or playlist a run checks.</summary>
-    private sealed record Target(int? ChannelId, int? PlaylistId, string Name);
+    /// <summary>One channel or playlist a run checks, with its "Don't check" and "Don't download" switches.</summary>
+    private sealed record Target(int? ChannelId, int? PlaylistId, string Name, bool DontCheck = false, bool DontDownload = false);
 
     /// <summary>
     /// What the schedule checks now: every subscribed channel and playlist for "all", else its chosen ones that
@@ -366,9 +366,9 @@ public class SchedulerService : IDisposable
             var channels = await _subscriptions.GetAllChannelSubscriptionsAsync();
             var playlists = await _subscriptions.GetAllPlaylistSubscriptionsAsync();
             return channels.Where(c => c.IsSubscribed).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(c => new Target(c.Id, null, c.Name))
+                .Select(c => new Target(c.Id, null, c.Name, c.DontCheck, c.DontDownload))
                 .Concat(playlists.Where(p => p.IsSubscribed).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(p => new Target(null, p.Id, p.Name)))
+                    .Select(p => new Target(null, p.Id, p.Name, p.DontCheck, p.DontDownload)))
                 .ToList();
         }
 
@@ -376,12 +376,14 @@ public class SchedulerService : IDisposable
         {
             // A target whose channel or playlist was removed is skipped
             return schedule.Targets.Where(t => t.Channel != null || t.Playlist != null)
-                .Select(t => new Target(t.ChannelId, t.PlaylistId, t.Name))
+                .Select(t => new Target(t.ChannelId, t.PlaylistId, t.Name,
+                    t.Channel?.DontCheck ?? t.Playlist?.DontCheck ?? false,
+                    t.Channel?.DontDownload ?? t.Playlist?.DontDownload ?? false))
                 .ToList();
         }
 
         return schedule.ChannelId is int channelId && schedule.Channel != null
-            ? [new Target(channelId, null, schedule.Channel.Name)]
+            ? [new Target(channelId, null, schedule.Channel.Name, schedule.Channel.DontCheck, schedule.Channel.DontDownload)]
             : [];
     }
 
@@ -401,6 +403,16 @@ public class SchedulerService : IDisposable
         {
             _logger.LogInformation("Schedule {ScheduleName} has nothing to check: no subscriptions", schedule.Name);
             return "Nothing to check: no subscriptions";
+        }
+
+        // "Don't check" keeps a channel or playlist out of schedules; each one left out is logged
+        foreach (var skipped in targets.Where(t => t.DontCheck))
+            _logger.LogInformation("Schedule {ScheduleName} skips {Target}: Don't check is on", schedule.Name, skipped.Name);
+        if (targets.Any(t => t.DontCheck))
+        {
+            targets = targets.Where(t => !t.DontCheck).ToList();
+            if (targets.Count == 0)
+                return "Nothing to check: Don't check is on for all of them";
         }
 
         var limits = LimitsFor(schedule);
@@ -429,6 +441,13 @@ public class SchedulerService : IDisposable
             found += newVideos;
             if (checkOnly || newVideos == 0)
                 continue;
+            if (target.DontDownload)
+            {
+                // Checked, so its new videos are in the library; nothing is queued for it
+                _logger.LogInformation("Schedule {ScheduleName} does not queue the {Found} new video(s) of {Target}: Don't download is on",
+                    schedule.Name, newVideos, target.Name);
+                continue;
+            }
 
             var result = await _foundVideoQueuer.QueueFoundAsync(run.Operation, limits);
             queued += result.Added;

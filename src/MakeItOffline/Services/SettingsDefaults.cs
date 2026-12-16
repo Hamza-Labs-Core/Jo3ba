@@ -30,6 +30,9 @@ public static class SettingsDefaults
                 settings.ConfirmBeforeClearQueue = defaults.ConfirmBeforeClearQueue;
                 settings.ContinuousScrollMode = defaults.ContinuousScrollMode;
                 settings.EnableHoverPreview = defaults.EnableHoverPreview;
+                settings.VideoPlayer = defaults.VideoPlayer;
+                settings.ExternalPlayerPath = defaults.ExternalPlayerPath;
+                settings.ExternalPlayerArguments = defaults.ExternalPlayerArguments;
                 ResetClipboard(settings.ClipboardMonitor, defaults.ClipboardMonitor);
                 ResetWindow(settings.Window, defaults.Window);
                 ResetNotifications(settings.Notifications, defaults.Notifications);

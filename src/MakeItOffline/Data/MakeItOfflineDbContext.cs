@@ -158,6 +158,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasKey(v => v.Id);
             entity.Property(v => v.Url).IsRequired().HasMaxLength(2000);
             entity.Property(v => v.Title).IsRequired().HasMaxLength(500);
+            entity.Property(v => v.OriginalTitle).HasMaxLength(500);
             entity.Property(v => v.Description).HasMaxLength(5000);
             entity.Property(v => v.ThumbnailUrl).HasMaxLength(2000);
             entity.Property(v => v.FilePath).HasMaxLength(1000);
@@ -222,6 +223,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasKey(c => c.Id);
             entity.Property(c => c.Url).IsRequired().HasMaxLength(2000);
             entity.Property(c => c.Name).IsRequired().HasMaxLength(200);
+            entity.Property(c => c.CustomName).HasMaxLength(200);
             entity.Property(c => c.ChannelId).HasMaxLength(200);
             entity.Property(c => c.Description).HasMaxLength(5000);
             entity.Property(c => c.DownloadFolder).HasMaxLength(1000);
@@ -249,6 +251,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasKey(p => p.Id);
             entity.Property(p => p.Url).IsRequired().HasMaxLength(2000);
             entity.Property(p => p.Name).IsRequired().HasMaxLength(200);
+            entity.Property(p => p.CustomName).HasMaxLength(200);
             entity.Property(p => p.PlaylistId).HasMaxLength(200);
             entity.Property(p => p.Description).HasMaxLength(5000);
             entity.Property(p => p.DownloadFolder).HasMaxLength(1000);
@@ -388,6 +391,8 @@ public class MakeItOfflineDbContext : DbContext
             // SchemaRepair adds these to older databases as 0 (Settings) and null (Settings): downloads stay as they were
             entity.Property(p => p.SubtitleFormat).HasConversion<string>().HasMaxLength(20);
             entity.Property(p => p.SponsorBlockMode).HasConversion<string>().HasMaxLength(20);
+            // Added to older databases as 0 (off) and null (nothing removed)
+            entity.Property(p => p.RemoveChapters).HasMaxLength(500);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);
