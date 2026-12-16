@@ -703,6 +703,7 @@ public class MakeItOfflineDbContext : DbContext
         });
         modelBuilder.Entity<DownloadProfile>(e =>
         {
+            e.Property(p => p.ExternalDownloader).HasConversion(converter);
             e.Property(p => p.Aria2Path).HasConversion(converter);
             e.Property(p => p.StreamlinkPath).HasConversion(converter);
         });

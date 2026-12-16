@@ -82,8 +82,40 @@ public static class DataFolderRename
     {
         if (!pairs.Any(p => Directory.Exists(p.Old)))
             return DataFolderLayout.New;
-        return pairs.Any(p => HasMarker(p.New)) ? DataFolderLayout.New : DataFolderLayout.Old;
+        if (pairs.Any(p => HasMarker(p.New)))
+            return DataFolderLayout.New;
+        return OnlyNewHoldsData(pairs) ? DataFolderLayout.New : DataFolderLayout.Old;
     }
+
+    /// <summary>
+    /// The files that make a data folder an install's data, not just something left in it: a library (<c>*.db</c>),
+    /// the settings or the library list. A folder with only other things (a settings backup, logs, thumbnails) holds
+    /// no data of its own.
+    /// </summary>
+    internal static bool HoldsData(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder))
+                return false;
+            return File.Exists(Path.Combine(folder, "settings.json")) ||
+                   File.Exists(Path.Combine(folder, "databases.json")) ||
+                   Directory.EnumerateFiles(folder, "*.db").Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A folder that cannot be read is not taken for empty
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The Jo3ba folders hold an install's data (a library, settings) and the old folders hold none: a fresh Jo3ba
+    /// install, where something made a Make-It-Offline folder later (an old copy of the app, a backup). Those Jo3ba
+    /// folders are the data; the old ones are left alone.
+    /// </summary>
+    internal static bool OnlyNewHoldsData(IReadOnlyList<Pair> pairs) =>
+        pairs.Any(p => HoldsData(p.New)) && !pairs.Any(p => HoldsData(p.Old));
 
     /// <summary>
     /// Decides the layout of this start and renames the folders when that is safe. <paramref name="holdsLock"/> is
@@ -115,6 +147,14 @@ public static class DataFolderRename
             // The move is done; an old copy of the app made the folder again. Its contents are not the library.
             foreach (var pair in olds)
                 steps.Add((true, $"{pair.Old} is there again, but the data moved to {pair.New} before. Jo3ba uses {pair.New} and leaves {pair.Old} alone."));
+            return new DataFolderStart(DataFolderLayout.New, null, steps);
+        }
+
+        if (unfinished.Count == 0 && OnlyNewHoldsData(pairs))
+        {
+            // A Jo3ba install that has its data: an old folder with only stray contents must not hide it
+            foreach (var pair in olds)
+                steps.Add((true, $"{pair.Old} is there but holds no library or settings, and {pair.New} does. Jo3ba uses {pair.New} and leaves {pair.Old} alone."));
             return new DataFolderStart(DataFolderLayout.New, null, steps);
         }
 
@@ -244,6 +284,8 @@ public static class DataFolderRename
     /// </summary>
     public static DataFolderStart RunForCurrentUser(int? updaterPid)
     {
+        // A new Linux account may not have ~/.local/share or ~/.config yet
+        var rootProblem = AppPaths.EnsureRoots();
         var localRoot = AppPaths.LocalRoot;
         var pairs = Pairs(localRoot, AppPaths.RoamingRoot);
         var key = LockKey(localRoot);
@@ -264,6 +306,8 @@ public static class DataFolderRename
             var result = Run(pairs, holdsLock, () => OldAppRunning(updaterPid), move: null, updatePending,
                 () => AnyOtherProcess(ProgramRename.BaseName, updaterPid));
             AppPaths.UseLayout(localRoot, result.Layout);
+            if (rootProblem != null)
+                result = result with { Steps = result.Steps.Prepend((true, rootProblem)).ToList() };
             return result;
         }
         finally
@@ -417,7 +461,17 @@ public static class DataFolderRename
     /// <summary>A short name for a local root, for the locks of the install that keeps its data there.</summary>
     internal static string LockKey(string localRoot)
     {
-        var normalized = AppPaths.NormalizePath(localRoot);
+        string normalized;
+        try
+        {
+            normalized = AppPaths.NormalizePath(localRoot);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            // An empty or odd root still gets a key (the same one each time), never an exception before the log
+            normalized = localRoot;
+        }
+
         if (OperatingSystem.IsWindows())
             normalized = normalized.ToUpperInvariant();
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..16];

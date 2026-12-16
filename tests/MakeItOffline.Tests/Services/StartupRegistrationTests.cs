@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
@@ -244,5 +248,174 @@ public sealed class StartupRegistrationTests : IDisposable
         StartupRegistrationService.CompleteRename(true, jo3ba, (_, _) => true, updatePending: false).Should().BeTrue();
         File.Exists(old).Should().BeFalse();
         File.Exists(jo3ba).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// The login after an update by the updater, step by step, with a Linux autostart folder in a temporary folder:
+    /// the session that the updater started moves the login entry and removes the old program once the update is
+    /// done, so the next login starts Jo3ba, and that ordinary start renames the data folders.
+    /// </summary>
+    [Fact]
+    public async Task LoginSequence_AfterAnUpdateByTheUpdater_TheNextLoginStartsJo3baWhichMovesTheData()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "login-install")).FullName;
+        var autostart = Directory.CreateDirectory(Path.Combine(_tempDir, "login-autostart")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia");
+        File.WriteAllText(jo3ba, "new");
+        File.WriteAllText(old, "old");
+        var legacyEntry = Path.Combine(autostart, StartupRegistrationService.LegacyLinuxDesktopFileName);
+        File.WriteAllText(legacyEntry, StartupRegistrationService.BuildLinuxDesktopEntry(old));
+
+        // Data folders from before the rename
+        var local = Directory.CreateDirectory(Path.Combine(_tempDir, "login-data", "Local")).FullName;
+        var roaming = Directory.CreateDirectory(Path.Combine(_tempDir, "login-data", "Roaming")).FullName;
+        var pairs = DataFolderRename.Pairs(local, roaming);
+        Directory.CreateDirectory(Path.Combine(local, "Make-It-Offline"));
+        File.WriteAllText(Path.Combine(local, "Make-It-Offline", "makeitoffline.db"), "library");
+        Directory.CreateDirectory(Path.Combine(roaming, "Make-It-Offline"));
+        File.WriteAllText(Path.Combine(roaming, "Make-It-Offline", "settings.json"), "{}");
+
+        // The start by the updater keeps the data folders (the update can still be rolled back)
+        DataFolderRename.Run(pairs, holdsLock: true, () => false, updatePending: true).Layout.Should().Be(DataFolderLayout.Old);
+
+        // The updater still runs for two polls after the window is up, then ends having counted the update as done
+        var updaterPolls = 0;
+        var committed = false;
+        var applied = new List<bool>();
+        var done = await StartupRegistrationService.CompleteRenameAsync(
+            startWithSystem: true,
+            jo3ba,
+            (enable, exe) =>
+            {
+                applied.Add(enable);
+                return StartupRegistrationService.ApplyLinuxAutostart(autostart, enable, exe);
+            },
+            () => !committed,
+            async token =>
+            {
+                File.Exists(old).Should().BeTrue("nothing changes while the update can still be rolled back");
+                File.Exists(legacyEntry).Should().BeTrue();
+                committed = await UpdateHealthWait(() => updaterPolls++ < 2);
+                return committed;
+            },
+            (_, _) => Task.CompletedTask,
+            File.Delete,
+            StartupRegistrationService.RetryDelays);
+
+        done.Should().BeTrue();
+        applied.Should().Equal(true);
+        File.Exists(old).Should().BeFalse("the old program is removed in the same session");
+        File.Exists(legacyEntry).Should().BeFalse("the old login entry is removed in the same session");
+
+        // The next login starts what the entry names: Jo3ba, an ordinary start
+        var entry = File.ReadAllText(Path.Combine(autostart, StartupRegistrationService.LinuxDesktopFileName));
+        var started = entry.Split('\n').Single(line => line.StartsWith("Exec=", StringComparison.Ordinal))["Exec=".Length..].Trim('"').Replace(@"\\", @"\");
+        started.Should().Be(jo3ba);
+        AppUpdateService.IsLegacyExecutable(started).Should().BeFalse();
+        var login = DataFolderRename.Run(pairs, holdsLock: true, () => false, updatePending: false);
+        login.Layout.Should().Be(DataFolderLayout.New);
+        File.ReadAllText(Path.Combine(local, "Jo3ba", "makeitoffline.db")).Should().Be("library");
+        File.ReadAllText(Path.Combine(roaming, "Jo3ba", "settings.json")).Should().Be("{}");
+    }
+
+    [Fact]
+    public async Task LoginSequence_WhenTheUpdaterDoesNotFinish_ChangesNothingAndLeavesItToALaterStart()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "login-stuck")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba.exe");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia.exe");
+        File.WriteAllText(jo3ba, "new");
+        File.WriteAllText(old, "old");
+
+        var done = await StartupRegistrationService.CompleteRenameAsync(
+            true, jo3ba, (_, _) => throw new InvalidOperationException("not called"), () => true,
+            _ => Task.FromResult(false), (_, _) => Task.CompletedTask, File.Delete, StartupRegistrationService.RetryDelays);
+
+        done.Should().BeFalse();
+        File.Exists(old).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoginSequence_WhileTheOldProgramIsStillInUse_TriesAgainInTheSameSession()
+    {
+        // On Windows the old program can be in use for a moment after the update; the entry is written first
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "login-busy")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba.exe");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia.exe");
+        File.WriteAllText(jo3ba, "new");
+        File.WriteAllText(old, "old");
+        var deletes = 0;
+        var waits = new List<TimeSpan>();
+        var entries = new List<string>();
+
+        var done = await StartupRegistrationService.CompleteRenameAsync(
+            true, jo3ba,
+            (_, exe) => { entries.Add(exe); return true; },
+            () => false,
+            _ => throw new InvalidOperationException("not a start by the updater"),
+            (delay, _) => { waits.Add(delay); return Task.CompletedTask; },
+            path =>
+            {
+                if (++deletes < 3)
+                    throw new IOException("The process cannot access the file because it is being used by another process.");
+                File.Delete(path);
+            },
+            StartupRegistrationService.RetryDelays);
+
+        done.Should().BeTrue();
+        File.Exists(old).Should().BeFalse();
+        waits.Should().Equal(StartupRegistrationService.RetryDelays.Take(2));
+        entries.Should().OnlyContain(exe => exe == jo3ba);
+    }
+
+    [Fact]
+    public async Task LoginSequence_WhenTheOldProgramStaysInUse_GivesUpAfterTheLastTryAndKeepsIt()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "login-locked")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba.exe");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia.exe");
+        File.WriteAllText(jo3ba, "new");
+        File.WriteAllText(old, "old");
+        var waits = 0;
+
+        var done = await StartupRegistrationService.CompleteRenameAsync(
+            true, jo3ba, (_, _) => true, () => false, _ => Task.FromResult(true),
+            (_, _) => { waits++; return Task.CompletedTask; },
+            _ => throw new UnauthorizedAccessException("in use"),
+            StartupRegistrationService.RetryDelays);
+
+        done.Should().BeFalse();
+        waits.Should().Be(StartupRegistrationService.RetryDelays.Length);
+        File.Exists(old).Should().BeTrue("the next start tries again");
+    }
+
+    [Fact]
+    public async Task UpdateHealth_WaitUntilCommitted_WaitsForTheUpdaterAndGivesUpAtTheTimeLimit()
+    {
+        UpdateHealth.ResetForTests();
+        var polls = 0;
+        (await UpdateHealth.WaitUntilCommittedAsync(() => polls++ < 3, (_, _) => Task.CompletedTask,
+            TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10))).Should().BeTrue();
+        polls.Should().Be(4);
+        UpdateHealth.ResetForTests();
+
+        (await UpdateHealth.WaitUntilCommittedAsync(() => true, (_, _) => Task.CompletedTask,
+            TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5))).Should().BeFalse();
+        UpdateHealth.IsCommitted.Should().BeFalse();
+    }
+
+    private static async Task<bool> UpdateHealthWait(Func<bool> updaterRunning)
+    {
+        UpdateHealth.ResetForTests();
+        try
+        {
+            return await UpdateHealth.WaitUntilCommittedAsync(updaterRunning, (_, _) => Task.CompletedTask,
+                TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1), CancellationToken.None);
+        }
+        finally
+        {
+            UpdateHealth.ResetForTests();
+        }
     }
 }

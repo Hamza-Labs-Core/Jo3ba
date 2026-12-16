@@ -159,6 +159,74 @@ public sealed class DataFolderRenameTests : IDisposable
         result.Steps.Should().Contain(s => s.Warning && s.Text.Contains("hold files"));
     }
 
+    private void MakeJo3baInstall()
+    {
+        Directory.CreateDirectory(NewLocal);
+        File.WriteAllText(Path.Combine(NewLocal, "jo3ba.db"), "library");
+        Directory.CreateDirectory(NewRoaming);
+        File.WriteAllText(Path.Combine(NewRoaming, "settings.json"), "{}");
+    }
+
+    [Fact]
+    public void Run_OnAJo3baInstallWithAStrayOldFolder_KeepsUsingJo3baAndLeavesTheOldFolderAlone()
+    {
+        // A fresh Jo3ba install with its library and settings; later something made Make-It-Offline/settings-backups
+        MakeJo3baInstall();
+        var stray = Directory.CreateDirectory(Path.Combine(OldRoaming, "settings-backups")).FullName;
+        File.WriteAllText(Path.Combine(stray, "settings-1.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(OldLocal, "logs"));
+
+        DataFolderRename.Resolve(_pairs).Should().Be(DataFolderLayout.New);
+        var result = Run();
+
+        result.Layout.Should().Be(DataFolderLayout.New);
+        result.Blocked.Should().BeFalse();
+        File.ReadAllText(Path.Combine(NewLocal, "jo3ba.db")).Should().Be("library");
+        File.ReadAllText(Path.Combine(stray, "settings-1.json")).Should().Be("{}", "the stray folder is left as it is");
+        File.Exists(Path.Combine(OldRoaming, DataFolderRename.MarkerFileName)).Should().BeFalse();
+        result.Steps.Should().Contain(s => s.Warning && s.Text.Contains("holds no library or settings"));
+    }
+
+    [Fact]
+    public void Run_OnAJo3baInstallWithAStrayOldFolder_KeepsUsingJo3baEvenDuringAnUpdate()
+    {
+        MakeJo3baInstall();
+        Directory.CreateDirectory(Path.Combine(OldRoaming, "settings-backups"));
+
+        Run(updatePending: true).Layout.Should().Be(DataFolderLayout.New);
+        Run(holdsLock: false).Layout.Should().Be(DataFolderLayout.New);
+    }
+
+    [Theory]
+    [InlineData("settings.json")]
+    [InlineData("databases.json")]
+    [InlineData("makeitoffline.db")]
+    public void Run_WhenTheOldFolderHoldsRealData_NeverPrefersTheJo3baFolder(string file)
+    {
+        // Both hold data: which one is the library cannot be told, so nothing moves and the old folders stay in use
+        MakeJo3baInstall();
+        Directory.CreateDirectory(OldRoaming);
+        File.WriteAllText(Path.Combine(OldRoaming, file), "{}");
+
+        DataFolderRename.Resolve(_pairs).Should().Be(DataFolderLayout.Old);
+        Run().Layout.Should().Be(DataFolderLayout.Old);
+        File.Exists(Path.Combine(OldRoaming, file)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void HoldsData_CountsOnlyALibrarySettingsOrTheLibraryList()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "holds")).FullName;
+        DataFolderRename.HoldsData(Path.Combine(_root, "missing")).Should().BeFalse();
+        Directory.CreateDirectory(Path.Combine(folder, "settings-backups"));
+        Directory.CreateDirectory(Path.Combine(folder, "thumbnails"));
+        File.WriteAllText(Path.Combine(folder, "app-20260101.log"), "log");
+        DataFolderRename.HoldsData(folder).Should().BeFalse();
+
+        File.WriteAllText(Path.Combine(folder, "films.db"), "library");
+        DataFolderRename.HoldsData(folder).Should().BeTrue();
+    }
+
     [Fact]
     public void Run_RemovesAnEmptyJo3baFolderAndRenames()
     {
@@ -382,24 +450,9 @@ public sealed class DataFolderRenameTests : IDisposable
     }
 
     [Fact]
-    public void StoredLegacyForm_GivesTheOldFormOfAPathInTheJo3baFolder()
+    public void Library_FromBeforeTheRename_IsFoundByComparingTheMappedPathInMemory()
     {
-        // Query parameters are not mapped, so queries compare a path column with both forms
-        AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
-        var current = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "thumbnails", "v.jpg");
-        var elsewhere = Path.Combine(_root, "Videos", "Jo3ba", "v.mp4");
-
-        AppPaths.StoredLegacyForm(current).Should().Be(Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "thumbnails", "v.jpg"));
-        AppPaths.StoredLegacyForm(Path.Combine(AppPaths.RoamingRoot, "Jo3ba", "settings.json"))
-            .Should().Be(Path.Combine(AppPaths.RoamingRoot, "Make-It-Offline", "settings.json"));
-        AppPaths.StoredLegacyForm(elsewhere).Should().Be(elsewhere, "download folders never moved");
-        AppPaths.StoredLegacyForm(null).Should().BeNull();
-        AppPaths.StoredLegacyForm(string.Empty).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Library_FromBeforeTheRename_IsFoundByAQueryOnTheMappedPath()
-    {
+        // Query parameters are not mapped: SQL narrows the rows down by file name, the paths are compared in memory
         AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
         var stored = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "clips", "v.mp4");
         var current = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "clips", "v.mp4");
@@ -416,10 +469,40 @@ public sealed class DataFolderRenameTests : IDisposable
         var path = context.Videos.AsNoTracking().Single().FilePath;
         path.Should().Be(current);
 
-        // The parameter is compared as given: the mapped path alone misses the row
+        // The parameter is compared as given: the mapped path alone misses the row in SQL
         context.Videos.Count(v => v.FilePath == path).Should().Be(0);
-        var storedForm = AppPaths.StoredLegacyForm(path);
-        context.Videos.Count(v => v.FilePath == path || v.FilePath == storedForm).Should().Be(1);
+        var pattern = AppPaths.FileNameLikePattern("v.mp4");
+        context.Videos.AsNoTracking().Where(v => EF.Functions.Like(v.FilePath!, pattern, AppPaths.LikeEscape)).AsEnumerable()
+            .Count(v => AppPaths.SameStoredPath(v.FilePath, current)).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\u\AppData\Local\Jo3ba\clips\v.mp4", @"C:\Users\u\AppData\Local\Jo3ba\clips\v.mp4", true)]
+    [InlineData(@"c:/users/U/appdata/local/JO3BA/Clips/V.MP4", @"C:\Users\u\AppData\Local\Jo3ba\clips\v.mp4", true)]
+    [InlineData(@"C:\Users\u\Videos\clips\v.mp4\", @"C:\Users\u\Videos\clips\v.mp4", true)]
+    [InlineData(@"C:\", "C:/", true)]
+    [InlineData(@"C:\Users\u\Videos\clips\v2.mp4", @"C:\Users\u\Videos\clips\v.mp4", false)]
+    [InlineData(null, @"C:\v.mp4", false)]
+    [InlineData("", "", false)]
+    public void SameStoredPath_OnWindows_IgnoresCaseAndSlashes(string? stored, string path, bool same)
+    {
+        AppPaths.SameStoredPath(stored, path, windows: true).Should().Be(same);
+    }
+
+    [Theory]
+    [InlineData("/home/u/Videos/v.mp4", "/home/u/Videos/v.mp4", true)]
+    [InlineData("/home/u/Videos/V.mp4", "/home/u/Videos/v.mp4", false)]
+    [InlineData("/home/u/Videos/v.mp4", @"\home\u\Videos\v.mp4", false)]
+    public void SameStoredPath_OnLinuxAndMac_IsExact(string stored, string path, bool same)
+    {
+        AppPaths.SameStoredPath(stored, path, windows: false).Should().Be(same);
+    }
+
+    [Fact]
+    public void FileNameLikePattern_EscapesTheWildcards()
+    {
+        AppPaths.FileNameLikePattern("50%_off [x].mp4").Should().Be(@"%50\%\_off [x].mp4");
+        AppPaths.FileNameOf("C:/a\\b/c.mp4", windows: true).Should().Be("c.mp4");
     }
 
     [Fact]
@@ -472,6 +555,71 @@ public sealed class DataFolderRenameTests : IDisposable
         settings.FFmpegPath.Should().Be(Path.Combine(NewLocal, "tools", "ffmpeg", "ffmpeg.exe"));
         settings.Download.DownloadArchivePath.Should().Be(Path.Combine(NewLocal, "archive.txt"));
         settings.DownloadFolder.Should().Be(Path.Combine(_root, "Videos", "Make-It-Offline"));
+    }
+
+    [Fact]
+    public void Settings_FromBeforeTheRename_MapEveryProgramPath()
+    {
+        var settings = new AppSettings
+        {
+            ExternalPlayerPath = Path.Combine(OldLocal, "tools", "mpv", "mpv.exe"),
+            YtDlpPath = Path.Combine(OldLocal, "tools", "yt-dlp"),
+        };
+        settings.Download.ExternalDownloader = Path.Combine(OldLocal, "tools", "aria2c");
+        settings.Download.Aria2Path = Path.Combine(OldLocal, "tools", "aria2c");
+        settings.Download.StreamlinkPath = Path.Combine(OldLocal, "tools", "streamlink");
+
+        settings.MapLegacyPaths(path => DataFolderRename.Map(path, _pairs, OperatingSystem.IsWindows())).Should().BeTrue();
+
+        settings.ExternalPlayerPath.Should().Be(Path.Combine(NewLocal, "tools", "mpv", "mpv.exe"));
+        settings.YtDlpPath.Should().Be(Path.Combine(NewLocal, "tools", "yt-dlp"));
+        settings.Download.ExternalDownloader.Should().Be(Path.Combine(NewLocal, "tools", "aria2c"));
+        settings.Download.Aria2Path.Should().Be(Path.Combine(NewLocal, "tools", "aria2c"));
+        settings.Download.StreamlinkPath.Should().Be(Path.Combine(NewLocal, "tools", "streamlink"));
+    }
+
+    [Fact]
+    public void Settings_ProgramNamesThatAreNotPaths_StayAsTheyAre()
+    {
+        var settings = new AppSettings { ExternalPlayerPath = "mpv" };
+        settings.Download.ExternalDownloader = "aria2c";
+
+        settings.MapLegacyPaths(path => DataFolderRename.Map(path, _pairs, OperatingSystem.IsWindows())).Should().BeFalse();
+
+        settings.ExternalPlayerPath.Should().Be("mpv");
+        settings.Download.ExternalDownloader.Should().Be("aria2c");
+    }
+
+    [Fact]
+    public void DownloadProfile_FromBeforeTheRename_ReadsItsProgramPathsInTheJo3baFolder()
+    {
+        AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
+        var oldTools = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "tools");
+        var newTools = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "tools");
+
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        using (var context = new MakeItOfflineDbContext(options))
+        {
+            context.Database.EnsureCreated();
+            context.DownloadProfiles.Add(new DownloadProfile
+            {
+                Name = "Old tools",
+                ExternalDownloader = Path.Combine(oldTools, "aria2c"),
+                Aria2Path = Path.Combine(oldTools, "aria2c"),
+                StreamlinkPath = Path.Combine(oldTools, "streamlink"),
+            });
+            context.SaveChanges();
+        }
+
+        using (var context = new MakeItOfflineDbContext(options))
+        {
+            var profile = context.DownloadProfiles.AsNoTracking().Single(p => p.Name == "Old tools");
+            profile.ExternalDownloader.Should().Be(Path.Combine(newTools, "aria2c"));
+            profile.Aria2Path.Should().Be(Path.Combine(newTools, "aria2c"));
+            profile.StreamlinkPath.Should().Be(Path.Combine(newTools, "streamlink"));
+        }
     }
 
     [Fact]

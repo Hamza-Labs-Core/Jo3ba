@@ -149,14 +149,54 @@ public static class AppPaths
     }
 
     /// <summary>
-    /// How a path may still be stored in a library from before the rename: the Make-It-Offline form of a path in a
-    /// Jo3ba data folder, or the path itself. The value converters map stored paths only when they are read, not in
-    /// the parameters of a query, so a query that compares a path column with a path must compare it with both
-    /// (<c>v.FilePath == path || v.FilePath == AppPaths.StoredLegacyForm(path)</c>, the second worked out first).
+    /// Does a path read from a library (<paramref name="stored"/>, already mapped by <see cref="MapLegacy"/>) name the
+    /// same file as <paramref name="path"/>? On Windows the case and the kind of slash do not matter, as for the file
+    /// system; elsewhere the paths must be equal. Queries on a path column use this in memory, after a cheap filter
+    /// in SQL (<see cref="FileNameLikePattern"/>): SQL compares the stored text as it is, so a path stored before
+    /// the rename, in other casing or with other slashes would be missed.
     /// </summary>
-    [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(path))]
-    public static string? StoredLegacyForm(string? path) =>
-        string.IsNullOrEmpty(path) ? path : LegacyPathOf(path) ?? path;
+    public static bool SameStoredPath(string? stored, string? path) => SameStoredPath(stored, path, OperatingSystem.IsWindows());
+
+    internal static bool SameStoredPath(string? stored, string? path, bool windows)
+    {
+        if (string.IsNullOrEmpty(stored) || string.IsNullOrEmpty(path))
+            return false;
+        if (!windows)
+            return string.Equals(stored, path, StringComparison.Ordinal);
+        return string.Equals(WindowsForm(stored), WindowsForm(path), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string WindowsForm(string path)
+    {
+        var p = path.Replace('/', '\\');
+        // C:\ keeps its slash; any other folder does not need one at the end
+        return p.Length > 3 ? p.TrimEnd('\\') : p;
+    }
+
+    /// <summary>The file name at the end of a path, by the rules of <paramref name="windows"/> (both slashes) or not.</summary>
+    internal static string FileNameOf(string path, bool windows) =>
+        windows ? path[(path.LastIndexOfAny(['/', '\\']) + 1)..] : Path.GetFileName(path);
+
+    /// <summary>
+    /// A SQL LIKE pattern (escape character <c>\</c>) for a stored path that ends with <paramref name="fileName"/>:
+    /// any folder, any slash, and in SQLite any case of ASCII letters. Use it to find the candidates, then
+    /// <see cref="SameStoredPath(string?, string?)"/>.
+    /// </summary>
+    internal static string FileNameLikePattern(string fileName)
+    {
+        var escaped = new System.Text.StringBuilder("%");
+        foreach (var c in fileName)
+        {
+            if (c is '\\' or '%' or '_')
+                escaped.Append('\\');
+            escaped.Append(c);
+        }
+
+        return escaped.ToString();
+    }
+
+    /// <summary>The escape character of <see cref="FileNameLikePattern"/>.</summary>
+    internal const string LikeEscape = "\\";
 
     /// <summary>Sets the layout the start-up decided on (<see cref="DataFolderRename.RunForCurrentUser"/>).</summary>
     internal static void UseLayout(string localRoot, DataFolderLayout layout) => LayoutByRoot[localRoot] = layout;
@@ -221,7 +261,68 @@ public static class AppPaths
     {
         var dataRoot = Environment.GetEnvironmentVariable(DataRootVariable);
         return string.IsNullOrWhiteSpace(dataRoot)
-            ? Environment.GetFolderPath(defaultFolder)
+            ? SystemFolder(defaultFolder, Environment.GetFolderPath(defaultFolder, Environment.SpecialFolderOption.DoNotVerify),
+                Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())
             : Path.Combine(dataRoot, overrideFolder);
+    }
+
+    /// <summary>
+    /// A system folder, also when it does not exist yet. <paramref name="reported"/> is what .NET says (asked with
+    /// <see cref="Environment.SpecialFolderOption.DoNotVerify"/>, so a folder that is not there yet still has a
+    /// path). When that is empty, the folder follows the XDG rules on Linux: <c>$XDG_DATA_HOME</c> or
+    /// <c>$HOME/.local/share</c> for local data, <c>$XDG_CONFIG_HOME</c> or <c>$HOME/.config</c> for settings
+    /// (on macOS local data is <c>$HOME/Library/Application Support</c>). XDG paths that are not absolute are
+    /// ignored, as the XDG rules say. Empty only when even the home folder is unknown.
+    /// </summary>
+    internal static string SystemFolder(
+        Environment.SpecialFolder folder,
+        string? reported,
+        Func<string, string?> environment,
+        bool windows,
+        bool mac)
+    {
+        if (!string.IsNullOrWhiteSpace(reported) || windows)
+            return reported ?? string.Empty;
+
+        string? Absolute(string variable) =>
+            environment(variable) is { Length: > 0 } value && Path.IsPathRooted(value) ? value : null;
+
+        var home = Absolute("HOME");
+        switch (folder)
+        {
+            case Environment.SpecialFolder.LocalApplicationData:
+                if (mac)
+                    return home == null ? string.Empty : Path.Combine(home, "Library", "Application Support");
+                return Absolute("XDG_DATA_HOME") ?? (home == null ? string.Empty : Path.Combine(home, ".local", "share"));
+            case Environment.SpecialFolder.ApplicationData:
+                return Absolute("XDG_CONFIG_HOME") ?? (home == null ? string.Empty : Path.Combine(home, ".config"));
+            case Environment.SpecialFolder.UserProfile:
+                return home ?? string.Empty;
+            default:
+                return reported ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Creates the local and roaming roots when they are not there yet (a new Linux account may have no
+    /// <c>~/.local/share</c> or <c>~/.config</c>), so the data folders can be made in them. Returns what went wrong, or null.
+    /// </summary>
+    internal static string? EnsureRoots()
+    {
+        foreach (var root in new[] { LocalRoot, RoamingRoot })
+        {
+            if (string.IsNullOrWhiteSpace(root))
+                return "The folder for the app's data is unknown (no home folder is set)";
+            try
+            {
+                Directory.CreateDirectory(root);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return $"Could not create {root}: {ex.Message}";
+            }
+        }
+
+        return null;
     }
 }

@@ -798,7 +798,9 @@ Both folders are renamed, or neither, so the app never uses one old and one new 
   uses the `Make-It-Offline` folders this time and tries again at the next start.
 - If a `Jo3ba` folder with files in it is there already, nothing is renamed: the app keeps using the
   `Make-It-Offline` folders and says so in the log. Move or rename the `Jo3ba` folder to let it rename yours at the
-  next start. An empty `Jo3ba` folder is removed first.
+  next start. An empty `Jo3ba` folder is removed first. When only the `Jo3ba` folder holds a library or settings
+  (the `Make-It-Offline` one holds just something left over, such as settings backups), the app keeps using the
+  `Jo3ba` folder and leaves the other one alone.
 - If the old app is still open, Jo3ba does not start and says so in a window: close the old app (also from the tray)
   and start Jo3ba again.
 - While another Jo3ba window is open, a second one uses the folders as they are and renames nothing. The folders are
@@ -816,10 +818,11 @@ Your download folder does not move. If your settings named no download folder, d
 
 The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update counts as done once Jo3ba has started; if
 it closes before its window is up, the previous version is put back and started. If not every file of the previous
-version can be put back, nothing is started and the app says to install Jo3ba again. At the next start, Jo3ba writes
-and checks its own login entry (if **Start with the system** is on), removes the old entry, and removes
-`MakeItOffline.Avalonia.exe` (`MakeItOffline.Avalonia` on Linux and macOS). Pin `Jo3ba.exe` to the taskbar or Start
-menu again.
+version can be put back, nothing is started and the app says to install Jo3ba again. As soon as the update is done,
+in that same session, Jo3ba writes and checks its own login entry (if **Start with the system** is on), removes the
+old entry, and removes `MakeItOffline.Avalonia.exe` (`MakeItOffline.Avalonia` on Linux and macOS), so the next login
+starts Jo3ba, and that start moves your data. If the old program is still in use, Jo3ba tries again a few times, and
+again at the next start. Pin `Jo3ba.exe` to the taskbar or Start menu again.
 
 The logs folder has two logs per day:
 

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 using Serilog;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -26,15 +28,91 @@ public static class UpdateHealth
     private static Mutex? _healthy;
     private static Mutex? _updaterRunning;
     private static bool _updaterHeld;
+    private static volatile bool _committed;
 
     /// <summary>Was this Jo3ba started by the updater, which waits for it to say that it is up?</summary>
     public static bool IsHandshakeStart => _updaterPid != null;
 
     /// <summary>
-    /// Can an update still be rolled back: this Jo3ba was started by the updater, or an updater of this user's data
-    /// is still running. Then nothing the previous version needs may change.
+    /// The updater that started this Jo3ba said it is done, after this Jo3ba told it that it is up
+    /// (<see cref="WaitUntilCommittedAsync(TimeSpan, CancellationToken)"/>): the update can no longer be rolled back.
     /// </summary>
-    public static bool UpdatePending => IsHandshakeStart || IsUpdaterRunning(AppPaths.LocalRoot);
+    public static bool IsCommitted => _committed;
+
+    /// <summary>
+    /// Can an update still be rolled back: this Jo3ba was started by the updater and that updater has not finished,
+    /// or an updater of this user's data is still running. Then nothing the previous version needs may change.
+    /// </summary>
+    public static bool UpdatePending => (IsHandshakeStart && !_committed) || IsUpdaterRunning(AppPaths.LocalRoot);
+
+    /// <summary>
+    /// On a start by the updater: waits, after <see cref="ReportHealthy"/>, until the updater has ended. It ends only
+    /// once it has counted the update as done (a rollback stops this Jo3ba first), so from then on the update stays
+    /// and <see cref="UpdatePending"/> is false for the rest of this session. Returns at once with true on any other
+    /// start, and with false when the updater still runs after <paramref name="timeout"/>.
+    /// </summary>
+    public static Task<bool> WaitUntilCommittedAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        if (_updaterPid is not { } pid)
+            return Task.FromResult(true);
+
+        var localRoot = AppPaths.LocalRoot;
+        return WaitUntilCommittedAsync(
+            () => IsProcessRunning(pid) || IsUpdaterRunning(localRoot),
+            (delay, token) => Task.Delay(delay, token),
+            TimeSpan.FromSeconds(1),
+            timeout,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Waits until <paramref name="updaterRunning"/> says no, then counts the update as committed. Polls every
+    /// <paramref name="poll"/>, at most <paramref name="timeout"/> long. <paramref name="delay"/> is replaced in tests.
+    /// </summary>
+    internal static async Task<bool> WaitUntilCommittedAsync(
+        Func<bool> updaterRunning,
+        Func<TimeSpan, CancellationToken, Task> delay,
+        TimeSpan poll,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        if (_committed)
+            return true;
+
+        var waited = TimeSpan.Zero;
+        while (updaterRunning())
+        {
+            if (waited >= timeout)
+            {
+                Log.Warning("The updater still runs after {Seconds}s; the program and the startup entry from before the rename stay until a later start", (int)timeout.TotalSeconds);
+                return false;
+            }
+
+            await delay(poll, cancellationToken).ConfigureAwait(false);
+            waited += poll;
+        }
+
+        _committed = true;
+        Log.Information("The updater has finished: the update is done and can no longer be rolled back");
+        return true;
+    }
+
+    /// <summary>Forget that the update was counted as done (tests).</summary>
+    internal static void ResetForTests() => _committed = false;
+
+    private static bool IsProcessRunning(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            // Not running any more (or not ours to look at: the updater is this user's, so that means gone)
+            return ex is System.ComponentModel.Win32Exception;
+        }
+    }
 
     /// <summary>The lock an updater holds while it runs, for the data under <paramref name="localRoot"/>.</summary>
     public static string UpdaterLockName(string localRoot) => $"Jo3ba-updater-{DataFolderRename.LockKey(localRoot)}";
@@ -125,6 +203,17 @@ public static class UpdateHealth
     /// <summary>Takes <see cref="Argument"/> and its process id out of the arguments.</summary>
     public static string[] TakeArguments(string[] args, out int? updaterPid)
     {
+        var rest = WithoutArguments(args, out updaterPid);
+        _updaterPid = updaterPid;
+        return rest;
+    }
+
+    /// <summary>
+    /// The arguments without <see cref="Argument"/> and its process id, changing nothing else. A restart uses it, so
+    /// the new instance does not take itself for a start by the updater (that updater is gone).
+    /// </summary>
+    public static string[] WithoutArguments(string[] args, out int? updaterPid)
+    {
         updaterPid = null;
         var rest = new List<string>();
         for (var i = 0; i < args.Length; i++)
@@ -143,7 +232,6 @@ public static class UpdateHealth
             rest.Add(args[i]);
         }
 
-        _updaterPid = updaterPid;
         return rest.ToArray();
     }
 

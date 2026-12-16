@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Serilog;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -91,8 +94,8 @@ public static class StartupRegistrationService
     /// it, removes the entry from before the rename, and only then deletes the program from before the rename
     /// (MakeItOffline.Avalonia) from the install folder, so no login and no shortcut starts the old version with
     /// the old folders. The update leaves that program in place for this; when the entry cannot be checked, it stays
-    /// and the next start tries again. Not while an update can still be rolled back (<see cref="UpdateHealth.UpdatePending"/>):
-    /// the rollback starts that program.
+    /// and a later try (<see cref="CompleteRenameAsync(bool, CancellationToken)"/>, or the next start) does it. Not while an
+    /// update can still be rolled back (<see cref="UpdateHealth.UpdatePending"/>): the rollback starts that program.
     /// </summary>
     public static bool CompleteRename(bool startWithSystem)
     {
@@ -105,8 +108,109 @@ public static class StartupRegistrationService
         return CompleteRename(startWithSystem, Environment.ProcessPath, Apply, UpdateHealth.UpdatePending);
     }
 
-    internal static bool CompleteRename(bool startWithSystem, string? executablePath, Func<bool, string, bool> apply, bool updatePending = false)
+    /// <summary>How long a start by the updater waits for the updater to finish before it leaves the rest to a later start.</summary>
+    internal static readonly TimeSpan UpdaterFinishWait = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// When the program from before the rename cannot be removed yet (on Windows it may still be open for a moment),
+    /// this session tries again after each of these waits; after the last one, the next start tries again.
+    /// </summary>
+    internal static readonly TimeSpan[] RetryDelays =
+    [
+        TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)
+    ];
+
+    /// <summary>
+    /// Run once the window is up and the updater was told so (<see cref="UpdateHealth.ReportHealthy"/>). On a start by
+    /// the updater, it first waits until the update is done (<see cref="UpdateHealth.WaitUntilCommittedAsync(TimeSpan, CancellationToken)"/>),
+    /// so the login entry and the program from before the rename are changed in this same session, not at the next
+    /// start: otherwise the next login would start the old program again. Then <see cref="CompleteRename(bool)"/>,
+    /// tried again a few times in this session while the old program cannot be removed yet. The data folders are not
+    /// renamed here: that waits for the next start (<see cref="DataFolderRename"/>).
+    /// </summary>
+    public static Task<bool> CompleteRenameAsync(bool startWithSystem, CancellationToken cancellationToken = default)
     {
+        if (SystemShell.IsSuppressed)
+        {
+            Log.Information("Startup entry and old program check skipped (SystemShell suppressed)");
+            return Task.FromResult(false);
+        }
+
+        return CompleteRenameAsync(
+            startWithSystem,
+            Environment.ProcessPath,
+            Apply,
+            () => UpdateHealth.UpdatePending,
+            token => UpdateHealth.WaitUntilCommittedAsync(UpdaterFinishWait, token),
+            (delay, token) => Task.Delay(delay, token),
+            File.Delete,
+            RetryDelays,
+            cancellationToken);
+    }
+
+    internal static async Task<bool> CompleteRenameAsync(
+        bool startWithSystem,
+        string? executablePath,
+        Func<bool, string, bool> apply,
+        Func<bool> updatePending,
+        Func<CancellationToken, Task<bool>> waitUntilCommitted,
+        Func<TimeSpan, CancellationToken, Task> delay,
+        Action<string> delete,
+        IReadOnlyList<TimeSpan> retryDelays,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (updatePending())
+            {
+                Log.Information("Waiting for the update to finish before the startup entry and the program from before the rename are changed");
+                if (!await waitUntilCommitted(cancellationToken).ConfigureAwait(false))
+                    return false;
+            }
+
+            for (var attempt = 0; ; attempt++)
+            {
+                if (CompleteRename(startWithSystem, executablePath, apply, updatePending(), delete))
+                    return true;
+
+                // Only a program from before the rename that is still there is worth another try in this session
+                if (attempt >= retryDelays.Count || updatePending() || string.IsNullOrWhiteSpace(executablePath) ||
+                    AppUpdateService.IsLegacyExecutable(executablePath) || LegacyPrograms(executablePath).Count == 0)
+                    return false;
+
+                Log.Information("Trying again in {Seconds}s to retire the program from before the rename", (int)retryDelays[attempt].TotalSeconds);
+                await delay(retryDelays[attempt], cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            // Never takes the app down; the next start tries again
+            Log.Error(ex, "Could not finish the startup entry and the program from before the rename; the next start tries again");
+            return false;
+        }
+    }
+
+    /// <summary>The programs from before the rename beside <paramref name="executablePath"/>, never that program itself.</summary>
+    private static List<string> LegacyPrograms(string executablePath)
+    {
+        var installFolder = Path.GetDirectoryName(executablePath);
+        if (string.IsNullOrEmpty(installFolder))
+            return [];
+
+        return new[] { AppUpdateService.LegacyExecutableBaseName + ".exe", AppUpdateService.LegacyExecutableBaseName }
+            .Select(name => Path.Combine(installFolder, name))
+            .Where(File.Exists)
+            .Where(path => !AppPaths.SamePath(path, executablePath))
+            .ToList();
+    }
+
+    internal static bool CompleteRename(bool startWithSystem, string? executablePath, Func<bool, string, bool> apply, bool updatePending = false, Action<string>? delete = null)
+    {
+        delete ??= File.Delete;
         if (string.IsNullOrWhiteSpace(executablePath))
             return false;
 
@@ -125,16 +229,11 @@ public static class StartupRegistrationService
             return false;
         }
 
-        var installFolder = Path.GetDirectoryName(executablePath);
-        if (string.IsNullOrEmpty(installFolder))
+        if (string.IsNullOrEmpty(Path.GetDirectoryName(executablePath)))
             return false;
 
         // Never the program that runs now, whatever its name
-        var legacyPrograms = new[] { AppUpdateService.LegacyExecutableBaseName + ".exe", AppUpdateService.LegacyExecutableBaseName }
-            .Select(name => Path.Combine(installFolder, name))
-            .Where(File.Exists)
-            .Where(path => !AppPaths.SamePath(path, executablePath))
-            .ToList();
+        var legacyPrograms = LegacyPrograms(executablePath);
 
         // Nothing to retire and no entry to keep up to date
         if (!startWithSystem && legacyPrograms.Count == 0)
@@ -152,13 +251,13 @@ public static class StartupRegistrationService
         {
             try
             {
-                File.Delete(legacy);
+                delete(legacy);
                 Log.Information("Removed the program from before the rename: {Path}", legacy);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 removedAll = false;
-                Log.Warning("Could not remove the program from before the rename {Path}: {Message}. The next start tries again.", legacy, ex.Message);
+                Log.Warning("Could not remove the program from before the rename {Path}: {Message}. Jo3ba tries again later.", legacy, ex.Message);
             }
         }
 

@@ -100,6 +100,44 @@ public sealed class SettingsTransferTests : IDisposable
     }
 
     [Fact]
+    public async Task ConfirmedImport_WithTheDefaultBackupFolder_BacksUpInTheDataFolderThisInstallUses()
+    {
+        // The real destination (under the test data root): never a Make-It-Offline folder, which would look like an
+        // install from before the rename at the next start and hide this install's library
+        AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
+        var screen = new SettingsViewModel(
+            () => _settings,
+            _ =>
+            {
+                _saves++;
+                return Task.CompletedTask;
+            },
+            new SettingsValidator(_ => true, _ => true),
+            _ => new Nothing(),
+            browsers: new NoBrowsers())
+        {
+            CurrentAppVersion = () => "9.9.9"
+        };
+        var path = await ExportWithAsync(screen, 7);
+        await screen.PreviewSettingsImportAsync(path);
+
+        await screen.ConfirmSettingsImportCommand.ExecuteAsync(null);
+
+        var expectedFolder = Path.Combine(AppPaths.RoamingRoot, AppPaths.FolderName, "settings-backups");
+        SettingsViewModel.DefaultSettingsBackupFolder().Should().Be(expectedFolder);
+        var backup = Directory.GetFiles(expectedFolder).Should().Contain(f => screen.SettingsTransferStatus!.Contains(f)).Which;
+        try
+        {
+            backup.Should().NotContain(AppPaths.LegacyFolderName);
+            DataFolderRename.Resolve(DataFolderRename.Pairs(AppPaths.LocalRoot, AppPaths.RoamingRoot)).Should().Be(DataFolderLayout.New);
+        }
+        finally
+        {
+            File.Delete(backup);
+        }
+    }
+
+    [Fact]
     public async Task FileWithNothingNew_ShouldNotAsk()
     {
         var screen = Create();

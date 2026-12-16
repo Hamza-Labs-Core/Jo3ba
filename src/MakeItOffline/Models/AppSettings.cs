@@ -92,8 +92,11 @@ public partial class AppSettings : ObservableObject
         DownloadFolder = Map(DownloadFolder) ?? DownloadFolder;
         YtDlpPath = Map(YtDlpPath) ?? YtDlpPath;
         FFmpegPath = Map(FFmpegPath) ?? FFmpegPath;
+        ExternalPlayerPath = Map(ExternalPlayerPath) ?? ExternalPlayerPath;
         if (Download is { } download)
         {
+            // A program's name (aria2c) stays as it is; a path in the data folder is mapped
+            download.ExternalDownloader = Map(download.ExternalDownloader);
             download.Aria2Path = Map(download.Aria2Path);
             download.StreamlinkPath = Map(download.StreamlinkPath);
             download.DownloadArchivePath = Map(download.DownloadArchivePath);

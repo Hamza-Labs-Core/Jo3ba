@@ -37,7 +37,10 @@ does the install (`ProgramRename` in `Services/AppUpdateApplier.cs`): when the s
 installs everything except the old-named copy and starts `Jo3ba(.exe)`. It leaves the old
 `MakeItOffline.Avalonia(.exe)` in the install folder: Jo3ba removes it itself once it has written and checked its own
 login entry, or Start with the system is off (`StartupRegistrationService.CompleteRename`), so a login entry never
-points at a missing program. The new version renames the data folders at start-up (see "Your data moves to the Jo3ba
+points at a missing program. On the start by the updater it does that in the same session, as soon as the updater
+has ended (`UpdateHealth.WaitUntilCommittedAsync`, then `StartupRegistrationService.CompleteRenameAsync`, which tries
+again a few times while the old program is in use), so the next login already starts Jo3ba. A restart from the app
+leaves `--updated-by` out (`AppRestart.BuildArguments`). The new version renames the data folders at start-up (see "Your data moves to the Jo3ba
 folder" in the user guide). While the updater (named `MakeItOffline.Avalonia`) still runs, Jo3ba does not take it for
 the old app: the updater passes its process id with `--updated-by`. On Windows the updater runs from the staging
 folder inside the old data folder, so that first start keeps the old folders and the next start renames them. If the

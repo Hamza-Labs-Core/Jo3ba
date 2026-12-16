@@ -108,15 +108,25 @@ internal static class FileLinkRepair
 
         await RunOnceAsync(db);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        // The loaded path is mapped (AppPaths.MapLegacy); the row may still store its Make-It-Offline form
-        var filePath = video.FilePath;
-        var storedFilePath = AppPaths.StoredLegacyForm(filePath);
-        if (await Candidates(db).AnyAsync(v => v.Id == video.Id && v.Url == video.Url &&
-            v.Title == video.Title && v.ChannelId == video.ChannelId && (v.FilePath == filePath || v.FilePath == storedFilePath) &&
-            v.DownloadedAt == video.DownloadedAt && v.FileSizeBytes == video.FileSizeBytes))
+        if (await IsUnchangedAsync(db, video, OperatingSystem.IsWindows()))
             await RepairAsync(db, [video.Id], check.Folders);
         await transaction.CommitAsync();
         return await db.Videos.AsNoTracking().FirstOrDefaultAsync(v => v.Id == video.Id);
+    }
+
+    /// <summary>
+    /// Is the row of <paramref name="video"/> still a candidate with the same file? The path is compared in memory
+    /// (<see cref="AppPaths.SameStoredPath(string?, string?)"/>): the row may store it in its Make-It-Offline form
+    /// (read back mapped), and on Windows in other casing or with other slashes, which SQL would take for another path.
+    /// </summary>
+    internal static async Task<bool> IsUnchangedAsync(MakeItOfflineDbContext db, Video video, bool windows)
+    {
+        var filePath = video.FilePath;
+        var stored = await Candidates(db).Where(v => v.Id == video.Id && v.Url == video.Url &&
+            v.Title == video.Title && v.ChannelId == video.ChannelId &&
+            v.DownloadedAt == video.DownloadedAt && v.FileSizeBytes == video.FileSizeBytes)
+            .Select(v => v.FilePath).ToListAsync();
+        return stored.Any(path => AppPaths.SameStoredPath(path, filePath, windows));
     }
 
     private static async Task RepairAsync(MakeItOfflineDbContext db, List<int> ids, ChannelFileFolders folders)
