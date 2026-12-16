@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
+- Livestreams and Archived views in the Library, next to Missing, each with a count. Livestreams lists streams that have not started yet or are live now. Archived lists the videos you archived.
+- Regex search: type `re:/pattern/` in the Library search box. It ignores case and looks in the title, uploader and description. Use `title:re:/pattern/` for one field, and `-re:/pattern/` to leave matches out. A pattern that is not valid shows a message under the search box, and the rest of the search still runs.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 - Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
 - The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".

@@ -675,6 +675,7 @@
                 <TextBlock TextWrapping="Wrap" Text="&quot;exact phrase&quot;: the words together, as typed." />
                 <TextBlock TextWrapping="Wrap" Text="-word or NOT word: leave out videos with the word. a OR b: either word." />
                 <TextBlock TextWrapping="Wrap" Text="title:word, uploader:word, description:word: search one field. tag:name: videos with that tag." />
+                <TextBlock TextWrapping="Wrap" Text="re:/pattern/: a regular expression, ignoring case, in the title, uploader or description. title:re:/pattern/ searches one field; -re:/pattern/ leaves matches out." />
                 <TextBlock TextWrapping="Wrap" Text="While searching, the list is sorted by Relevance: matches in the title first, then the uploader, then the description." />
                 <TextBlock TextWrapping="Wrap" Text="Chinese and Japanese are searched letter by letter, which is slower on large libraries." />
                 <TextBlock TextWrapping="Wrap" Text="Filters: uploader, length, size, dates, quality and format. Save search… keeps everything shown under a name." />
@@ -755,6 +756,15 @@
         <ComboBoxItem Content="Unsorted" Tag="Unsorted" />
       </ComboBox>
     </Grid>
+
+    <!-- A regex in the search box that cannot be used -->
+    <TextBlock x:Name="SearchErrorText"
+               Text="{Binding SearchError}"
+               TextWrapping="Wrap"
+               FontSize="12"
+               Foreground="{DynamicResource ErrorBrush}"
+               AutomationProperties.Name="Search error"
+               IsVisible="{Binding HasSearchError}" />
 
     <!-- Advanced filters: applied to the list below -->
     <controls:LibraryFiltersPanel DataContext="{Binding Filters}"

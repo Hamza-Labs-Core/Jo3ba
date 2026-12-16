@@ -215,14 +215,29 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Mark all as not new");
         await DoAsync("wait", "button:Mark all as not new", "--gone");
         await DoAsync("click", "button:Dismiss");
+
+        await DoAsync("click", "button:Livestreams view");
+        await LookAsync();
+        await DoAsync("click", "button:Archived view");
+        await LookAsync();
         await DoAsync("click", "button:All videos view");
     }
 
     /// <summary>
-    /// The search help, the advanced filters, saving a search (with a refused name) and the saved search's menu.
+    /// A regex search, one that is not valid with its message, the search help, the advanced filters, saving a search
+    /// (with a refused name) and the saved search's menu.
     /// </summary>
     private async Task SearchAndFiltersAsync()
     {
+        await DoAsync("type", "Search videos...", "re:/(seeded/");
+        await DoAsync("wait", "#SearchErrorText");
+        await LookAsync();
+        await DoAsync("clear", "Search videos...");
+        await DoAsync("wait", "#SearchErrorText", "--gone");
+        await DoAsync("type", "Search videos...", "re:/seed(ed)?/");
+        await LookAsync();
+        await DoAsync("clear", "Search videos...");
+
         await DoAsync("type", "Search videos...", "seeded");
         await DoAsync("click", "Search syntax help");
         await LookAsync();

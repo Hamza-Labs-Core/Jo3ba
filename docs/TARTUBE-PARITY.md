@@ -144,10 +144,10 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI2 | List and thumbnail grid, details panel | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
 | LI3 | Large libraries | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
 | LI4 | Nested folders, drag videos into them | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. |
-| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Partial | `ViewModels/SystemViewItem.cs`: All, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Not downloaded | Livestreams and Archived filters exist in `Models/LibraryShow.cs`, but nothing in the UI opens them. |
+| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Done | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Livestreams lists upcoming and live streams, like Tartube. The Temporary folder is LI25. |
 | LI6 | Mark new, watched, unwatched; mark all not new | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
 | LI7 | Favourites, bookmarks, watch later | Done | Library menus and heart toggle; `tests/.../VideoMarksTests.cs` | |
-| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; `tests/.../VideoRepositoryArchiveTests.cs` | No view lists archived videos (LI5). |
+| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
 | LI9 | Tags and collections | Done | Organize drawer, video menus; `tests/.../LibraryViewModelTagsAndCollectionsTests.cs` | |
 | LI10 | Mark videos downloaded or not downloaded | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
 | LI11 | Video properties | Done | `Views/VideoInfoDialog.axaml` | Read-only; no test. |
@@ -173,8 +173,8 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
 | SE1 | Search title, description, uploader | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
-| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
-| SE3 | Regex search | Missing | | |
+| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`, `re:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
+| SE3 | Regex search | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
 | SE4 | Filters: uploader, length, size, dates, quality, format, tags | Done | `Models/LibraryFilter.cs`, `Views/Controls/LibraryFiltersPanel.axaml`; `tests/.../VideoRepositoryFilterTests.cs` | |
 | SE5 | Saved searches | Done | `Services/SavedSearchService.cs`; `tests/.../SavedSearchServiceTests.cs` | |
 | SE6 | Sort options | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, views or likes. |

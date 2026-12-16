@@ -100,7 +100,9 @@ public sealed record SystemViewCounts(
     int Recent,
     int Unsorted,
     int Missing = 0,
-    int NotDownloaded = 0)
+    int NotDownloaded = 0,
+    int Archived = 0,
+    int Livestreams = 0)
 {
     public static SystemViewCounts Empty { get; } = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
@@ -118,6 +120,8 @@ public sealed record SystemViewCounts(
         LibraryShow.Recent => Recent,
         LibraryShow.Unsorted => Unsorted,
         LibraryShow.Missing => Missing,
+        LibraryShow.Archived => Archived,
+        LibraryShow.Livestreams => Livestreams,
         _ => null
     };
 }

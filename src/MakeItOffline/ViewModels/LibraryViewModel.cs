@@ -1528,6 +1528,7 @@ public partial class LibraryViewModel : ViewModelBase
     {
         // Trigger search when query changes; a search is ordered by relevance
         UpdateSortForSearch(value);
+        UpdateSearchError(value);
         NotifyUiRedesignStateChanged();
         _ = SearchAsync();
     }
