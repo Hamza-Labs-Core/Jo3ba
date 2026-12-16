@@ -136,4 +136,4 @@ Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIB
 
 ## Licence
 
-[MIT](LICENSE). Jo3ba isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.
+[MIT](LICENSE). Third-party licences are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Jo3ba isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.
