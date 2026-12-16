@@ -43,11 +43,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The whole interface is translated into Arabic, Spanish, French and German: every screen, settings page, menu, dialog, tooltip, status message, notification, the tray menu and the start-up steps. Arabic still shows right to left. The output of yt-dlp and FFmpeg, the logs and error details from the download tools stay in English.
 - A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
+- Clicking and double-clicking the video in the player is now checked with a real mouse on Linux (X11) and macOS too, not only on Windows. Every pull request plays a video on each system and clicks it: one click plays or pauses, a double click goes fullscreen and back, and the keys still work afterwards.
 - **Open in default player** in a video's menu is now called **Open with default app**.
 - Only the built-in player marks videos watched and saves where you stopped. Another player doesn't tell Jo3ba how far you got.
 - Proxy passwords are hidden as `***` in the download output, error messages and the log.
 
 ### Fixed
+- On Linux (X11), clicking the video in the player did nothing: the click stayed in the video's own windows. One click now plays or pauses, and a double click goes fullscreen and back, as on Windows and macOS.
+- A double click on the video is no longer taken for two single clicks (pause, then play) when Jo3ba is busy and handles the second click late. The clicks are paired by when they happened.
 - Pausing a download in the moment it starts no longer turns it into a cancelled download. It stays paused and can be resumed.
 
 ## [0.3.50-beta] - 2026-12-15
