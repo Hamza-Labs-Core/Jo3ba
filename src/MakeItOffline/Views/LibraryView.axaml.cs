@@ -74,12 +74,12 @@ public partial class LibraryView : UserControl
                 if (DataContext is LibraryViewModel library)
                 {
                     var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                    await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
+                    await VideoPlayback.PlayAsync(owner, queue, startIndex);
                     await library.RefreshCurrentPageAsync();
                 }
                 else
                 {
-                    await PlayerWindow.ShowAsync(owner, video);
+                    await VideoPlayback.PlayAsync(owner, video);
                 }
             }
         }
@@ -96,7 +96,7 @@ public partial class LibraryView : UserControl
             if (DataContext is LibraryViewModel { FeaturedVideo: { } video } library && TopLevel.GetTopLevel(this) is Window owner)
             {
                 var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
+                await VideoPlayback.PlayAsync(owner, queue, startIndex);
                 await library.RefreshCurrentPageAsync();
             }
         }
@@ -113,7 +113,7 @@ public partial class LibraryView : UserControl
             if (DataContext is LibraryViewModel { InspectorVideo: { } video } library && TopLevel.GetTopLevel(this) is Window owner)
             {
                 var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
+                await VideoPlayback.PlayAsync(owner, queue, startIndex);
                 await library.RefreshCurrentPageAsync();
             }
         }
@@ -171,7 +171,7 @@ public partial class LibraryView : UserControl
                 if (queue.Count == 0)
                     return;
 
-                await PlayerWindow.ShowQueueAsync(owner, queue, startIndex: 0, shuffle: shuffle);
+                await VideoPlayback.PlayAsync(owner, queue, startIndex: 0, shuffle: shuffle, playAll: true);
                 await library.RefreshCurrentPageAsync();
             }
         }
@@ -189,10 +189,43 @@ public partial class LibraryView : UserControl
         }
     }
 
+    /// <summary>Play in a video's menu: the player chosen in Settings, like the Play button.</summary>
+    private async void PlayFromMenu(object? sender, RoutedEventArgs e)
+    {
+        await PlayFromMenuAsync(sender, builtIn: false);
+    }
+
+    /// <summary>Open in built-in player: Jo3ba's own player, whatever player Settings chose.</summary>
+    private async void OpenInBuiltInPlayer(object? sender, RoutedEventArgs e)
+    {
+        await PlayFromMenuAsync(sender, builtIn: true);
+    }
+
+    private async Task PlayFromMenuAsync(object? sender, bool builtIn)
+    {
+        try
+        {
+            if (sender is MenuItem { CommandParameter: Video video } && DataContext is LibraryViewModel library &&
+                TopLevel.GetTopLevel(this) is Window owner)
+            {
+                var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
+                if (builtIn)
+                    await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
+                else
+                    await VideoPlayback.PlayAsync(owner, queue, startIndex);
+                await library.RefreshCurrentPageAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Failed to play video from its menu (BuiltIn={BuiltIn})", builtIn);
+        }
+    }
+
     private void OpenInDefaultPlayer(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { CommandParameter: Video video } && DataContext is LibraryViewModel library)
-            library.OpenVideoFileCommand.Execute(video);
+        if (sender is MenuItem { CommandParameter: Video video })
+            VideoPlayback.OpenWithDefaultApp(video);
     }
 
     private void OnAttachedToLogicalTree(object? sender, LogicalTreeAttachmentEventArgs e)

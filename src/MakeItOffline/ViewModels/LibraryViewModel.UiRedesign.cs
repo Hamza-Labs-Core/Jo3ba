@@ -68,7 +68,7 @@ public partial class LibraryViewModel
     public bool IsListViewMode => CurrentViewMode == ViewMode.List;
 
     public string ActiveHeadingTitle =>
-        SelectedChannel?.Name
+        SelectedChannel?.DisplayName
         ?? SourceName
         ?? SystemViews.FirstOrDefault(v => v.IsSelected)?.Name
         ?? Loc.T("Library.All");

@@ -91,6 +91,18 @@
                                        Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
+                        <!-- Chapters: one file per chapter next to the video, and chapters cut out by title -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Loc.Profile.Chapters}" Classes="SectionHeader"/>
+                            <CheckBox Content="{DynamicResource Loc.Profile.SplitChapters}" AutomationProperties.Name="{DynamicResource Loc.Profile.SplitChaptersName}"
+                                      IsChecked="{Binding SplitChapters}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.SplitChaptersHint}" Classes="Meta" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.RemoveChapters}"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.RemoveChaptersName}" Text="{Binding RemoveChapters}"
+                                     Watermark="{DynamicResource Loc.Profile.RemoveChaptersExample}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.RemoveChaptersHint}" Classes="Meta" TextWrapping="Wrap"/>
+                        </StackPanel>
+
                         <StackPanel Spacing="6">
                             <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.FileNameTemplate}" Classes="SectionHeader"/>
                             <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileFileNameTemplate}" Text="{Binding OutputTemplate}"

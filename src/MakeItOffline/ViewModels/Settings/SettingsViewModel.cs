@@ -220,11 +220,13 @@ public partial class SettingsViewModel : ViewModelBase
     public void Open()
     {
         RefreshDownloader();
+        RefreshPlayer();
         ShowState(SettingsSaveState.Idle, null);
         _ = CheckForChangesAsync();
         _timer ??= _startTimer(() => _ = CheckForChangesAsync());
         WatchBandwidth(Settings.Bandwidth);
         IsConfirmingResetAll = false;
+        PendingSettingsImport = null;
         _logger.LogInformation("Settings opened on {Section}", SelectedCategory?.Title ?? "no page");
     }
 
@@ -336,6 +338,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(DelayBetweenDownloadsSeconds));
         _editingCustomPath = false;
         RefreshDownloader();
+        RefreshPlayer();
         OnCookieBrowserChanged();
         OnPropertyChanged(nameof(SelectedProxyType));
         OnPropertyChanged(nameof(ProxyEnabled));
@@ -363,6 +366,92 @@ public partial class SettingsViewModel : ViewModelBase
             Settings.DelayBetweenDownloadsMs = milliseconds;
             OnPropertyChanged();
         }
+    }
+
+    // ===== Playback (General) =====
+
+    /// <summary>The choices of "Play videos with", in the order of <see cref="VideoPlayerChoice"/>.</summary>
+    public IReadOnlyList<string> PlayerChoices { get; } =
+        [Loc.T("General.PlayerBuiltIn"), Loc.T("General.PlayerSystemDefault"), Loc.T("General.PlayerAnotherProgram")];
+
+    /// <summary>What plays videos, as the text shown in "Play videos with".</summary>
+    public string PlayerChoice
+    {
+        get
+        {
+            var index = (int)Settings.VideoPlayer;
+            return index >= 0 && index < PlayerChoices.Count ? PlayerChoices[index] : PlayerChoices[0];
+        }
+        set
+        {
+            var index = PlayerChoices.ToList().IndexOf(value);
+            if (index < 0 || (VideoPlayerChoice)index == Settings.VideoPlayer)
+                return;
+            Settings.VideoPlayer = (VideoPlayerChoice)index;
+            _logger.LogInformation("Video player chosen: {Player}", Settings.VideoPlayer);
+            RefreshPlayer();
+        }
+    }
+
+    /// <summary>Whether a player program is chosen, which shows its path and arguments.</summary>
+    public bool IsExternalPlayer => Settings.VideoPlayer == VideoPlayerChoice.External;
+
+    private IReadOnlyList<DetectedPlayer>? _detectedPlayers;
+
+    /// <summary>mpv, VLC, MPC-HC, IINA and other players installed in the usual places or on the PATH.</summary>
+    public IReadOnlyList<DetectedPlayer> DetectedPlayers => _detectedPlayers ??= FindPlayers();
+
+    public bool HasDetectedPlayers => DetectedPlayers.Count > 0;
+
+    /// <summary>Choosing a found player puts its path in "Player program".</summary>
+    public DetectedPlayer? SelectedDetectedPlayer
+    {
+        get => DetectedPlayers.FirstOrDefault(p => string.Equals(p.Path, Settings.ExternalPlayerPath?.Trim(), StringComparison.OrdinalIgnoreCase));
+        set
+        {
+            if (value == null || value == SelectedDetectedPlayer)
+                return;
+            Settings.ExternalPlayerPath = value.Path;
+            _logger.LogInformation("Video player program chosen from the found players: {Player}", value.Name);
+            RefreshPlayer();
+        }
+    }
+
+    /// <summary>The program that plays videos when "Another program" is chosen.</summary>
+    public string ExternalPlayerPath
+    {
+        get => Settings.ExternalPlayerPath;
+        set
+        {
+            if (value == Settings.ExternalPlayerPath)
+                return;
+            Settings.ExternalPlayerPath = value ?? string.Empty;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedDetectedPlayer));
+        }
+    }
+
+    private IReadOnlyList<DetectedPlayer> FindPlayers()
+    {
+        try
+        {
+            var found = ExternalPlayer.Detect();
+            _logger.LogInformation("Video players found: {Players}", found.Count == 0 ? "none" : string.Join(", ", found.Select(p => p.Name)));
+            return found;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Looking for video players failed: {Error}", ex.Message);
+            return [];
+        }
+    }
+
+    private void RefreshPlayer()
+    {
+        OnPropertyChanged(nameof(PlayerChoice));
+        OnPropertyChanged(nameof(IsExternalPlayer));
+        OnPropertyChanged(nameof(ExternalPlayerPath));
+        OnPropertyChanged(nameof(SelectedDetectedPlayer));
     }
 
     private bool _editingCustomPath;

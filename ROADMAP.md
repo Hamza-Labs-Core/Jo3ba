@@ -6,22 +6,18 @@ Where Jo3ba is and what comes next. Updated for **0.3.49-beta**. The release his
 
 The desktop app for Windows, Linux and macOS (Apple Silicon) is in beta. The original plan's phases 1–3 have shipped: download queue and profiles, subscriptions with checks, schedules and rules, the library with search, folders, tags and collections, Tartube import, the built-in player, backups, tray and notifications, and in-app updates.
 
-[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status. Of 143 Tartube features checked, 100 are done, 24 partial and 19 missing.
+[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status. Of 143 Tartube features checked, 110 are done, 22 partial and 11 missing.
 
 ## Next: close the gaps Tartube users notice
 
 Taken from the parity report, in order:
 
 1. Confirm and fix importing `tartube.db` directly (the converter writes a folder; the import expects a file).
-2. Delete a video's file when removing it from the library, with a confirmation.
-3. Per-channel "don't check" and "don't download" switches.
-4. Rename channels, playlists and videos.
-5. Choose an external player.
-6. Network options (timeout, retries, source address, IPv4/IPv6) and a proxy list.
-7. Split videos by chapter, and remove chapters.
-8. Shut down or quit when downloads or a scheduled run finish.
-9. Open the Archived and Livestreams views. Add a Temporary folder.
-10. Export subscriptions (OPML, URL list) and settings.
+2. Network options (timeout, retries, source address, IPv4/IPv6) and a proxy list.
+3. Shut down or quit when downloads or a scheduled run finish.
+4. Add a Temporary folder.
+5. Auto-delete that keeps the newest N videos.
+6. Add a channel's playlists, shorts and streams tabs.
 
 ## Goals
 

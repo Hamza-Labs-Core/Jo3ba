@@ -35,6 +35,7 @@ public static class SettingsFields
     public const string Proxy = nameof(Proxy);
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
+    public const string ExternalPlayer = nameof(ExternalPlayer);
 }
 
 /// <summary>
@@ -63,6 +64,7 @@ public sealed partial class SettingsValidator
         CheckProxy(settings.Proxy, problems);
         CheckBandwidthSchedule(settings.Bandwidth, problems);
         CheckSplunk(settings.Splunk, problems);
+        CheckExternalPlayer(settings, problems);
         return problems;
     }
 
@@ -95,6 +97,29 @@ public sealed partial class SettingsValidator
         else if (LooksLikePath(path) && !_fileExists(path.Trim()))
         {
             problems.Add(Warning(field, Loc.T("SettingsValidator.ThereIsNoProgramAt")));
+        }
+    }
+
+    /// <summary>Only warns: Play still tells what is wrong when the video can't be played.</summary>
+    private void CheckExternalPlayer(AppSettings settings, List<SettingsProblem> problems)
+    {
+        if (settings.VideoPlayer != VideoPlayerChoice.External)
+        {
+            return;
+        }
+
+        var program = settings.ExternalPlayerPath?.Trim().Trim('"');
+        if (string.IsNullOrEmpty(program))
+        {
+            problems.Add(Warning(SettingsFields.ExternalPlayer, Loc.T("General.PlayerProgramMissing")));
+        }
+        else if (LooksLikePath(program) && !_fileExists(program) && !_directoryExists(program))
+        {
+            problems.Add(Warning(SettingsFields.ExternalPlayer, Loc.T("General.PlayerProgramNotFound")));
+        }
+        else if (Services.ExternalPlayer.SplitArguments(settings.ExternalPlayerArguments) == null)
+        {
+            problems.Add(Warning(SettingsFields.ExternalPlayer, Loc.T("General.PlayerArgsQuoteNotClosed")));
         }
     }
 

@@ -782,6 +782,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settingsService: _settingsService,
             mirrorService: _mirrorService);
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
+        _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
         HookAutoDelete();
 
         // Wire up navigation events
@@ -939,6 +940,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _subscriptionsViewModel = new SubscriptionsViewModel(subscriptionService, pollingService,
             folderRepository: App.ServiceProvider?.GetService<IFolderRepository>());
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
+        _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
 
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;

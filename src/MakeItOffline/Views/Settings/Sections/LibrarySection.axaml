@@ -74,6 +74,48 @@
                 <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Settings.Library.CopyExportResult}"/>
             </StackPanel>
         </StackPanel>
+        <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="{DynamicResource Loc.Settings.Transfer.YourSettings}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Transfer.Export}"
+                             Description="{DynamicResource Loc.Settings.Transfer.ExportHint}"
+                             Keywords="export settings preferences json save move computer copy backup">
+            <Button Content="{DynamicResource Loc.Settings.Transfer.ExportButton}" Classes="SecondaryButton"
+                    Command="{Binding SettingsScreen.ExportSettingsCommand}"
+                    ToolTip.Tip="{DynamicResource Loc.Settings.Transfer.ExportTip}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Transfer.Import}"
+                             Description="{DynamicResource Loc.Settings.Transfer.ImportHint}"
+                             Keywords="import settings preferences json restore move computer copy">
+            <Button Content="{DynamicResource Loc.Settings.Transfer.ImportButton}" Classes="SecondaryButton"
+                    Command="{Binding SettingsScreen.ImportSettingsCommand}"
+                    ToolTip.Tip="{DynamicResource Loc.Settings.Transfer.ImportTip}"/>
+        </settings:SettingRow>
+        <Border Classes="Card" Padding="12" Margin="0,8,0,0" IsVisible="{Binding SettingsScreen.IsConfirmingSettingsImport}">
+            <StackPanel Spacing="8">
+                <TextBlock TextWrapping="Wrap" Text="{Binding SettingsScreen.SettingsImportQuestion}"/>
+                <ScrollViewer MaxHeight="220">
+                    <ItemsControl ItemsSource="{Binding SettingsScreen.SettingsImportLines}"
+                                  AutomationProperties.Name="{DynamicResource Loc.Settings.Transfer.ImportChanges}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{DynamicResource Loc.Settings.Transfer.Apply}" Classes="PrimaryButton"
+                            Command="{Binding SettingsScreen.ConfirmSettingsImportCommand}"/>
+                    <Button Content="{DynamicResource Loc.Settings.Transfer.KeepCurrent}" Classes="SecondaryButton"
+                            Command="{Binding SettingsScreen.CancelSettingsImportCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <StackPanel Spacing="6" Margin="0,6,0,0" IsVisible="{Binding SettingsScreen.HasSettingsTransferStatus}">
+            <TextBlock Classes="SettingsNote" Text="{Binding SettingsScreen.SettingsTransferStatus}"
+                       AutomationProperties.Name="{DynamicResource Loc.Settings.Transfer.Result}"/>
+            <controls:LogActions Text="{Binding SettingsScreen.SettingsTransferStatus}" CopyLabel="{DynamicResource Loc.Settings.Transfer.CopyResult}"/>
+        </StackPanel>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.DataFolder}"
                              Description="{DynamicResource Loc.Settings.Library.WhereTheLibraryDatabaseLogs}"
                              Keywords="database data folder logs open">

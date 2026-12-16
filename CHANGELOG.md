@@ -7,15 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
+- Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
+- **Play** and **Open in built-in player** in a video's right-click menu in the Library.
+- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+- Download profiles have a Chapters part. "Split into chapters" also saves one file per chapter, in a `<title> - chapters` folder next to the video. The video stays whole and stays the item in the library. "Remove chapters matching" cuts chapters out of the file by title (a regular expression) or by time range (for example `*10:15-15:00`). Both need FFmpeg. Without it the video downloads whole and a notice says why. Profile export and import, and library export, keep both choices.
+- The profile editor says that SponsorBlock "Remove segments" cuts them out of the file and needs FFmpeg.
+- Livestreams and Archived views in the Library, next to Missing, each with a count. Livestreams lists streams that have not started yet or are live now. Archived lists the videos you archived.
+- Regex search: type `re:/pattern/` in the Library search box. It ignores case and looks in the title, uploader and description. Use `title:re:/pattern/` for one field, and `-re:/pattern/` to leave matches out. A pattern that is not valid shows a message under the search box, and the rest of the search still runs.
+- Remove videos and delete their files. Removing a video now asks "Remove from library" or "Remove and delete files", and names how many files are on disk and their size. Deleting takes the video file and the side files Jo3ba wrote for it (thumbnail, info file, subtitles, description, unfinished download), nothing else. Files go to the Recycle Bin or Trash where the system allows, and each one is logged. A file another library video uses is kept, and a video whose file can't be deleted stays in the library.
+- Remove videos from the video's right-click menu (**Remove from library…**) and with the `Delete` key in the video list. In select mode, **Remove…** (was **Delete**) and the `Delete` key ask about all ticked videos. Before, removing several videos did not ask first.
+- "Don't check" and "Don't download" for each channel and playlist, in its row menu, in a channel's Details and as a label on its row. It stays subscribed either way.
+  - "Don't check": Check All, checks of ticked rows, background checks and schedules skip it. Its own Check still works.
+  - "Don't download": checks still add its new videos to the library, but nothing downloads them by itself. Auto-download, rules, schedules, livestream recording and "Download all pending" leave it out, and its Download button asks you to turn the switch off first.
+  - Each skip is written to the log with the reason. Backups keep both switches. A Tartube import keeps "Just check, don't download" and "Disable checking and downloading".
+- Export your subscriptions from Subscriptions → **Export…**, as an OPML file with YouTube feeds or as a list of URLs. **Import…** reads both back.
+- Export and import your settings in Settings → Library & storage → *Your settings*. Passwords, keys, tokens and VPN servers are left out. An import lists what it changes and asks first, and saves your current settings before it applies. Files from a newer Jo3ba are refused, and settings this version does not know are ignored.
+- Rename channels, playlists and videos. Choose **Rename…** in their menu, or press `F2` in the Library. A channel or playlist gets a name of its own in Jo3ba: checks keep the name on the site, which shows in its tooltip and details, and its folder on disk keeps its name. A video's new title shows in the library and search finds it. A metadata refresh keeps it. Leave the name empty to go back to the one on the site.
+- When renaming a video, **Also rename the file on disk** renames its file, thumbnail, info file and subtitles to the new title. Names no system allows are refused with a message. A file is never replaced: if the new name is taken, nothing is renamed. If one file can't be renamed, the others are put back.
+- Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
+- The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
+
 ### Changed
 - The whole interface is translated into Arabic, Spanish, French and German: every screen, settings page, menu, dialog, tooltip, status message, notification, the tray menu and the start-up steps. Arabic still shows right to left. The output of yt-dlp and FFmpeg, the logs and error details from the download tools stay in English.
 - A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
+- **Open in default player** in a video's menu is now called **Open with default app**.
+- Only the built-in player marks videos watched and saves where you stopped. Another player doesn't tell Jo3ba how far you got.
 
-### Added
-- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
-- Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
-- The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
+### Fixed
+- Pausing a download in the moment it starts no longer turns it into a cancelled download. It stays paused and can be resumed.
 
 ## [0.3.50-beta] - 2026-12-15
 

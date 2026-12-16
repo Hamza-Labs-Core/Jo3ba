@@ -60,9 +60,13 @@
                         </Panel>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <SelectableTextBlock x:Name="DetailsChannelName" Text="{Binding DetailsChannel.Name}"
+                        <SelectableTextBlock x:Name="DetailsChannelName" Text="{Binding DetailsChannel.DisplayName}"
                                              FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                                              AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelName}" />
+                        <SelectableTextBlock x:Name="DetailsChannelNameOnSite" Text="{Binding DetailsChannel.NameOnSiteText}"
+                                             FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                                             IsVisible="{Binding DetailsChannel.IsRenamed, FallbackValue=False}"
+                                             AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ChannelNameOnSite}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <SelectableTextBlock x:Name="DetailsChannelUrl" Text="{Binding DetailsChannel.Url}"
                                                  FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
@@ -153,7 +157,7 @@
                 </StackPanel>
 
                 <!-- Identity: the site's channel ID and the folder its videos go to -->
-                <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4" Margin="0,8,0,0">
+                <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4" Margin="0,8,0,0">
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.ChannelDetailsPanel.ChannelID2}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"
                                IsVisible="{Binding DetailsChannel.ChannelId, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                     <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DetailsChannel.ChannelId}" FontSize="12"
@@ -173,6 +177,16 @@
                             IsEnabled="{Binding DetailsChannel.DownloadFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
                             ToolTip.Tip="{DynamicResource Loc.ChannelDetailsPanel.CopyTheChannelSFolder}"
                             AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.CopyChannelFolder}" />
+
+                    <!-- Its "Don't check" and "Don't download" switches: it stays subscribed either way -->
+                    <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="16">
+                        <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DetailsChannel.DontCheck, Mode=OneWay, FallbackValue=False}"
+                                  Command="{Binding ToggleChannelDontCheckCommand}" CommandParameter="{Binding DetailsChannel}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
+                        <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DetailsChannel.DontDownload, Mode=OneWay, FallbackValue=False}"
+                                  Command="{Binding ToggleChannelDontDownloadCommand}" CommandParameter="{Binding DetailsChannel}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}" />
+                    </StackPanel>
                 </Grid>
 
                 <!-- Section Title -->

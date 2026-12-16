@@ -50,7 +50,7 @@ public partial class QueueView : UserControl
         }, DispatcherPriority.Loaded);
     }
 
-    /// <summary>Plays a finished download in the app's player.</summary>
+    /// <summary>Plays a finished download with the player chosen in Settings.</summary>
     private async void PlayDownload_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: DownloadItem item } || DataContext is not QueueViewModel viewModel ||
@@ -58,7 +58,7 @@ public partial class QueueView : UserControl
             return;
         var video = await viewModel.GetDownloadedVideoAsync(item);
         if (video != null)
-            await PlayerWindow.ShowAsync(owner, video);
+            await VideoPlayback.PlayAsync(owner, video);
     }
 
     private void CloseTerminal_Click(object? sender, RoutedEventArgs e)

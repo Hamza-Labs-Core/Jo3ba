@@ -34,6 +34,22 @@ public partial class LibraryViewModel
     /// <summary>Whether the search box has text: the sort list then offers Relevance.</summary>
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchQuery);
 
+    /// <summary>Why part of the search was left out, such as a regex that is not valid; none when all of it is used.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchError))]
+    private string? _searchError;
+
+    public bool HasSearchError => !string.IsNullOrEmpty(SearchError);
+
+    /// <summary>Shows why a regex in the search box cannot be used. The rest of the search still runs.</summary>
+    private void UpdateSearchError(string? text)
+    {
+        var error = Services.Search.LibrarySearchQuery.Parse(text).PatternError;
+        if (error != null && SearchError == null)
+            _logger.LogInformation("Library search has a regex that cannot be used; the rest of the search runs");
+        SearchError = error;
+    }
+
     /// <summary>The saved searches in the sidebar: favourites first, then the most recently used.</summary>
     public ObservableCollection<SavedSearch> SavedSearches { get; } = new();
 

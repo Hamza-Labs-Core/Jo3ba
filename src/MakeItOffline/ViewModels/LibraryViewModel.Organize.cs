@@ -589,7 +589,7 @@ public partial class LibraryViewModel
         _videosToFile = [];
         _channelToFile = channel;
         PickedLibraryFolder = null;
-        LibraryFolderPickerTitle = Loc.F("Library.AddTheChannelTo", channel.Name);
+        LibraryFolderPickerTitle = Loc.F("Library.AddTheChannelTo", channel.DisplayName);
         IsLibraryFolderPickerOpen = true;
         _logger.LogInformation("Choosing a library folder for channel {ChannelId} {Name}", channel.Id, channel.Name);
     }
@@ -606,13 +606,13 @@ public partial class LibraryViewModel
             await _folderRepository.SetChannelLibraryFolderAsync(channel.Id, folderId);
             _logger.LogInformation("Channel {ChannelId} {Name} put in library folder {FolderId}", channel.Id, channel.Name, folderId?.ToString() ?? "none");
             ShowResult(folderId == null
-                ? Loc.F("Library.TookTheChannelOutOf", channel.Name)
-                : Loc.F("Library.AddedTheChannelToLibrary", channel.Name, folderName));
+                ? Loc.F("Library.TookTheChannelOutOf", channel.DisplayName)
+                : Loc.F("Library.AddedTheChannelToLibrary", channel.DisplayName, folderName));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error putting channel {ChannelId} in library folder {FolderId}", channel.Id, folderId?.ToString() ?? "none");
-            ShowResult(Loc.F("Library.CouldNotChangeTheLibrary2", channel.Name, ex.Message), isError: true);
+            ShowResult(Loc.F("Library.CouldNotChangeTheLibrary2", channel.DisplayName, ex.Message), isError: true);
         }
 
         await ReloadLibraryFoldersAsync();

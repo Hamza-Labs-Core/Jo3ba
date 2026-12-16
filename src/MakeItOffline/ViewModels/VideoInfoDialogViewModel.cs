@@ -34,10 +34,12 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 
     // Computed properties for display
     public string Title => Video.Title;
+    public string TitleOnSite => Video.TitleOnSiteText ?? string.Empty;
+    public bool HasTitleOnSite => Video.IsRenamed;
     public string Url => Video.Url ?? string.Empty;
     public string Description => Video.Description ?? Loc.T("VideoInfoDialog.NoDescriptionAvailable");
     public string Uploader => Video.Uploader ?? "Unknown";
-    public string ChannelName => Video.Channel?.Name ?? Video.Uploader ?? "Unknown";
+    public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? "Unknown";
     public string Status => Video.Status.ToString();
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live".</summary>
     public string? LiveStatus => Video.LiveBadge;

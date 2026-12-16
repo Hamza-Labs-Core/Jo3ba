@@ -200,6 +200,9 @@
                    BorderThickness="0"
                    Padding="0"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.KeyBindings>
+              <KeyBinding Gesture="F2" Command="{Binding RenameSelectedLibraryItemCommand}" />
+            </ListBox.KeyBindings>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:LibrarySidebarItem">
                 <Panel AutomationProperties.Name="{Binding Name}">
@@ -223,6 +226,11 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                                  InputGesture="F2"
+                                  ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom2}"
@@ -317,7 +325,8 @@
                                  ToolTip.Tip="{DynamicResource Loc.Common.AutoDeleteOn}"
                                  AutomationProperties.Name="{DynamicResource Loc.Common.AutoDeleteOn}"
                                  Foreground="{DynamicResource TextTertiaryBrush}" />
-                      <TextBlock Text="{Binding Name}"
+                      <TextBlock Text="{Binding Channel.DisplayName, FallbackValue=''}"
+                                 ToolTip.Tip="{Binding Channel.NameOnSiteText, FallbackValue={x:Null}}"
                                  VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis"
                                  FontSize="12.5" />
@@ -367,6 +376,11 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                                  InputGesture="F2"
+                                  ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom}"
@@ -410,7 +424,8 @@
                                 VerticalAlignment="Center" />
                     </Border>
                     <TextBlock Grid.Column="1"
-                               Text="{Binding Name}"
+                               Text="{Binding Playlist.DisplayName, FallbackValue=''}"
+                               ToolTip.Tip="{Binding Playlist.NameOnSiteText, FallbackValue={x:Null}}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
                                FontSize="12.5" />
@@ -676,6 +691,7 @@
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.ExactPhraseTheWordsTogether}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.WordOrNOTWordLeave}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.TitleWordUploaderWordDescription}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.RegexSearchHelp}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.WhileSearchingTheListIs}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.ChineseAndJapaneseAreSearched}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.FiltersUploaderLengthSizeDates}" />
@@ -756,6 +772,15 @@
         <ComboBoxItem Content="{DynamicResource Loc.Library.Unsorted}" Tag="Unsorted" />
       </ComboBox>
     </Grid>
+
+    <!-- A regex in the search box that cannot be used -->
+    <TextBlock x:Name="SearchErrorText"
+               Text="{Binding SearchError}"
+               TextWrapping="Wrap"
+               FontSize="12"
+               Foreground="{DynamicResource ErrorBrush}"
+               AutomationProperties.Name="{DynamicResource Loc.Library.SearchError}"
+               IsVisible="{Binding HasSearchError}" />
 
     <!-- Advanced filters: applied to the list below -->
     <controls:LibraryFiltersPanel DataContext="{Binding Filters}"
@@ -971,7 +996,9 @@
         <!-- Batch action buttons wrap cleanly inside the main column even when the Inspector drawer is open -->
         <WrapPanel Orientation="Horizontal"
                    IsVisible="{Binding !IsPerformingBatchOperation}">
-          <Button Content="{DynamicResource Loc.Common.Delete}"
+          <Button Content="{DynamicResource Loc.Library.RemoveSelected}"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.RemoveSelectedVideos}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.RemoveSelectedTip}"
                   Margin="0,0,6,4"
                   Command="{Binding DeleteSelectedCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
@@ -1156,6 +1183,11 @@
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  IsVisible="{Binding CurrentViewMode, Converter={StaticResource ViewModeToVisibilityConverter}, ConverterParameter=List}">
 
+          <ListBox.KeyBindings>
+            <KeyBinding Gesture="Delete" Command="{Binding RemoveWithDeleteKeyCommand}" />
+            <KeyBinding Gesture="F2" Command="{Binding RenameSelectedVideoCommand}" />
+          </ListBox.KeyBindings>
+
           <ListBox.Styles>
             <Style Selector="ListBoxItem">
               <Setter Property="Padding" Value="0" />
@@ -1187,7 +1219,16 @@
                       RenderOptions.BitmapInterpolationMode="LowQuality">
                 <Border.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="{DynamicResource Loc.Library.OpenInDefaultPlayer}" Click="OpenInDefaultPlayer"
+                    <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
+                              AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
+                              AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
+                              AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
@@ -1200,6 +1241,11 @@
                               IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Separator />
+                    <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                              InputGesture="F2"
+                              ToolTip.Tip="{DynamicResource Loc.Rename.VideoTip}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                               CommandParameter="{Binding}" />
@@ -1292,6 +1338,11 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsFileRemoved}" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Loc.Library.RemoveFromLibraryMenu}"
+                              InputGesture="Delete"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
+                              CommandParameter="{Binding}" />
                   </ContextMenu>
                 </Border.ContextMenu>
                 <Grid ColumnDefinitions="Auto,128,*,Auto">
@@ -1398,6 +1449,7 @@
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="1"
+                                 ToolTip.Tip="{Binding TitleOnSiteText}"
                                  Text="{Binding Title}" />
 
                     <!-- Metadata row (wraps cleanly so uploader/size/duration never collide with row action icons) -->
@@ -1626,6 +1678,9 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       IsVisible="{Binding CurrentViewMode, Converter={StaticResource ViewModeToVisibilityConverter}, ConverterParameter=Gallery}">
+          <ScrollViewer.KeyBindings>
+            <KeyBinding Gesture="Delete" Command="{Binding RemoveWithDeleteKeyCommand}" />
+          </ScrollViewer.KeyBindings>
           <ItemsControl ItemsSource="{Binding Videos}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -1646,7 +1701,16 @@
                         ClipToBounds="True">
                   <Border.ContextMenu>
                     <ContextMenu>
-                      <MenuItem Header="{DynamicResource Loc.Library.OpenInDefaultPlayer}" Click="OpenInDefaultPlayer"
+                      <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
+                                AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
+                                AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
+                                AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
@@ -1659,6 +1723,10 @@
                                 IsVisible="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <Separator />
+                      <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                                ToolTip.Tip="{DynamicResource Loc.Rename.VideoTip}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
+                                CommandParameter="{Binding}" />
                       <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                                 CommandParameter="{Binding}" />
@@ -1751,6 +1819,11 @@
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsFileRemoved}" />
+                      <Separator />
+                      <MenuItem Header="{DynamicResource Loc.Library.RemoveFromLibraryMenu}"
+                                InputGesture="Delete"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
+                                CommandParameter="{Binding}" />
                     </ContextMenu>
                   </Border.ContextMenu>
                   <Grid RowDefinitions="126,*">
@@ -2035,7 +2108,7 @@
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="2"
                                  TextWrapping="Wrap"
-                                 ToolTip.Tip="{Binding Title}" />
+                                 ToolTip.Tip="{Binding TitleTooltip}" />
 
                       <!-- Metadata -->
                       <TextBlock Grid.Row="1"
@@ -2415,31 +2488,45 @@
             Background="{DynamicResource OverlayBackgroundBrush}"
             IsVisible="{Binding IsDeleteConfirmOpen}">
       <Border Classes="Dialog"
-              Width="440"
+              Width="480"
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="14">
-          <TextBlock Text="{DynamicResource Loc.Library.RemoveFromLibrary}"
+          <TextBlock Text="{Binding DeleteConfirmTitle}"
                      FontSize="17"
                      FontWeight="Bold"
+                     TextWrapping="Wrap"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="{Binding VideoPendingDelete.Title}"
+          <TextBlock Text="{Binding DeleteConfirmSubject}"
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis"
+                     MaxLines="2"
+                     TextWrapping="Wrap"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="{DynamicResource Loc.Library.ThisRemovesTheLibraryEntry}"
+          <TextBlock Text="{DynamicResource Loc.Library.RemoveHint}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
-          <StackPanel Orientation="Horizontal"
-                      HorizontalAlignment="Right"
-                      Spacing="8"
-                      Margin="0,6,0,0">
+          <TextBlock x:Name="DeleteFilesSummary"
+                     Text="{Binding DeleteFilesSummary}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <WrapPanel HorizontalAlignment="Right"
+                     Margin="0,6,0,0">
             <Button Content="{DynamicResource Loc.Action.Cancel}"
+                    Margin="0,0,8,4"
                     Command="{Binding CancelDeleteVideoCommand}" />
-            <Button Content="{DynamicResource Loc.Common.Remove}"
+            <Button Content="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.RemoveAndDeleteFilesHint}"
+                    Margin="0,0,8,4"
                     Classes="DangerButton"
+                    Command="{Binding ConfirmDeleteVideoAndFilesCommand}" />
+            <Button Content="{DynamicResource Loc.Library.RemoveFromLibrary2}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.RemoveFromLibraryOnly}"
+                    Margin="0,0,0,4"
+                    Classes="PrimaryButton"
                     Command="{Binding ConfirmDeleteVideoCommand}" />
-          </StackPanel>
+          </WrapPanel>
         </StackPanel>
       </Border>
     </Border>
@@ -2680,6 +2767,11 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- Rename a video, channel or playlist -->
+    <controls:RenameDialog Grid.Column="0" Grid.ColumnSpan="3"
+                           DataContext="{Binding RenameDialog}"
+                           IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RenameDialog.IsOpen, FallbackValue=False}" />
+
     <!-- Tags and collections: editor, manager, collection dialog, picker and delete question -->
     <controls:LibraryOrganizeDialogs Grid.Column="0" Grid.ColumnSpan="3" />
 

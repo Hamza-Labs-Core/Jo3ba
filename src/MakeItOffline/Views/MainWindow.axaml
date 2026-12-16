@@ -586,7 +586,7 @@
                         <StackPanel Spacing="14">
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{DynamicResource Loc.Main.NAVIGATION}" Classes="NavGroupLabel"/>
-                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Main.Ctrl1Ctrl2Ctrl}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Loc.Main.SwitchBetweenLibraryQueueAnd}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.Main.Ctrl}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -595,12 +595,14 @@
                                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Loc.Main.FocusSearchBar}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.Main.F5CtrlR}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{DynamicResource Loc.Main.RefreshTheActiveView}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Loc.Common.Delete}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{DynamicResource Loc.Main.DeleteKeyRemovesVideos}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{DynamicResource Loc.Main.DOWNLOADSDIALOGS}" Classes="NavGroupLabel"/>
-                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Main.CtrlNCtrlD}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Loc.Main.OpenAddDownloadDialog}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.Main.DragDrop}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -609,6 +611,8 @@
                                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Loc.Main.CloseActiveDialogOrOverlay}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.Main.F1}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{DynamicResource Loc.Main.ShowOrHideKeyboardShortcuts}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Loc.Main.F2}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{DynamicResource Loc.Main.F2RenamesInLibrary}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
 

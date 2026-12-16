@@ -39,14 +39,16 @@ public partial class SystemViewItem : ObservableObject
     [
         new(LibraryShow.All, Loc.T("SystemViewItem.AllVideos"), Loc.T("SystemViewItem.AllVideosInTheCurrent")),
         new(LibraryShow.NotDownloaded, Loc.T("Duplicates.NotDownloaded"), Loc.T("SystemViewItem.VideosWithoutALocalFile")),
-        new(LibraryShow.New, "New", Loc.T("SystemViewItem.DownloadsMarkedNewUntilYou")),
+        new(LibraryShow.New, Loc.T("Library.New"), Loc.T("SystemViewItem.DownloadsMarkedNewUntilYou")),
         new(LibraryShow.ContinueWatching, Loc.T("Library.ContinueWatching"), Loc.T("SystemViewItem.StartedButNotFinishedThe")),
         new(LibraryShow.WatchLater, Loc.T("Library.WatchLater"), Loc.T("SystemViewItem.VideosToWatchNextThe")),
-        new(LibraryShow.Bookmarks, "Bookmarks", Loc.T("SystemViewItem.VideosYouSavedForReference")),
-        new(LibraryShow.Favorites, "Favorites", Loc.T("SystemViewItem.VideosYouLikedOrThat")),
-        new(LibraryShow.Unwatched, "Unwatched", Loc.T("SystemViewItem.VideosNotWatchedYet")),
-        new(LibraryShow.Recent, "Recent", Loc.F("SystemViewItem.DownloadedInTheLastDays", LibraryShowFilter.RecentDays)),
-        new(LibraryShow.Unsorted, "Unsorted", Loc.T("SystemViewItem.VideosWithNoChannelAnd")),
-        new(LibraryShow.Missing, "Missing", Loc.T("SystemViewItem.VideosRemovedOnlineOrWhose"))
+        new(LibraryShow.Bookmarks, Loc.T("Library.Bookmarks"), Loc.T("SystemViewItem.VideosYouSavedForReference")),
+        new(LibraryShow.Favorites, Loc.T("Library.Favorites"), Loc.T("SystemViewItem.VideosYouLikedOrThat")),
+        new(LibraryShow.Unwatched, Loc.T("Library.Unwatched"), Loc.T("SystemViewItem.VideosNotWatchedYet")),
+        new(LibraryShow.Recent, Loc.T("Library.Recent"), Loc.F("SystemViewItem.DownloadedInTheLastDays", LibraryShowFilter.RecentDays)),
+        new(LibraryShow.Unsorted, Loc.T("Library.Unsorted"), Loc.T("SystemViewItem.VideosWithNoChannelAnd")),
+        new(LibraryShow.Missing, Loc.T("Common.Missing"), Loc.T("SystemViewItem.VideosRemovedOnlineOrWhose")),
+        new(LibraryShow.Livestreams, Loc.T("Common.Livestreams"), Loc.T("SystemViewItem.StreamsNotStartedOrLive")),
+        new(LibraryShow.Archived, Loc.T("Library.Archived"), Loc.T("SystemViewItem.VideosYouArchived"))
     ];
 }

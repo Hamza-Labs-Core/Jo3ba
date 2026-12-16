@@ -660,6 +660,14 @@ public partial class DownloadService
                 }
             }
 
+            // Paused or cancelled while the download got ready (the row already showed Pause): that status stays,
+            // and the run ends here instead of starting yt-dlp
+            if (cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogInformation("Download stopped before yt-dlp started: Url={Url}, Status={Status}", item.Url, item.Status);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             item.ErrorType = YtDlpErrorType.Unknown;
             item.Status = Models.DownloadStatus.Downloading;
             item.ProgressInfo = isResuming ? "Resuming download..." : "Starting download...";
@@ -767,6 +775,9 @@ public partial class DownloadService
                 _logger.LogInformation("Download is not organized into a folder: ChannelId={ChannelId}, OutputPath={OutputPath}",
                     videoEntity.ChannelId?.ToString() ?? "(none)", currentOutput);
             }
+
+            // Chapter files go next to the video, so they are added once its folder is known
+            ApplyChapterOptions(options, profile, options.Output ?? currentOutput);
 
             // A channel's folder on a disconnected drive must not silently send the video somewhere else
             var ownFolder = !string.IsNullOrWhiteSpace(channelFolder) ? channelFolder : playlistFolder;
@@ -1159,6 +1170,7 @@ public partial class DownloadService
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
+                    ApplyChapterOptions(mirrorOptions, profile, options.Output ?? string.Empty);
                     AddFinalPathOutput(mirrorOptions, finalPathFile);
                     if (_settings.AutoResumeEnabled)
                     {
@@ -1239,7 +1251,7 @@ public partial class DownloadService
                 // Use metadata if available
                 if (videoData != null)
                 {
-                    videoEntity.Title = videoData.Title ?? videoEntity.Title;
+                    videoEntity.SetTitleFromSite(videoData.Title);
                     videoEntity.Format = videoData.Extension;
                     videoEntity.Quality = videoData.Format;
                     videoEntity.Duration = videoData.Duration.HasValue
@@ -1692,8 +1704,7 @@ public partial class DownloadService
         {
             _logger.LogWarning("SponsorBlock skipped: FFmpeg not found at {FFmpegPath}. Downloading without it", _settings.FFmpegPath ?? "");
             if (Interlocked.Exchange(ref _sponsorBlockNoticeShown, 1) == 0)
-                ShowNotice("SponsorBlock skipped: FFmpeg not found",
-                    "Videos download without SponsorBlock until FFmpeg is found. Set its path in Settings → External Tools.");
+                ShowNotice(Loc.T("Notice.SponsorBlockSkippedTitle"), Loc.T("Notice.SponsorBlockSkippedMessage"));
             return;
         }
 
@@ -1702,6 +1713,83 @@ public partial class DownloadService
         if (!string.IsNullOrWhiteSpace(download?.SponsorBlockApiUrl))
             options.AddCustomOption("--sponsorblock-api", download.SponsorBlockApiUrl.Trim());
         _logger.LogDebug("SponsorBlock: {Option} {Categories}", modeOption, string.Join(",", categories));
+    }
+
+    /// <summary>Whether the "chapters skipped" notice was shown in this session.</summary>
+    private static int _chaptersNoticeShown;
+
+    /// <summary>The folder and file names of chapter files, under the video's folder. See <see cref="ChapterOutput"/>.</summary>
+    internal const string ChapterFileTemplate = "%(title)s - chapters/%(section_number)03d %(section_title)s.%(ext)s";
+
+    /// <summary>
+    /// yt-dlp's "chapter:" output template for a video saved as <paramref name="videoOutput"/>: a
+    /// "&lt;title&gt; - chapters" folder next to the video, with one numbered file per chapter.
+    /// </summary>
+    internal static string ChapterOutput(string videoOutput)
+    {
+        var folder = Path.GetDirectoryName(videoOutput);
+        return "chapter:" + (string.IsNullOrEmpty(folder) ? ChapterFileTemplate : Path.Combine(folder, ChapterFileTemplate));
+    }
+
+    /// <summary>
+    /// The profile's chapter choices: "Split into chapters" (--split-chapters, files in the video's folder) and
+    /// "Remove chapters matching" (--remove-chapters, cut out of the file). Both need FFmpeg: without it they are
+    /// skipped with a warning and the video downloads whole. A profile's own extra arguments for them win.
+    /// </summary>
+    internal void ApplyChapterOptions(OptionSet options, DownloadProfile? profile, string videoOutput)
+    {
+        if (profile == null)
+            return;
+        var split = profile.SplitChapters && !HasCustomArgument(profile, "--split-chapters");
+        var remove = string.IsNullOrWhiteSpace(profile.RemoveChapters) || HasCustomArgument(profile, "--remove-chapters")
+            ? null
+            : profile.RemoveChapters.Trim();
+        if (!split && remove == null)
+            return;
+
+        if (!IsToolAvailable(_settings.FFmpegPath))
+        {
+            _logger.LogWarning("Chapters skipped for profile {Profile}: FFmpeg not found at {FFmpegPath}. Downloading the whole video",
+                profile.Name, _settings.FFmpegPath ?? "");
+            if (Interlocked.Exchange(ref _chaptersNoticeShown, 1) == 0)
+                ShowNotice(Loc.T("Notice.ChaptersSkippedTitle"), Loc.T("Notice.ChaptersSkippedMessage"));
+            return;
+        }
+
+        if (remove != null)
+        {
+            var problem = ProfileValidator.ValidateRemoveChapters(remove);
+            if (problem != null)
+            {
+                _logger.LogWarning("Profile {Profile}: chapters are not removed. {Problem}", profile.Name, problem);
+            }
+            else
+            {
+                options.AddCustomOption("--remove-chapters", remove);
+                _logger.LogInformation("Profile {Profile}: removing chapters matching {Pattern}", profile.Name, remove);
+            }
+        }
+
+        if (split)
+        {
+            var output = ChapterOutput(videoOutput);
+            options.AddCustomOption("--split-chapters", true);
+            options.AddCustomOption("--output", output);
+            _logger.LogInformation("Profile {Profile}: splitting into chapters, {Output}", profile.Name, output);
+        }
+    }
+
+    private static bool HasCustomArgument(DownloadProfile profile, string flag)
+    {
+        try
+        {
+            return ProfileValidator.ParseArguments(profile.CustomArguments)
+                .Any(a => a.Flag.Equals(flag, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The --sponsorblock-* options in a profile's custom arguments, each with its value when it has one.</summary>
