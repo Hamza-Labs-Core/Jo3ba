@@ -7,7 +7,7 @@ namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
 /// Persisted configuration and live runtime state for a managed WireGuard/WireProxy VPN route.
-/// The private WireGuard .conf file is stored separately under LocalAppData/Make-It-Offline/vpn/configs/
+/// The private WireGuard .conf file is stored separately under LocalAppData/Jo3ba/vpn/configs/
 /// so private keys are never written into settings.json or library exports.
 /// </summary>
 public partial class ManagedVpnRoute : ObservableObject
@@ -87,7 +87,7 @@ public sealed record ProtonPoolResult(int Connections, int ServersAdded, int Usa
 }
 
 /// <summary>
-/// Result of importing a WireGuard .conf file into Make-It-Offline.
+/// Result of importing a WireGuard .conf file into Jo3ba.
 /// </summary>
 public sealed record VpnImportResult(bool Success, ManagedVpnRoute? Route, string? ErrorMessage);
 

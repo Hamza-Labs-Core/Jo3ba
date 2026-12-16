@@ -16,7 +16,7 @@ Write-Host ""
 
 $project = "src/MakeItOffline/MakeItOffline.Avalonia.csproj"
 $outputDir = "publish/win-x64"
-$archiveName = "Make-It-Offline-$Version-win-x64.zip"
+$archiveName = "Jo3ba-$Version-win-x64.zip"
 
 # Clean previous build
 Write-Host "[1/4] Cleaning previous build..." -ForegroundColor Yellow
@@ -52,7 +52,7 @@ Write-Host ""
 Write-Host "[3/4] Verifying deployment package..." -ForegroundColor Yellow
 
 $requiredFiles = @(
-    "$outputDir/MakeItOffline.Avalonia.exe",
+    "$outputDir/Jo3ba.exe",
     "$outputDir/tools/convert_tartube_db.py"
 )
 

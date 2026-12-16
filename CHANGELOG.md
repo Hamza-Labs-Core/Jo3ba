@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Your data moves to the Jo3ba folder on first start.** The data folders are now `Jo3ba` instead of `Make-It-Offline`: `%LOCALAPPDATA%\Jo3ba` and `%APPDATA%\Jo3ba` on Windows, `~/.local/share/Jo3ba` and `~/.config/Jo3ba` on Linux and macOS. The first start of this version moves your library, settings, logs, thumbnails, backups and VPN files there, and changes the paths in your settings and library. Nothing is deleted: if the folder cannot be renamed, the app copies it, checks the copy and leaves the old folder with a note `MOVED-TO-JO3BA.txt`; if that fails too, it keeps using the old folder and tries again next time. Each step is in the full log.
+- Your download folder does not move. New installs download to `Videos\Jo3ba`.
+- The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS), and the release downloads are `Jo3ba-<OS>-<arch>`. Updating from 0.3.50-beta in the app works: the release also has the downloads with the old name for a while. The update removes `MakeItOffline.Avalonia.exe`, so pin `Jo3ba.exe` to the taskbar or Start menu again.
+- With **Start with the system** on, the login entry now starts `Jo3ba` and the old entry is removed.
+- The full log is now `jo3ba-YYYYMMDD.log`, a new library is `jo3ba.db` (an existing `makeitoffline.db` keeps its name), and new backups start with `jo3ba-`. Older backups are still listed and can be restored. The default Splunk source is `jo3ba`.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added

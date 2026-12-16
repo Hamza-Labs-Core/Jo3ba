@@ -25,7 +25,7 @@ public sealed record TartubeResolvedDestination(
     string? FallbackReason = null);
 
 /// <summary>
-/// Maps Tartube JSON models to Make-It-Offline database entities
+/// Maps Tartube JSON models to Jo3ba database entities
 /// Supports all 45+ Tartube video fields
 /// Uses EnhancedFileScanner for intelligent file discovery
 /// </summary>
@@ -41,7 +41,7 @@ public class TartubeDataMapper
         _fileScanner = new EnhancedFileScanner();
     }
     /// <summary>
-    /// Map Tartube media object (channel type) to Make-It-Offline channel entity
+    /// Map Tartube media object (channel type) to Jo3ba channel entity
     /// </summary>
     public Channel MapChannel(
         TartubeMediaObject source,
@@ -67,7 +67,7 @@ public class TartubeDataMapper
     }
 
     /// <summary>
-    /// Map Tartube media object (playlist type) to Make-It-Offline playlist entity
+    /// Map Tartube media object (playlist type) to Jo3ba playlist entity
     /// </summary>
     public Playlist MapPlaylist(
         TartubeMediaObject source,
@@ -179,13 +179,13 @@ public class TartubeDataMapper
     }
 
     /// <summary>
-    /// Map Tartube media object (video type) to Make-It-Offline video entity
+    /// Map Tartube media object (video type) to Jo3ba video entity
     /// Includes all 45+ Tartube video fields
     /// </summary>
     /// <param name="source">Tartube video data</param>
     /// <param name="tartubeDownloadsPath">Path to Tartube downloads directory</param>
     /// <param name="parent">Parent container (Channel/Playlist/Folder) - used to build relative path</param>
-    /// <param name="idMapping">Mapping of Tartube IDs to Make-It-Offline IDs</param>
+    /// <param name="idMapping">Mapping of Tartube IDs to Jo3ba IDs</param>
     /// <summary>Tartube's live mode (0 not live, 1 upcoming, 2 live, 3 was live) as a live status.</summary>
     public static VideoLiveStatus MapLiveStatus(int? liveMode) => (TartubeLiveStatus)(liveMode ?? 0) switch
     {
@@ -323,7 +323,7 @@ public class TartubeDataMapper
             DownloadedAt = source.GetReceiveDateTime(),
             CreatedAt = source.GetReceiveDateTime() ?? DateTime.UtcNow,
 
-            // Parent relationship - map Tartube parent to Make-It-Offline Channel ID
+            // Parent relationship - map Tartube parent to Jo3ba Channel ID
             ChannelId = GetChannelId(parent, idMapping)
             // Note: Video model doesn't have PlaylistId - videos belong to playlists via junction table
         };
@@ -545,7 +545,7 @@ public class TartubeDataMapper
         source.FavFlag == true || source.ArchiveFlag == true || source.BookmarkFlag == true || source.WaitingFlag == true;
 
     /// <summary>
-    /// Get Make-It-Offline Channel ID from Tartube parent if it's a channel
+    /// Get Jo3ba Channel ID from Tartube parent if it's a channel
     /// </summary>
     private int? GetChannelId(TartubeMediaObject? parent, TartubeIdMapping? idMapping)
     {

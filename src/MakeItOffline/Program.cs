@@ -45,8 +45,16 @@ class Program
         // Before Serilog, so the two instances never write the same log file at once.
         args = Services.AppRestart.WaitForPreviousInstance(args);
 
+        // Move the data of an install from before the rename to the Jo3ba folders. Before Serilog, which opens a
+        // log file in the data folder; its steps are logged below.
+        var migration = Services.DataFolderMigration.RunForCurrentUser();
+
         // Initialize Serilog BEFORE anything else
         ConfigureSerilog();
+        foreach (var (warning, text) in migration.Steps)
+        {
+            Log.Write(warning ? LogEventLevel.Warning : LogEventLevel.Information, "Data folders: {Step}", text);
+        }
 
         try
         {
@@ -113,7 +121,7 @@ class Program
     {
         if (args.Length < 2)
         {
-            Console.WriteLine("Usage: MakeItOffline --scan \"path\\to\\tartube\\downloads\" [--fix]");
+            Console.WriteLine("Usage: Jo3ba --scan \"path\\to\\tartube\\downloads\" [--fix]");
             Console.WriteLine("\nScans the specified directory for video files and matches them to videos in the database.");
             Console.WriteLine("Use --fix flag to actually update the database (without it, runs in dry-run mode).");
             return;
@@ -194,11 +202,11 @@ class Program
             .Enrich.WithThreadId()
             .Enrich.WithMachineName()
             .Enrich.WithEnvironmentName()
-            .Enrich.WithProperty("Application", "Make-It-Offline")
+            .Enrich.WithProperty("Application", "Jo3ba")
             .Enrich.WithProperty("Version", typeof(Program).Assembly.GetName().Version?.ToString() ?? "unknown")
             // File logging (always enabled)
             .WriteTo.File(
-                path: Path.Combine(logPath, "makeitoffline-.log"),
+                path: Path.Combine(logPath, "jo3ba-.log"),
                 rollingInterval: RollingInterval.Day,
                 fileSizeLimitBytes: 10_485_760, // 10MB
                 retainedFileCountLimit: 30,
@@ -270,8 +278,7 @@ class Program
     /// </summary>
     private static string GetLogPath()
     {
-        var appDataPath = Services.AppPaths.LocalRoot;
-        var logPath = System.IO.Path.Combine(appDataPath, "Make-It-Offline", "logs");
+        var logPath = Services.AppLog.Folder;
         System.IO.Directory.CreateDirectory(logPath);
         return logPath;
     }

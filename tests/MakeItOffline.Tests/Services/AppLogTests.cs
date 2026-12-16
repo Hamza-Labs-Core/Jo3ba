@@ -20,7 +20,7 @@ public sealed class AppLogTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "app-20261214.log"), "old shareable line\n");
         File.SetLastWriteTimeUtc(Path.Combine(_folder, "app-20261214.log"), DateTime.UtcNow.AddDays(-1));
         File.WriteAllText(Path.Combine(_folder, "app-20261215.log"), "Downloaded ‹hidden›\nFinished in 12 s\n");
-        File.WriteAllText(Path.Combine(_folder, "makeitoffline-20261215.log"),
+        File.WriteAllText(Path.Combine(_folder, "jo3ba-20261215.log"),
             "Downloaded https://www.youtube.com/watch?v=secret01 to C:\\Users\\someone\\Videos\\Holiday.mp4\n");
     }
 
@@ -43,7 +43,7 @@ public sealed class AppLogTests : IDisposable
     {
         var text = AppLog.ReadLatest(kind: LogKind.Full, folder: _folder);
 
-        text.Should().StartWith($"Full log: {Path.Combine(_folder, "makeitoffline-20261215.log")}");
+        text.Should().StartWith($"Full log: {Path.Combine(_folder, "jo3ba-20261215.log")}");
         text.Should().Contain("secret01");
     }
 
@@ -61,6 +61,6 @@ public sealed class AppLogTests : IDisposable
             File.Delete(file);
 
         AppLog.ReadLatest(folder: _folder).Should().BeNull();
-        AppLog.LatestFile(LogKind.Full, _folder).Should().EndWith("makeitoffline-20261215.log");
+        AppLog.LatestFile(LogKind.Full, _folder).Should().EndWith("jo3ba-20261215.log");
     }
 }

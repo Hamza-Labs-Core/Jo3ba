@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -13,6 +14,27 @@ public static class AppPaths
     /// The test projects set it so that tests can never read, overwrite or delete real user data.
     /// </summary>
     public const string DataRootVariable = "MAKEITOFFLINE_DATA_ROOT";
+
+    /// <summary>The name of the app's data folders, and of its default download folder.</summary>
+    public const string FolderName = "Jo3ba";
+
+    /// <summary>The name the data folders had before the app was called Jo3ba. Their contents move on first start.</summary>
+    public const string LegacyFolderName = "Make-It-Offline";
+
+    /// <summary>
+    /// An even older folder (no dashes) that held the FFmpeg the app installs and the download archive.
+    /// Its contents move into the data folder on first start too.
+    /// </summary>
+    public const string OlderLegacyFolderName = "MakeItOffline";
+
+    /// <summary>The database file of a new install.</summary>
+    public const string DatabaseFileName = "jo3ba.db";
+
+    /// <summary>The database file of an install from before the rename. It keeps its name.</summary>
+    public const string LegacyDatabaseFileName = "makeitoffline.db";
+
+    // Which folder each root uses, so a path is not looked up on disk each time it is asked for
+    private static readonly ConcurrentDictionary<string, string> FolderByRoot = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Root for roaming data (settings)
@@ -37,18 +59,55 @@ public static class AppPaths
     public static string VideosRoot => Resolve("Videos", Environment.SpecialFolder.MyVideos);
 
     /// <summary>Where downloads go until the user chooses another folder.</summary>
-    public static string DefaultDownloadFolder => Path.Combine(VideosRoot, "Make-It-Offline");
+    public static string DefaultDownloadFolder => Path.Combine(VideosRoot, FolderName);
+
+    /// <summary>
+    /// The machine-local data folder: database, logs, thumbnails, backups, updates. It is
+    /// <c>&lt;LocalRoot&gt;/Jo3ba</c>, or the old <c>Make-It-Offline</c> folder while its contents could not be moved.
+    /// </summary>
+    public static string LocalDataFolder => DataFolder(LocalRoot);
+
+    /// <summary>The roaming data folder: settings.json and databases.json. See <see cref="LocalDataFolder"/>.</summary>
+    public static string RoamingDataFolder => DataFolder(RoamingRoot);
 
     /// <summary>Machine-local directory for thumbnail caches (including hover preview frames).</summary>
-    public static string ThumbnailsDir => Path.Combine(LocalRoot, "Make-It-Offline", "thumbnails");
+    public static string ThumbnailsDir => Path.Combine(LocalDataFolder, "thumbnails");
 
     /// <summary>Cached local avatars and banners for channels.</summary>
     public static string ChannelThumbnailsFolder => Path.Combine(ThumbnailsDir, "channels");
 
-    public static string DatabaseRegistryPath => Path.Combine(RoamingRoot, "Make-It-Offline", "databases.json");
-    public static string DefaultDatabasePath => Path.Combine(LocalRoot, "Make-It-Offline", "makeitoffline.db");
+    public static string DatabaseRegistryPath => Path.Combine(RoamingDataFolder, "databases.json");
+
+    /// <summary>
+    /// The database of the default library: jo3ba.db, or makeitoffline.db in an install from before the rename.
+    /// </summary>
+    public static string DefaultDatabasePath => DefaultDatabaseIn(LocalDataFolder);
     public static string DatabasePath => (App.ServiceProvider?.GetService(typeof(IDatabaseProfileService))
         as IDatabaseProfileService)?.GetActiveProfile().DatabasePath ?? ResolveActiveDatabasePathFromDisk();
+
+    /// <summary>The default database in a data folder: the old file name while only that file is there.</summary>
+    internal static string DefaultDatabaseIn(string folder)
+    {
+        var current = Path.Combine(folder, DatabaseFileName);
+        var legacy = Path.Combine(folder, LegacyDatabaseFileName);
+        return !File.Exists(current) && File.Exists(legacy) ? legacy : current;
+    }
+
+    /// <summary>
+    /// The data folder under a root: Jo3ba, unless only the old Make-It-Offline folder is there (its contents could
+    /// not be moved, see <see cref="DataFolderMigration"/>).
+    /// </summary>
+    internal static string DataFolder(string root) => FolderByRoot.GetOrAdd(root, ResolveDataFolder);
+
+    internal static string ResolveDataFolder(string root)
+    {
+        var current = Path.Combine(root, FolderName);
+        var legacy = Path.Combine(root, LegacyFolderName);
+        return !Directory.Exists(current) && Directory.Exists(legacy) ? legacy : current;
+    }
+
+    /// <summary>Forget which data folders were found, after the migration moved them.</summary>
+    internal static void ForgetDataFolders() => FolderByRoot.Clear();
 
     internal static string NormalizePath(string path) =>
         Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

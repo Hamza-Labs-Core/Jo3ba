@@ -8,17 +8,24 @@ using Serilog;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Registers or removes Make-It-Offline from the operating system's user login startup entries
+/// Registers or removes Jo3ba from the operating system's user login startup entries
 /// (Windows HKCU Run, Linux XDG autostart .desktop, macOS LaunchAgents .plist).
 /// Skips touching real OS entries when <see cref="SystemShell.IsSuppressed"/> is true.
 /// </summary>
 public static class StartupRegistrationService
 {
     public const string WindowsRunKey = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string WindowsValueName = "MakeItOffline";
-    public const string LinuxDesktopFileName = "make-it-offline.desktop";
+    public const string WindowsValueName = "Jo3ba";
+    public const string LinuxDesktopFileName = "jo3ba.desktop";
     public const string LinuxIconFileName = "jo3ba.png";
-    public const string MacPlistFileName = "com.makeitoffline.app.plist";
+    public const string MacLabel = "com.jo3ba.app";
+    public const string MacPlistFileName = MacLabel + ".plist";
+
+    // The entries of the versions from before the rename. They are removed when the entry is written or removed,
+    // so a login never starts the old program.
+    public const string LegacyWindowsValueName = "MakeItOffline";
+    public const string LegacyLinuxDesktopFileName = "make-it-offline.desktop";
+    public const string LegacyMacPlistFileName = "com.makeitoffline.app.plist";
 
     public static bool Apply(bool enable, string? executablePath = null)
     {
@@ -38,7 +45,10 @@ public static class StartupRegistrationService
         try
         {
             if (OperatingSystem.IsWindows())
+            {
+                RemoveLegacyWindowsEntry();
                 return ApplyWindows(enable, exe ?? string.Empty);
+            }
 
             if (OperatingSystem.IsMacOS())
             {
@@ -75,6 +85,7 @@ public static class StartupRegistrationService
     internal static bool ApplyLinuxAutostart(string autostartDirectory, bool enable, string executablePath)
     {
         var path = Path.Combine(autostartDirectory, LinuxDesktopFileName);
+        RemoveLegacyFile(Path.Combine(autostartDirectory, LegacyLinuxDesktopFileName));
         if (!enable)
         {
             if (File.Exists(path))
@@ -92,6 +103,7 @@ public static class StartupRegistrationService
     internal static bool ApplyMacLaunchAgent(string launchAgentsDirectory, bool enable, string executablePath)
     {
         var path = Path.Combine(launchAgentsDirectory, MacPlistFileName);
+        RemoveLegacyFile(Path.Combine(launchAgentsDirectory, LegacyMacPlistFileName));
         if (!enable)
         {
             if (File.Exists(path))
@@ -132,7 +144,7 @@ public static class StartupRegistrationService
             "<plist version=\"1.0\">",
             "<dict>",
             "  <key>Label</key>",
-            "  <string>com.makeitoffline.app</string>",
+            $"  <string>{MacLabel}</string>",
             "  <key>ProgramArguments</key>",
             "  <array>",
             $"    <string>{escapedExec}</string>",
@@ -142,6 +154,38 @@ public static class StartupRegistrationService
             "</dict>",
             "</plist>",
             string.Empty);
+    }
+
+    private static void RemoveLegacyFile(string path)
+    {
+        if (!File.Exists(path))
+            return;
+
+        File.Delete(path);
+        Log.Information("Removed the startup entry from before the rename: {Path}", path);
+    }
+
+    private static void RemoveLegacyWindowsEntry()
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "reg.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[] { "delete", WindowsRunKey, "/v", LegacyWindowsValueName, "/f" })
+            psi.ArgumentList.Add(argument);
+
+        using var process = Process.Start(psi);
+        if (process == null)
+            return;
+
+        process.WaitForExit(5000);
+        // reg.exe exits with 1 when there is no such value, which is the usual case
+        if (process.ExitCode == 0)
+            Log.Information("Removed the Windows startup entry from before the rename: {Value}", LegacyWindowsValueName);
     }
 
     private static bool ApplyWindows(bool enable, string executablePath)

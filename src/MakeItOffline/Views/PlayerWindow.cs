@@ -98,7 +98,7 @@ public static class PlayerWindow
 
     internal static Window CreateWindow(string title, out ContentControl surface)
     {
-        using var icon = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
+        using var icon = AssetLoader.Open(new Uri("avares://Jo3ba/Assets/Brand/jo3ba.ico"));
         var window = new Window
         {
             Title = title,

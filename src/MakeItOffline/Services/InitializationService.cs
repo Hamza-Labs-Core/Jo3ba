@@ -144,8 +144,7 @@ public class InitializationService
     {
         await Task.Run(() =>
         {
-            var appDataPath = AppPaths.RoamingRoot;
-            var appDir = System.IO.Path.Combine(appDataPath, "MakeItOffline");
+            var appDir = AppPaths.LocalDataFolder;
 
             if (!System.IO.Directory.Exists(appDir))
             {
@@ -153,7 +152,7 @@ public class InitializationService
                 Log.Information("Created application directory: {Path}", appDir);
             }
 
-            var logsDir = System.IO.Path.Combine(appDir, "logs");
+            var logsDir = AppLog.Folder;
             if (!System.IO.Directory.Exists(logsDir))
             {
                 System.IO.Directory.CreateDirectory(logsDir);
@@ -504,7 +503,7 @@ public class InitializationService
                 {
                     var logDir = !string.IsNullOrWhiteSpace(pendingResult.LogPath)
                         ? System.IO.Path.GetDirectoryName(pendingResult.LogPath)
-                        : System.IO.Path.Combine(AppPaths.LocalRoot, "Jo3ba", "logs");
+                        : AppLog.Folder;
                     notificationService?.Show(new Models.AppNotification
                     {
                         Type = Models.NotificationType.Error,

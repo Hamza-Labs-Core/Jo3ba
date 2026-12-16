@@ -20,10 +20,10 @@ public static class StartupSettings
     };
 
     /// <summary>The settings file Settings saves.</summary>
-    public static string SettingsPath => Path.Combine(AppPaths.RoamingRoot, "Make-It-Offline", "settings.json");
+    public static string SettingsPath => Path.Combine(AppPaths.RoamingDataFolder, "settings.json");
 
     /// <summary>An older place Splunk settings were read from; still read when there is nothing in Settings.</summary>
-    public static string LegacySettingsPath => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "appsettings.json");
+    public static string LegacySettingsPath => Path.Combine(AppPaths.LocalDataFolder, "appsettings.json");
 
     /// <summary>Read a settings file, or null when it is missing or cannot be read.</summary>
     public static AppSettings? Read(string path)
@@ -89,7 +89,7 @@ public static class StartupSettings
             Host = Value("MAKEITOFFLINE_SPLUNK_HOST", defaults.Host),
             Token = Value("MAKEITOFFLINE_SPLUNK_TOKEN", string.Empty),
             Index = Value("MAKEITOFFLINE_SPLUNK_INDEX", "main"),
-            Source = Value("MAKEITOFFLINE_SPLUNK_SOURCE", "makeitoffline"),
+            Source = Value("MAKEITOFFLINE_SPLUNK_SOURCE", "jo3ba"),
             SourceType = Value("MAKEITOFFLINE_SPLUNK_SOURCETYPE", "_json"),
             SkipCertificateValidation = string.Equals(
                 getVariable("MAKEITOFFLINE_SPLUNK_SKIP_CERT_VALIDATION"), "true", StringComparison.OrdinalIgnoreCase)

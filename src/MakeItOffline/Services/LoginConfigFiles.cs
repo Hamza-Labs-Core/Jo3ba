@@ -8,14 +8,14 @@ namespace MakeItOffline.Avalonia.Services;
 /// A site login reaches yt-dlp through a config file of its own (<c>--config-locations</c>), never as
 /// <c>--password</c> on the command line, where other local users could read it in the process list and the app
 /// would show it in the terminal. Each download gets its own folder under
-/// &lt;LocalRoot&gt;/Make-It-Offline/temp/logins, readable by the user only, deleted when the download ends; folders
+/// &lt;LocalRoot&gt;/Jo3ba/temp/logins, readable by the user only, deleted when the download ends; folders
 /// left by a crash are removed at the next start.
 /// </summary>
 public static class LoginConfigFiles
 {
     public const string Mask = "***";
 
-    public static string Folder => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "temp", "logins");
+    public static string Folder => Path.Combine(AppPaths.LocalDataFolder, "temp", "logins");
 
     /// <summary>Writes the file and returns its path.</summary>
     public static string Create(string username, string password)

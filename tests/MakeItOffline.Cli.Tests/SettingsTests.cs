@@ -508,7 +508,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     public async Task VpnConfigs_ShouldBeImportedFromOneFolderDialog()
     {
         await PageAsync("Network");
-        var tools = Path.Combine(app.Root, "Local", "Make-It-Offline", "vpn", "tools");
+        var tools = Path.Combine(app.Root, "Local", "Jo3ba", "vpn", "tools");
         Directory.CreateDirectory(tools);
         var executable = OperatingSystem.IsWindows() ? "wireproxy.exe" : "wireproxy";
         File.Copy(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-yt-dlp.exe" : "fake-yt-dlp"),
@@ -582,7 +582,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     {
         await PageAsync("Library & storage");
         await app.RunAsync("click", "button:Open data folder");
-        (await app.RunAsync("opened")).Should().Contain(Path.Combine("Local", "Make-It-Offline"));
+        (await app.RunAsync("opened")).Should().Contain(Path.Combine("Local", "Jo3ba"));
     }
 
     [Fact]

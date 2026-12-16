@@ -11,7 +11,7 @@ using MakeItOffline.Avalonia.Models.Search;
 namespace MakeItOffline.Avalonia.Data;
 
 /// <summary>
-/// Entity Framework DbContext for Make-It-Offline database
+/// Entity Framework DbContext for Jo3ba database
 /// </summary>
 public class MakeItOfflineDbContext : DbContext
 {

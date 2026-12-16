@@ -128,7 +128,7 @@ public class DownloadSettings
             return null;
 
         return string.IsNullOrWhiteSpace(DownloadArchivePath)
-            ? System.IO.Path.Combine(Services.AppPaths.LocalRoot, "MakeItOffline", "download-archive.txt")
+            ? System.IO.Path.Combine(Services.AppPaths.LocalDataFolder, "download-archive.txt")
             : DownloadArchivePath.Trim();
     }
 

@@ -42,7 +42,7 @@ public partial class LogActions : UserControl
             "Addresses, titles, names and paths are hidden, so it is safe to share.\n" +
             "Right-click to copy the full log instead: it shows your addresses, titles and paths.");
         ToolTip.SetTip(CopyFullLogItem,
-            $"Copy the newest {AppLog.CopiedLines} lines of the full log (makeitoffline-*.log). " +
+            $"Copy the newest {AppLog.CopiedLines} lines of the full log (jo3ba-*.log). " +
             "It shows the addresses, titles, channel names and folders of your library: check it before sharing.");
         ToolTip.SetTip(OpenLogFolderButton, AppLog.Folder);
         Update();

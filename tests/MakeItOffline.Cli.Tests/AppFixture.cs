@@ -44,7 +44,7 @@ public sealed class AppFixture : IAsyncLifetime
     /// <summary>The home folder the app looks for browsers and cookies files in; empty unless a test adds them.</summary>
     public string BrowserHome => Path.Combine(Root, "browser-home");
 
-    public string SettingsPath => Path.Combine(Root, "Roaming", "Make-It-Offline", "settings.json");
+    public string SettingsPath => Path.Combine(Root, "Roaming", "Jo3ba", "settings.json");
 
     public async Task InitializeAsync()
     {
@@ -110,7 +110,7 @@ public sealed class AppFixture : IAsyncLifetime
         var settings = ReadSettings();
         configure?.Invoke(settings);
 
-        var file = Path.Combine(root, "Roaming", "Make-It-Offline", "settings.json");
+        var file = Path.Combine(root, "Roaming", "Jo3ba", "settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllTextAsync(file, JsonSerializer.Serialize(settings));
 
@@ -126,7 +126,7 @@ public sealed class AppFixture : IAsyncLifetime
 
         public MakeItOfflineDbContext OpenDatabase()
         {
-            var path = Path.Combine(root, "Local", "Make-It-Offline", "makeitoffline.db");
+            var path = Path.Combine(root, "Local", "Jo3ba", "jo3ba.db");
             var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite($"Data Source={path}").Options;
             return new MakeItOfflineDbContext(options);
         }
@@ -244,7 +244,7 @@ public sealed class AppFixture : IAsyncLifetime
     /// </summary>
     public string ReadLog(string text)
     {
-        var file = Directory.GetFiles(Path.Combine(Root, "Local", "Make-It-Offline", "logs")).Order().Last();
+        var file = Directory.GetFiles(Path.Combine(Root, "Local", "Jo3ba", "logs")).Order().Last();
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);
         return string.Join('\n', reader.ReadToEnd().Split('\n').Where(l => l.Contains(text) || l.Contains("slot")).TakeLast(25));

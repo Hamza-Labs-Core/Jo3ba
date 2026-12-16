@@ -78,7 +78,7 @@ public class AppUpdateService : IAppUpdateService
         _assetNameProvider = assetNameProvider ?? GetPlatformAssetName;
         _executableNameProvider = executableNameProvider ?? GetExecutableName;
         _installDirectoryProvider = installDirectoryProvider ?? (() => AppContext.BaseDirectory);
-        _updatesRootProvider = updatesRootProvider ?? (() => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "updates"));
+        _updatesRootProvider = updatesRootProvider ?? (() => Path.Combine(AppPaths.LocalDataFolder, "updates"));
         _releasesApiUrlProvider = releasesApiUrlProvider ?? GetReleasesApiUrl;
         _processStarter = processStarter ?? (psi => Process.Start(psi));
         _allowCustomTestUrls = allowCustomTestUrls ?? (httpClient != null);
@@ -115,23 +115,52 @@ public class AppUpdateService : IAppUpdateService
         }
     }
 
+    /// <summary>The start of the release archive names, as in Jo3ba-Windows-x64.zip.</summary>
+    public const string AssetPrefix = "Jo3ba-";
+
+    /// <summary>
+    /// The start of the archive names before the rename (MakeItOffline-Windows-x64.zip). Releases publish both
+    /// names for a while, so versions from before the rename can still update; this version uses them only when a
+    /// release has no Jo3ba archive.
+    /// </summary>
+    public const string LegacyAssetPrefix = "MakeItOffline-";
+
+    /// <summary>The program's name before the rename, without .exe.</summary>
+    public const string LegacyExecutableBaseName = "MakeItOffline.Avalonia";
+
     public static string? GetPlatformAssetName()
     {
         if (OperatingSystem.IsWindows())
-            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "MakeItOffline-Windows-x64.zip" : null;
+            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? AssetPrefix + "Windows-x64.zip" : null;
 
         if (OperatingSystem.IsLinux())
-            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "MakeItOffline-Linux-x64.tar.gz" : null;
+            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? AssetPrefix + "Linux-x64.tar.gz" : null;
 
         // Macs with Apple Silicon only: Intel Macs are no longer built
         if (OperatingSystem.IsMacOS())
-            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "MakeItOffline-macOS-arm64.tar.gz" : null;
+            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? AssetPrefix + "macOS-arm64.tar.gz" : null;
 
         return null;
     }
 
+    /// <summary>The archive name before the rename for an archive name, or null when it has no other name.</summary>
+    internal static string? LegacyAssetName(string? assetName) =>
+        assetName != null && assetName.StartsWith(AssetPrefix, StringComparison.Ordinal)
+            ? LegacyAssetPrefix + assetName[AssetPrefix.Length..]
+            : null;
+
     public static string GetExecutableName() =>
-        OperatingSystem.IsWindows() ? "MakeItOffline.Avalonia.exe" : "MakeItOffline.Avalonia";
+        OperatingSystem.IsWindows() ? "Jo3ba.exe" : "Jo3ba";
+
+    /// <summary>The program's file name before the rename: MakeItOffline.Avalonia(.exe).</summary>
+    public static string GetLegacyExecutableName() =>
+        OperatingSystem.IsWindows() ? LegacyExecutableBaseName + ".exe" : LegacyExecutableBaseName;
+
+    /// <summary>The program's file name before the rename for a program name, keeping its .exe or not.</summary>
+    internal static string LegacyExecutableNameFor(string executableName) =>
+        executableName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? LegacyExecutableBaseName + ".exe"
+            : LegacyExecutableBaseName;
 
     /// <summary>
     /// Validates that a URL is safe to open in the user's browser (strictly HTTPS, or loopback when explicitly overridden).
@@ -460,7 +489,18 @@ public class AppUpdateService : IAppUpdateService
             var stagedExePath = Path.Combine(extractedDir, exeName);
             if (!File.Exists(stagedExePath))
             {
-                return Fail($"Extracted release archive did not contain expected executable '{exeName}'.", terminal);
+                // A release from before the rename holds only the old program name
+                var legacyName = LegacyExecutableNameFor(exeName);
+                if (File.Exists(Path.Combine(extractedDir, legacyName)))
+                {
+                    terminal.AppendLine($"The archive has the program under its old name, {legacyName}.");
+                    exeName = legacyName;
+                    stagedExePath = Path.Combine(extractedDir, exeName);
+                }
+                else
+                {
+                    return Fail($"Extracted release archive did not contain expected executable '{exeName}'.", terminal);
+                }
             }
 
             UpdateArchiveExtractor.EnsureExecutablePermissions(stagedExePath);
@@ -563,7 +603,7 @@ public class AppUpdateService : IAppUpdateService
 
             var installDir = _installDirectoryProvider();
             var updatesRoot = _updatesRootProvider();
-            var logsDir = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "logs");
+            var logsDir = AppLog.Folder;
             var resultFile = Path.Combine(updatesRoot, ResultMarkerFileName);
             var updaterLogFile = Path.Combine(logsDir, "updater.log");
 
@@ -776,6 +816,8 @@ public class AppUpdateService : IAppUpdateService
             string? assetDigest = null;
             long? assetSize = null;
             string? checksumUrl = null;
+            var legacyAssetName = LegacyAssetName(targetAssetName);
+            var foundTarget = false;
 
             if (release.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
             {
@@ -794,11 +836,17 @@ public class AppUpdateService : IAppUpdateService
                         checksumUrl = url;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(targetAssetName) &&
-                        string.Equals(name, targetAssetName, StringComparison.OrdinalIgnoreCase))
+                    // The Jo3ba archive wins; the archive with the name from before the rename is taken when it is the only one
+                    var isTarget = !string.IsNullOrWhiteSpace(targetAssetName) &&
+                                   string.Equals(name, targetAssetName, StringComparison.OrdinalIgnoreCase);
+                    var isLegacy = legacyAssetName != null &&
+                                   string.Equals(name, legacyAssetName, StringComparison.OrdinalIgnoreCase);
+                    if (isTarget || (isLegacy && !foundTarget))
                     {
+                        foundTarget |= isTarget;
                         assetName = name;
                         downloadUrl = url;
+                        assetSize = null;
                         if (asset.TryGetProperty("size", out var sizeProp) && sizeProp.ValueKind == JsonValueKind.Number && sizeProp.TryGetInt64(out var parsedSize))
                             assetSize = parsedSize;
                         assetDigest = NormalizeSha256(TryGetString(asset, "digest"));

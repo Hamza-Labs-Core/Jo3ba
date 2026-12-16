@@ -32,7 +32,7 @@ public sealed class WindowsVideoClickInputTests(ITestOutputHelper output)
         var clip = Path.Combine(app.Downloads, "clicks.mp4");
         File.Copy(FindClip(), clip);
 
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "MakeItOffline.Avalonia.exe"))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Jo3ba.exe"))
         {
             WorkingDirectory = AppContext.BaseDirectory,
             UseShellExecute = false,

@@ -138,73 +138,73 @@
     "ds_app_health": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" earliest=-5m | stats count as event_count | eval health = if(event_count > 0, \"Healthy\", \"No Data\") | fields health"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") earliest=-5m | stats count as event_count | eval health = if(event_count > 0, \"Healthy\", \"No Data\") | fields health"
       }
     },
     "ds_error_count": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" Level=Error OR Level=Fatal | stats count"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") Level=Error OR Level=Fatal | stats count"
       }
     },
     "ds_download_count": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" \"Download completed\" | stats count"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") \"Download completed\" | stats count"
       }
     },
     "ds_avg_download_time": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" duration | spath input=_raw output=duration path=duration | stats avg(duration) as avg_duration | eval avg_duration=round(avg_duration, 2) | fields avg_duration"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") duration | spath input=_raw output=duration path=duration | stats avg(duration) as avg_duration | eval avg_duration=round(avg_duration, 2) | fields avg_duration"
       }
     },
     "ds_log_activity": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" | spath input=_raw output=Level path=Level | eval log_level=coalesce(Level, \"Unknown\") | timechart span=1h count by log_level"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") | spath input=_raw output=Level path=Level | eval log_level=coalesce(Level, \"Unknown\") | timechart span=1h count by log_level"
       }
     },
     "ds_error_distribution": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" Level=Error OR Level=Fatal | spath input=_raw output=Properties.Context path=Properties.Context | eval error_type=coalesce('Properties.Context', \"Unknown\") | stats count by error_type"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") Level=Error OR Level=Fatal | spath input=_raw output=Properties.Context path=Properties.Context | eval error_type=coalesce('Properties.Context', \"Unknown\") | stats count by error_type"
       }
     },
     "ds_recent_errors": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" Level=Error OR Level=Fatal earliest=-1h | spath input=_raw output=RenderedMessage path=RenderedMessage | spath input=_raw output=Properties.Context path=Properties.Context | eval error_type=coalesce('Properties.Context', \"Unknown\") | table _time, RenderedMessage, error_type | rename _time as \"Time\", RenderedMessage as \"Error Message\", error_type as \"Error Type\" | head 20"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") Level=Error OR Level=Fatal earliest=-1h | spath input=_raw output=RenderedMessage path=RenderedMessage | spath input=_raw output=Properties.Context path=Properties.Context | eval error_type=coalesce('Properties.Context', \"Unknown\") | table _time, RenderedMessage, error_type | rename _time as \"Time\", RenderedMessage as \"Error Message\", error_type as \"Error Type\" | head 20"
       }
     },
     "ds_download_stats": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" (\"Download completed\" OR \"Download failed\") | spath input=_raw output=RenderedMessage path=RenderedMessage | eval status=if(match(RenderedMessage, \"completed\"), \"Success\", \"Failed\") | timechart span=1h count by status"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") (\"Download completed\" OR \"Download failed\") | spath input=_raw output=RenderedMessage path=RenderedMessage | eval status=if(match(RenderedMessage, \"completed\"), \"Success\", \"Failed\") | timechart span=1h count by status"
       }
     },
     "ds_top_errors": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" Level=Error | spath input=_raw output=RenderedMessage path=RenderedMessage | stats count by RenderedMessage | sort -count | head 10 | rename RenderedMessage as \"Error Message\", count as \"Count\""
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") Level=Error | spath input=_raw output=RenderedMessage path=RenderedMessage | stats count by RenderedMessage | sort -count | head 10 | rename RenderedMessage as \"Error Message\", count as \"Count\""
       }
     },
     "ds_performance_metrics": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" duration | spath input=_raw output=duration path=duration | timechart span=1h avg(duration) as \"Avg Duration (sec)\""
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") duration | spath input=_raw output=duration path=duration | timechart span=1h avg(duration) as \"Avg Duration (sec)\""
       }
     },
     "ds_active_machines": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" | stats dc(host) as machine_count"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") | stats dc(host) as machine_count"
       }
     },
     "ds_success_rate": {
       "type": "ds.search",
       "options": {
-        "query": "index=main source=\"makeitoffline\" (\"Download completed\" OR \"Download failed\") | spath input=_raw output=RenderedMessage path=RenderedMessage | eval status=if(match(RenderedMessage, \"completed\"), \"success\", \"failed\") | stats count(eval(status=\"success\")) as success, count(eval(status=\"failed\")) as failed | eval success_rate=round((success/(success+failed))*100, 2) | fields success_rate"
+        "query": "index=main (source=\"jo3ba\" OR source=\"makeitoffline\") (\"Download completed\" OR \"Download failed\") | spath input=_raw output=RenderedMessage path=RenderedMessage | eval status=if(match(RenderedMessage, \"completed\"), \"success\", \"failed\") | stats count(eval(status=\"success\")) as success, count(eval(status=\"failed\")) as failed | eval success_rate=round((success/(success+failed))*100, 2) | fields success_rate"
       }
     }
   },
@@ -361,6 +361,6 @@
     ],
     "globalInputs": ["input_global_trp"]
   },
-  "description": "Comprehensive monitoring dashboard for Make-It-Offline application. Tracks application health, download statistics, errors, and performance metrics in real-time.",
-  "title": "Make-It-Offline Monitoring"
+  "description": "Comprehensive monitoring dashboard for the Jo3ba application. Tracks application health, download statistics, errors, and performance metrics in real-time.",
+  "title": "Jo3ba Monitoring"
 }

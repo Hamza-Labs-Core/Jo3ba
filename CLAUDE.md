@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Jo3ba** is a modern replacement for [Tartube](https://github.com/axcore/tartube) - a video downloading and management application built on yt-dlp. It is a working desktop app in public beta.
 
-Use "Jo3ba" in all user-facing text, docs and links, and do not mention any earlier product name. The GitHub repository is `Hamza-Labs-Core/Jo3ba`. Internal identifiers keep the `MakeItOffline` / `Make-It-Offline` spelling because existing installs and the updater depend on them: the data folders (`Make-It-Offline`), `AppPaths`, the `MAKEITOFFLINE_*` variables, namespaces, project, assembly and executable names, release archive names (`MakeItOffline-<OS>-<arch>`), log and database file names (`makeitoffline-*.log`, `makeitoffline.db`), the automation pipe, secret-store names and the Proton WireGuard device name. Brand sources and render scripts are in `src/MakeItOffline/Assets/Brand`, `design/brand` and `scripts/brand`.
+Use "Jo3ba" in all user-facing text, docs and links, and do not mention any earlier product name. The GitHub repository is `Hamza-Labs-Core/Jo3ba`. On-disk names are Jo3ba: the data folders (`<LocalAppData>/Jo3ba`, `<AppData>/Jo3ba`, see `AppPaths`), the default download folder (`Videos/Jo3ba`), the program (`Jo3ba(.exe)`, the `AssemblyName`; `avares://Jo3ba/...`), release archives (`Jo3ba-<OS>-<arch>`), the full log (`jo3ba-*.log`), a new database (`jo3ba.db`), backups (`jo3ba-*.db`) and the startup entries. On first start, `Services/DataFolderMigration.cs` moves an old `Make-It-Offline` (and `MakeItOffline`) data folder to `Jo3ba` and rewrites paths in settings, `databases.json` and the libraries; an existing `makeitoffline.db` keeps its name. Releases also publish `MakeItOffline-<OS>-<arch>` archives with a `MakeItOffline.Avalonia(.exe)` copy so the 0.3.50-beta updater can update (see VERSIONING.md, "Release archives"). These keep the old spelling on purpose: namespaces and project names (code only, `RootNamespace` stays `MakeItOffline.Avalonia` because it names the embedded interface text), the `MAKEITOFFLINE_*` variables, the automation pipe, secret-store service names and the DPAPI/AES associated-data strings (they unlock stored passwords), and the Proton WireGuard device name (`Make-It-Offline`). Brand sources and render scripts are in `src/MakeItOffline/Assets/Brand`, `design/brand` and `scripts/brand`.
 
 ### Current Status
 - **Version**: 0.3.49-beta (see `CHANGELOG.md`; releases are tagged `v<version>` and published by `.github/workflows/release.yml`)
@@ -77,7 +77,7 @@ The original Phases 1-3 (foundation, essential features, advanced features) have
 - **VERSIONING.md**: Version numbers and where they live
 - **docs/user-guide.md**: End-user guide, including troubleshooting
 - **docs/settings.md**: Which settings page each setting belongs on
-- **docs/LOGGING-GUIDE.md**: The two logs (`app-*.log` with personal details hidden, `makeitoffline-*.log` full)
+- **docs/LOGGING-GUIDE.md**: The two logs (`app-*.log` with personal details hidden, `jo3ba-*.log` full)
 - **CLI.md**: The `mio` command line that drives the app's windows
 - **.github/copilot-instructions.md** and **.github/agents/**: AI assistant role definitions
 

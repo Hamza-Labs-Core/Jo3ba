@@ -29,7 +29,7 @@ public class AppPathsTests
     public void DefaultDownloadFolder_WhenDataRootIsSet_ShouldNotBeTheRealVideosFolder()
     {
         AppPaths.VideosRoot.Should().Be(Path.Combine(DataRoot, "Videos"));
-        AppPaths.DefaultDownloadFolder.Should().Be(Path.Combine(DataRoot, "Videos", "Make-It-Offline"));
+        AppPaths.DefaultDownloadFolder.Should().Be(Path.Combine(DataRoot, "Videos", "Jo3ba"));
         new MakeItOffline.Avalonia.Models.AppSettings().DownloadFolder.Should().Be(AppPaths.DefaultDownloadFolder);
     }
 
@@ -39,7 +39,7 @@ public class AppPathsTests
         var path = new SettingsService().GetSettingsPath();
 
         path.Should().StartWith(DataRoot);
-        path.Should().NotBe(Path.Combine(RealRoaming, "Make-It-Offline", "settings.json"));
+        path.Should().NotBe(Path.Combine(RealRoaming, "Jo3ba", "settings.json"));
     }
 
     [Fact]
@@ -48,6 +48,6 @@ public class AppPathsTests
         var path = MakeItOfflineDbContext.DatabasePath;
 
         path.Should().StartWith(DataRoot);
-        path.Should().NotBe(Path.Combine(RealLocal, "Make-It-Offline", "makeitoffline.db"));
+        path.Should().NotBe(Path.Combine(RealLocal, "Jo3ba", "jo3ba.db"));
     }
 }

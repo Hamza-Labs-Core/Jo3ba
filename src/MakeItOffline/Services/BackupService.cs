@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Copies of the app's database in <c>&lt;LocalRoot&gt;/Make-It-Offline/backups</c>. Copies are made with SQLite's online
+/// Copies of the app's database in <c>&lt;LocalRoot&gt;/Jo3ba/backups</c>. Copies are made with SQLite's online
 /// backup, because the database runs in WAL mode and a plain file copy can miss committed changes. Every copy is
 /// checked with <c>PRAGMA integrity_check</c> before it is kept.
 /// </summary>
@@ -27,7 +27,10 @@ public sealed partial class BackupService : IBackupService
     /// <summary>How long backups made before a change are kept, whatever the backup count.</summary>
     public static readonly TimeSpan BeforeChangeKeepTime = TimeSpan.FromDays(30);
 
-    private const string FilePrefix = "makeitoffline-";
+    private const string FilePrefix = "jo3ba-";
+
+    // Backups made before the rename keep their names and are still listed and restored
+    private const string LegacyFilePrefix = "makeitoffline-";
     private const string TimeFormat = "yyyyMMdd-HHmmss";
 
     private readonly AppSettings _settings;
@@ -55,7 +58,7 @@ public sealed partial class BackupService : IBackupService
     }
 
     /// <summary>Where the app keeps its backups.</summary>
-    public static string DefaultFolder => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "backups");
+    public static string DefaultFolder => Path.Combine(AppPaths.LocalDataFolder, "backups");
 
     private readonly string? _backupsFolder;
     private readonly string? _databasePath;
@@ -70,10 +73,15 @@ public sealed partial class BackupService : IBackupService
         if (AppPaths.SamePath(path, normalizedDefault))
             return Path.Combine(Path.GetDirectoryName(normalizedDefault)!, "backups");
 
+        return Path.Combine(Path.GetDirectoryName(normalizedDefault)!, "library-backups", LibraryBackupsKey(path));
+    }
+
+    /// <summary>The name of the folder that holds the backups of a library other than the default one.</summary>
+    internal static string LibraryBackupsKey(string path)
+    {
         var normalized = AppPaths.NormalizePath(path);
         var key = OperatingSystem.IsWindows() ? normalized.ToUpperInvariant() : normalized;
-        return Path.Combine(Path.GetDirectoryName(normalizedDefault)!, "library-backups",
-            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key))));
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
     }
 
     public string DatabasePath => _databasePath ?? MakeItOfflineDbContext.GetDatabasePath();
@@ -171,7 +179,8 @@ public sealed partial class BackupService : IBackupService
                 return [];
             }
 
-            return new DirectoryInfo(backupsFolder).GetFiles(FilePrefix + "*.db")
+            var folder = new DirectoryInfo(backupsFolder);
+            return folder.GetFiles(FilePrefix + "*.db").Concat(folder.GetFiles(LegacyFilePrefix + "*.db"))
                 .Select(Describe)
                 .OfType<BackupInfo>()
                 .OrderByDescending(b => b.CreatedAt)
@@ -609,7 +618,7 @@ public sealed partial class BackupService : IBackupService
         return new BackupInfo(file.FullName, created, file.Length, kind, reason);
     }
 
-    [GeneratedRegex(@"^makeitoffline-(?<time>\d{8}-\d{6})(?:-(?<kind>manual|before-(?<reason>.+?)))?(?:_\d+)?\.db$")]
+    [GeneratedRegex(@"^(?:jo3ba|makeitoffline)-(?<time>\d{8}-\d{6})(?:-(?<kind>manual|before-(?<reason>.+?)))?(?:_\d+)?\.db$")]
     private static partial Regex BackupNamePattern();
 
     private static string Sanitize(string text) => Regex.Replace(text, "[^A-Za-z0-9-]+", "-").Trim('-');

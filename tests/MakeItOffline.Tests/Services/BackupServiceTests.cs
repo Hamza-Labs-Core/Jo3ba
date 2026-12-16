@@ -70,7 +70,7 @@ public class BackupServiceTests : IDisposable
         CountRows(result.Path!, "Items").Should().Be(3);
         File.Exists(result.Path + "-wal").Should().BeFalse("a backup is one file");
         ReadScalar(result.Path!, "PRAGMA journal_mode;").Should().Be("delete");
-        Path.GetFileName(result.Path).Should().Be("makeitoffline-20261201-100000-manual.db");
+        Path.GetFileName(result.Path).Should().Be("jo3ba-20261201-100000-manual.db");
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class BackupServiceTests : IDisposable
         var report = await CreateService().PrepareDatabaseAsync();
 
         report.BeforeChange!.Success.Should().BeTrue(report.BeforeChange.Message);
-        Path.GetFileName(report.BeforeChange.Path).Should().Be($"makeitoffline-20261201-100000-before-{last[(last.IndexOf('_') + 1)..]}.db");
+        Path.GetFileName(report.BeforeChange.Path).Should().Be($"jo3ba-20261201-100000-before-{last[(last.IndexOf('_') + 1)..]}.db");
     }
 
     [Fact]

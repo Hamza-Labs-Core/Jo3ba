@@ -17,14 +17,31 @@ The code:
 
 ## Platforms
 
-Releases are built by `.github/workflows/release.yml` for three targets. Each has one archive, and the updater
-picks the one for the running OS and processor:
+Releases are built by `.github/workflows/release.yml` for three targets. The updater picks the archive for the
+running OS and processor:
 
 | Platform | Archive |
 |---|---|
-| Windows x64 | `MakeItOffline-Windows-x64.zip` |
-| Linux x64 | `MakeItOffline-Linux-x64.tar.gz` |
-| macOS Apple Silicon (arm64) | `MakeItOffline-macOS-arm64.tar.gz` |
+| Windows x64 | `Jo3ba-Windows-x64.zip` |
+| Linux x64 | `Jo3ba-Linux-x64.tar.gz` |
+| macOS Apple Silicon (arm64) | `Jo3ba-macOS-arm64.tar.gz` |
+
+### Archives with the old name
+
+Versions up to 0.3.50-beta look for `MakeItOffline-<OS>-<arch>` archives with a program named
+`MakeItOffline.Avalonia(.exe)` in them. So that they can still update, each release also has an archive with the old
+name. It holds the same files plus a copy of the program named `MakeItOffline.Avalonia(.exe)`.
+
+The old updater starts that copy with `--apply-update`. The copy is the new version, so the new `AppUpdateApplier`
+does the install (`ProgramRename` in `Services/AppUpdateApplier.cs`): when the staged files hold `Jo3ba(.exe)`, it
+installs everything except the old-named copy, removes `MakeItOffline.Avalonia(.exe)` from the install folder (a copy
+stays in `backup/`, so a rollback restores it) and starts `Jo3ba(.exe)`. The new version then moves the data folders
+(see "Your data moves to the Jo3ba folder" in the user guide).
+
+The new updater looks for the `Jo3ba-` archive first and takes the `MakeItOffline-` one only when a release has no
+other. When the staged files hold only `MakeItOffline.Avalonia(.exe)`, it installs and starts that.
+
+[VERSIONING.md](../../VERSIONING.md#release-archives) says when the old names can go.
 
 On any other platform (for example an Intel Mac) the app can still find a newer version but cannot install it;
 it offers the release page instead.
@@ -72,8 +89,8 @@ Progress and messages also go to a terminal session named "Jo3ba update" (Queue 
    folder.
 5. `UpdateArchiveExtractor` extracts it into `extracted/`. Entries that would land outside the folder, and links,
    are refused. On Linux and macOS, file modes are kept and the main program is made executable.
-6. The program (`MakeItOffline.Avalonia.exe` on Windows, `MakeItOffline.Avalonia` elsewhere) must exist in the
-   extracted files.
+6. The program (`Jo3ba.exe` on Windows, `Jo3ba` elsewhere) must exist in the extracted files. An archive from
+   before the rename holds `MakeItOffline.Avalonia(.exe)` instead, which is then used.
 
 When this succeeds, an "Update Ready" notice and the Settings page offer **Restart & Update**. On failure an
 "App update failed" notice offers **View update output**, which opens the terminal session.
@@ -103,7 +120,9 @@ it sets up logging or the UI:
 4. On Windows, if Windows still refuses to overwrite the main program, it replaces it with `File.Replace`, which
    renames the old file on the same drive first.
 5. On any error it deletes the new files, restores the backups and writes a failure result.
-6. Writes `update-result.json` and starts the program again (unless `--no-relaunch`).
+6. When the new files hold `Jo3ba(.exe)`, removes `MakeItOffline.Avalonia(.exe)` from the install folder (see
+   "Archives with the old name").
+7. Writes `update-result.json` and starts the program again (unless `--no-relaunch`).
 
 ### 4. After the restart
 
@@ -112,11 +131,11 @@ At startup the app reads and deletes `update-result.json` and removes old stagin
 
 ## Files
 
-Everything lives under the local data folder (`%LOCALAPPDATA%\Make-It-Offline` on Windows, or under
+Everything lives under the local data folder (`%LOCALAPPDATA%\Jo3ba` on Windows, or under
 `MAKEITOFFLINE_DATA_ROOT` when that variable is set):
 
 ```text
-Make-It-Offline/
+Jo3ba/
 ├── logs/
 │   └── updater.log                 # what the updater did after the app closed
 └── updates/

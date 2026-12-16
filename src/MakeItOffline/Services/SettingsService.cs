@@ -34,8 +34,7 @@ public class SettingsService : ISettingsService
         _logger = LoggerService.ForContext<SettingsService>();
         if (string.IsNullOrWhiteSpace(customSettingsPath))
         {
-            var appDataPath = AppPaths.RoamingRoot;
-            var appFolder = Path.Combine(appDataPath, "Make-It-Offline");
+            var appFolder = AppPaths.RoamingDataFolder;
             Directory.CreateDirectory(appFolder);
             _settingsPath = Path.Combine(appFolder, "settings.json");
         }

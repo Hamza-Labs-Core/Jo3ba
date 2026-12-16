@@ -629,18 +629,40 @@ version (**More options → About**), your system, the steps, the error message 
 
 | What | Where |
 |---|---|
-| Settings (`settings.json`) | The app's folder in your user settings folder: `%APPDATA%` on Windows, `~/.config` on Linux and macOS |
-| Library database | The data folder |
+| Settings (`settings.json`) | The `Jo3ba` folder in your user settings folder: `%APPDATA%\Jo3ba` on Windows, `~/.config/Jo3ba` on Linux and macOS |
+| Library database | The data folder: `%LOCALAPPDATA%\Jo3ba` on Windows, usually `~/.local/share/Jo3ba` on Linux. A new library is `jo3ba.db`; one made before 0.3.51 keeps the name `makeitoffline.db`. |
 | Logs | The `logs` folder in the data folder |
 | Backups | The `backups` folder in the data folder. **Settings → Library & storage → Backups → Open backups folder** opens it. |
-| Downloads | A folder in your Videos folder (Movies on macOS) unless you change it. **Settings → Downloads → Download folder → Open** opens it. |
+| Downloads | `Jo3ba` in your Videos folder (Movies on macOS) unless you change it. **Settings → Downloads → Download folder → Open** opens it. |
 
 **Settings → Library & storage → Data folder → Open Folder** opens the data folder.
+
+### Your data moves to the Jo3ba folder
+
+Versions up to 0.3.50-beta kept their data in folders named `Make-It-Offline`. The first time a newer version starts,
+it moves them:
+
+- `%LOCALAPPDATA%\Make-It-Offline` to `%LOCALAPPDATA%\Jo3ba` (library, logs, thumbnails, backups, VPN files)
+- `%APPDATA%\Make-It-Offline` to `%APPDATA%\Jo3ba` (settings and the list of databases)
+- On Linux and macOS, the same folders under `~/.local/share` and `~/.config`
+
+It also changes the paths in your settings and library that pointed into the old folders. Your download folder does
+not move. If your settings named no download folder, downloads keep going to `Videos\Make-It-Offline`, where your
+files are.
+
+Nothing is deleted. The app renames the folder in one step. If it cannot (a file is in use), it copies the folder,
+checks the copy, and uses it; the old folder stays, with a note `MOVED-TO-JO3BA.txt` in it. You can delete the old
+folder once the app works. If the copy fails too, the app keeps using the old folder and tries again at the next
+start. Each step is in the full log (`jo3ba-*.log`), in lines that start with `Data folders:`.
+
+The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update removes `MakeItOffline.Avalonia.exe`, so pin
+`Jo3ba.exe` to the taskbar or Start menu again. If **Start with the system** is on, the app changes the login entry
+to the new program itself.
 
 The logs folder has two logs per day:
 
 - `app-YYYYMMDD.log`: steps, timings and errors, with addresses, titles, names and paths hidden. Share this one.
-- The other daily log is the full log, including download details.
+- `jo3ba-YYYYMMDD.log`: the full log, including download details. Logs from before 0.3.51 are named `makeitoffline-YYYYMMDD.log`.
 
 Extra databases made under **Databases** can be anywhere you chose; the list of them is `databases.json` in the
 settings folder.

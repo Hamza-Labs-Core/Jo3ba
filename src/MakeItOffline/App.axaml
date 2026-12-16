@@ -13,10 +13,10 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <!-- Theme Resources -->
-                <ResourceInclude Source="avares://MakeItOffline.Avalonia/Themes/BaseTheme.axaml"/>
-                <ResourceInclude Source="avares://MakeItOffline.Avalonia/Themes/ClassicDarkTheme.axaml"/>
-                <ResourceInclude Source="avares://MakeItOffline.Avalonia/Styles/Icons.axaml"/>
-                <ResourceInclude Source="avares://MakeItOffline.Avalonia/Styles/Brand.axaml"/>
+                <ResourceInclude Source="avares://Jo3ba/Themes/BaseTheme.axaml"/>
+                <ResourceInclude Source="avares://Jo3ba/Themes/ClassicDarkTheme.axaml"/>
+                <ResourceInclude Source="avares://Jo3ba/Styles/Icons.axaml"/>
+                <ResourceInclude Source="avares://Jo3ba/Styles/Brand.axaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Converters -->
@@ -51,7 +51,7 @@
     <Application.Styles>
         <FluentTheme />
 
-        <StyleInclude Source="avares://MakeItOffline.Avalonia/Styles/AppStyles.axaml"/>
-        <StyleInclude Source="avares://MakeItOffline.Avalonia/Styles/SettingsStyles.axaml"/>
+        <StyleInclude Source="avares://Jo3ba/Styles/AppStyles.axaml"/>
+        <StyleInclude Source="avares://Jo3ba/Styles/SettingsStyles.axaml"/>
     </Application.Styles>
 </Application>

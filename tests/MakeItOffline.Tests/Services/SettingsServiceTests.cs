@@ -202,7 +202,7 @@ public class SettingsServiceTests : IDisposable
         // Assert
         path.Should().NotBeNullOrEmpty();
         path.Should().EndWith("settings.json");
-        path.Should().Contain("Make-It-Offline");
+        path.Should().Contain(AppPaths.FolderName);
     }
 
     [Fact]

@@ -84,7 +84,7 @@ public partial class DownloadService
 
     private string DownloadFolder => AppDownloadFolder(_settings);
 
-    /// <summary>The app's own download folder: the one set in Settings, or Videos\Make-It-Offline.</summary>
+    /// <summary>The app's own download folder: the one set in Settings, or Videos\Jo3ba.</summary>
     public static string AppDownloadFolder(AppSettings? settings) => string.IsNullOrWhiteSpace(settings?.DownloadFolder)
         ? AppPaths.DefaultDownloadFolder
         : settings.DownloadFolder;

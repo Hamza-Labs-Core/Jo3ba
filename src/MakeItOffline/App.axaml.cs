@@ -107,6 +107,10 @@ public partial class App : Application
             StartTrayAndAlerts();
             UiFreezeWatch.Activity = "Running";
 
+            // The login entry names the program that runs now (Jo3ba, after the rename) and no older one
+            if (mainWindow.DataContext is MainWindowViewModel { Settings.Window.StartWithSystem: true })
+                _ = System.Threading.Tasks.Task.Run(() => StartupRegistrationService.Apply(true));
+
             // From now on the command line can control the windows
             var driver = new UiDriver(desktop, ServiceProvider!);
             _automationServer = new AutomationServer(AutomationChannel.GetName(AppPaths.LocalRoot), driver.ExecuteAsync);

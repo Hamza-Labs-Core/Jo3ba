@@ -13,7 +13,7 @@ namespace MakeItOffline.Cli.Tests;
 [Collection(AppCollection.Name)]
 public sealed class DataTransferTests(AppFixture app) : IAsyncLifetime
 {
-    private string BackupsFolder => Path.Combine(app.Root, "Local", "Make-It-Offline", "backups");
+    private string BackupsFolder => Path.Combine(app.Root, "Local", "Jo3ba", "backups");
 
     public async Task InitializeAsync()
     {

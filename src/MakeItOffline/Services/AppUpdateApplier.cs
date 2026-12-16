@@ -201,7 +201,13 @@ public static class AppUpdateApplier
                 Directory.Delete(backupDirectory, recursive: true);
             Directory.CreateDirectory(backupDirectory);
 
+            var rename = ProgramRename.Plan(normalizedSource, options.ExecutableName);
+            if (rename.LegacyName != null)
+                log.Write($"The program is now {rename.LaunchName}. {rename.LegacyName} is not installed again and the old one is removed.");
+
             var sourceFiles = Directory.GetFiles(normalizedSource, "*", SearchOption.AllDirectories)
+                .Where(p => rename.LegacyName == null ||
+                            !string.Equals(Path.GetRelativePath(normalizedSource, p), rename.LegacyName, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
@@ -246,7 +252,10 @@ public static class AppUpdateApplier
             }
             log.Write($"Skipped {unchanged} unchanged files. Replaced {backedUpFiles.Count}, added {createdFiles.Count}.");
 
-            var targetExecutable = Path.Combine(normalizedTarget, options.ExecutableName);
+            if (rename.LegacyName != null)
+                RetireLegacyProgram(normalizedTarget, rename.LegacyName, backupDirectory, backedUpFiles, log);
+
+            var targetExecutable = Path.Combine(normalizedTarget, rename.LaunchName);
             UpdateArchiveExtractor.EnsureExecutablePermissions(targetExecutable);
 
             WriteResultMarker(options.ResultFilePath, new AppUpdateApplyResult
@@ -300,6 +309,33 @@ public static class AppUpdateApplier
             }
 
             return 1;
+        }
+    }
+
+    /// <summary>
+    /// Takes the program from before the rename (MakeItOffline.Avalonia) out of the install folder once Jo3ba is in
+    /// it, so the old name never starts an old version. A copy stays in the backup, so a rollback brings it back.
+    /// A program that cannot be removed only leaves a line in the log.
+    /// </summary>
+    private static void RetireLegacyProgram(string targetDirectory, string legacyName, string backupDirectory,
+        List<(string RelativePath, string BackupPath, string TargetPath)> backedUpFiles, UpdaterLog log)
+    {
+        var legacy = Path.Combine(targetDirectory, legacyName);
+        if (!File.Exists(legacy))
+            return;
+
+        try
+        {
+            var backup = Path.Combine(backupDirectory, legacyName);
+            File.Copy(legacy, backup, overwrite: true);
+            PreserveUnixMode(legacy, backup);
+            File.Delete(legacy);
+            backedUpFiles.Add((legacyName, backup, legacy));
+            log.Write($"Removed {legacyName}; Jo3ba starts from its new name now.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Write($"WARNING: Could not remove {legacyName}: {ex.Message}. It stays, but it is not updated again.");
         }
     }
 
@@ -572,5 +608,25 @@ public static class AppUpdateApplier
                 // Best effort
             }
         }
+    }
+}
+
+/// <summary>
+/// Which program an update starts. A Jo3ba release that the updater of a version from before the rename downloaded
+/// holds the program twice: as MakeItOffline.Avalonia, which that updater looks for and starts, and as Jo3ba. Then
+/// Jo3ba is installed and started, and the old name is left out.
+/// </summary>
+internal sealed record ProgramRename(string LaunchName, string? LegacyName)
+{
+    public const string BaseName = "Jo3ba";
+
+    public static ProgramRename Plan(string sourceDirectory, string executableName)
+    {
+        var extension = executableName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? ".exe" : string.Empty;
+        var current = BaseName + extension;
+        var legacy = AppUpdateService.LegacyExecutableBaseName + extension;
+        return File.Exists(Path.Combine(sourceDirectory, current))
+            ? new ProgramRename(current, legacy)
+            : new ProgramRename(executableName, null);
     }
 }

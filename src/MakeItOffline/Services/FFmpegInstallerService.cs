@@ -29,7 +29,7 @@ public sealed partial class FFmpegInstallerService
 {
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/yt-dlp/FFmpeg-Builds/releases/latest";
 
-    /// <summary>Common downloader executables supported by Make-It-Offline.</summary>
+    /// <summary>Common downloader executables supported by Jo3ba.</summary>
     public static IReadOnlyList<string> DownloaderPresets { get; } =
     [
         "yt-dlp",
@@ -52,7 +52,7 @@ public sealed partial class FFmpegInstallerService
     }
 
     public static string DefaultToolsDirectory =>
-        Path.Combine(AppPaths.LocalRoot, "MakeItOffline", "tools", "ffmpeg");
+        Path.Combine(AppPaths.LocalDataFolder, "tools", "ffmpeg");
 
     [GeneratedRegex(@"ffmpeg\s+version\s+(?<ver>[^\s]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex VersionRegex();

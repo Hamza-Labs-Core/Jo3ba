@@ -2,9 +2,11 @@
 #r "nuget: Microsoft.Data.Sqlite, 9.0.0"
 using Microsoft.Data.Sqlite;
 
-var dbPath = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Make-It-Offline", "makeitoffline.db");
+// Jo3ba keeps the name makeitoffline.db for a library made before the rename
+var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jo3ba");
+var dbPath = Path.Combine(folder, "jo3ba.db");
+if (!File.Exists(dbPath))
+    dbPath = Path.Combine(folder, "makeitoffline.db");
 
 Console.WriteLine($"Database path: {dbPath}");
 Console.WriteLine($"Exists: {File.Exists(dbPath)}");

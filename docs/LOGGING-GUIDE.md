@@ -6,8 +6,10 @@ same Serilog logger.
 
 ## Where the logs are
 
-The log folder is `Make-It-Offline/logs` under the local application data folder: `%LOCALAPPDATA%` on Windows,
-usually `~/.local/share` on Linux. When the `MAKEITOFFLINE_DATA_ROOT` environment variable is set (the test projects
+The log folder is `Jo3ba/logs` under the local application data folder: `%LOCALAPPDATA%` on Windows,
+usually `~/.local/share` on Linux. Versions up to 0.3.50-beta used `Make-It-Offline/logs`; the first start of a newer
+version moves that folder (see "Your data moves to the Jo3ba folder" in the user guide) and logs each step with the
+prefix `Data folders:`. When the `MAKEITOFFLINE_DATA_ROOT` environment variable is set (the test projects
 set it), all app data, logs included, goes under that folder instead.
 
 In the app, **More options (⋮) → View Logs** opens the folder.
@@ -16,7 +18,7 @@ In the app, **More options (⋮) → View Logs** opens the folder.
 
 | File | What it holds |
 |---|---|
-| `makeitoffline-YYYYMMDD.log` | The full log: every event with every detail, including downloads, yt-dlp output, titles, addresses and paths. |
+| `jo3ba-YYYYMMDD.log` | The full log (named `makeitoffline-YYYYMMDD.log` before 0.3.51): every event with every detail, including downloads, yt-dlp output, titles, addresses and paths. |
 | `app-YYYYMMDD.log` | The app log (`Services/AppHealthLog.cs`): the same events with personal details hidden. Text values such as addresses, titles, channel names, file and folder names and yt-dlp output become `‹hidden›`; numbers, durations, counts and the wording of each message stay. Errors keep their type and stack trace, with addresses and paths in their messages hidden. This is the file to share when asking why the app is slow, freezes or fails. |
 
 Both roll over daily and when a file reaches 10 MB, and keep at most 30 files. Every line has the format
@@ -31,7 +33,7 @@ Error and warning notices, and several Settings actions, show **Copy log** and *
 `app-*.log` file, the shareable log with personal details hidden, to the clipboard. Its first line names the file,
 without the folder's path, which holds the user's name.
 
-Right-clicking **Copy log** offers **Copy full log**: the last 2000 lines of the newest `makeitoffline-*.log`, with
+Right-clicking **Copy log** offers **Copy full log**: the last 2000 lines of the newest `jo3ba-*.log`, with
 the file's path on the first line. It shows addresses, titles, channel names and folders, so check it before you
 paste it anywhere public.
 

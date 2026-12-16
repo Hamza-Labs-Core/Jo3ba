@@ -271,4 +271,91 @@ public class AppUpdateApplierTests : IDisposable
 
         AppUpdateApplyOptions.TryParse(args, out _).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ApplyAsync_FromTheUpdaterBeforeTheRename_InstallsJo3baAndRemovesTheOldProgram()
+    {
+        var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename", "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename", "install")).FullName;
+        var resultFile = Path.Combine(_tempDir, "rename", "update-result.json");
+
+        // The install of a version from before the rename
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "libvlc.dll"), "old-lib");
+
+        // The archive with the old name holds the new program twice: as the old name the old updater starts, and as Jo3ba
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "libvlc.dll"), "new-lib");
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "rename", "updater.log"),
+            NoRelaunch = true
+        });
+
+        exitCode.Should().Be(0);
+        File.ReadAllText(Path.Combine(targetDir, "Jo3ba.exe")).Should().Be("new-binary");
+        File.ReadAllText(Path.Combine(targetDir, "libvlc.dll")).Should().Be("new-lib");
+        File.Exists(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().BeFalse();
+        File.ReadAllText(Path.Combine(_tempDir, "rename", "staging", "backup", "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        File.ReadAllText(Path.Combine(_tempDir, "rename", "updater.log")).Should().Contain("Removed MakeItOffline.Avalonia.exe");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenAFileCannotBeReplacedAfterTheRename_RestoresTheOldProgram()
+    {
+        var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename-fail", "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename-fail", "install")).FullName;
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "zz-locked.dll"), "old-lib");
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "zz-locked.dll"), "new-lib");
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            ResultFilePath = Path.Combine(_tempDir, "rename-fail", "update-result.json"),
+            LogFilePath = Path.Combine(_tempDir, "rename-fail", "updater.log"),
+            NoRelaunch = true,
+            CopyRetryCount = 1,
+            RetryDelayMs = 1,
+            CopyFileOverride = (source, target) =>
+            {
+                if (target.EndsWith("zz-locked.dll", StringComparison.Ordinal))
+                    throw new IOException("locked");
+                File.Copy(source, target, overwrite: true);
+            }
+        });
+
+        exitCode.Should().Be(1);
+        File.ReadAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        File.Exists(Path.Combine(targetDir, "Jo3ba.exe")).Should().BeFalse();
+        File.ReadAllText(Path.Combine(targetDir, "zz-locked.dll")).Should().Be("old-lib");
+    }
+
+    [Fact]
+    public void ProgramRename_WithoutJo3baInTheArchive_StartsTheGivenProgram()
+    {
+        var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "plan")).FullName;
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia"), "binary");
+
+        var plan = ProgramRename.Plan(sourceDir, "MakeItOffline.Avalonia");
+
+        plan.LaunchName.Should().Be("MakeItOffline.Avalonia");
+        plan.LegacyName.Should().BeNull();
+
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba"), "binary");
+        ProgramRename.Plan(sourceDir, "MakeItOffline.Avalonia").Should().Be(new ProgramRename("Jo3ba", "MakeItOffline.Avalonia"));
+    }
 }

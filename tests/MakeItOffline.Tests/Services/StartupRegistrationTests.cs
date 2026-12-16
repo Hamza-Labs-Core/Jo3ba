@@ -67,11 +67,41 @@ public sealed class StartupRegistrationTests : IDisposable
         var file = Path.Combine(dir, StartupRegistrationService.MacPlistFileName);
         File.Exists(file).Should().BeTrue();
         var text = File.ReadAllText(file);
-        text.Should().Contain("<string>com.makeitoffline.app</string>")
+        StartupRegistrationService.MacPlistFileName.Should().Be("com.jo3ba.app.plist");
+        text.Should().Contain("<string>com.jo3ba.app</string>")
             .And.Contain("Make &amp; Offline.app")
             .And.Contain("<key>RunAtLoad</key>");
 
         StartupRegistrationService.ApplyMacLaunchAgent(dir, enable: false, exe).Should().BeTrue();
         File.Exists(file).Should().BeFalse();
+    }
+
+    [Fact]
+    public void LinuxAutostart_RemovesTheEntryFromBeforeTheRename()
+    {
+        var dir = Path.Combine(_tempDir, "autostart");
+        Directory.CreateDirectory(dir);
+        var legacy = Path.Combine(dir, StartupRegistrationService.LegacyLinuxDesktopFileName);
+        File.WriteAllText(legacy, "[Desktop Entry]\nExec=\"/opt/app/MakeItOffline.Avalonia\"\n");
+
+        StartupRegistrationService.ApplyLinuxAutostart(dir, enable: true, "/opt/app/Jo3ba").Should().BeTrue();
+
+        File.Exists(legacy).Should().BeFalse();
+        StartupRegistrationService.LinuxDesktopFileName.Should().Be("jo3ba.desktop");
+        File.ReadAllText(Path.Combine(dir, StartupRegistrationService.LinuxDesktopFileName)).Should().Contain("Exec=\"/opt/app/Jo3ba\"");
+    }
+
+    [Fact]
+    public void MacLaunchAgent_RemovesTheEntryFromBeforeTheRename_EvenWhenTurnedOff()
+    {
+        var dir = Path.Combine(_tempDir, "LaunchAgents");
+        Directory.CreateDirectory(dir);
+        var legacy = Path.Combine(dir, StartupRegistrationService.LegacyMacPlistFileName);
+        File.WriteAllText(legacy, "<plist/>");
+
+        StartupRegistrationService.ApplyMacLaunchAgent(dir, enable: false, "/Applications/Jo3ba").Should().BeTrue();
+
+        File.Exists(legacy).Should().BeFalse();
+        File.Exists(Path.Combine(dir, StartupRegistrationService.MacPlistFileName)).Should().BeFalse();
     }
 }
