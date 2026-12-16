@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -32,7 +33,7 @@ public partial class Playlist : ObservableObject
 
     /// <summary>"Name on the site: …" when renamed, for a tooltip; null otherwise.</summary>
     [NotMapped]
-    public string? NameOnSiteText => IsRenamed ? $"Name on the site: {Name}" : null;
+    public string? NameOnSiteText => IsRenamed ? Loc.F("Subscriptions.NameOnSite", Name) : null;
 
     public string? PlaylistId { get; set; }
     public string? Description { get; set; }

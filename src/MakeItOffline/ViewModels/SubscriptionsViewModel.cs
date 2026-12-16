@@ -217,7 +217,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (IsCheckingSubscriptions || IsCheckingInProgress)
         {
             _logger.LogWarning("Imported channels not checked now: a check is running. Count={Count}", channelIds.Count);
-            _ = ShowCheckStatusAsync("A check is running; the imported channels are checked with the next one", 5000);
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.ACheckIsRunningThe"), 5000);
             return;
         }
 
@@ -568,7 +568,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             _logger.LogError(ex, "Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
                 new { Type = "Many", Count = urls.Count, Success = false, Error = ex.Message });
             AddResultDetails = string.Empty;
-            AddResultSummary = $"Adding stopped: {ex.Message}. What was added before stays.";
+            AddResultSummary = Loc.F("Subscriptions.AddingStoppedWhatWasAdded", ex.Message);
         }
         finally
         {
@@ -593,7 +593,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not subscribe to library item");
-            _ = ShowCheckStatusAsync($"Could not subscribe: {ex.Message}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotSubscribe", ex.Message));
         }
     }
 
@@ -666,8 +666,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
     };
 
     public string RemoveConfirmTitle => PendingRemoval is Playlist
-        ? "Remove playlist from library?"
-        : "Remove channel from library?";
+        ? Loc.T("Subscriptions.RemovePlaylistFromLibrary")
+        : Loc.T("Library.RemoveChannelFromLibrary");
 
     [RelayCommand]
     private async Task RequestRemoveChannelAsync(Channel? channel)
@@ -910,7 +910,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not open folder {Folder}", existing);
-            _ = ShowCheckStatusAsync($"Could not open {existing}: {ex.Message}", 5000);
+            _ = ShowCheckStatusAsync(Loc.F("Library.CouldNotOpen", existing, ex.Message), 5000);
         }
     }
 
@@ -968,8 +968,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             if (found.Count == 0 && leftovers.Count == 0)
             {
                 _ = ShowCheckStatusAsync(channel == null
-                    ? "Nothing to move: every channel's videos and their files are in its folder"
-                    : $"{channel.DisplayName}: nothing to move", 4000);
+                    ? Loc.T("Subscriptions.NothingToMoveEveryChannel")
+                    : Loc.F("Subscriptions.NothingToMoveFor", channel.DisplayName), 4000);
                 return;
             }
 
@@ -982,7 +982,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not look for misplaced videos in {Folder}", appFolder);
-            _ = ShowCheckStatusAsync($"Could not look for videos to move: {ex.Message}", 5000);
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotLookForVideos", ex.Message), 5000);
         }
     }
 
@@ -999,12 +999,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
             lines.AddRange(channels.Take(15).Select(g => $"• {g.Key.ChannelName} → {g.Key.TargetFolder} ({g.Count()})"));
             if (channels.Count > 15)
                 lines.Add($"…and {channels.Count - 15} more channel(s)");
-            lines.Add("Thumbnails, info files and subtitles move with them.");
+            lines.Add(Loc.T("Subscriptions.ThumbnailsInfoFilesAndSubtitles"));
         }
 
         if (leftoverFiles > 0)
             lines.Add($"{leftoverFiles} thumbnail, subtitle and info file(s) in {appFolder} belong to videos already in their folders. They move next to their videos.");
-        lines.Add("The library keeps track of every file at its new place. Nothing is overwritten: a file whose name is already taken there stays where it is.");
+        lines.Add(Loc.T("Subscriptions.TheLibraryKeepsTrackOf"));
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -1032,9 +1032,9 @@ public partial class SubscriptionsViewModel : ViewModelBase
             var result = await Task.Run(() => CreateMover().MoveAsync(videos, appFolder, progress, default, leftovers));
             var lines = new List<string>();
             if (videos.Count > 0)
-                lines.Add($"Moved {result.Moved} of {videos.Count} video(s).");
+                lines.Add(Loc.F("Subscriptions.MovedOfVideoS", result.Moved, videos.Count));
             if (leftovers.Count > 0)
-                lines.Add($"Moved {result.FilesMoved} of {leftovers.Count} thumbnail, subtitle and info file(s).");
+                lines.Add(Loc.F("Subscriptions.MovedOfThumbnailSubtitleAnd", result.FilesMoved, leftovers.Count));
             if (result.Skipped.Count > 0)
             {
                 lines.Add($"{result.Skipped.Count} stayed where they are:");
@@ -1047,7 +1047,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Moving misplaced videos failed");
-            MoveVideosResult = $"Moving stopped: {ex.Message}";
+            MoveVideosResult = Loc.F("Subscriptions.MovingStopped", ex.Message);
         }
         finally
         {
@@ -1122,7 +1122,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         await (ProfileChoicesLoaded = LoadProfileChoicesAsync());
         EditingProfileChoice = AvailableProfiles.FirstOrDefault(c => c.Id == profileId) ?? ProfileChoice.UseSettings;
         EditProfileError = profileId != null && EditingProfileChoice.Id == null
-            ? "Its profile no longer exists; it follows Settings until another is chosen."
+            ? Loc.T("Subscriptions.ItsProfileNoLongerExists")
             : string.Empty;
         EditingProfileOf = subscription;
     }
@@ -1168,7 +1168,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving the download profile of {Name}", EditingProfileName);
-            EditProfileError = $"Could not save: {ex.Message}";
+            EditProfileError = Loc.F("DownloadRules.CouldNotSave", ex.Message);
         }
     }
 
@@ -1278,7 +1278,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving download folder of {Name}", EditingDownloadFolderName);
-            EditDownloadFolderError = $"Could not save: {ex.Message}";
+            EditDownloadFolderError = Loc.F("DownloadRules.CouldNotSave", ex.Message);
         }
     }
 
@@ -1357,7 +1357,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving VPN route of {Name}", EditingVpnRouteName);
-            EditVpnRouteError = $"Could not save: {ex.Message}";
+            EditVpnRouteError = Loc.F("DownloadRules.CouldNotSave", ex.Message);
         }
     }
 
@@ -1378,7 +1378,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             new { Action = "CopySubscriptionUrl", Type = type, Name = name, Url = url });
 
         if (await CopyTextAsync(url))
-            _ = ShowCheckStatusAsync($"Copied URL for {name}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CopiedURLFor", name));
     }
 
     // ===== Channel addresses =====
@@ -1433,7 +1433,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             EditingUrlsChannel = null;
             EditUrlsError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{saved.DisplayName}: {saved.AllUrls.Count} address(es) saved");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.AddressesSaved", saved.DisplayName, saved.AllUrls.Count));
         }
         catch (ArgumentException ex)
         {
@@ -1442,7 +1442,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving the addresses of channel {ChannelId}", channel.Id);
-            EditUrlsError = $"Could not save: {ex.Message}";
+            EditUrlsError = Loc.F("DownloadRules.CouldNotSave", ex.Message);
         }
     }
 
@@ -1535,8 +1535,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
     /// <summary>The details panel's "Profile: …" line.</summary>
     public string DetailsProfile => DetailsChannel?.DownloadProfile is { } profile
-        ? $"Profile: {profile.Name}"
-        : "Profile: none (follows Settings)";
+        ? Loc.F("Subscriptions.Profile", profile.Name)
+        : Loc.T("Subscriptions.ProfileNoneFollowsSettings");
 
     [ObservableProperty]
     private ObservableCollection<Video> _channelVideos = new();
@@ -1776,7 +1776,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             new { Action = "CopyChannelDetailsText", ChannelId = DetailsChannel?.Id, Text = text });
 
         if (await CopyTextAsync(text))
-            _ = ShowCheckStatusAsync("Copied");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.Copied"));
     }
 
     [RelayCommand]
@@ -1810,8 +1810,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var activeCount = activeKeys.Count;
         var message = activeCount switch
         {
-            0 => IsCancellingCheck ? "Cancelling check..." : "Finishing checks...",
-            1 => $"Checking {names[0]}...",
+            0 => IsCancellingCheck ? Loc.T("Subscriptions.CancellingCheck") : Loc.T("Subscriptions.FinishingChecks"),
+            1 => Loc.F("Subscriptions.Checking", names[0]),
             _ when activeCount <= 3 => $"Checking {activeCount} in parallel: {string.Join(", ", names)}...",
             _ => $"Checking {activeCount} in parallel: {string.Join(", ", names)}..."
         };
@@ -1832,7 +1832,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
 
         IsCancellingCheck = true;
-        CheckProgressMessage = "Cancelling check...";
+        CheckProgressMessage = Loc.T("Subscriptions.CancellingCheck");
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "CancelCheckAll" });
         try
         {
@@ -1858,7 +1858,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger);
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
-            _ = ShowCheckStatusAsync("Nothing to check: Don't check is on for all of them.");
+            _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));
             return;
         }
 
@@ -1918,8 +1918,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             });
 
             CheckProgressMessage = totalFound > 0
-                ? $"Found {totalFound} video(s) to download, listed per channel in the Queue"
-                : "No new videos found";
+                ? Loc.F("Subscriptions.FoundVideoSToDownload", totalFound)
+                : Loc.T("Subscriptions.NoNewVideosFound");
             _logger.LogInformation("Checked subscriptions: Found={Found}", totalFound);
 
             await LoadSubscriptionsAsync();
@@ -1930,7 +1930,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            var cancelledMsg = $"Check cancelled ({completed}/{totalCount} checked, {totalFound} video(s) found)";
+            var cancelledMsg = Loc.F("Subscriptions.CheckCancelledCheckedVideoS", completed, totalCount, totalFound);
             _logger.LogInformation("Subscription check cancelled: Completed={Completed}/{Total}, Found={Found}",
                 completed, totalCount, totalFound);
             await LoadSubscriptionsAsync();
@@ -1941,7 +1941,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             _logger.LogError(ex, "Error checking subscriptions");
             await RefreshAsync();
-            CheckProgressMessage = "Error during check";
+            CheckProgressMessage = Loc.T("Subscriptions.ErrorDuringCheck");
         }
         finally
         {

@@ -31,15 +31,15 @@ public partial class SubscriptionsViewModel
         var opml = format == SubscriptionExportFormat.Opml;
         var path = await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
         {
-            Title = opml ? "Export subscriptions as OPML" : "Export subscriptions as a URL list",
+            Title = Loc.T(opml ? "Subscriptions.ExportAsOpmlTitle" : "Subscriptions.ExportAsUrlListTitle"),
             SuggestedFileName = $"jo3ba-subscriptions-{DateTime.Now:yyyy-MM-dd}.{(opml ? "opml" : "txt")}",
             DefaultExtension = opml ? "opml" : "txt",
             FileTypeChoices =
             [
                 opml
-                    ? new FilePickerFileType("OPML file") { Patterns = ["*.opml", "*.xml"] }
-                    : new FilePickerFileType("Plain-text URL list") { Patterns = ["*.txt"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                    ? new FilePickerFileType(Loc.T("Subscriptions.OpmlFile")) { Patterns = ["*.opml", "*.xml"] }
+                    : new FilePickerFileType(Loc.T("Subscriptions.PlainTextUrlList")) { Patterns = ["*.txt"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
         if (string.IsNullOrEmpty(path))
@@ -63,7 +63,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Subscription export to {Path} failed", path);
-            message = $"Could not export to {path}: {ex.Message}";
+            message = Loc.F("Subscriptions.CouldNotExportTo", path, ex.Message);
         }
 
         LastExportMessage = message;

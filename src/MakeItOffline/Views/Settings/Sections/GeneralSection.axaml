@@ -9,7 +9,7 @@
     <!-- General: how the app looks and behaves: theme, playback, tray and system notifications, clipboard. -->
     <StackPanel>
         <settings:SettingRow Title="{DynamicResource Loc.General.Language}" Keywords="language locale translation Arabic RTL">
-            <ComboBox AutomationProperties.Name="Interface language" Width="200"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.General.Language}" Width="200"
                       ItemsSource="{Binding AvailableLanguages}"
                       SelectedItem="{Binding SelectedLanguage}">
                 <ComboBox.ItemTemplate>
@@ -23,7 +23,7 @@
         <settings:SettingRow Title="{DynamicResource Loc.General.Theme}"
                              Description="{DynamicResource Loc.General.ThemeHint}"
                              Keywords="dark light colour color appearance contrast">
-            <ComboBox AutomationProperties.Name="Theme" Width="200"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.General.Theme}" Width="200"
                       ItemsSource="{Binding AvailableThemes}"
                       SelectedItem="{Binding SelectedTheme}">
                 <ComboBox.ItemTemplate>
@@ -37,7 +37,7 @@
         <settings:SettingRow Title="{DynamicResource Loc.General.Layout}"
                              Description="{DynamicResource Loc.General.LayoutHint}"
                              Keywords="layout cinema vault archival deck studio sidebar rail inspector">
-            <ComboBox AutomationProperties.Name="Layout style" Width="220"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.General.Layout}" Width="220"
                       ItemsSource="{Binding AvailableLayouts}"
                       SelectedItem="{Binding SelectedLayout}">
                 <ComboBox.ItemTemplate>
@@ -48,17 +48,17 @@
             </ComboBox>
         </settings:SettingRow>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Library &amp; browsing"/>
-        <settings:SettingRow Title="Continuous virtualized scroll"
-                             Description="Load videos incrementally as you scroll instead of using Prev/Next page buttons. Recommended for large libraries (100k+ videos)."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.General.LibraryBrowsing}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.ContinuousVirtualizedScroll}"
+                             Description="{DynamicResource Loc.Settings.General.LoadVideosIncrementallyAsYou}"
                              Keywords="continuous scroll infinite virtualized pagination large library 100k browse">
-            <ToggleSwitch AutomationProperties.Name="Continuous virtualized scroll" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.ContinuousVirtualizedScroll}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ContinuousScrollMode}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Video hover preview"
-                             Description="Cycle through cached preview frames when hovering over downloaded local video thumbnails."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.VideoHoverPreview}"
+                             Description="{DynamicResource Loc.Settings.General.CycleThroughCachedPreviewFrames}"
                              Keywords="hover preview thumbnail frames scrub ffmpeg video">
-            <ToggleSwitch AutomationProperties.Name="Video hover preview" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.VideoHoverPreview}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.EnableHoverPreview}"/>
         </settings:SettingRow>
 
@@ -67,7 +67,7 @@
                              Description="{DynamicResource Loc.General.PlayerHint}"
                              Keywords="player play playback external mpv vlc mpc-hc iina default app program watch"
                              Problem="{Binding SettingsScreen.Problems.ExternalPlayer}">
-            <ComboBox AutomationProperties.Name="Play videos with" Width="220"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.General.Player}" Width="220"
                       ItemsSource="{Binding SettingsScreen.PlayerChoices}"
                       SelectedItem="{Binding SettingsScreen.PlayerChoice, Mode=TwoWay}"/>
         </settings:SettingRow>
@@ -75,28 +75,28 @@
             <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.General.PlayersFound}"
                                  Description="{DynamicResource Loc.General.PlayersFoundHint}"
                                  Keywords="player mpv vlc mpc-hc iina detected found installed">
-                <ComboBox AutomationProperties.Name="Players found on this computer" HorizontalAlignment="Stretch"
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.General.PlayersFound}" HorizontalAlignment="Stretch"
                           ItemsSource="{Binding SettingsScreen.DetectedPlayers}"
                           SelectedItem="{Binding SettingsScreen.SelectedDetectedPlayer, Mode=TwoWay}"
                           IsEnabled="{Binding SettingsScreen.HasDetectedPlayers}"
-                          PlaceholderText="None found"/>
+                          PlaceholderText="{DynamicResource Loc.General.NoPlayersFound}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.General.PlayerProgram}"
                                  Description="{DynamicResource Loc.General.PlayerProgramHint}"
                                  Keywords="player program path executable mpv vlc mpc-hc iina">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding SettingsScreen.ExternalPlayerPath}" Watermark="Path to the player program"
-                             AutomationProperties.Name="Player program"/>
-                    <Button Grid.Column="1" Classes="SecondaryButton" Content="Browse…"
-                            AutomationProperties.Name="Browse player program"
+                    <TextBox Text="{Binding SettingsScreen.ExternalPlayerPath}" Watermark="{DynamicResource Loc.General.PlayerProgramPath}"
+                             AutomationProperties.Name="{DynamicResource Loc.General.PlayerProgram}"/>
+                    <Button Grid.Column="1" Classes="SecondaryButton" Content="{DynamicResource Loc.Common.Browse2}"
+                            AutomationProperties.Name="{DynamicResource Loc.General.BrowsePlayerProgram}"
                             Click="BrowsePlayer_Click"/>
                 </Grid>
             </settings:SettingRow>
             <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.General.PlayerArgs}"
                                  Description="{DynamicResource Loc.General.PlayerArgsHint}"
                                  Keywords="player arguments options command line file placeholder fullscreen">
-                <TextBox Text="{Binding Settings.ExternalPlayerArguments}" Watermark="Example: --fs {file}"
-                         AutomationProperties.Name="Player arguments"/>
+                <TextBox Text="{Binding Settings.ExternalPlayerArguments}" Watermark="{DynamicResource Loc.General.PlayerArgsExample}"
+                         AutomationProperties.Name="{DynamicResource Loc.General.PlayerArgs}"/>
             </settings:SettingRow>
         </StackPanel>
 
@@ -104,26 +104,26 @@
         <settings:SettingRow Title="{DynamicResource Loc.General.Startup}"
                              Description="{DynamicResource Loc.General.StartupHint}"
                              Keywords="startup boot login autostart launch system">
-            <ToggleSwitch AutomationProperties.Name="Start with the system" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Startup}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Window.StartWithSystem}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.Tray}"
                              Description="{DynamicResource Loc.General.TrayHint}"
                              Keywords="tray icon system tray menu bar notification area background">
-            <ToggleSwitch AutomationProperties.Name="Show tray icon" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Tray}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Window.ShowTrayIcon}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding Settings.Window.ShowTrayIcon}">
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Minimize}"
                                  Description="{DynamicResource Loc.General.MinimizeHint}"
                                  Keywords="minimize minimise hide tray window">
-                <ToggleSwitch AutomationProperties.Name="Minimise to tray" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Minimize}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Window.MinimizeToTray}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.CloseTray}"
                                  Description="{DynamicResource Loc.General.CloseTrayHint}"
                                  Keywords="close quit exit background tray window">
-                <ToggleSwitch AutomationProperties.Name="Close to tray" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.CloseTray}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Window.CloseToTray}"/>
             </settings:SettingRow>
             <TextBlock Classes="SettingsNote" Margin="0,4,0,0"
@@ -134,50 +134,50 @@
         <settings:SettingRow Title="{DynamicResource Loc.General.SystemNotifications}"
                              Description="{DynamicResource Loc.General.SystemNotificationsHint}"
                              Keywords="notifications os system toast alert popup">
-            <ToggleSwitch AutomationProperties.Name="Show system notifications" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.SystemNotifications}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Notifications.Enabled}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding Settings.Notifications.Enabled}">
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Finished}"
                                  Description="{DynamicResource Loc.General.FinishedHint}"
                                  Keywords="notification complete done finished download">
-                <ToggleSwitch AutomationProperties.Name="Download finished" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Finished}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.DownloadFinished}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Failed}"
                                  Description="{DynamicResource Loc.General.FailedHint}"
                                  Keywords="notification error failed download">
-                <ToggleSwitch AutomationProperties.Name="Download failed" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Failed}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.DownloadFailed}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.NewVideos}"
                                  Description="{DynamicResource Loc.General.NewVideosHint}"
                                  Keywords="notification new videos subscriptions check">
-                <ToggleSwitch AutomationProperties.Name="New videos found by a check" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.NewVideos}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.NewVideos}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Backup}"
                                  Description="{DynamicResource Loc.General.BackupHint}"
                                  Keywords="notification backup failed error">
-                <ToggleSwitch AutomationProperties.Name="Backup failed" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Backup}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.BackupFailed}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Live}"
                                  Description="{DynamicResource Loc.General.LiveHint}"
                                  Keywords="notification livestream live stream started ended">
-                <ToggleSwitch AutomationProperties.Name="Livestream started or ended" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Live}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.Livestreams}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Storage}"
                                  Description="{DynamicResource Loc.General.StorageHint}"
                                  Keywords="notification disk space full storage auto-delete">
-                <ToggleSwitch AutomationProperties.Name="Low disk space or auto-delete" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Storage}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.Storage}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Background}"
                                  Description="{DynamicResource Loc.General.BackgroundHint}"
                                  Keywords="notification background focus hidden quiet">
-                <ToggleSwitch AutomationProperties.Name="Only when the window is hidden or not focused" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Background}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.OnlyWhenInBackground}"/>
             </settings:SettingRow>
         </StackPanel>
@@ -186,33 +186,33 @@
         <settings:SettingRow Title="{DynamicResource Loc.General.Watch}"
                              Description="{DynamicResource Loc.General.WatchHint}"
                              Keywords="copy paste url detect monitor">
-            <ToggleSwitch AutomationProperties.Name="Watch the clipboard for video links" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Watch}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ClipboardMonitor.Enabled}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding Settings.ClipboardMonitor.Enabled}">
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.AutoAdd}"
                                  Description="{DynamicResource Loc.General.AutoAddHint}"
                                  Keywords="automatic auto add clipboard">
-                <ToggleSwitch AutomationProperties.Name="Add copied links to the queue without asking" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.AutoAdd}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.ClipboardMonitor.AutoAddToQueue}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Duplicates}"
                                  Description="{DynamicResource Loc.General.DuplicatesHint}"
                                  Keywords="duplicate clipboard">
-                <ToggleSwitch AutomationProperties.Name="Ignore links you already copied" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Duplicates}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.ClipboardMonitor.IgnoreDuplicates}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Preview}"
                                  Description="{DynamicResource Loc.General.PreviewHint}"
                                  Keywords="preview clipboard notification">
-                <ToggleSwitch AutomationProperties.Name="Show the title and thumbnail in the notice" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Preview}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.ClipboardMonitor.ShowPreviewInfo}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Timeout}"
                                  Description="{DynamicResource Loc.General.TimeoutHint}"
                                  Keywords="timeout dismiss clipboard notification seconds">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <NumericUpDown AutomationProperties.Name="Hide the notice after" Width="120"
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.General.Timeout}" Width="120"
                                    Minimum="0" Maximum="300" Increment="5" FormatString="0"
                                    Value="{Binding Settings.ClipboardMonitor.NotificationTimeoutSeconds}"/>
                     <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta"/>
@@ -221,7 +221,7 @@
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Continuous}"
                                  Description="{DynamicResource Loc.General.ContinuousHint}"
                                  Keywords="continuous polling background clipboard">
-                <ToggleSwitch AutomationProperties.Name="Check the clipboard all the time" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Continuous}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.ClipboardMonitor.ContinuousMonitoring}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Interval}"
@@ -229,7 +229,7 @@
                                  Keywords="interval polling clipboard seconds"
                                  IsVisible="{Binding Settings.ClipboardMonitor.ContinuousMonitoring}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <NumericUpDown AutomationProperties.Name="Check the clipboard every" Width="120"
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.General.CheckTheClipboardEvery}" Width="120"
                                    Minimum="1" Maximum="60" Increment="1" FormatString="0"
                                    Value="{Binding Settings.ClipboardMonitor.PollingIntervalSeconds}"/>
                     <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta"/>
@@ -241,19 +241,19 @@
         <settings:SettingRow Title="{DynamicResource Loc.General.RemoveVideo}"
                              Description="{DynamicResource Loc.General.RemoveVideoHint}"
                              Keywords="confirm prompt dialog delete remove video skip ask">
-            <ToggleSwitch AutomationProperties.Name="Confirm before removing a video" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.RemoveVideo}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeDeleteVideo}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.RemoveChannel}"
                              Description="{DynamicResource Loc.General.RemoveChannelHint}"
                              Keywords="confirm prompt dialog delete remove channel playlist subscription skip ask">
-            <ToggleSwitch AutomationProperties.Name="Confirm before removing a channel or playlist" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.RemoveChannel}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeRemoveChannel}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.ClearQueue}"
                              Description="{DynamicResource Loc.General.ClearQueueHint}"
                              Keywords="confirm prompt dialog clear queue skip ask">
-            <ToggleSwitch AutomationProperties.Name="Confirm before clearing the download queue" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.ClearQueue}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeClearQueue}"/>
         </settings:SettingRow>
     </StackPanel>

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,8 +16,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// </summary>
 public partial class SubscriptionsViewModel
 {
-    internal const string RenameHint =
-        "Only the name in Jo3ba changes. Checks and its folder on disk keep the name on the site. Leave it empty to use the name on the site.";
+    internal static string RenameHint => Loc.T("Rename.SubscriptionHint");
 
     /// <summary>The Rename dialog.</summary>
     public RenameDialogViewModel RenameDialog { get; } = new();
@@ -36,7 +36,7 @@ public partial class SubscriptionsViewModel
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "RenameChannel", ChannelId = channel.Id, ChannelName = channel.DisplayName });
-        RenameDialog.Open("Rename channel", channel.DisplayName, channel.NameOnSiteText, RenameHint, canRenameFile: false,
+        RenameDialog.Open(Loc.T("Rename.ChannelHeading"), channel.DisplayName, channel.NameOnSiteText, RenameHint, canRenameFile: false,
             async (name, _) =>
             {
                 var shown = await CreateLibraryRename().RenameChannelAsync(channel.Id, name);
@@ -53,7 +53,7 @@ public partial class SubscriptionsViewModel
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "RenamePlaylist", PlaylistId = playlist.Id, PlaylistName = playlist.DisplayName });
-        RenameDialog.Open("Rename playlist", playlist.DisplayName, playlist.NameOnSiteText, RenameHint, canRenameFile: false,
+        RenameDialog.Open(Loc.T("Rename.PlaylistHeading"), playlist.DisplayName, playlist.NameOnSiteText, RenameHint, canRenameFile: false,
             async (name, _) =>
             {
                 var shown = await CreateLibraryRename().RenamePlaylistAsync(playlist.Id, name);
@@ -66,7 +66,7 @@ public partial class SubscriptionsViewModel
     {
         await LoadSubscriptionsAsync();
         LibraryItemRenamed?.Invoke(this, EventArgs.Empty);
-        _ = ShowCheckStatusAsync($"Renamed to \"{shown}\"");
+        _ = ShowCheckStatusAsync(Loc.F("Rename.RenamedToShort", shown));
     }
 
     /// <summary>Reloads the rows after something was renamed in the Library.</summary>

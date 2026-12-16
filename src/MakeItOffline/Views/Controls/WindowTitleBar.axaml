@@ -47,11 +47,11 @@
             </Grid>
             <StackPanel x:Name="CaptionButtons" Grid.Column="1" Orientation="Horizontal">
                 <Button Classes="Caption" Content="&#xE921;" Click="Minimize"
-                        AutomationProperties.Name="Minimize window" ToolTip.Tip="Minimize"/>
+                        AutomationProperties.Name="{DynamicResource Loc.WindowTitleBar.MinimizeWindow}" ToolTip.Tip="{DynamicResource Loc.WindowTitleBar.Minimize}"/>
                 <Button x:Name="MaximizeButton" Classes="Caption" Content="&#xE922;" Click="ToggleMaximize"
-                        AutomationProperties.Name="Maximize window" ToolTip.Tip="Maximize"/>
+                        AutomationProperties.Name="{DynamicResource Loc.WindowTitleBar.MaximizeWindow}" ToolTip.Tip="{DynamicResource Loc.WindowTitleBar.Maximize}"/>
                 <Button Classes="Caption CloseCaption" Content="&#xE8BB;" Click="Close"
-                        AutomationProperties.Name="Close window" ToolTip.Tip="Close"/>
+                        AutomationProperties.Name="{DynamicResource Loc.WindowTitleBar.CloseWindow}" ToolTip.Tip="{DynamicResource Loc.Action.Close}"/>
             </StackPanel>
         </Grid>
     </Border>

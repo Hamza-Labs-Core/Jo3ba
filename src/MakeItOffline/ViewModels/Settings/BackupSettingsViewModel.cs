@@ -50,9 +50,9 @@ public partial class BackupSettingsViewModel : ViewModelBase
     public static IReadOnlyList<BackupModeOption> AllModes { get; } =
     [
         new(BackupMode.Off, "Off"),
-        new(BackupMode.KeepOne, "Keep one"),
+        new(BackupMode.KeepOne, Loc.T("BackupSettings.KeepOne")),
         new(BackupMode.Daily, "Daily"),
-        new(BackupMode.EveryStart, "Every start")
+        new(BackupMode.EveryStart, Loc.T("BackupSettings.EveryStart"))
     ];
 
     /// <summary>The settings the backup values are saved in.</summary>
@@ -105,7 +105,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
         var backups = _backups.ListBackups();
         var size = BackupService.FormatSize(_backups.GetFolderSize());
         SummaryText = backups.Count == 0
-            ? "No backups yet."
+            ? Loc.T("BackupSettings.NoBackupsYet")
             : $"Last backup: {backups[0].CreatedAt:yyyy-MM-dd HH:mm}  ·  {backups.Count} backup{(backups.Count == 1 ? "" : "s")}, {size}";
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(BackupsFolder));
@@ -118,7 +118,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "BackUpNow" });
         IsBusy = true;
-        StatusText = "Backing up…";
+        StatusText = Loc.T("BackupSettings.BackingUp");
         try
         {
             var result = await _backups.BackUpNowAsync();
@@ -162,7 +162,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not open the backups folder {Folder}", existing);
-            StatusText = $"Could not open {existing}: {ex.Message}";
+            StatusText = Loc.F("Library.CouldNotOpen", existing, ex.Message);
         }
     }
 
@@ -217,7 +217,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
                 // which Shutdown skips
                 && !AppRestart.Restart(() => desktop.TryShutdown(), out var error))
             {
-                StatusText = $"The restore is ready, but {error}";
+                StatusText = Loc.F("BackupSettings.TheRestoreIsReadyBut", error);
             }
         });
     }

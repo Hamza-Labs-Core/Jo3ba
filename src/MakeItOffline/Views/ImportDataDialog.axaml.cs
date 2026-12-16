@@ -26,7 +26,7 @@ public partial class ImportDataDialog : Window
 
         var path = await FilePickers.PickFileAsync(this, new FilePickerOpenOptions
         {
-            Title = "Choose a Jo3ba export",
+            Title = Loc.T("ImportData.ChooseAJo3baExport"),
             AllowMultiple = false,
             FileTypeFilter =
             [

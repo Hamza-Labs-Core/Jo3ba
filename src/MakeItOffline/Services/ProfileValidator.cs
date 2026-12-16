@@ -137,9 +137,9 @@ public static class ProfileValidator
             return null;
         var trimmed = pattern.Trim();
         if (trimmed.Length > MaxTemplateLength)
-            return $"Remove chapters matching must be {MaxTemplateLength} characters or less.";
+            return Loc.F("Profile.RemoveChaptersTooLong", MaxTemplateLength);
         if (trimmed.IndexOfAny(['"', '\r', '\n', '\0']) >= 0)
-            return "Remove chapters matching cannot contain double quotes or line breaks.";
+            return Loc.T("Profile.RemoveChaptersBadCharacters");
         if (trimmed.StartsWith('*'))
             return null;
 
@@ -150,7 +150,7 @@ public static class ProfileValidator
         }
         catch (ArgumentException ex)
         {
-            return $"Remove chapters matching is not a valid regular expression: {ex.Message}";
+            return Loc.F("Profile.RemoveChaptersNotValid", ex.Message);
         }
     }
 

@@ -44,7 +44,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not change the switches of channel {ChannelId}", channel.Id);
-            _ = ShowCheckStatusAsync($"Could not change {channel.Name}: {ex.Message}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeSwitches", channel.DisplayName, ex.Message));
         }
     }
 
@@ -64,7 +64,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not change the switches of playlist {PlaylistId}", playlist.Id);
-            _ = ShowCheckStatusAsync($"Could not change {playlist.Name}: {ex.Message}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeSwitches", playlist.DisplayName, ex.Message));
         }
     }
 }

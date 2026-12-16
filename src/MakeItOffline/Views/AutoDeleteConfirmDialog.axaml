@@ -20,18 +20,18 @@
                    Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10"/>
 
         <TextBlock Grid.Row="1" Text="{Binding Explanation}" TextWrapping="Wrap" FontSize="13"
-                   AutomationProperties.Name="What auto-delete does"
+                   AutomationProperties.Name="{DynamicResource Loc.AutoDeleteConfirm.WhatAutoDeleteDoes}"
                    Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12"/>
 
         <StackPanel Grid.Row="2" Spacing="6" Margin="0,0,0,8">
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsCounting}" Height="4"/>
             <TextBlock Text="{Binding CountText}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="13"
-                       AutomationProperties.Name="Would be deleted now"
+                       AutomationProperties.Name="{DynamicResource Loc.AutoDeleteConfirm.WouldBeDeletedNow}"
                        Foreground="{DynamicResource WarningBrush}"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="3" MaxHeight="200" VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.Name="Would be deleted per item">
+            <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.Name="{DynamicResource Loc.AutoDeleteConfirm.WouldBeDeletedPerItem}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
                         <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2"
@@ -43,8 +43,8 @@
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
             <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" Classes="SecondaryButton"
-                    AutomationProperties.Name="Cancel auto-delete"/>
-            <Button Content="Turn on auto-delete" Command="{Binding ConfirmCommand}" Classes="PrimaryButton"
+                    AutomationProperties.Name="{DynamicResource Loc.AutoDeleteConfirm.CancelAutoDelete}"/>
+            <Button Content="{DynamicResource Loc.AutoDeleteConfirm.TurnOnAutoDelete}" Command="{Binding ConfirmCommand}" Classes="PrimaryButton"
                     IsEnabled="{Binding !IsCounting}"/>
         </StackPanel>
     </Grid>

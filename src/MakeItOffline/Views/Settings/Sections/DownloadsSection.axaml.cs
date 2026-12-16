@@ -17,7 +17,7 @@ public partial class DownloadsSection : UserControl
     private async void BrowseDownloader_Click(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } owner && DataContext is MainWindowViewModel vm &&
-            await FilePickers.PickFileAsync(owner, new FilePickerOpenOptions { Title = "Choose external downloader" }) is { } file)
+            await FilePickers.PickFileAsync(owner, new FilePickerOpenOptions { Title = Loc.T("DownloadsSection.ChooseExternalDownloader") }) is { } file)
             vm.SettingsScreen.DownloaderPath = file;
     }
 
@@ -31,7 +31,7 @@ public partial class DownloadsSection : UserControl
 
         var folder = await FilePickers.PickFolderAsync(topLevel, new FolderPickerOpenOptions
         {
-            Title = "Choose the download folder",
+            Title = Loc.T("Settings.Downloads.ChooseTheDownloadFolder"),
             AllowMultiple = false
         });
         if (folder != null)

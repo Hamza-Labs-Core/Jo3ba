@@ -38,12 +38,12 @@ public partial class LogActions : UserControl
     {
         InitializeComponent();
         ToolTip.SetTip(CopyLogButton,
-            $"Copy the newest {AppLog.CopiedLines} lines of the shareable log (app-*.log in {AppLog.Folder}). " +
-            "Addresses, titles, names and paths are hidden, so it is safe to share.\n" +
-            "Right-click to copy the full log instead: it shows your addresses, titles and paths.");
+            Loc.F("LogActions.CopyTheNewestLinesOf2", AppLog.CopiedLines, AppLog.Folder) +
+            Loc.T("LogActions.AddressesTitlesNamesAndPaths") +
+            Loc.T("LogActions.RightClickToCopyThe"));
         ToolTip.SetTip(CopyFullLogItem,
-            $"Copy the newest {AppLog.CopiedLines} lines of the full log (makeitoffline-*.log). " +
-            "It shows the addresses, titles, channel names and folders of your library: check it before sharing.");
+            Loc.F("LogActions.CopyTheNewestLinesOf", AppLog.CopiedLines) +
+            Loc.T("LogActions.ItShowsTheAddressesTitles"));
         ToolTip.SetTip(OpenLogFolderButton, AppLog.Folder);
         Update();
     }
@@ -65,19 +65,19 @@ public partial class LogActions : UserControl
     }
 
     private async void CopyText_Click(object? sender, RoutedEventArgs e) =>
-        await ShowAsync(CopyTextButton, CopyLabel, await AppLog.CopyAsync(Text) ? "Copied" : "Nothing to copy");
+        await ShowAsync(CopyTextButton, CopyLabel, await AppLog.CopyAsync(Text) ? Loc.T("Subscriptions.Copied") : Loc.T("LogActions.NothingToCopy"));
 
     private async void CopyLog_Click(object? sender, RoutedEventArgs e) =>
-        await ShowAsync(CopyLogButton, "Copy log", await AppLog.CopyLatestAsync() ? "Log copied" : "No log to copy");
+        await ShowAsync(CopyLogButton, Loc.T("LogActions.CopyLog"), await AppLog.CopyLatestAsync() ? Loc.T("LogActions.LogCopied") : Loc.T("LogActions.NoLogToCopy"));
 
     private async void CopyFullLog_Click(object? sender, RoutedEventArgs e) =>
-        await ShowAsync(CopyLogButton, "Copy log",
-            await AppLog.CopyLatestAsync(LogKind.Full) ? "Full log copied" : "No log to copy");
+        await ShowAsync(CopyLogButton, Loc.T("LogActions.CopyLog"),
+            await AppLog.CopyLatestAsync(LogKind.Full) ? Loc.T("LogActions.FullLogCopied") : Loc.T("LogActions.NoLogToCopy"));
 
     private async void OpenLogFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (!AppLog.OpenFolder())
-            await ShowAsync(OpenLogFolderButton, "Open log folder", "No log folder yet");
+            await ShowAsync(OpenLogFolderButton, Loc.T("LogActions.OpenLogFolder"), Loc.T("LogActions.NoLogFolderYet"));
     }
 
     private static async Task ShowAsync(Button button, string label, string message)

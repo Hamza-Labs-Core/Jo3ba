@@ -116,7 +116,7 @@ public sealed class LibraryVideoRemover
                 TotalItems = videos.Count,
                 CompletedItems = i,
                 CurrentItem = video.Title,
-                Status = deleteFiles ? "Removing videos and their files..." : "Removing videos..."
+                Status = Loc.T(deleteFiles ? "Library.RemovingVideosAndFiles" : "Library.RemovingVideosStatus")
             });
 
             if (deleteFiles)
@@ -141,7 +141,7 @@ public sealed class LibraryVideoRemover
             }
             catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
             {
-                problems.Add($"{video.Title}: could not remove it from the library ({ex.Message})");
+                problems.Add(Loc.F("Library.CouldNotRemoveFromLibrary", video.Title, ex.Message));
                 _logger.LogError(ex, "Could not remove VideoId={VideoId} from the library", video.Id);
             }
         }
@@ -150,7 +150,7 @@ public sealed class LibraryVideoRemover
         {
             TotalItems = videos.Count,
             CompletedItems = videos.Count,
-            Status = "Remove complete"
+            Status = Loc.T("Library.RemoveComplete")
         });
         _logger.LogInformation(
             "Removed {Removed} of {Count} videos from the library: FilesTrashed={Trashed}, FilesDeleted={Deleted}, Freed={Freed}, Kept={Kept}",
@@ -278,7 +278,7 @@ public sealed class LibraryVideoRemover
 
         // The video file is what matters: while it is there the video stays in the library
         if (videoFile != null && File.Exists(videoFile) && !usedElsewhere.Contains(videoFile))
-            return new FileOutcome($"could not delete the file ({string.Join("; ", failures)})", trashed, deleted, bytes);
+            return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
 
         return new FileOutcome(null, trashed, deleted, bytes);
     }

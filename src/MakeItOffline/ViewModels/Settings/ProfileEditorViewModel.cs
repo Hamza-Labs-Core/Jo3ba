@@ -101,7 +101,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
     private bool _isOpen;
 
     [ObservableProperty]
-    private string _title = "New profile";
+    private string _title = Loc.T("Settings.DownloadProfiles.NewProfile");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
@@ -201,7 +201,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
             AudioQuality = "192",
             EmbedMetadata = true
         });
-        Title = "New profile";
+        Title = Loc.T("Settings.DownloadProfiles.NewProfile");
         Show("new");
     }
 
@@ -212,7 +212,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         _cloneSource = source;
         Fill(source);
         Name = $"{source.Name} copy";
-        Title = $"Clone {source.Name}";
+        Title = Loc.F("ProfileEditor.Clone", source.Name);
         Show($"clone of {source.Name} ({source.Id})");
     }
 
@@ -222,7 +222,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         _editing = profile;
         _cloneSource = null;
         Fill(profile);
-        Title = $"Edit {profile.Name}";
+        Title = Loc.F("ProfileEditor.Edit", profile.Name);
         Show($"edit of {profile.Name} ({profile.Id})");
     }
 
@@ -352,7 +352,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"The profile could not be saved: {ex.Message}";
+            ErrorMessage = Loc.F("ProfileEditor.TheProfileCouldNotBe", ex.Message);
             _logger.LogError(ex, "Saving profile '{ProfileName}' failed", Name);
         }
         finally

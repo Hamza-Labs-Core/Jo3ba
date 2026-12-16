@@ -326,7 +326,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         await SaveStatusAsync(video, VideoLiveStatus.Live, null);
         tick.WentLive++;
         tick.Lines.Add($"  WENT LIVE: {video.Title}");
-        var channel = video.Channel?.Name ?? video.Uploader ?? "A channel";
+        var channel = video.Channel?.Name ?? video.Uploader ?? Loc.T("LivestreamMonitor.AChannel");
         _logger.LogInformation("Stream went live: {Url}, Channel={Channel}", video.Url, channel);
 
         var record = ShouldAutoRecord(video) && video.LiveRecording != LiveRecordingState.Recording;
@@ -337,10 +337,10 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             {
                 Type = NotificationType.Info,
                 Title = $"{channel} is live: {video.Title}",
-                Message = record ? "Recording it, as Settings → Subscriptions → Livestreams says." : video.Title,
-                ActionText = "Open in browser",
+                Message = record ? Loc.T("LivestreamMonitor.RecordingItAsSettingsSubscriptions") : video.Title,
+                ActionText = Loc.T("Common.OpenInBrowser"),
                 OnAction = () => _openInBrowser(video.Url),
-                SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : "Record",
+                SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : Loc.T("Common.Record"),
                 OnSecondaryAction = () => _ = RecordFromNotificationAsync(video),
                 AutoDismissSeconds = 0
             }, screen: "Library");

@@ -48,7 +48,7 @@ public partial class SearchIndexSettingsViewModel : ViewModelBase
     {
         IsBusy = true;
         IsError = false;
-        StatusText = "Rebuilding the search index…";
+        StatusText = Loc.T("SearchIndexSettings.RebuildingTheSearchIndex");
         _logger.LogInformation("Rebuild search index chosen in Settings");
         try
         {
@@ -59,7 +59,7 @@ public partial class SearchIndexSettingsViewModel : ViewModelBase
         catch (Exception ex)
         {
             IsError = true;
-            StatusText = $"Could not rebuild the search index: {ex.Message}. Searches still work, more slowly.";
+            StatusText = Loc.F("SearchIndexSettings.CouldNotRebuildTheSearch", ex.Message);
             _logger.LogError(ex, "Could not rebuild the search index");
         }
         finally

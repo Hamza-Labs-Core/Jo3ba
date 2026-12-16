@@ -230,7 +230,7 @@ public sealed class LibrarySearchQuery
 
         if (pattern.Length > MaxPatternLength)
         {
-            PatternError ??= $"The regex is too long. Use at most {MaxPatternLength} characters.";
+            PatternError ??= Loc.F("Library.RegexTooLong", MaxPatternLength);
             return;
         }
 
@@ -241,7 +241,7 @@ public sealed class LibrarySearchQuery
         }
         catch (ArgumentException ex)
         {
-            PatternError ??= $"The regex /{pattern}/ is not valid: {ex.Message}";
+            PatternError ??= Loc.F("Library.RegexNotValid", pattern, ex.Message);
         }
     }
 

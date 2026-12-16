@@ -60,7 +60,7 @@ public sealed class LibraryRename
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var channel = await context.Channels.FirstOrDefaultAsync(c => c.Id == channelId, cancellationToken)
-                      ?? throw new RenameRefusedException("This channel is no longer in the library.");
+                      ?? throw new RenameRefusedException(Loc.T("Rename.ChannelGone"));
 
         var before = channel.DisplayName;
         channel.CustomName = CustomNameFor(newName, channel.Name);
@@ -79,7 +79,7 @@ public sealed class LibraryRename
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var playlist = await context.Playlists.FirstOrDefaultAsync(p => p.Id == playlistId, cancellationToken)
-                       ?? throw new RenameRefusedException("This playlist is no longer in the library.");
+                       ?? throw new RenameRefusedException(Loc.T("Rename.PlaylistGone"));
 
         var before = playlist.DisplayName;
         playlist.CustomName = CustomNameFor(newName, playlist.Name);
@@ -95,7 +95,7 @@ public sealed class LibraryRename
     {
         var name = newName?.Trim() ?? string.Empty;
         if (name.Length > MaxNameLength)
-            throw new RenameRefusedException($"The name is too long. Use at most {MaxNameLength} characters.");
+            throw new RenameRefusedException(Loc.F("Rename.NameTooLong", MaxNameLength));
         return name.Length == 0 || string.Equals(name, nameOnSite, StringComparison.Ordinal) ? null : name;
     }
 
@@ -113,13 +113,13 @@ public sealed class LibraryRename
         var video = await context.Videos
                         .Include(v => v.SubtitleFiles)
                         .FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken)
-                    ?? throw new RenameRefusedException("This video is no longer in the library.");
+                    ?? throw new RenameRefusedException(Loc.T("Rename.VideoGone"));
 
         var title = newTitle?.Trim() ?? string.Empty;
         if (title.Length == 0)
-            title = video.OriginalTitle ?? throw new RenameRefusedException("Type a title.");
+            title = video.OriginalTitle ?? throw new RenameRefusedException(Loc.T("Rename.TypeATitle"));
         if (title.Length > MaxNameLength)
-            throw new RenameRefusedException($"The title is too long. Use at most {MaxNameLength} characters.");
+            throw new RenameRefusedException(Loc.F("Rename.TitleTooLong", MaxNameLength));
 
         var before = video.Title;
         if (!string.Equals(title, video.Title, StringComparison.Ordinal))
@@ -149,7 +149,7 @@ public sealed class LibraryRename
             PutBack(done);
             _logger.LogError(ex, "Could not rename video {VideoId} to {Title}; {Count} file(s) put back", videoId, title, done.Count);
             if (ex is IOException or UnauthorizedAccessException)
-                throw new RenameRefusedException($"A file could not be renamed, so nothing was changed: {ex.Message}");
+                throw new RenameRefusedException(Loc.F("Rename.FileCouldNotBeRenamed", ex.Message));
             throw;
         }
 
@@ -165,17 +165,17 @@ public sealed class LibraryRename
     public static string? FileNameProblem(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            return "Type a file name.";
+            return Loc.T("Rename.TypeAFileName");
         if (name.IndexOfAny(InvalidFileNameChars) >= 0)
-            return "A file name can't contain any of these characters: \\ / : * ? \" < > |";
+            return Loc.T("Rename.FileNameBadCharacters");
         if (name.Any(char.IsControl))
-            return "A file name can't contain control characters.";
+            return Loc.T("Rename.FileNameControlCharacters");
         if (name.EndsWith('.') || name.EndsWith(' ') || name.StartsWith(' '))
-            return "A file name can't start with a space or end with a space or a dot.";
+            return Loc.T("Rename.FileNameSpaceOrDot");
         if (name is "." or ".." || ReservedFileNames.Contains(name.Split('.')[0]))
-            return $"\"{name}\" is a name Windows keeps for itself. Choose another one.";
+            return Loc.F("Rename.FileNameReserved", name);
         if (name.Length > MaxFileNameLength)
-            return $"The file name is too long. Use at most {MaxFileNameLength} characters.";
+            return Loc.F("Rename.FileNameTooLong", MaxFileNameLength);
         return null;
     }
 
@@ -189,7 +189,7 @@ public sealed class LibraryRename
     private static List<FileRename> PlanFileRenames(Video video, string title)
     {
         if (string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath))
-            throw new RenameRefusedException("This video has no file on disk to rename, so nothing was changed.");
+            throw new RenameRefusedException(Loc.T("Rename.NoFileToRename"));
 
         var newStem = title;
         if (FileNameProblem(newStem) is { } problem)
@@ -212,10 +212,10 @@ public sealed class LibraryRename
         foreach (var move in moves)
         {
             if (Path.GetFileName(move.To).Length > 255)
-                throw new RenameRefusedException("The new file name is too long. Choose a shorter title.");
+                throw new RenameRefusedException(Loc.T("Rename.NewFileNameTooLong"));
             // A name that only differs in upper and lower case is the same file on Windows and macOS
             if (File.Exists(move.To) && !string.Equals(move.From, move.To, StringComparison.OrdinalIgnoreCase))
-                throw new RenameRefusedException($"A file called \"{Path.GetFileName(move.To)}\" is already there, so nothing was renamed. Choose another title.");
+                throw new RenameRefusedException(Loc.F("Rename.FileAlreadyThere", Path.GetFileName(move.To)));
         }
 
         return moves;

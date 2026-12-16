@@ -1914,8 +1914,7 @@ public partial class DownloadService
         {
             _logger.LogWarning("SponsorBlock skipped: FFmpeg not found at {FFmpegPath}. Downloading without it", _settings.FFmpegPath ?? "");
             if (Interlocked.Exchange(ref _sponsorBlockNoticeShown, 1) == 0)
-                ShowNotice("SponsorBlock skipped: FFmpeg not found",
-                    "Videos download without SponsorBlock until FFmpeg is found. Set its path in Settings → External Tools.");
+                ShowNotice(Loc.T("Notice.SponsorBlockSkippedTitle"), Loc.T("Notice.SponsorBlockSkippedMessage"));
             return;
         }
 
@@ -1963,8 +1962,7 @@ public partial class DownloadService
             _logger.LogWarning("Chapters skipped for profile {Profile}: FFmpeg not found at {FFmpegPath}. Downloading the whole video",
                 profile.Name, _settings.FFmpegPath ?? "");
             if (Interlocked.Exchange(ref _chaptersNoticeShown, 1) == 0)
-                ShowNotice("Chapters skipped: FFmpeg not found",
-                    "Videos download whole, without splitting or removing chapters, until FFmpeg is found. Set its path in Settings → External Tools.");
+                ShowNotice(Loc.T("Notice.ChaptersSkippedTitle"), Loc.T("Notice.ChaptersSkippedMessage"));
             return;
         }
 

@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="700"
         x:Class="MakeItOffline.Avalonia.Views.VideoInfoDialog"
         x:DataType="vm:VideoInfoDialogViewModel"
-        Title="Video Information - Jo3ba"
+        Title="{DynamicResource Loc.VideoInfo.VideoInformationJo3ba}"
         Icon="/Assets/Brand/jo3ba.ico"
         Width="600" Height="700"
         MinWidth="500" MinHeight="500"
@@ -19,9 +19,9 @@
         <Style Selector="SelectableTextBlock">
             <Setter Property="ContextFlyout">
                 <MenuFlyout>
-                    <MenuItem Header="Copy" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
+                    <MenuItem Header="{DynamicResource Loc.Common.Copy}" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
                               InputGesture="Ctrl+C" />
-                    <MenuItem Header="Select all" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
+                    <MenuItem Header="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
                               InputGesture="Ctrl+A" />
                 </MenuFlyout>
             </Setter>
@@ -113,7 +113,7 @@
                         Padding="16"
                         IsVisible="{Binding HasTags}">
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Tags"
+                        <TextBlock Text="{DynamicResource Loc.Common.Tags}"
                                    FontWeight="SemiBold"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -126,7 +126,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel>
-                        <TextBlock Text="Description"
+                        <TextBlock Text="{DynamicResource Loc.Common.Description}"
                                    FontWeight="SemiBold"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -144,7 +144,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel>
-                        <TextBlock Text="Video Details"
+                        <TextBlock Text="{DynamicResource Loc.VideoInfo.VideoDetails}"
                                    FontWeight="SemiBold"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -153,41 +153,41 @@
                         <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
                               Margin="0,0,0,0">
                             <!-- Row 1 -->
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Duration:"
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Common.Duration}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
                             <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Duration}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,8"/>
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="Format:"
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{DynamicResource Loc.VideoInfo.Format}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
                             <SelectableTextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Format}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
 
                             <!-- Row 2 -->
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Quality:"
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.VideoInfo.Quality}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
                             <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Quality}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,8"/>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="File Size:"
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{DynamicResource Loc.VideoInfo.FileSize}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
                             <SelectableTextBlock Grid.Row="1" Grid.Column="3" Text="{Binding FileSize}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
 
                             <!-- Row 3 -->
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Upload Date:"
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.VideoInfo.UploadDate}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
                             <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding UploadDate}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,8"/>
-                            <TextBlock Grid.Row="2" Grid.Column="2" Text="Downloaded:"
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{DynamicResource Loc.VideoInfo.Downloaded}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,8"/>
                             <SelectableTextBlock Grid.Row="2" Grid.Column="3" Text="{Binding DownloadedAt}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
 
                             <!-- Row 4 -->
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Views:"
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.VideoInfo.Views}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,0"/>
                             <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ViewCount}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,24,0"/>
-                            <TextBlock Grid.Row="3" Grid.Column="2" Text="Likes:"
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{DynamicResource Loc.VideoInfo.Likes}"
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,8,0"/>
                             <SelectableTextBlock Grid.Row="3" Grid.Column="3" Text="{Binding LikeCount}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,0"/>
@@ -200,7 +200,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel>
-                        <TextBlock Text="File Location"
+                        <TextBlock Text="{DynamicResource Loc.VideoInfo.FileLocation}"
                                    FontWeight="SemiBold"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -215,7 +215,7 @@
                                      AcceptsReturn="False"
                                      MaxHeight="60"/>
                             <Button Grid.Column="1"
-                                    Content="Open Folder"
+                                    Content="{DynamicResource Loc.Common.OpenFolder}"
                                     Command="{Binding OpenFolderCommand}"
                                     IsEnabled="{Binding HasFilePath}"
                                     Classes="SecondaryButton"
@@ -232,7 +232,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel>
-                        <TextBlock Text="Source URL"
+                        <TextBlock Text="{DynamicResource Loc.VideoInfo.SourceURL}"
                                    FontWeight="SemiBold"
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -247,7 +247,7 @@
                                      AcceptsReturn="False"
                                      MaxHeight="60"/>
                             <Button Grid.Column="1"
-                                    Content="Copy"
+                                    Content="{DynamicResource Loc.Common.Copy}"
                                     Command="{Binding CopyUrlCommand}"
                                     IsEnabled="{Binding HasUrl}"
                                     Classes="SecondaryButton"
@@ -256,7 +256,7 @@
                                     VerticalAlignment="Top"
                                     Padding="12,4"/>
                             <Button Grid.Column="2"
-                                    Content="Open"
+                                    Content="{DynamicResource Loc.Common.Open}"
                                     Command="{Binding OpenUrlCommand}"
                                     IsEnabled="{Binding HasUrl}"
                                     Classes="SecondaryButton"
@@ -265,7 +265,7 @@
                                     VerticalAlignment="Top"
                                     Padding="12,4"/>
                             <Button Grid.Column="3"
-                                    Content="Open via mirror"
+                                    Content="{DynamicResource Loc.Common.OpenViaMirror}"
                                     Command="{Binding OpenInMirrorCommand}"
                                     IsVisible="{Binding HasMirrorUrl}"
                                     Classes="SecondaryButton"

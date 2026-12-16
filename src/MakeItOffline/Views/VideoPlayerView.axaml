@@ -74,7 +74,7 @@
            Its native surface lets mouse clicks through to the window, where the view takes them: one click plays
            or pauses, a double click toggles fullscreen. -->
       <controls:ClickThroughVideoView x:Name="VideoView"
-                                      AutomationProperties.Name="Video"
+                                      AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.Video}"
                                       IsVisible="{Binding IsVideoSurfaceVisible}"
                                       PointerPressed="OnVideoAreaPressed" />
 
@@ -87,7 +87,7 @@
               Padding="20">
         <StackPanel Spacing="10" HorizontalAlignment="Center">
           <ProgressBar IsIndeterminate="True" Width="200" />
-          <TextBlock Text="Loading video..."
+          <TextBlock Text="{DynamicResource Loc.VideoPlayer.LoadingVideo}"
                      Foreground="{DynamicResource TextPrimaryBrush}"
                      HorizontalAlignment="Center" />
         </StackPanel>
@@ -102,7 +102,7 @@
               Padding="30"
               MaxWidth="500">
         <StackPanel Spacing="15">
-          <TextBlock Text="⚠️ Playback Error"
+          <TextBlock Text="{DynamicResource Loc.VideoPlayer.PlaybackError}"
                      FontSize="18"
                      FontWeight="Bold"
                      Foreground="{DynamicResource ErrorBrush}"
@@ -131,7 +131,7 @@
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
           <Slider Grid.Column="0"
                 x:Name="ProgressSlider"
-                AutomationProperties.Name="Playback position"
+                AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.PlaybackPosition}"
                 Minimum="0"
                 Maximum="{Binding Duration}"
                 Value="{Binding Position, Mode=OneWay}"
@@ -168,8 +168,8 @@
             <Button Command="{Binding PlayPreviousCommand}"
                     Width="36" Height="36"
                     Padding="0"
-                    ToolTip.Tip="Previous video (P)"
-                    AutomationProperties.Name="Previous video">
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.PreviousVideoP}"
+                    AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.PreviousVideo}">
               <TextBlock Text="⏮" FontSize="15" />
             </Button>
 
@@ -177,7 +177,7 @@
             <Button Command="{Binding TogglePlayPauseCommand}"
                     Width="40" Height="40"
                     Padding="0"
-                    ToolTip.Tip="Play/Pause (Space)">
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.PlayPauseSpace}">
               <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"
                         Width="20" Height="20" />
             </Button>
@@ -186,8 +186,8 @@
             <Button Command="{Binding PlayNextCommand}"
                     Width="36" Height="36"
                     Padding="0"
-                    ToolTip.Tip="Next video (N)"
-                    AutomationProperties.Name="Next video">
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.NextVideoN}"
+                    AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.NextVideo}">
               <TextBlock Text="⏭" FontSize="15" />
             </Button>
 
@@ -204,7 +204,7 @@
             <Button Command="{Binding SeekBackward10Command}"
                     Width="36" Height="36"
                     Padding="0"
-                    ToolTip.Tip="Seek -10s (Left Arrow)">
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.Seek10sLeftArrow}">
               <TextBlock Text="⏪" FontSize="16" />
             </Button>
 
@@ -212,7 +212,7 @@
             <Button Command="{Binding SeekForward10Command}"
                     Width="36" Height="36"
                     Padding="0"
-                    ToolTip.Tip="Seek +10s (Right Arrow)">
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.Seek10sRightArrow}">
               <TextBlock Text="⏩" FontSize="16" />
             </Button>
 
@@ -229,7 +229,7 @@
               <Button Command="{Binding ToggleMuteCommand}"
                       Width="36" Height="36"
                       Padding="0"
-                      ToolTip.Tip="Mute (M)">
+                      ToolTip.Tip="{DynamicResource Loc.VideoPlayer.MuteM}">
                 <PathIcon Data="{Binding IsMuted, Converter={StaticResource VolumeIconConverter}}"
                           Width="16" Height="16" />
               </Button>
@@ -239,14 +239,14 @@
                       Value="{Binding Volume}"
                       Width="100"
                       VerticalAlignment="Center"
-                      AutomationProperties.Name="Volume" ToolTip.Tip="Volume" />
+                      AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.Volume}" ToolTip.Tip="{DynamicResource Loc.VideoPlayer.Volume}" />
             </StackPanel>
 
             <!-- Fullscreen Button -->
             <Button Command="{Binding ToggleFullscreenCommand}"
                     Width="36" Height="36"
                     Padding="0"
-                    ToolTip.Tip="Fullscreen (F)">
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.FullscreenF}">
               <PathIcon Data="M 0,0 L 6,0 L 6,2 L 2,2 L 2,6 L 0,6 Z M 10,0 L 16,0 L 16,6 L 14,6 L 14,2 L 10,2 Z M 0,10 L 2,10 L 2,14 L 6,14 L 6,16 L 0,16 Z M 14,10 L 16,10 L 16,16 L 10,16 L 10,14 L 14,14 Z"
                         Width="16" Height="16" />
             </Button>
@@ -265,32 +265,32 @@
                     Classes.active="{Binding IsShuffled}"
                     Height="28"
                     Padding="10,2"
-                    ToolTip.Tip="Shuffle playback queue (S)"
-                    AutomationProperties.Name="Shuffle queue" />
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.ShufflePlaybackQueueS}"
+                    AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.ShuffleQueue}" />
             <Button Content="{Binding RepeatModeLabel}"
                     Command="{Binding CycleRepeatModeCommand}"
                     Margin="0,0,8,0"
                     Height="28"
                     Padding="10,2"
-                    ToolTip.Tip="Cycle repeat mode: Off, Repeat All, Repeat One (R)"
-                    AutomationProperties.Name="Repeat mode" />
-            <CheckBox Content="Auto-play next"
+                    ToolTip.Tip="{DynamicResource Loc.VideoPlayer.CycleRepeatModeOffRepeat}"
+                    AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.RepeatMode}" />
+            <CheckBox Content="{DynamicResource Loc.VideoPlayer.AutoPlayNext}"
                       IsChecked="{Binding AutoPlayNext}"
                       IsEnabled="{Binding HasQueue}"
                       VerticalAlignment="Center"
-                      ToolTip.Tip="Automatically play the next video in the queue when this one finishes" />
+                      ToolTip.Tip="{DynamicResource Loc.VideoPlayer.AutomaticallyPlayTheNextVideo}" />
           </WrapPanel>
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button x:Name="SpeedButton" Click="OpenPlayerMenu" AutomationProperties.Name="Playback speed" ToolTip.Tip="{Binding SpeedTip}"
+            <Button x:Name="SpeedButton" Click="OpenPlayerMenu" AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.PlaybackSpeed}" ToolTip.Tip="{Binding SpeedTip}"
                     Width="36" Height="36" Padding="0">
               <PathIcon Width="20" Height="20" Data="M 12,2 A 10,10 0 0 0 3.34,17 L 5.07,16 A 8,8 0 1 1 18.93,16 L 20.66,17 A 10,10 0 0 0 12,2 Z M 16.8,7.2 L 13.6,13.2 A 2,2 0 1 1 10.8,10.4 Z M 5,19 H 19 V 21 H 5 Z" />
             </Button>
-            <Button x:Name="AudioButton" Click="OpenPlayerMenu" AutomationProperties.Name="Audio track" ToolTip.Tip="{Binding AudioTip}"
+            <Button x:Name="AudioButton" Click="OpenPlayerMenu" AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.AudioTrack}" ToolTip.Tip="{Binding AudioTip}"
                     Width="36" Height="36" Padding="0" ToolTip.ShowOnDisabled="True" IsEnabled="{Binding HasAudioTrackChoice}">
               <PathIcon Width="20" Height="20" Data="M 1,9 H 3 V 15 H 1 Z M 6,5 H 8 V 19 H 6 Z M 11,1 H 13 V 23 H 11 Z M 16,6 H 18 V 18 H 16 Z M 21,9 H 23 V 15 H 21 Z" />
             </Button>
-            <Button x:Name="CaptionsButton" Click="OpenPlayerMenu" AutomationProperties.Name="Closed captions" ToolTip.Tip="{Binding CaptionsTip}"
+            <Button x:Name="CaptionsButton" Click="OpenPlayerMenu" AutomationProperties.Name="{DynamicResource Loc.VideoPlayer.ClosedCaptions}" ToolTip.Tip="{Binding CaptionsTip}"
                     Width="36" Height="36" Padding="0" Classes.active="{Binding CaptionsEnabled}"
                     ToolTip.ShowOnDisabled="True" IsEnabled="{Binding HasSubtitleChoice}">
               <PathIcon Width="21" Height="17" Data="M 3,3 H 21 Q 23,3 23,5 V 19 Q 23,21 21,21 H 3 Q 1,21 1,19 V 5 Q 1,3 3,3 Z M 3,5 V 19 H 21 V 5 Z M 11,8 H 5 V 16 H 11 V 13 H 9 V 14 H 7 V 10 H 9 V 11 H 11 Z M 19,8 H 13 V 16 H 19 V 13 H 17 V 14 H 15 V 10 H 17 V 11 H 19 Z" />

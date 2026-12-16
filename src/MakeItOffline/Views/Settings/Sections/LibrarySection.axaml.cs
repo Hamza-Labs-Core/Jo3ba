@@ -36,7 +36,7 @@ public partial class LibrarySection : UserControl
         {
             var path = await FilePickers.PickSaveFileAsync(top, new FilePickerSaveOptions
             {
-                Title = "Choose a new database location",
+                Title = Loc.T("LibrarySection.ChooseANewDatabaseLocation"),
                 DefaultExtension = "db",
                 FileTypeChoices = [DatabaseFile]
             });
@@ -45,7 +45,7 @@ public partial class LibrarySection : UserControl
         catch (System.Exception ex)
         {
             Serilog.Log.Warning(ex, "Could not pick a new database location");
-            vm.Message = $"Could not pick a database location: {ex.Message}";
+            vm.Message = Loc.F("LibrarySection.CouldNotPickADatabase", ex.Message);
         }
     }
 
@@ -56,7 +56,7 @@ public partial class LibrarySection : UserControl
         {
             var path = await FilePickers.PickFileAsync(top, new FilePickerOpenOptions
             {
-                Title = "Add an existing database",
+                Title = Loc.T("LibrarySection.AddAnExistingDatabase"),
                 FileTypeFilter = [DatabaseFile],
                 AllowMultiple = false
             });
@@ -65,7 +65,7 @@ public partial class LibrarySection : UserControl
         catch (System.Exception ex)
         {
             Serilog.Log.Warning(ex, "Could not add an existing database");
-            vm.Message = $"Could not add database: {ex.Message}";
+            vm.Message = Loc.F("LibrarySection.CouldNotAddDatabase", ex.Message);
         }
     }
 

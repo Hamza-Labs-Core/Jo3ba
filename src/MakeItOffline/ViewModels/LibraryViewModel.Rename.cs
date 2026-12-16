@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -12,8 +13,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// </summary>
 public partial class LibraryViewModel
 {
-    internal const string VideoRenameHint =
-        "The new title shows in the library and in search. A metadata refresh keeps it. Leave it empty to use the title on the site.";
+    internal static string VideoRenameHint => Loc.T("Rename.VideoHint");
 
     /// <summary>The Rename dialog.</summary>
     public RenameDialogViewModel RenameDialog { get; } = new();
@@ -28,15 +28,17 @@ public partial class LibraryViewModel
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "RenameVideo", VideoId = video.Id, video.Title });
-        RenameDialog.Open("Rename video", video.Title, video.TitleOnSiteText, VideoRenameHint,
+        RenameDialog.Open(Loc.T("Rename.VideoHeading"), video.Title, video.TitleOnSiteText, VideoRenameHint,
             canRenameFile: !string.IsNullOrEmpty(video.FilePath),
             async (title, renameFile) =>
             {
                 var result = await CreateLibraryRename().RenameVideoAsync(video.Id, title, renameFile);
                 await RefreshCurrentPageAsync();
                 ShowResult(result.FilesRenamed > 0
-                    ? $"Renamed to \"{result.Title}\", with {result.FilesRenamed} {(result.FilesRenamed == 1 ? "file" : "files")} on disk."
-                    : $"Renamed to \"{result.Title}\".");
+                    ? result.FilesRenamed == 1
+                        ? Loc.F("Rename.RenamedWithOneFile", result.Title)
+                        : Loc.F("Rename.RenamedWithFiles", result.Title, result.FilesRenamed)
+                    : Loc.F("Rename.RenamedTo", result.Title));
             });
     }
 
@@ -51,7 +53,7 @@ public partial class LibraryViewModel
         {
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
                 new { Action = "RenameChannel", ChannelId = channel.Id, ChannelName = channel.DisplayName });
-            RenameDialog.Open("Rename channel", channel.DisplayName, channel.NameOnSiteText, SubscriptionsViewModel.RenameHint,
+            RenameDialog.Open(Loc.T("Rename.ChannelHeading"), channel.DisplayName, channel.NameOnSiteText, SubscriptionsViewModel.RenameHint,
                 canRenameFile: false,
                 async (name, _) =>
                 {
@@ -64,7 +66,7 @@ public partial class LibraryViewModel
         {
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
                 new { Action = "RenamePlaylist", PlaylistId = playlist.Id, PlaylistName = playlist.DisplayName });
-            RenameDialog.Open("Rename playlist", playlist.DisplayName, playlist.NameOnSiteText, SubscriptionsViewModel.RenameHint,
+            RenameDialog.Open(Loc.T("Rename.PlaylistHeading"), playlist.DisplayName, playlist.NameOnSiteText, SubscriptionsViewModel.RenameHint,
                 canRenameFile: false,
                 async (name, _) =>
                 {
@@ -84,7 +86,7 @@ public partial class LibraryViewModel
         await ReloadAfterRenameAsync();
         if (SubscriptionActions?.Subscriptions is { } subscriptions)
             await subscriptions.ReloadAfterRenameAsync();
-        ShowResult($"Renamed to \"{shown}\".");
+        ShowResult(Loc.F("Rename.RenamedTo", shown));
     }
 
     /// <summary>Shows new names: the sidebar and the page are loaded again.</summary>

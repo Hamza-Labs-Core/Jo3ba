@@ -51,13 +51,15 @@ public partial class LibraryViewModel
     public Video? VideoPendingDelete => VideosPendingDelete is { Count: 1 } one ? one[0] : null;
 
     public string DeleteConfirmTitle => VideosPendingDelete is { Count: > 1 } many
-        ? $"Remove {many.Count} videos from the library?"
-        : "Remove from library?";
+        ? Loc.F("Library.RemoveVideosFromLibraryQuestion", many.Count)
+        : Loc.T("Library.RemoveFromLibrary");
 
     public string DeleteConfirmSubject => VideosPendingDelete switch
     {
         { Count: 1 } one => one[0].Title,
-        { Count: > 1 } many => string.Join(", ", many.Take(3).Select(v => v.Title)) + (many.Count > 3 ? $" and {many.Count - 3} more" : ""),
+        { Count: > 1 } many => many.Count > 3
+            ? Loc.F("Library.TitlesAndMore", string.Join(", ", many.Take(3).Select(v => v.Title)), many.Count - 3)
+            : string.Join(", ", many.Select(v => v.Title)),
         _ => ""
     };
 
@@ -66,19 +68,27 @@ public partial class LibraryViewModel
     /// <summary>"3 files on disk, 1.2 GB. Deleted files go to the Recycle Bin."</summary>
     public string DeleteFilesSummary => DeleteFilesPlan switch
     {
-        null => "Looking for the files on disk…",
+        null => Loc.T("Library.LookingForTheFilesOnDisk"),
         { FileCount: 0 } => VideosPendingDelete is { Count: > 1 }
-            ? "None of these videos has a file on disk."
-            : "This video has no file on disk.",
-        var plan => $"{plan.FileCount} file{(plan.FileCount == 1 ? "" : "s")} on disk, {DiskSpace.Format(plan.TotalBytes)}. " +
-                    $"Deleted files go to the {TrashName} where the system allows." +
-                    (plan.SharedFiles > 0 ? $" {plan.SharedFiles} file{(plan.SharedFiles == 1 ? " is" : "s are")} kept because another video uses {(plan.SharedFiles == 1 ? "it" : "them")}." : "")
+            ? Loc.T("Library.NoneOfTheseVideosHasAFile")
+            : Loc.T("Library.ThisVideoHasNoFile"),
+        var plan => string.Join(" ", new[]
+        {
+            plan.FileCount == 1
+                ? Loc.F("Library.OneFileOnDisk", DiskSpace.Format(plan.TotalBytes))
+                : Loc.F("Library.FilesOnDisk", plan.FileCount, DiskSpace.Format(plan.TotalBytes)),
+            Loc.T(OperatingSystem.IsWindows() ? "Library.DeletedFilesGoToRecycleBin" : "Library.DeletedFilesGoToTrash"),
+            plan.SharedFiles switch
+            {
+                0 => "",
+                1 => Loc.T("Library.OneSharedFileKept"),
+                var shared => Loc.F("Library.SharedFilesKept", shared)
+            }
+        }.Where(part => part.Length > 0))
     };
 
     /// <summary>The search for the files of the videos in the question; tests wait for it.</summary>
     internal Task DeleteFilesPlanTask { get; private set; } = Task.CompletedTask;
-
-    private static string TrashName => OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash";
 
     /// <summary>
     /// Ask before removing a video unless confirmation prompts for video removal are disabled in Settings.
@@ -195,7 +205,7 @@ public partial class LibraryViewModel
         if (several)
         {
             IsPerformingBatchOperation = true;
-            BatchOperationStatus = $"Removing {videos.Count} videos...";
+            BatchOperationStatus = Loc.F("Library.RemovingVideos", videos.Count);
         }
 
         try
@@ -227,25 +237,30 @@ public partial class LibraryViewModel
             var files = result.FilesTrashed + result.FilesDeleted;
             if (result.Problems.Count > 0)
             {
-                ShowResult($"Removed {removed.Count} of {videos.Count} videos. Kept: {string.Join("; ", result.Problems)}", isError: true);
+                ShowResult(Loc.F("Library.RemovedSomeVideosKept", removed.Count, videos.Count, string.Join("; ", result.Problems)), isError: true);
             }
             else if (deleteFiles)
             {
+                var windows = OperatingSystem.IsWindows();
                 var where = result.FilesDeleted == 0
-                    ? $"moved to the {TrashName}"
-                    : result.FilesTrashed == 0 ? "deleted" : $"{result.FilesTrashed} moved to the {TrashName}, {result.FilesDeleted} deleted";
-                ShowResult($"Removed {removed.Count} video{(removed.Count == 1 ? "" : "s")} and {files} file{(files == 1 ? "" : "s")} " +
-                           $"({DiskSpace.Format(result.BytesFreed)}, {where}).");
+                    ? Loc.T(windows ? "Library.MovedToTheRecycleBin" : "Library.MovedToTheTrash")
+                    : result.FilesTrashed == 0
+                        ? Loc.T("Library.FilesDeleted")
+                        : Loc.F(windows ? "Library.SomeMovedToTheRecycleBinSomeDeleted" : "Library.SomeMovedToTheTrashSomeDeleted",
+                            result.FilesTrashed, result.FilesDeleted);
+                var videoCount = removed.Count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", removed.Count);
+                var fileCount = files == 1 ? Loc.T("Library.CountOneFile") : Loc.F("Library.CountFiles", files);
+                ShowResult(Loc.F("Library.RemovedVideosAndFiles", videoCount, fileCount, DiskSpace.Format(result.BytesFreed), where));
             }
             else if (several)
             {
-                ShowResult($"Removed {removed.Count} videos from the library. Their files stay on disk.");
+                ShowResult(Loc.F("Library.RemovedVideosFilesStay", removed.Count));
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error removing {Count} videos", videos.Count);
-            ShowResult($"Could not remove the videos: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotRemoveTheVideos", ex.Message), isError: true);
         }
         finally
         {

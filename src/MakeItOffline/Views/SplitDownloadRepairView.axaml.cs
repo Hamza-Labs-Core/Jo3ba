@@ -26,7 +26,7 @@ public partial class SplitDownloadRepairView : UserControl
 
             var folder = await FilePickers.PickFolderAsync(topLevel, new FolderPickerOpenOptions
             {
-                Title = "Select folder to scan for split downloads",
+                Title = Loc.T("SplitDownloadRepair.SelectFolderToScanFor"),
                 AllowMultiple = false
             });
             if (!string.IsNullOrWhiteSpace(folder))

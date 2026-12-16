@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using MakeItOffline.Avalonia.ViewModels;
 using Serilog;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Views;
 
@@ -28,7 +29,7 @@ public partial class DuplicatesView : Window
                 var video = await vm.LoadVideoForPlaybackAsync(row);
                 if (video == null)
                 {
-                    vm.StatusText = $"Could not load {row.Title} for playback.";
+                    vm.StatusText = Loc.F("Duplicates.CouldNotLoadForPlayback", row.Title);
                     return;
                 }
 

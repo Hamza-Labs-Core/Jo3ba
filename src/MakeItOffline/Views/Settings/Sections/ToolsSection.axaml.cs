@@ -27,7 +27,7 @@ public partial class ToolsSection : UserControl
         var patterns = OperatingSystem.IsWindows() ? new[] { "*.exe" } : new[] { "*" };
         var path = await FilePickers.PickFileAsync(topLevel, new FilePickerOpenOptions
         {
-            Title = $"Choose the {tool} program",
+            Title = Loc.F("ToolsSection.ChooseTheProgram", tool),
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType("Programs") { Patterns = patterns }]
         });

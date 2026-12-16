@@ -37,14 +37,14 @@ public partial class VideoInfoDialogViewModel : ObservableObject
     public string TitleOnSite => Video.TitleOnSiteText ?? string.Empty;
     public bool HasTitleOnSite => Video.IsRenamed;
     public string Url => Video.Url ?? string.Empty;
-    public string Description => Video.Description ?? "No description available";
+    public string Description => Video.Description ?? Loc.T("VideoInfoDialog.NoDescriptionAvailable");
     public string Uploader => Video.Uploader ?? "Unknown";
     public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? "Unknown";
     public string Status => Video.Status.ToString();
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live".</summary>
     public string? LiveStatus => Video.LiveBadge;
     public bool HasLiveStatus => Video.LiveBadge != null;
-    public string FilePath => Video.FilePath ?? "Not downloaded";
+    public string FilePath => Video.FilePath ?? Loc.T("Duplicates.NotDownloaded");
     public string ThumbnailPath => Video.ThumbnailFilePath ?? Video.ThumbnailUrl ?? string.Empty;
 
     public string Duration => Video.Duration.HasValue
@@ -64,7 +64,7 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 
     public string DownloadedAt => Video.DownloadedAt.HasValue
         ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm")
-        : "Not downloaded";
+        : Loc.T("Duplicates.NotDownloaded");
 
     public string ViewCount => Video.ViewCount.HasValue
         ? Video.ViewCount.Value.ToString("N0")

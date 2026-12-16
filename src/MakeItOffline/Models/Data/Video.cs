@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -25,7 +26,7 @@ public class Video
 
     /// <summary>"Title on the site: …" when renamed, for a tooltip; null otherwise.</summary>
     [NotMapped]
-    public string? TitleOnSiteText => IsRenamed ? $"Title on the site: {OriginalTitle}" : null;
+    public string? TitleOnSiteText => IsRenamed ? Loc.F("Library.TitleOnSite", OriginalTitle) : null;
 
     /// <summary>The title, and the title on the site when it was renamed.</summary>
     [NotMapped]

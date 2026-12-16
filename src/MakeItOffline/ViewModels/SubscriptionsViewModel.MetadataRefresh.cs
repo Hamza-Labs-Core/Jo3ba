@@ -71,7 +71,7 @@ public partial class SubscriptionsViewModel
         MetadataRefreshResult = null;
         MetadataRefreshText = all.Count == 0
             ? $"{channel.Name} has no videos in the library."
-            : $"Refresh the metadata of all {all.Count} videos of {channel.Name} ({downloaded} downloaded)? Each video is fetched from the site, one after another. Files are not downloaded again.";
+            : Loc.F("Subscriptions.RefreshTheMetadataOfAll", all.Count, channel.Name, downloaded);
         MetadataRefreshChannel = channel;
     }
 
@@ -89,7 +89,7 @@ public partial class SubscriptionsViewModel
         }
 
         IsMetadataRefreshRunning = true;
-        MetadataRefreshText = $"Refreshing the metadata of {_videosToRefresh.Length} videos of {channel.Name}. See Queue → Operations.";
+        MetadataRefreshText = Loc.F("Subscriptions.RefreshingTheMetadataOfVideos", _videosToRefresh.Length, channel.Name);
         try
         {
             var result = await refresh.RefreshAsync(_videosToRefresh, channel.Name);
@@ -100,7 +100,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Metadata refresh of channel {Channel} failed", channel.Name);
-            MetadataRefreshText = $"Could not refresh the metadata: {ex.Message}";
+            MetadataRefreshText = Loc.F("Library.CouldNotRefreshTheMetadata", ex.Message);
             MetadataRefreshResult = ex.ToString();
         }
         finally

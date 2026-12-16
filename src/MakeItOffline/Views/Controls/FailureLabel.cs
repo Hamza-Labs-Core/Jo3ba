@@ -42,23 +42,23 @@ public sealed class FailureLabel : TextBlock
             message!.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries), SourceUrl);
         var (label, category) = error switch
         {
-            YtDlpErrorType.ChannelUnavailable => ("Channel unavailable", "Unavailable"),
-            YtDlpErrorType.PlaylistUnavailable => ("Playlist unavailable", "Unavailable"),
-            YtDlpErrorType.VideoUnavailable => ("Video unavailable", "Unavailable"),
-            YtDlpErrorType.NetworkError => ("Network error", "Network"),
-            YtDlpErrorType.VpnRouteUnavailable => ("VPN route unavailable", "Network"),
-            YtDlpErrorType.BotDetection => ("Verification required", "Access"),
-            YtDlpErrorType.AuthRequired => ("Sign-in required", "Access"),
-            YtDlpErrorType.GeoBlocked => ("Region restricted", "Access"),
-            YtDlpErrorType.RateLimited => ("Rate limited", "Access"),
-            YtDlpErrorType.AccessBlocked => ("Access blocked", "Access"),
-            YtDlpErrorType.YouTubeError => ("YouTube download error", "Provider"),
-            YtDlpErrorType.FormatUnavailable => ("Format unavailable", "Provider"),
-            YtDlpErrorType.ExtractorError => ("Download tool error", "Provider"),
-            YtDlpErrorType.ConversionFailed => ("FFmpeg conversion failed", "Provider"),
-            YtDlpErrorType.OutdatedYtDlp => ("yt-dlp needs an update", "Provider"),
-            YtDlpErrorType.InsufficientDiskSpace => ("Low disk space", "Other"),
-            _ => ("Unclassified error", "Other")
+            YtDlpErrorType.ChannelUnavailable => (Loc.T("FailureLabel.ChannelUnavailable"), "Unavailable"),
+            YtDlpErrorType.PlaylistUnavailable => (Loc.T("FailureLabel.PlaylistUnavailable"), "Unavailable"),
+            YtDlpErrorType.VideoUnavailable => (Loc.T("FailureLabel.VideoUnavailable"), "Unavailable"),
+            YtDlpErrorType.NetworkError => (Loc.T("FailureLabel.NetworkError"), "Network"),
+            YtDlpErrorType.VpnRouteUnavailable => (Loc.T("FailureLabel.VPNRouteUnavailable"), "Network"),
+            YtDlpErrorType.BotDetection => (Loc.T("FailureLabel.VerificationRequired"), "Access"),
+            YtDlpErrorType.AuthRequired => (Loc.T("FailureLabel.SignInRequired"), "Access"),
+            YtDlpErrorType.GeoBlocked => (Loc.T("FailureLabel.RegionRestricted"), "Access"),
+            YtDlpErrorType.RateLimited => (Loc.T("FailureLabel.RateLimited"), "Access"),
+            YtDlpErrorType.AccessBlocked => (Loc.T("FailureLabel.AccessBlocked"), "Access"),
+            YtDlpErrorType.YouTubeError => (Loc.T("FailureLabel.YouTubeDownloadError"), "Provider"),
+            YtDlpErrorType.FormatUnavailable => (Loc.T("FailureLabel.FormatUnavailable"), "Provider"),
+            YtDlpErrorType.ExtractorError => (Loc.T("FailureLabel.DownloadToolError"), "Provider"),
+            YtDlpErrorType.ConversionFailed => (Loc.T("FailureLabel.FFmpegConversionFailed"), "Provider"),
+            YtDlpErrorType.OutdatedYtDlp => (Loc.T("FailureLabel.YtDlpNeedsAnUpdate"), "Provider"),
+            YtDlpErrorType.InsufficientDiskSpace => (Loc.T("StatusBar.LowDiskSpace"), "Other"),
+            _ => (Loc.T("FailureLabel.UnclassifiedError"), "Other")
         };
 
         Classes.Set("Unavailable", category == "Unavailable");

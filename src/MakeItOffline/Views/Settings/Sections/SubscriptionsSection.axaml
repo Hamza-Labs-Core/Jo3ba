@@ -12,126 +12,126 @@
         <settings:SettingRow Title="{DynamicResource Loc.Subscriptions.BackgroundChecks}"
                              Description="{DynamicResource Loc.Subscriptions.BackgroundChecksHint}"
                              Keywords="subscription background check automatic polling off turn off disable">
-            <ToggleSwitch AutomationProperties.Name="Check in the background" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Subscriptions.BackgroundChecks}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.SubscriptionBackgroundChecks}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Check for new videos every"
-                             Description="How often subscribed channels and playlists are looked at while the app runs. A change applies at once. Checking often can get you blocked."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.CheckForNewVideosEvery}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.HowOftenSubscribedChannelsAnd}"
                              Keywords="subscription interval polling minutes channels playlists next check">
             <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <NumericUpDown AutomationProperties.Name="Subscription Check" Width="120"
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.SubscriptionCheck}" Width="120"
                                    Minimum="5" Maximum="1440" Increment="5" FormatString="0"
                                    IsEnabled="{Binding Settings.SubscriptionBackgroundChecks}"
                                    Value="{Binding Settings.SubscriptionPollingIntervalMinutes}"/>
-                    <TextBlock Text="minutes" Classes="Meta" VerticalAlignment="Center"/>
+                    <TextBlock Text="{DynamicResource Loc.Common.Minutes}" Classes="Meta" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock Classes="Meta" AutomationProperties.Name="Next background check"
+                <TextBlock Classes="Meta" AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.NextBackgroundCheck}"
                            Text="{Binding BackgroundCheckStatus}"
                            IsVisible="{Binding BackgroundCheckStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
         </settings:SettingRow>
-        <settings:SettingRow Title="Stop checking a channel after known videos"
-                             Description="After this many videos in a row that are already in the library (0 = check all). New videos come first, so checks of big channels get faster. Playlists are always checked in full."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.StopCheckingAChannelAfter}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.AfterThisManyVideosIn}"
                              Keywords="check stop known videos fast channel limit">
-            <NumericUpDown AutomationProperties.Name="Stop after known videos" Width="120"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.StopAfterKnownVideos}" Width="120"
                            Minimum="0" Maximum="1000" Increment="1" FormatString="0"
                            Value="{Binding Settings.StopCheckAfterKnownVideos}"/>
         </settings:SettingRow>
 
         <!-- Batch limits: Download All, a schedule run or a rule's downloads stop as a whole -->
-        <TextBlock Classes="SettingsGroupTitle" Text="Stop each batch"/>
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Subscriptions.StopEachBatch}"/>
         <TextBlock Classes="SettingsNote" Margin="0,0,0,4"
-                   Text="A batch is the videos queued together by Download All, a schedule or a rule. When a limit is reached, running downloads finish and the rest are taken off the queue; they stay on the check's operation for Download All. 0 = no limit."/>
-        <settings:SettingRow Title="After this many videos"
+                   Text="{DynamicResource Loc.Settings.Subscriptions.ABatchIsTheVideos}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.AfterThisManyVideos}"
                              Keywords="batch limit videos count stop download all schedule rule">
-            <NumericUpDown AutomationProperties.Name="Batch video limit" Width="120"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.BatchVideoLimit}" Width="120"
                            Minimum="0" Maximum="100000" Increment="1" FormatString="0"
                            Value="{Binding Settings.BatchStopAfterVideos}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="After this much was downloaded"
-                             Description="Counts finished files and the progress downloads report."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.AfterThisMuchWasDownloaded}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.CountsFinishedFilesAndThe}"
                              Keywords="batch limit size megabytes gigabytes stop">
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <NumericUpDown AutomationProperties.Name="Batch size limit" Width="120"
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.BatchSizeLimit}" Width="120"
                                Minimum="0" Maximum="10000000" Increment="100" FormatString="0"
                                Value="{Binding Settings.BatchStopAfterSize}"/>
-                <ComboBox AutomationProperties.Name="Batch size unit" Width="80"
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.BatchSizeUnit}" Width="80"
                           ItemsSource="{x:Static models:BatchLimits.SizeUnits}"
                           SelectedItem="{Binding Settings.BatchStopSizeUnit}"/>
             </StackPanel>
         </settings:SettingRow>
-        <settings:SettingRow Title="After this many minutes"
-                             Description="Counted from when the batch was queued."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.AfterThisManyMinutes}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.CountedFromWhenTheBatch}"
                              Keywords="batch limit time minutes stop">
-            <NumericUpDown AutomationProperties.Name="Batch time limit" Width="120"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.BatchTimeLimit}" Width="120"
                            Minimum="0" Maximum="100000" Increment="10" FormatString="0"
                            Value="{Binding Settings.BatchStopAfterMinutes}"/>
         </settings:SettingRow>
 
         <!-- Livestreams: watching upcoming and live streams that checks find, telling you, and recording them -->
-        <TextBlock Classes="SettingsGroupTitle" Text="Livestreams"/>
-        <settings:SettingRow Title="Watch upcoming and live streams"
-                             Description="Streams that channel checks find are looked at again, so you are told when one starts or ends."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Common.Livestreams}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.WatchUpcomingAndLiveStreams}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.StreamsThatChannelChecksFind}"
                              Keywords="livestream live stream premiere upcoming watch monitor">
-            <ToggleSwitch AutomationProperties.Name="Watch upcoming and live streams" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.WatchUpcomingAndLiveStreams}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Livestreams.Watch}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding Settings.Livestreams.Watch}">
-            <settings:SettingRow Classes="Nested" Title="Check streams every"
-                                 Description="How often a watched stream is looked at (1 to 60 minutes)."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.CheckStreamsEvery}"
+                                 Description="{DynamicResource Loc.Settings.Subscriptions.HowOftenAWatchedStream}"
                                  Keywords="livestream interval minutes check">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <NumericUpDown AutomationProperties.Name="Livestream check interval" Width="120"
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.LivestreamCheckInterval}" Width="120"
                                    Minimum="1" Maximum="60" FormatString="0"
                                    Value="{Binding Settings.Livestreams.CheckIntervalMinutes}"/>
-                    <TextBlock Text="minutes" Classes="Meta"/>
+                    <TextBlock Text="{DynamicResource Loc.Common.Minutes}" Classes="Meta"/>
                 </StackPanel>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Notify me when a stream starts"
-                                 Description="With Open in browser and Record. Also an OS notification when those are on (General → Notifications)."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream2}"
+                                 Description="{DynamicResource Loc.Settings.Subscriptions.WithOpenInBrowserAnd}"
                                  Keywords="livestream notify notification live started">
-                <ToggleSwitch AutomationProperties.Name="Notify me when a stream starts" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream2}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Livestreams.NotifyOnStart}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Notify me when a stream ends"
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream}"
                                  Keywords="livestream notify notification ended finished">
-                <ToggleSwitch AutomationProperties.Name="Notify me when a stream ends" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Livestreams.NotifyOnEnd}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Stop watching a stream that has not started"
-                                 Description="This many hours after its scheduled time."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.StopWatchingAStreamThat}"
+                                 Description="{DynamicResource Loc.Settings.Subscriptions.ThisManyHoursAfterIts}"
                                  Keywords="livestream give up hours scheduled upcoming">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <NumericUpDown AutomationProperties.Name="Stop watching after hours" Width="120"
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.StopWatchingAfterHours}" Width="120"
                                    Minimum="1" Maximum="720" FormatString="0"
                                    Value="{Binding Settings.Livestreams.GiveUpHours}"/>
-                    <TextBlock Text="hours" Classes="Meta"/>
+                    <TextBlock Text="{DynamicResource Loc.Settings.Subscriptions.Hours}" Classes="Meta"/>
                 </StackPanel>
             </settings:SettingRow>
         </StackPanel>
-        <settings:SettingRow Title="Record automatically when a stream starts"
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.RecordAutomaticallyWhenAStream}"
                              Keywords="livestream record recording automatic auto-download">
-            <ComboBox AutomationProperties.Name="Record automatically when a stream starts" Width="300"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.RecordAutomaticallyWhenAStream}" Width="300"
                       ItemsSource="{Binding Livestreams.AutoRecordModes}" SelectedItem="{Binding Livestreams.SelectedAutoRecordMode}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Record from the beginning"
-                             Description="Records the stream from its start, not from now. Works on some sites (e.g. YouTube) and can use much disk space."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.RecordFromTheBeginning}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.RecordsTheStreamFromIts}"
                              Keywords="livestream record live from start beginning">
-            <ToggleSwitch AutomationProperties.Name="Record from the beginning" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.RecordFromTheBeginning}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Livestreams.RecordFromStart}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Recordings at once"
-                             Description="How many streams are recorded at the same time, beside downloads."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.RecordingsAtOnce}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.HowManyStreamsAreRecorded}"
                              Keywords="livestream simultaneous concurrent recordings max">
-            <NumericUpDown AutomationProperties.Name="Max simultaneous recordings" Width="120"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.MaxSimultaneousRecordings}" Width="120"
                            Minimum="1" Maximum="10" FormatString="0"
                            Value="{Binding Settings.Livestreams.MaxConcurrentRecordings}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="When a stream ends"
-                             Description="Whether to download the finished video once the site has processed it."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.WhetherToDownloadTheFinished}"
                              Keywords="livestream ended download finished video">
-            <ComboBox AutomationProperties.Name="When a stream ends" Width="300"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}" Width="300"
                       ItemsSource="{Binding Livestreams.EndActions}" SelectedItem="{Binding Livestreams.SelectedEndAction}"/>
         </settings:SettingRow>
     </StackPanel>

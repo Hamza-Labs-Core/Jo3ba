@@ -669,8 +669,8 @@ In the player window:
 
 - **Removing a channel from the library keeps its files on disk.** Delete them yourself, or remove its videos with
   **Remove and delete files** first, or use auto-delete.
-- **The interface is only partly translated.** **Settings → General → Interface language** offers English, Arabic,
-  Spanish, French and German, but most screens are still in English.
+- **Some text stays in English in every language:** the output of yt-dlp and FFmpeg in the Terminal tab, the logs, and
+  error details that come from the download tools.
 - **Log detail** and the Splunk settings take effect when the app starts again.
 - There is no subtitle translation in the app, and the proxy has no connection test or bypass list.
 

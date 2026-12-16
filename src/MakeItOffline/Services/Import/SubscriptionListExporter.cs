@@ -25,7 +25,10 @@ public enum SubscriptionExportFormat
 public sealed record SubscriptionExportResult(int Channels, int Playlists, string Path)
 {
     public string Message =>
-        $"Exported {Channels} channel{(Channels == 1 ? "" : "s")} and {Playlists} playlist{(Playlists == 1 ? "" : "s")} to {Path}";
+        Loc.F("Subscriptions.ExportedTo",
+            Channels == 1 ? Loc.T("Subscriptions.CountOneChannel") : Loc.F("Subscriptions.CountChannels", Channels),
+            Playlists == 1 ? Loc.T("Subscriptions.CountOnePlaylist") : Loc.F("Subscriptions.CountPlaylists", Playlists),
+            Path);
 }
 
 /// <summary>

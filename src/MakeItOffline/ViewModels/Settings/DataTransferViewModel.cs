@@ -65,7 +65,7 @@ public partial class DataTransferViewModel : ViewModelBase
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var csv = LibraryTextExportFormatter.FormatCsv(written);
                 await File.WriteAllTextAsync(path, csv, System.Text.Encoding.UTF8);
-                var message = $"Exported {written.Videos.Count} videos to CSV: {path}";
+                var message = Loc.F("DataTransfer.ExportedVideosToCSV", written.Videos.Count, path);
                 logger.LogInformation("CSV export finished: {Message}", message);
                 return (true, message);
             }
@@ -88,7 +88,7 @@ public partial class DataTransferViewModel : ViewModelBase
             }
 
             var meta = jsonWritten.Metadata;
-            var jsonMessage = $"Exported {meta.VideoCount} videos, {meta.ChannelCount} channels, {meta.PlaylistCount} playlists, " +
+            var jsonMessage = Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount) +
                               $"{meta.FolderCount} library folders, {meta.DownloadRuleCount} rules and {meta.ScheduledDownloadCount} schedules to {path}";
             logger.LogInformation("Export finished: {Message}", jsonMessage);
             return (true, jsonMessage);
@@ -96,7 +96,7 @@ public partial class DataTransferViewModel : ViewModelBase
         catch (Exception ex)
         {
             logger.LogError(ex, "Export to {Path} failed", path);
-            return (false, $"Could not export to {path}: {ex.Message}");
+            return (false, Loc.F("DataTransfer.CouldNotExportTo", path, ex.Message));
         }
     }
 
@@ -109,7 +109,7 @@ public partial class DataTransferViewModel : ViewModelBase
 
         var path = await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
         {
-            Title = "Export the library",
+            Title = Loc.T("Settings.Library.ExportTheLibrary"),
             SuggestedFileName = LibraryExportService.GetDefaultExportFileName(),
             DefaultExtension = "json",
             FileTypeChoices =
@@ -124,7 +124,7 @@ public partial class DataTransferViewModel : ViewModelBase
             return;
 
         IsBusy = true;
-        StatusText = "Exporting…";
+        StatusText = Loc.T("DataTransfer.Exporting");
         try
         {
             StatusText = (await ExportAsync(_export, path)).Message;
@@ -178,9 +178,9 @@ public partial class ImportDataViewModel : ViewModelBase
 
     public static ImportStrategyOption[] Strategies { get; } =
     [
-        new(ImportMergeStrategy.Skip, "Skip existing", "Only add what is not in the library yet."),
-        new(ImportMergeStrategy.Merge, "Update existing", "Add what is new and fill in what is in both; nothing set is blanked."),
-        new(ImportMergeStrategy.Overwrite, "Replace", "Add what is new and replace what is in both with the file's version.")
+        new(ImportMergeStrategy.Skip, Loc.T("DataTransfer.SkipExisting"), Loc.T("DataTransfer.OnlyAddWhatIsNot")),
+        new(ImportMergeStrategy.Merge, Loc.T("DataTransfer.UpdateExisting"), Loc.T("DataTransfer.AddWhatIsNewAnd2")),
+        new(ImportMergeStrategy.Overwrite, "Replace", Loc.T("DataTransfer.AddWhatIsNewAnd"))
     ];
 
     public event Action? CloseRequested;
@@ -232,8 +232,8 @@ public partial class ImportDataViewModel : ViewModelBase
 
     internal static string Describe(ExportMetadata metadata) =>
         $"Exported {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}" +
-        (string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : $" by version {metadata.ApplicationVersion}") +
-        $" (format {metadata.Version}): {metadata.VideoCount} videos, {metadata.ChannelCount} channels, " +
+        (string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion)) +
+        Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount) +
         $"{metadata.PlaylistCount} playlists, {metadata.FolderCount} library folders, {metadata.TagCount} tags, " +
         $"{metadata.CollectionCount} collections, {metadata.DownloadRuleCount} rules, {metadata.ScheduledDownloadCount} schedules.";
 
@@ -246,16 +246,16 @@ public partial class ImportDataViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            ResultText = "Backing up the library first…";
+            ResultText = Loc.T("DataTransfer.BackingUpTheLibraryFirst");
             var backup = await _backups.BackUpNowAsync();
             if (!backup.Success)
             {
-                ResultText = $"Nothing was imported, because the library could not be backed up first: {backup.Message}";
+                ResultText = Loc.F("DataTransfer.NothingWasImportedBecauseThe", backup.Message);
                 _logger.LogWarning("Import stopped: backup failed: {Message}", backup.Message);
                 return;
             }
 
-            ResultText = "Importing…";
+            ResultText = Loc.T("DataTransfer.Importing");
             var result = await _export.ImportLibraryAsync(path, strategy);
             ResultText = Summarize(result, backup.Message);
             _logger.LogInformation("Import finished: {Result}", ResultText);
@@ -265,7 +265,7 @@ public partial class ImportDataViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Import of {Path} failed", path);
-            ResultText = $"The import failed: {ex.Message}";
+            ResultText = Loc.F("DataTransfer.TheImportFailed", ex.Message);
         }
         finally
         {
@@ -276,12 +276,12 @@ public partial class ImportDataViewModel : ViewModelBase
     internal static string Summarize(ImportResult result, string? backupMessage)
     {
         if (!result.Success)
-            return $"The import failed: {result.ErrorMessage}";
+            return Loc.F("DataTransfer.TheImportFailed", result.ErrorMessage);
         var s = result.Statistics;
-        var text = $"Imported {s.TotalImported}, skipped {s.TotalSkipped}, updated {s.TotalUpdated}, failed {s.Failed}. " +
-                   $"Channels: {s.ChannelsImported} new, {s.ChannelsUpdated} updated. Videos: {s.VideosImported} new, {s.VideosUpdated} updated. " +
-                   $"Playlists: {s.PlaylistsImported} new. Library folders: {s.FoldersImported} new. " +
-                   $"Rules: {s.DownloadRulesImported} new. Schedules: {s.SchedulesImported} new.";
+        var text = Loc.F("DataTransfer.ImportedSkippedUpdatedFailed", s.TotalImported, s.TotalSkipped, s.TotalUpdated, s.Failed) +
+                   Loc.F("DataTransfer.ChannelsNewUpdatedVideosNew", s.ChannelsImported, s.ChannelsUpdated, s.VideosImported, s.VideosUpdated) +
+                   Loc.F("DataTransfer.PlaylistsNewLibraryFoldersNew", s.PlaylistsImported, s.FoldersImported) +
+                   Loc.F("DataTransfer.RulesNewSchedulesNew", s.DownloadRulesImported, s.SchedulesImported);
         if (result.Warnings.Count > 0)
             text += "\n" + string.Join("\n", result.Warnings);
         if (!string.IsNullOrWhiteSpace(backupMessage))

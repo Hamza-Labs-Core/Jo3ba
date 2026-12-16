@@ -48,7 +48,7 @@ public partial class NetworkSection : UserControl
         {
             menu.Items.Add(new MenuItem
             {
-                Header = "No supported browser installed (Brave, Edge, Chrome, Opera, Vivaldi)",
+                Header = Loc.T("NetworkSection.NoSupportedBrowserInstalledBrave"),
                 IsEnabled = false
             });
         }
@@ -64,7 +64,7 @@ public partial class NetworkSection : UserControl
 
         var folder = await FilePickers.PickFolderAsync(topLevel, new FolderPickerOpenOptions
         {
-            Title = "Import all Proton WireGuard configs in a folder",
+            Title = Loc.T("NetworkSection.ImportAllProtonWireGuardConfigs"),
             AllowMultiple = false
         });
         if (folder != null)

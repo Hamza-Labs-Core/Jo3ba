@@ -8,134 +8,134 @@
     <!-- Downloads: where files go, how many at once, and what is saved next to each video.
          File naming belongs here too. -->
     <StackPanel>
-        <settings:SettingRow Classes="Stacked" Title="Download folder"
-                             Description="Where videos are saved. Each channel gets its own folder inside it."
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Common.DownloadFolder}"
+                             Description="{DynamicResource Loc.Settings.Downloads.WhereVideosAreSavedEach}"
                              Keywords="location path directory save"
                              Problem="{Binding SettingsScreen.Problems.DownloadFolder}">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <TextBox Grid.Column="0" AutomationProperties.Name="Download Folder"
+                <TextBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.DownloadFolder}"
                          Text="{Binding Settings.DownloadFolder}"/>
-                <Button Grid.Column="1" Content="Browse…" Classes="SecondaryButton"
-                        AutomationProperties.Name="Browse"
-                        ToolTip.Tip="Choose the download folder"
+                <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Browse2}" Classes="SecondaryButton"
+                        AutomationProperties.Name="{DynamicResource Loc.Action.Browse}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Downloads.ChooseTheDownloadFolder}"
                         Click="BrowseDownloadFolder_Click"/>
-                <Button Grid.Column="2" Content="Open" Classes="SecondaryButton"
-                        AutomationProperties.Name="Open download folder"
-                        ToolTip.Tip="Show the download folder in the file manager"
+                <Button Grid.Column="2" Content="{DynamicResource Loc.Common.Open}" Classes="SecondaryButton"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.OpenDownloadFolder}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Downloads.ShowTheDownloadFolderIn}"
                         Click="OpenDownloadFolder_Click"/>
             </Grid>
         </settings:SettingRow>
 
-        <settings:SettingRow Classes="Stacked" Title="External downloader"
-                             Description="Use a yt-dlp compatible downloader or capture the best stream directly with Streamlink."
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Common.ExternalDownloader}"
+                             Description="{DynamicResource Loc.Settings.Downloads.UseAYtDlpCompatible}"
                              Keywords="aria2c streamlink ffmpeg custom executable arguments">
             <StackPanel Spacing="8">
                 <ComboBox ItemsSource="{Binding SettingsScreen.DownloaderChoices}" HorizontalAlignment="Stretch"
                           SelectedItem="{Binding SettingsScreen.DownloaderChoice, Mode=TwoWay}"
-                          AutomationProperties.Name="External downloader"/>
+                          AutomationProperties.Name="{DynamicResource Loc.Common.ExternalDownloader}"/>
                 <Grid IsVisible="{Binding SettingsScreen.CanBrowseDownloader}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding SettingsScreen.DownloaderPath}" Watermark="Executable path (optional for presets)"
-                             AutomationProperties.Name="External downloader path"/>
-                    <Button Grid.Column="1" Classes="SecondaryButton" Content="Browse…"
-                            AutomationProperties.Name="Browse external downloader"
+                    <TextBox Text="{Binding SettingsScreen.DownloaderPath}" Watermark="{DynamicResource Loc.Settings.Downloads.ExecutablePathOptionalForPresets}"
+                             AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ExternalDownloaderPath}"/>
+                    <Button Grid.Column="1" Classes="SecondaryButton" Content="{DynamicResource Loc.Common.Browse2}"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.BrowseExternalDownloader}"
                             Click="BrowseDownloader_Click"/>
                 </Grid>
                 <TextBlock Classes="Meta" Text="{Binding SettingsScreen.DownloaderStatus}" TextWrapping="Wrap"
                            IsVisible="{Binding SettingsScreen.HasDownloader}"/>
-                <TextBox Text="{Binding SettingsScreen.DownloaderArgs}" Watermark="Extra downloader arguments"
-                         AutomationProperties.Name="Extra downloader arguments" IsVisible="{Binding SettingsScreen.HasDownloader}"/>
-                <Button Classes="SecondaryButton" Content="aria2c (8 connections)" Command="{Binding SettingsScreen.UseAriaPresetCommand}"/>
+                <TextBox Text="{Binding SettingsScreen.DownloaderArgs}" Watermark="{DynamicResource Loc.Settings.Downloads.ExtraDownloaderArguments}"
+                         AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ExtraDownloaderArguments}" IsVisible="{Binding SettingsScreen.HasDownloader}"/>
+                <Button Classes="SecondaryButton" Content="{DynamicResource Loc.Settings.Downloads.Aria2c8Connections}" Command="{Binding SettingsScreen.UseAriaPresetCommand}"/>
             </StackPanel>
         </settings:SettingRow>
 
-        <settings:SettingRow Title="Downloads at the same time"
-                             Description="More is faster, but sites may slow you down or block you."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DownloadsAtTheSameTime}"
+                             Description="{DynamicResource Loc.Settings.Downloads.MoreIsFasterButSites}"
                              Keywords="concurrent parallel simultaneous max">
-            <NumericUpDown AutomationProperties.Name="Concurrent Downloads" Width="120"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ConcurrentDownloads}" Width="120"
                            Minimum="1" Maximum="10" Increment="1" FormatString="0"
                            Value="{Binding Settings.MaxConcurrentDownloads}"/>
         </settings:SettingRow>
 
-        <settings:SettingRow Title="Downloads from one site at the same time"
-                             Description="A lower number makes YouTube less likely to block you."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DownloadsFromOneSiteAt}"
+                             Description="{DynamicResource Loc.Settings.Downloads.ALowerNumberMakesYouTube}"
                              Keywords="per domain per-domain site limit concurrent">
-            <NumericUpDown AutomationProperties.Name="Per-site limit" Width="120"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.PerSiteLimit}" Width="120"
                            Minimum="1" Maximum="20" Increment="1" FormatString="0"
                            Value="{Binding Settings.PerDomainConcurrentLimit}"/>
         </settings:SettingRow>
 
-        <settings:SettingRow Title="Pause between downloads"
-                             Description="Waits this long before starting the next download."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloads}"
+                             Description="{DynamicResource Loc.Settings.Downloads.WaitsThisLongBeforeStarting}"
                              Keywords="delay wait throttle seconds">
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <NumericUpDown AutomationProperties.Name="Pause between downloads" Width="120"
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloads}" Width="120"
                                Minimum="0" Maximum="600" Increment="0.5" FormatString="0.#"
                                Value="{Binding SettingsScreen.DelayBetweenDownloadsSeconds}"/>
-                <TextBlock Text="seconds" Classes="Meta"/>
+                <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta"/>
             </StackPanel>
         </settings:SettingRow>
 
-        <settings:SettingRow Title="Resume unfinished downloads when the app starts"
-                             Description="Downloads that were running when you closed the app continue by themselves."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.ResumeUnfinishedDownloadsWhenThe}"
+                             Description="{DynamicResource Loc.Settings.Downloads.DownloadsThatWereRunningWhen}"
                              Keywords="auto resume startup restart continue">
-            <ToggleSwitch AutomationProperties.Name="Resume unfinished downloads when the app starts" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ResumeUnfinishedDownloadsWhenThe}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.AutoResumeEnabled}"/>
         </settings:SettingRow>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Saved with each video"/>
-        <settings:SettingRow Title="Thumbnail"
-                             Description="The cover picture, as a .jpg file next to the video."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Downloads.SavedWithEachVideo}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.Thumbnail}"
+                             Description="{DynamicResource Loc.Settings.Downloads.TheCoverPictureAsA}"
                              Keywords="image picture jpg webp cover">
-            <ToggleSwitch AutomationProperties.Name="Save the thumbnail" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveTheThumbnail}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.WriteThumbnail}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Description"
-                             Description="The text under the video, as a .description file."
+        <settings:SettingRow Title="{DynamicResource Loc.Common.Description}"
+                             Description="{DynamicResource Loc.Settings.Downloads.TheTextUnderTheVideo}"
                              Keywords="text about">
-            <ToggleSwitch AutomationProperties.Name="Save the description" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveTheDescription}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.WriteDescription}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Video details"
-                             Description="Title, channel, dates and chapters, as an .info.json file. Lets the library be rebuilt later."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.VideoDetails}"
+                             Description="{DynamicResource Loc.Settings.Downloads.TitleChannelDatesAndChapters}"
                              Keywords="metadata info json">
-            <ToggleSwitch AutomationProperties.Name="Save the video details" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveTheVideoDetails}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.WriteInfoJson}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Video comments"
-                             Description="Saves video comments inside the .info.json file (--write-comments). Slower for videos with many comments."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.VideoComments}"
+                             Description="{DynamicResource Loc.Settings.Downloads.SavesVideoCommentsInsideThe}"
                              Keywords="comments discussion write-comments info json">
-            <ToggleSwitch AutomationProperties.Name="Save video comments" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveVideoComments}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.WriteComments}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Dubbed audio tracks"
-                             Description="Other-language soundtracks the creator uploaded, as separate audio files."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DubbedAudioTracks}"
+                             Description="{DynamicResource Loc.Settings.Downloads.OtherLanguageSoundtracksTheCreator}"
                              Keywords="dub language audio track">
-            <ToggleSwitch AutomationProperties.Name="Save dubbed audio tracks" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveDubbedAudioTracks}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.DownloadDubs}"/>
         </settings:SettingRow>
         <TextBlock Classes="SettingsNote" Margin="0,6,0,0"
-                   Text="Subtitles have their own page: Settings → Subtitles."/>
+                   Text="{DynamicResource Loc.Settings.Downloads.SubtitlesHaveTheirOwnPage}"/>
 
-        <Expander Classes="SettingsAdvanced" Header="Advanced: unfinished files &amp; archive">
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedUnfinishedFilesArchive}">
             <StackPanel>
-                <settings:SettingRow Title="Keep unfinished files"
-                                     Description="Keeps the .part file when a download fails or is stopped, so it can continue later instead of starting over."
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.KeepUnfinishedFiles}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.KeepsThePartFileWhen}"
                                      Keywords="partial part resume temporary">
-                    <ToggleSwitch AutomationProperties.Name="Keep unfinished files" OnContent="" OffContent=""
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.KeepUnfinishedFiles}" OnContent="" OffContent=""
                                   IsChecked="{Binding Settings.KeepPartialDownloads}"/>
                 </settings:SettingRow>
-                <settings:SettingRow Title="Use yt-dlp download archive"
-                                     Description="Records downloaded video IDs in a text archive file (--download-archive) so yt-dlp skips them even if deleted from disk."
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.UseYtDlpDownloadArchive}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.RecordsDownloadedVideoIDsIn}"
                                      Keywords="download-archive archive txt skip already downloaded yt-dlp">
-                    <ToggleSwitch AutomationProperties.Name="Use yt-dlp download archive" OnContent="" OffContent=""
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.UseYtDlpDownloadArchive}" OnContent="" OffContent=""
                                   IsChecked="{Binding Settings.Download.UseDownloadArchive}"/>
                 </settings:SettingRow>
-                <settings:SettingRow Classes="Nested Stacked" Title="Archive file path"
-                                     Description="Leave blank to use download-archive.txt in the app data folder."
+                <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Downloads.ArchiveFilePath}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.LeaveBlankToUseDownload}"
                                      Keywords="download-archive path file location">
-                    <TextBox AutomationProperties.Name="Download archive file path"
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.DownloadArchiveFilePath}"
                              Text="{Binding Settings.Download.DownloadArchivePath}"
-                             Watermark="Default: download-archive.txt in app data"/>
+                             Watermark="{DynamicResource Loc.Settings.Downloads.DefaultDownloadArchiveTxtIn}"/>
                 </settings:SettingRow>
             </StackPanel>
         </Expander>

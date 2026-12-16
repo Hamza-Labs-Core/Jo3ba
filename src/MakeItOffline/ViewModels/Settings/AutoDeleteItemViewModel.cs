@@ -46,11 +46,11 @@ public partial class AutoDeleteItemViewModel : ViewModelBase
 
     public string Name { get; }
 
-    public string Title => $"Auto-delete: {Name}";
+    public string Title => Loc.F("AutoDeleteItem.AutoDelete", Name);
 
     public string KindText => new AutoDeleteItem(Kind, Id, Name, null).KindText;
 
-    public string SwitchLabel => $"Auto-delete old videos of this {KindText}";
+    public string SwitchLabel => Loc.F("AutoDeleteItem.AutoDeleteOldVideosOf", KindText);
 
     [ObservableProperty]
     private bool _isOn;
@@ -66,11 +66,11 @@ public partial class AutoDeleteItemViewModel : ViewModelBase
 
     public bool IsMasterOff => !_settings().AutoDeleteEnabled;
 
-    public string MasterOffText => "Auto-delete is off in Settings → Library & storage, so nothing is deleted anywhere until you turn it on there.";
+    public string MasterOffText => Loc.T("AutoDeleteItem.AutoDeleteIsOffIn2");
 
-    public string DaysHint => $"Empty: {_settings().AutoDeleteOlderThanDays} days, the default in Settings.";
+    public string DaysHint => Loc.F("AutoDeleteItem.EmptyDaysTheDefaultIn", _settings().AutoDeleteOlderThanDays);
 
-    public string? DaysError => ParseDays(DaysText, out _) ? null : "Enter a number of days from 1 to 36500, or leave it empty.";
+    public string? DaysError => ParseDays(DaysText, out _) ? null : Loc.T("AutoDeleteItem.EnterANumberOfDays");
 
     public bool HasDaysError => DaysError != null;
 
@@ -103,7 +103,7 @@ public partial class AutoDeleteItemViewModel : ViewModelBase
         IsOn = _wasOn;
         DaysText = state?.Item.OlderThanDays?.ToString() ?? string.Empty;
         if (state == null)
-            StatusText = $"This {KindText} is no longer in the library.";
+            StatusText = Loc.F("AutoDeleteItem.ThisIsNoLongerIn", KindText);
     }
 
     private bool CanSave() => ParseDays(DaysText, out _);
@@ -118,14 +118,14 @@ public partial class AutoDeleteItemViewModel : ViewModelBase
         {
             var settings = _settings();
             var effective = days ?? settings.AutoDeleteOlderThanDays;
-            var question = new AutoDeleteConfirmViewModel($"Turn on auto-delete for {Name}?", AutoDeleteText.ForItem(settings, item, effective));
+            var question = new AutoDeleteConfirmViewModel(Loc.F("AutoDeleteItem.TurnOnAutoDeleteFor", Name), AutoDeleteText.ForItem(settings, item, effective));
             var counting = question.CountAsync(() => _autoDelete.PreviewAsync(item));
             var yes = await AutoDeleteConfirmViewModel.Ask(question);
             await counting;
             if (!yes)
             {
                 IsOn = false;
-                StatusText = "Auto-delete was not turned on.";
+                StatusText = Loc.T("AutoDeleteItem.AutoDeleteWasNotTurned");
                 _logger.LogInformation("Auto-delete for {Kind} {Name} left off: the question was cancelled", Kind, Name);
                 return false;
             }
@@ -138,7 +138,7 @@ public partial class AutoDeleteItemViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Saving auto-delete of {Kind} {Name} failed", Kind, Name);
-            StatusText = $"Could not save: {ex.Message}";
+            StatusText = Loc.F("DownloadRules.CouldNotSave", ex.Message);
             return false;
         }
 
