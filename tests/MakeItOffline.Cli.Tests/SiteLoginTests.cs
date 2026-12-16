@@ -13,7 +13,7 @@ public sealed class SiteLoginTests(AppFixture app) : IAsyncLifetime
     private const string Items = "#QueueItemsControl";
     private const string Password = "Tiger-Lily-4417";
 
-    private string LoginFiles => Path.Combine(app.Root, "Local", "Make-It-Offline", "temp", "logins");
+    private string LoginFiles => Path.Combine(app.Root, "Local", "Jo3ba", "temp", "logins");
 
     public async Task InitializeAsync()
     {

@@ -75,6 +75,36 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private string _downloadFolder = Services.AppPaths.DefaultDownloadFolder;
 
+    /// <summary>
+    /// Changes the paths that name a data folder from before the rename to the same place in the Jo3ba folder
+    /// (<paramref name="map"/> is <see cref="Services.AppPaths.MapLegacy"/>), in memory only. Returns whether any changed.
+    /// </summary>
+    public bool MapLegacyPaths(Func<string?, string?> map)
+    {
+        var changed = false;
+        string? Map(string? value)
+        {
+            var mapped = map(value);
+            changed |= !string.Equals(mapped, value, StringComparison.Ordinal);
+            return mapped;
+        }
+
+        DownloadFolder = Map(DownloadFolder) ?? DownloadFolder;
+        YtDlpPath = Map(YtDlpPath) ?? YtDlpPath;
+        FFmpegPath = Map(FFmpegPath) ?? FFmpegPath;
+        ExternalPlayerPath = Map(ExternalPlayerPath) ?? ExternalPlayerPath;
+        if (Download is { } download)
+        {
+            // A program's name (aria2c) stays as it is; a path in the data folder is mapped
+            download.ExternalDownloader = Map(download.ExternalDownloader);
+            download.Aria2Path = Map(download.Aria2Path);
+            download.StreamlinkPath = Map(download.StreamlinkPath);
+            download.DownloadArchivePath = Map(download.DownloadArchivePath);
+        }
+
+        return changed;
+    }
+
     [ObservableProperty]
     private int _maxConcurrentDownloads = 3;
 

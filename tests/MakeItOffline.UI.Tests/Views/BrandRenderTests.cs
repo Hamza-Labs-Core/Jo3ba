@@ -144,7 +144,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
     private static Window CreateTitleBarWindow(WindowTitleBar bar, bool extended) => new()
     {
         Title = "Jo3ba",
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"))),
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Jo3ba/Assets/Brand/jo3ba.ico"))),
         ExtendClientAreaToDecorationsHint = extended,
         Width = 900,
         Height = 60,
@@ -165,7 +165,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
     [AvaloniaFact]
     public void AppIcon_HasEveryFrameFrom16To256()
     {
-        using var stream = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
+        using var stream = AssetLoader.Open(new Uri("avares://Jo3ba/Assets/Brand/jo3ba.ico"));
         using var reader = new BinaryReader(stream);
         reader.ReadUInt16().Should().Be(0);
         reader.ReadUInt16().Should().Be(1, "it is an icon");
@@ -260,7 +260,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         }
     }
 
-    private static string BrandAsset(string file) => $"avares://MakeItOffline.Avalonia/Assets/Brand/{file}";
+    private static string BrandAsset(string file) => $"avares://Jo3ba/Assets/Brand/{file}";
 
     private static (byte[] Pixels, int Size) ReadPixels(string uri)
     {
@@ -320,7 +320,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         // (the last merged dictionary wins) and is taken away afterwards
         var app = Application.Current!;
         var previousVariant = app.RequestedThemeVariant;
-        var uri = new Uri($"avares://MakeItOffline.Avalonia/Themes/{theme}Theme.axaml");
+        var uri = new Uri($"avares://Jo3ba/Themes/{theme}Theme.axaml");
         var include = new ResourceInclude(uri) { Source = uri };
         app.Resources.MergedDictionaries.Add(include);
         app.RequestedThemeVariant = theme == "LightModern" ? ThemeVariant.Light : ThemeVariant.Dark;

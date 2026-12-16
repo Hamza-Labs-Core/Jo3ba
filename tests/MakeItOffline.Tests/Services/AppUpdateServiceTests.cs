@@ -333,13 +333,39 @@ public class AppUpdateServiceTests : IDisposable
             installDirectoryProvider: () => _installDir,
             updatesRootProvider: () => _updatesRoot);
 
-        var result = service.ConsumePendingUpdateResult();
+        var result = service.ConsumePendingUpdateResult(updatePending: false);
 
         result.Should().NotBeNull();
         result!.Success.Should().BeTrue();
         result.TargetVersion.Should().Be("0.3.4-beta");
         File.Exists(markerPath).Should().BeFalse();
         Directory.Exists(oldStaging).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ConsumePendingUpdateResult_WhileTheUpdaterWaitsForThisStart_KeepsItsStagingAndBackups()
+    {
+        // The updater runs from the staging folder and keeps the previous version's files there until this start
+        // says that it is up; removing them would leave a rollback without the files to put back
+        var staging = Directory.CreateDirectory(Path.Combine(_updatesRoot, "staging-0.3.51-beta-active")).FullName;
+        var backup = Directory.CreateDirectory(Path.Combine(staging, "backup")).FullName;
+        File.WriteAllText(Path.Combine(backup, "MakeItOffline.Avalonia.exe"), "previous");
+
+        var service = new AppUpdateService(
+            new AppSettings(),
+            httpClient: null,
+            currentVersionProvider: () => "0.3.51-beta",
+            assetNameProvider: () => "Jo3ba-Windows-x64.zip",
+            executableNameProvider: () => "Jo3ba.exe",
+            installDirectoryProvider: () => _installDir,
+            updatesRootProvider: () => _updatesRoot);
+
+        service.ConsumePendingUpdateResult(updatePending: true).Should().BeNull();
+        File.ReadAllText(Path.Combine(backup, "MakeItOffline.Avalonia.exe")).Should().Be("previous");
+
+        // A later start, once the update is finished, tidies up
+        service.ConsumePendingUpdateResult(updatePending: false);
+        Directory.Exists(staging).Should().BeFalse();
     }
 
     [Fact]
@@ -401,5 +427,99 @@ public class AppUpdateServiceTests : IDisposable
     public void IsSafeReleaseUrl_ShouldRejectUntrustedUrls(string url, bool expected)
     {
         AppUpdateService.IsSafeReleaseUrl(url).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, "Jo3ba-Windows-x64.zip", "https://example.test/new.zip")]
+    [InlineData(false, "MakeItOffline-Windows-x64.zip", "https://example.test/old.zip")]
+    public async Task CheckForUpdatesAsync_PrefersTheJo3baArchive_AndTakesTheOldNameWhenItIsTheOnlyOne(
+        bool hasJo3baArchive, string expectedAsset, string expectedUrl)
+    {
+        var settings = new AppSettings();
+        settings.Update.IncludePrereleases = true;
+        var newAsset = hasJo3baArchive
+            ? """{ "name": "Jo3ba-Windows-x64.zip", "browser_download_url": "https://example.test/new.zip", "size": 300 },"""
+            : string.Empty;
+        // The old name comes last, so taking it would replace the Jo3ba archive if the order decided
+        var releasesJson = $$"""
+        [
+          {
+            "tag_name": "v0.3.51-beta",
+            "prerelease": true,
+            "html_url": "https://github.com/Hamza-Labs-Core/Jo3ba/releases/tag/v0.3.51-beta",
+            "assets": [
+              {{newAsset}}
+              { "name": "MakeItOffline-Windows-x64.zip", "browser_download_url": "https://example.test/old.zip", "size": 200 },
+              { "name": "Jo3ba-Linux-x64.tar.gz", "browser_download_url": "https://example.test/linux.tar.gz", "size": 100 }
+            ]
+          }
+        ]
+        """;
+
+        using var client = new HttpClient(new StubHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(releasesJson, Encoding.UTF8, "application/json") }));
+        var service = new AppUpdateService(
+            settings,
+            client,
+            currentVersionProvider: () => "0.3.50-beta",
+            assetNameProvider: () => "Jo3ba-Windows-x64.zip",
+            executableNameProvider: () => "Jo3ba.exe",
+            installDirectoryProvider: () => _installDir,
+            updatesRootProvider: () => _updatesRoot);
+
+        var result = await service.CheckForUpdatesAsync();
+
+        result.UpdateAvailable.Should().BeTrue();
+        result.AssetName.Should().Be(expectedAsset);
+        result.DownloadUrl.Should().Be(expectedUrl);
+    }
+
+    [Fact]
+    public void AssetAndProgramNames_AreJo3ba_WithTheOldNamesAsFallback()
+    {
+        AppUpdateService.LegacyAssetName("Jo3ba-Linux-x64.tar.gz").Should().Be("MakeItOffline-Linux-x64.tar.gz");
+        AppUpdateService.LegacyAssetName("MakeItOffline-Linux-x64.tar.gz").Should().BeNull();
+        AppUpdateService.GetExecutableName().Should().StartWith("Jo3ba");
+        AppUpdateService.LegacyExecutableNameFor("Jo3ba.exe").Should().Be("MakeItOffline.Avalonia.exe");
+        AppUpdateService.LegacyExecutableNameFor("Jo3ba").Should().Be("MakeItOffline.Avalonia");
+        if (AppUpdateService.GetPlatformAssetName() is { } asset)
+            asset.Should().StartWith(AppUpdateService.AssetPrefix);
+    }
+
+    [Fact]
+    public async Task DownloadAndStageUpdateAsync_WhenTheArchiveHasOnlyTheOldProgramName_StagesIt()
+    {
+        var zipBytes = CreateReleaseZip("MakeItOffline.Avalonia.exe", "old-named-binary");
+        var sha = ComputeSha256Hex(zipBytes);
+        using var client = new HttpClient(new StubHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zipBytes) }));
+        var service = new AppUpdateService(
+            new AppSettings(),
+            client,
+            currentVersionProvider: () => "0.3.50-beta",
+            assetNameProvider: () => "Jo3ba-Windows-x64.zip",
+            executableNameProvider: () => "Jo3ba.exe",
+            installDirectoryProvider: () => _installDir,
+            updatesRootProvider: () => _updatesRoot);
+
+        var check = AppUpdateCheckResult.Available(
+            currentVersion: "0.3.50-beta",
+            latestVersion: "0.3.51-beta",
+            tagName: "v0.3.51-beta",
+            assetName: "MakeItOffline-Windows-x64.zip",
+            downloadUrl: "https://example.test/MakeItOffline-Windows-x64.zip",
+            checksumUrl: null,
+            expectedSha256: sha,
+            releasePageUrl: null,
+            releaseNotes: null,
+            releaseDate: DateTime.UtcNow,
+            isPrerelease: true,
+            assetSizeBytes: zipBytes.Length);
+
+        var staged = await service.DownloadAndStageUpdateAsync(check);
+
+        staged.Should().NotBeNull();
+        staged!.ExecutableName.Should().Be("MakeItOffline.Avalonia.exe");
+        File.ReadAllText(staged.StagedExecutablePath).Should().Be("old-named-binary");
     }
 }

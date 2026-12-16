@@ -58,10 +58,16 @@ public static class AppRestart
         return true;
     }
 
-    /// <summary>The arguments for the new instance: the same ones, plus the process to wait for.</summary>
+    /// <summary>
+    /// The arguments for the new instance: the same ones, plus the process to wait for. Without the updater's
+    /// handshake (<see cref="UpdateHealth.Argument"/>): the restarted app is an ordinary start, not one by the updater.
+    /// </summary>
     public static IReadOnlyList<string> BuildArguments(IEnumerable<string> current, int processId)
     {
-        return WithoutWait(current.ToArray(), out _)
+        var withoutHandshake = UpdateHealth.WithoutArguments(current.ToArray(), out var updaterPid);
+        if (updaterPid != null)
+            Log.Information("Restart: the updater's arguments (PID {Pid}) are left out", updaterPid);
+        return WithoutWait(withoutHandshake, out _)
             .Append(WaitForExitArgument)
             .Append(processId.ToString(CultureInfo.InvariantCulture))
             .ToList();

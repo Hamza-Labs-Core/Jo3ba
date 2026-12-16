@@ -18,9 +18,13 @@ namespace MakeItOffline.Avalonia.ViewModels.Settings;
 /// </summary>
 public partial class SettingsViewModel
 {
-    /// <summary>Where an import keeps the settings as they were; replaced in tests.</summary>
-    internal Func<string> SettingsBackupFolder { get; set; } =
-        () => Path.Combine(AppPaths.RoamingRoot, "Make-It-Offline", "settings-backups");
+    /// <summary>
+    /// Where an import keeps the settings as they were: in the data folder this install uses (never a folder by the
+    /// name from before the rename, which would look like an old install at the next start); replaced in tests.
+    /// </summary>
+    internal Func<string> SettingsBackupFolder { get; set; } = DefaultSettingsBackupFolder;
+
+    internal static string DefaultSettingsBackupFolder() => Path.Combine(AppPaths.RoamingDataFolder, "settings-backups");
 
     /// <summary>The version written into an exported file; replaced in tests.</summary>
     internal Func<string> CurrentAppVersion { get; set; } = AppUpdateService.GetInformationalAppVersion;

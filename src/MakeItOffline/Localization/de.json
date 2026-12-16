@@ -2264,7 +2264,7 @@
   "LogActions.LogCopied": "Log kopiert",
   "LogActions.NothingToCopy": "Nichts zu kopieren",
   "LogActions.ItShowsTheAddressesTitles": "Es zeigt Adressen, Titel, Kanalnamen und Ordner deiner Bibliothek: Prüfe es vor dem Teilen.",
-  "LogActions.CopyTheNewestLinesOf": "Die neuesten {0} Zeilen des vollständigen Logs kopieren (makeitoffline-*.log).",
+  "LogActions.CopyTheNewestLinesOf": "Die neuesten {0} Zeilen des vollständigen Logs kopieren (jo3ba-*.log).",
   "LogActions.RightClickToCopyThe": "Rechtsklick kopiert stattdessen das vollständige Log: Es zeigt deine Adressen, Titel und Pfade.",
   "LogActions.AddressesTitlesNamesAndPaths": "Adressen, Titel, Namen und Pfade sind ausgeblendet, daher kann es sicher geteilt werden.\n",
   "LogActions.CopyTheNewestLinesOf2": "Die neuesten {0} Zeilen des teilbaren Logs kopieren (app-*.log in {1}).",

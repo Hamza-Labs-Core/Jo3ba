@@ -12,7 +12,7 @@ namespace MakeItOffline.Cli.Tests;
 [Collection(AppCollection.Name)]
 public sealed class BackupTests(AppFixture app) : IAsyncLifetime
 {
-    private string BackupsFolder => Path.Combine(app.Root, "Local", "Make-It-Offline", "backups");
+    private string BackupsFolder => Path.Combine(app.Root, "Local", "Jo3ba", "backups");
 
     public async Task InitializeAsync()
     {
@@ -54,7 +54,7 @@ public sealed class BackupTests(AppFixture app) : IAsyncLifetime
             () => Task.FromResult(Directory.Exists(BackupsFolder) && Directory.GetFiles(BackupsFolder, "*-manual*.db").Length > before),
             "a backup is written");
         await app.RunAsync("wait", "button:Copy result");
-        (await app.RunAsync("text")).Should().Contain("Backed up the library to makeitoffline-").And.Contain("Last backup:");
+        (await app.RunAsync("text")).Should().Contain("Backed up the library to jo3ba-").And.Contain("Last backup:");
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class BackupTests(AppFixture app) : IAsyncLifetime
 
         SqliteConnection.ClearAllPools();
 
-        var backups = Directory.GetFiles(Path.Combine(other.Root, "Local", "Make-It-Offline", "backups"));
+        var backups = Directory.GetFiles(Path.Combine(other.Root, "Local", "Jo3ba", "backups"));
         backups.Should().Contain(f => f.EndsWith("-before-restore.db"), "the replaced library is kept");
         backups.Should().NotContain(f => f.EndsWith("pending-restore.db"));
     }

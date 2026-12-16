@@ -22,7 +22,7 @@ public sealed record LeftoverFile(int VideoId, string ChannelName, string FilePa
 public sealed record MisplacedMoveResult(int Moved, IReadOnlyList<string> Skipped, int FilesMoved = 0);
 
 /// <summary>
-/// Moves videos the app downloaded into its own download folder (for example Videos\Make-It-Offline) into
+/// Moves videos the app downloaded into its own download folder (for example Videos\Jo3ba) into
 /// their channel's folder, with their thumbnail, info file, subtitles and unfinished download, and updates
 /// the library to the new paths. Never overwrites a file and moves nothing to a drive that is not available.
 /// </summary>

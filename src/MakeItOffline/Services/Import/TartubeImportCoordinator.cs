@@ -206,7 +206,7 @@ public class TartubeImportCoordinator
         finally
         {
             // Note: Converted JSON files are NOT deleted to allow debugging
-            // They are saved to: %LOCALAPPDATA%\Make-It-Offline\imports\
+            // They are saved to: %LOCALAPPDATA%\Jo3ba\imports\
             // Users can manually delete old import files if needed
             if (isTempFile)
             {
@@ -288,12 +288,8 @@ public class TartubeImportCoordinator
     /// </summary>
     private async Task<string> ConvertTartubeDbToJsonAsync(string dbPath)
     {
-        // Create output file in Make-It-Offline app data folder for debugging
-        var appDataPath = Path.Combine(
-            AppPaths.LocalRoot,
-            "Make-It-Offline",
-            "imports"
-        );
+        // Create output file in the app data folder for debugging
+        var appDataPath = Path.Combine(AppPaths.LocalDataFolder, "imports");
 
         // Ensure directory exists
         Directory.CreateDirectory(appDataPath);
@@ -562,7 +558,7 @@ public class TartubeImportCoordinator
         finally
         {
             // Note: Converted JSON files are NOT deleted to allow debugging
-            // They are saved to: %LOCALAPPDATA%\Make-It-Offline\imports\
+            // They are saved to: %LOCALAPPDATA%\Jo3ba\imports\
             if (isTempFile)
             {
                 _logger?.LogDebug("Converted JSON retained at: {Path}", jsonPath);

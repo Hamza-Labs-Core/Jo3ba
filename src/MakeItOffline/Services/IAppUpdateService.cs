@@ -6,7 +6,7 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Service for checking, downloading, verifying, staging, and applying Make-It-Offline self-updates.
+/// Service for checking, downloading, verifying, staging, and applying Jo3ba self-updates.
 /// </summary>
 public interface IAppUpdateService
 {
@@ -31,7 +31,7 @@ public interface IAppUpdateService
     TerminalInstance? LastUpdateTerminal { get; }
 
     /// <summary>
-    /// Checks GitHub Releases for a newer Make-It-Offline release.
+    /// Checks GitHub Releases for a newer Jo3ba release.
     /// </summary>
     Task<AppUpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default);
 

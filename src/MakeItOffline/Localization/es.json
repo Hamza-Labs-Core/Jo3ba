@@ -2264,7 +2264,7 @@
   "LogActions.LogCopied": "Registro copiado",
   "LogActions.NothingToCopy": "Nada que copiar",
   "LogActions.ItShowsTheAddressesTitles": "Muestra las direcciones, títulos, nombres de canales y carpetas de tu biblioteca: revísalo antes de compartirlo.",
-  "LogActions.CopyTheNewestLinesOf": "Copia las {0} líneas más recientes del registro completo (makeitoffline-*.log). ",
+  "LogActions.CopyTheNewestLinesOf": "Copia las {0} líneas más recientes del registro completo (jo3ba-*.log). ",
   "LogActions.RightClickToCopyThe": "Haz clic derecho para copiar el registro completo: muestra tus direcciones, títulos y rutas.",
   "LogActions.AddressesTitlesNamesAndPaths": "Las direcciones, títulos, nombres y rutas están ocultos, así que es seguro compartirlo.\n",
   "LogActions.CopyTheNewestLinesOf2": "Copia las {0} líneas más recientes del registro para compartir (app-*.log en {1}). ",

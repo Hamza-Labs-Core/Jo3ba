@@ -22,6 +22,24 @@ public class AppRestartTests
     }
 
     [Fact]
+    public void BuildArguments_AfterAStartByTheUpdater_ShouldLeaveOutTheHandshake()
+    {
+        // A restart in the session that the updater started is an ordinary start: it must not wait for that updater
+        // again, nor keep the data folders as they are for a rollback that can no longer happen
+        AppRestart.BuildArguments(["--headless", UpdateHealth.Argument, "1234", "--minimized"], 42)
+            .Should().Equal("--headless", "--minimized", AppRestart.WaitForExitArgument, "42");
+        AppRestart.BuildArguments([UpdateHealth.Argument, "1234", AppRestart.WaitForExitArgument, "7"], 42)
+            .Should().Equal(AppRestart.WaitForExitArgument, "42");
+    }
+
+    [Fact]
+    public void UpdateHealth_WithoutArguments_ShouldTakeOutTheHandshake()
+    {
+        UpdateHealth.WithoutArguments(["--headless", UpdateHealth.Argument, "77"], out var pid).Should().Equal("--headless");
+        pid.Should().Be(77);
+    }
+
+    [Fact]
     public void WaitForPreviousInstance_ShouldRemoveTheWaitAndNotWaitForAClosedProcess()
     {
         using var finished = Process.Start(new ProcessStartInfo("dotnet", "--version")

@@ -2264,7 +2264,7 @@
   "LogActions.LogCopied": "نُسخ السجل",
   "LogActions.NothingToCopy": "لا شيء لنسخه",
   "LogActions.ItShowsTheAddressesTitles": "يعرض العناوين والأسماء وأسماء القنوات ومجلدات مكتبتك: راجعه قبل مشاركته.",
-  "LogActions.CopyTheNewestLinesOf": "نسخ أحدث {0} سطر من السجل الكامل (makeitoffline-*.log). ",
+  "LogActions.CopyTheNewestLinesOf": "نسخ أحدث {0} سطر من السجل الكامل (jo3ba-*.log). ",
   "LogActions.RightClickToCopyThe": "انقر بزر الفأرة الأيمن لنسخ السجل الكامل بدلًا من ذلك: يعرض عناوينك وأسماءك ومساراتك.",
   "LogActions.AddressesTitlesNamesAndPaths": "العناوين والأسماء والمسارات مخفية، لذا مشاركته آمنة.\n",
   "LogActions.CopyTheNewestLinesOf2": "نسخ أحدث {0} سطر من السجل القابل للمشاركة (app-*.log في {1}). ",

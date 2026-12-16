@@ -14,7 +14,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// channel names, file and folder names, yt-dlp output) are replaced by "‹hidden›"; numbers, durations, counts and
 /// the wording of each message stay. Errors keep their type and where in the code they happened, with addresses and
 /// paths in their messages hidden. This log can be shared to find out why the app is slow, freezes or fails,
-/// without showing anyone's library or downloads. The full log, downloads and all, stays in makeitoffline-*.log.
+/// without showing anyone's library or downloads. The full log, downloads and all, stays in jo3ba-*.log.
 /// </summary>
 public sealed class AppHealthLog : ILogEventSink, IDisposable
 {

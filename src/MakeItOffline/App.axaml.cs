@@ -109,6 +109,16 @@ public partial class App : Application
             StartTrayAndAlerts();
             UiFreezeWatch.Activity = "Running";
 
+            // The window is up: an update that started this Jo3ba is done
+            UpdateHealth.ReportHealthy();
+
+            // The login entry names the program that runs now (Jo3ba, after the rename) and no older one; once that is
+            // checked, the program from before the rename is removed from the install folder. On a start by the
+            // updater, this waits until the update is done, then does it in this session, so the next login starts
+            // Jo3ba and not the old program
+            var startWithSystem = mainWindow.DataContext is MainWindowViewModel { Settings.Window.StartWithSystem: true };
+            _ = System.Threading.Tasks.Task.Run(() => StartupRegistrationService.CompleteRenameAsync(startWithSystem));
+
             // From now on the command line can control the windows
             var driver = new UiDriver(desktop, ServiceProvider!);
             _automationServer = new AutomationServer(AutomationChannel.GetName(AppPaths.LocalRoot), driver.ExecuteAsync);
