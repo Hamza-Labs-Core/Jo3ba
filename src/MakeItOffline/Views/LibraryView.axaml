@@ -199,6 +199,9 @@
                    BorderThickness="0"
                    Padding="0"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.KeyBindings>
+              <KeyBinding Gesture="F2" Command="{Binding RenameSelectedLibraryItemCommand}" />
+            </ListBox.KeyBindings>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:LibrarySidebarItem">
                 <Panel AutomationProperties.Name="{Binding Name}">
@@ -222,6 +225,11 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
                         <MenuItem Header="Copy URL"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                                  InputGesture="F2"
+                                  ToolTip.Tip="Give it a name of its own in Jo3ba. Checks and folders keep the name on the site."
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="Choose whether new videos from this channel download automatically"
@@ -316,7 +324,8 @@
                                  ToolTip.Tip="Auto-delete on"
                                  AutomationProperties.Name="Auto-delete on"
                                  Foreground="{DynamicResource TextTertiaryBrush}" />
-                      <TextBlock Text="{Binding Name}"
+                      <TextBlock Text="{Binding Channel.DisplayName, FallbackValue=''}"
+                                 ToolTip.Tip="{Binding Channel.NameOnSiteText, FallbackValue={x:Null}}"
                                  VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis"
                                  FontSize="12.5" />
@@ -366,6 +375,11 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
                         <MenuItem Header="Copy URL"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CopyUrl}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                                  InputGesture="F2"
+                                  ToolTip.Tip="Give it a name of its own in Jo3ba. Checks and folders keep the name on the site."
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="Choose whether new videos from this playlist download automatically"
@@ -409,7 +423,8 @@
                                 VerticalAlignment="Center" />
                     </Border>
                     <TextBlock Grid.Column="1"
-                               Text="{Binding Name}"
+                               Text="{Binding Playlist.DisplayName, FallbackValue=''}"
+                               ToolTip.Tip="{Binding Playlist.NameOnSiteText, FallbackValue={x:Null}}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
                                FontSize="12.5" />
@@ -1155,6 +1170,10 @@
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  IsVisible="{Binding CurrentViewMode, Converter={StaticResource ViewModeToVisibilityConverter}, ConverterParameter=List}">
 
+          <ListBox.KeyBindings>
+            <KeyBinding Gesture="F2" Command="{Binding RenameSelectedVideoCommand}" />
+          </ListBox.KeyBindings>
+
           <ListBox.Styles>
             <Style Selector="ListBoxItem">
               <Setter Property="Padding" Value="0" />
@@ -1199,6 +1218,11 @@
                               IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Separator />
+                    <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                              InputGesture="F2"
+                              ToolTip.Tip="Change the title shown in the library, and if you like the file name"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="Add to library folder…"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                               CommandParameter="{Binding}" />
@@ -1397,6 +1421,7 @@
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="1"
+                                 ToolTip.Tip="{Binding TitleOnSiteText}"
                                  Text="{Binding Title}" />
 
                     <!-- Metadata row (wraps cleanly so uploader/size/duration never collide with row action icons) -->
@@ -1658,6 +1683,10 @@
                                 IsVisible="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <Separator />
+                      <MenuItem Header="{DynamicResource Loc.Action.Rename}"
+                                ToolTip.Tip="Change the title shown in the library, and if you like the file name"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
+                                CommandParameter="{Binding}" />
                       <MenuItem Header="Add to library folder…"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                                 CommandParameter="{Binding}" />
@@ -2034,7 +2063,7 @@
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="2"
                                  TextWrapping="Wrap"
-                                 ToolTip.Tip="{Binding Title}" />
+                                 ToolTip.Tip="{Binding TitleTooltip}" />
 
                       <!-- Metadata -->
                       <TextBlock Grid.Row="1"
@@ -2679,6 +2708,11 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- Rename a video, channel or playlist -->
+    <controls:RenameDialog Grid.Column="0" Grid.ColumnSpan="3"
+                           DataContext="{Binding RenameDialog}"
+                           IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RenameDialog.IsOpen, FallbackValue=False}" />
+
     <!-- Tags and collections: editor, manager, collection dialog, picker and delete question -->
     <controls:LibraryOrganizeDialogs Grid.Column="0" Grid.ColumnSpan="3" />
 

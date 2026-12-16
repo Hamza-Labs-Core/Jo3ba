@@ -112,6 +112,12 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Close convert dialog");
 
+        // Renaming a video: the dialog with "Also rename the file on disk", then cancelled
+        await DoAsync("menu", "#VideoListBox >> row:1", "Rename…");
+        await DoAsync("vm", "set", "Library.RenameDialog.CanRenameFile", "true");
+        await LookAsync();
+        await DoAsync("click", "#RenameOverlay >> button:Cancel");
+
         // Removing a channel from the library: its menu, then the confirmation (cancelled)
         await DoAsync("contextmenu", "item:Seeded channel");
         await LookAsync();
@@ -797,6 +803,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Rename…");
+        await LookAsync();
+        await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
         // The library folder of a channel: a refused name, a new folder, then out of it again
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Library folder…");

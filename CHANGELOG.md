@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
+- Rename channels, playlists and videos. Choose **Rename…** in their menu, or press `F2` in the Library. A channel or playlist gets a name of its own in Jo3ba: checks keep the name on the site, which shows in its tooltip and details, and its folder on disk keeps its name. A video's new title shows in the library and search finds it. A metadata refresh keeps it. Leave the name empty to go back to the one on the site.
+- When renaming a video, **Also rename the file on disk** renames its file, thumbnail, info file and subtitles to the new title. Names no system allows are refused with a message. A file is never replaced: if the new name is taken, nothing is renamed. If one file can't be renamed, the others are put back.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 
 ## [0.3.50-beta] - 2026-12-15

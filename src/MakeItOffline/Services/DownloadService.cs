@@ -1239,7 +1239,7 @@ public partial class DownloadService
                 // Use metadata if available
                 if (videoData != null)
                 {
-                    videoEntity.Title = videoData.Title ?? videoEntity.Title;
+                    videoEntity.SetTitleFromSite(videoData.Title);
                     videoEntity.Format = videoData.Extension;
                     videoEntity.Quality = videoData.Format;
                     videoEntity.Duration = videoData.Duration.HasValue

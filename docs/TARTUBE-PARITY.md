@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 98 Done (69%), 26 Partial, 19 Missing.**
+**143 Tartube features checked: 100 Done (70%), 26 Partial, 17 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 34 | 6 | 3 | 79% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
-| [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 13 | 4 | 4 | 62% |
+| [Library and organisation](#library-and-organisation) | 27 | 19 | 4 | 4 | 70% |
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 7 | 3 | 1 | 64% |
 | [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
 | [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **98** | **26** | **19** | **69%** |
+| **Total** | **143** | **100** | **26** | **17** | **70%** |
 
 ### Most important gaps
 
@@ -28,15 +28,15 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 1 | Removing a video from the library never deletes its file. Files can only be deleted from Find Duplicates or by auto-delete. | LI13 |
 | 2 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. | SU15 |
 | 3 | The background check interval is read once at startup. A change applies only after a restart, and background checks can't be turned off. | SC1 |
-| 4 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
-| 5 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
-| 6 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 7 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
-| 8 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 9 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
-| 10 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 4 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
+| 5 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
+| 6 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
+| 7 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 8 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
+| 9 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 10 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
+Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); and auto-delete works by age only, not "keep the newest N" (SC8).
 
 ### Needs confirming
 
@@ -127,7 +127,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | SU11 | Convert a channel to a playlist and back | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel details, avatar, banner, statistics | Done | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Playlists have no Details dialog. |
 | SU13 | Playlist order kept | Partial | `PlaylistVideo.Position` in `Data/Repositories/PlaylistRepository.cs` | Kept in the order videos were found, not yt-dlp's playlist index, so later reordering on the site isn't followed. |
-| SU14 | Rename a channel or playlist | Missing | | |
+| SU14 | Rename a channel or playlist | Done | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Checks keep the name on the site, and folders on disk keep their names. |
 | SU15 | "Don't check" / "don't download" flags | Missing | | Only unsubscribe, or turning auto-download off. |
 | SU16 | Hide a channel or folder | Missing | | |
 | SU17 | Add a channel's playlists or tabs (shorts, streams) | Missing | | A `/shorts` or `/streams` URL can be added by hand with Edit URLs. |
@@ -161,7 +161,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI19 | Missing videos (file gone, removed by uploader) | Done | `Services/MissingVideoDetector.cs`; **Check missing files**, Missing view; `tests/.../MissingVideoTests.cs` | |
 | LI20 | Disk space and storage statistics | Done | `Services/StorageOverview.cs`; Settings → Library & storage; `tests/.../StorageOverviewTests.cs` | |
 | LI21 | Find duplicates | Done | `Services/LibraryDuplicateFinder.cs`; Library → Tools; `tests/.../LibraryDuplicateFinderTests.cs` | |
-| LI22 | Rename a video or its file | Missing | | |
+| LI22 | Rename a video or its file | Done | `Data/LibraryRename.cs`, `Video.OriginalTitle`; **Rename…** in a video's menu, `F2`; `tests/.../LibraryRenameTests.cs` | **Also rename the file on disk** renames the thumbnail, info file and subtitles with it, and never replaces a file. |
 | LI23 | Copy (not move) a video into another folder | Missing | | A video is in one library folder. Collections can hold any video. |
 | LI24 | Check for corrupted files, tidy leftover files | Partial | ffprobe checks in Repair Split | No general corrupted-file check. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
 | LI25 | Temporary folder emptied at shutdown | Missing | | |

@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.RenameDialog"
+             x:DataType="vm:RenameDialogViewModel">
+
+  <!-- Rename a channel, playlist or video. A video's file can be renamed with it. -->
+  <Border x:Name="RenameOverlay"
+          Background="{DynamicResource OverlayBackgroundBrush}"
+          IsVisible="{Binding IsOpen}">
+    <Border Classes="Dialog"
+            Width="480"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center">
+      <StackPanel Spacing="12">
+        <TextBlock Text="{Binding Heading}"
+                   FontSize="17"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource TextPrimaryBrush}" />
+        <TextBlock Text="{Binding NameOnSite}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   IsVisible="{Binding HasNameOnSite}" />
+        <TextBox x:Name="RenameNameBox"
+                 AutomationProperties.Name="{DynamicResource Loc.Rename.NameBox}"
+                 Watermark="{DynamicResource Loc.Rename.NameBox}"
+                 Text="{Binding NewName}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+            <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <TextBlock Text="{Binding Hint}"
+                   TextWrapping="Wrap"
+                   FontSize="12"
+                   Foreground="{DynamicResource TextSecondaryBrush}" />
+        <CheckBox Content="{DynamicResource Loc.Rename.AlsoFile}"
+                  IsChecked="{Binding RenameFile}"
+                  IsVisible="{Binding CanRenameFile}"
+                  ToolTip.Tip="{DynamicResource Loc.Rename.AlsoFileHint}" />
+        <TextBlock Text="{Binding Error}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource ErrorBrush}"
+                   IsVisible="{Binding HasError}" />
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+          <Button Content="{DynamicResource Loc.Action.Cancel}"
+                  Command="{Binding CancelCommand}" />
+          <Button Content="{DynamicResource Loc.Rename.Save}"
+                  Classes="PrimaryButton"
+                  Command="{Binding SaveCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

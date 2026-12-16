@@ -132,5 +132,10 @@
   "General.RemoveChannelHint": "السؤال قبل إزالة قناة أو قائمة تشغيل من المكتبة.",
   "General.ClearQueue": "التأكيد قبل مسح قائمة التنزيلات",
   "General.ClearQueueHint": "السؤال قبل مسح كل العناصر من قائمة التنزيلات.",
-  "Action.ResetFilters": "إعادة ضبط عوامل التصفية"
+  "Action.ResetFilters": "إعادة ضبط عوامل التصفية",
+  "Action.Rename": "إعادة التسمية…",
+  "Rename.NameBox": "الاسم الجديد",
+  "Rename.AlsoFile": "إعادة تسمية الملف على القرص أيضًا",
+  "Rename.AlsoFileHint": "تأخذ الصورة المصغرة وملف المعلومات والترجمات الاسم الجديد أيضًا. لا يُستبدل أي ملف موجود أبدًا.",
+  "Rename.Save": "إعادة التسمية"
 }

@@ -132,5 +132,10 @@
   "General.RemoveChannelHint": "Preguntar antes de quitar un canal o una lista de la biblioteca.",
   "General.ClearQueue": "Confirmar antes de vaciar la cola de descargas",
   "General.ClearQueueHint": "Preguntar antes de quitar todos los elementos de la cola de descargas.",
-  "Action.ResetFilters": "Restablecer filtros"
+  "Action.ResetFilters": "Restablecer filtros",
+  "Action.Rename": "Cambiar nombre…",
+  "Rename.NameBox": "Nombre nuevo",
+  "Rename.AlsoFile": "Cambiar también el nombre del archivo en el disco",
+  "Rename.AlsoFileHint": "La miniatura, el archivo de información y los subtítulos también reciben el nombre nuevo. Nunca se reemplaza un archivo existente.",
+  "Rename.Save": "Cambiar nombre"
 }

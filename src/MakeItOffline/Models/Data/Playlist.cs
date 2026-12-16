@@ -12,7 +12,28 @@ public partial class Playlist : ObservableObject
 {
     public int Id { get; set; }
     public required string Url { get; set; }
+    /// <summary>The name the site reports. Checks keep it up to date, and the default download folder is named after it.</summary>
     public required string Name { get; set; }
+
+    /// <summary>
+    /// The name given to it in Jo3ba, shown instead of <see cref="Name"/>. Null when it was not renamed. Checks never
+    /// change it, and nothing on disk is named after it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName), nameof(IsRenamed), nameof(NameOnSiteText))]
+    private string? _customName;
+
+    /// <summary>The name shown in the app: the one it was renamed to, else the name on the site.</summary>
+    [NotMapped]
+    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Name : CustomName;
+
+    [NotMapped]
+    public bool IsRenamed => !string.IsNullOrWhiteSpace(CustomName);
+
+    /// <summary>"Name on the site: …" when renamed, for a tooltip; null otherwise.</summary>
+    [NotMapped]
+    public string? NameOnSiteText => IsRenamed ? $"Name on the site: {Name}" : null;
+
     public string? PlaylistId { get; set; }
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
