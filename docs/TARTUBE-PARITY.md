@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 99 Done (69%), 25 Partial, 19 Missing.**
+**143 Tartube features checked: 109 Done (76%), 23 Partial, 11 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 35 | 6 | 2 | 81% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
-| [Library and organisation](#library-and-organisation) | 27 | 19 | 3 | 5 | 70% |
-| [Search](#search) | 7 | 5 | 1 | 1 | 71% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 4 | 2 | 71% |
+| [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
+| [Search](#search) | 7 | 6 | 1 | 0 | 86% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
-| [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
+| [Playback](#playback) | 6 | 6 | 0 | 0 | 100% |
 | [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **99** | **25** | **19** | **69%** |
+| **Total** | **143** | **109** | **23** | **11** | **76%** |
 
 ### Most important gaps
 
@@ -25,18 +25,18 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Removing a video from the library never deletes its file. Files can only be deleted from Find Duplicates or by auto-delete. | LI13 |
-| 2 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. | SU15 |
-| 3 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
-| 4 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
-| 5 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 6 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
-| 7 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 8 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
-| 9 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
-| 10 | Auto-delete works by age only. It can't keep only the newest N videos of a channel. | SC8 |
+| 1 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
+| 2 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 3 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
+| 4 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
+| 5 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
+| 6 | A channel or folder can't be hidden. | SU16 |
+| 7 | Downloaded comments can't be viewed in the app. | LI26 |
+| 8 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
+| 9 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
+| 10 | No sound when downloads finish. | SY9 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
+Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
 
 ### Needs confirming
 
@@ -127,7 +127,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | SU11 | Convert a channel to a playlist and back | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel details, avatar, banner, statistics | Done | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Playlists have no Details dialog. |
 | SU13 | Playlist order kept | Partial | `PlaylistVideo.Position` in `Data/Repositories/PlaylistRepository.cs` | Kept in the order videos were found, not yt-dlp's playlist index, so later reordering on the site isn't followed. |
-| SU14 | Rename a channel or playlist | Missing | | |
+| SU14 | Rename a channel or playlist | Done | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Checks keep the name on the site, and folders on disk keep their names. |
 | SU15 | "Don't check" / "don't download" flags | Done | `Services/SubscriptionSwitches.cs`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | Its own Check still runs with "Don't check" on. Tartube's flags come in with the import. |
 | SU16 | Hide a channel or folder | Missing | | |
 | SU17 | Add a channel's playlists or tabs (shorts, streams) | Missing | | A `/shorts` or `/streams` URL can be added by hand with Edit URLs. |

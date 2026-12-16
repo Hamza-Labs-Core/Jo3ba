@@ -14,12 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 - Download profiles have a Chapters part. "Split into chapters" also saves one file per chapter, in a `<title> - chapters` folder next to the video. The video stays whole and stays the item in the library. "Remove chapters matching" cuts chapters out of the file by title (a regular expression) or by time range (for example `*10:15-15:00`). Both need FFmpeg. Without it the video downloads whole and a notice says why. Profile export and import, and library export, keep both choices.
 - The profile editor says that SponsorBlock "Remove segments" cuts them out of the file and needs FFmpeg.
-
-### Changed
-- A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
-- The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
-
-### Added
 - Livestreams and Archived views in the Library, next to Missing, each with a count. Livestreams lists streams that have not started yet or are live now. Archived lists the videos you archived.
 - Regex search: type `re:/pattern/` in the Library search box. It ignores case and looks in the title, uploader and description. Use `title:re:/pattern/` for one field, and `-re:/pattern/` to leave matches out. A pattern that is not valid shows a message under the search box, and the rest of the search still runs.
 - Remove videos and delete their files. Removing a video now asks "Remove from library" or "Remove and delete files", and names how many files are on disk and their size. Deleting takes the video file and the side files Jo3ba wrote for it (thumbnail, info file, subtitles, description, unfinished download), nothing else. Files go to the Recycle Bin or Trash where the system allows, and each one is logged. A file another library video uses is kept, and a video whose file can't be deleted stays in the library.
@@ -32,9 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export and import your settings in Settings → Library & storage → *Your settings*. Passwords, keys, tokens and VPN servers are left out. An import lists what it changes and asks first, and saves your current settings before it applies. Files from a newer Jo3ba are refused, and settings this version does not know are ignored.
 - Rename channels, playlists and videos. Choose **Rename…** in their menu, or press `F2` in the Library. A channel or playlist gets a name of its own in Jo3ba: checks keep the name on the site, which shows in its tooltip and details, and its folder on disk keeps its name. A video's new title shows in the library and search finds it. A metadata refresh keeps it. Leave the name empty to go back to the one on the site.
 - When renaming a video, **Also rename the file on disk** renames its file, thumbnail, info file and subtitles to the new title. Names no system allows are refused with a message. A file is never replaced: if the new name is taken, nothing is renamed. If one file can't be renamed, the others are put back.
-- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 - Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
 - The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
+
+### Changed
+- A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
+- The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 - **Open in default player** in a video's menu is now called **Open with default app**.
 - Only the built-in player marks videos watched and saves where you stopped. Another player doesn't tell Jo3ba how far you got.
 
