@@ -290,17 +290,11 @@ public static class AppUpdateApplier
         {
             log.Write($"ERROR applying update: {ex}");
 
+            // The data folders need no undoing: Jo3ba never renames them while an update can still be rolled back
+            // (DataFolderRename, UpdateHealth.UpdatePending), so the previous version finds them as it left them
+            var restoredAll = true;
             if (!parentStillRunning && (backedUpFiles.Count > 0 || createdFiles.Count > 0))
-            {
-                await RollbackAsync(backedUpFiles, createdFiles, options, log);
-
-                // The version put back is from before the rename: it only finds the data under the old names
-                if (Path.GetFileNameWithoutExtension(options.ExecutableName).Equals(DataFolderRename.LegacyProcessName, StringComparison.OrdinalIgnoreCase))
-                {
-                    foreach (var line in DataFolderRename.Undo(DataFolderRename.Pairs(AppPaths.LocalRoot, AppPaths.RoamingRoot)))
-                        log.Write(line);
-                }
-            }
+                restoredAll = await RollbackAsync(backedUpFiles, createdFiles, options, log);
 
             WriteResultMarker(options.ResultFilePath, new AppUpdateApplyResult
             {
@@ -308,13 +302,18 @@ public static class AppUpdateApplier
                 TargetVersion = options.TargetVersion,
                 FromVersion = options.FromVersion,
                 StagingDirectory = stagingDirectory,
-                ErrorMessage = ex.Message,
+                ErrorMessage = restoredAll
+                    ? ex.Message
+                    : $"{ex.Message} The previous version could not be fully restored; install Jo3ba again from the releases page. See {options.LogFilePath}.",
                 LogPath = options.LogFilePath,
                 TimestampUtc = DateTime.UtcNow
             }, log);
 
-            // Never relaunch a duplicate instance if the parent process is still running
-            if (!parentStillRunning && !options.NoRelaunch)
+            // Never relaunch a duplicate instance if the parent process is still running, and never a program whose
+            // files could not all be put back
+            if (!restoredAll)
+                log.Write("ERROR: The rollback was not complete, so the previous version is not started.");
+            else if (!parentStillRunning && !options.NoRelaunch)
             {
                 var restoredExecutable = Path.Combine(normalizedTarget, options.ExecutableName);
                 if (File.Exists(restoredExecutable))
@@ -459,13 +458,19 @@ public static class AppUpdateApplier
         }
     }
 
-    private static async Task RollbackAsync(
+    /// <summary>
+    /// Puts the previous version back. Returns false when a file could not be restored, including a backup that is
+    /// gone (the staging folder must stay until the update is finished; see
+    /// <see cref="AppUpdateService.ConsumePendingUpdateResult()"/>).
+    /// </summary>
+    private static async Task<bool> RollbackAsync(
         List<(string RelativePath, string BackupPath, string TargetPath)> backedUpFiles,
         List<string> createdFiles,
         AppUpdateApplyOptions options,
         UpdaterLog log)
     {
         log.Write($"Rollback started: restoring {backedUpFiles.Count} files and removing {createdFiles.Count} new files.");
+        var complete = true;
 
         foreach (var created in createdFiles)
         {
@@ -483,7 +488,11 @@ public static class AppUpdateApplier
         foreach (var (_, backupPath, targetPath) in backedUpFiles)
         {
             if (!File.Exists(backupPath))
+            {
+                complete = false;
+                log.Write($"ERROR: Rollback cannot restore {targetPath}: its backup {backupPath} is gone.");
                 continue;
+            }
 
             var restored = false;
             for (var attempt = 1; attempt <= 5 && !restored; attempt++)
@@ -504,9 +513,16 @@ public static class AppUpdateApplier
                         await Task.Delay(Math.Max(1, options.RetryDelayMs));
                 }
             }
+
+            if (!restored)
+            {
+                complete = false;
+                log.Write($"ERROR: Rollback could not restore {targetPath}.");
+            }
         }
 
-        log.Write("Rollback finished.");
+        log.Write(complete ? "Rollback finished." : "Rollback finished, but not every file of the previous version was restored.");
+        return complete;
     }
 
     private static void PreserveUnixMode(string sourceFile, string targetFile)
@@ -540,7 +556,6 @@ public static class AppUpdateApplier
     {
         try
         {
-            resultFilePath = FollowDataFolderRename(resultFilePath);
             var parent = Path.GetDirectoryName(resultFilePath);
             if (!string.IsNullOrEmpty(parent))
                 Directory.CreateDirectory(parent);
@@ -633,20 +648,6 @@ public static class AppUpdateApplier
         }
     }
 
-    /// <summary>
-    /// A path in the Make-It-Offline data folder that the Jo3ba this updater started renamed meanwhile (see
-    /// <see cref="DataFolderRename"/>) is written in the Jo3ba folder, so the old folder is never made again.
-    /// </summary>
-    private static string FollowDataFolderRename(string path)
-    {
-        var folder = Path.GetDirectoryName(path);
-        if (string.IsNullOrEmpty(folder) || Directory.Exists(folder))
-            return path;
-
-        AppPaths.ForgetLayouts();
-        return AppPaths.MapLegacy(path);
-    }
-
     private sealed class UpdaterLog
     {
         private readonly string _path;
@@ -671,7 +672,7 @@ public static class AppUpdateApplier
             try
             {
                 var line = $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}Z {message}{Environment.NewLine}";
-                File.AppendAllText(FollowDataFolderRename(_path), line);
+                File.AppendAllText(_path, line);
             }
             catch
             {

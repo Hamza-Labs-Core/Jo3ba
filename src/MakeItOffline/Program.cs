@@ -35,7 +35,18 @@ class Program
         {
             if (Services.AppUpdateApplyOptions.TryParse(args, out var applyOptions) && applyOptions != null)
             {
-                var exitCode = Services.AppUpdateApplier.ApplyAsync(applyOptions).GetAwaiter().GetResult();
+                // Held for the whole run: a Jo3ba started meanwhile changes nothing the previous version needs
+                Services.UpdateHealth.BeginUpdaterRun(Services.AppPaths.LocalRoot);
+                int exitCode;
+                try
+                {
+                    exitCode = Services.AppUpdateApplier.ApplyAsync(applyOptions).GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    Services.UpdateHealth.EndUpdaterRun();
+                }
+
                 Environment.Exit(exitCode);
             }
             Environment.Exit(2);
@@ -50,6 +61,7 @@ class Program
 
         // Rename the data folders of an install from before the rename to Jo3ba, or decide to keep using the old
         // ones, for the whole install. Before Serilog and anything else that opens a file in them.
+        // Never while an update can still be rolled back: the previous version only knows the old folders.
         var dataFolders = Services.DataFolderRename.RunForCurrentUser(updaterPid);
 
         // The app from before the rename still uses the data, or the folders are half moved: starting now would use

@@ -1099,9 +1099,15 @@ public sealed partial class SplitDownloadRepairService
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
             Video? matched = null;
 
-            // 1. Existing DB row already pointing to one of the split files
+            // 1. Existing DB row already pointing to one of the split files. A row from before the rename can still
+            // store the Make-It-Offline form of the path: the query compares with that as well
+            var videoPath = pair.VideoPath;
+            var audioPath = pair.AudioPath;
+            var storedVideoPath = AppPaths.StoredLegacyForm(videoPath);
+            var storedAudioPath = AppPaths.StoredLegacyForm(audioPath);
             matched = await context.Videos.FirstOrDefaultAsync(
-                v => v.FilePath == pair.VideoPath || v.FilePath == pair.AudioPath || v.PartialFilePath == pair.VideoPath || v.PartialFilePath == pair.AudioPath,
+                v => v.FilePath == videoPath || v.FilePath == audioPath || v.PartialFilePath == videoPath || v.PartialFilePath == audioPath ||
+                     v.FilePath == storedVideoPath || v.FilePath == storedAudioPath || v.PartialFilePath == storedVideoPath || v.PartialFilePath == storedAudioPath,
                 cancellationToken);
 
             // 2. Match by YouTube/platform ID from [brackets] or sidecar .info.json

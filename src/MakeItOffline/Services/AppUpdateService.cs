@@ -156,6 +156,22 @@ public class AppUpdateService : IAppUpdateService
     public static string GetLegacyExecutableName() =>
         OperatingSystem.IsWindows() ? LegacyExecutableBaseName + ".exe" : LegacyExecutableBaseName;
 
+    /// <summary>
+    /// Is <paramref name="path"/> (a file name or a full path) the program from before the rename:
+    /// <c>MakeItOffline.Avalonia</c> (Linux, macOS) or <c>MakeItOffline.Avalonia.exe</c> (Windows)? The whole file name
+    /// is compared and only a real <c>.exe</c> is taken off: <see cref="Path.GetFileNameWithoutExtension(string)"/>
+    /// would take <c>.Avalonia</c> off the Linux and macOS name.
+    /// </summary>
+    public static bool IsLegacyExecutable(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        var name = Path.GetFileName(path);
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            name = name[..^".exe".Length];
+        return name.Equals(LegacyExecutableBaseName, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The program's file name before the rename for a program name, keeping its .exe or not.</summary>
     internal static string LegacyExecutableNameFor(string executableName) =>
         executableName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
@@ -658,7 +674,14 @@ public class AppUpdateService : IAppUpdateService
         }
     }
 
-    public AppUpdateApplyResult? ConsumePendingUpdateResult()
+    public AppUpdateApplyResult? ConsumePendingUpdateResult() => ConsumePendingUpdateResult(UpdateHealth.UpdatePending);
+
+    /// <summary>
+    /// Reads and removes the updater's result, and removes the staging folders. With <paramref name="updatePending"/>
+    /// (this Jo3ba was started by the updater, or an updater still runs) the staging folders stay: the updater runs
+    /// from one and keeps the previous version's files there for a rollback until the update is finished.
+    /// </summary>
+    internal AppUpdateApplyResult? ConsumePendingUpdateResult(bool updatePending)
     {
         var updatesRoot = _updatesRootProvider();
         var markerPath = Path.Combine(updatesRoot, ResultMarkerFileName);
@@ -691,7 +714,10 @@ public class AppUpdateService : IAppUpdateService
             Log.Warning(ex, "Failed to parse update result marker at {MarkerPath}; marker was removed.", markerPath);
         }
 
-        CleanupOldStagingDirectories(updatesRoot);
+        if (updatePending)
+            Log.Information("An update is being finished: its staging folders stay until a later start");
+        else
+            CleanupOldStagingDirectories(updatesRoot);
         return result;
     }
 

@@ -220,6 +220,53 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RepairPairAsync_LinksARowThatStillStoresTheMakeItOfflinePath()
+    {
+        // A library from before the rename stores the old data folder; reading maps it, but a query parameter is not
+        // mapped, so the query must also look for the stored form
+        AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
+        var folderName = $"split-{Guid.NewGuid():N}";
+        var folder = Directory.CreateDirectory(Path.Combine(AppPaths.LocalRoot, AppPaths.FolderName, folderName)).FullName;
+        try
+        {
+            var videoPath = Path.Combine(folder, "Kept Name.f137.mp4");
+            File.WriteAllBytes(videoPath, new byte[4000]);
+            File.WriteAllBytes(Path.Combine(folder, "Kept Name.f140.m4a"), new byte[1000]);
+            var storedPath = Path.Combine(AppPaths.LocalRoot, AppPaths.LegacyFolderName, folderName, "Kept Name.f137.mp4");
+
+            await using (var db = _contextFactory.CreateDbContext())
+            {
+                db.Videos.Add(new Video
+                {
+                    Url = "https://example.com/no-id-here",
+                    Title = "A title that matches no file",
+                    Status = DownloadStatus.Failed,
+                    PartialFilePath = storedPath,
+                    CreatedAt = DateTime.UtcNow
+                });
+                await db.SaveChangesAsync();
+            }
+
+            await using (var db = _contextFactory.CreateDbContext())
+                (await db.Videos.SingleAsync()).PartialFilePath.Should().Be(videoPath, "the stored path is read in the Jo3ba folder");
+
+            var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, new FakeSplitMediaTool());
+            var pair = (await service.ScanAsync([folder], probeStreams: false)).Pairs.Single();
+
+            var repair = await service.RepairPairAsync(pair, deleteOriginals: false, updateDatabase: true);
+
+            repair.Success.Should().BeTrue();
+            repair.LinkedVideoId.Should().NotBeNull("the row with the old path is the one that is linked");
+            await using (var db = _contextFactory.CreateDbContext())
+                (await db.Videos.SingleAsync()).FilePath.Should().Be(pair.OutputPath);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RepairPairAsync_WhenKeepOriginals_PreservesSplitFiles()
     {
         var videoPath = WriteBytes("Keep", "KeepMe.f137.mp4", 3000);

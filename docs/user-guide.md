@@ -763,8 +763,9 @@ version (**More options → About**), your system, the steps, the error message 
 
 ### Your data moves to the Jo3ba folder
 
-Versions up to 0.3.50-beta kept their data in folders named `Make-It-Offline`. The first time a newer version starts,
-it moves them:
+Versions up to 0.3.50-beta kept their data in folders named `Make-It-Offline`. A newer version moves them on its
+first ordinary start: not on the start that finishes an update in the app, so the update can still be undone, but on
+the next one:
 
 - `%LOCALAPPDATA%\Make-It-Offline` to `%LOCALAPPDATA%\Jo3ba` (library, logs, thumbnails, backups, VPN files)
 - `%APPDATA%\Make-It-Offline` to `%APPDATA%\Jo3ba` (settings and the list of databases)
@@ -783,7 +784,10 @@ Both folders are renamed, or neither, so the app never uses one old and one new 
   next start. An empty `Jo3ba` folder is removed first.
 - If the old app is still open, Jo3ba does not start and says so in a window: close the old app (also from the tray)
   and start Jo3ba again.
-- While another Jo3ba window is open, a second one uses the folders as they are and renames nothing.
+- While another Jo3ba window is open, a second one uses the folders as they are and renames nothing. The folders are
+  renamed only when no other Jo3ba is running.
+- While an update is being finished, nothing is renamed: if the update is undone, the previous version finds its
+  folders as it left them.
 
 Each step is in the full log (`jo3ba-*.log`), in lines that start with `Data folders:`. The `Jo3ba` folder keeps a
 small file `.moved-to-jo3ba`: it tells the app that the move is done, so a `Make-It-Offline` folder made again later
@@ -794,9 +798,11 @@ Your download folder does not move. If your settings named no download folder, d
 `%LOCALAPPDATA%\MakeItOffline` (`~/.local/share/MakeItOffline`) if they are there, and the app keeps using them.
 
 The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update counts as done once Jo3ba has started; if
-it closes before its window is up, the previous version is put back and started. Then Jo3ba writes and checks its own
-login entry (if **Start with the system** is on), removes the old entry, and removes `MakeItOffline.Avalonia.exe`.
-Pin `Jo3ba.exe` to the taskbar or Start menu again.
+it closes before its window is up, the previous version is put back and started. If not every file of the previous
+version can be put back, nothing is started and the app says to install Jo3ba again. At the next start, Jo3ba writes
+and checks its own login entry (if **Start with the system** is on), removes the old entry, and removes
+`MakeItOffline.Avalonia.exe` (`MakeItOffline.Avalonia` on Linux and macOS). Pin `Jo3ba.exe` to the taskbar or Start
+menu again.
 
 The logs folder has two logs per day:
 

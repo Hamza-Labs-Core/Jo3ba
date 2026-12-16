@@ -148,6 +148,16 @@ public static class AppPaths
         return string.Equals(mapped, path, StringComparison.Ordinal) ? null : mapped;
     }
 
+    /// <summary>
+    /// How a path may still be stored in a library from before the rename: the Make-It-Offline form of a path in a
+    /// Jo3ba data folder, or the path itself. The value converters map stored paths only when they are read, not in
+    /// the parameters of a query, so a query that compares a path column with a path must compare it with both
+    /// (<c>v.FilePath == path || v.FilePath == AppPaths.StoredLegacyForm(path)</c>, the second worked out first).
+    /// </summary>
+    [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(path))]
+    public static string? StoredLegacyForm(string? path) =>
+        string.IsNullOrEmpty(path) ? path : LegacyPathOf(path) ?? path;
+
     /// <summary>Sets the layout the start-up decided on (<see cref="DataFolderRename.RunForCurrentUser"/>).</summary>
     internal static void UseLayout(string localRoot, DataFolderLayout layout) => LayoutByRoot[localRoot] = layout;
 

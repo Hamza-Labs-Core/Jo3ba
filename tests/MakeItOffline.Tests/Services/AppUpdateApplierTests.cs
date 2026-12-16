@@ -471,6 +471,66 @@ public class AppUpdateApplierTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyAsync_WhenABackupIsGoneAtTheRollback_ReportsItAndStartsNothing()
+    {
+        var (sourceDir, targetDir, resultFile) = MakeRenameUpdate("backup-gone");
+        var backupDir = Path.Combine(Path.GetDirectoryName(sourceDir)!, "backup");
+        var started = new System.Collections.Generic.List<string>();
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "backup-gone", "updater.log"),
+            RetryDelayMs = 1,
+            StartProcessOverride = psi =>
+            {
+                started.Add(Path.GetFileName(psi.FileName));
+                return null;
+            },
+            // Something removed the staging folder's backups while Jo3ba was starting, then Jo3ba ended
+            HealthProbeOverride = () =>
+            {
+                if (Directory.Exists(backupDir))
+                    Directory.Delete(backupDir, recursive: true);
+                return UpdatedProgramState.Exited;
+            }
+        });
+
+        exitCode.Should().Be(1);
+        var result = JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!;
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("could not be fully restored");
+        File.ReadAllText(Path.Combine(_tempDir, "backup-gone", "updater.log")).Should().Contain("its backup").And.Contain("is gone");
+        started.Should().Equal(new[] { "Jo3ba.exe" }, "a half restored install is not started");
+    }
+
+    [Fact]
+    public void UpdateHealth_WhileAnUpdaterRuns_SaysSoToOtherStarts()
+    {
+        // A root of its own, so no other test sees this updater
+        var root = Path.Combine(_tempDir, "updater-lock");
+        UpdateHealth.IsUpdaterRunning(root).Should().BeFalse();
+
+        UpdateHealth.BeginUpdaterRun(root);
+        try
+        {
+            // Another start runs on another thread (in real use, another process)
+            Task.Run(() => UpdateHealth.IsUpdaterRunning(root)).GetAwaiter().GetResult().Should().BeTrue();
+        }
+        finally
+        {
+            UpdateHealth.EndUpdaterRun();
+        }
+
+        Task.Run(() => UpdateHealth.IsUpdaterRunning(root)).GetAwaiter().GetResult().Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ApplyAsync_WhenJo3baIsStillStartingAtTheTimeLimit_CountsTheUpdateAsDone()
     {
         var (sourceDir, targetDir, resultFile) = MakeRenameUpdate("slow");

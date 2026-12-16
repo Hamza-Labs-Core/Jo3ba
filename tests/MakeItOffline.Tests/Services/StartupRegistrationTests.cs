@@ -185,4 +185,64 @@ public sealed class StartupRegistrationTests : IDisposable
 
         File.Exists(old).Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData("MakeItOffline.Avalonia")]
+    [InlineData("MakeItOffline.Avalonia.exe")]
+    [InlineData("MAKEITOFFLINE.AVALONIA.EXE")]
+    [InlineData("/opt/jo3ba/MakeItOffline.Avalonia")]
+    [InlineData("/Applications/Jo3ba.app/Contents/MacOS/MakeItOffline.Avalonia")]
+    public void IsLegacyExecutable_KnowsTheOldProgramOnEverySystem(string path)
+    {
+        AppUpdateService.IsLegacyExecutable(path).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Jo3ba")]
+    [InlineData("Jo3ba.exe")]
+    [InlineData("/opt/jo3ba/Jo3ba")]
+    [InlineData("MakeItOffline")]
+    [InlineData("MakeItOffline.exe")]
+    [InlineData("MakeItOffline.Avalonia.dll")]
+    [InlineData("MakeItOffline.Avalonia.Cli")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void IsLegacyExecutable_TakesNoOtherProgramForIt(string? path)
+    {
+        AppUpdateService.IsLegacyExecutable(path).Should().BeFalse();
+    }
+
+    [Fact]
+    public void CompleteRename_RunningUnderTheOldNameOnLinuxOrMac_NeverRemovesItself()
+    {
+        // The Linux and macOS program has no .exe: MakeItOffline.Avalonia must not be read as MakeItOffline
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "install-old-unix")).FullName;
+        var old = Path.Combine(install, "MakeItOffline.Avalonia");
+        File.WriteAllText(old, "old");
+        File.WriteAllText(Path.Combine(install, "Jo3ba"), "new");
+
+        StartupRegistrationService.CompleteRename(true, old, (_, _) => throw new InvalidOperationException("not called")).Should().BeFalse();
+        StartupRegistrationService.CompleteRename(false, old, (_, _) => throw new InvalidOperationException("not called")).Should().BeFalse();
+
+        File.Exists(old).Should().BeTrue();
+    }
+
+    [Fact]
+    public void CompleteRename_WhileAnUpdateCanStillBeRolledBack_KeepsTheOldProgram()
+    {
+        // A rollback starts the old program again, so it stays until a start after the update
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "install-pending")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia");
+        File.WriteAllText(jo3ba, "new");
+        File.WriteAllText(old, "old");
+
+        StartupRegistrationService.CompleteRename(true, jo3ba, (_, _) => throw new InvalidOperationException("not called"), updatePending: true)
+            .Should().BeFalse();
+        File.Exists(old).Should().BeTrue();
+
+        StartupRegistrationService.CompleteRename(true, jo3ba, (_, _) => true, updatePending: false).Should().BeTrue();
+        File.Exists(old).Should().BeFalse();
+        File.Exists(jo3ba).Should().BeTrue();
+    }
 }

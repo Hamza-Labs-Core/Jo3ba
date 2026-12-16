@@ -38,6 +38,11 @@ public sealed record DataFolderStart(DataFolderLayout Layout, string? BlockedMes
 /// start after a crash between two renames finish the move, and keeps a Make-It-Offline folder that an old copy of
 /// the app makes again later from being taken for the data.
 /// </para>
+/// <para>
+/// Only on an ordinary start: never while an update can still be rolled back (<see cref="UpdateHealth.UpdatePending"/>),
+/// because the previous version only knows the old folders, and only by the Jo3ba that holds the instance lock while
+/// no other Jo3ba runs, so no running app ever has its folders renamed under it.
+/// </para>
 /// </summary>
 public static class DataFolderRename
 {
@@ -82,12 +87,21 @@ public static class DataFolderRename
 
     /// <summary>
     /// Decides the layout of this start and renames the folders when that is safe. <paramref name="holdsLock"/> is
-    /// false while another Jo3ba runs: it already uses the folders, so nothing is renamed then.
+    /// false while another Jo3ba runs: it already uses the folders, so nothing is renamed then; the same when
+    /// <paramref name="otherAppRunning"/> finds another Jo3ba (one that started while an earlier one held the lock).
+    /// <paramref name="updatePending"/>: an update can still be rolled back, so the folders keep their names.
     /// <paramref name="move"/> is <see cref="Directory.Move"/>; tests make it fail.
     /// </summary>
-    public static DataFolderStart Run(IReadOnlyList<Pair> pairs, bool holdsLock, Func<bool> oldAppRunning, Action<string, string>? move = null)
+    public static DataFolderStart Run(
+        IReadOnlyList<Pair> pairs,
+        bool holdsLock,
+        Func<bool> oldAppRunning,
+        Action<string, string>? move = null,
+        bool updatePending = false,
+        Func<bool>? otherAppRunning = null)
     {
         move ??= Directory.Move;
+        otherAppRunning ??= () => false;
         var steps = new List<(bool, string)>();
         var olds = pairs.Where(p => Directory.Exists(p.Old)).ToList();
         if (olds.Count == 0)
@@ -104,6 +118,16 @@ public static class DataFolderRename
             return new DataFolderStart(DataFolderLayout.New, null, steps);
         }
 
+        if (updatePending)
+        {
+            // A rollback starts the previous version, which only finds the old folders: rename at a later start
+            if (movedBefore.Count > 0)
+                return Blocked(steps, "Moving your data to the Jo3ba folder was interrupted. Start Jo3ba again once the update has finished.");
+
+            steps.Add((false, "An update is being finished, so the data stays in the Make-It-Offline folders this time; a later start renames them"));
+            return new DataFolderStart(DataFolderLayout.Old, null, steps);
+        }
+
         if (oldAppRunning())
         {
             return Blocked(steps,
@@ -111,7 +135,7 @@ public static class DataFolderRename
                 "Close it (also from the tray), then start Jo3ba again.");
         }
 
-        if (!holdsLock)
+        if (!holdsLock || otherAppRunning())
         {
             if (movedBefore.Count > 0)
                 return Blocked(steps, "Moving your data to the Jo3ba folder was interrupted, and another Jo3ba window is open. Close all Jo3ba windows, then start Jo3ba again.");
@@ -213,36 +237,10 @@ public static class DataFolderRename
     }
 
     /// <summary>
-    /// Puts the Make-It-Offline names back, when an update to Jo3ba is rolled back to a version from before the
-    /// rename: that version only knows the old folders. Only folders that came from the move, and only where the old
-    /// name is free. Returns what was done, for the updater's log.
-    /// </summary>
-    public static IReadOnlyList<string> Undo(IReadOnlyList<Pair> pairs, Action<string, string>? move = null)
-    {
-        move ??= Directory.Move;
-        var lines = new List<string>();
-        foreach (var pair in pairs.Where(p => HasMarker(p.New) && !Directory.Exists(p.Old)))
-        {
-            try
-            {
-                move(pair.New, pair.Old);
-                File.Delete(Path.Combine(pair.Old, MarkerFileName));
-                lines.Add($"Renamed {pair.New} back to {pair.Old} for the previous version");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                lines.Add($"WARNING: Could not rename {pair.New} back to {pair.Old}: {ex.Message}");
-            }
-        }
-
-        return lines;
-    }
-
-    /// <summary>
     /// Takes the lock for this process, renames the folders when it may, and tells <see cref="AppPaths"/> the layout.
     /// Run in <c>Program.Main</c> before Serilog or anything else touches the data folders.
-    /// <paramref name="updaterPid"/> is the updater that started this Jo3ba: it carries the old program's name, but
-    /// it does not use the data.
+    /// <paramref name="updaterPid"/> is the updater that started this Jo3ba: then nothing is renamed (the update can
+    /// still be rolled back), and that process is not taken for the old app (it may carry the old program's name).
     /// </summary>
     public static DataFolderStart RunForCurrentUser(int? updaterPid)
     {
@@ -262,7 +260,9 @@ public static class DataFolderRename
                 return blocked;
             }
 
-            var result = Run(pairs, holdsLock, () => OldAppRunning(updaterPid));
+            var updatePending = updaterPid != null || UpdateHealth.IsUpdaterRunning(localRoot);
+            var result = Run(pairs, holdsLock, () => OldAppRunning(updaterPid), move: null, updatePending,
+                () => AnyOtherProcess(ProgramRename.BaseName, updaterPid));
             AppPaths.UseLayout(localRoot, result.Layout);
             return result;
         }
@@ -353,12 +353,15 @@ public static class DataFolderRename
         }
     }
 
-    private static bool AnyOldApp(int? updaterPid)
+    private static bool AnyOldApp(int? updaterPid) => AnyOtherProcess(LegacyProcessName, updaterPid);
+
+    /// <summary>Is a process of <paramref name="name"/> other than this one (and the updater) running in this session?</summary>
+    private static bool AnyOtherProcess(string name, int? updaterPid)
     {
         Process[] processes;
         try
         {
-            processes = Process.GetProcessesByName(LegacyProcessName);
+            processes = Process.GetProcessesByName(name);
         }
         catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
         {
@@ -411,7 +414,8 @@ public static class DataFolderRename
         }
     }
 
-    private static string LockKey(string localRoot)
+    /// <summary>A short name for a local root, for the locks of the install that keeps its data there.</summary>
+    internal static string LockKey(string localRoot)
     {
         var normalized = AppPaths.NormalizePath(localRoot);
         if (OperatingSystem.IsWindows())

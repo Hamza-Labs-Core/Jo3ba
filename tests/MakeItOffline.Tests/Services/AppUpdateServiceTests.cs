@@ -333,13 +333,39 @@ public class AppUpdateServiceTests : IDisposable
             installDirectoryProvider: () => _installDir,
             updatesRootProvider: () => _updatesRoot);
 
-        var result = service.ConsumePendingUpdateResult();
+        var result = service.ConsumePendingUpdateResult(updatePending: false);
 
         result.Should().NotBeNull();
         result!.Success.Should().BeTrue();
         result.TargetVersion.Should().Be("0.3.4-beta");
         File.Exists(markerPath).Should().BeFalse();
         Directory.Exists(oldStaging).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ConsumePendingUpdateResult_WhileTheUpdaterWaitsForThisStart_KeepsItsStagingAndBackups()
+    {
+        // The updater runs from the staging folder and keeps the previous version's files there until this start
+        // says that it is up; removing them would leave a rollback without the files to put back
+        var staging = Directory.CreateDirectory(Path.Combine(_updatesRoot, "staging-0.3.51-beta-active")).FullName;
+        var backup = Directory.CreateDirectory(Path.Combine(staging, "backup")).FullName;
+        File.WriteAllText(Path.Combine(backup, "MakeItOffline.Avalonia.exe"), "previous");
+
+        var service = new AppUpdateService(
+            new AppSettings(),
+            httpClient: null,
+            currentVersionProvider: () => "0.3.51-beta",
+            assetNameProvider: () => "Jo3ba-Windows-x64.zip",
+            executableNameProvider: () => "Jo3ba.exe",
+            installDirectoryProvider: () => _installDir,
+            updatesRootProvider: () => _updatesRoot);
+
+        service.ConsumePendingUpdateResult(updatePending: true).Should().BeNull();
+        File.ReadAllText(Path.Combine(backup, "MakeItOffline.Avalonia.exe")).Should().Be("previous");
+
+        // A later start, once the update is finished, tidies up
+        service.ConsumePendingUpdateResult(updatePending: false);
+        Directory.Exists(staging).Should().BeFalse();
     }
 
     [Fact]

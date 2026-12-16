@@ -108,8 +108,11 @@ internal static class FileLinkRepair
 
         await RunOnceAsync(db);
         await using var transaction = await db.Database.BeginTransactionAsync();
+        // The loaded path is mapped (AppPaths.MapLegacy); the row may still store its Make-It-Offline form
+        var filePath = video.FilePath;
+        var storedFilePath = AppPaths.StoredLegacyForm(filePath);
         if (await Candidates(db).AnyAsync(v => v.Id == video.Id && v.Url == video.Url &&
-            v.Title == video.Title && v.ChannelId == video.ChannelId && v.FilePath == video.FilePath &&
+            v.Title == video.Title && v.ChannelId == video.ChannelId && (v.FilePath == filePath || v.FilePath == storedFilePath) &&
             v.DownloadedAt == video.DownloadedAt && v.FileSizeBytes == video.FileSizeBytes))
             await RepairAsync(db, [video.Id], check.Folders);
         await transaction.CommitAsync();

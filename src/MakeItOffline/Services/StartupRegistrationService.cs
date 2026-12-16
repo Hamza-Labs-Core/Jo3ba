@@ -91,7 +91,8 @@ public static class StartupRegistrationService
     /// it, removes the entry from before the rename, and only then deletes the program from before the rename
     /// (MakeItOffline.Avalonia) from the install folder, so no login and no shortcut starts the old version with
     /// the old folders. The update leaves that program in place for this; when the entry cannot be checked, it stays
-    /// and the next start tries again.
+    /// and the next start tries again. Not while an update can still be rolled back (<see cref="UpdateHealth.UpdatePending"/>):
+    /// the rollback starts that program.
     /// </summary>
     public static bool CompleteRename(bool startWithSystem)
     {
@@ -101,25 +102,38 @@ public static class StartupRegistrationService
             return false;
         }
 
-        return CompleteRename(startWithSystem, Environment.ProcessPath, Apply);
+        return CompleteRename(startWithSystem, Environment.ProcessPath, Apply, UpdateHealth.UpdatePending);
     }
 
-    internal static bool CompleteRename(bool startWithSystem, string? executablePath, Func<bool, string, bool> apply)
+    internal static bool CompleteRename(bool startWithSystem, string? executablePath, Func<bool, string, bool> apply, bool updatePending = false)
     {
         if (string.IsNullOrWhiteSpace(executablePath))
             return false;
 
-        // Started under the old name (an install that was not updated to the new name): leave everything as it is
-        if (Path.GetFileNameWithoutExtension(executablePath).Equals(DataFolderRename.LegacyProcessName, StringComparison.OrdinalIgnoreCase))
+        // Started under the old name (an install that was not updated to the new name): leave everything as it is.
+        // The whole file name counts: on Linux and macOS the old program is MakeItOffline.Avalonia, without .exe.
+        if (AppUpdateService.IsLegacyExecutable(executablePath))
+        {
+            Log.Information("Running as the program from before the rename ({Path}); its startup entry and file stay", executablePath);
             return false;
+        }
+
+        // An update that can still be rolled back starts the old program again: it stays until a later start
+        if (updatePending)
+        {
+            Log.Information("An update is being finished; the program from before the rename is removed at a later start");
+            return false;
+        }
 
         var installFolder = Path.GetDirectoryName(executablePath);
         if (string.IsNullOrEmpty(installFolder))
             return false;
 
-        var legacyPrograms = new[] { DataFolderRename.LegacyProcessName + ".exe", DataFolderRename.LegacyProcessName }
+        // Never the program that runs now, whatever its name
+        var legacyPrograms = new[] { AppUpdateService.LegacyExecutableBaseName + ".exe", AppUpdateService.LegacyExecutableBaseName }
             .Select(name => Path.Combine(installFolder, name))
             .Where(File.Exists)
+            .Where(path => !AppPaths.SamePath(path, executablePath))
             .ToList();
 
         // Nothing to retire and no entry to keep up to date

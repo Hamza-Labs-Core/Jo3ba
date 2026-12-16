@@ -58,8 +58,13 @@ public sealed class DataFolderRenameTests : IDisposable
         File.WriteAllText(Path.Combine(OldRoaming, "settings.json"), "{}");
     }
 
-    private DataFolderStart Run(bool holdsLock = true, bool oldAppRunning = false, Action<string, string>? move = null) =>
-        DataFolderRename.Run(_pairs, holdsLock, () => oldAppRunning, move);
+    private DataFolderStart Run(
+        bool holdsLock = true,
+        bool oldAppRunning = false,
+        Action<string, string>? move = null,
+        bool updatePending = false,
+        bool otherAppRunning = false) =>
+        DataFolderRename.Run(_pairs, holdsLock, () => oldAppRunning, move, updatePending, () => otherAppRunning);
 
     [Fact]
     public void Run_WithoutOldFolders_UsesJo3baAndChangesNothing()
@@ -226,17 +231,77 @@ public sealed class DataFolderRenameTests : IDisposable
     }
 
     [Fact]
-    public void Undo_PutsTheOldNamesBackForARollback()
+    public void Run_OnAStartByTheUpdater_RenamesNothingAndALaterStartDoes()
+    {
+        // The update can still be rolled back to a version that only knows the old folders
+        MakeOldInstall();
+        var moves = 0;
+
+        var result = Run(updatePending: true, move: (from, to) => { moves++; Directory.Move(from, to); });
+
+        result.Layout.Should().Be(DataFolderLayout.Old);
+        result.Blocked.Should().BeFalse();
+        moves.Should().Be(0);
+        Directory.Exists(NewLocal).Should().BeFalse();
+        File.Exists(Path.Combine(OldLocal, DataFolderRename.MarkerFileName)).Should().BeFalse("nothing is started that a rollback would have to undo");
+        DataFolderRename.Resolve(_pairs).Should().Be(DataFolderLayout.Old);
+
+        // The next ordinary start, once the update is done
+        var later = Run();
+
+        later.Layout.Should().Be(DataFolderLayout.New);
+        File.ReadAllText(Path.Combine(NewLocal, "makeitoffline.db")).Should().Be("library");
+        File.ReadAllText(Path.Combine(NewRoaming, "settings.json")).Should().Be("{}");
+    }
+
+    [Fact]
+    public void Run_OnAStartByTheUpdater_DoesNotWaitForTheOldApp()
     {
         MakeOldInstall();
-        Run();
 
-        var lines = DataFolderRename.Undo(_pairs);
+        var result = DataFolderRename.Run(_pairs, holdsLock: true, () => throw new InvalidOperationException("not asked"), updatePending: true);
 
-        lines.Should().HaveCount(2);
-        File.ReadAllText(Path.Combine(OldLocal, "makeitoffline.db")).Should().Be("library");
+        result.Layout.Should().Be(DataFolderLayout.Old);
+    }
+
+    [Fact]
+    public void Run_OnAStartByTheUpdaterAfterAnInterruptedMove_StopsAndFinishesNothing()
+    {
+        MakeOldInstall();
+        File.WriteAllText(Path.Combine(OldLocal, DataFolderRename.MarkerFileName), "x");
+        File.WriteAllText(Path.Combine(OldRoaming, DataFolderRename.MarkerFileName), "x");
+        Directory.Move(OldLocal, NewLocal);
+
+        var result = Run(updatePending: true);
+
+        result.Blocked.Should().BeTrue();
+        Directory.Exists(OldRoaming).Should().BeTrue();
+        Directory.Exists(NewRoaming).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Run_WithTheLockWhileAnotherJo3baStillRuns_RenamesNothing()
+    {
+        // The Jo3ba that held the lock closed, but one started meanwhile (without the lock) still uses the old folders
+        MakeOldInstall();
+
+        var result = Run(holdsLock: true, otherAppRunning: true);
+
+        result.Layout.Should().Be(DataFolderLayout.Old);
+        result.Blocked.Should().BeFalse();
+        Directory.Exists(OldLocal).Should().BeTrue();
+        Directory.Exists(NewLocal).Should().BeFalse();
         File.Exists(Path.Combine(OldLocal, DataFolderRename.MarkerFileName)).Should().BeFalse();
-        DataFolderRename.Resolve(_pairs).Should().Be(DataFolderLayout.Old);
+    }
+
+    [Fact]
+    public void Run_WithoutOldFolders_NeedsNoChecks()
+    {
+        // A new install, or one already moved: no lock, no update and no other app changes anything
+        var result = DataFolderRename.Run(_pairs, holdsLock: false, () => throw new InvalidOperationException("not asked"),
+            updatePending: true, otherAppRunning: () => throw new InvalidOperationException("not asked"));
+
+        result.Layout.Should().Be(DataFolderLayout.New);
     }
 
     [Theory]
@@ -314,6 +379,47 @@ public sealed class DataFolderRenameTests : IDisposable
 
         DataFolderRename.Map(oldResult, DataFolderRename.Pairs(AppPaths.LocalRoot, AppPaths.RoamingRoot), OperatingSystem.IsWindows())
             .Should().Be(Path.Combine(AppPaths.LocalRoot, "Jo3ba", "translations", "v.ar.srt"));
+    }
+
+    [Fact]
+    public void StoredLegacyForm_GivesTheOldFormOfAPathInTheJo3baFolder()
+    {
+        // Query parameters are not mapped, so queries compare a path column with both forms
+        AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
+        var current = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "thumbnails", "v.jpg");
+        var elsewhere = Path.Combine(_root, "Videos", "Jo3ba", "v.mp4");
+
+        AppPaths.StoredLegacyForm(current).Should().Be(Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "thumbnails", "v.jpg"));
+        AppPaths.StoredLegacyForm(Path.Combine(AppPaths.RoamingRoot, "Jo3ba", "settings.json"))
+            .Should().Be(Path.Combine(AppPaths.RoamingRoot, "Make-It-Offline", "settings.json"));
+        AppPaths.StoredLegacyForm(elsewhere).Should().Be(elsewhere, "download folders never moved");
+        AppPaths.StoredLegacyForm(null).Should().BeNull();
+        AppPaths.StoredLegacyForm(string.Empty).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Library_FromBeforeTheRename_IsFoundByAQueryOnTheMappedPath()
+    {
+        AppPaths.UseLayout(AppPaths.LocalRoot, DataFolderLayout.New);
+        var stored = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "clips", "v.mp4");
+        var current = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "clips", "v.mp4");
+
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        using var context = new MakeItOfflineDbContext(options);
+        context.Database.EnsureCreated();
+        context.Videos.Add(new Video { Url = "https://example.com/v", Title = "v", FilePath = stored });
+        context.SaveChanges();
+        context.ChangeTracker.Clear();
+
+        var path = context.Videos.AsNoTracking().Single().FilePath;
+        path.Should().Be(current);
+
+        // The parameter is compared as given: the mapped path alone misses the row
+        context.Videos.Count(v => v.FilePath == path).Should().Be(0);
+        var storedForm = AppPaths.StoredLegacyForm(path);
+        context.Videos.Count(v => v.FilePath == path || v.FilePath == storedForm).Should().Be(1);
     }
 
     [Fact]
