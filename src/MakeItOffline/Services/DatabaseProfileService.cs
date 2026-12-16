@@ -93,7 +93,8 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
         string defaultPath,
         ILoggerService logger,
         Func<bool>? isBusy = null,
-        Func<AppSettings>? getSettings = null)
+        Func<AppSettings>? getSettings = null,
+        Func<string, string>? mapLegacyPath = null)
     {
         _registryPath = AppPaths.NormalizePath(registryPath);
         _defaultPath = AppPaths.NormalizePath(defaultPath);
@@ -122,7 +123,7 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
                 throw new InvalidDataException("The database registry is invalid or corrupted.");
             }
 
-            _registry = loaded;
+            _registry = MapLegacyPaths(loaded, mapLegacyPath ?? (path => AppPaths.MapLegacy(path)));
             var active = GetActiveProfile();
             if (!AppPaths.SamePath(active.DatabasePath, _defaultPath) && !File.Exists(active.DatabasePath))
             {
@@ -139,6 +140,28 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
             _registry = new("default", [new("default", "Default Library", _defaultPath, now, now)]);
             Save(_registry);
         }
+    }
+
+    /// <summary>
+    /// A library list from before the rename names libraries in the Make-It-Offline folder; once the data folders are
+    /// the Jo3ba folders, those are opened there (<see cref="AppPaths.MapLegacy"/>). Only in memory: the file is
+    /// written with the new paths the next time the list changes.
+    /// </summary>
+    private Registry MapLegacyPaths(Registry registry, Func<string, string> map)
+    {
+        var changed = false;
+        var profiles = registry.Profiles.Select(profile =>
+        {
+            var mapped = map(profile.DatabasePath);
+            if (string.Equals(mapped, profile.DatabasePath, StringComparison.Ordinal))
+                return profile;
+
+            _logger.LogInformation("Library {Path} is in the renamed data folder; opening it at {NewPath}", profile.DatabasePath, mapped);
+            changed = true;
+            return profile with { DatabasePath = mapped };
+        }).ToArray();
+
+        return changed ? registry with { Profiles = profiles } : registry;
     }
 
     public IReadOnlyList<DatabaseProfile> GetProfiles() => Array.AsReadOnly(_registry.Profiles);

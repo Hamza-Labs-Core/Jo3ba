@@ -37,7 +37,7 @@ public partial class SplunkSettings : ObservableObject
     /// <summary>
     /// Source identifier for events
     /// </summary>
-    public string Source { get; set; } = "makeitoffline";
+    public string Source { get; set; } = "jo3ba";
 
     /// <summary>
     /// Batch size for event batching (default: 100)

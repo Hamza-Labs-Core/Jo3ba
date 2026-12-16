@@ -1093,7 +1093,7 @@ internal sealed class Tour(AppFixture app)
 
     private async Task ImportVpnForCoverageAsync()
     {
-        var tools = Path.Combine(app.Root, "Local", "Make-It-Offline", "vpn", "tools");
+        var tools = Path.Combine(app.Root, "Local", "Jo3ba", "vpn", "tools");
         Directory.CreateDirectory(tools);
         File.Copy(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-yt-dlp.exe" : "fake-yt-dlp"),
             Path.Combine(tools, OperatingSystem.IsWindows() ? "wireproxy.exe" : "wireproxy"), overwrite: true);
@@ -1232,7 +1232,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("vm", "set", "Settings.IsNarrow", "false");
 
         // A save that fails: a folder stands where the new settings file is written
-        var blocker = Path.Combine(app.Root, "Roaming", "Make-It-Offline", "settings.json.tmp");
+        var blocker = Path.Combine(app.Root, "Roaming", "Jo3ba", "settings.json.tmp");
         Directory.CreateDirectory(blocker);
         await DoAsync("click", "item:Subscriptions");
         await DoAsync("set", "Subscription Check", "35");

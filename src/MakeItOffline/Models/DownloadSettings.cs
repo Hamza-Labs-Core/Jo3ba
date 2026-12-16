@@ -128,8 +128,19 @@ public class DownloadSettings
             return null;
 
         return string.IsNullOrWhiteSpace(DownloadArchivePath)
-            ? System.IO.Path.Combine(Services.AppPaths.LocalRoot, "MakeItOffline", "download-archive.txt")
+            ? DefaultDownloadArchivePath(Services.AppPaths.LocalDataFolder, Services.AppPaths.LocalRoot)
             : DownloadArchivePath.Trim();
+    }
+
+    /// <summary>
+    /// The archive file when none is set: the one in the data folder, unless only the one an older version kept in
+    /// <c>&lt;LocalRoot&gt;/MakeItOffline</c> is there. That folder is never moved, so its archive stays in use.
+    /// </summary>
+    internal static string DefaultDownloadArchivePath(string dataFolder, string localRoot)
+    {
+        var current = System.IO.Path.Combine(dataFolder, "download-archive.txt");
+        var older = System.IO.Path.Combine(localRoot, Services.AppPaths.OlderLegacyFolderName, "download-archive.txt");
+        return !System.IO.File.Exists(current) && System.IO.File.Exists(older) ? older : current;
     }
 
     /// <summary>

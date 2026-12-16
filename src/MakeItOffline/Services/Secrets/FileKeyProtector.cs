@@ -25,8 +25,8 @@ public sealed class FileKeyProtector : ISecretProtector
         KeyFile = keyFile;
     }
 
-    /// <summary>Where the key is: &lt;LocalRoot&gt;/Make-It-Offline/keys/credentials.key, so tests use their own.</summary>
-    public static string DefaultKeyFile => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "keys", "credentials.key");
+    /// <summary>Where the key is: &lt;LocalRoot&gt;/Jo3ba/keys/credentials.key, so tests use their own.</summary>
+    public static string DefaultKeyFile => Path.Combine(AppPaths.LocalDataFolder, "keys", "credentials.key");
 
     public string KeyFile { get; }
 

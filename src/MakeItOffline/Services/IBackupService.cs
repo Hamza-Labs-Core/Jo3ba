@@ -42,7 +42,7 @@ public interface IBackupService
     long GetFolderSize();
 
     /// <summary>
-    /// Whether a database file can be restored: it is not damaged, it is a Make-It-Offline database, and it is not
+    /// Whether a database file can be restored: it is not damaged, it is a Jo3ba database, and it is not
     /// from a newer version of the app. Never throws.
     /// </summary>
     Task<BackupCheck> CheckAsync(string path, CancellationToken cancellationToken = default);

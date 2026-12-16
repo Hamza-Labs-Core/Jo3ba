@@ -18,7 +18,7 @@ public sealed class WindowsTitleBarInputTests(ITestOutputHelper output)
 
         var app = new AppFixture();
         await app.PrepareAsync();
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "MakeItOffline.Avalonia.exe"))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Jo3ba.exe"))
         {
             WorkingDirectory = AppContext.BaseDirectory,
             UseShellExecute = false,

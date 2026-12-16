@@ -35,7 +35,18 @@ class Program
         {
             if (Services.AppUpdateApplyOptions.TryParse(args, out var applyOptions) && applyOptions != null)
             {
-                var exitCode = Services.AppUpdateApplier.ApplyAsync(applyOptions).GetAwaiter().GetResult();
+                // Held for the whole run: a Jo3ba started meanwhile changes nothing the previous version needs
+                Services.UpdateHealth.BeginUpdaterRun(Services.AppPaths.LocalRoot);
+                int exitCode;
+                try
+                {
+                    exitCode = Services.AppUpdateApplier.ApplyAsync(applyOptions).GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    Services.UpdateHealth.EndUpdaterRun();
+                }
+
                 Environment.Exit(exitCode);
             }
             Environment.Exit(2);
@@ -45,8 +56,29 @@ class Program
         // Before Serilog, so the two instances never write the same log file at once.
         args = Services.AppRestart.WaitForPreviousInstance(args);
 
+        // Started by the updater: it reports the update as done once this start is healthy
+        args = Services.UpdateHealth.TakeArguments(args, out var updaterPid);
+
+        // Rename the data folders of an install from before the rename to Jo3ba, or decide to keep using the old
+        // ones, for the whole install. Before Serilog and anything else that opens a file in them.
+        // Never while an update can still be rolled back: the previous version only knows the old folders.
+        var dataFolders = Services.DataFolderRename.RunForCurrentUser(updaterPid);
+
+        // The app from before the rename still uses the data, or the folders are half moved: starting now would use
+        // folders another program writes to. Say what to do and stop, before a log file is opened in them.
+        if (dataFolders.Blocked)
+        {
+            Services.StartupBlockedMessage.Show(dataFolders.BlockedMessage!, args.Contains("--headless"));
+            Environment.Exit(3);
+        }
+
         // Initialize Serilog BEFORE anything else
         ConfigureSerilog();
+        Log.Information("Data folders: {Layout} ({Folder})", dataFolders.Layout, Services.AppPaths.LocalDataFolder);
+        foreach (var (warning, text) in dataFolders.Steps)
+        {
+            Log.Write(warning ? LogEventLevel.Warning : LogEventLevel.Information, "Data folders: {Step}", text);
+        }
 
         try
         {
@@ -113,7 +145,7 @@ class Program
     {
         if (args.Length < 2)
         {
-            Console.WriteLine("Usage: MakeItOffline --scan \"path\\to\\tartube\\downloads\" [--fix]");
+            Console.WriteLine("Usage: Jo3ba --scan \"path\\to\\tartube\\downloads\" [--fix]");
             Console.WriteLine("\nScans the specified directory for video files and matches them to videos in the database.");
             Console.WriteLine("Use --fix flag to actually update the database (without it, runs in dry-run mode).");
             return;
@@ -194,11 +226,11 @@ class Program
             .Enrich.WithThreadId()
             .Enrich.WithMachineName()
             .Enrich.WithEnvironmentName()
-            .Enrich.WithProperty("Application", "Make-It-Offline")
+            .Enrich.WithProperty("Application", "Jo3ba")
             .Enrich.WithProperty("Version", typeof(Program).Assembly.GetName().Version?.ToString() ?? "unknown")
             // File logging (always enabled)
             .WriteTo.File(
-                path: Path.Combine(logPath, "makeitoffline-.log"),
+                path: Path.Combine(logPath, "jo3ba-.log"),
                 rollingInterval: RollingInterval.Day,
                 fileSizeLimitBytes: 10_485_760, // 10MB
                 retainedFileCountLimit: 30,
@@ -270,8 +302,7 @@ class Program
     /// </summary>
     private static string GetLogPath()
     {
-        var appDataPath = Services.AppPaths.LocalRoot;
-        var logPath = System.IO.Path.Combine(appDataPath, "Make-It-Offline", "logs");
+        var logPath = Services.AppLog.Folder;
         System.IO.Directory.CreateDirectory(logPath);
         return logPath;
     }

@@ -34,8 +34,7 @@ public class SettingsService : ISettingsService
         _logger = LoggerService.ForContext<SettingsService>();
         if (string.IsNullOrWhiteSpace(customSettingsPath))
         {
-            var appDataPath = AppPaths.RoamingRoot;
-            var appFolder = Path.Combine(appDataPath, "Make-It-Offline");
+            var appFolder = AppPaths.RoamingDataFolder;
             Directory.CreateDirectory(appFolder);
             _settingsPath = Path.Combine(appFolder, "settings.json");
         }
@@ -221,6 +220,9 @@ public class SettingsService : ISettingsService
 
             settings.Window.CloseToTrayDefaultApplied = true;
         }
+
+        if (settings.MapLegacyPaths(AppPaths.MapLegacy))
+            _logger.LogInformation("Paths in the settings that name the Make-It-Offline data folder are used in the Jo3ba folder");
 
         return settings;
     }

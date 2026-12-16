@@ -3,7 +3,7 @@ using System;
 namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
-/// Result of checking GitHub Releases for a newer Make-It-Offline application release.
+/// Result of checking GitHub Releases for a newer Jo3ba application release.
 /// </summary>
 public sealed class AppUpdateCheckResult
 {

@@ -2264,7 +2264,7 @@
   "LogActions.LogCopied": "Journal copié",
   "LogActions.NothingToCopy": "Rien à copier",
   "LogActions.ItShowsTheAddressesTitles": "Il montre les adresses, titres, noms de chaînes et dossiers de votre bibliothèque : vérifiez-le avant de le partager.",
-  "LogActions.CopyTheNewestLinesOf": "Copier les {0} lignes les plus récentes du journal complet (makeitoffline-*.log). ",
+  "LogActions.CopyTheNewestLinesOf": "Copier les {0} lignes les plus récentes du journal complet (jo3ba-*.log). ",
   "LogActions.RightClickToCopyThe": "Clic droit pour copier plutôt le journal complet : il montre vos adresses, titres et chemins.",
   "LogActions.AddressesTitlesNamesAndPaths": "Les adresses, titres, noms et chemins sont masqués : vous pouvez le partager sans risque.\n",
   "LogActions.CopyTheNewestLinesOf2": "Copier les {0} lignes les plus récentes du journal partageable (app-*.log dans {1}). ",

@@ -1089,6 +1089,34 @@ public sealed partial class SplitDownloadRepairService
         return results;
     }
 
+    /// <summary>
+    /// The row whose file or unfinished file is <paramref name="videoPath"/> or <paramref name="audioPath"/>. SQL only
+    /// narrows the rows down by file name; the paths are compared in memory
+    /// (<see cref="AppPaths.SameStoredPath(string?, string?)"/>), because a row can store its path in the
+    /// Make-It-Offline form from before the rename (read back mapped), and on Windows in other casing or with other
+    /// slashes, which SQL would take for another path.
+    /// </summary>
+    internal static async Task<Video?> FindRowForFilesAsync(
+        MakeItOfflineDbContext context,
+        string videoPath,
+        string audioPath,
+        bool windows,
+        CancellationToken cancellationToken)
+    {
+        var videoPattern = AppPaths.FileNameLikePattern(AppPaths.FileNameOf(videoPath, windows));
+        var audioPattern = AppPaths.FileNameLikePattern(AppPaths.FileNameOf(audioPath, windows));
+        var candidates = await context.Videos
+            .Where(v => EF.Functions.Like(v.FilePath!, videoPattern, AppPaths.LikeEscape) ||
+                        EF.Functions.Like(v.FilePath!, audioPattern, AppPaths.LikeEscape) ||
+                        EF.Functions.Like(v.PartialFilePath!, videoPattern, AppPaths.LikeEscape) ||
+                        EF.Functions.Like(v.PartialFilePath!, audioPattern, AppPaths.LikeEscape))
+            .ToListAsync(cancellationToken);
+
+        bool Same(string? stored) =>
+            AppPaths.SameStoredPath(stored, videoPath, windows) || AppPaths.SameStoredPath(stored, audioPath, windows);
+        return candidates.FirstOrDefault(v => Same(v.FilePath) || Same(v.PartialFilePath));
+    }
+
     private async Task<(int? VideoId, string? Title)> LinkMergedFileInDatabaseAsync(
         SplitDownloadPair pair,
         long finalSizeBytes,
@@ -1100,9 +1128,7 @@ public sealed partial class SplitDownloadRepairService
             Video? matched = null;
 
             // 1. Existing DB row already pointing to one of the split files
-            matched = await context.Videos.FirstOrDefaultAsync(
-                v => v.FilePath == pair.VideoPath || v.FilePath == pair.AudioPath || v.PartialFilePath == pair.VideoPath || v.PartialFilePath == pair.AudioPath,
-                cancellationToken);
+            matched = await FindRowForFilesAsync(context, pair.VideoPath, pair.AudioPath, OperatingSystem.IsWindows(), cancellationToken);
 
             // 2. Match by YouTube/platform ID from [brackets] or sidecar .info.json
             if (matched == null)

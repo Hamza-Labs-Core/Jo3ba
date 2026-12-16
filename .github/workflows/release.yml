@@ -14,15 +14,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # legacy-name: the archive name from before the rename, for the updater of v0.3.50-beta and older.
+          # See "Release archives" in VERSIONING.md for when it can go.
           - os: windows-latest
             runtime: win-x64
-            artifact-name: MakeItOffline-Windows-x64
+            artifact-name: Jo3ba-Windows-x64
+            legacy-name: MakeItOffline-Windows-x64
+            exe: Jo3ba.exe
+            legacy-exe: MakeItOffline.Avalonia.exe
           - os: ubuntu-latest
             runtime: linux-x64
-            artifact-name: MakeItOffline-Linux-x64
+            artifact-name: Jo3ba-Linux-x64
+            legacy-name: MakeItOffline-Linux-x64
+            exe: Jo3ba
+            legacy-exe: MakeItOffline.Avalonia
           - os: macos-latest
             runtime: osx-arm64
-            artifact-name: MakeItOffline-macOS-arm64
+            artifact-name: Jo3ba-macOS-arm64
+            legacy-name: MakeItOffline-macOS-arm64
+            exe: Jo3ba
+            legacy-exe: MakeItOffline.Avalonia
 
     steps:
       - name: Checkout code
@@ -72,7 +83,7 @@ jobs:
           MAKEITOFFLINE_NO_EXTERNAL: '1'
         run: |
           mkdir -p smoke-test
-          publish/${{ matrix.runtime }}/MakeItOffline.Avalonia --headless > smoke-test/output.log 2>&1 &
+          publish/${{ matrix.runtime }}/${{ matrix.exe }} --headless > smoke-test/output.log 2>&1 &
           for attempt in $(seq 1 60); do
             if dotnet src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll --data "$MAKEITOFFLINE_DATA_ROOT" status 2>&1 | grep ready; then
               dotnet src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll --data "$MAKEITOFFLINE_DATA_ROOT" stop
@@ -89,7 +100,7 @@ jobs:
         shell: bash
         run: |
           python3 tests/playback/check_playback.py \
-            publish/${{ matrix.runtime }}/MakeItOffline.Avalonia${{ runner.os == 'Windows' && '.exe' || '' }} \
+            publish/${{ matrix.runtime }}/${{ matrix.exe }} \
             src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll playback-test
 
       - name: Upload pictures of the playback
@@ -100,18 +111,31 @@ jobs:
           path: playback-test/*.bmp
           if-no-files-found: ignore
 
+      # The updater of v0.3.50-beta and older downloads MakeItOffline-<OS>-<arch> and starts the
+      # MakeItOffline.Avalonia program in it. That archive holds the same files plus a copy of the program under
+      # the old name. The copy runs the Jo3ba updater, which installs Jo3ba, leaves the old name out and starts Jo3ba.
+      - name: Lay out the archive with the old name
+        shell: bash
+        run: |
+          mkdir -p publish-legacy
+          cp -Rp publish/${{ matrix.runtime }} publish-legacy/${{ matrix.runtime }}
+          cp -p publish-legacy/${{ matrix.runtime }}/${{ matrix.exe }} publish-legacy/${{ matrix.runtime }}/${{ matrix.legacy-exe }}
+          ls -la publish-legacy/${{ matrix.runtime }}
+
       - name: Create archive (Windows)
         if: matrix.os == 'windows-latest'
         run: |
           Compress-Archive -Path publish/${{ matrix.runtime }}/* `
             -DestinationPath ${{ matrix.artifact-name }}.zip
+          Compress-Archive -Path publish-legacy/${{ matrix.runtime }}/* `
+            -DestinationPath ${{ matrix.legacy-name }}.zip
         shell: pwsh
 
       - name: Create archive (Unix)
         if: matrix.os != 'windows-latest'
         run: |
-          cd publish/${{ matrix.runtime }}
-          COPYFILE_DISABLE=1 tar -czhf ../../${{ matrix.artifact-name }}.tar.gz *
+          (cd publish/${{ matrix.runtime }} && COPYFILE_DISABLE=1 tar -czhf ../../${{ matrix.artifact-name }}.tar.gz *)
+          (cd publish-legacy/${{ matrix.runtime }} && COPYFILE_DISABLE=1 tar -czhf ../../${{ matrix.legacy-name }}.tar.gz *)
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -120,6 +144,8 @@ jobs:
           path: |
             ${{ matrix.artifact-name }}.zip
             ${{ matrix.artifact-name }}.tar.gz
+            ${{ matrix.legacy-name }}.zip
+            ${{ matrix.legacy-name }}.tar.gz
           if-no-files-found: ignore
 
   create-release:
@@ -136,7 +162,7 @@ jobs:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: MakeItOffline-*
+          pattern: Jo3ba-*
           path: artifacts
 
       - name: Generate SHA-256 checksums

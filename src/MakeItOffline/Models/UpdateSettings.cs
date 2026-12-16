@@ -41,7 +41,7 @@ public partial class UpdateSettings : ObservableObject
     private string? _latestYtDlpVersion;
 
     /// <summary>
-    /// Whether to automatically check for Make-It-Offline application updates on startup.
+    /// Whether to automatically check for Jo3ba application updates on startup.
     /// Default: true
     /// </summary>
     [ObservableProperty]
@@ -49,7 +49,7 @@ public partial class UpdateSettings : ObservableObject
 
     /// <summary>
     /// Whether to include prerelease (beta/alpha/rc) builds when checking for application updates.
-    /// Default: true while Make-It-Offline is in beta.
+    /// Default: true while Jo3ba is in beta.
     /// </summary>
     [ObservableProperty]
     private bool _includePrereleases = true;
@@ -61,7 +61,7 @@ public partial class UpdateSettings : ObservableObject
     private DateTime? _lastAppUpdateCheck;
 
     /// <summary>
-    /// Latest known available Make-It-Offline application version.
+    /// Latest known available Jo3ba application version.
     /// </summary>
     [ObservableProperty]
     private string? _latestAppVersion;

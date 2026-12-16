@@ -393,6 +393,6 @@ public class MakeItOfflineDbContextTests : IDisposable
 
         // Assert
         path.Should().NotBeNullOrEmpty();
-        path.Should().EndWith("makeitoffline.db");
+        path.Should().EndWith(MakeItOffline.Avalonia.Services.AppPaths.DatabaseFileName);
     }
 }

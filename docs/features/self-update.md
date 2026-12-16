@@ -17,14 +17,39 @@ The code:
 
 ## Platforms
 
-Releases are built by `.github/workflows/release.yml` for three targets. Each has one archive, and the updater
-picks the one for the running OS and processor:
+Releases are built by `.github/workflows/release.yml` for three targets. The updater picks the archive for the
+running OS and processor:
 
 | Platform | Archive |
 |---|---|
-| Windows x64 | `MakeItOffline-Windows-x64.zip` |
-| Linux x64 | `MakeItOffline-Linux-x64.tar.gz` |
-| macOS Apple Silicon (arm64) | `MakeItOffline-macOS-arm64.tar.gz` |
+| Windows x64 | `Jo3ba-Windows-x64.zip` |
+| Linux x64 | `Jo3ba-Linux-x64.tar.gz` |
+| macOS Apple Silicon (arm64) | `Jo3ba-macOS-arm64.tar.gz` |
+
+### Archives with the old name
+
+Versions up to 0.3.50-beta look for `MakeItOffline-<OS>-<arch>` archives with a program named
+`MakeItOffline.Avalonia(.exe)` in them. So that they can still update, each release also has an archive with the old
+name. It holds the same files plus a copy of the program named `MakeItOffline.Avalonia(.exe)`.
+
+The old updater starts that copy with `--apply-update`. The copy is the new version, so the new `AppUpdateApplier`
+does the install (`ProgramRename` in `Services/AppUpdateApplier.cs`): when the staged files hold `Jo3ba(.exe)`, it
+installs everything except the old-named copy and starts `Jo3ba(.exe)`. It leaves the old
+`MakeItOffline.Avalonia(.exe)` in the install folder: Jo3ba removes it itself once it has written and checked its own
+login entry, or Start with the system is off (`StartupRegistrationService.CompleteRename`), so a login entry never
+points at a missing program. On the start by the updater it does that in the same session, as soon as the updater
+has ended (`UpdateHealth.WaitUntilCommittedAsync`, then `StartupRegistrationService.CompleteRenameAsync`, which tries
+again a few times while the old program is in use), so the next login already starts Jo3ba. A restart from the app
+leaves `--updated-by` out (`AppRestart.BuildArguments`). The new version renames the data folders at start-up (see "Your data moves to the Jo3ba
+folder" in the user guide). While the updater (named `MakeItOffline.Avalonia`) still runs, Jo3ba does not take it for
+the old app: the updater passes its process id with `--updated-by`. On Windows the updater runs from the staging
+folder inside the old data folder, so that first start keeps the old folders and the next start renames them. If the
+update is rolled back to a version from before the rename, the updater renames the data folders back.
+
+The new updater looks for the `Jo3ba-` archive first and takes the `MakeItOffline-` one only when a release has no
+other. When the staged files hold only `MakeItOffline.Avalonia(.exe)`, it installs and starts that.
+
+[VERSIONING.md](../../VERSIONING.md#release-archives) says when the old names can go.
 
 On any other platform (for example an Intel Mac) the app can still find a newer version but cannot install it;
 it offers the release page instead.
@@ -72,8 +97,8 @@ Progress and messages also go to a terminal session named "Jo3ba update" (Queue 
    folder.
 5. `UpdateArchiveExtractor` extracts it into `extracted/`. Entries that would land outside the folder, and links,
    are refused. On Linux and macOS, file modes are kept and the main program is made executable.
-6. The program (`MakeItOffline.Avalonia.exe` on Windows, `MakeItOffline.Avalonia` elsewhere) must exist in the
-   extracted files.
+6. The program (`Jo3ba.exe` on Windows, `Jo3ba` elsewhere) must exist in the extracted files. An archive from
+   before the rename holds `MakeItOffline.Avalonia(.exe)` instead, which is then used.
 
 When this succeeds, an "Update Ready" notice and the Settings page offer **Restart & Update**. On failure an
 "App update failed" notice offers **View update output**, which opens the terminal session.
@@ -102,8 +127,13 @@ it sets up logging or the UI:
    old one, so the old program file is never changed in place. Busy files are retried.
 4. On Windows, if Windows still refuses to overwrite the main program, it replaces it with `File.Replace`, which
    renames the old file on the same drive first.
-5. On any error it deletes the new files, restores the backups and writes a failure result.
-6. Writes `update-result.json` and starts the program again (unless `--no-relaunch`).
+5. On any error it deletes the new files, restores the backups, writes a failure result and starts the previous
+   version.
+6. Starts the new program with `--updated-by <its process id>` (unless `--no-relaunch`) and waits until the program
+   says that its window is up (`Services/UpdateHealth.cs`: the app creates a named lock the updater looks for). If
+   the program ends first (a crash, or exit code 3 when it may not start), that is an error as in step 5. A program
+   still starting after 3 minutes counts as started, and the log says so.
+7. Writes `update-result.json` (success) only then.
 
 ### 4. After the restart
 
@@ -112,11 +142,11 @@ At startup the app reads and deletes `update-result.json` and removes old stagin
 
 ## Files
 
-Everything lives under the local data folder (`%LOCALAPPDATA%\Make-It-Offline` on Windows, or under
+Everything lives under the local data folder (`%LOCALAPPDATA%\Jo3ba` on Windows, or under
 `MAKEITOFFLINE_DATA_ROOT` when that variable is set):
 
 ```text
-Make-It-Offline/
+Jo3ba/
 ├── logs/
 │   └── updater.log                 # what the updater did after the app closed
 └── updates/

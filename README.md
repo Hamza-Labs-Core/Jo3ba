@@ -91,14 +91,18 @@ The [user guide](docs/user-guide.md) covers the rest.
 
 | What | Where |
 |---|---|
-| Library database, thumbnails, logs and backups | The app's data folder. Settings → Library & storage → **Data folder** → *Open Folder* shows it. |
-| Settings (`settings.json`) | The app's folder in your user settings folder: `%APPDATA%` on Windows, `~/.config` on Linux and macOS. |
-| Downloads | A folder in your Videos folder (Movies on macOS) unless you change it. Settings → Downloads → **Download folder** → *Open* shows it. |
+| Library database, thumbnails, logs and backups | The app's data folder, `Jo3ba` in your local app data folder: `%LOCALAPPDATA%\Jo3ba` on Windows, usually `~/.local/share/Jo3ba` on Linux. Settings → Library & storage → **Data folder** → *Open Folder* shows it. |
+| Settings (`settings.json`) | The `Jo3ba` folder in your user settings folder: `%APPDATA%\Jo3ba` on Windows, `~/.config/Jo3ba` on Linux and macOS. |
+| Downloads | `Jo3ba` in your Videos folder (Movies on macOS) unless you change it. Settings → Downloads → **Download folder** → *Open* shows it. |
+
+Versions up to 0.3.50-beta used folders named `Make-It-Offline`. At start-up, a newer version renames them to `Jo3ba`
+(both or neither, nothing copied or rewritten). Your download folder stays where it is. See
+[Your data moves to the Jo3ba folder](docs/user-guide.md#your-data-moves-to-the-jo3ba-folder).
 
 The `logs` folder in the data folder holds two daily logs:
 
 - `app-YYYYMMDD.log`: steps, timings and errors, with URLs, titles, names and paths hidden. Share this one when you report a problem.
-- The other daily log is the full log, including downloads and yt-dlp output. It contains your URLs, titles and paths.
+- `jo3ba-YYYYMMDD.log`: the full log, including downloads and yt-dlp output. It contains your URLs, titles and paths.
 
 **View Logs** in the app menu opens the folder. Error messages have *Copy log*, which copies the end of the shareable `app-*.log`; right-click it to copy the full log instead. See [docs/LOGGING-GUIDE.md](docs/LOGGING-GUIDE.md).
 

@@ -51,8 +51,8 @@ public class DatabaseServiceTests
 
         // Assert
         path.Should().NotBeNullOrEmpty();
-        path.Should().EndWith("makeitoffline.db");
-        path.Should().Contain("Make-It-Offline");
+        path.Should().EndWith(AppPaths.DatabaseFileName);
+        path.Should().Contain(AppPaths.FolderName);
     }
 
     [Fact]

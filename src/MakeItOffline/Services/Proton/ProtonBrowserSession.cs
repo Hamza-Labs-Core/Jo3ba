@@ -89,7 +89,7 @@ internal sealed class ProtonBrowserSession : IProtonApiTransport, IAsyncDisposab
         CancellationToken cancellationToken)
     {
         // Separate profile per browser: Chromium forks do not share a compatible profile format.
-        var profile = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "proton-browser",
+        var profile = Path.Combine(AppPaths.LocalDataFolder, "proton-browser",
             Path.GetFileNameWithoutExtension(executable).ToLowerInvariant().Replace(' ', '-'));
         Directory.CreateDirectory(profile);
         // A stale port file from a crashed run would point at a dead debugger.

@@ -12,14 +12,14 @@
          welcome screens: gold on black, or dark gold on the light icon's cream. -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
-            <Bitmap x:Key="BrandIconImage">avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-256.png</Bitmap>
-            <Bitmap x:Key="BrandIconSmallImage">avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-64.png</Bitmap>
+            <Bitmap x:Key="BrandIconImage">avares://Jo3ba/Assets/Brand/jo3ba-icon-256.png</Bitmap>
+            <Bitmap x:Key="BrandIconSmallImage">avares://Jo3ba/Assets/Brand/jo3ba-icon-64.png</Bitmap>
             <SolidColorBrush x:Key="BrandLockupBrush" Color="#0A0A0A"/>
             <SolidColorBrush x:Key="BrandWordmarkBrush" Color="#E0B13C"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-            <Bitmap x:Key="BrandIconImage">avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-light-256.png</Bitmap>
-            <Bitmap x:Key="BrandIconSmallImage">avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba-icon-light-64.png</Bitmap>
+            <Bitmap x:Key="BrandIconImage">avares://Jo3ba/Assets/Brand/jo3ba-icon-light-256.png</Bitmap>
+            <Bitmap x:Key="BrandIconSmallImage">avares://Jo3ba/Assets/Brand/jo3ba-icon-light-64.png</Bitmap>
             <SolidColorBrush x:Key="BrandLockupBrush" Color="#FADFC0"/>
             <SolidColorBrush x:Key="BrandWordmarkBrush" Color="#7A5A10"/>
         </ResourceDictionary>

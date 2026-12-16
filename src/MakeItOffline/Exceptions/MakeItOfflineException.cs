@@ -3,7 +3,7 @@ using System;
 namespace MakeItOffline.Avalonia.Exceptions;
 
 /// <summary>
-/// Base exception for all Make-It-Offline exceptions
+/// Base exception for all Jo3ba exceptions
 /// </summary>
 public abstract class MakeItOfflineException : Exception
 {

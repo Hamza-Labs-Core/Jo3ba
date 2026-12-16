@@ -271,4 +271,320 @@ public class AppUpdateApplierTests : IDisposable
 
         AppUpdateApplyOptions.TryParse(args, out _).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ApplyAsync_FromTheUpdaterBeforeTheRename_InstallsJo3baAndLeavesTheOldProgram()
+    {
+        var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename", "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename", "install")).FullName;
+        var resultFile = Path.Combine(_tempDir, "rename", "update-result.json");
+
+        // The install of a version from before the rename
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "libvlc.dll"), "old-lib");
+
+        // The archive with the old name holds the new program twice: as the old name the old updater starts, and as Jo3ba
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "libvlc.dll"), "new-lib");
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "rename", "updater.log"),
+            NoRelaunch = true
+        });
+
+        exitCode.Should().Be(0);
+        File.ReadAllText(Path.Combine(targetDir, "Jo3ba.exe")).Should().Be("new-binary");
+        File.ReadAllText(Path.Combine(targetDir, "libvlc.dll")).Should().Be("new-lib");
+        // Jo3ba removes it once its own login entry is checked (StartupRegistrationService.CompleteRename)
+        File.ReadAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!.Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenAFileCannotBeReplacedAfterTheRename_RestoresTheOldProgram()
+    {
+        var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename-fail", "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(_tempDir, "rename-fail", "install")).FullName;
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "zz-locked.dll"), "old-lib");
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "zz-locked.dll"), "new-lib");
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            ResultFilePath = Path.Combine(_tempDir, "rename-fail", "update-result.json"),
+            LogFilePath = Path.Combine(_tempDir, "rename-fail", "updater.log"),
+            NoRelaunch = true,
+            CopyRetryCount = 1,
+            RetryDelayMs = 1,
+            CopyFileOverride = (source, target) =>
+            {
+                if (target.EndsWith("zz-locked.dll", StringComparison.Ordinal))
+                    throw new IOException("locked");
+                File.Copy(source, target, overwrite: true);
+            }
+        });
+
+        exitCode.Should().Be(1);
+        File.ReadAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        File.Exists(Path.Combine(targetDir, "Jo3ba.exe")).Should().BeFalse();
+        File.ReadAllText(Path.Combine(targetDir, "zz-locked.dll")).Should().Be("old-lib");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenJo3baCannotBeStarted_RestoresTheOldProgramAndReportsAFailure()
+    {
+        var root = Path.Combine(_tempDir, "launch-fail");
+        var sourceDir = Directory.CreateDirectory(Path.Combine(root, "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(root, "install")).FullName;
+        var resultFile = Path.Combine(root, "update-result.json");
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "libvlc.dll"), "old-lib");
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "libvlc.dll"), "new-lib");
+        var started = new System.Collections.Generic.List<string>();
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(root, "updater.log"),
+            RetryDelayMs = 1,
+            StartProcessOverride = psi =>
+            {
+                started.Add(Path.GetFileName(psi.FileName));
+                if (Path.GetFileName(psi.FileName) == "Jo3ba.exe")
+                    throw new System.ComponentModel.Win32Exception("The program could not be started");
+                return null;
+            }
+        });
+
+        exitCode.Should().Be(1);
+        File.ReadAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        File.ReadAllText(Path.Combine(targetDir, "libvlc.dll")).Should().Be("old-lib");
+        File.Exists(Path.Combine(targetDir, "Jo3ba.exe")).Should().BeFalse();
+        JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!.Success.Should().BeFalse();
+        started.Should().Equal("Jo3ba.exe", "MakeItOffline.Avalonia.exe");
+    }
+
+    private (string Source, string Target, string Result) MakeRenameUpdate(string name)
+    {
+        var root = Path.Combine(_tempDir, name);
+        var sourceDir = Directory.CreateDirectory(Path.Combine(root, "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(root, "install")).FullName;
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "libvlc.dll"), "old-lib");
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "libvlc.dll"), "new-lib");
+        return (sourceDir, targetDir, Path.Combine(root, "update-result.json"));
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenJo3baReportsThatItIsUp_CountsTheUpdateAsDone()
+    {
+        var (sourceDir, targetDir, resultFile) = MakeRenameUpdate("healthy");
+        var started = new System.Collections.Generic.List<ProcessStartInfo>();
+        var probes = 0;
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "healthy", "updater.log"),
+            StartProcessOverride = psi =>
+            {
+                started.Add(psi);
+                return null;
+            },
+            HealthProbeOverride = () =>
+            {
+                // No result yet while the new version starts
+                File.Exists(resultFile).Should().BeFalse();
+                return ++probes < 3 ? UpdatedProgramState.Starting : UpdatedProgramState.Healthy;
+            }
+        });
+
+        exitCode.Should().Be(0);
+        started.Should().ContainSingle();
+        Path.GetFileName(started[0].FileName).Should().Be("Jo3ba.exe");
+        started[0].ArgumentList.Should().Equal(UpdateHealth.Argument, Environment.ProcessId.ToString());
+        JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!.Success.Should().BeTrue();
+        File.ReadAllText(Path.Combine(targetDir, "Jo3ba.exe")).Should().Be("new-binary");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenJo3baEndsBeforeItIsUp_PutsThePreviousVersionBack()
+    {
+        var (sourceDir, targetDir, resultFile) = MakeRenameUpdate("unhealthy");
+        var started = new System.Collections.Generic.List<string>();
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "unhealthy", "updater.log"),
+            RetryDelayMs = 1,
+            StartProcessOverride = psi =>
+            {
+                started.Add(Path.GetFileName(psi.FileName));
+                return null;
+            },
+            // Crashed, or stopped with exit code 3
+            HealthProbeOverride = () => UpdatedProgramState.Exited
+        });
+
+        exitCode.Should().Be(1);
+        File.ReadAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        File.ReadAllText(Path.Combine(targetDir, "libvlc.dll")).Should().Be("old-lib");
+        File.Exists(Path.Combine(targetDir, "Jo3ba.exe")).Should().BeFalse();
+        var result = JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!;
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("ended before it finished starting");
+        started.Should().Equal("Jo3ba.exe", "MakeItOffline.Avalonia.exe");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenABackupIsGoneAtTheRollback_ReportsItAndStartsNothing()
+    {
+        var (sourceDir, targetDir, resultFile) = MakeRenameUpdate("backup-gone");
+        var backupDir = Path.Combine(Path.GetDirectoryName(sourceDir)!, "backup");
+        var started = new System.Collections.Generic.List<string>();
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "backup-gone", "updater.log"),
+            RetryDelayMs = 1,
+            StartProcessOverride = psi =>
+            {
+                started.Add(Path.GetFileName(psi.FileName));
+                return null;
+            },
+            // Something removed the staging folder's backups while Jo3ba was starting, then Jo3ba ended
+            HealthProbeOverride = () =>
+            {
+                if (Directory.Exists(backupDir))
+                    Directory.Delete(backupDir, recursive: true);
+                return UpdatedProgramState.Exited;
+            }
+        });
+
+        exitCode.Should().Be(1);
+        var result = JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!;
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("could not be fully restored");
+        File.ReadAllText(Path.Combine(_tempDir, "backup-gone", "updater.log")).Should().Contain("its backup").And.Contain("is gone");
+        started.Should().Equal(new[] { "Jo3ba.exe" }, "a half restored install is not started");
+    }
+
+    [Fact]
+    public void UpdateHealth_WhileAnUpdaterRuns_SaysSoToOtherStarts()
+    {
+        // A root of its own, so no other test sees this updater
+        var root = Path.Combine(_tempDir, "updater-lock");
+        UpdateHealth.IsUpdaterRunning(root).Should().BeFalse();
+
+        UpdateHealth.BeginUpdaterRun(root);
+        try
+        {
+            // Another start asks from another thread (in real use, another process); the lock belongs to a thread
+            AskFromAnotherThread(root).Should().BeTrue();
+        }
+        finally
+        {
+            UpdateHealth.EndUpdaterRun();
+        }
+
+        AskFromAnotherThread(root).Should().BeFalse();
+    }
+
+    private static bool AskFromAnotherThread(string root)
+    {
+        var running = false;
+        var thread = new System.Threading.Thread(() => running = UpdateHealth.IsUpdaterRunning(root));
+        thread.Start();
+        thread.Join();
+        return running;
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenJo3baIsStillStartingAtTheTimeLimit_CountsTheUpdateAsDone()
+    {
+        var (sourceDir, targetDir, resultFile) = MakeRenameUpdate("slow");
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(_tempDir, "slow", "updater.log"),
+            HealthTimeoutMs = 1,
+            StartProcessOverride = _ => null,
+            HealthProbeOverride = () => UpdatedProgramState.Starting
+        });
+
+        exitCode.Should().Be(0);
+        JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!.Success.Should().BeTrue();
+        File.ReadAllText(Path.Combine(_tempDir, "slow", "updater.log")).Should().Contain("still running");
+    }
+
+    [Fact]
+    public void UpdateHealth_TakesItsArgumentOut()
+    {
+        var rest = UpdateHealth.TakeArguments(new[] { "--headless", UpdateHealth.Argument, "4242" }, out var pid);
+
+        rest.Should().Equal("--headless");
+        pid.Should().Be(4242);
+        UpdateHealth.TakeArguments(Array.Empty<string>(), out var none).Should().BeEmpty();
+        none.Should().BeNull();
+    }
+
+    [Fact]
+    public void ProgramRename_WithoutJo3baInTheArchive_StartsTheGivenProgram()
+    {
+        var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "plan")).FullName;
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia"), "binary");
+
+        var plan = ProgramRename.Plan(sourceDir, "MakeItOffline.Avalonia");
+
+        plan.LaunchName.Should().Be("MakeItOffline.Avalonia");
+        plan.LegacyName.Should().BeNull();
+
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba"), "binary");
+        ProgramRename.Plan(sourceDir, "MakeItOffline.Avalonia").Should().Be(new ProgramRename("Jo3ba", "MakeItOffline.Avalonia"));
+    }
 }
