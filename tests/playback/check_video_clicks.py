@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -91,11 +92,31 @@ def main() -> int:
         if tool == "xdotool":
             subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)], check=True)
             subprocess.run(["xdotool", "click", "--repeat", str(count), "--delay", "60", "1"], check=True)
+            dump_stacks_if_stuck()
         else:
             clicks = [f"m:{x},{y}", "w:100"]
             for _ in range(count):
                 clicks += [f"c:{x},{y}", "w:60"]
             subprocess.run(["cliclick", *clicks], check=True)
+
+    def dump_stacks_if_stuck() -> threading.Timer:
+        """When the app does not answer a few seconds after a click, shows what its threads are doing."""
+        def dump() -> None:
+            stack = shutil.which("dotnet-stack") or os.path.expanduser("~/.dotnet/tools/dotnet-stack")
+            if not os.path.exists(stack):
+                return
+            started = time.monotonic()
+            answered = subprocess.run(["dotnet", str(mio_dll), "--data", str(data), "status"],
+                                      capture_output=True, text=True, timeout=60)
+            if time.monotonic() - started < 2:
+                return
+            log("The app took more than 2 s to answer; its threads:")
+            result = subprocess.run([stack, "report", "-p", str(process.pid)], capture_output=True, text=True,
+                                    timeout=120)
+            print(result.stdout[-20000:], result.stderr[-2000:], answered.stdout, flush=True)
+        timer = threading.Timer(2, dump)
+        timer.start()
+        return timer
 
     def press(key: str) -> None:
         if tool == "xdotool":
@@ -226,6 +247,8 @@ def main() -> int:
         wait_for_state("PlayerState", "Paused", "Space pauses after a click on the video")
         press("f")
         wait_for_state("IsFullscreen", "True", "F goes fullscreen after a click on the video")
+        # As a person would: after the window has gone fullscreen, which macOS animates
+        time.sleep(2)
         press("esc")
         wait_for_state("IsFullscreen", "False", "Esc leaves fullscreen")
 

@@ -248,6 +248,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libvlc-dev vlc-plugin-base vlc-plugin-video-output
           xvfb xdotool x11-utils openbox imagemagick
 
+      # Shows what the app's threads are doing if it stops answering after a click
+      - name: Install dotnet-stack
+        if: runner.os == 'Linux'
+        run: dotnet tool install --global dotnet-stack
+
       - name: Install cliclick
         if: runner.os == 'macOS'
         run: brew install cliclick
