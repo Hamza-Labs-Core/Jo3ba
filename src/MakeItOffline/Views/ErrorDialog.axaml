@@ -49,7 +49,7 @@
                 Margin="0,0,0,15">
             <ScrollViewer>
                 <StackPanel Spacing="10">
-                    <TextBlock Text="What you can try:"
+                    <TextBlock Text="{DynamicResource Loc.Error.WhatYouCanTry}"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="{Binding Suggestions}"
@@ -60,7 +60,7 @@
         </Border>
 
         <!-- Technical Details (Expandable) -->
-        <Expander Grid.Row="3" Header="Technical Details" IsExpanded="False" Margin="0,0,0,15">
+        <Expander Grid.Row="3" Header="{DynamicResource Loc.Error.TechnicalDetails}" IsExpanded="False" Margin="0,0,0,15">
             <TextBox Text="{Binding TechnicalDetails}"
                      IsReadOnly="True"
                      AcceptsReturn="True"
@@ -73,7 +73,7 @@
         <!-- Action Buttons -->
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
             <controls:LogActions/>
-            <Button Content="Copy Error" Command="{Binding CopyErrorCommand}" />
+            <Button Content="{DynamicResource Loc.Error.CopyError}" Command="{Binding CopyErrorCommand}" />
             <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseCommand}" IsDefault="True" />
         </StackPanel>
     </Grid>

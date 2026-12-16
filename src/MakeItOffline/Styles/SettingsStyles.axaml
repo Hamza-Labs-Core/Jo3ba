@@ -76,7 +76,7 @@
                         <Button Grid.Column="1" Content="{DynamicResource Loc.Settings.Reset}" Classes="SecondaryButton"
                                 VerticalAlignment="Top" Padding="10,4" FontSize="12"
                                 AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}, StringFormat='Reset {0} to defaults'}"
-                                ToolTip.Tip="Put the settings on this page back to how a new installation has them"
+                                ToolTip.Tip="{DynamicResource Loc.SettingsStyles.PutTheSettingsOnThis}"
                                 Command="{TemplateBinding ResetCommand}"
                                 CommandParameter="{TemplateBinding Section}"
                                 IsVisible="{TemplateBinding ResetCommand, Converter={x:Static ObjectConverters.IsNotNull}}"/>

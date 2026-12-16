@@ -31,7 +31,7 @@
                             Cursor="Hand"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
-                            ToolTip.Tip="Click to expand">
+                            ToolTip.Tip="{DynamicResource Loc.StatusBar.ClickToExpand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <!-- Expand/Collapse Icon with Smooth Rotation Animation -->
                             <PathIcon Data="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"
@@ -183,7 +183,7 @@
                         <!-- Session Download Total -->
                         <StackPanel Orientation="Horizontal"
                                     Spacing="4"
-                                    ToolTip.Tip="Session total downloaded"
+                                    ToolTip.Tip="{DynamicResource Loc.StatusBar.SessionTotalDownloaded}"
                                     IsVisible="{Binding SessionDownloadedBytes, Converter={StaticResource GreaterThanZeroConverter}}">
                             <PathIcon Data="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"
                                       Width="12" Height="12"
@@ -199,8 +199,8 @@
                                    FontSize="11"
                                    Foreground="{DynamicResource WarningBrush}"
                                    VerticalAlignment="Center"
-                                   ToolTip.Tip="Downloads pause when the drive is below the limit in Settings &gt; Storage"
-                                   AutomationProperties.Name="Low disk space"/>
+                                   ToolTip.Tip="{DynamicResource Loc.StatusBar.DownloadsPauseWhenTheDrive}"
+                                   AutomationProperties.Name="{DynamicResource Loc.StatusBar.LowDiskSpace}"/>
 
                         <!-- Network Status Indicator -->
                         <StackPanel Orientation="Horizontal"
@@ -228,7 +228,7 @@
                                 Height="24"
                                 Background="Transparent"
                                 BorderThickness="0"
-                                ToolTip.Tip="Pause all downloads"
+                                ToolTip.Tip="{DynamicResource Loc.StatusBar.PauseAllDownloads}"
                                 Padding="0">
                             <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
                                       Width="14" Height="14"
@@ -241,7 +241,7 @@
                                 Height="24"
                                 Background="Transparent"
                                 BorderThickness="0"
-                                ToolTip.Tip="Cancel all downloads"
+                                ToolTip.Tip="{DynamicResource Loc.StatusBar.CancelAllDownloads}"
                                 Padding="0">
                             <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
                                       Width="14" Height="14"
@@ -272,13 +272,13 @@
                             Padding="12,6">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0"
-                                       Text="Background Jobs"
+                                       Text="{DynamicResource Loc.StatusBar.BackgroundJobs}"
                                        FontSize="12"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
 
                             <Button Grid.Column="1"
-                                    Content="Clear Completed"
+                                    Content="{DynamicResource Loc.StatusBar.ClearCompleted}"
                                     Command="{Binding ClearCompletedCommand}"
                                     Classes="SecondaryButton"
                                     Height="20"
@@ -376,7 +376,7 @@
                                                             Width="24" Height="24"
                                                             Background="Transparent"
                                                             BorderThickness="0"
-                                                            ToolTip.Tip="View details"
+                                                            ToolTip.Tip="{DynamicResource Loc.StatusBar.ViewDetails}"
                                                             Padding="0">
                                                         <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
                                                                   Width="14" Height="14"
@@ -411,7 +411,7 @@
                                               Width="32" Height="32"
                                               Foreground="{DynamicResource BorderBrush}"
                                               HorizontalAlignment="Center"/>
-                                    <TextBlock Text="No active jobs"
+                                    <TextBlock Text="{DynamicResource Loc.StatusBar.NoActiveJobs}"
                                                FontSize="12"
                                                Foreground="{DynamicResource TextTertiaryBrush}"
                                                HorizontalAlignment="Center"/>
