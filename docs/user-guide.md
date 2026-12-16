@@ -278,7 +278,12 @@ away; for many channels this takes a long time, so it is off by default.
 - Tick rows, then **Check Selected (N)**. To reuse a selection, type a name and click **Save Check Profile**. Later,
   pick it from **Check profiles** and click **Check Profile**.
 - While the app runs, all subscriptions are checked every **Settings → Subscriptions → Check for new videos
-  every** minutes (30 by default).
+  every** minutes (30 by default). The first check runs when the app starts. A new interval applies at once: the
+  next check is counted from the moment you change it. The time of the next check shows under the setting, for
+  example "Next check at 14:05".
+- To stop these checks, turn off **Settings → Subscriptions → Check in the background**. The setting then shows
+  "Background checks are off". **Check**, **Check All** and schedules still work. Turning it on again plans the next
+  check one interval from then.
 - New videos found by a check stay listed as pending until downloaded. **Download Pending (N)** downloads all of
   them. A channel with **Auto-download** on downloads new videos by itself.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
@@ -544,8 +549,6 @@ In the player window:
 
 - **Removing a video or channel from the library keeps its files on disk.** Delete them yourself, or use Find
   Duplicates with **Also delete files**, or auto-delete.
-- **A new subscription check interval applies after a restart.** The running checker keeps the old interval until
-  the app starts again.
 - **The interface is only partly translated.** **Settings → General → Interface language** offers English, Arabic,
   Spanish, French and German, but most screens are still in English.
 - **Log detail** and the Splunk settings take effect when the app starts again.

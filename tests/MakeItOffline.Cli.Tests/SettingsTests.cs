@@ -381,6 +381,25 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BackgroundChecks_ShouldTurnOffAndShowTheNextCheck()
+    {
+        await PageAsync("Subscriptions");
+        (await app.RunAsync("text")).Should().Contain("Next check at");
+
+        await app.RunAsync("set", "Check in the background", "off");
+        await app.RunAsync("wait", "text:Background checks are off");
+        (await app.RunAsync("get", "Subscription Check", "enabled")).Should().Be("no");
+        await AppFixture.EventuallyAsync(
+            () => Task.FromResult(!app.ReadSettings().SubscriptionBackgroundChecks), "off is saved");
+
+        await app.RunAsync("set", "Check in the background", "on");
+        await app.RunAsync("wait", "text:Next check at");
+        await app.RunAsync("click", "button:Close");
+        await AppFixture.EventuallyAsync(
+            () => Task.FromResult(app.ReadSettings().SubscriptionBackgroundChecks), "on is saved");
+    }
+
+    [Fact]
     public async Task AWrongValue_ShouldBeExplainedAndNotSaved()
     {
         var before = app.ReadSettings().DownloadFolder;

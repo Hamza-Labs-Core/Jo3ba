@@ -74,6 +74,7 @@ public static class SettingsDefaults
 
             case SettingsSection.Subscriptions:
                 settings.SubscriptionPollingIntervalMinutes = defaults.SubscriptionPollingIntervalMinutes;
+                settings.SubscriptionBackgroundChecks = defaults.SubscriptionBackgroundChecks;
                 settings.StopCheckAfterKnownVideos = defaults.StopCheckAfterKnownVideos;
                 settings.BatchStopAfterVideos = defaults.BatchStopAfterVideos;
                 settings.BatchStopAfterSize = defaults.BatchStopAfterSize;
