@@ -45,7 +45,7 @@ public partial class QueueView : UserControl
                 return;
             row.BringIntoView();
             var button = row.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(b => AutomationProperties.GetName(b) == "Show terminal");
+                .FirstOrDefault(b => AutomationProperties.GetName(b) == Loc.T("Queue.ShowTerminal"));
             (button as Control ?? row).Focus();
         }, DispatcherPriority.Loaded);
     }
