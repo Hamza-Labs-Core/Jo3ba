@@ -77,8 +77,8 @@ public class LocalizationCoverageTests
                 .Where(v => v is not null && v.Any(char.IsLetter) && !AllowedLiterals.Contains(v.Trim()))
                 .Select(v => v!));
 
-        Assert.Equal(["Save"], Scan("<Button Content=\"Save\" />"));
-        Assert.Equal(["Literal {braces}"], Scan("<TextBlock Text=\"{}Literal {braces}\" />"));
+        Assert.Equal(new[] { "Save" }, Scan("<Button Content=\"Save\" />"));
+        Assert.Equal(new[] { "Literal {braces}" }, Scan("<TextBlock Text=\"{}Literal {braces}\" />"));
         Assert.Empty(Scan("<TextBlock Text=\"{DynamicResource Loc.Common.Save}\" />"));
         Assert.Empty(Scan("<TextBlock Text=\"{Binding Name}\" ToolTip.Tip=\"✕\" />"));
         Assert.Empty(Scan("<TextBlock Text=\"·\" /><TextBlock Text=\"FFmpeg\" /><TextBlock Text=\"42\" />"));

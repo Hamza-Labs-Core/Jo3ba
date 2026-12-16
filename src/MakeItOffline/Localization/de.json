@@ -605,7 +605,7 @@
   "Settings.Subscriptions.AfterThisManyVideosIn": "Nach so vielen Videos in Folge, die schon in der Mediathek sind (0 = alles prüfen). Neue Videos kommen zuerst, daher werden große Kanäle schneller geprüft. Playlists werden immer vollständig geprüft.",
   "Settings.Subscriptions.StopCheckingAChannelAfter": "Kanalprüfung nach bekannten Videos beenden",
   "Settings.Subscriptions.SubscriptionCheck": "Abo-Prüfung",
-  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "Wie oft abonnierte Kanäle und Playlists bei laufender App geprüft werden. Häufiges Prüfen kann zu einer Sperre führen.",
+  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "Wie oft abonnierte Kanäle und Playlists geprüft werden, während die App läuft. Eine Änderung gilt sofort. Häufiges Prüfen kann zu einer Sperre führen.",
   "Settings.Subscriptions.CheckForNewVideosEvery": "Nach neuen Videos suchen alle",
   "Settings.Tools.IncludeBetaReleases": "Betaversionen einbeziehen",
   "Settings.Tools.GetNewFeaturesSoonerBetas": "Neue Funktionen früher erhalten. Betas können mehr Fehler haben.",
@@ -2390,5 +2390,6 @@
   "Subscriptions.ConversionFailed": "Konvertierung fehlgeschlagen",
   "MainWindow.YtDlpUpdated": "yt-dlp aktualisiert",
   "MainWindow.YtDlpIsUpToDate": "yt-dlp ist aktuell",
-  "FailureLabel.YtDlpNeedsAnUpdate": "yt-dlp braucht ein Update"
+  "FailureLabel.YtDlpNeedsAnUpdate": "yt-dlp braucht ein Update",
+  "Settings.Subscriptions.NextBackgroundCheck": "Nächste Hintergrundprüfung"
 }

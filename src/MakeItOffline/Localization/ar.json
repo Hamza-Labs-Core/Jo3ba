@@ -605,7 +605,7 @@
   "Settings.Subscriptions.AfterThisManyVideosIn": "بعد هذا العدد من الفيديوهات المتتالية الموجودة في المكتبة (0 = فحص الكل). الفيديوهات الجديدة تأتي أولًا، فيصبح فحص القنوات الكبيرة أسرع. تُفحص قوائم التشغيل دائمًا بالكامل.",
   "Settings.Subscriptions.StopCheckingAChannelAfter": "إيقاف فحص القناة بعد فيديوهات معروفة",
   "Settings.Subscriptions.SubscriptionCheck": "فحص الاشتراكات",
-  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "عدد مرات فحص القنوات وقوائم التشغيل المشترك بها أثناء عمل التطبيق. الفحص المتكرر قد يؤدي إلى حظرك.",
+  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "عدد مرات فحص القنوات وقوائم التشغيل المشترك بها أثناء عمل التطبيق. يُطبّق التغيير فورًا. الفحص المتكرر قد يؤدي إلى حظرك.",
   "Settings.Subscriptions.CheckForNewVideosEvery": "البحث عن فيديوهات جديدة كل",
   "Settings.Tools.IncludeBetaReleases": "تضمين الإصدارات التجريبية",
   "Settings.Tools.GetNewFeaturesSoonerBetas": "احصل على الميزات الجديدة أسرع. قد تحتوي الإصدارات التجريبية على أخطاء أكثر.",
@@ -2390,5 +2390,6 @@
   "Subscriptions.ConversionFailed": "فشل التحويل",
   "MainWindow.YtDlpUpdated": "تم تحديث yt-dlp",
   "MainWindow.YtDlpIsUpToDate": "yt-dlp محدّث",
-  "FailureLabel.YtDlpNeedsAnUpdate": "يحتاج yt-dlp إلى تحديث"
+  "FailureLabel.YtDlpNeedsAnUpdate": "يحتاج yt-dlp إلى تحديث",
+  "Settings.Subscriptions.NextBackgroundCheck": "الفحص التالي في الخلفية"
 }

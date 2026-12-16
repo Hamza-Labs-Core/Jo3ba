@@ -605,7 +605,7 @@
   "Settings.Subscriptions.AfterThisManyVideosIn": "Après ce nombre de vidéos d'affilée déjà dans la bibliothèque (0 = tout vérifier). Les nouvelles vidéos viennent en premier, donc les grosses chaînes sont vérifiées plus vite. Les playlists sont toujours vérifiées en entier.",
   "Settings.Subscriptions.StopCheckingAChannelAfter": "Arrêter de vérifier une chaîne après des vidéos connues",
   "Settings.Subscriptions.SubscriptionCheck": "Vérification des abonnements",
-  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "La fréquence de vérification des chaînes et playlists suivies pendant que l'app tourne. Vérifier trop souvent peut vous faire bloquer.",
+  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "Fréquence de vérification des chaînes et playlists suivies pendant que l'application tourne. Le changement s'applique aussitôt. Vérifier trop souvent peut vous faire bloquer.",
   "Settings.Subscriptions.CheckForNewVideosEvery": "Rechercher de nouvelles vidéos toutes les",
   "Settings.Tools.IncludeBetaReleases": "Inclure les versions bêta",
   "Settings.Tools.GetNewFeaturesSoonerBetas": "Obtenez les nouveautés plus tôt. Les bêtas peuvent contenir plus de bugs.",
@@ -2390,5 +2390,6 @@
   "Subscriptions.ConversionFailed": "Échec de la conversion",
   "MainWindow.YtDlpUpdated": "yt-dlp mis à jour",
   "MainWindow.YtDlpIsUpToDate": "yt-dlp est à jour",
-  "FailureLabel.YtDlpNeedsAnUpdate": "yt-dlp doit être mis à jour"
+  "FailureLabel.YtDlpNeedsAnUpdate": "yt-dlp doit être mis à jour",
+  "Settings.Subscriptions.NextBackgroundCheck": "Prochaine vérification en arrière-plan"
 }

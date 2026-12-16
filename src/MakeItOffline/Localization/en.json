@@ -605,7 +605,7 @@
   "Settings.Subscriptions.AfterThisManyVideosIn": "After this many videos in a row that are already in the library (0 = check all). New videos come first, so checks of big channels get faster. Playlists are always checked in full.",
   "Settings.Subscriptions.StopCheckingAChannelAfter": "Stop checking a channel after known videos",
   "Settings.Subscriptions.SubscriptionCheck": "Subscription Check",
-  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "How often subscribed channels and playlists are looked at while the app runs. Checking often can get you blocked.",
+  "Settings.Subscriptions.HowOftenSubscribedChannelsAnd": "How often subscribed channels and playlists are looked at while the app runs. A change applies at once. Checking often can get you blocked.",
   "Settings.Subscriptions.CheckForNewVideosEvery": "Check for new videos every",
   "Settings.Tools.IncludeBetaReleases": "Include beta releases",
   "Settings.Tools.GetNewFeaturesSoonerBetas": "Get new features sooner. Betas can have more bugs.",
@@ -2390,5 +2390,6 @@
   "Subscriptions.ConversionFailed": "Conversion failed",
   "MainWindow.YtDlpUpdated": "yt-dlp updated",
   "MainWindow.YtDlpIsUpToDate": "yt-dlp is up to date",
-  "FailureLabel.YtDlpNeedsAnUpdate": "yt-dlp needs an update"
+  "FailureLabel.YtDlpNeedsAnUpdate": "yt-dlp needs an update",
+  "Settings.Subscriptions.NextBackgroundCheck": "Next background check"
 }
