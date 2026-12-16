@@ -125,7 +125,8 @@ def main() -> int:
             mio("click", "Play/Pause (Space)", "--window", TITLE)
         wait_for_state("PlayerState", "Playing", "it plays")
 
-    environment = dict(os.environ, MAKEITOFFLINE_DATA_ROOT=str(data), MAKEITOFFLINE_NO_EXTERNAL="1")
+    environment = dict(os.environ, MAKEITOFFLINE_DATA_ROOT=str(data), MAKEITOFFLINE_NO_EXTERNAL="1",
+                       MAKEITOFFLINE_LOG_LEVEL="Debug")
     if sys.platform == "darwin":
         environment["DYLD_INSERT_LIBRARIES"] = build_software_opengl(data)
     else:
@@ -165,6 +166,15 @@ def main() -> int:
         print(mio("windows"))
         if tool == "xdotool":
             show_x11_windows()
+
+        # The real mouse reaches the player window's own buttons: if not, a failure below is not about the video
+        button = mio("get", "Play/Pause (Space)", "bounds", "--window", TITLE).split()
+        if len(button) == 4 and tool == "xdotool":
+            bx, by = (int(button[0]) + int(button[2])) // 2, (int(button[1]) + int(button[3])) // 2
+            subprocess.run(["xdotool", "mousemove", "--sync", str(bx), str(by), "click", "1"], check=True)
+            time.sleep(1)
+            log(f"After a real click on Play/Pause at {bx},{by}: {state('PlayerState')}")
+            make_it_play()
 
         # The first click may only bring the player window to the front (macOS): start from a known state after it
         click(1)
@@ -239,7 +249,8 @@ def main() -> int:
 
         for file in data.rglob("logs/*.log"):
             for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
-                if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower():
+                if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower() \
+                        or "Pointer pressed" in line or "fullscreen" in line.lower():
                     print(line[:400])
         if failed:
             print((data / "output.log").read_text(errors="replace")[-3000:])
