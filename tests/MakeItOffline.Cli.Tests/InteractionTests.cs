@@ -418,6 +418,34 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ProxyList_ShouldMoveToTheNextProxyWhenTheFirstIsBlocked()
+    {
+        const string url = "https://www.youtube.com/watch?v=cycle0001";
+        const string first = "http://user:secret@one.invalid:8001";
+        const string second = "http://two.invalid:8002";
+        var blockedProxyFile = Path.Combine(app.Root, $"blocked-proxy-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(blockedProxyFile, first);
+        await using var other = await app.StartOtherAsync(
+            settings => settings.Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = $"{first}\n{second}" },
+            new Dictionary<string, string?> { ["FAKE_YTDLP_BLOCK_PROXY_FILE"] = blockedProxyFile });
+        await other.RunAsync("open", "queue");
+        await other.RunAsync("click", "#AddUrlButton");
+        await other.RunAsync("type", "textbox:URL", url);
+        await other.RunAsync("click", "button:Add");
+        await other.RunAsync("click", "Start queue", "--no-wait");
+        await AppFixture.EventuallyAsync(async () =>
+        {
+            var rows = await other.RunAsync("rows", "#QueueItemsControl");
+            return rows.Split('\n').Any(row => row.Contains("cycle0001") && row.Contains("Complete"));
+        }, "the queued download completes through the second proxy");
+
+        var invocations = (await app.ReadYtDlpLogAsync()).Where(line => line.Contains("cycle0001") && line.Contains("--proxy")).ToList();
+        invocations.Should().Contain(line => line.Contains(first));
+        invocations.Should().Contain(line => line.Contains(second));
+        (await other.RunAsync("text")).Should().NotContain("secret", "proxy passwords are never shown");
+    }
+
+    [Fact]
     public async Task Exit_ShouldCloseTheApplication()
     {
         await using var other = await app.StartOtherAsync();

@@ -120,13 +120,35 @@
 
         <TextBlock Classes="SettingsGroupTitle" Text="Proxy"/>
         <settings:SettingRow Title="Use a proxy"
-                             Description="Sends downloads through another server. Downloads that use a Proton VPN server go through that instead."
+                             Description="Sends downloads through another server. Downloads that use a VPN route go through the route instead, never through a proxy as well."
                              Keywords="proxy socks http server network"
                              Problem="{Binding SettingsScreen.Problems.Proxy}">
             <ToggleSwitch AutomationProperties.Name="Use a proxy" OnContent="" OffContent=""
                           IsChecked="{Binding SettingsScreen.ProxyEnabled}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding SettingsScreen.ProxyEnabled}">
+            <settings:SettingRow Classes="Nested" Title="Proxy mode"
+                                 Description="One proxy for every download, or each new download takes the next proxy of a list."
+                                 Keywords="proxy list rotate rotation cycle several many">
+                <ComboBox AutomationProperties.Name="Proxy mode" Width="200"
+                          ItemsSource="{Binding SettingsScreen.ProxyModes}"
+                          SelectedItem="{Binding SettingsScreen.SelectedProxyMode}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested Stacked" Title="Proxy list"
+                                 Description="One proxy per line, like socks5://user:password@host:1080 or http://host:8080. When a site blocks a proxy or it cannot connect, the download moves to the next one and the blocked proxy rests for 10 minutes, then 30, then 2 hours."
+                                 Keywords="proxy list rotate socks5 http https blocked rate limit"
+                                 IsVisible="{Binding SettingsScreen.UsesProxyList}"
+                                 Problem="{Binding SettingsScreen.Problems.ProxyList}">
+                <StackPanel Spacing="4">
+                    <TextBox AutomationProperties.Name="Proxy list" AcceptsReturn="True" TextWrapping="NoWrap"
+                             MinHeight="90" MaxHeight="220"
+                             Watermark="socks5://host:1080"
+                             Text="{Binding SettingsScreen.ProxyListText}"/>
+                    <TextBlock Classes="Meta" Text="{Binding SettingsScreen.ProxyListSummary}"/>
+                </StackPanel>
+            </settings:SettingRow>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding SettingsScreen.UsesSingleProxy}">
             <settings:SettingRow Classes="Nested" Title="Kind" Keywords="proxy type socks5 http https">
                 <ComboBox AutomationProperties.Name="Proxy kind" Width="200"
                           ItemsSource="{Binding SettingsScreen.ProxyTypes}"
@@ -153,6 +175,52 @@
                          Text="{Binding Settings.Proxy.Password}"/>
             </settings:SettingRow>
         </StackPanel>
+
+        <Expander Classes="SettingsAdvanced" Header="Advanced: timeouts, retries and IP">
+            <StackPanel>
+                <settings:SettingRow Title="Connection timeout"
+                                     Description="Seconds a silent connection is kept before yt-dlp gives up on it. Empty uses yt-dlp's default (20)."
+                                     Keywords="socket timeout seconds network slow"
+                                     Problem="{Binding SettingsScreen.Problems.NetworkLimits}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="Connection timeout" Width="140"
+                                       Minimum="1" Maximum="600" Increment="5" FormatString="0" Watermark="Default"
+                                       Value="{Binding Settings.Network.SocketTimeoutSeconds}"/>
+                        <TextBlock Classes="Meta" Text="seconds"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Title="Retries"
+                                     Description="How often a failed request for the video is tried again. Empty uses yt-dlp's default (10)."
+                                     Keywords="retries retry attempts network">
+                    <NumericUpDown AutomationProperties.Name="Retries" Width="140"
+                                   Minimum="0" Maximum="100" Increment="1" FormatString="0" Watermark="Default"
+                                   Value="{Binding Settings.Network.Retries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="Page retries"
+                                     Description="How often a failed request for the video page is tried again. Empty uses yt-dlp's default (3)."
+                                     Keywords="extractor retries page retry">
+                    <NumericUpDown AutomationProperties.Name="Page retries" Width="140"
+                                   Minimum="0" Maximum="100" Increment="1" FormatString="0" Watermark="Default"
+                                   Value="{Binding Settings.Network.ExtractorRetries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="Source address"
+                                     Description="The IP address of this computer to connect from, when it has several. Empty lets the system choose."
+                                     Keywords="source address ip bind interface network card"
+                                     Problem="{Binding SettingsScreen.Problems.SourceAddress}">
+                    <TextBox AutomationProperties.Name="Source address" Width="240" Watermark="192.168.1.20"
+                             Text="{Binding Settings.Network.SourceAddress}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="IP version"
+                                     Description="Connect over IPv4 only or IPv6 only. Automatic uses whatever works."
+                                     Keywords="ipv4 ipv6 force ip version">
+                    <ComboBox AutomationProperties.Name="IP version" Width="200"
+                              ItemsSource="{Binding SettingsScreen.IpVersions}"
+                              SelectedItem="{Binding SettingsScreen.SelectedIpVersion}"/>
+                </settings:SettingRow>
+                <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
+                           Text="A download profile's extra arguments win over these. Through a VPN route, the route's own short timeout and retries are used, and the source address and IP version are left out."/>
+            </StackPanel>
+        </Expander>
 
         <TextBlock Classes="SettingsGroupTitle" Text="Proton VPN"/>
         <settings:SettingRow Classes="Stacked" Title="Proton VPN servers"

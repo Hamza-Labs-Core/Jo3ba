@@ -32,6 +32,15 @@ public partial class SettingsProblems : ObservableObject
     private SettingsProblem? _proxy;
 
     [ObservableProperty]
+    private SettingsProblem? _proxyList;
+
+    [ObservableProperty]
+    private SettingsProblem? _networkLimits;
+
+    [ObservableProperty]
+    private SettingsProblem? _sourceAddress;
+
+    [ObservableProperty]
     private SettingsProblem? _bandwidthSchedule;
 
     [ObservableProperty]
@@ -52,6 +61,9 @@ public partial class SettingsProblems : ObservableObject
         VpnGateways = Find(SettingsFields.VpnGateways);
         VpnCountries = Find(SettingsFields.VpnCountries);
         Proxy = Find(SettingsFields.Proxy);
+        ProxyList = Find(SettingsFields.ProxyList);
+        NetworkLimits = Find(SettingsFields.NetworkLimits);
+        SourceAddress = Find(SettingsFields.SourceAddress);
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
         ErrorCount = problems.Count(p => p.IsError);

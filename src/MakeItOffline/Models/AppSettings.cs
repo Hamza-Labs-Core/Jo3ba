@@ -218,6 +218,12 @@ public partial class AppSettings : ObservableObject
     private ProxySettings _proxy = new ProxySettings();
 
     /// <summary>
+    /// Timeouts, retries, source address and IP version for yt-dlp (Settings → Network). Empty fields keep yt-dlp's defaults.
+    /// </summary>
+    [ObservableProperty]
+    private NetworkOptions _network = new NetworkOptions();
+
+    /// <summary>
     /// Invidious, Piped, and custom YouTube mirror settings
     /// </summary>
     [ObservableProperty]

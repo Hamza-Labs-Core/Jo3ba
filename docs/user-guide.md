@@ -436,9 +436,30 @@ All in **Settings → Network**.
 - **Site logins** (under **Accounts**): a username and password, or a cookies file, per site. Passwords are kept in
   the system's secret store and never shown again, and never appear on a command line or in the log.
 - **Speed limit**: a maximum per download, optionally only between certain hours.
-- **Proxy**: **Use a proxy**, then **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`),
-  **Port**, and **User name** and **Password** if the proxy needs them. The proxy password is saved in the settings
-  file. Downloads that use a Proton VPN server go through that server instead of the proxy.
+- **Proxy**: **Use a proxy**, then a **Proxy mode**:
+  - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`), **Port**, and
+    **User name** and **Password** if the proxy needs them.
+  - **Rotate through a list**: one proxy per line, like `socks5://user:password@host:1080` or `http://host:8080`.
+    Lines starting with `#` are skipped. Each new download takes the next proxy. When a site blocks a proxy,
+    rate-limits it ("429 Too Many Requests", "confirm you're not a bot", "403 Forbidden") or the proxy cannot
+    connect, the download moves to the next proxy and resumes. This does not use up one of its attempts. The
+    blocked proxy rests for 10 minutes, then 30, then 2 hours, until the app restarts. When every proxy rests, a
+    download fails with "Try again later". If the list has no usable proxy, downloads stop instead of going out
+    without one.
+
+  Proxy passwords are saved in the settings file. They show as `***` in the download output, error messages and
+  the log. A download on a VPN route goes through the route only, never through a proxy as well. Subscription
+  checks don't use the proxy.
+- **Advanced: timeouts, retries and IP**: leave a field empty to keep yt-dlp's default.
+  - **Connection timeout**: seconds a silent connection is kept (yt-dlp's default is 20).
+  - **Retries**: how often a failed request for the video is tried again (default 10).
+  - **Page retries**: the same for the video page (default 3).
+  - **Source address**: the IP address of this computer to connect from, when it has several.
+  - **IP version**: **Automatic**, **IPv4 only** or **IPv6 only**.
+
+  A download profile's **extra arguments** win: if they set `--retries`, for example, the setting is not added.
+  Through a VPN route, the route's own short timeout and retries are used, and the source address and IP version
+  are left out, because they would stop yt-dlp from reaching the route.
 - **Proton VPN**: route downloads through Proton VPN servers without changing your system VPN. See
   [VPN routes](features/vpn-routes.md). This is experimental.
 - **Mirrors (Invidious / Piped)**: use a YouTube mirror for **Open in browser** and, optionally, as a fallback when
@@ -569,7 +590,10 @@ to **Debug** and restart the app to log more.
 - Press **Update yt-dlp** in **Settings → Tools & updates**. A "no such option" error also means yt-dlp is too old.
 - "Sign in to confirm", age-restricted or members-only videos: use **Use cookies from a browser** or add a site
   login.
-- "403 Forbidden" or a region lock: try a proxy or a VPN route.
+- "403 Forbidden" or a region lock: try a proxy or a VPN route. "429 Too Many Requests": a proxy list or VPN
+  routes move downloads to another address by themselves.
+- Slow or unreliable connection: raise **Connection timeout** or **Retries** in **Settings → Network → Advanced:
+  timeouts, retries and IP**. If a site fails only over IPv6, choose **IPv4 only**.
 - The video may be private or removed. Check it in a browser.
 - Look at the **Errors** and **Terminal** tabs in the Queue for the full message.
 

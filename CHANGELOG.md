@@ -7,11 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A proxy list in Settings → Network, like Tartube's. Turn on **Use a proxy** and choose **Rotate through a list**, then add one proxy per line (http, https, socks4 or socks5, with an optional user name and password). Each new download takes the next proxy. When a site blocks a proxy, rate-limits it or it cannot connect, the download moves to the next proxy and resumes, without using up one of its attempts. The blocked proxy rests for 10 minutes, then 30, then 2 hours. Downloads on a VPN route go through the route and never through a proxy as well. If the list has no usable proxy, downloads stop instead of going out without one.
+- Network options in Settings → Network → **Advanced: timeouts, retries and IP**: connection timeout, retries, page retries, source address and IPv4 or IPv6 only. Empty fields keep yt-dlp's defaults. A download profile's extra arguments win over them. Through a VPN route, the route's own short timeout and retries are used, and the source address and IP version are left out.
+- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+
 ### Changed
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
-
-### Added
-- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+- Proxy passwords are hidden as `***` in the download output, error messages and the log.
 
 ## [0.3.50-beta] - 2026-12-15
 

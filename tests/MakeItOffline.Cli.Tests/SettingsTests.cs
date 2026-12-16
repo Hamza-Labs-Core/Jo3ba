@@ -489,6 +489,47 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NetworkOptions_ShouldBeSentToYtDlp()
+    {
+        await PageAsync("Network");
+        await app.RunAsync("click", "expander:Advanced: timeouts, retries and IP");
+        await app.RunAsync("type", "Source address", "not-an-ip");
+        await app.RunAsync("wait", "text:Use an IP address of this computer");
+        await app.RunAsync("clear", "Source address");
+        await app.RunAsync("set", "Connection timeout", "30");
+        await app.RunAsync("set", "Retries", "4");
+        await app.RunAsync("set", "IP version", "IPv4 only");
+        await SaveAsync();
+        try
+        {
+            var network = app.ReadSettings().Network;
+            network.SocketTimeoutSeconds.Should().Be(30);
+            network.Retries.Should().Be(4);
+            network.IpVersion.Should().Be(IpVersion.IPv4);
+            await app.RunAsync("click", "button:Close");
+
+            const string id = "netopts0001";
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "#AddUrlButton");
+            await app.RunAsync("type", "textbox:URL", $"https://www.youtube.com/watch?v={id}");
+            await app.RunAsync("click", "button:Add");
+            await app.RunAsync("click", "Start queue");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.ReadYtDlpLogAsync()).Any(l =>
+                    l.Contains(id) && l.Contains("--socket-timeout 30") && l.Contains("--retries 4") && l.Contains("--force-ipv4")),
+                "yt-dlp is given the network options");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Network");
+            await app.RunAsync("click", "button:Reset Network to defaults");
+            await SaveAsync();
+            app.ReadSettings().Network.SocketTimeoutSeconds.Should().BeNull();
+        }
+    }
+
+    [Fact]
     public async Task DownloadFolder_ShouldComeFromTheFolderDialog()
     {
         await PageAsync("Downloads");
