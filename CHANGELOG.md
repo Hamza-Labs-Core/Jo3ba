@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The whole interface is translated into Arabic, Spanish, French and German: every screen, settings page, menu, dialog, tooltip, status message, notification, the tray menu and the start-up steps. Arabic still shows right to left. The output of yt-dlp and FFmpeg, the logs and error details from the download tools stay in English.
 - A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
