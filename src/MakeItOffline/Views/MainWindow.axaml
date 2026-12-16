@@ -586,7 +586,7 @@
                         <StackPanel Spacing="14">
                             <StackPanel Spacing="6">
                                 <TextBlock Text="NAVIGATION" Classes="NavGroupLabel"/>
-                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+1 / Ctrl+2 / Ctrl+3" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Text="Switch between Library, Queue, and Subscriptions" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Ctrl+," FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -595,6 +595,8 @@
                                     <TextBlock Grid.Row="2" Grid.Column="1" Text="Focus search bar" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="0" Text="F5 / Ctrl+R" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="Refresh the active view" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Delete" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="In the video list: remove the selected or ticked videos (asks first)" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
 

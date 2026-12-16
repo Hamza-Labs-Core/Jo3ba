@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 98 Done (69%), 26 Partial, 19 Missing.**
+**143 Tartube features checked: 99 Done (69%), 25 Partial, 19 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 34 | 6 | 3 | 79% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
-| [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
+| [Library and organisation](#library-and-organisation) | 27 | 19 | 3 | 5 | 70% |
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 7 | 3 | 1 | 64% |
 | [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
 | [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **98** | **26** | **19** | **69%** |
+| **Total** | **143** | **99** | **25** | **19** | **69%** |
 
 ### Most important gaps
 
@@ -25,18 +25,18 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Removing a video from the library never deletes its file. Files can only be deleted from Find Duplicates or by auto-delete. | LI13 |
-| 2 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. | SU15 |
-| 3 | The background check interval is read once at startup. A change applies only after a restart, and background checks can't be turned off. | SC1 |
-| 4 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
-| 5 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
-| 6 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 7 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
-| 8 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 9 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
-| 10 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 1 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. | SU15 |
+| 2 | The background check interval is read once at startup. A change applies only after a restart, and background checks can't be turned off. | SC1 |
+| 3 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
+| 4 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
+| 5 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
+| 6 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
+| 7 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 8 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
+| 9 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 10 | Auto-delete works by age only. There's no "keep the newest N". | SC8 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
+Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
 
 ### Needs confirming
 
@@ -152,7 +152,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI10 | Mark videos downloaded or not downloaded | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
 | LI11 | Video properties | Done | `Views/VideoInfoDialog.axaml` | Read-only; no test. |
 | LI12 | Open folder, open in browser, copy URL | Done | Library menus; Copy URL in the info dialog | |
-| LI13 | Delete videos, with or without the file | Partial | `Services/BatchOperationService.cs`; `tests/.../LibraryViewModelBatchTests.cs` | Removing from the library keeps the file. Deleting the file is only possible from Find Duplicates and auto-delete. |
+| LI13 | Delete videos, with or without the file | Done | `Services/LibraryVideoRemover.cs`, `Services/FileTrash.cs`; row button, video menu, Delete key and **Remove…** in select mode; `tests/.../LibraryVideoRemoverTests.cs`, `tests/.../LibraryViewModelBatchTests.cs` | The question offers **Remove from library** or **Remove and delete files**, with the file count and size. Files go to the Recycle Bin or Trash where the system allows. |
 | LI14 | Actions on a selection (re-download, mark, move, export) | Done | Library batch bar; `tests/.../LibraryViewModelBatchTests.cs` | |
 | LI15 | Add already-downloaded files from disk | Done | **Scan Files** (`Services/FileScannerService.cs`); `tests/.../FileScannerServiceTests.cs` | |
 | LI16 | Check and tidy the database | Done | `Services/DatabaseMaintenanceService.cs`; Settings → Library & storage; `tests/.../DatabaseMaintenanceServiceTests.cs` | |

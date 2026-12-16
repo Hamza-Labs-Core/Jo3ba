@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
+- Remove videos and delete their files. Removing a video now asks "Remove from library" or "Remove and delete files", and names how many files are on disk and their size. Deleting takes the video file and the side files Jo3ba wrote for it (thumbnail, info file, subtitles, description, unfinished download), nothing else. Files go to the Recycle Bin or Trash where the system allows, and each one is logged. A file another library video uses is kept, and a video whose file can't be deleted stays in the library.
+- Remove videos from the video's right-click menu (**Remove from library…**) and with the `Delete` key in the video list. In select mode, **Remove…** (was **Delete**) and the `Delete` key ask about all ticked videos. Before, removing several videos did not ask first.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 
 ## [0.3.50-beta] - 2026-12-15

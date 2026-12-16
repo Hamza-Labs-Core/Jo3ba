@@ -201,20 +201,38 @@ created.
 folders and collections group videos inside the app. Files on disk are not moved.
 
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
-their metadata, mark them downloaded or not downloaded, or **Export…** their details to JSON.
+their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
 
 ### A video's menu
 
 Right-click a video for, among others: **Open in default player**, **Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
 **Convert format…** (needs FFmpeg), **Refresh metadata**, **Mark as downloaded** or **Mark as not downloaded**,
-**Mark as missing**, **Record livestream** and **Download again**.
+**Mark as missing**, **Record livestream**, **Download again** and **Remove from library…**.
 
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
 renamed or moved.
 
-**Remove** takes a video out of the library. The file stays on disk.
+### Removing videos
+
+Remove a video with its row's bin button, **Remove from library…** in its menu, or the `Delete` key in the video
+list. In **Select** mode, **Remove…** and the `Delete` key remove all ticked videos.
+
+Jo3ba asks first. The question names the videos, and how many of their files are on disk and their size. Choose:
+
+- **Remove from library**: the videos leave the library. Their files stay on disk.
+- **Remove and delete files**: the videos leave the library and their files are deleted. This is the video file
+  and the side files Jo3ba wrote for it: the thumbnail, the `.info.json` file, subtitles, the description and an
+  unfinished download. Other files in the folder are not touched. The button is off when no file is on disk.
+
+Deleted files go to the Recycle Bin on Windows and to the Trash on macOS and Linux. A file on another drive than
+your home folder on macOS or Linux is deleted for good, and so is a file on a network drive on Windows. A file that another video in the library also uses is
+kept. If a video's file can't be deleted (it is open, or its drive is not connected), that video stays in the
+library and Jo3ba says why. Every deleted file is written to the log.
+
+To skip the question, turn off **Settings → General → Confirm before removing a video**. Videos are then removed
+from the library and their files are kept.
 
 ### Tools
 
@@ -521,6 +539,7 @@ app. On macOS, use `Cmd` instead of `Ctrl`.
 | `Ctrl+K` or `Ctrl+F` | Focus the search box |
 | `F5` or `Ctrl+R` | Refresh the current view |
 | `Escape` | Close the open dialog or overlay |
+| `Delete` | In the video list: remove the selected or ticked videos (asks first) |
 | `F1` or `?` | Show or hide the shortcuts |
 
 In the player window:
@@ -542,8 +561,8 @@ In the player window:
 
 ## Known limits
 
-- **Removing a video or channel from the library keeps its files on disk.** Delete them yourself, or use Find
-  Duplicates with **Also delete files**, or auto-delete.
+- **Removing a channel from the library keeps its files on disk.** Delete them yourself, or remove its videos with
+  **Remove and delete files** first, or use auto-delete.
 - **A new subscription check interval applies after a restart.** The running checker keeps the old interval until
   the app starts again.
 - **The interface is only partly translated.** **Settings → General → Interface language** offers English, Arabic,
