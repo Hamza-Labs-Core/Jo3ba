@@ -649,23 +649,33 @@ it moves them:
 - `%APPDATA%\Make-It-Offline` to `%APPDATA%\Jo3ba` (settings and the list of databases)
 - On Linux and macOS, the same folders under `~/.local/share` and `~/.config`
 
-It also changes the paths in your settings and library that pointed into the old folders. Your download folder does
-not move. If your settings named no download folder, downloads keep going to `Videos\Make-It-Offline`, where your
-files are.
+The folders are only renamed, before anything opens a file in them. Nothing is copied or deleted, and no file inside
+is changed. Your settings, library and backups may still name the old folders; the app reads those paths as the same
+place in the `Jo3ba` folder, and saves new paths there.
 
-Nothing is deleted. The app renames the folder in one step. If it cannot (a file is in use), it copies the folder,
-checks the copy, and uses it; the old folder stays, with a note `MOVED-TO-JO3BA.txt` in it. You can delete the old
-folder once the app works. If the copy fails too, the app keeps using the old folder and tries again at the next
-start. Each step is in the full log (`jo3ba-*.log`), in lines that start with `Data folders:`.
+Both folders are renamed, or neither, so the app never uses one old and one new folder:
 
-If a `Jo3ba` folder with files in it is there already, nothing moves: the app keeps using the `Make-It-Offline`
-folders and says so in the log. Move the `Jo3ba` folder somewhere else to let it move your data at the next start.
-If the old app (Make-It-Offline) is still open, Jo3ba does not start and asks you to close it first, so the two never
-use the same files.
+- If one folder cannot be renamed (a file in it is open in another program), the app renames the other one back,
+  uses the `Make-It-Offline` folders this time and tries again at the next start.
+- If a `Jo3ba` folder with files in it is there already, nothing is renamed: the app keeps using the
+  `Make-It-Offline` folders and says so in the log. Move or rename the `Jo3ba` folder to let it rename yours at the
+  next start. An empty `Jo3ba` folder is removed first.
+- If the old app is still open, Jo3ba does not start and says so in a window: close the old app (also from the tray)
+  and start Jo3ba again.
+- While another Jo3ba window is open, a second one uses the folders as they are and renames nothing.
 
-The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update removes `MakeItOffline.Avalonia.exe`, so pin
-`Jo3ba.exe` to the taskbar or Start menu again. If **Start with the system** is on, the app changes the login entry
-to the new program itself.
+Each step is in the full log (`jo3ba-*.log`), in lines that start with `Data folders:`. The `Jo3ba` folder keeps a
+small file `.moved-to-jo3ba`: it tells the app that the move is done, so a `Make-It-Offline` folder made again later
+(by an old copy of the app) is never taken for your library.
+
+Your download folder does not move. If your settings named no download folder, downloads keep going to
+`Videos\Make-It-Offline`, where your files are. The FFmpeg the app installed and the download archive stay in
+`%LOCALAPPDATA%\MakeItOffline` (`~/.local/share/MakeItOffline`) if they are there, and the app keeps using them.
+
+The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update counts as done once Jo3ba has started; if
+it closes before its window is up, the previous version is put back and started. Then Jo3ba writes and checks its own
+login entry (if **Start with the system** is on), removes the old entry, and removes `MakeItOffline.Avalonia.exe`.
+Pin `Jo3ba.exe` to the taskbar or Start menu again.
 
 The logs folder has two logs per day:
 

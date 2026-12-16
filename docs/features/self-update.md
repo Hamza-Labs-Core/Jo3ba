@@ -34,9 +34,14 @@ name. It holds the same files plus a copy of the program named `MakeItOffline.Av
 
 The old updater starts that copy with `--apply-update`. The copy is the new version, so the new `AppUpdateApplier`
 does the install (`ProgramRename` in `Services/AppUpdateApplier.cs`): when the staged files hold `Jo3ba(.exe)`, it
-installs everything except the old-named copy, removes `MakeItOffline.Avalonia(.exe)` from the install folder (a copy
-stays in `backup/`, so a rollback restores it) and starts `Jo3ba(.exe)`. The new version then moves the data folders
-(see "Your data moves to the Jo3ba folder" in the user guide).
+installs everything except the old-named copy and starts `Jo3ba(.exe)`. It leaves the old
+`MakeItOffline.Avalonia(.exe)` in the install folder: Jo3ba removes it itself once it has written and checked its own
+login entry, or Start with the system is off (`StartupRegistrationService.CompleteRename`), so a login entry never
+points at a missing program. The new version renames the data folders at start-up (see "Your data moves to the Jo3ba
+folder" in the user guide). While the updater (named `MakeItOffline.Avalonia`) still runs, Jo3ba does not take it for
+the old app: the updater passes its process id with `--updated-by`. On Windows the updater runs from the staging
+folder inside the old data folder, so that first start keeps the old folders and the next start renames them. If the
+update is rolled back to a version from before the rename, the updater renames the data folders back.
 
 The new updater looks for the `Jo3ba-` archive first and takes the `MakeItOffline-` one only when a release has no
 other. When the staged files hold only `MakeItOffline.Avalonia(.exe)`, it installs and starts that.
@@ -119,10 +124,13 @@ it sets up logging or the UI:
    old one, so the old program file is never changed in place. Busy files are retried.
 4. On Windows, if Windows still refuses to overwrite the main program, it replaces it with `File.Replace`, which
    renames the old file on the same drive first.
-5. On any error it deletes the new files, restores the backups and writes a failure result.
-6. When the new files hold `Jo3ba(.exe)`, removes `MakeItOffline.Avalonia(.exe)` from the install folder (see
-   "Archives with the old name").
-7. Writes `update-result.json` and starts the program again (unless `--no-relaunch`).
+5. On any error it deletes the new files, restores the backups, writes a failure result and starts the previous
+   version.
+6. Starts the new program with `--updated-by <its process id>` (unless `--no-relaunch`) and waits until the program
+   says that its window is up (`Services/UpdateHealth.cs`: the app creates a named lock the updater looks for). If
+   the program ends first (a crash, or exit code 3 when it may not start), that is an error as in step 5. A program
+   still starting after 3 minutes counts as started, and the log says so.
+7. Writes `update-result.json` (success) only then.
 
 ### 4. After the restart
 

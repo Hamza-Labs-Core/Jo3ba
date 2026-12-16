@@ -134,4 +134,55 @@ public sealed class StartupRegistrationTests : IDisposable
         StartupRegistrationService.ReplaceEntry(() => true, () => true, () => removed++).Should().BeTrue();
         removed.Should().Be(1);
     }
+
+    [Fact]
+    public void CompleteRename_RemovesTheOldProgramOnlyAfterTheEntryIsChecked()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "install")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba.exe");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia.exe");
+        File.WriteAllText(jo3ba, "new");
+        File.WriteAllText(old, "old");
+        var calls = new System.Collections.Generic.List<(bool Enable, string Exe)>();
+
+        // The entry could not be written or checked: the old program stays, so its login entry still works
+        StartupRegistrationService.CompleteRename(true, jo3ba, (enable, exe) => { calls.Add((enable, exe)); return false; }).Should().BeFalse();
+        File.Exists(old).Should().BeTrue();
+
+        StartupRegistrationService.CompleteRename(true, jo3ba, (enable, exe) => { calls.Add((enable, exe)); return true; }).Should().BeTrue();
+        File.Exists(old).Should().BeFalse();
+        File.Exists(jo3ba).Should().BeTrue();
+        calls.Should().Equal((true, jo3ba), (true, jo3ba));
+    }
+
+    [Fact]
+    public void CompleteRename_WithStartWithTheSystemOff_RemovesTheEntriesThenTheOldProgram()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "install-off")).FullName;
+        var jo3ba = Path.Combine(install, "Jo3ba");
+        var old = Path.Combine(install, "MakeItOffline.Avalonia");
+        File.WriteAllText(old, "old");
+        var calls = new System.Collections.Generic.List<bool>();
+
+        StartupRegistrationService.CompleteRename(false, jo3ba, (enable, _) => { calls.Add(enable); return true; }).Should().BeTrue();
+
+        calls.Should().Equal(false);
+        File.Exists(old).Should().BeFalse();
+
+        // Nothing left to do: the entries are not touched again at every start
+        StartupRegistrationService.CompleteRename(false, jo3ba, (enable, _) => { calls.Add(enable); return true; }).Should().BeTrue();
+        calls.Should().Equal(false);
+    }
+
+    [Fact]
+    public void CompleteRename_RunningUnderTheOldName_ChangesNothing()
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_tempDir, "install-old")).FullName;
+        var old = Path.Combine(install, "MakeItOffline.Avalonia.exe");
+        File.WriteAllText(old, "old");
+
+        StartupRegistrationService.CompleteRename(true, old, (_, _) => throw new InvalidOperationException("not called")).Should().BeFalse();
+
+        File.Exists(old).Should().BeTrue();
+    }
 }

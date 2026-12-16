@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Security;
 using System.Text;
 using Serilog;
@@ -15,6 +16,7 @@ namespace MakeItOffline.Avalonia.Services;
 public static class StartupRegistrationService
 {
     public const string WindowsRunKey = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string WindowsRunSubKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public const string WindowsValueName = "Jo3ba";
     public const string LinuxDesktopFileName = "jo3ba.desktop";
     public const string LinuxIconFileName = "jo3ba.png";
@@ -48,7 +50,7 @@ public static class StartupRegistrationService
             {
                 return ReplaceEntry(
                     () => ApplyWindows(enable, exe ?? string.Empty),
-                    () => !enable || WindowsEntryExists(),
+                    () => enable ? WindowsEntryIs(WindowsCommand(exe ?? string.Empty)) : WindowsEntryIs(null),
                     RemoveLegacyWindowsEntry);
             }
 
@@ -82,6 +84,71 @@ public static class StartupRegistrationService
             Log.Error(ex, "Failed to update OS startup registration (Enable={Enable})", enable);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Run once the window is up. Writes and checks the Jo3ba login entry (with Start with the system on) or removes
+    /// it, removes the entry from before the rename, and only then deletes the program from before the rename
+    /// (MakeItOffline.Avalonia) from the install folder, so no login and no shortcut starts the old version with
+    /// the old folders. The update leaves that program in place for this; when the entry cannot be checked, it stays
+    /// and the next start tries again.
+    /// </summary>
+    public static bool CompleteRename(bool startWithSystem)
+    {
+        if (SystemShell.IsSuppressed)
+        {
+            Log.Information("Startup entry and old program check skipped (SystemShell suppressed)");
+            return false;
+        }
+
+        return CompleteRename(startWithSystem, Environment.ProcessPath, Apply);
+    }
+
+    internal static bool CompleteRename(bool startWithSystem, string? executablePath, Func<bool, string, bool> apply)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath))
+            return false;
+
+        // Started under the old name (an install that was not updated to the new name): leave everything as it is
+        if (Path.GetFileNameWithoutExtension(executablePath).Equals(DataFolderRename.LegacyProcessName, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var installFolder = Path.GetDirectoryName(executablePath);
+        if (string.IsNullOrEmpty(installFolder))
+            return false;
+
+        var legacyPrograms = new[] { DataFolderRename.LegacyProcessName + ".exe", DataFolderRename.LegacyProcessName }
+            .Select(name => Path.Combine(installFolder, name))
+            .Where(File.Exists)
+            .ToList();
+
+        // Nothing to retire and no entry to keep up to date
+        if (!startWithSystem && legacyPrograms.Count == 0)
+            return true;
+
+        if (!apply(startWithSystem, executablePath))
+        {
+            if (legacyPrograms.Count > 0)
+                Log.Warning("The startup entry could not be written and checked, so the program from before the rename stays for now");
+            return false;
+        }
+
+        var removedAll = true;
+        foreach (var legacy in legacyPrograms)
+        {
+            try
+            {
+                File.Delete(legacy);
+                Log.Information("Removed the program from before the rename: {Path}", legacy);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                removedAll = false;
+                Log.Warning("Could not remove the program from before the rename {Path}: {Message}. The next start tries again.", legacy, ex.Message);
+            }
+        }
+
+        return removedAll;
     }
 
     internal static bool ApplyLinuxAutostart(string autostartDirectory, bool enable, string executablePath)
@@ -227,25 +294,21 @@ public static class StartupRegistrationService
             Log.Information("Removed the Windows startup entry from before the rename: {Value}", LegacyWindowsValueName);
     }
 
-    private static bool WindowsEntryExists()
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = "reg.exe",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        foreach (var argument in new[] { "query", WindowsRunKey, "/v", WindowsValueName })
-            psi.ArgumentList.Add(argument);
+    /// <summary>The command the Windows entry holds for <paramref name="executablePath"/>.</summary>
+    internal static string WindowsCommand(string executablePath) => $"\"{executablePath}\"";
 
-        using var process = Process.Start(psi);
-        if (process == null)
+    /// <summary>Does the Jo3ba value in the Run key hold exactly <paramref name="expected"/> (null: is it absent)?</summary>
+    private static bool WindowsEntryIs(string? expected)
+    {
+        if (!OperatingSystem.IsWindows())
             return false;
 
-        process.WaitForExit(5000);
-        return process.HasExited && process.ExitCode == 0;
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(WindowsRunSubKey);
+        var value = key?.GetValue(WindowsValueName) as string;
+        var same = expected == null ? value == null : string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
+        if (!same)
+            Log.Warning("The Windows startup entry {Value} is {Actual}, not {Expected}", WindowsValueName, value ?? "(none)", expected ?? "(none)");
+        return same;
     }
 
     private static bool ApplyWindows(bool enable, string executablePath)
@@ -268,7 +331,7 @@ public static class StartupRegistrationService
             psi.ArgumentList.Add("/t");
             psi.ArgumentList.Add("REG_SZ");
             psi.ArgumentList.Add("/d");
-            psi.ArgumentList.Add($"\"{executablePath}\"");
+            psi.ArgumentList.Add(WindowsCommand(executablePath));
             psi.ArgumentList.Add("/f");
         }
         else

@@ -221,6 +221,9 @@ public class SettingsService : ISettingsService
             settings.Window.CloseToTrayDefaultApplied = true;
         }
 
+        if (settings.MapLegacyPaths(AppPaths.MapLegacy))
+            _logger.LogInformation("Paths in the settings that name the Make-It-Offline data folder are used in the Jo3ba folder");
+
         return settings;
     }
 

@@ -73,7 +73,17 @@ public sealed partial class BackupService : IBackupService
         if (AppPaths.SamePath(path, normalizedDefault))
             return Path.Combine(Path.GetDirectoryName(normalizedDefault)!, "backups");
 
-        return Path.Combine(Path.GetDirectoryName(normalizedDefault)!, "library-backups", LibraryBackupsKey(path));
+        var backups = Path.Combine(Path.GetDirectoryName(normalizedDefault)!, "library-backups");
+        var folder = Path.Combine(backups, LibraryBackupsKey(path));
+
+        // The backups of a library in the data folder made before the rename are kept under its path from then
+        if (!Directory.Exists(folder) && AppPaths.LegacyPathOf(path) is { } before &&
+            Path.Combine(backups, LibraryBackupsKey(before)) is var beforeFolder && Directory.Exists(beforeFolder))
+        {
+            return beforeFolder;
+        }
+
+        return folder;
     }
 
     /// <summary>The name of the folder that holds the backups of a library other than the default one.</summary>

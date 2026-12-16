@@ -94,7 +94,7 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
         ILoggerService logger,
         Func<bool>? isBusy = null,
         Func<AppSettings>? getSettings = null,
-        IReadOnlyList<string>? dataRoots = null)
+        Func<string, string>? mapLegacyPath = null)
     {
         _registryPath = AppPaths.NormalizePath(registryPath);
         _defaultPath = AppPaths.NormalizePath(defaultPath);
@@ -123,7 +123,7 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
                 throw new InvalidDataException("The database registry is invalid or corrupted.");
             }
 
-            _registry = FindMovedLibraries(loaded, dataRoots ?? new[] { AppPaths.LocalRoot, AppPaths.RoamingRoot });
+            _registry = MapLegacyPaths(loaded, mapLegacyPath ?? (path => AppPaths.MapLegacy(path)));
             var active = GetActiveProfile();
             if (!AppPaths.SamePath(active.DatabasePath, _defaultPath) && !File.Exists(active.DatabasePath))
             {
@@ -143,29 +143,25 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
     }
 
     /// <summary>
-    /// Libraries in the folders from before the rename that the data move put in the Jo3ba folders, when the move
-    /// could not change the registry yet (see <see cref="DataFolderMigration"/>). The registry is saved with the new
-    /// paths.
+    /// A library list from before the rename names libraries in the Make-It-Offline folder; once the data folders are
+    /// the Jo3ba folders, those are opened there (<see cref="AppPaths.MapLegacy"/>). Only in memory: the file is
+    /// written with the new paths the next time the list changes.
     /// </summary>
-    private Registry FindMovedLibraries(Registry registry, IReadOnlyList<string> dataRoots)
+    private Registry MapLegacyPaths(Registry registry, Func<string, string> map)
     {
         var changed = false;
         var profiles = registry.Profiles.Select(profile =>
         {
-            if (File.Exists(profile.DatabasePath) || DataFolderMigration.MovedPath(profile.DatabasePath, dataRoots) is not { } moved)
+            var mapped = map(profile.DatabasePath);
+            if (string.Equals(mapped, profile.DatabasePath, StringComparison.Ordinal))
                 return profile;
 
-            _logger.LogWarning("Library {Path} moved to {NewPath} with the data folder; opening it there", profile.DatabasePath, moved);
+            _logger.LogInformation("Library {Path} is in the renamed data folder; opening it at {NewPath}", profile.DatabasePath, mapped);
             changed = true;
-            return profile with { DatabasePath = moved };
+            return profile with { DatabasePath = mapped };
         }).ToArray();
 
-        if (!changed)
-            return registry;
-
-        var updated = registry with { Profiles = profiles };
-        Save(updated);
-        return updated;
+        return changed ? registry with { Profiles = profiles } : registry;
     }
 
     public IReadOnlyList<DatabaseProfile> GetProfiles() => Array.AsReadOnly(_registry.Profiles);

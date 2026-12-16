@@ -45,25 +45,27 @@ class Program
         // Before Serilog, so the two instances never write the same log file at once.
         args = Services.AppRestart.WaitForPreviousInstance(args);
 
-        // Move the data of an install from before the rename to the Jo3ba folders. Before Serilog, which opens a
-        // log file in the data folder; its steps are logged below.
-        var migration = Services.DataFolderMigration.RunForCurrentUser();
+        // Started by the updater: it reports the update as done once this start is healthy
+        args = Services.UpdateHealth.TakeArguments(args, out var updaterPid);
+
+        // Rename the data folders of an install from before the rename to Jo3ba, or decide to keep using the old
+        // ones, for the whole install. Before Serilog and anything else that opens a file in them.
+        var dataFolders = Services.DataFolderRename.RunForCurrentUser(updaterPid);
+
+        // The app from before the rename still uses the data, or the folders are half moved: starting now would use
+        // folders another program writes to. Say what to do and stop, before a log file is opened in them.
+        if (dataFolders.Blocked)
+        {
+            Services.StartupBlockedMessage.Show(dataFolders.BlockedMessage!, args.Contains("--headless"));
+            Environment.Exit(3);
+        }
 
         // Initialize Serilog BEFORE anything else
         ConfigureSerilog();
-        foreach (var (warning, text) in migration.Steps)
+        Log.Information("Data folders: {Layout} ({Folder})", dataFolders.Layout, Services.AppPaths.LocalDataFolder);
+        foreach (var (warning, text) in dataFolders.Steps)
         {
             Log.Write(warning ? LogEventLevel.Warning : LogEventLevel.Information, "Data folders: {Step}", text);
-        }
-
-        // The app from before the rename still uses the data, or another Jo3ba is moving it: starting now would use
-        // folders another program writes to. Say what to do and stop; nothing was changed.
-        if (migration.Blocked)
-        {
-            Log.Warning("Jo3ba did not start: {Reason}", migration.BlockedMessage);
-            Log.CloseAndFlush();
-            Services.StartupBlockedMessage.Show(migration.BlockedMessage ?? "Jo3ba cannot start now.", args.Contains("--headless"));
-            Environment.Exit(3);
         }
 
         try

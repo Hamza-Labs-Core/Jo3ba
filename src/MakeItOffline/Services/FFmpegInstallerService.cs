@@ -51,8 +51,19 @@ public sealed partial class FFmpegInstallerService
         _logger = logger ?? LoggerService.ForContext<FFmpegInstallerService>();
     }
 
-    public static string DefaultToolsDirectory =>
-        Path.Combine(AppPaths.LocalDataFolder, "tools", "ffmpeg");
+    /// <summary>
+    /// Where the app installs FFmpeg: in the data folder, unless an older version already installed it in
+    /// <c>&lt;LocalRoot&gt;/MakeItOffline</c> (that folder is never moved, so the path in the settings stays right).
+    /// </summary>
+    public static string DefaultToolsDirectory
+    {
+        get
+        {
+            var current = Path.Combine(AppPaths.LocalDataFolder, "tools", "ffmpeg");
+            var older = Path.Combine(AppPaths.LocalRoot, AppPaths.OlderLegacyFolderName, "tools", "ffmpeg");
+            return !Directory.Exists(current) && Directory.Exists(older) ? older : current;
+        }
+    }
 
     [GeneratedRegex(@"ffmpeg\s+version\s+(?<ver>[^\s]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex VersionRegex();

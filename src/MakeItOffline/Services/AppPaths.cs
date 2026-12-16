@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Linq;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -18,12 +19,15 @@ public static class AppPaths
     /// <summary>The name of the app's data folders, and of its default download folder.</summary>
     public const string FolderName = "Jo3ba";
 
-    /// <summary>The name the data folders had before the app was called Jo3ba. Their contents move on first start.</summary>
+    /// <summary>
+    /// The name the data folders had before the app was called Jo3ba. They are renamed at start-up when that is
+    /// safe (see <see cref="DataFolderRename"/>).
+    /// </summary>
     public const string LegacyFolderName = "Make-It-Offline";
 
     /// <summary>
-    /// An even older folder (no dashes) that held the FFmpeg the app installs and the download archive.
-    /// Its contents move into the data folder on first start too.
+    /// An even older folder (no dashes) that holds the FFmpeg the app installed and the download archive. It is not
+    /// renamed: the app keeps using what is in it, so the paths in the settings stay right.
     /// </summary>
     public const string OlderLegacyFolderName = "MakeItOffline";
 
@@ -33,8 +37,9 @@ public static class AppPaths
     /// <summary>The database file of an install from before the rename. It keeps its name.</summary>
     public const string LegacyDatabaseFileName = "makeitoffline.db";
 
-    // Which folder each root uses, so a path is not looked up on disk each time it is asked for
-    private static readonly ConcurrentDictionary<string, string> FolderByRoot = new(StringComparer.Ordinal);
+    // The layout of each local root: decided once (by the start-up, or read from disk the first time it is asked
+    // for), so every folder of the install follows the same decision and nothing is looked up on disk again
+    private static readonly ConcurrentDictionary<string, DataFolderLayout> LayoutByRoot = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Root for roaming data (settings)
@@ -58,17 +63,53 @@ public static class AppPaths
     /// <summary>The user's Videos folder, or a "Videos" folder inside a test data root.</summary>
     public static string VideosRoot => Resolve("Videos", Environment.SpecialFolder.MyVideos);
 
-    /// <summary>Where downloads go until the user chooses another folder.</summary>
-    public static string DefaultDownloadFolder => Path.Combine(VideosRoot, FolderName);
+    /// <summary>
+    /// Where downloads go until the user chooses another folder: <c>Videos/Jo3ba</c>, or <c>Videos/Make-It-Offline</c>
+    /// when only that one is there (an install from before the rename; download folders are never moved).
+    /// </summary>
+    public static string DefaultDownloadFolder
+    {
+        get
+        {
+            var current = Path.Combine(VideosRoot, FolderName);
+            var legacy = Path.Combine(VideosRoot, LegacyFolderName);
+            return !Directory.Exists(current) && Directory.Exists(legacy) ? legacy : current;
+        }
+    }
+
+    /// <summary>
+    /// Whether this install uses the Jo3ba folders or, while they could not be renamed, the Make-It-Offline ones.
+    /// The same for every folder: the install never mixes the two.
+    /// </summary>
+    public static DataFolderLayout Layout =>
+        LayoutByRoot.GetOrAdd(LocalRoot, _ => DataFolderRename.Resolve(DataFolderRename.Pairs(LocalRoot, RoamingRoot)));
 
     /// <summary>
     /// The machine-local data folder: database, logs, thumbnails, backups, updates. It is
-    /// <c>&lt;LocalRoot&gt;/Jo3ba</c>, or the old <c>Make-It-Offline</c> folder while its contents could not be moved.
+    /// <c>&lt;LocalRoot&gt;/Jo3ba</c>, or the old <c>Make-It-Offline</c> folder while it could not be renamed.
     /// </summary>
-    public static string LocalDataFolder => DataFolder(LocalRoot);
+    public static string LocalDataFolder => Path.Combine(LocalRoot, DataFolderName);
 
     /// <summary>The roaming data folder: settings.json and databases.json. See <see cref="LocalDataFolder"/>.</summary>
-    public static string RoamingDataFolder => DataFolder(RoamingRoot);
+    public static string RoamingDataFolder => Path.Combine(RoamingRoot, DataFolderName);
+
+    private static string DataFolderName => Layout == DataFolderLayout.New ? FolderName : LegacyFolderName;
+
+    /// <summary>
+    /// A path stored before the data folders were renamed (in a library, the settings, the library list or a backup)
+    /// that names a Make-It-Offline data folder, mapped to the same place in the Jo3ba folder. Only when this install
+    /// uses the Jo3ba folders; any other path comes back as it is. Nothing is written: paths saved later are new.
+    /// </summary>
+    [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(path))]
+    public static string? MapLegacy(string? path)
+    {
+        // Almost every path does not name the old folder: answer those without looking up the roots
+        if (string.IsNullOrEmpty(path) || path.IndexOf(LegacyFolderName, StringComparison.OrdinalIgnoreCase) < 0)
+            return path;
+        if (Layout != DataFolderLayout.New)
+            return path;
+        return DataFolderRename.Map(path, DataFolderRename.Pairs(LocalRoot, RoamingRoot), OperatingSystem.IsWindows())!;
+    }
 
     /// <summary>Machine-local directory for thumbnail caches (including hover preview frames).</summary>
     public static string ThumbnailsDir => Path.Combine(LocalDataFolder, "thumbnails");
@@ -94,20 +135,24 @@ public static class AppPaths
     }
 
     /// <summary>
-    /// The data folder under a root: Jo3ba, unless the old Make-It-Offline folder still holds the data (it is there
-    /// without the note that it was copied, see <see cref="DataFolderMigration"/>). Then the old folder is used, even
-    /// when a Jo3ba folder exists too, so the app never mixes the two.
+    /// The other way round from <see cref="MapLegacy"/>: where a path in a Jo3ba data folder was before the rename.
+    /// For names made from a path (the folder of a library's backups). Null when the path is not in a Jo3ba data
+    /// folder, or this install does not use the Jo3ba folders.
     /// </summary>
-    internal static string DataFolder(string root) => FolderByRoot.GetOrAdd(root, ResolveDataFolder);
-
-    internal static string ResolveDataFolder(string root)
+    internal static string? LegacyPathOf(string path)
     {
-        var legacy = Path.Combine(root, LegacyFolderName);
-        return DataFolderMigration.IsPending(legacy) ? legacy : Path.Combine(root, FolderName);
+        if (Layout != DataFolderLayout.New)
+            return null;
+        var reversed = DataFolderRename.Pairs(LocalRoot, RoamingRoot).Select(p => new DataFolderRename.Pair(p.New, p.Old)).ToList();
+        var mapped = DataFolderRename.Map(path, reversed, OperatingSystem.IsWindows());
+        return string.Equals(mapped, path, StringComparison.Ordinal) ? null : mapped;
     }
 
-    /// <summary>Forget which data folders were found, after the migration moved them.</summary>
-    internal static void ForgetDataFolders() => FolderByRoot.Clear();
+    /// <summary>Sets the layout the start-up decided on (<see cref="DataFolderRename.RunForCurrentUser"/>).</summary>
+    internal static void UseLayout(string localRoot, DataFolderLayout layout) => LayoutByRoot[localRoot] = layout;
+
+    /// <summary>Forget the layouts, so the next question reads the folders again (tests).</summary>
+    internal static void ForgetLayouts() => LayoutByRoot.Clear();
 
     internal static string NormalizePath(string path) =>
         Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -149,8 +194,8 @@ public static class AppPaths
                     profile.TryGetProperty("DatabasePath", out var pathEl) &&
                     pathEl.GetString() is { Length: > 0 } dbPath)
                 {
-                    // A registry the data move could not change yet still names the old folder
-                    return File.Exists(dbPath) ? dbPath : DataFolderMigration.MovedPath(dbPath, new[] { LocalRoot, RoamingRoot }) ?? dbPath;
+                    // A library list from before the rename names the old folder
+                    return MapLegacy(dbPath);
                 }
             }
         }

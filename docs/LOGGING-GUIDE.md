@@ -7,8 +7,8 @@ same Serilog logger.
 ## Where the logs are
 
 The log folder is `Jo3ba/logs` under the local application data folder: `%LOCALAPPDATA%` on Windows,
-usually `~/.local/share` on Linux. Versions up to 0.3.50-beta used `Make-It-Offline/logs`; the first start of a newer
-version moves that folder (see "Your data moves to the Jo3ba folder" in the user guide) and logs each step with the
+usually `~/.local/share` on Linux. Versions up to 0.3.50-beta used `Make-It-Offline/logs`; a newer version renames that
+folder at start-up (see "Your data moves to the Jo3ba folder" in the user guide) and logs each step with the
 prefix `Data folders:`. When the `MAKEITOFFLINE_DATA_ROOT` environment variable is set (the test projects
 set it), all app data, logs included, goes under that folder instead.
 

@@ -95,8 +95,8 @@ The [user guide](docs/user-guide.md) covers the rest.
 | Settings (`settings.json`) | The `Jo3ba` folder in your user settings folder: `%APPDATA%\Jo3ba` on Windows, `~/.config/Jo3ba` on Linux and macOS. |
 | Downloads | `Jo3ba` in your Videos folder (Movies on macOS) unless you change it. Settings → Downloads → **Download folder** → *Open* shows it. |
 
-Versions up to 0.3.50-beta used folders named `Make-It-Offline`. On its first start, a newer version moves their
-contents to the `Jo3ba` folders and changes the paths in your settings. Your download folder stays where it is. See
+Versions up to 0.3.50-beta used folders named `Make-It-Offline`. At start-up, a newer version renames them to `Jo3ba`
+(both or neither, nothing copied or rewritten). Your download folder stays where it is. See
 [Your data moves to the Jo3ba folder](docs/user-guide.md#your-data-moves-to-the-jo3ba-folder).
 
 The `logs` folder in the data folder holds two daily logs:

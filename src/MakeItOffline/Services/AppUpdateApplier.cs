@@ -34,6 +34,12 @@ public sealed class AppUpdateApplyOptions
     /// <summary>Starts the program after the update. Tests replace it so nothing is started.</summary>
     internal Func<ProcessStartInfo, Process?>? StartProcessOverride { get; init; }
 
+    /// <summary>How long the started program has to say that it is up (<see cref="UpdateHealth"/>).</summary>
+    public int HealthTimeoutMs { get; init; } = 180_000;
+
+    /// <summary>Tells how the started program is doing, in place of looking at it. Tests replace it.</summary>
+    internal Func<UpdatedProgramState>? HealthProbeOverride { get; init; }
+
     public string[] ToArguments()
     {
         var args = new List<string>
@@ -206,7 +212,7 @@ public static class AppUpdateApplier
 
             var rename = ProgramRename.Plan(normalizedSource, options.ExecutableName);
             if (rename.LegacyName != null)
-                log.Write($"The program is now {rename.LaunchName}. {rename.LegacyName} is not installed again and the old one is removed.");
+                log.Write($"The program is now {rename.LaunchName}. {rename.LegacyName} is not installed again; the old one stays until Jo3ba has checked its login entry and removes it.");
 
             var sourceFiles = Directory.GetFiles(normalizedSource, "*", SearchOption.AllDirectories)
                 .Where(p => rename.LegacyName == null ||
@@ -255,11 +261,17 @@ public static class AppUpdateApplier
             }
             log.Write($"Skipped {unchanged} unchanged files. Replaced {backedUpFiles.Count}, added {createdFiles.Count}.");
 
-            if (rename.LegacyName != null)
-                RetireLegacyProgram(normalizedTarget, rename.LegacyName, backupDirectory, backedUpFiles, log);
-
             var targetExecutable = Path.Combine(normalizedTarget, rename.LaunchName);
             UpdateArchiveExtractor.EnsureExecutablePermissions(targetExecutable);
+
+            if (!options.NoRelaunch)
+            {
+                // A program that cannot be started, or that ends before its window is up (a crash, or exit code 3
+                // when it may not start), is not a finished update: the catch below puts the previous version back,
+                // writes a failed result and starts the previous version
+                using var started = Launch(targetExecutable, normalizedTarget, options, log, Environment.ProcessId);
+                await WaitUntilHealthyAsync(started, options, log);
+            }
 
             WriteResultMarker(options.ResultFilePath, new AppUpdateApplyResult
             {
@@ -272,14 +284,6 @@ public static class AppUpdateApplier
             }, log);
 
             log.Write($"Update to {options.TargetVersion} succeeded.");
-
-            if (!options.NoRelaunch)
-            {
-                // A program that cannot be started is not a finished update: the catch below puts the previous
-                // version back, writes a failed result over this one and starts the previous version
-                Launch(targetExecutable, normalizedTarget, options, log);
-            }
-
             return 0;
         }
         catch (Exception ex)
@@ -289,6 +293,13 @@ public static class AppUpdateApplier
             if (!parentStillRunning && (backedUpFiles.Count > 0 || createdFiles.Count > 0))
             {
                 await RollbackAsync(backedUpFiles, createdFiles, options, log);
+
+                // The version put back is from before the rename: it only finds the data under the old names
+                if (Path.GetFileNameWithoutExtension(options.ExecutableName).Equals(DataFolderRename.LegacyProcessName, StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var line in DataFolderRename.Undo(DataFolderRename.Pairs(AppPaths.LocalRoot, AppPaths.RoamingRoot)))
+                        log.Write(line);
+                }
             }
 
             WriteResultMarker(options.ResultFilePath, new AppUpdateApplyResult
@@ -311,7 +322,7 @@ public static class AppUpdateApplier
                     UpdateArchiveExtractor.EnsureExecutablePermissions(restoredExecutable);
                     try
                     {
-                        Launch(restoredExecutable, normalizedTarget, options, log);
+                        using var _ = Launch(restoredExecutable, normalizedTarget, options, log, updaterPid: null);
                     }
                     catch (Exception relaunchError)
                     {
@@ -321,33 +332,6 @@ public static class AppUpdateApplier
             }
 
             return 1;
-        }
-    }
-
-    /// <summary>
-    /// Takes the program from before the rename (MakeItOffline.Avalonia) out of the install folder once Jo3ba is in
-    /// it, so the old name never starts an old version. A copy stays in the backup, so a rollback brings it back.
-    /// A program that cannot be removed only leaves a line in the log.
-    /// </summary>
-    private static void RetireLegacyProgram(string targetDirectory, string legacyName, string backupDirectory,
-        List<(string RelativePath, string BackupPath, string TargetPath)> backedUpFiles, UpdaterLog log)
-    {
-        var legacy = Path.Combine(targetDirectory, legacyName);
-        if (!File.Exists(legacy))
-            return;
-
-        try
-        {
-            var backup = Path.Combine(backupDirectory, legacyName);
-            File.Copy(legacy, backup, overwrite: true);
-            PreserveUnixMode(legacy, backup);
-            File.Delete(legacy);
-            backedUpFiles.Add((legacyName, backup, legacy));
-            log.Write($"Removed {legacyName}; Jo3ba starts from its new name now.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            log.Write($"WARNING: Could not remove {legacyName}: {ex.Message}. It stays, but it is not updated again.");
         }
     }
 
@@ -556,6 +540,7 @@ public static class AppUpdateApplier
     {
         try
         {
+            resultFilePath = FollowDataFolderRename(resultFilePath);
             var parent = Path.GetDirectoryName(resultFilePath);
             if (!string.IsNullOrEmpty(parent))
                 Directory.CreateDirectory(parent);
@@ -570,8 +555,11 @@ public static class AppUpdateApplier
         }
     }
 
-    /// <summary>Starts the program. Throws when it cannot be started.</summary>
-    private static void Launch(string executablePath, string workingDirectory, AppUpdateApplyOptions options, UpdaterLog log)
+    /// <summary>
+    /// Starts the program; with <paramref name="updaterPid"/>, it reports to this updater once it is up
+    /// (<see cref="UpdateHealth"/>). Throws when it cannot be started.
+    /// </summary>
+    private static Process? Launch(string executablePath, string workingDirectory, AppUpdateApplyOptions options, UpdaterLog log, int? updaterPid)
     {
         log.Write($"Relaunching application: {executablePath}");
         var psi = new ProcessStartInfo
@@ -580,8 +568,83 @@ public static class AppUpdateApplier
             WorkingDirectory = workingDirectory,
             UseShellExecute = false
         };
-        using var process = (options.StartProcessOverride ?? Process.Start)(psi)
-            ?? throw new InvalidOperationException($"{Path.GetFileName(executablePath)} could not be started.");
+        if (updaterPid is { } pid)
+        {
+            psi.ArgumentList.Add(UpdateHealth.Argument);
+            psi.ArgumentList.Add(pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (options.StartProcessOverride != null)
+        {
+            // Tests: the program is not started; a null answer means it could not be
+            _ = options.StartProcessOverride(psi) ?? (options.HealthProbeOverride == null
+                ? throw new InvalidOperationException($"{Path.GetFileName(executablePath)} could not be started.")
+                : null);
+            return null;
+        }
+
+        return Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(executablePath)} could not be started.");
+    }
+
+    /// <summary>
+    /// Waits until the started program says that it is up. Throws when it ends before that. A program still running
+    /// at the time limit counts as started (a large library can take long to open), and the log says so.
+    /// </summary>
+    private static async Task WaitUntilHealthyAsync(Process? started, AppUpdateApplyOptions options, UpdaterLog log)
+    {
+        var probe = options.HealthProbeOverride ?? (() => ProbeStarted(started));
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            var state = probe();
+            if (state == UpdatedProgramState.Healthy)
+            {
+                log.Write($"The new version is up after {watch.ElapsedMilliseconds}ms.");
+                return;
+            }
+
+            if (state == UpdatedProgramState.Exited)
+            {
+                var code = started is { HasExited: true } ? started.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
+                throw new InvalidOperationException($"The new version ended before it finished starting (exit code {code}).");
+            }
+
+            if (watch.ElapsedMilliseconds >= options.HealthTimeoutMs)
+            {
+                log.Write($"WARNING: The new version did not say that it is up within {options.HealthTimeoutMs}ms, but it is still running; counting the update as done.");
+                return;
+            }
+
+            await Task.Delay(250);
+        }
+    }
+
+    private static UpdatedProgramState ProbeStarted(Process? started)
+    {
+        if (UpdateHealth.IsReported(Environment.ProcessId))
+            return UpdatedProgramState.Healthy;
+        try
+        {
+            return started is { HasExited: true } ? UpdatedProgramState.Exited : UpdatedProgramState.Starting;
+        }
+        catch (InvalidOperationException)
+        {
+            return UpdatedProgramState.Starting;
+        }
+    }
+
+    /// <summary>
+    /// A path in the Make-It-Offline data folder that the Jo3ba this updater started renamed meanwhile (see
+    /// <see cref="DataFolderRename"/>) is written in the Jo3ba folder, so the old folder is never made again.
+    /// </summary>
+    private static string FollowDataFolderRename(string path)
+    {
+        var folder = Path.GetDirectoryName(path);
+        if (string.IsNullOrEmpty(folder) || Directory.Exists(folder))
+            return path;
+
+        AppPaths.ForgetLayouts();
+        return AppPaths.MapLegacy(path);
     }
 
     private sealed class UpdaterLog
@@ -608,7 +671,7 @@ public static class AppUpdateApplier
             try
             {
                 var line = $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}Z {message}{Environment.NewLine}";
-                File.AppendAllText(_path, line);
+                File.AppendAllText(FollowDataFolderRename(_path), line);
             }
             catch
             {
@@ -618,10 +681,19 @@ public static class AppUpdateApplier
     }
 }
 
+/// <summary>How the program an update started is doing.</summary>
+internal enum UpdatedProgramState
+{
+    Starting,
+    Healthy,
+    Exited
+}
+
 /// <summary>
 /// Which program an update starts. A Jo3ba release that the updater of a version from before the rename downloaded
 /// holds the program twice: as MakeItOffline.Avalonia, which that updater looks for and starts, and as Jo3ba. Then
-/// Jo3ba is installed and started, and the old name is left out.
+/// Jo3ba is installed and started, and the old name is left out: the old program stays until Jo3ba removes it
+/// (<see cref="StartupRegistrationService.CompleteRename(bool)"/>).
 /// </summary>
 internal sealed record ProgramRename(string LaunchName, string? LegacyName)
 {

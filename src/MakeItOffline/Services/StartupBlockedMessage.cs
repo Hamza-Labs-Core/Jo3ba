@@ -1,34 +1,79 @@
 using System;
-using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Themes.Fluent;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Tells the user why Jo3ba stopped before its window opened (see <see cref="DataFolderMigrationReport.Blocked"/>).
-/// Runs before Avalonia starts, so on Windows it uses the system's message box; elsewhere, and without a window
-/// (--headless, or when <see cref="SystemShell.IsSuppressed"/>), the text goes to the error output.
+/// Tells the user why Jo3ba stopped before its window opened (see <see cref="DataFolderStart.Blocked"/>), in a small
+/// window of its own on every system. It runs before the log and the app start, so it uses nothing of the app.
+/// Without a window (--headless, or when <see cref="SystemShell.IsSuppressed"/>) the text only goes to the error
+/// output.
 /// </summary>
 public static class StartupBlockedMessage
 {
-    private const uint MbOk = 0x0;
-    private const uint MbIconWarning = 0x30;
-
     public static void Show(string message, bool headless)
     {
         Console.Error.WriteLine($"Jo3ba: {message}");
-        if (headless || SystemShell.IsSuppressed || !OperatingSystem.IsWindows())
+        if (headless || SystemShell.IsSuppressed)
             return;
 
         try
         {
-            _ = MessageBoxW(IntPtr.Zero, message, "Jo3ba", MbOk | MbIconWarning);
+            MessageApp.Text = message;
+            AppBuilder.Configure<MessageApp>()
+                .UsePlatformDetect()
+                .StartWithClassicDesktopLifetime(Array.Empty<string>());
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        catch (Exception ex)
         {
-            // The text is in the error output and the log
+            // No display: the text is in the error output
+            Console.Error.WriteLine($"Jo3ba: the message could not be shown in a window ({ex.GetType().Name})");
         }
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+    private sealed class MessageApp : Application
+    {
+        internal static string Text = string.Empty;
+
+        public override void Initialize()
+        {
+            Styles.Add(new FluentTheme());
+        }
+
+        public override void OnFrameworkInitializationCompleted()
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                var ok = new Button { Content = "OK", IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 80 };
+                var window = new Window
+                {
+                    Title = "Jo3ba",
+                    Width = 480,
+                    SizeToContent = SizeToContent.Height,
+                    CanResize = false,
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Content = new StackPanel
+                    {
+                        Margin = new Thickness(24),
+                        Spacing = 20,
+                        Children =
+                        {
+                            new TextBlock { Text = "Jo3ba did not start", FontSize = 18, FontWeight = FontWeight.SemiBold },
+                            new SelectableTextBlock { Text = Text, TextWrapping = TextWrapping.Wrap },
+                            ok
+                        }
+                    }
+                };
+                ok.Click += (_, _) => window.Close();
+                desktop.MainWindow = window;
+            }
+
+            base.OnFrameworkInitializationCompleted();
+        }
+    }
 }
