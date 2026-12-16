@@ -134,6 +134,18 @@
                     <Rectangle Width="1" Height="18" Fill="{DynamicResource DividerBrush}" Margin="2,0" VerticalAlignment="Center" />
                     <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Import}" Command="{Binding Import.OpenCommand}"
                             ToolTip.Tip="Import YouTube subscriptions from Google Takeout's subscriptions.csv, an OPML file or a list of URLs" />
+                    <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Export}"
+                            AutomationProperties.Name="Export subscriptions"
+                            ToolTip.Tip="Save your channels and playlists as an OPML file or a list of URLs">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Export as OPML…" Command="{Binding ExportSubscriptionsOpmlCommand}"
+                                          ToolTip.Tip="For YouTube, feed readers and other apps. Import… reads it back" />
+                                <MenuItem Header="Export as a URL list…" Command="{Binding ExportSubscriptionsUrlListCommand}"
+                                          ToolTip.Tip="A text file with one address per line" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                     <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Scan}" Command="{Binding ScanAllFilesCommand}"
                             ToolTip.Tip="Find the videos that are already on disk in every channel's and playlist's folder, and mark them downloaded" />
                     <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Check}" Command="{Binding CheckAllNowCommand}"

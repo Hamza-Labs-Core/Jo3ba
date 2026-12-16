@@ -225,6 +225,7 @@ public partial class SettingsViewModel : ViewModelBase
         _timer ??= _startTimer(() => _ = CheckForChangesAsync());
         WatchBandwidth(Settings.Bandwidth);
         IsConfirmingResetAll = false;
+        PendingSettingsImport = null;
         _logger.LogInformation("Settings opened on {Section}", SelectedCategory?.Title ?? "no page");
     }
 

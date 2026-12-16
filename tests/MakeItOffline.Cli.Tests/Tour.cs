@@ -763,6 +763,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "Toggle List/Grid view");
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await LookInMenuAsync("More subscription actions");
+        await ExportSubscriptionsAsync();
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
 
@@ -1122,6 +1123,7 @@ internal sealed class Tour(AppFixture app)
         await BackupsAsync();
         await StorageAsync();
         await ImportDataAsync();
+        await SettingsFileAsync();
         await DoAsync("click", "button:Rebuild search index");
         await DoAsync("wait", "text:Search index rebuilt");
         await DoAsync("click", "button:Check database");
@@ -1341,6 +1343,61 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Cancel login");
         await DoAsync("click", "#SiteLoginsList >> row:tour-login.example >> Remove");
         await DoAsync("wait", "#SiteLoginsList >> row:tour-login.example", "--gone");
+    }
+
+    /// <summary>Subscriptions → Export…: its menu, then the subscriptions as OPML and as a URL list.</summary>
+    private async Task ExportSubscriptionsAsync()
+    {
+        await LookInMenuAsync("Export subscriptions");
+        var opml = Path.Combine(app.Root, "tour-subscriptions.opml");
+        await DoAsync("pick", opml);
+        await DoAsync("menu", "Export subscriptions", "Export as OPML…");
+        await DoAsync("wait", "text:Exported", "--timeout", "30");
+        await LookAsync();
+        var list = Path.Combine(app.Root, "tour-subscriptions.txt");
+        await DoAsync("pick", list);
+        await DoAsync("menu", "Export subscriptions", "Export as a URL list…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(list)), "the URL list is written");
+    }
+
+    /// <summary>
+    /// Settings → Library &amp; storage → Your settings: export, then import a file with one change: cancelled once,
+    /// then applied, then the old value imported back.
+    /// </summary>
+    private async Task SettingsFileAsync()
+    {
+        var file = Path.Combine(app.Root, "tour-settings.json");
+        await DoAsync("pick", file);
+        await DoAsync("click", "button:Export settings…");
+        await DoAsync("wait", "text:Settings exported to");
+        await LookAsync();
+
+        var exported = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(file))!;
+        var before = exported["settings"]!["MaxConcurrentDownloads"]!.GetValue<int>();
+
+        async Task ImportAsync(int downloads, bool apply)
+        {
+            exported["settings"]!["MaxConcurrentDownloads"] = downloads;
+            await File.WriteAllTextAsync(file, exported.ToJsonString());
+            await DoAsync("pick", file);
+            await DoAsync("click", "button:Import settings…");
+            await DoAsync("wait", "button:Apply these settings");
+            await LookAsync();
+            if (!apply)
+            {
+                await DoAsync("click", "button:Keep current settings");
+                await DoAsync("wait", "button:Apply these settings", "--gone");
+                return;
+            }
+
+            await DoAsync("click", "button:Apply these settings");
+            await DoAsync("wait", "text:Imported 1 setting");
+            await LookAsync();
+        }
+
+        await ImportAsync(before + 1, apply: false);
+        await ImportAsync(before + 1, apply: true);
+        await ImportAsync(before, apply: true);
     }
 
     /// <summary>Settings → Data Management → Import Data…, closed without importing.</summary>

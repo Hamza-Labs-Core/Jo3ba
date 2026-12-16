@@ -22,8 +22,7 @@ Taken from the parity report, in order:
 8. Split videos by chapter, and remove chapters.
 9. Shut down or quit when downloads or a scheduled run finish.
 10. Open the Archived and Livestreams views. Add a Temporary folder.
-11. Export subscriptions (OPML, URL list) and settings.
-12. Translate the rest of the interface.
+11. Translate the rest of the interface.
 
 ## Goals
 

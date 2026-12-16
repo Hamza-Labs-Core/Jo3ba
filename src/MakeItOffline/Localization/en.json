@@ -56,6 +56,7 @@
   "Library.Search": "Search videos...",
   "Subscriptions.Search": "Search channels and playlists...",
   "Subscriptions.Import": "Import…",
+  "Subscriptions.Export": "Export…",
   "Subscriptions.Scan": "Scan All",
   "Subscriptions.Check": "Check All",
   "Subscriptions.Add": "+ Add",

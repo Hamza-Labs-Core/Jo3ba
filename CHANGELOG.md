@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
+- Export your subscriptions from Subscriptions → **Export…**, as an OPML file with YouTube feeds or as a list of URLs. **Import…** reads both back.
+- Export and import your settings in Settings → Library & storage → *Your settings*. Passwords, keys, tokens and VPN servers are left out. An import lists what it changes and asks first, and saves your current settings before it applies. Files from a newer Jo3ba are refused, and settings this version does not know are ignored.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 
 ## [0.3.50-beta] - 2026-12-15
