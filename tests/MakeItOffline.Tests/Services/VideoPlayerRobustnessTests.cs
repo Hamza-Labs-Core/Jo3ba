@@ -330,6 +330,33 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
     }
 
     [Fact]
+    public async Task ClicksOnVideo_ShouldBePairedByWhenTheyHappened_NotWhenTheyWereHandled()
+    {
+        var (vm, player, clock, fullscreen) = CreateClickablePlayer();
+
+        // Handled 100 ms apart, but the events say the clicks were 700 ms apart: two single clicks
+        var first = vm.VideoAreaClickedAsync(TimeSpan.FromSeconds(10));
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        var second = vm.VideoAreaClickedAsync(TimeSpan.FromSeconds(10.7));
+        clock.Advance(DoubleClickTime);
+        await first;
+        await second;
+
+        player.Verify(p => p.TogglePlayPause(), Times.Once, "the second click replaced the first, as a new single click");
+        fullscreen.Should().BeEmpty();
+
+        // Clicks 60 ms apart by their events are a double click
+        clock.Advance(TimeSpan.FromSeconds(2));
+        var third = vm.VideoAreaClickedAsync(TimeSpan.FromSeconds(20));
+        clock.Advance(TimeSpan.FromMilliseconds(450));
+        await vm.VideoAreaClickedAsync(TimeSpan.FromSeconds(20.06));
+        await third;
+
+        fullscreen.Should().Equal(true);
+        player.Verify(p => p.TogglePlayPause(), Times.Once);
+    }
+
+    [Fact]
     public async Task TwoSlowClicksOnVideo_ShouldEachPlayOrPause()
     {
         var (vm, player, clock, fullscreen) = CreateClickablePlayer();

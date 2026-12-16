@@ -25,6 +25,9 @@ public partial class VideoPlayerView : UserControl
         InitializeComponent();
 
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        // Where each press lands, on the way down: shows whether a click on the native video reached the player
+        AddHandler(PointerPressedEvent, (_, e) => Serilog.Log.Debug("Pointer pressed in the player on {Control} at {Point}",
+            e.Source?.GetType().Name, e.GetPosition(this)), RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // The Slider marks pointer events handled itself, so plain handlers never ran and clicking the bar
         // did not seek. Listen to handled events too: press starts scrubbing, release seeks.
@@ -135,7 +138,7 @@ public partial class VideoPlayerView : UserControl
 
         try
         {
-            await viewModel.VideoAreaClickedAsync();
+            await viewModel.VideoAreaClickedAsync(TimeSpan.FromMilliseconds(e.Timestamp));
         }
         catch (Exception ex)
         {
