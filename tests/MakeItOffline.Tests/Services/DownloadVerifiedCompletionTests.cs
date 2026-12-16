@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data.Repositories;
@@ -55,10 +56,10 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
     }
 
     private DownloadService CreateService(FakeYtDlpRunner runner, MediaProbeDetail? probe,
-        System.Collections.Generic.List<Video>? saved = null)
+        System.Collections.Generic.List<Video>? saved = null, Video? existing = null, IMirrorService? mirror = null)
     {
         var repository = new Mock<IVideoRepository>();
-        repository.Setup(x => x.GetByUrlAsync(It.IsAny<string>())).ReturnsAsync((Video?)null);
+        repository.Setup(x => x.GetByUrlAsync(It.IsAny<string>())).ReturnsAsync(existing);
         repository.Setup(x => x.AddAsync(It.IsAny<Video>())).ReturnsAsync((Video v) =>
         {
             v.Id = 1;
@@ -69,7 +70,7 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
             saved?.Add(v);
             return v;
         });
-        return new DownloadService(_settings, repository.Object, new Mock<ILoggerService>().Object, null, runner)
+        return new DownloadService(_settings, repository.Object, new Mock<ILoggerService>().Object, null, runner, mirrorService: mirror)
         {
             TartubeLibraryFolder = () => null,
             CompletionVerifier = new CompletedDownloadVerifier(FakeMediaProbe.Answering(probe))
@@ -435,5 +436,283 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
         item.KeepUnprovenFiles.Should().BeTrue();
         saved.Should().NotContain(video => video.Status == MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete);
         File.Exists(final).Should().BeTrue();
+    }
+    private const string MirrorUrl = "https://mirror.example/watch?v=wZDwbsrpICA";
+
+    private static Mock<IMirrorService> Mirror()
+    {
+        var mirror = new Mock<IMirrorService>();
+        mirror.Setup(x => x.TryGetDownloadFallbackUrl(It.IsAny<string>())).Returns(MirrorUrl);
+        return mirror;
+    }
+
+    /// <summary>
+    /// The request's own run fails and records nothing; the mirror's run writes and records <paramref name="final"/>,
+    /// then fails too.
+    /// </summary>
+    private static FakeYtDlpRunner MirrorRunner(string final, RunResult<VideoData> mirrorMetadata) => new()
+    {
+        FetchHandler = (url, _, _) => Task.FromResult(url == MirrorUrl ? mirrorMetadata : Metadata()),
+        DownloadHandler = (url, _, _, _, options) =>
+        {
+            if (url == MirrorUrl)
+            {
+                File.WriteAllText(final, "a whole video");
+                File.WriteAllText(FinalPathFile(options!), final);
+            }
+
+            return Task.FromResult(Failed(DirectReadTimedOut));
+        }
+    };
+
+    /// <summary>A read timeout on a direct connection: a network error, not a VPN route failure.</summary>
+    private const string DirectReadTimedOut =
+        "ERROR: [download] Got error: HTTPSConnectionPool(host='rr2---.googlevideo.com', port=443): Read timed out. Giving up after 10 retries";
+
+    [Fact]
+    public async Task AMirrorThatNamesAnotherVideo_CannotRedefineTheVideoBeingChecked()
+    {
+        // The mirror's metadata is for video B, and the file it left is a complete copy of B. Checked against B it
+        // would pass; the download is for A, so nothing is accepted and the file is kept as unproven
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var runner = MirrorRunner(final, Metadata(seconds: 50, id: "bbbbbbbbbbb"));
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+        var videoB = FakeMediaProbe.Streams(50, 50, "https://www.youtube.com/watch?v=bbbbbbbbbbb");
+
+        (await CreateService(runner, videoB, mirror: Mirror().Object).DownloadVideoAsync(item)).Should().BeFalse();
+
+        runner.DownloadCalls.Should().HaveCount(2, "the mirror ran");
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.KeepUnprovenFiles.Should().BeTrue("a file that may be another video's is not proven");
+        File.Exists(final).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AMirrorWithAnotherLength_CannotRedefineTheVideoBeingChecked()
+    {
+        // Same ID, but the mirror says the video lasts half as long, and the file runs that shorter length
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var runner = MirrorRunner(final, Metadata(seconds: 50));
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(50, 50), mirror: Mirror().Object).DownloadVideoAsync(item)).Should().BeFalse();
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.KeepUnprovenFiles.Should().BeTrue();
+        File.Exists(final).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AMirrorThatAgreesWithTheRequest_CanStillHaveItsFileProvenComplete()
+    {
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var runner = MirrorRunner(final, Metadata());
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100), mirror: Mirror().Object).DownloadVideoAsync(item)).Should().BeTrue();
+
+        item.Status.Should().Be(UiDownloadStatus.Complete);
+        item.FilePath.Should().Be(final);
+    }
+
+    [Fact]
+    public void ConflictingIdentity_NamesAnotherIdOrLength_AndIgnoresWhatIsUnknown()
+    {
+        var a = new VideoData { ID = "wZDwbsrpICA", Duration = 100 };
+        DownloadService.ConflictingIdentity(a, new VideoData { ID = "wZDwbsrpICA", Duration = 100.5f }).Should().BeNull();
+        DownloadService.ConflictingIdentity(a, new VideoData { ID = null, Duration = null }).Should().BeNull();
+        DownloadService.ConflictingIdentity(a, new VideoData { ID = "bbbbbbbbbbb", Duration = 100 }).Should().Contain("bbbbbbbbbbb");
+        DownloadService.ConflictingIdentity(a, new VideoData { ID = "wZDwbsrpICA", Duration = 50 }).Should().Contain("length");
+    }
+
+    [Fact]
+    public async Task CancellingAnAttemptAfterAnUnprovenFile_DeletesNothing()
+    {
+        // Keep partial downloads is off, which normally removes what a cancelled attempt left
+        _settings.KeepPartialDownloads = false;
+        var part = Path.Combine(_folder, "Talk.f251.webm.part");
+        using var stop = new CancellationTokenSource();
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, output, _, _) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                File.WriteAllText(part, "audio piece");
+                stop.Cancel();
+                throw new OperationCanceledException(stop.Token);
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, KeepUnprovenFiles = true };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item, null, null, stop.Token)).Should().BeFalse();
+
+        File.Exists(part).Should().BeTrue("the parts of an unproven file stay whatever the setting");
+    }
+
+    [Fact]
+    public async Task AnAttemptThatThrows_AfterAnUnprovenFile_DeletesNothing()
+    {
+        _settings.KeepPartialDownloads = false;
+        var part = Path.Combine(_folder, "Talk.f251.webm.part");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, output, _, _) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                File.WriteAllText(part, "audio piece");
+                throw new InvalidOperationException("yt-dlp could not be started");
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, KeepUnprovenFiles = true };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        File.Exists(part).Should().BeTrue("the parts of an unproven file stay whatever the setting");
+    }
+
+    [Fact]
+    public async Task ASuccessfulRetry_KeepsThePartOfAnEarlierUnprovenFile()
+    {
+        // An earlier attempt left a part next to a finished file that could not be checked. A retry the user asked
+        // for downloads the video to another file: the earlier part is not that file, so it stays
+        _settings.KeepPartialDownloads = false;
+        var earlierPart = Path.Combine(_folder, "Talk (earlier).f251.webm.part");
+        File.WriteAllText(earlierPart, "audio piece");
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var existing = new Video { Id = 1, Url = Url, Title = "Talk", PartialFilePath = earlierPart, Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Failed };
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                File.WriteAllText(final, "whole video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(new RunResult<string>(true, [], final));
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, KeepUnprovenFiles = true };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100), existing: existing).DownloadVideoAsync(item)).Should().BeTrue();
+
+        item.Status.Should().Be(UiDownloadStatus.Complete);
+        File.Exists(earlierPart).Should().BeTrue("an unproven file's parts are never deleted");
+        File.Exists(final).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ASuccessfulDownload_NeverDeletesItsOwnFile_WhenThatIsTheTrackedPart()
+    {
+        // The tracked part is a single-format file that the run finished in place: the completed file itself
+        var final = Path.Combine(_folder, "Talk.mp4");
+        File.WriteAllText(final, "half a video");
+        var existing = new Video { Id = 1, Url = Url, Title = "Talk", PartialFilePath = final, Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Failed };
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                File.WriteAllText(final, "whole video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(new RunResult<string>(true, [], final));
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100), existing: existing).DownloadVideoAsync(item)).Should().BeTrue();
+
+        item.FilePath.Should().Be(final);
+        File.Exists(final).Should().BeTrue("the completed file is never cleaned up as a part");
+        existing.PartialFilePath.Should().BeNull();
+    }
+
+    /// <summary>A drive that never answers: every operation that starts on it hangs past the time limit.</summary>
+    private sealed class DeadDriveFileSystem() : BoundedFileSystem(TimeSpan.FromMilliseconds(100))
+    {
+        private int _started;
+
+        /// <summary>Operations that really reached the drive.</summary>
+        public int Started => Volatile.Read(ref _started);
+
+        protected override Task<T?> RunAsync<T>(string path, Func<T> operation, CancellationToken ct) where T : default =>
+            base.RunAsync(path, () =>
+            {
+                Interlocked.Increment(ref _started);
+                Thread.Sleep(TimeSpan.FromSeconds(2));
+                return operation();
+            }, ct);
+    }
+
+    [Fact]
+    public async Task AfterTheCheckFindsTheDriveUnresponsive_TheFailureAccountingDoesNotTouchItAgain()
+    {
+        // The check gives up on the drive. Looking for the parts and measuring them would block on it again, so they
+        // are left as they are and not counted
+        _settings.KeepPartialDownloads = false;
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var part = Path.Combine(_folder, "Talk.f251.webm.part");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, output, _, options) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                File.WriteAllText(part, "audio piece");
+                File.WriteAllText(final, "video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(Failed(DirectReadTimedOut));
+            }
+        };
+        var drive = new DeadDriveFileSystem();
+        var service = CreateService(runner, FakeMediaProbe.Tagged(100, 100));
+        service.CreateFileAccess = () => drive;
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await service.DownloadVideoAsync(item)).Should().BeFalse();
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.KeepUnprovenFiles.Should().BeTrue();
+        drive.Started.Should().Be(1, "only the check's first look reached the drive");
+        item.PartialBytes.Should().Be(0, "files on a drive that does not answer are not measured");
+        File.Exists(part).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AProtectedDownload_MovesOnFromARouteThatFailsBeforeAnyTransfer()
+    {
+        // Route 1 cannot even load the page, so nothing is transferred on it: the next route takes the download, which
+        // an unproven file from an earlier attempt does not prevent
+        _settings.KeepPartialDownloads = false;
+        _settings.VpnGateways = "Route 1=socks5h://127.0.0.1:18121\nRoute 2=socks5h://127.0.0.1:18122";
+        var final = Path.Combine(_folder, "Talk.mp4");
+        // Whichever route is tried first is the one that fails
+        string? firstPort = null;
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, options, _) =>
+            {
+                var port = options!.ToString().Contains("18121") ? "18121" : "18122";
+                firstPort ??= port;
+                return Task.FromResult(port == firstPort
+                    ? new RunResult<VideoData>(false, ["ERROR: VPN route unavailable: the route did not answer"], null!)
+                    : Metadata());
+            },
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                File.WriteAllText(final, "whole video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(new RunResult<string>(true, [], final));
+            }
+        };
+        var item = new DownloadItem { Url = Url, KeepUnprovenFiles = true };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeTrue();
+
+        runner.FetchCalls.Should().HaveCountGreaterThanOrEqualTo(2, "both routes were tried");
+        runner.DownloadCalls.Should().ContainSingle();
+        runner.DownloadCalls[0].Options!.ToString().Should().NotContain(firstPort!, "the download ran on the second route");
+        item.Status.Should().Be(UiDownloadStatus.Complete);
     }
 }

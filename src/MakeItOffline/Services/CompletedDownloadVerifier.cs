@@ -119,6 +119,16 @@ public class BoundedFileSystem
     /// <summary>True when a location stopped answering during this instance's work.</summary>
     public bool IsDead(string path) => RootOf(path) is { } root && _deadRoots.ContainsKey(root);
 
+    /// <summary>
+    /// Treats a path's location as not answering for the rest of this instance's work, as when work on it ran out of
+    /// time somewhere this instance could not see (a probe reading the file).
+    /// </summary>
+    public void MarkUnresponsive(string path)
+    {
+        if (RootOf(path) is { } root)
+            _deadRoots[root] = 0;
+    }
+
     public Task<FileInfo?> GetFileAsync(string path, CancellationToken ct) =>
         RunAsync(path, () =>
         {
@@ -268,10 +278,18 @@ public sealed partial class CompletedDownloadVerifier
         {
             limit.Cancel();
             _ = work.ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
-            return new CompletionCheck(CompletionVerdict.Inconclusive, "The check did not finish in time.", expected.CandidatePath);
+            return TimedOut();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            return TimedOut();
+        }
+
+        // The file's drive may be what hung the check: whoever shares this file access does not touch it again
+        CompletionCheck TimedOut()
+        {
+            if (!string.IsNullOrWhiteSpace(expected.CandidatePath))
+                files.MarkUnresponsive(expected.CandidatePath);
             return new CompletionCheck(CompletionVerdict.Inconclusive, "The check did not finish in time.", expected.CandidatePath);
         }
     }

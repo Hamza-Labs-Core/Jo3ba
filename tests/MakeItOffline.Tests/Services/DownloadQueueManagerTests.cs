@@ -134,6 +134,10 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         }
     }
 
+    /// <summary>A read timeout on a direct connection: a network error the queue retries, not a VPN route failure.</summary>
+    private const string DirectReadTimedOut =
+        "ERROR: [download] Got error: HTTPSConnectionPool(host='rr2---.googlevideo.com', port=443): Read timed out. Giving up after 10 retries";
+
     [Fact]
     public async Task AnUncheckableFinishedFile_IsNotRetriedAutomatically_AndKeepsItsParts()
     {
@@ -155,9 +159,11 @@ public class DownloadQueueManagerTests : IAsyncLifetime
                 var record = System.Text.RegularExpressions.Regex.Match(options!.ToString(),
                     "--print-to-file after_move:filepath \"(?<file>[^\"]+)\"").Groups["file"].Value;
                 System.IO.File.WriteAllText(record, final);
-                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, [YtDlpDiagnosticsTests.GaveUpError], null!));
+                // A plain network timeout (no SOCKS gateway in it): retryable, and not a route failure
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, [DirectReadTimedOut], null!));
             }
         };
+        Assert.Equal(YtDlpErrorType.NetworkError, DownloadService.ParseYtDlpError([DirectReadTimedOut], "https://www.youtube.com/watch?v=wZDwbsrpICA"));
         // ffprobe cannot read the file: the check is inconclusive
         var service = new DownloadService(_settings, _videoRepository, _logger, null, runner)
         {
