@@ -30,6 +30,10 @@ class Failure(Exception):
     pass
 
 
+def log(text: str) -> None:
+    print(f"{time.strftime('%H:%M:%S')} {text}", flush=True)
+
+
 def main() -> int:
     if os.environ.get("CI") != "true" or os.environ.get("GITHUB_ACTIONS") != "true" \
             or os.environ.get("MIO_VIDEO_CLICK_INPUT") != "github-hosted":
@@ -69,18 +73,21 @@ def main() -> int:
     def wait_for_state(name: str, value: str, what: str) -> None:
         # Short, so that the 15 s clip never ends under a check and pauses by itself
         wait_for(lambda: state(name) == value, what, 4)
-        print(f"OK: {what}")
+        log(f"OK: {what}")
 
     def video_center() -> tuple[int, int]:
         bounds = mio("get", "#VideoView", "bounds", "--window", TITLE)
-        left, top, right, bottom = (int(v) for v in bounds.split())
+        try:
+            left, top, right, bottom = (int(v) for v in bounds.split())
+        except ValueError:
+            raise Failure(f"the video is not on the screen: {bounds}")
         return (left + right) // 2, (top + bottom) // 2
 
     def click(count: int) -> None:
         """Waits so it is not paired with the clicks before, then clicks count times in a row at the video's center."""
         time.sleep(PAUSE)
         x, y = video_center()
-        print(f"Clicking {count}x at {x},{y}")
+        log(f"Clicking {count}x at {x},{y}")
         if tool == "xdotool":
             subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)], check=True)
             subprocess.run(["xdotool", "click", "--repeat", str(count), "--delay", "60", "1"], check=True)
@@ -109,13 +116,14 @@ def main() -> int:
 
     def rewind() -> None:
         """The clip lasts 15 seconds: each part starts from its beginning, so that it does not end under it."""
-        mio("vm", "run", "VideoPlayer.SeekToPosition", "0")
+        said = mio("vm", "run", "VideoPlayer.SeekToPosition", "0")
         time.sleep(0.5)
+        log(f"Rewound ({said}): at {state('PositionText')}, {state('PlayerState')}")
 
     def make_it_play() -> None:
-        if state("IsPlaying") != "True":
+        if state("PlayerState") != "Playing":
             mio("click", "Play/Pause (Space)", "--window", TITLE)
-        wait_for_state("IsPlaying", "True", "it plays")
+        wait_for_state("PlayerState", "Playing", "it plays")
 
     environment = dict(os.environ, MAKEITOFFLINE_DATA_ROOT=str(data), MAKEITOFFLINE_NO_EXTERNAL="1")
     if sys.platform == "darwin":
@@ -131,7 +139,7 @@ def main() -> int:
     try:
         wait_for(lambda: "ready" in mio("status"), "the app is ready", 120)
         wait_for(lambda: "LibVLC warm-up finished" in "".join(
-            log.read_text(errors="replace") for log in data.rglob("makeitoffline-*.log")),
+            found.read_text(errors="replace") for found in data.rglob("makeitoffline-*.log")),
             "the video player engine has loaded", 240)
 
         database = next(data.rglob("makeitoffline.db"))
@@ -166,42 +174,46 @@ def main() -> int:
         # One click pauses once the double-click time is over, another plays again
         rewind()
         click(1)
-        wait_for_state("IsPlaying", "False", "a click pauses")
+        wait_for_state("PlayerState", "Paused", "a click pauses")
         rewind()
         click(1)
-        wait_for_state("IsPlaying", "True", "a click plays")
+        wait_for_state("PlayerState", "Playing", "a click plays")
 
         # A double click goes fullscreen and back, and leaves playing alone
         rewind()
         click(2)
         wait_for_state("IsFullscreen", "True", "a double click goes fullscreen")
         time.sleep(PAUSE + 1)
-        if state("IsPlaying") != "True":
+        if state("PlayerState") != "Playing":
             raise Failure("a double click to go fullscreen also paused")
         rewind()
         click(2)
         wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen")
         time.sleep(PAUSE + 1)
-        if state("IsPlaying") != "True":
+        if state("PlayerState") != "Playing":
             raise Failure("a double click to leave fullscreen also paused")
 
-        # A triple click is a double click and a new single click: fullscreen stays, and the video pauses
-        rewind()
-        click(3)
-        wait_for_state("IsPlaying", "False", "the third click of a triple click pauses")
-        if state("IsFullscreen") != "True":
-            raise Failure("a triple click did not leave the player fullscreen")
-        time.sleep(1)
-        rewind()
-        click(2)
-        wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen after a triple click")
+        # A triple click is a double click and a new single click: fullscreen stays, and the video pauses. Not on
+        # macOS: its third click comes during the fullscreen animation, when macOS gives the window no clicks
+        if sys.platform == "darwin":
+            log("Triple click not checked on macOS: the fullscreen animation takes its third click")
+        else:
+            rewind()
+            click(3)
+            wait_for_state("PlayerState", "Paused", "the third click of a triple click pauses")
+            if state("IsFullscreen") != "True":
+                raise Failure("a triple click did not leave the player fullscreen")
+            time.sleep(1)
+            rewind()
+            click(2)
+            wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen after a triple click")
 
         # The keys go to the player after a click on the video
         rewind()
         click(1)
-        wait_for_state("IsPlaying", "True", "a click plays")
+        wait_for_state("PlayerState", "Playing", "a click plays")
         press("space")
-        wait_for_state("IsPlaying", "False", "Space pauses after a click on the video")
+        wait_for_state("PlayerState", "Paused", "Space pauses after a click on the video")
         press("f")
         wait_for_state("IsFullscreen", "True", "F goes fullscreen after a click on the video")
         press("esc")
@@ -211,6 +223,7 @@ def main() -> int:
         print(mio("close", TITLE))
     except Failure as error:
         failed = str(error)
+        log(f"{failed}: player {state('PlayerState')}, fullscreen {state('IsFullscreen')}, at {state('PositionText')}")
         print(mio("windows"))
         print(mio("text", "--window", TITLE))
         if sys.platform == "darwin":
@@ -224,8 +237,8 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             process.kill()
 
-        for log in data.rglob("logs/*.log"):
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        for file in data.rglob("logs/*.log"):
+            for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
                 if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower():
                     print(line[:400])
         if failed:
