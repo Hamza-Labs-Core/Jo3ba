@@ -52,13 +52,20 @@ public class SubscriptionSwitchesViewModelTests
 
     private static Channel NewChannel(int id, bool dontCheck = false, bool dontDownload = false) => new()
     {
-        Id = id, Name = $"Channel {id}", Url = $"https://www.youtube.com/@c{id}", IsSubscribed = true,
-        DontCheck = dontCheck, DontDownload = dontDownload
+        Id = id,
+        Name = $"Channel {id}",
+        Url = $"https://www.youtube.com/@c{id}",
+        IsSubscribed = true,
+        DontCheck = dontCheck,
+        DontDownload = dontDownload
     };
 
     private static Playlist NewPlaylist(int id, bool dontCheck = false) => new()
     {
-        Id = id, Name = $"Playlist {id}", Url = $"https://www.youtube.com/playlist?list=p{id}", IsSubscribed = true,
+        Id = id,
+        Name = $"Playlist {id}",
+        Url = $"https://www.youtube.com/playlist?list=p{id}",
+        IsSubscribed = true,
         DontCheck = dontCheck
     };
 

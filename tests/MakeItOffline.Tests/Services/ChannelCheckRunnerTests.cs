@@ -253,7 +253,10 @@ public class ChannelCheckRunnerTests
         }, rules.Object, queue.Object, new AppSettings());
         _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel
         {
-            Id = 7, Name = "Seeded channel", Url = "https://www.youtube.com/@7", DontDownload = true
+            Id = 7,
+            Name = "Seeded channel",
+            Url = "https://www.youtube.com/@7",
+            DontDownload = true
         });
         _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()))
             .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [a, tutorial] });
@@ -272,7 +275,10 @@ public class ChannelCheckRunnerTests
     {
         _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel
         {
-            Id = 7, Name = "Seeded channel", Url = "https://www.youtube.com/@7", DontCheck = true
+            Id = 7,
+            Name = "Seeded channel",
+            Url = "https://www.youtube.com/@7",
+            DontCheck = true
         });
         _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()))
             .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [Found("a")] });

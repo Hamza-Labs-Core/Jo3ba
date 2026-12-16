@@ -354,7 +354,11 @@ public class SubscriptionServiceTests : IDisposable
         const string url = "https://www.youtube.com/watch?v=held";
         subscriptions.Setup(service => service.GetChannelByIdAsync(2)).ReturnsAsync(new Channel
         {
-            Url = "https://www.youtube.com/@held", Name = "Held", IsSubscribed = true, AutoDownload = true, DontDownload = true
+            Url = "https://www.youtube.com/@held",
+            Name = "Held",
+            IsSubscribed = true,
+            AutoDownload = true,
+            DontDownload = true
         });
         var service = new AutoDownloadService(subscriptions.Object, queue.Object, playlists.Object);
 
