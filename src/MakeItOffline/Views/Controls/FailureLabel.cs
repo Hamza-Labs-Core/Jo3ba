@@ -56,7 +56,7 @@ public sealed class FailureLabel : TextBlock
             YtDlpErrorType.FormatUnavailable => (Loc.T("FailureLabel.FormatUnavailable"), "Provider"),
             YtDlpErrorType.ExtractorError => (Loc.T("FailureLabel.DownloadToolError"), "Provider"),
             YtDlpErrorType.ConversionFailed => (Loc.T("FailureLabel.FFmpegConversionFailed"), "Provider"),
-            YtDlpErrorType.OutdatedYtDlp => ("yt-dlp needs an update", "Provider"),
+            YtDlpErrorType.OutdatedYtDlp => (Loc.T("FailureLabel.YtDlpNeedsAnUpdate"), "Provider"),
             YtDlpErrorType.InsufficientDiskSpace => (Loc.T("StatusBar.LowDiskSpace"), "Other"),
             _ => (Loc.T("FailureLabel.UnclassifiedError"), "Other")
         };

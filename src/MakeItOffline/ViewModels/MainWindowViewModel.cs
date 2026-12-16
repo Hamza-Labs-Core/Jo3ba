@@ -1952,7 +1952,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 : $"yt-dlp {version} is the latest version.";
             YtDlpUpdateSucceeded = true;
             // A toast too, since the result line can be out of view and a check that finds nothing new is quick
-            _notificationService?.ShowSuccess(updated ? "yt-dlp updated" : "yt-dlp is up to date", YtDlpUpdateStatusText);
+            _notificationService?.ShowSuccess(updated ? Loc.T("MainWindow.YtDlpUpdated") : Loc.T("MainWindow.YtDlpIsUpToDate"), YtDlpUpdateStatusText);
             _logger.LogInformation("yt-dlp update from Settings finished: {Before} -> {After}", before, version);
         }
         catch (Exception ex)

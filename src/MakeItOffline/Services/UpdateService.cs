@@ -96,7 +96,7 @@ public class UpdateService : IUpdateService
             var installedVersion = await GetInstalledYtDlpVersionAsync();
             if (string.IsNullOrEmpty(installedVersion))
             {
-                return UpdateCheckResult.Failed("Could not determine installed yt-dlp version");
+                return UpdateCheckResult.Failed(Loc.T("Update.CouldNotDetermineInstalledYt"));
             }
 
             // Update stored version
@@ -107,7 +107,7 @@ public class UpdateService : IUpdateService
             if (!response.IsSuccessStatusCode)
             {
                 Log.Warning("GitHub API returned status {StatusCode}", response.StatusCode);
-                return UpdateCheckResult.Failed($"Failed to check for updates: HTTP {response.StatusCode}");
+                return UpdateCheckResult.Failed(Loc.F("Update.FailedToCheckForUpdates", response.StatusCode));
             }
 
             var json = await response.Content.ReadAsStringAsync();
@@ -151,17 +151,17 @@ public class UpdateService : IUpdateService
         catch (HttpRequestException ex)
         {
             Log.Warning(ex, "Network error checking for yt-dlp updates");
-            return UpdateCheckResult.Failed("Network error: Could not connect to GitHub");
+            return UpdateCheckResult.Failed(Loc.T("Update.NetworkErrorCouldNotConnect"));
         }
         catch (JsonException ex)
         {
             Log.Warning(ex, "Error parsing GitHub API response");
-            return UpdateCheckResult.Failed("Error parsing update information");
+            return UpdateCheckResult.Failed(Loc.T("Update.ErrorParsingUpdateInformation"));
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Unexpected error checking for yt-dlp updates");
-            return UpdateCheckResult.Failed($"Error checking for updates: {ex.Message}");
+            return UpdateCheckResult.Failed(Loc.F("MainWindow.ErrorCheckingForUpdates", ex.Message));
         }
     }
 
@@ -180,7 +180,7 @@ public class UpdateService : IUpdateService
         }
         finally
         {
-            terminal.AppendLine(success ? "Update completed." : "Update failed.");
+            terminal.AppendLine(success ? Loc.T("Update.UpdateCompleted") : Loc.T("AppUpdate.UpdateFailed"));
             terminal.Complete(success);
         }
     }
@@ -190,9 +190,9 @@ public class UpdateService : IUpdateService
         if (updater is not UpdateService { LastUpdateTerminal: { } terminal })
         {
             if (automatic)
-                notifications?.ShowWarning("Update Failed", "Failed to auto-update yt-dlp. You can try updating manually in Settings.");
+                notifications?.ShowWarning(Loc.T("Update.UpdateFailed"), Loc.T("Update.FailedToAutoUpdateYt"));
             else
-                notifications?.ShowError("Update Failed", "Failed to update yt-dlp. The log has the details: More options → View Logs.");
+                notifications?.ShowError(Loc.T("Update.UpdateFailed"), Loc.T("Update.FailedToUpdateYtDlp"));
             return;
         }
 
@@ -200,8 +200,8 @@ public class UpdateService : IUpdateService
         {
             Type = NotificationType.Error,
             Title = "yt-dlp update failed",
-            Message = "Open the update output to see what went wrong.",
-            ActionText = "View update output",
+            Message = Loc.T("AppUpdate.OpenTheUpdateOutputTo"),
+            ActionText = Loc.T("AppUpdate.ViewUpdateOutput"),
             OnAction = () => Dispatcher.UIThread.Post(() =>
             {
                 if (App.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime

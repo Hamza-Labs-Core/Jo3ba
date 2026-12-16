@@ -40,7 +40,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting channel {ChannelId} to playlist", channel.Id);
-            Notifications?.ShowError("Conversion failed", ex.Message);
+            Notifications?.ShowError(Loc.T("Subscriptions.ConversionFailed"), ex.Message);
         }
     }
 
@@ -67,7 +67,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting playlist {PlaylistId} to channel", playlist.Id);
-            Notifications?.ShowError("Conversion failed", ex.Message);
+            Notifications?.ShowError(Loc.T("Subscriptions.ConversionFailed"), ex.Message);
         }
     }
 }

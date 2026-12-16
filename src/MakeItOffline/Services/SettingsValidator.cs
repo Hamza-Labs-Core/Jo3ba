@@ -70,19 +70,19 @@ public sealed partial class SettingsValidator
     {
         if (string.IsNullOrWhiteSpace(folder))
         {
-            problems.Add(Error(SettingsFields.DownloadFolder, "Choose a folder for downloads."));
+            problems.Add(Error(SettingsFields.DownloadFolder, Loc.T("SettingsValidator.ChooseAFolderForDownloads")));
         }
         else if (!Path.IsPathFullyQualified(folder.Trim()))
         {
             problems.Add(Error(SettingsFields.DownloadFolder,
                 OperatingSystem.IsWindows()
                     ? "Use a full path, for example C:\\Videos."
-                    : "Use a full path, for example /home/you/Videos."));
+                    : Loc.T("SettingsValidator.UseAFullPathFor")));
         }
         else if (!_directoryExists(folder.Trim()))
         {
             problems.Add(Warning(SettingsFields.DownloadFolder,
-                "This folder does not exist yet. It is made when the first download starts."));
+                Loc.T("SettingsValidator.ThisFolderDoesNotExist")));
         }
     }
 
@@ -90,11 +90,11 @@ public sealed partial class SettingsValidator
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            problems.Add(Error(field, $"Enter where {program} is, or just \"{program}\" to use the one on the system path."));
+            problems.Add(Error(field, Loc.F("SettingsValidator.EnterWhereIsOrJust", program, program)));
         }
         else if (LooksLikePath(path) && !_fileExists(path.Trim()))
         {
-            problems.Add(Warning(field, "There is no program at this path."));
+            problems.Add(Warning(field, Loc.T("SettingsValidator.ThereIsNoProgramAt")));
         }
     }
 
@@ -129,7 +129,7 @@ public sealed partial class SettingsValidator
             var problem = VpnRoutes.DescribeLineProblem(line);
             if (problem != null)
             {
-                messages.Add($"Line {index + 1}: {problem}");
+                messages.Add(Loc.F("SettingsValidator.Line", index + 1, problem));
             }
         }
 
@@ -171,7 +171,7 @@ public sealed partial class SettingsValidator
         if (bandwidth is { LimitEnabled: true, ScheduleEnabled: true } && bandwidth.ScheduleStart == bandwidth.ScheduleEnd)
         {
             problems.Add(Warning(SettingsFields.BandwidthSchedule,
-                "Start and end are the same time, so the limit is on for only one minute a day."));
+                Loc.T("SettingsValidator.StartAndEndAreThe")));
         }
     }
 
