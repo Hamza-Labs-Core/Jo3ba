@@ -271,7 +271,7 @@ jobs:
         run: >
           xvfb-run --auto-servernum --server-args="-screen 0 1600x900x24"
           bash -c 'openbox & sleep 2;
-          python3 tests/playback/check_video_clicks.py publish/MakeItOffline.Avalonia
+          python3 tests/playback/check_video_clicks.py publish/Jo3ba
           src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll video-clicks'
 
       - name: Click the playing video with the real mouse (macOS)
@@ -279,7 +279,7 @@ jobs:
         env:
           MIO_VIDEO_CLICK_INPUT: ${{ runner.environment }}
         run: >
-          python3 tests/playback/check_video_clicks.py publish/MakeItOffline.Avalonia
+          python3 tests/playback/check_video_clicks.py publish/Jo3ba
           src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll video-clicks
 
       - name: Upload the screen on failure
