@@ -631,6 +631,8 @@ public partial class VideoRepository : IVideoRepository
             _ => query
         };
 
+        query = await ApplyPatternsAsync(query, filter.SearchText);
+
         if (!string.IsNullOrWhiteSpace(filter.SearchText) &&
             (filter.ChannelId != null || filter.PlaylistId != null || filter.LibraryFolderId != null || filter.CollectionId != null))
             query = await ExcludeForeignFilesAsync(context, query);
@@ -654,7 +656,9 @@ public partial class VideoRepository : IVideoRepository
             COALESCE(SUM(CASE WHEN COALESCE(w."Watched", 0) = 0 THEN 1 ELSE 0 END), 0) AS "Unwatched",
             COALESCE(SUM(CASE WHEN v."DownloadedAt" IS NOT NULL AND v."DownloadedAt" >= @recentSince THEN 1 ELSE 0 END), 0) AS "Recent",
             COALESCE(SUM(CASE WHEN v."ChannelId" IS NULL AND v."FolderId" IS NULL THEN 1 ELSE 0 END), 0) AS "Unsorted",
-            COALESCE(SUM(v."IsMissing"), 0) AS "Missing"
+            COALESCE(SUM(v."IsMissing"), 0) AS "Missing",
+            COALESCE(SUM(v."IsArchived"), 0) AS "Archived",
+            COALESCE(SUM(CASE WHEN v."LiveStatus" IN (@upcoming, @live) THEN 1 ELSE 0 END), 0) AS "Livestreams"
         FROM "Videos" AS v
         LEFT JOIN (
             SELECT h."VideoId",
@@ -684,18 +688,22 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.DownloadedAt >= since),
                 g.Count(v => v.ChannelId == null && v.FolderId == null),
                 g.Count(v => v.IsMissing),
-                g.Count(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath))
+                g.Count(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)),
+                g.Count(v => v.IsArchived),
+                g.Count(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live)
             )).SingleOrDefaultAsync() ?? Models.SystemViewCounts.Empty;
         }
 
         var recentSince = new SqliteParameter("@recentSince", since);
         var complete = new SqliteParameter("@complete", (int)DownloadStatus.Complete);
+        var upcoming = new SqliteParameter("@upcoming", (int)VideoLiveStatus.Upcoming);
+        var live = new SqliteParameter("@live", (int)VideoLiveStatus.Live);
         var rows = await context.Database
-            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSince, complete)
+            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSince, complete, upcoming, live)
             .ToListAsync();
         var row = rows.Single();
         return new Models.SystemViewCounts(row.All, row.New, row.ContinueWatching, row.WatchLater, row.Bookmarks,
-            row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing, row.NotDownloaded);
+            row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing, row.NotDownloaded, row.Archived, row.Livestreams);
     }
 
     /// <summary>One row of <see cref="SystemViewCountsSql"/>.</summary>
@@ -712,6 +720,8 @@ public partial class VideoRepository : IVideoRepository
         public int Recent { get; set; }
         public int Unsorted { get; set; }
         public int Missing { get; set; }
+        public int Archived { get; set; }
+        public int Livestreams { get; set; }
     }
 
     public async Task<IReadOnlyDictionary<int, int>> GetNewCountsByChannelAsync()
@@ -979,8 +989,7 @@ public partial class VideoRepository : IVideoRepository
         if (video == null)
             return null;
 
-        if (!string.IsNullOrWhiteSpace(update.Title))
-            video.Title = update.Title;
+        video.SetTitleFromSite(update.Title);
         video.Description = update.Description ?? video.Description;
         video.Uploader = update.Uploader ?? video.Uploader;
         video.UploadDate = update.UploadDate ?? video.UploadDate;

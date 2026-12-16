@@ -372,6 +372,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
     private bool ShouldAutoRecord(Video video) => Settings.AutoRecord switch
     {
+        // "Don't download" on its channel: nothing records or downloads its videos by itself
+        _ when video.Channel is { DontDownload: true } => false,
         AutoRecordMode.AllChannels => true,
         AutoRecordMode.AutoDownloadChannels => video.Channel is { IsSubscribed: true, AutoDownload: true },
         _ => false
@@ -429,9 +431,11 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
         var action = Settings.WhenStreamEnds;
         if (action == StreamEndAction.Automatic)
-            action = video.Channel is { IsSubscribed: true, AutoDownload: true } ? StreamEndAction.DownloadFinished : StreamEndAction.DoNothing;
-        var download = action == StreamEndAction.DownloadFinished ||
-                       (action == StreamEndAction.DownloadIfInterrupted && video.LiveRecording == LiveRecordingState.Interrupted);
+            action = video.Channel is { IsSubscribed: true, AutoDownload: true, DontDownload: false } ? StreamEndAction.DownloadFinished : StreamEndAction.DoNothing;
+        // "Don't download" on its channel: the finished stream stays in the library, not downloaded
+        var download = video.Channel is not { DontDownload: true } &&
+                       (action == StreamEndAction.DownloadFinished ||
+                        (action == StreamEndAction.DownloadIfInterrupted && video.LiveRecording == LiveRecordingState.Interrupted));
         _logger.LogInformation("Stream finished: {Url}, Recording={Recording}, Setting={Setting}, Action={Action}, Download={Download}",
             video.Url, video.LiveRecording, Settings.WhenStreamEnds, action, download);
         if (!download)

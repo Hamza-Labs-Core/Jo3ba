@@ -6,7 +6,7 @@
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.GeneralSection"
              x:DataType="vm:MainWindowViewModel">
 
-    <!-- General: how the app looks and behaves: theme, tray and system notifications, clipboard. -->
+    <!-- General: how the app looks and behaves: theme, playback, tray and system notifications, clipboard. -->
     <StackPanel>
         <settings:SettingRow Title="{DynamicResource Loc.General.Language}" Keywords="language locale translation Arabic RTL">
             <ComboBox AutomationProperties.Name="Interface language" Width="200"
@@ -61,6 +61,44 @@
             <ToggleSwitch AutomationProperties.Name="Video hover preview" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.EnableHoverPreview}"/>
         </settings:SettingRow>
+
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.General.Playback}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.General.Player}"
+                             Description="{DynamicResource Loc.General.PlayerHint}"
+                             Keywords="player play playback external mpv vlc mpc-hc iina default app program watch"
+                             Problem="{Binding SettingsScreen.Problems.ExternalPlayer}">
+            <ComboBox AutomationProperties.Name="Play videos with" Width="220"
+                      ItemsSource="{Binding SettingsScreen.PlayerChoices}"
+                      SelectedItem="{Binding SettingsScreen.PlayerChoice, Mode=TwoWay}"/>
+        </settings:SettingRow>
+        <StackPanel IsVisible="{Binding SettingsScreen.IsExternalPlayer}">
+            <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.General.PlayersFound}"
+                                 Description="{DynamicResource Loc.General.PlayersFoundHint}"
+                                 Keywords="player mpv vlc mpc-hc iina detected found installed">
+                <ComboBox AutomationProperties.Name="Players found on this computer" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding SettingsScreen.DetectedPlayers}"
+                          SelectedItem="{Binding SettingsScreen.SelectedDetectedPlayer, Mode=TwoWay}"
+                          IsEnabled="{Binding SettingsScreen.HasDetectedPlayers}"
+                          PlaceholderText="None found"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.General.PlayerProgram}"
+                                 Description="{DynamicResource Loc.General.PlayerProgramHint}"
+                                 Keywords="player program path executable mpv vlc mpc-hc iina">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding SettingsScreen.ExternalPlayerPath}" Watermark="Path to the player program"
+                             AutomationProperties.Name="Player program"/>
+                    <Button Grid.Column="1" Classes="SecondaryButton" Content="Browse…"
+                            AutomationProperties.Name="Browse player program"
+                            Click="BrowsePlayer_Click"/>
+                </Grid>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.General.PlayerArgs}"
+                                 Description="{DynamicResource Loc.General.PlayerArgsHint}"
+                                 Keywords="player arguments options command line file placeholder fullscreen">
+                <TextBox Text="{Binding Settings.ExternalPlayerArguments}" Watermark="Example: --fs {file}"
+                         AutomationProperties.Name="Player arguments"/>
+            </settings:SettingRow>
+        </StackPanel>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.General.Notifications}"/>
         <settings:SettingRow Title="{DynamicResource Loc.General.Startup}"

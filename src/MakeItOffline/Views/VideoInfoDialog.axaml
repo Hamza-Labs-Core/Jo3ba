@@ -67,6 +67,12 @@
                            TextWrapping="Wrap"
                            MaxLines="2"
                            Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <SelectableTextBlock Text="{Binding TitleOnSite}"
+                           FontSize="12"
+                           Margin="0,2,0,0"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasTitleOnSite}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
                 <SelectableTextBlock Text="{Binding ChannelName}"
                            FontSize="13"
                            Margin="0,4,0,0"

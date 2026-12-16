@@ -588,7 +588,7 @@ public partial class LibraryViewModel
         _videosToFile = [];
         _channelToFile = channel;
         PickedLibraryFolder = null;
-        LibraryFolderPickerTitle = $"Add the channel \"{channel.Name}\" to:";
+        LibraryFolderPickerTitle = $"Add the channel \"{channel.DisplayName}\" to:";
         IsLibraryFolderPickerOpen = true;
         _logger.LogInformation("Choosing a library folder for channel {ChannelId} {Name}", channel.Id, channel.Name);
     }
@@ -605,13 +605,13 @@ public partial class LibraryViewModel
             await _folderRepository.SetChannelLibraryFolderAsync(channel.Id, folderId);
             _logger.LogInformation("Channel {ChannelId} {Name} put in library folder {FolderId}", channel.Id, channel.Name, folderId?.ToString() ?? "none");
             ShowResult(folderId == null
-                ? $"Took the channel \"{channel.Name}\" out of its library folder. Files on disk were not moved."
-                : $"Added the channel \"{channel.Name}\" to library folder \"{folderName}\": all of its videos are in it, also ones downloaded later. Files on disk were not moved.");
+                ? $"Took the channel \"{channel.DisplayName}\" out of its library folder. Files on disk were not moved."
+                : $"Added the channel \"{channel.DisplayName}\" to library folder \"{folderName}\": all of its videos are in it, also ones downloaded later. Files on disk were not moved.");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error putting channel {ChannelId} in library folder {FolderId}", channel.Id, folderId?.ToString() ?? "none");
-            ShowResult($"Could not change the library folder of \"{channel.Name}\": {ex.Message}", isError: true);
+            ShowResult($"Could not change the library folder of \"{channel.DisplayName}\": {ex.Message}", isError: true);
         }
 
         await ReloadLibraryFoldersAsync();

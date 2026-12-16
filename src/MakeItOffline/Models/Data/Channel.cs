@@ -13,7 +13,28 @@ public partial class Channel : ObservableObject
 {
     public int Id { get; set; }
     public required string Url { get; set; }
+    /// <summary>The name the site reports. Checks keep it up to date, and the default download folder is named after it.</summary>
     public required string Name { get; set; }
+
+    /// <summary>
+    /// The name given to it in Jo3ba, shown instead of <see cref="Name"/>. Null when it was not renamed. Checks never
+    /// change it, and nothing on disk is named after it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName), nameof(IsRenamed), nameof(NameOnSiteText))]
+    private string? _customName;
+
+    /// <summary>The name shown in the app: the one it was renamed to, else the name on the site.</summary>
+    [NotMapped]
+    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Name : CustomName;
+
+    [NotMapped]
+    public bool IsRenamed => !string.IsNullOrWhiteSpace(CustomName);
+
+    /// <summary>"Name on the site: …" when renamed, for a tooltip; null otherwise.</summary>
+    [NotMapped]
+    public string? NameOnSiteText => IsRenamed ? $"Name on the site: {Name}" : null;
+
     public string? ChannelId { get; set; }
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
@@ -55,6 +76,28 @@ public partial class Channel : ObservableObject
 
     [ObservableProperty]
     private bool _autoDownload;
+
+    /// <summary>
+    /// "Don't check": Check All, checks of ticked rows, background checks and schedules skip it. Its own Check still
+    /// runs. It stays subscribed.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DontCheckMenuHeader))]
+    private bool _dontCheck;
+
+    /// <summary>
+    /// "Don't download": checks still add its new videos to the library, but nothing downloads them by itself:
+    /// no auto-download, no rule, no schedule and no "Download all pending".
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DontDownloadMenuHeader))]
+    private bool _dontDownload;
+
+    [NotMapped]
+    public string DontCheckMenuHeader => Services.SubscriptionSwitches.DontCheckMenuHeader(DontCheck);
+
+    [NotMapped]
+    public string DontDownloadMenuHeader => Services.SubscriptionSwitches.DontDownloadMenuHeader(DontDownload);
 
     /// <summary>
     /// Favourite channel: new videos discovered for this channel are automatically marked as favourites.

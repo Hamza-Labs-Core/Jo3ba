@@ -811,6 +811,7 @@ public class LibraryViewModelTests : IDisposable
         var (viewModel, video) = await CreateWithOneVideoAsync();
 
         viewModel.RequestDeleteVideoCommand.Execute(video);
+        await viewModel.DeleteFilesPlanTask;
 
         viewModel.IsDeleteConfirmOpen.Should().BeTrue();
         viewModel.VideoPendingDelete.Should().Be(video);
@@ -822,6 +823,7 @@ public class LibraryViewModelTests : IDisposable
     {
         var (viewModel, video) = await CreateWithOneVideoAsync();
         viewModel.RequestDeleteVideoCommand.Execute(video);
+        await viewModel.DeleteFilesPlanTask;
 
         viewModel.CancelDeleteVideoCommand.Execute(null);
 
@@ -834,6 +836,7 @@ public class LibraryViewModelTests : IDisposable
     {
         var (viewModel, video) = await CreateWithOneVideoAsync();
         viewModel.RequestDeleteVideoCommand.Execute(video);
+        await viewModel.DeleteFilesPlanTask;
 
         await viewModel.ConfirmDeleteVideoCommand.ExecuteAsync(null);
 

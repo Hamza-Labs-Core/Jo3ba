@@ -453,6 +453,20 @@ public class SubscriptionService : ISubscriptionService
             playlistId, normalized ?? "(default)");
     }
 
+    public async Task SetChannelSwitchesAsync(int channelId, bool dontCheck, bool dontDownload)
+    {
+        await _channelRepository.SetSwitchesAsync(channelId, dontCheck, dontDownload);
+        _logger.LogInformation("Channel switches set: ChannelId={ChannelId}, DontCheck={DontCheck}, DontDownload={DontDownload}",
+            channelId, dontCheck, dontDownload);
+    }
+
+    public async Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload)
+    {
+        await _playlistRepository.SetSwitchesAsync(playlistId, dontCheck, dontDownload);
+        _logger.LogInformation("Playlist switches set: PlaylistId={PlaylistId}, DontCheck={DontCheck}, DontDownload={DontDownload}",
+            playlistId, dontCheck, dontDownload);
+    }
+
     public async Task SetChannelVpnRouteAsync(int channelId, string? vpnRoute)
     {
         var normalized = VpnRoutes.Selection(vpnRoute);
@@ -2110,7 +2124,8 @@ public class SubscriptionService : ISubscriptionService
         try
         {
             // Check all subscribed channels
-            var channels = await _channelRepository.GetSubscribedAsync();
+            // "Don't check" leaves a subscription out of every check of many; each one left out is logged
+            var channels = SubscriptionSwitches.Checkable(await _channelRepository.GetSubscribedAsync(), "Check of all subscriptions", _logger);
             var channelCount = channels.Count();
             _logger.LogDebug("Found {Count} subscribed channels to check", channelCount);
 
@@ -2121,7 +2136,7 @@ public class SubscriptionService : ISubscriptionService
             }
 
             // Check all subscribed playlists
-            var playlists = await _playlistRepository.GetSubscribedAsync();
+            var playlists = SubscriptionSwitches.Checkable(await _playlistRepository.GetSubscribedAsync(), "Check of all subscriptions", _logger);
             var playlistCount = playlists.Count();
             _logger.LogDebug("Found {Count} subscribed playlists to check", playlistCount);
 

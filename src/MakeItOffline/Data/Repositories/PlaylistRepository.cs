@@ -105,6 +105,18 @@ public class PlaylistRepository : IPlaylistRepository
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
 
+    public async Task SetSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.DontCheck, dontCheck)
+                .SetProperty(item => item.DontDownload, dontDownload));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
     public async Task SetVpnRouteAsync(int playlistId, string? vpnRoute)
     {
         var normalized = string.IsNullOrWhiteSpace(vpnRoute) ? null : vpnRoute.Trim();
@@ -207,7 +219,7 @@ public class PlaylistRepository : IPlaylistRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         return await context.PlaylistVideos.AsNoTracking()
-            .Where(link => link.VideoId == videoId && link.Playlist.IsSubscribed && link.Playlist.AutoDownload)
+            .Where(link => link.VideoId == videoId && link.Playlist.IsSubscribed && link.Playlist.AutoDownload && !link.Playlist.DontDownload)
             .OrderBy(link => link.PlaylistId)
             .Select(link => link.Playlist)
             .FirstOrDefaultAsync();

@@ -89,7 +89,8 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         _videos, _subscriptions.Object, _notifications.Object, _recorder.Object, _queue.Object, _settings,
         () => _now, title => new RecordingLog(title, _operations), _ => { });
 
-    private async Task<Video> AddStreamAsync(VideoLiveStatus status, string id, bool autoDownload = false, string? route = null, DateTime? startsAt = null)
+    private async Task<Video> AddStreamAsync(VideoLiveStatus status, string id, bool autoDownload = false, string? route = null, DateTime? startsAt = null,
+        bool dontDownload = false)
     {
         var channel = await _channels.AddAsync(new Channel
         {
@@ -97,6 +98,7 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
             Name = $"Channel {id}",
             IsSubscribed = true,
             AutoDownload = autoDownload,
+            DontDownload = dontDownload,
             VpnRoute = route,
             CreatedAt = _now
         });
@@ -241,6 +243,35 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
 
         _recorder.Verify(r => r.RecordAsync(It.Is<Video>(v => v.Id == video.Id)), records ? Times.Once() : Times.Never());
         _shown.Single().SecondaryActionText.Should().Be(records ? null : "Record", "a stream being recorded needs no Record button");
+    }
+
+    [Theory]
+    [InlineData(AutoRecordMode.AutoDownloadChannels)]
+    [InlineData(AutoRecordMode.AllChannels)]
+    public async Task GoingLive_OfADontDownloadChannel_ShouldNotRecord(AutoRecordMode mode)
+    {
+        _settings.Livestreams.AutoRecord = mode;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "upcoming017", autoDownload: true, dontDownload: true);
+        Answer(video, LiveStatus.IsLive);
+
+        await Monitor().CheckNowAsync();
+
+        _recorder.Verify(r => r.RecordAsync(It.IsAny<Video>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(StreamEndAction.Automatic)]
+    [InlineData(StreamEndAction.DownloadFinished)]
+    public async Task EndedStream_OfADontDownloadChannel_ShouldNotDownload(StreamEndAction action)
+    {
+        _settings.Livestreams.WhenStreamEnds = action;
+        var video = await AddStreamAsync(VideoLiveStatus.Live, "livenow0018", autoDownload: true, dontDownload: true);
+        Answer(video, LiveStatus.WasLive);
+
+        var result = await Monitor().CheckNowAsync();
+
+        result.Queued.Should().Be(0);
+        _queue.Verify(q => q.AddToQueueAsync(video.Url, It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), It.IsAny<string?>()), Times.Never);
     }
 
     [Fact]

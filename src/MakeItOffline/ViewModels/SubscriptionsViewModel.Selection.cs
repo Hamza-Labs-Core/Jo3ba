@@ -241,6 +241,15 @@ public partial class SubscriptionsViewModel
         var playlistId = (row as Playlist)?.Id;
         LogSelection("DownloadPending", new { ChannelId = channelId, PlaylistId = playlistId });
 
+        // "Don't download" works as in Tartube: nothing of it downloads until the switch is off again
+        if (row is Channel { DontDownload: true } or Playlist { DontDownload: true })
+        {
+            var name = (row as Channel)?.Name ?? (row as Playlist)?.Name;
+            _logger.LogInformation("DownloadPending skipped for {Name}: Don't download is on", name ?? "(unknown)");
+            _ = ShowCheckStatusAsync($"Don't download is on for {name}. Turn it off to download its videos.");
+            return;
+        }
+
         _downloadPendingCts?.Cancel();
         _downloadPendingCts?.Dispose();
         var cts = new CancellationTokenSource();

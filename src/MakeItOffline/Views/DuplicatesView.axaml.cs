@@ -32,7 +32,7 @@ public partial class DuplicatesView : Window
                     return;
                 }
 
-                await PlayerWindow.ShowAsync(this, video);
+                await VideoPlayback.PlayAsync(this, video);
             }
         }
         catch (Exception ex)
