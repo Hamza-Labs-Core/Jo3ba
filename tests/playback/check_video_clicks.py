@@ -50,7 +50,7 @@ def main() -> int:
 
     application, mio_dll, data = (Path(a).resolve() for a in sys.argv[1:4])
     data.mkdir(parents=True, exist_ok=True)
-    roaming = data / "Roaming" / "Make-It-Offline"
+    roaming = data / "Roaming" / "Jo3ba"
     roaming.mkdir(parents=True, exist_ok=True)
     (roaming / "settings.json").write_text('{ "HasShownWelcomeScreen": true, "ClipboardMonitor": { "Enabled": false } }')
     clip = data / "clicks.mp4"
@@ -162,10 +162,10 @@ def main() -> int:
     try:
         wait_for(lambda: "ready" in mio("status"), "the app is ready", 120)
         wait_for(lambda: "LibVLC warm-up finished" in "".join(
-            found.read_text(errors="replace") for found in data.rglob("makeitoffline-*.log")),
+            found.read_text(errors="replace") for found in data.rglob("jo3ba-*.log")),
             "the video player engine has loaded", 240)
 
-        database = next(data.rglob("makeitoffline.db"))
+        database = next(data.rglob("jo3ba.db"))
         with sqlite3.connect(database, timeout=30) as connection:
             connection.execute(
                 "INSERT INTO Videos (CreatedAt, DownloadedAt, FilePath, Status, Title, Url) "
