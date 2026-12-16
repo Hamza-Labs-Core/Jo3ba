@@ -44,16 +44,16 @@ public sealed class ArchivedLivestreamsAndRegexTests : IDisposable
 
     private static Video Make(string title, VideoLiveStatus live = VideoLiveStatus.NotLive, string? uploader = null,
         string? description = null, int? channelId = null) => new()
-    {
-        Url = $"https://example.com/{Guid.NewGuid():N}",
-        Title = title,
-        Uploader = uploader,
-        Description = description,
-        Status = DownloadStatus.Queued,
-        LiveStatus = live,
-        ChannelId = channelId,
-        CreatedAt = DateTime.UtcNow
-    };
+        {
+            Url = $"https://example.com/{Guid.NewGuid():N}",
+            Title = title,
+            Uploader = uploader,
+            Description = description,
+            Status = DownloadStatus.Queued,
+            LiveStatus = live,
+            ChannelId = channelId,
+            CreatedAt = DateTime.UtcNow
+        };
 
     private static LibraryFilter Show(LibraryShow show, LibraryFilter? filter = null) =>
         LibraryShowFilter.Apply(filter ?? new LibraryFilter(), show, DateTime.UtcNow);
