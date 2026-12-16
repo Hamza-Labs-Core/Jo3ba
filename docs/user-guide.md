@@ -173,11 +173,15 @@ such as **Check for new videos**, **Download pending videos**, **Scan**, **Repai
 ### Views
 
 The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
-**Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted** and **Missing**.
+**Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted**, **Missing**,
+**Livestreams** and **Archived**. Each view shows how many videos it has.
 
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
   files** checks every downloaded video again.
+- **Livestreams** lists streams that have not started yet or are live now.
+- **Archived** lists the videos you archived with **Archive (keep)** in a video's menu. Auto-delete keeps them.
+  **Unarchive** takes a video out.
 
 ### Search and filters
 
@@ -186,6 +190,12 @@ Type in the search box. The search understands:
 - `"exact phrase"`
 - `-word` or `NOT word` to leave out a word, `a OR b` for either word
 - `title:word`, `uploader:word`, `description:word`, `tag:name`
+- `re:/pattern/` for a regular expression. It ignores case and looks in the title, uploader and description. For
+  example, `re:/episode \d+/` finds "Episode 12". Spaces are allowed between the slashes.
+- `title:re:/pattern/` to look in one field, and `-re:/pattern/` to leave out videos that match
+
+A pattern that is not valid shows a message under the search box. The rest of the search still runs. Regex search
+checks each video, so it is slower than word search on a large library. Add a word or a filter to make it faster.
 
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters

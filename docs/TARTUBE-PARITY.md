@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 98 Done (69%), 26 Partial, 19 Missing.**
+**143 Tartube features checked: 100 Done (70%), 25 Partial, 18 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 34 | 6 | 3 | 79% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
-| [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
-| [Search](#search) | 7 | 5 | 1 | 1 | 71% |
+| [Library and organisation](#library-and-organisation) | 27 | 19 | 3 | 5 | 70% |
+| [Search](#search) | 7 | 6 | 1 | 0 | 86% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 7 | 3 | 1 | 64% |
 | [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
 | [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **98** | **26** | **19** | **69%** |
+| **Total** | **143** | **100** | **25** | **18** | **70%** |
 
 ### Most important gaps
 
@@ -33,10 +33,10 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 6 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
 | 7 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
 | 8 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 9 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
+| 9 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
 | 10 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
+Also notable: the interface is only partly translated (about 15% of the text, ST6); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
 
 ### Needs confirming
 
@@ -144,10 +144,10 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI2 | List and thumbnail grid, details panel | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
 | LI3 | Large libraries | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
 | LI4 | Nested folders, drag videos into them | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. |
-| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Partial | `ViewModels/SystemViewItem.cs`: All, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Not downloaded | Livestreams and Archived filters exist in `Models/LibraryShow.cs`, but nothing in the UI opens them. |
+| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Done | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Livestreams lists upcoming and live streams, like Tartube. The Temporary folder is LI25. |
 | LI6 | Mark new, watched, unwatched; mark all not new | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
 | LI7 | Favourites, bookmarks, watch later | Done | Library menus and heart toggle; `tests/.../VideoMarksTests.cs` | |
-| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; `tests/.../VideoRepositoryArchiveTests.cs` | No view lists archived videos (LI5). |
+| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
 | LI9 | Tags and collections | Done | Organize drawer, video menus; `tests/.../LibraryViewModelTagsAndCollectionsTests.cs` | |
 | LI10 | Mark videos downloaded or not downloaded | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
 | LI11 | Video properties | Done | `Views/VideoInfoDialog.axaml` | Read-only; no test. |
@@ -173,8 +173,8 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
 | SE1 | Search title, description, uploader | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
-| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
-| SE3 | Regex search | Missing | | |
+| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`, `re:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
+| SE3 | Regex search | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
 | SE4 | Filters: uploader, length, size, dates, quality, format, tags | Done | `Models/LibraryFilter.cs`, `Views/Controls/LibraryFiltersPanel.axaml`; `tests/.../VideoRepositoryFilterTests.cs` | |
 | SE5 | Saved searches | Done | `Services/SavedSearchService.cs`; `tests/.../SavedSearchServiceTests.cs` | |
 | SE6 | Sort options | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, views or likes. |

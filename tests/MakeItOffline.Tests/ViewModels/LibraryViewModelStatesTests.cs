@@ -100,7 +100,7 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         var library = await CreateAsync();
 
         library.SystemViews.Select(v => v.Name).Should().Equal(
-            "All videos", "Not downloaded", "New", "Continue watching", "Watch later", "Bookmarks", "Favorites", "Unwatched", "Recent", "Unsorted", "Missing");
+            "All videos", "Not downloaded", "New", "Continue watching", "Watch later", "Bookmarks", "Favorites", "Unwatched", "Recent", "Unsorted", "Missing", "Livestreams", "Archived");
         library.SystemViews.Single(v => v.Show == LibraryShow.All).Count.Should().Be(4);
         library.SystemViews.Single(v => v.Show == LibraryShow.NotDownloaded).Count.Should().Be(1);
         library.SystemViews.Single(v => v.Show == LibraryShow.New).Count.Should().Be(1);
@@ -108,6 +108,26 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         library.SystemViews.Single(v => v.Show == LibraryShow.Unsorted).Count.Should().Be(1);
         library.SystemViews.Single(v => v.Show == LibraryShow.All).IsSelected.Should().BeTrue();
         library.NewCountsByChannel.Should().ContainKey(_channel.Id).WhoseValue.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task InvalidRegexInTheSearchBox_ShouldShowAMessageUntilItIsFixed()
+    {
+        await SeedAsync();
+        var library = await CreateAsync();
+
+        library.SearchQuery = "re:/(later/";
+        await WaitAsync(library);
+
+        library.HasSearchError.Should().BeTrue();
+        library.SearchError.Should().Contain("is not valid");
+
+        library.SearchQuery = "re:/^later$/";
+        await WaitAsync(library);
+
+        library.HasSearchError.Should().BeFalse();
+        library.SearchError.Should().BeNull();
+        Shown(library).Should().Equal("later");
     }
 
     [Fact]
