@@ -1186,7 +1186,16 @@
                       RenderOptions.BitmapInterpolationMode="LowQuality">
                 <Border.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="Open in default player" Click="OpenInDefaultPlayer"
+                    <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
+                              AutomationProperties.Name="Play"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
+                              AutomationProperties.Name="Open in built-in player"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
+                              AutomationProperties.Name="Open with default app"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <MenuItem Header="Open in browser"
@@ -1645,7 +1654,16 @@
                         ClipToBounds="True">
                   <Border.ContextMenu>
                     <ContextMenu>
-                      <MenuItem Header="Open in default player" Click="OpenInDefaultPlayer"
+                      <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
+                                AutomationProperties.Name="Play"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
+                                AutomationProperties.Name="Open in built-in player"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
+                                AutomationProperties.Name="Open with default app"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="Open in browser"

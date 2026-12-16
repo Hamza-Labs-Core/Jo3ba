@@ -335,4 +335,19 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _enableHoverPreview = true;
+
+    /// <summary>What plays a video from Play, Play All and Shuffle. The built-in player by default.</summary>
+    [ObservableProperty]
+    private VideoPlayerChoice _videoPlayer = VideoPlayerChoice.BuiltIn;
+
+    /// <summary>The player program used when <see cref="VideoPlayer"/> is <see cref="VideoPlayerChoice.External"/>.</summary>
+    [ObservableProperty]
+    private string _externalPlayerPath = string.Empty;
+
+    /// <summary>
+    /// Arguments for the external player. <c>{file}</c> stands for the video file; on its own it stands for every
+    /// file of Play All or Shuffle. Without it the files come last.
+    /// </summary>
+    [ObservableProperty]
+    private string _externalPlayerArguments = Services.ExternalPlayer.FilePlaceholder;
 }

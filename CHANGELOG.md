@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
+- Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
+- **Play** and **Open in built-in player** in a video's right-click menu in the Library.
+- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+
 ### Changed
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
-
-### Added
-- A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+- **Open in default player** in a video's menu is now called **Open with default app**.
+- Only the built-in player marks videos watched and saves where you stopped. Another player doesn't tell Jo3ba how far you got.
 
 ## [0.3.50-beta] - 2026-12-15
 
