@@ -1395,6 +1395,8 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#AddUrlDialog >> button:Record");
         await DoAsync("wait", $"{Items} >> row:{live} >> Stop recording", "--timeout", "60");
+        // Stopped before anything is recorded, the row is cancelled ("nothing was recorded"), not kept in the library
+        await DoAsync("wait", $"{Items} >> row:{live}", "--value", "KB", "--timeout", "30");
         await LookAsync();
         await DoAsync("click", $"{Items} >> row:{live} >> Stop recording");
         await DoAsync("wait", $"{Items} >> row:{live} >> Show in library", "--timeout", "60");

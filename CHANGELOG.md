@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
 - The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
 
+### Fixed
+- Pausing a download in the moment it starts no longer turns it into a cancelled download. It stays paused and can be resumed.
+
 ## [0.3.50-beta] - 2026-12-15
 
 ### Added

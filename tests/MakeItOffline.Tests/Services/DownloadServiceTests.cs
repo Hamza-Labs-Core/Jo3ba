@@ -1766,6 +1766,33 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadVideoAsync_PausedWhileGettingReady_ShouldStayPausedAndNotStartYtDlp()
+    {
+        // The queue shows the row as downloading (with Pause) before the download looks up its video
+        var item = new DownloadItem { Url = "https://example.com/paused-early", Title = "Paused early", Status = UiDownloadStatus.Downloading };
+        using var cts = new CancellationTokenSource();
+        var video = new Video { Id = 1, Url = item.Url, Title = item.Title, Status = DataDownloadStatus.Queued, CreatedAt = DateTime.UtcNow };
+        var repository = CreateDefaultVideoRepositoryMock(video);
+        repository.Setup(x => x.GetByUrlAsync(It.IsAny<string>()))
+            .ReturnsAsync(() =>
+            {
+                // Pause, as the queue does it: the status first, then the run is stopped
+                item.Status = UiDownloadStatus.Paused;
+                cts.Cancel();
+                return video;
+            });
+        var runner = new FakeYtDlpRunner();
+        var service = CreateService(videoRepository: repository.Object, runner: runner);
+
+        var result = await service.DownloadVideoAsync(item, cts.Token);
+
+        result.Should().BeFalse();
+        item.Status.Should().Be(UiDownloadStatus.Paused);
+        runner.DownloadCalls.Should().BeEmpty();
+        video.Status.Should().Be(DataDownloadStatus.Paused);
+    }
+
+    [Fact]
     public async Task ResumeDownloadAsync_ShouldLogResumeAction()
     {
         var settings = new AppSettings
