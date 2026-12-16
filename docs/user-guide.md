@@ -655,6 +655,11 @@ checks the copy, and uses it; the old folder stays, with a note `MOVED-TO-JO3BA.
 folder once the app works. If the copy fails too, the app keeps using the old folder and tries again at the next
 start. Each step is in the full log (`jo3ba-*.log`), in lines that start with `Data folders:`.
 
+If a `Jo3ba` folder with files in it is there already, nothing moves: the app keeps using the `Make-It-Offline`
+folders and says so in the log. Move the `Jo3ba` folder somewhere else to let it move your data at the next start.
+If the old app (Make-It-Offline) is still open, Jo3ba does not start and asks you to close it first, so the two never
+use the same files.
+
 The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update removes `MakeItOffline.Avalonia.exe`, so pin
 `Jo3ba.exe` to the taskbar or Start menu again. If **Start with the system** is on, the app changes the login entry
 to the new program itself.

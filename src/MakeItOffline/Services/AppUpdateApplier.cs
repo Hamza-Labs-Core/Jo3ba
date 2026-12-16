@@ -31,6 +31,9 @@ public sealed class AppUpdateApplyOptions
 
     internal Action<string, string>? CopyFileOverride { get; init; }
 
+    /// <summary>Starts the program after the update. Tests replace it so nothing is started.</summary>
+    internal Func<ProcessStartInfo, Process?>? StartProcessOverride { get; init; }
+
     public string[] ToArguments()
     {
         var args = new List<string>
@@ -272,7 +275,9 @@ public static class AppUpdateApplier
 
             if (!options.NoRelaunch)
             {
-                Relaunch(targetExecutable, normalizedTarget, log);
+                // A program that cannot be started is not a finished update: the catch below puts the previous
+                // version back, writes a failed result over this one and starts the previous version
+                Launch(targetExecutable, normalizedTarget, options, log);
             }
 
             return 0;
@@ -304,7 +309,14 @@ public static class AppUpdateApplier
                 if (File.Exists(restoredExecutable))
                 {
                     UpdateArchiveExtractor.EnsureExecutablePermissions(restoredExecutable);
-                    Relaunch(restoredExecutable, normalizedTarget, log);
+                    try
+                    {
+                        Launch(restoredExecutable, normalizedTarget, options, log);
+                    }
+                    catch (Exception relaunchError)
+                    {
+                        log.Write($"WARNING: Failed to start the previous version: {relaunchError}");
+                    }
                 }
             }
 
@@ -558,23 +570,18 @@ public static class AppUpdateApplier
         }
     }
 
-    private static void Relaunch(string executablePath, string workingDirectory, UpdaterLog log)
+    /// <summary>Starts the program. Throws when it cannot be started.</summary>
+    private static void Launch(string executablePath, string workingDirectory, AppUpdateApplyOptions options, UpdaterLog log)
     {
-        try
+        log.Write($"Relaunching application: {executablePath}");
+        var psi = new ProcessStartInfo
         {
-            log.Write($"Relaunching application: {executablePath}");
-            var psi = new ProcessStartInfo
-            {
-                FileName = executablePath,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false
-            };
-            Process.Start(psi);
-        }
-        catch (Exception ex)
-        {
-            log.Write($"WARNING: Failed to relaunch application: {ex}");
-        }
+            FileName = executablePath,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false
+        };
+        using var process = (options.StartProcessOverride ?? Process.Start)(psi)
+            ?? throw new InvalidOperationException($"{Path.GetFileName(executablePath)} could not be started.");
     }
 
     private sealed class UpdaterLog

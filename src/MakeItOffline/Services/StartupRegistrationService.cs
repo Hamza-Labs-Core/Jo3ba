@@ -21,8 +21,8 @@ public static class StartupRegistrationService
     public const string MacLabel = "com.jo3ba.app";
     public const string MacPlistFileName = MacLabel + ".plist";
 
-    // The entries of the versions from before the rename. They are removed when the entry is written or removed,
-    // so a login never starts the old program.
+    // The entries of the versions from before the rename. They are removed once the Jo3ba entry is written and
+    // checked (or removed), so a login never starts the old program and never loses its entry.
     public const string LegacyWindowsValueName = "MakeItOffline";
     public const string LegacyLinuxDesktopFileName = "make-it-offline.desktop";
     public const string LegacyMacPlistFileName = "com.makeitoffline.app.plist";
@@ -46,8 +46,10 @@ public static class StartupRegistrationService
         {
             if (OperatingSystem.IsWindows())
             {
-                RemoveLegacyWindowsEntry();
-                return ApplyWindows(enable, exe ?? string.Empty);
+                return ReplaceEntry(
+                    () => ApplyWindows(enable, exe ?? string.Empty),
+                    () => !enable || WindowsEntryExists(),
+                    RemoveLegacyWindowsEntry);
             }
 
             if (OperatingSystem.IsMacOS())
@@ -85,37 +87,74 @@ public static class StartupRegistrationService
     internal static bool ApplyLinuxAutostart(string autostartDirectory, bool enable, string executablePath)
     {
         var path = Path.Combine(autostartDirectory, LinuxDesktopFileName);
-        RemoveLegacyFile(Path.Combine(autostartDirectory, LegacyLinuxDesktopFileName));
-        if (!enable)
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-            Log.Information("Removed Linux autostart entry: {Path}", path);
-            return true;
-        }
-
-        Directory.CreateDirectory(autostartDirectory);
-        File.WriteAllText(path, BuildLinuxDesktopEntry(executablePath), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        Log.Information("Wrote Linux autostart entry: {Path}", path);
-        return true;
+        return ReplaceFileEntry(path, Path.Combine(autostartDirectory, LegacyLinuxDesktopFileName), enable,
+            BuildLinuxDesktopEntry(executablePath), "Linux autostart entry");
     }
 
     internal static bool ApplyMacLaunchAgent(string launchAgentsDirectory, bool enable, string executablePath)
     {
         var path = Path.Combine(launchAgentsDirectory, MacPlistFileName);
-        RemoveLegacyFile(Path.Combine(launchAgentsDirectory, LegacyMacPlistFileName));
-        if (!enable)
+        return ReplaceFileEntry(path, Path.Combine(launchAgentsDirectory, LegacyMacPlistFileName), enable,
+            BuildMacLaunchAgentPlist(executablePath), "macOS LaunchAgent entry");
+    }
+
+    /// <summary>
+    /// Writes (or removes) the Jo3ba entry, checks it, and only then removes the entry from before the rename. When
+    /// the new entry cannot be written, the old one stays, so the app still starts at login.
+    /// </summary>
+    internal static bool ReplaceEntry(Func<bool> applyNew, Func<bool> verifyNew, Action removeLegacy)
+    {
+        bool ok;
+        try
         {
-            if (File.Exists(path))
-                File.Delete(path);
-            Log.Information("Removed macOS LaunchAgent entry: {Path}", path);
-            return true;
+            ok = applyNew() && verifyNew();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Could not write the Jo3ba startup entry. The entry from before the rename stays.");
+            return false;
         }
 
-        Directory.CreateDirectory(launchAgentsDirectory);
-        File.WriteAllText(path, BuildMacLaunchAgentPlist(executablePath), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        Log.Information("Wrote macOS LaunchAgent entry: {Path}", path);
+        if (!ok)
+        {
+            Log.Warning("The Jo3ba startup entry could not be written or checked. The entry from before the rename stays.");
+            return false;
+        }
+
+        try
+        {
+            removeLegacy();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Could not remove the startup entry from before the rename");
+        }
+
         return true;
+    }
+
+    private static bool ReplaceFileEntry(string path, string legacyPath, bool enable, string content, string what)
+    {
+        return ReplaceEntry(
+            () =>
+            {
+                if (!enable)
+                {
+                    if (File.Exists(path))
+                        File.Delete(path);
+                    Log.Information("Removed {What}: {Path}", what, path);
+                    return true;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var temp = path + ".tmp";
+                File.WriteAllText(temp, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                File.Move(temp, path, overwrite: true);
+                Log.Information("Wrote {What}: {Path}", what, path);
+                return true;
+            },
+            () => !enable || (File.Exists(path) && File.ReadAllText(path) == content),
+            () => RemoveLegacyFile(legacyPath));
     }
 
     internal static string BuildLinuxDesktopEntry(string executablePath)
@@ -186,6 +225,27 @@ public static class StartupRegistrationService
         // reg.exe exits with 1 when there is no such value, which is the usual case
         if (process.ExitCode == 0)
             Log.Information("Removed the Windows startup entry from before the rename: {Value}", LegacyWindowsValueName);
+    }
+
+    private static bool WindowsEntryExists()
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "reg.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[] { "query", WindowsRunKey, "/v", WindowsValueName })
+            psi.ArgumentList.Add(argument);
+
+        using var process = Process.Start(psi);
+        if (process == null)
+            return false;
+
+        process.WaitForExit(5000);
+        return process.HasExited && process.ExitCode == 0;
     }
 
     private static bool ApplyWindows(bool enable, string executablePath)

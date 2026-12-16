@@ -93,7 +93,8 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
         string defaultPath,
         ILoggerService logger,
         Func<bool>? isBusy = null,
-        Func<AppSettings>? getSettings = null)
+        Func<AppSettings>? getSettings = null,
+        IReadOnlyList<string>? dataRoots = null)
     {
         _registryPath = AppPaths.NormalizePath(registryPath);
         _defaultPath = AppPaths.NormalizePath(defaultPath);
@@ -122,7 +123,7 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
                 throw new InvalidDataException("The database registry is invalid or corrupted.");
             }
 
-            _registry = loaded;
+            _registry = FindMovedLibraries(loaded, dataRoots ?? new[] { AppPaths.LocalRoot, AppPaths.RoamingRoot });
             var active = GetActiveProfile();
             if (!AppPaths.SamePath(active.DatabasePath, _defaultPath) && !File.Exists(active.DatabasePath))
             {
@@ -139,6 +140,32 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
             _registry = new("default", [new("default", "Default Library", _defaultPath, now, now)]);
             Save(_registry);
         }
+    }
+
+    /// <summary>
+    /// Libraries in the folders from before the rename that the data move put in the Jo3ba folders, when the move
+    /// could not change the registry yet (see <see cref="DataFolderMigration"/>). The registry is saved with the new
+    /// paths.
+    /// </summary>
+    private Registry FindMovedLibraries(Registry registry, IReadOnlyList<string> dataRoots)
+    {
+        var changed = false;
+        var profiles = registry.Profiles.Select(profile =>
+        {
+            if (File.Exists(profile.DatabasePath) || DataFolderMigration.MovedPath(profile.DatabasePath, dataRoots) is not { } moved)
+                return profile;
+
+            _logger.LogWarning("Library {Path} moved to {NewPath} with the data folder; opening it there", profile.DatabasePath, moved);
+            changed = true;
+            return profile with { DatabasePath = moved };
+        }).ToArray();
+
+        if (!changed)
+            return registry;
+
+        var updated = registry with { Profiles = profiles };
+        Save(updated);
+        return updated;
     }
 
     public IReadOnlyList<DatabaseProfile> GetProfiles() => Array.AsReadOnly(_registry.Profiles);

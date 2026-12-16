@@ -64,12 +64,42 @@ public static class LoginConfigFiles
     }
 
     /// <summary>Removes the files of downloads that never ended (a crash). Returns how many were removed.</summary>
-    public static int RemoveLeftovers()
+    public static int RemoveLeftovers() => RemoveLeftovers(Folder) + RemoveAbandonedLegacyFiles(AppPaths.LocalRoot);
+
+    /// <summary>
+    /// Removes the login files in the data folder from before the rename once its data was copied to the Jo3ba folder
+    /// (it has the note of <see cref="DataFolderMigration"/>), so no password stays there in plain text. The old
+    /// folder is not in use then: the migration only copies it while the old app is closed.
+    /// </summary>
+    internal static int RemoveAbandonedLegacyFiles(string localRoot)
     {
-        if (!Directory.Exists(Folder))
+        var legacy = Path.Combine(localRoot, AppPaths.LegacyFolderName);
+        if (!Directory.Exists(legacy) || DataFolderMigration.IsPending(legacy))
+            return 0;
+
+        var logins = Path.Combine(legacy, "temp", "logins");
+        if (!Directory.Exists(logins))
+            return 0;
+
+        try
+        {
+            Directory.Delete(logins, recursive: true);
+            Log.Information("Removed the login config files left in the folder from before the rename");
+            return 1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning("Could not remove the login config files left in the folder from before the rename: {ErrorType}", ex.GetType().Name);
+            return 0;
+        }
+    }
+
+    internal static int RemoveLeftovers(string loginsFolder)
+    {
+        if (!Directory.Exists(loginsFolder))
             return 0;
         var removed = 0;
-        foreach (var folder in Directory.GetDirectories(Folder))
+        foreach (var folder in Directory.GetDirectories(loginsFolder))
         {
             try
             {

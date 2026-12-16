@@ -104,4 +104,34 @@ public sealed class StartupRegistrationTests : IDisposable
         File.Exists(legacy).Should().BeFalse();
         File.Exists(Path.Combine(dir, StartupRegistrationService.MacPlistFileName)).Should().BeFalse();
     }
+
+    [Fact]
+    public void LinuxAutostart_WhenTheNewEntryCannotBeWritten_KeepsTheEntryFromBeforeTheRename()
+    {
+        var dir = Path.Combine(_tempDir, "autostart-blocked");
+        Directory.CreateDirectory(dir);
+        var legacy = Path.Combine(dir, StartupRegistrationService.LegacyLinuxDesktopFileName);
+        File.WriteAllText(legacy, "[Desktop Entry]\nExec=\"/opt/app/MakeItOffline.Avalonia\"\n");
+
+        // A folder in the place of the new entry: it cannot be written
+        Directory.CreateDirectory(Path.Combine(dir, StartupRegistrationService.LinuxDesktopFileName));
+
+        StartupRegistrationService.ApplyLinuxAutostart(dir, enable: true, "/opt/app/Jo3ba").Should().BeFalse();
+
+        File.Exists(legacy).Should().BeTrue("the app still starts at login through the old entry");
+    }
+
+    [Fact]
+    public void ReplaceEntry_RemovesTheOldEntryOnlyAfterTheNewOneIsChecked()
+    {
+        var removed = 0;
+
+        StartupRegistrationService.ReplaceEntry(() => true, () => false, () => removed++).Should().BeFalse();
+        StartupRegistrationService.ReplaceEntry(() => false, () => true, () => removed++).Should().BeFalse();
+        StartupRegistrationService.ReplaceEntry(() => throw new IOException("denied"), () => true, () => removed++).Should().BeFalse();
+        removed.Should().Be(0);
+
+        StartupRegistrationService.ReplaceEntry(() => true, () => true, () => removed++).Should().BeTrue();
+        removed.Should().Be(1);
+    }
 }

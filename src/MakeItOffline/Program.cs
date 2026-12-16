@@ -56,6 +56,16 @@ class Program
             Log.Write(warning ? LogEventLevel.Warning : LogEventLevel.Information, "Data folders: {Step}", text);
         }
 
+        // The app from before the rename still uses the data, or another Jo3ba is moving it: starting now would use
+        // folders another program writes to. Say what to do and stop; nothing was changed.
+        if (migration.Blocked)
+        {
+            Log.Warning("Jo3ba did not start: {Reason}", migration.BlockedMessage);
+            Log.CloseAndFlush();
+            Services.StartupBlockedMessage.Show(migration.BlockedMessage ?? "Jo3ba cannot start now.", args.Contains("--headless"));
+            Environment.Exit(3);
+        }
+
         try
         {
             // Check for diagnostics mode

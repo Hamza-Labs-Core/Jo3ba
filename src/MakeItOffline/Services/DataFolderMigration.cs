@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -16,9 +17,18 @@ namespace MakeItOffline.Avalonia.Services;
 /// folders on the first start of a version that uses them. It runs in Program.Main before logging starts, so it
 /// collects its steps for the log in <see cref="DataFolderMigrationReport"/>.
 /// <para>
-/// Data is never lost: a folder is renamed in one step, or copied, checked and only then put in place, with the old
-/// folder left as it was and a note in it. When neither works, the app keeps using the old folder
-/// (<see cref="AppPaths.ResolveDataFolder"/>) and tries again on the next start.
+/// Data is never lost or mixed:
+/// <list type="bullet">
+/// <item>Only one process moves the data at a time (a named mutex), and never while the app from before the rename
+/// still runs: then the start stops (<see cref="DataFolderMigrationReport.Blocked"/>) and nothing is touched.</item>
+/// <item>A whole folder moves as one unit: it is renamed in one step, or copied into a staging folder that carries a
+/// marker, checked, and only then put in place, with the old folder left as it was and a note in it.</item>
+/// <item>Nothing is merged. When a Jo3ba folder with data exists already, nothing moves and the app keeps using the
+/// old folders (<see cref="AppPaths.ResolveDataFolder"/>), with a line in the log.</item>
+/// <item>A journal (<see cref="JournalFileName"/>) records each move before it starts. Until the paths in the
+/// settings, the library registry and the libraries are changed, it stays, and the next start finishes the work
+/// before the library opens.</item>
+/// </list>
 /// </para>
 /// </summary>
 public sealed class DataFolderMigration
@@ -32,21 +42,54 @@ public sealed class DataFolderMigration
     /// <summary>The app's process name before the rename.</summary>
     public const string LegacyProcessName = "MakeItOffline.Avalonia";
 
-    private const string PartialSuffix = ".partial";
+    /// <summary>The journal of an unfinished move, in the local root (next to the data folders).</summary>
+    public const string JournalFileName = "Jo3ba-migration.json";
+
+    /// <summary>A staging folder for a copy is named this, then a unique id.</summary>
+    internal const string StagingPrefix = "Jo3ba.partial-";
+
+    /// <summary>The file that proves a staging folder was made by the migration, so it may be deleted.</summary>
+    internal const string StagingMarkerFileName = ".jo3ba-migration-staging";
+
+    /// <summary>How often the paths are tried again before the journal is given up.</summary>
+    internal const int MaxRewriteAttempts = 5;
+
+    /// <summary>
+    /// The columns of a library that hold file and folder paths. Only these are changed: titles, descriptions and
+    /// other text keep what they say, even when it looks like a path.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Table, string[] Columns)> PathColumns =
+    [
+        ("Videos", ["FilePath", "PartialFilePath", "ThumbnailFilePath", "InfoJsonPath", "ArchivePath"]),
+        ("Channels", ["ThumbnailFilePath", "BannerFilePath", "DownloadFolder"]),
+        ("Playlists", ["DownloadFolder"]),
+        ("DownloadQueue", ["SaveFolder", "OutputFilePath"]),
+        ("DownloadProfiles", ["Aria2Path", "StreamlinkPath"]),
+        ("SiteCredentials", ["CookiesFilePath"]),
+        ("SubtitleFiles", ["FilePath"]),
+        ("TranslationHistories", ["ResultFilePath"])
+    ];
+
+    // The folder with the plain-text login files of running downloads. It is never copied.
+    private static readonly string LoginsFolder = Path.Combine("temp", "logins");
+
+    private static readonly JsonSerializerOptions JournalJson = new() { WriteIndented = true };
 
     private readonly string _localRoot;
     private readonly string _roamingRoot;
     private readonly string _videosRoot;
+    private readonly List<string> _roots;
     private readonly DataFolderMigrationReport _report = new();
-
-    // Each old folder that moved, and where its contents are now
-    private readonly List<(string Old, string New)> _moved = [];
+    private Journal _journal = new();
 
     public DataFolderMigration(string localRoot, string roamingRoot, string videosRoot)
     {
         _localRoot = localRoot;
         _roamingRoot = roamingRoot;
         _videosRoot = videosRoot;
+        _roots = [localRoot];
+        if (!AppPaths.SamePath(roamingRoot, localRoot))
+            _roots.Add(roamingRoot);
     }
 
     /// <summary>Renames a folder. Tests replace it to act as if a file in the folder were open.</summary>
@@ -58,9 +101,17 @@ public sealed class DataFolderMigration
     /// <summary>Whether the app from before the rename still runs (for example its updater, closing).</summary>
     internal Func<bool> IsLegacyAppRunning { get; init; } = DefaultIsLegacyAppRunning;
 
+    /// <summary>Called after the journal is written, before the paths are changed. Tests stop there.</summary>
+    internal Action? BeforeRewrite { get; init; }
+
     internal int RenameAttempts { get; init; } = 10;
     internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(300);
     internal TimeSpan LegacyAppWait { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long to wait for another Jo3ba that is moving the data (a copy can take a while).</summary>
+    internal TimeSpan LockWait { get; init; } = TimeSpan.FromMinutes(10);
+
+    private string JournalPath => Path.Combine(_localRoot, JournalFileName);
 
     /// <summary>Moves the data of the user's folders. See <see cref="AppPaths"/>.</summary>
     public static DataFolderMigrationReport RunForCurrentUser()
@@ -80,43 +131,112 @@ public sealed class DataFolderMigration
         return report;
     }
 
+    /// <summary>The name of the mutex that lets one process at a time move the data under a local root.</summary>
+    internal static string MutexName(string localRoot)
+    {
+        var key = OperatingSystem.IsWindows() ? AppPaths.NormalizePath(localRoot).ToUpperInvariant() : AppPaths.NormalizePath(localRoot);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24];
+        return "Jo3ba-data-migration-" + hash;
+    }
+
     public DataFolderMigrationReport Run()
     {
-        var roots = new List<string> { _localRoot };
-        if (!AppPaths.SamePath(_roamingRoot, _localRoot))
-            roots.Add(_roamingRoot);
-
-        if (!roots.Any(NeedsMove))
+        // The usual start: nothing to move and no unfinished move. No lock, no waiting.
+        if (!File.Exists(JournalPath) && !_roots.Any(HasWorkToMove))
             return _report;
 
-        _report.Info($"Found data from before the rename in {string.Join(" and ", roots.Where(NeedsMove))}");
-        if (!WaitForLegacyApp())
+        using var mutex = new Mutex(initiallyOwned: false, MutexName(_localRoot));
+        if (!Acquire(mutex))
         {
-            _report.Warn("The app from before the rename is still running. The data stays in the old folders until the next start.");
+            _report.Block("Another Jo3ba is moving the data to the Jo3ba folders. Wait until it has finished, then start Jo3ba again.");
             return _report;
         }
 
-        foreach (var root in roots)
-            MoveRoot(root);
+        try
+        {
+            RunLocked();
+        }
+        finally
+        {
+            mutex.ReleaseMutex();
+        }
 
-        if (_moved.Count == 0)
-            return _report;
-
-        var roamingFolder = AppPaths.ResolveDataFolder(_roamingRoot);
-        var localFolder = AppPaths.ResolveDataFolder(_localRoot);
-        RewriteSettings(Path.Combine(roamingFolder, "settings.json"), pinDownloadFolder: true);
-        RewriteSettings(Path.Combine(localFolder, "appsettings.json"), pinDownloadFolder: false);
-        var registry = Path.Combine(roamingFolder, "databases.json");
-        var databases = RewriteSettings(registry, pinDownloadFolder: false);
-        RewriteDatabases(databases, AppPaths.DefaultDatabaseIn(localFolder));
-        _report.Info("Moving the data to the Jo3ba folders finished");
         return _report;
     }
 
-    private static bool NeedsMove(string root) =>
-        new[] { AppPaths.LegacyFolderName, AppPaths.OlderLegacyFolderName }
-            .Select(name => Path.Combine(root, name))
-            .Any(folder => Directory.Exists(folder) && !File.Exists(Path.Combine(folder, MovedNoteFileName)));
+    private bool Acquire(Mutex mutex)
+    {
+        try
+        {
+            if (mutex.WaitOne(TimeSpan.Zero))
+                return true;
+            _report.Info("Waiting for another Jo3ba that is moving the data");
+            return mutex.WaitOne(LockWait);
+        }
+        catch (AbandonedMutexException)
+        {
+            // A process that held it ended without releasing it: this one holds it now, and the journal says what
+            // was left unfinished
+            _report.Info("A Jo3ba that was moving the data ended before it finished. Going on from where it stopped.");
+            return true;
+        }
+    }
+
+    private void RunLocked()
+    {
+        _journal = LoadJournal();
+        var moving = _roots.Any(HasWorkToMove);
+        if (!moving && _journal.Moves.Count == 0)
+        {
+            DeleteJournal();
+            return;
+        }
+
+        if (moving)
+        {
+            _report.Info($"Found data from before the rename in {string.Join(" and ", _roots.Where(HasWorkToMove))}");
+            if (!WaitForLegacyApp())
+            {
+                _report.Block("The app from before the rename (Make-It-Offline) is still running. Close it, then start Jo3ba again. " +
+                              "Its data stays where it is until then.");
+                return;
+            }
+
+            if (FindConflict() is { } conflict)
+            {
+                _report.Warn($"Both {conflict.Legacy} and {conflict.Target} hold data. Jo3ba keeps using {conflict.Legacy} and moves nothing. " +
+                             $"To let Jo3ba move the data, close Jo3ba and move {conflict.Target} somewhere else.");
+            }
+            else
+            {
+                foreach (var root in _roots)
+                    MoveRoot(root);
+            }
+        }
+
+        FinishRewrites();
+    }
+
+    /// <summary>
+    /// Whether a root holds data to move: the old folder without the note, or an entry of the older folder whose
+    /// place in the Jo3ba folder is free.
+    /// </summary>
+    private static bool HasWorkToMove(string root)
+    {
+        if (IsPending(Path.Combine(root, AppPaths.LegacyFolderName)))
+            return true;
+
+        var older = Path.Combine(root, AppPaths.OlderLegacyFolderName);
+        var target = Path.Combine(root, AppPaths.FolderName);
+        return Directory.Exists(older) &&
+               Directory.EnumerateFileSystemEntries(older).Any(e => !Exists(Path.Combine(target, Path.GetFileName(e))));
+    }
+
+    /// <summary>Whether an old folder still holds the data: it exists and has no note saying it was copied.</summary>
+    internal static bool IsPending(string folder) =>
+        Directory.Exists(folder) && !File.Exists(Path.Combine(folder, MovedNoteFileName));
+
+    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
     private bool WaitForLegacyApp()
     {
@@ -149,164 +269,156 @@ public sealed class DataFolderMigration
         }
     }
 
+    /// <summary>
+    /// A Jo3ba folder with data next to an old folder that still holds data, which this migration did not make. An
+    /// empty Jo3ba folder is removed; it holds nothing to keep.
+    /// </summary>
+    private (string Legacy, string Target)? FindConflict()
+    {
+        foreach (var root in _roots)
+        {
+            var legacy = Path.Combine(root, AppPaths.LegacyFolderName);
+            var target = Path.Combine(root, AppPaths.FolderName);
+            if (!IsPending(legacy) || !Directory.Exists(target))
+                continue;
+
+            // A checked copy of this migration, put in place just before the start ended: only the note is missing
+            if (_journal.Has(legacy, target) && FindDifference(legacy, target) == null)
+                continue;
+
+            if (!Directory.EnumerateFileSystemEntries(target).Any())
+            {
+                Directory.Delete(target);
+                _report.Info($"Removed the empty folder {target}");
+                continue;
+            }
+
+            return (legacy, target);
+        }
+
+        return null;
+    }
+
     private void MoveRoot(string root)
     {
         var target = Path.Combine(root, AppPaths.FolderName);
         var legacy = Path.Combine(root, AppPaths.LegacyFolderName);
         var older = Path.Combine(root, AppPaths.OlderLegacyFolderName);
 
+        RemoveOwnStagingFolders(root);
+
         if (IsPending(legacy))
         {
-            var moved = Directory.Exists(target) ? MergeFolder(legacy, target) : MoveFolder(legacy, target);
-            if (!moved)
+            if (Directory.Exists(target))
             {
-                _report.Warn($"Keeping the data in {legacy}. The app tries again on the next start.");
+                // Only a copy of this migration that was put in place before the note could be written
+                // (FindConflict let it through because the journal names it)
+                WriteNote(legacy, CopiedNote(target));
+                RemoveLoginFiles(legacy);
+            }
+            else if (!MoveFolder(legacy, target))
+            {
+                _report.Warn($"Keeping the data in {legacy}. Jo3ba tries again on the next start.");
                 return;
             }
         }
 
-        // FFmpeg and the download archive were kept in this folder. Only once the main folder moved, so a failed
-        // move never makes a Jo3ba folder that would hide the old one.
-        if (IsPending(older))
-        {
-            if (Directory.Exists(target))
-                MergeFolder(older, target);
-            else
-                MoveFolder(older, target);
-        }
+        // FFmpeg and the download archive were kept in this folder. Each entry is renamed into the Jo3ba folder in one
+        // step, never copied, and only to a free place. Only once the main folder moved, so a failed move never makes
+        // a Jo3ba folder that would hide the old one.
+        if (Directory.Exists(older) && !IsPending(legacy))
+            MoveOlderEntries(older, target);
     }
-
-    private static bool IsPending(string folder) =>
-        Directory.Exists(folder) && !File.Exists(Path.Combine(folder, MovedNoteFileName));
 
     /// <summary>Puts a whole folder in the place of the new one, which does not exist yet.</summary>
     private bool MoveFolder(string source, string target)
     {
+        RecordMove(source, target);
         if (TryRename(source, target))
         {
-            _moved.Add((source, target));
             _report.Info($"Moved {source} to {target}");
             return true;
         }
 
         _report.Info($"Could not rename {source}. Copying it instead.");
-        var partial = target + PartialSuffix;
+        var staging = Path.Combine(Path.GetDirectoryName(target)!, StagingPrefix + Guid.NewGuid().ToString("N"));
         try
         {
-            if (Directory.Exists(partial))
-            {
-                _report.Info($"Removing {partial}, left by an earlier attempt");
-                Directory.Delete(partial, recursive: true);
-            }
+            Directory.CreateDirectory(staging);
+            File.WriteAllText(Path.Combine(staging, StagingMarkerFileName), $"Jo3ba is copying {source} here.");
 
-            var count = CopyTree(source, partial);
-            _report.Info($"Copied {count} files to {partial}");
-            var problem = FindDifference(source, partial);
+            var count = CopyTree(source, staging);
+            _report.Info($"Copied {count} files to {staging}");
+            var problem = FindDifference(source, staging);
             if (problem != null)
                 throw new IOException($"The copy is not the same as the original: {problem}");
 
             _report.Info("Checked the copy against the original");
-            Directory.Move(partial, target);
-            _moved.Add((source, target));
-            WriteNote(source, $"The app copied this folder to {target} and uses that copy now. " +
-                                      "This folder was left as it was. You can delete it once the app works.");
+            Directory.Move(staging, target);
+            TryDeleteFile(Path.Combine(target, StagingMarkerFileName));
+            WriteNote(source, CopiedNote(target));
             _report.Info($"Copied {source} to {target} and left the old folder in place");
+            RemoveLoginFiles(source);
             return true;
         }
         catch (Exception ex)
         {
             _report.Warn($"Could not copy {source} to {target}: {ex.Message}");
-            try
-            {
-                if (Directory.Exists(partial))
-                    Directory.Delete(partial, recursive: true);
-            }
-            catch (Exception cleanup)
-            {
-                _report.Warn($"Could not remove the unfinished copy {partial}: {cleanup.Message}");
-            }
-
+            DeleteStagingFolder(staging);
             return false;
         }
     }
 
-    /// <summary>Moves what is in an old folder into the new one, which exists already. Nothing is overwritten.</summary>
-    private bool MergeFolder(string source, string target)
+    private static string CopiedNote(string target) =>
+        $"Jo3ba copied this folder to {target} and uses that copy now. " +
+        "This folder was left as it was. You can delete it once Jo3ba works.";
+
+    /// <summary>Renames each entry of the older folder into the Jo3ba folder, where its place is free.</summary>
+    private void MoveOlderEntries(string older, string target)
     {
-        var left = new List<string>();
-        foreach (var entry in Directory.EnumerateFileSystemEntries(source).ToList())
+        Directory.CreateDirectory(target);
+        foreach (var entry in Directory.EnumerateFileSystemEntries(older).ToList())
         {
-            var name = Path.GetFileName(entry);
-            var destination = Path.Combine(target, name);
-            if (File.Exists(destination) || Directory.Exists(destination))
+            var destination = Path.Combine(target, Path.GetFileName(entry));
+            if (Exists(destination))
             {
-                _report.Warn($"Left {entry} where it is: {destination} exists already");
-                left.Add(name);
+                _report.Info($"Left {entry} where it is: {destination} exists already");
                 continue;
             }
 
+            RecordMove(entry, destination);
             try
             {
                 if (Directory.Exists(entry))
                 {
                     if (!TryRename(entry, destination))
-                    {
-                        CopyTree(entry, destination + PartialSuffix);
-                        var problem = FindDifference(entry, destination + PartialSuffix);
-                        if (problem != null)
-                            throw new IOException($"The copy is not the same as the original: {problem}");
-                        Directory.Move(destination + PartialSuffix, destination);
-                        left.Add(name);
-                        _report.Info($"Copied {entry} to {destination} and left the original");
-                    }
-                    else
-                    {
-                        _report.Info($"Moved {entry} to {destination}");
-                    }
+                        throw new IOException("it is in use");
                 }
                 else
                 {
                     File.Move(entry, destination);
-                    _report.Info($"Moved {entry} to {destination}");
                 }
 
-                _moved.Add((entry, destination));
+                _report.Info($"Moved {entry} to {destination}");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _report.Warn($"Could not move {entry} to {destination}: {ex.Message}");
-                left.Add(name);
-                try
-                {
-                    if (Directory.Exists(destination + PartialSuffix))
-                        Directory.Delete(destination + PartialSuffix, recursive: true);
-                }
-                catch (Exception cleanup)
-                {
-                    _report.Warn($"Could not remove the unfinished copy {destination + PartialSuffix}: {cleanup.Message}");
-                }
+                _report.Warn($"Could not move {entry} to {destination}: {ex.Message}. Jo3ba tries again on the next start.");
             }
         }
 
-        if (left.Count == 0)
+        try
         {
-            try
+            if (!Directory.EnumerateFileSystemEntries(older).Any())
             {
-                Directory.Delete(source);
-                _report.Info($"Removed the empty folder {source}");
-            }
-            catch (Exception ex)
-            {
-                _report.Warn($"Could not remove the empty folder {source}: {ex.Message}");
+                Directory.Delete(older);
+                _report.Info($"Removed the empty folder {older}");
             }
         }
-        else
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            WriteNote(source, $"The app moved what it could from this folder to {target}. " +
-                                      $"These were left here: {string.Join(", ", left)}.");
+            _report.Warn($"Could not remove the empty folder {older}: {ex.Message}");
         }
-
-        return true;
     }
 
     private bool TryRename(string source, string target)
@@ -329,41 +441,70 @@ public sealed class DataFolderMigration
         return false;
     }
 
+    /// <summary>Whether a path is the login folder of a data folder, or inside it.</summary>
+    private static bool IsLoginFiles(string relative)
+    {
+        var normalized = relative.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        return normalized.Equals(LoginsFolder, StringComparison.OrdinalIgnoreCase) ||
+               normalized.StartsWith(LoginsFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     private int CopyTree(string source, string target)
     {
         Directory.CreateDirectory(target);
         var count = 0;
         foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
-            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
+        {
+            var relative = Path.GetRelativePath(source, directory);
+            if (!IsLoginFiles(relative))
+                Directory.CreateDirectory(Path.Combine(target, relative));
+        }
 
         foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
-            CopyFile(file, Path.Combine(target, Path.GetRelativePath(source, file)));
+            var relative = Path.GetRelativePath(source, file);
+            if (IsLoginFiles(relative))
+                continue;
+            CopyFile(file, Path.Combine(target, relative));
             count++;
         }
 
         return count;
     }
 
-    /// <summary>The first file that differs between a folder and its copy, or null when they are the same.</summary>
+    /// <summary>
+    /// The first file that differs between a folder and its copy, or null when they are the same. The login files of
+    /// running downloads are never copied, so they are not compared.
+    /// </summary>
     internal static string? FindDifference(string source, string copy)
     {
         foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(source, file);
+            if (IsLoginFiles(relative))
+                continue;
             var copied = Path.Combine(copy, relative);
             if (!File.Exists(copied))
                 return $"{relative} is missing";
             if (new FileInfo(file).Length != new FileInfo(copied).Length)
                 return $"{relative} has another size";
 
-            // The library and settings are compared byte for byte; the rest (thumbnails, logs) by size
-            var extension = Path.GetExtension(file);
-            if (extension is ".db" or ".json" && !SameContent(file, copied))
+            // The libraries (with their -wal and -shm files), settings and keys are compared byte for byte; the rest
+            // (thumbnails, logs) by size
+            if (IsComparedByContent(file) && !SameContent(file, copied))
                 return $"{relative} has other contents";
         }
 
         return null;
+    }
+
+    private static bool IsComparedByContent(string file)
+    {
+        var name = Path.GetFileName(file);
+        var extension = Path.GetExtension(file);
+        return extension is ".db" or ".json" or ".key" or ".conf" ||
+               name.EndsWith(".db-wal", StringComparison.OrdinalIgnoreCase) ||
+               name.EndsWith(".db-shm", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool SameContent(string a, string b)
@@ -373,49 +514,308 @@ public sealed class DataFolderMigration
         return SHA256.HashData(first).AsSpan().SequenceEqual(SHA256.HashData(second));
     }
 
+    /// <summary>Removes the staging folders an earlier attempt left. Only those with the marker this migration writes.</summary>
+    private void RemoveOwnStagingFolders(string root)
+    {
+        if (!Directory.Exists(root))
+            return;
+
+        foreach (var folder in Directory.EnumerateDirectories(root, StagingPrefix + "*").ToList())
+        {
+            if (File.Exists(Path.Combine(folder, StagingMarkerFileName)))
+            {
+                _report.Info($"Removing {folder}, left by an earlier attempt");
+                DeleteStagingFolder(folder);
+            }
+            else
+            {
+                _report.Info($"Left {folder} alone: Jo3ba did not make it");
+            }
+        }
+    }
+
+    private void DeleteStagingFolder(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder) && File.Exists(Path.Combine(folder, StagingMarkerFileName)))
+                Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _report.Warn($"Could not remove the unfinished copy {folder}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Deletes the login files of downloads in an old folder that is no longer used. They hold passwords in plain
+    /// text and are never copied; with the old app closed, no download uses them.
+    /// </summary>
+    private void RemoveLoginFiles(string oldFolder)
+    {
+        var logins = Path.Combine(oldFolder, LoginsFolder);
+        try
+        {
+            if (Directory.Exists(logins))
+            {
+                Directory.Delete(logins, recursive: true);
+                _report.Info($"Removed the login files left in {logins}");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _report.Warn($"Could not remove the login files left in {logins}: {ex.Message}");
+        }
+    }
+
     private void WriteNote(string folder, string text)
     {
         try
         {
             File.WriteAllText(Path.Combine(folder, MovedNoteFileName), $"Jo3ba{Environment.NewLine}{text}{Environment.NewLine}");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // The journal still names this move: the next start writes the note
             _report.Warn($"Could not leave a note in {folder}: {ex.Message}");
         }
     }
 
-    /// <summary>The path in the new folder for a path in an old one, or null when it was not in a moved folder.</summary>
-    internal string? NewPathFor(string path)
+    private static void TryDeleteFile(string path)
     {
-        foreach (var (oldPath, newPath) in _moved)
+        try
         {
-            var rest = RestOf(path, oldPath);
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A marker left in the Jo3ba folder does no harm
+        }
+    }
+
+    // ---- The journal ----
+
+    private sealed class Journal
+    {
+        public List<JournalMove> Moves { get; set; } = [];
+        public int RewriteAttempts { get; set; }
+
+        public bool Has(string old, string @new) =>
+            Moves.Any(m => AppPaths.SamePath(m.Old, old) && AppPaths.SamePath(m.New, @new));
+    }
+
+    private sealed record JournalMove(string Old, string New);
+
+    private Journal LoadJournal()
+    {
+        if (!File.Exists(JournalPath))
+            return new Journal();
+
+        try
+        {
+            var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText(JournalPath)) ?? new Journal();
+            journal.Moves = (journal.Moves ?? []).Where(m => !string.IsNullOrWhiteSpace(m.Old) && !string.IsNullOrWhiteSpace(m.New)).ToList();
+            _report.Info($"Going on with an unfinished move ({journal.Moves.Count} folders, {journal.RewriteAttempts} earlier attempts)");
+            return journal;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // Without the journal, the moves are found again from the folders themselves
+            _report.Warn($"Could not read {JournalPath}: {ex.Message}. Looking at the folders instead.");
+            return RebuildJournal();
+        }
+    }
+
+    /// <summary>The moves that the folders show were done: the old folder is gone or has the note, the new one is there.</summary>
+    private Journal RebuildJournal()
+    {
+        var journal = new Journal();
+        foreach (var root in _roots)
+        {
+            var legacy = Path.Combine(root, AppPaths.LegacyFolderName);
+            var target = Path.Combine(root, AppPaths.FolderName);
+            if (Directory.Exists(target) && !IsPending(legacy))
+                journal.Moves.Add(new JournalMove(legacy, target));
+        }
+
+        return journal;
+    }
+
+    /// <summary>Writes the move into the journal before it starts, so a crash during it is found on the next start.</summary>
+    private void RecordMove(string old, string @new)
+    {
+        if (!_journal.Has(old, @new))
+            _journal.Moves.Add(new JournalMove(old, @new));
+        SaveJournal();
+    }
+
+    private void SaveJournal()
+    {
+        Directory.CreateDirectory(_localRoot);
+        var temp = JournalPath + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(_journal, JournalJson));
+        File.Move(temp, JournalPath, overwrite: true);
+    }
+
+    private void DeleteJournal()
+    {
+        try
+        {
+            if (File.Exists(JournalPath))
+                File.Delete(JournalPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _report.Warn($"Could not remove {JournalPath}: {ex.Message}");
+        }
+    }
+
+    /// <summary>A move is done when the old place is gone (or has the note) and the new one is there.</summary>
+    private static bool IsDone(JournalMove move) =>
+        Exists(move.New) && (!Exists(move.Old) || (Directory.Exists(move.Old) && File.Exists(Path.Combine(move.Old, MovedNoteFileName))));
+
+    private static bool CanStillMove(JournalMove move) =>
+        (Exists(move.Old) && !Exists(move.New)) ||
+        (string.Equals(Path.GetFileName(move.Old.TrimEnd('/', '\\')), AppPaths.LegacyFolderName, StringComparison.OrdinalIgnoreCase) &&
+         IsPending(move.Old));
+
+    // ---- Changing the paths ----
+
+    /// <summary>
+    /// Changes the paths in the settings, the library registry and the libraries for every move that is done. Each
+    /// change can run again without harm, so an unfinished one is simply done again on the next start.
+    /// </summary>
+    private void FinishRewrites()
+    {
+        var done = _journal.Moves.Where(IsDone).ToList();
+
+        // A move that can no longer happen (something took the new place, or the old place is gone) is dropped, so
+        // the journal does not stay for ever. The main folder stays while it still holds the data: the next start
+        // moves it, or finds the copy and writes the note.
+        var stale = _journal.Moves.Where(m => !IsDone(m) && !CanStillMove(m)).ToList();
+        foreach (var move in stale)
+        {
+            _report.Info($"Not moving {move.Old} any more: {move.New} is taken or {move.Old} is gone");
+            _journal.Moves.Remove(move);
+        }
+
+        var unfinished = _journal.Moves.Count - done.Count;
+        if (done.Count == 0)
+        {
+            if (unfinished == 0)
+                DeleteJournal();
+            else if (stale.Count > 0)
+                SaveJournal();
+            return;
+        }
+
+        _journal.RewriteAttempts++;
+        SaveJournal();
+        BeforeRewrite?.Invoke();
+
+        var ok = true;
+        var roamingFolder = AppPaths.ResolveDataFolder(_roamingRoot);
+        var localFolder = AppPaths.ResolveDataFolder(_localRoot);
+        ok &= RewriteSettings(Path.Combine(roamingFolder, "settings.json"), done, pinDownloadFolder: true, out _);
+        ok &= RewriteSettings(Path.Combine(localFolder, "appsettings.json"), done, pinDownloadFolder: false, out _);
+        ok &= RewriteSettings(Path.Combine(roamingFolder, "databases.json"), done, pinDownloadFolder: false, out var databases);
+        ok &= RewriteDatabases(databases, AppPaths.DefaultDatabaseIn(localFolder), done);
+
+        if (ok && unfinished == 0)
+        {
+            DeleteJournal();
+            _report.Info("Moving the data to the Jo3ba folders finished");
+        }
+        else if (!ok && _journal.RewriteAttempts >= MaxRewriteAttempts)
+        {
+            DeleteJournal();
+            _report.Warn($"Gave up changing the paths after {_journal.RewriteAttempts} attempts. " +
+                         "Jo3ba still finds the libraries in the Jo3ba folders; avatars and banners are fetched again.");
+        }
+        else if (!ok)
+        {
+            _report.Warn("Some paths could not be changed yet. Jo3ba tries again on the next start.");
+        }
+    }
+
+    /// <summary>The path in the new folder for a path in an old one, or null when it was not in a moved folder.</summary>
+    private static string? NewPathFor(string path, IReadOnlyList<JournalMove> moves)
+    {
+        foreach (var move in moves)
+        {
+            var rest = RestOf(path, move.Old);
             if (rest != null)
-                return newPath + rest;
+                return move.New + rest;
         }
 
         return null;
     }
 
-    private static string? RestOf(string path, string folder)
+    /// <summary>
+    /// What follows a folder in a path (empty, or starting with a separator), or null when the path is not in it.
+    /// Both separators count on Windows, and the case is ignored there, the way Windows compares paths.
+    /// </summary>
+    internal static string? RestOf(string path, string folder)
     {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (!path.StartsWith(folder, comparison))
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(folder))
             return null;
-        var rest = path[folder.Length..];
-        return rest.Length == 0 || rest[0] == '/' || rest[0] == '\\' ? rest : null;
+
+        var windows = OperatingSystem.IsWindows();
+        var trimmed = folder.TrimEnd('/', windows ? '\\' : '/');
+        if (path.Length < trimmed.Length)
+            return null;
+
+        for (var i = 0; i < trimmed.Length; i++)
+        {
+            var a = path[i];
+            var b = trimmed[i];
+            if (a == b)
+                continue;
+            if (windows && IsSeparator(a) && IsSeparator(b))
+                continue;
+            if (windows && char.ToUpperInvariant(a) == char.ToUpperInvariant(b))
+                continue;
+            return null;
+        }
+
+        var rest = path[trimmed.Length..];
+        return rest.Length == 0 || rest[0] == '/' || (windows && rest[0] == '\\') ? rest : null;
+
+        static bool IsSeparator(char c) => c is '/' or '\\';
     }
 
     /// <summary>
-    /// Changes the paths in a settings file that point into a moved folder. Returns the database paths in it
-    /// (for databases.json), after the change.
+    /// The place of a library after the move, for a path in an old folder whose file is gone. Null when the path is
+    /// not in an old folder, or the file is not in the Jo3ba folder either.
     /// </summary>
-    private List<string> RewriteSettings(string file, bool pinDownloadFolder)
+    public static string? MovedPath(string path, IEnumerable<string> roots)
     {
-        var databases = new List<string>();
+        foreach (var root in roots)
+        {
+            var target = Path.Combine(root, AppPaths.FolderName);
+            foreach (var name in new[] { AppPaths.LegacyFolderName, AppPaths.OlderLegacyFolderName })
+            {
+                var rest = RestOf(path, Path.Combine(root, name));
+                if (rest == null)
+                    continue;
+                var candidate = target + rest;
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Changes the paths in a settings file that point into a moved folder, keeping the file as it was next to it
+    /// the first time. Gives the database paths in it (for databases.json), after the change.
+    /// </summary>
+    private bool RewriteSettings(string file, IReadOnlyList<JournalMove> moves, bool pinDownloadFolder, out List<string> databases)
+    {
+        databases = [];
         if (!File.Exists(file))
-            return databases;
+            return true;
 
         try
         {
@@ -425,30 +825,34 @@ public sealed class DataFolderMigration
                 AllowTrailingCommas = true
             });
             if (root == null)
-                return databases;
+                return true;
 
-            var changed = RewriteNode(root, databases);
+            var changed = RewriteNode(root, databases, moves);
             if (pinDownloadFolder && root is JsonObject settings)
-                changed |= PinDownloadFolder(settings);
+                changed += PinDownloadFolder(settings);
 
             if (changed > 0)
             {
-                File.Copy(file, file + SettingsBackupSuffix, overwrite: true);
+                // The first backup holds the file from before the rename; a later attempt never overwrites it
+                var backup = file + SettingsBackupSuffix;
+                if (!File.Exists(backup))
+                    File.Copy(file, backup);
                 var temp = file + ".tmp";
                 File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
                 File.Move(temp, file, overwrite: true);
-                _report.Info($"Changed {changed} paths in {file}; the old file is {file + SettingsBackupSuffix}");
+                _report.Info($"Changed {changed} paths in {file}; the old file is {backup}");
             }
+
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
             _report.Warn($"Could not change the paths in {file}: {ex.Message}");
+            return false;
         }
-
-        return databases;
     }
 
-    private int RewriteNode(JsonNode node, List<string> databases)
+    private static int RewriteNode(JsonNode node, List<string> databases, IReadOnlyList<JournalMove> moves)
     {
         var changed = 0;
         switch (node)
@@ -458,7 +862,7 @@ public sealed class DataFolderMigration
                 {
                     if (child is JsonValue value && value.TryGetValue<string>(out var text))
                     {
-                        var updated = NewPathFor(text);
+                        var updated = NewPathFor(text, moves);
                         if (updated != null)
                         {
                             obj[key] = updated;
@@ -470,7 +874,7 @@ public sealed class DataFolderMigration
                     }
                     else if (child != null)
                     {
-                        changed += RewriteNode(child, databases);
+                        changed += RewriteNode(child, databases, moves);
                     }
                 }
 
@@ -480,7 +884,7 @@ public sealed class DataFolderMigration
                 {
                     if (array[i] is JsonValue value && value.TryGetValue<string>(out var text))
                     {
-                        if (NewPathFor(text) is { } updated)
+                        if (NewPathFor(text, moves) is { } updated)
                         {
                             array[i] = updated;
                             changed++;
@@ -488,7 +892,7 @@ public sealed class DataFolderMigration
                     }
                     else if (array[i] is { } child)
                     {
-                        changed += RewriteNode(child, databases);
+                        changed += RewriteNode(child, databases, moves);
                     }
                 }
 
@@ -521,8 +925,9 @@ public sealed class DataFolderMigration
     /// Changes the paths in the libraries that point into a moved folder (cached avatars, banners, thumbnails), and
     /// moves the backups of other libraries, which are kept in folders named after the library's path.
     /// </summary>
-    private void RewriteDatabases(List<string> registered, string defaultDatabase)
+    private bool RewriteDatabases(List<string> registered, string defaultDatabase, IReadOnlyList<JournalMove> moves)
     {
+        var ok = true;
         var paths = registered.Append(defaultDatabase)
             .Where(File.Exists)
             .DistinctBy(p => OperatingSystem.IsWindows() ? Path.GetFullPath(p).ToUpperInvariant() : Path.GetFullPath(p))
@@ -532,19 +937,25 @@ public sealed class DataFolderMigration
         {
             try
             {
-                var count = RewriteDatabase(path);
+                var count = RewriteDatabase(path, moves);
                 _report.Info(count > 0 ? $"Changed {count} paths in {path}" : $"No paths to change in {path}");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                _report.Warn($"Could not change the paths in {path}: {ex.Message}. Avatars and banners are fetched again.");
+                ok = false;
+                _report.Warn($"Could not change the paths in {path}: {ex.Message}");
             }
         }
 
-        MoveLibraryBackups(registered, defaultDatabase);
+        MoveLibraryBackups(registered, defaultDatabase, moves);
+        return ok;
     }
 
-    private int RewriteDatabase(string path)
+    /// <summary>
+    /// Changes the paths in the known path columns (<see cref="PathColumns"/>). The rows are read and compared here,
+    /// with the same rules as the settings (<see cref="RestOf"/>), and written back by row id.
+    /// </summary>
+    private static int RewriteDatabase(string path, IReadOnlyList<JournalMove> moves)
     {
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -554,60 +965,46 @@ public sealed class DataFolderMigration
         }.ToString());
         connection.Open();
 
-        var tables = new List<(string Name, bool Virtual)>();
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'";
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                var sql = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
-                tables.Add((reader.GetString(0), sql.StartsWith("CREATE VIRTUAL", StringComparison.OrdinalIgnoreCase)));
-            }
-        }
-
-        // The search index and its own tables follow the library through its triggers
-        var virtualTables = tables.Where(t => t.Virtual).Select(t => t.Name).ToList();
-        var plain = tables.Where(t => !t.Virtual && !virtualTables.Any(v => t.Name.StartsWith(v + "_", StringComparison.Ordinal)))
-            .Select(t => t.Name).ToList();
+        // The folder names are plain ASCII, which LIKE compares without case everywhere. It only narrows the rows;
+        // the comparison that counts is RestOf.
+        var names = moves.Select(m => Path.GetFileName(m.Old.TrimEnd('/', '\\')))
+            .Where(n => n.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (names.Count == 0)
+            return 0;
 
         using var transaction = connection.BeginTransaction();
         var changed = 0;
-        foreach (var table in plain)
+        foreach (var (table, wanted) in PathColumns)
         {
-            var columns = new List<string>();
-            using (var info = connection.CreateCommand())
+            var columns = ColumnsOf(connection, transaction, table);
+            foreach (var column in wanted.Where(c => columns.Contains(c)))
             {
-                info.Transaction = transaction;
-                info.CommandText = $"PRAGMA table_info(\"{table.Replace("\"", "\"\"")}\")";
-                using var reader = info.ExecuteReader();
-                while (reader.Read())
+                var updates = new List<(long RowId, string Value)>();
+                using (var select = connection.CreateCommand())
                 {
-                    var type = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
-                    if (type.Length == 0 || type.Contains("TEXT", StringComparison.OrdinalIgnoreCase) ||
-                        type.Contains("CHAR", StringComparison.OrdinalIgnoreCase))
-                        columns.Add(reader.GetString(1));
-                }
-            }
+                    select.Transaction = transaction;
+                    var filter = string.Join(" OR ", names.Select((_, i) => $"\"{column}\" LIKE $p{i} ESCAPE '\\'"));
+                    select.CommandText = $"SELECT rowid, \"{column}\" FROM \"{table}\" WHERE typeof(\"{column}\") = 'text' AND ({filter})";
+                    for (var i = 0; i < names.Count; i++)
+                        select.Parameters.AddWithValue($"$p{i}", "%" + EscapeLike(names[i]) + "%");
 
-            foreach (var column in columns)
-            {
-                foreach (var (oldPath, newPath) in _moved)
+                    using var reader = select.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        if (NewPathFor(reader.GetString(1), moves) is { } updated)
+                            updates.Add((reader.GetInt64(0), updated));
+                    }
+                }
+
+                foreach (var (rowId, value) in updates)
                 {
                     using var update = connection.CreateCommand();
                     update.Transaction = transaction;
-                    var t = table.Replace("\"", "\"\"");
-                    var c = column.Replace("\"", "\"\"");
-                    var match = OperatingSystem.IsWindows()
-                        ? $"lower(substr(\"{c}\", 1, $length)) = lower($old)"
-                        : $"substr(\"{c}\", 1, $length) = $old";
-                    update.CommandText =
-                        $"UPDATE \"{t}\" SET \"{c}\" = $new || substr(\"{c}\", $length + 1) " +
-                        $"WHERE typeof(\"{c}\") = 'text' AND {match} " +
-                        $"AND (length(\"{c}\") = $length OR substr(\"{c}\", $length + 1, 1) IN ('/', '\\'))";
-                    update.Parameters.AddWithValue("$old", oldPath);
-                    update.Parameters.AddWithValue("$new", newPath);
-                    update.Parameters.AddWithValue("$length", oldPath.Length);
+                    update.CommandText = $"UPDATE \"{table}\" SET \"{column}\" = $value WHERE rowid = $id";
+                    update.Parameters.AddWithValue("$value", value);
+                    update.Parameters.AddWithValue("$id", rowId);
                     changed += update.ExecuteNonQuery();
                 }
             }
@@ -617,7 +1014,22 @@ public sealed class DataFolderMigration
         return changed;
     }
 
-    private void MoveLibraryBackups(List<string> registered, string defaultDatabase)
+    private static HashSet<string> ColumnsOf(SqliteConnection connection, SqliteTransaction transaction, string table)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var info = connection.CreateCommand();
+        info.Transaction = transaction;
+        info.CommandText = $"PRAGMA table_info(\"{table}\")";
+        using var reader = info.ExecuteReader();
+        while (reader.Read())
+            columns.Add(reader.GetString(1));
+        return columns;
+    }
+
+    private static string EscapeLike(string text) =>
+        text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    private void MoveLibraryBackups(List<string> registered, string defaultDatabase, IReadOnlyList<JournalMove> moves)
     {
         var backups = Path.Combine(Path.GetDirectoryName(defaultDatabase)!, "library-backups");
         if (!Directory.Exists(backups))
@@ -625,7 +1037,7 @@ public sealed class DataFolderMigration
 
         foreach (var path in registered)
         {
-            var old = _moved.Select(m => RestOf(path, m.New) is { } rest ? m.Old + rest : null).FirstOrDefault(p => p != null);
+            var old = moves.Select(m => RestOf(path, m.New) is { } rest ? m.Old + rest : null).FirstOrDefault(p => p != null);
             if (old == null || AppPaths.SamePath(path, defaultDatabase))
                 continue;
 
@@ -656,7 +1068,22 @@ public sealed class DataFolderMigrationReport
 
     public bool HasWarnings => _steps.Any(s => s.Warning);
 
+    /// <summary>
+    /// Set when Jo3ba must not start now: the app from before the rename still uses the data, or another Jo3ba is
+    /// moving it. <see cref="BlockedMessage"/> says what to do.
+    /// </summary>
+    public bool Blocked { get; private set; }
+
+    public string? BlockedMessage { get; private set; }
+
     internal void Info(string text) => _steps.Add((false, text));
 
     internal void Warn(string text) => _steps.Add((true, text));
+
+    internal void Block(string message)
+    {
+        Blocked = true;
+        BlockedMessage = message;
+        Warn(message);
+    }
 }

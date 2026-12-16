@@ -345,6 +345,47 @@ public class AppUpdateApplierTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyAsync_WhenJo3baCannotBeStarted_RestoresTheOldProgramAndReportsAFailure()
+    {
+        var root = Path.Combine(_tempDir, "launch-fail");
+        var sourceDir = Directory.CreateDirectory(Path.Combine(root, "staging", "extracted")).FullName;
+        var targetDir = Directory.CreateDirectory(Path.Combine(root, "install")).FullName;
+        var resultFile = Path.Combine(root, "update-result.json");
+        File.WriteAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe"), "old-binary");
+        File.WriteAllText(Path.Combine(targetDir, "libvlc.dll"), "old-lib");
+        File.WriteAllText(Path.Combine(sourceDir, "MakeItOffline.Avalonia.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "Jo3ba.exe"), "new-binary");
+        File.WriteAllText(Path.Combine(sourceDir, "libvlc.dll"), "new-lib");
+        var started = new System.Collections.Generic.List<string>();
+
+        var exitCode = await AppUpdateApplier.ApplyAsync(new AppUpdateApplyOptions
+        {
+            SourceDirectory = sourceDir,
+            TargetDirectory = targetDir,
+            ExecutableName = "MakeItOffline.Avalonia.exe",
+            TargetVersion = "0.3.51-beta",
+            FromVersion = "0.3.50-beta",
+            ResultFilePath = resultFile,
+            LogFilePath = Path.Combine(root, "updater.log"),
+            RetryDelayMs = 1,
+            StartProcessOverride = psi =>
+            {
+                started.Add(Path.GetFileName(psi.FileName));
+                if (Path.GetFileName(psi.FileName) == "Jo3ba.exe")
+                    throw new System.ComponentModel.Win32Exception("The program could not be started");
+                return null;
+            }
+        });
+
+        exitCode.Should().Be(1);
+        File.ReadAllText(Path.Combine(targetDir, "MakeItOffline.Avalonia.exe")).Should().Be("old-binary");
+        File.ReadAllText(Path.Combine(targetDir, "libvlc.dll")).Should().Be("old-lib");
+        File.Exists(Path.Combine(targetDir, "Jo3ba.exe")).Should().BeFalse();
+        JsonSerializer.Deserialize<AppUpdateApplyResult>(File.ReadAllText(resultFile))!.Success.Should().BeFalse();
+        started.Should().Equal("Jo3ba.exe", "MakeItOffline.Avalonia.exe");
+    }
+
+    [Fact]
     public void ProgramRename_WithoutJo3baInTheArchive_StartsTheGivenProgram()
     {
         var sourceDir = Directory.CreateDirectory(Path.Combine(_tempDir, "plan")).FullName;

@@ -94,16 +94,16 @@ public static class AppPaths
     }
 
     /// <summary>
-    /// The data folder under a root: Jo3ba, unless only the old Make-It-Offline folder is there (its contents could
-    /// not be moved, see <see cref="DataFolderMigration"/>).
+    /// The data folder under a root: Jo3ba, unless the old Make-It-Offline folder still holds the data (it is there
+    /// without the note that it was copied, see <see cref="DataFolderMigration"/>). Then the old folder is used, even
+    /// when a Jo3ba folder exists too, so the app never mixes the two.
     /// </summary>
     internal static string DataFolder(string root) => FolderByRoot.GetOrAdd(root, ResolveDataFolder);
 
     internal static string ResolveDataFolder(string root)
     {
-        var current = Path.Combine(root, FolderName);
         var legacy = Path.Combine(root, LegacyFolderName);
-        return !Directory.Exists(current) && Directory.Exists(legacy) ? legacy : current;
+        return DataFolderMigration.IsPending(legacy) ? legacy : Path.Combine(root, FolderName);
     }
 
     /// <summary>Forget which data folders were found, after the migration moved them.</summary>
@@ -149,7 +149,8 @@ public static class AppPaths
                     profile.TryGetProperty("DatabasePath", out var pathEl) &&
                     pathEl.GetString() is { Length: > 0 } dbPath)
                 {
-                    return dbPath;
+                    // A registry the data move could not change yet still names the old folder
+                    return File.Exists(dbPath) ? dbPath : DataFolderMigration.MovedPath(dbPath, new[] { LocalRoot, RoamingRoot }) ?? dbPath;
                 }
             }
         }
