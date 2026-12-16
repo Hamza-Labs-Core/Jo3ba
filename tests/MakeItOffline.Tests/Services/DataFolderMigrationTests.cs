@@ -49,14 +49,14 @@ public sealed class DataFolderMigrationTests : IDisposable
 
     private DataFolderMigration Migration(Action<string, string>? move = null, Action<string, string>? copy = null,
         Func<bool>? legacyRunning = null) => new(Local, Roaming, Videos)
-    {
-        MoveDirectory = move ?? Directory.Move,
-        CopyFile = copy ?? ((source, target) => File.Copy(source, target)),
-        IsLegacyAppRunning = legacyRunning ?? (() => false),
-        RenameAttempts = 2,
-        RetryDelay = TimeSpan.Zero,
-        LegacyAppWait = TimeSpan.Zero
-    };
+        {
+            MoveDirectory = move ?? Directory.Move,
+            CopyFile = copy ?? ((source, target) => File.Copy(source, target)),
+            IsLegacyAppRunning = legacyRunning ?? (() => false),
+            RenameAttempts = 2,
+            RetryDelay = TimeSpan.Zero,
+            LegacyAppWait = TimeSpan.Zero
+        };
 
     /// <summary>An install from before the rename: settings, registry, database, logs and a cached avatar.</summary>
     private void CreateOldInstall(string? downloadFolder = "D:/Videos/Library")
