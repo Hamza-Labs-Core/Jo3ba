@@ -96,10 +96,9 @@ def main() -> int:
             subprocess.run(["xdotool", "click", "--repeat", str(count), "--delay", "60", "1"], check=True)
             dump_stacks_if_stuck()
         else:
-            clicks = [f"m:{x},{y}", "w:100"]
-            for _ in range(count):
-                clicks += [f"c:{x},{y}", "w:60"]
-            subprocess.run(["cliclick", *clicks], check=True)
+            # cliclick spaces two c: clicks at one point so they are not a double click: dc: and tc: are the real ones
+            action = {1: "c", 2: "dc", 3: "tc"}[count]
+            subprocess.run(["cliclick", f"m:{x},{y}", "w:100", f"{action}:{x},{y}"], check=True)
 
     def dump_stacks_if_stuck() -> threading.Timer:
         """When the app does not answer a few seconds after a click, shows what its threads are doing."""
