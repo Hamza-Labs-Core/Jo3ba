@@ -90,7 +90,9 @@ def main() -> int:
         x, y = video_center()
         log(f"Clicking {count}x at {x},{y}")
         if tool == "xdotool":
-            subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)], check=True)
+            # Not --sync: it waits for the pointer to move, forever when it is already there
+            subprocess.run(["xdotool", "mousemove", str(x), str(y)], check=True)
+            time.sleep(0.2)
             subprocess.run(["xdotool", "click", "--repeat", str(count), "--delay", "60", "1"], check=True)
             dump_stacks_if_stuck()
         else:
@@ -192,7 +194,7 @@ def main() -> int:
         button = mio("get", "Play/Pause (Space)", "bounds", "--window", TITLE).split()
         if len(button) == 4 and tool == "xdotool":
             bx, by = (int(button[0]) + int(button[2])) // 2, (int(button[1]) + int(button[3])) // 2
-            subprocess.run(["xdotool", "mousemove", "--sync", str(bx), str(by), "click", "1"], check=True)
+            subprocess.run(["xdotool", "mousemove", str(bx), str(by), "sleep", "0.2", "click", "1"], check=True)
             time.sleep(1)
             log(f"After a real click on Play/Pause at {bx},{by}: {state('PlayerState')}")
             make_it_play()
@@ -239,8 +241,11 @@ def main() -> int:
             click(2)
             wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen after a triple click")
 
-        # The keys go to the player after a click on the video
+        # The keys go to the player after a click on the video, which plays it from paused
         rewind()
+        if state("PlayerState") == "Playing":
+            mio("click", "Play/Pause (Space)", "--window", TITLE)
+        wait_for_state("PlayerState", "Paused", "it is paused")
         click(1)
         wait_for_state("PlayerState", "Playing", "a click plays")
         press("space")
