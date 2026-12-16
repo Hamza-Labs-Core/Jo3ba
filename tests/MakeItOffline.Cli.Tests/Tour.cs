@@ -460,11 +460,11 @@ internal sealed class Tour(AppFixture app)
                 File.SetUnixFileMode(ffprobe, File.GetUnixFileMode(fakeYtDlp));
 
             await File.WriteAllBytesAsync(media, new byte[2048]);
-            await File.WriteAllTextAsync(media + ".fake-probe.json", $$$"""
+            await File.WriteAllTextAsync(media + ".fake-probe.json", """
                 {"streams":[{"index":0,"codec_type":"video","width":640,"height":360,"duration":"120.000000"},
                 {"index":1,"codec_type":"audio","duration":"120.000000"}],
-                "format":{"duration":"120.000000","tags":{"purl":"{{{url}}}"}}}
-                """);
+                "format":{"duration":"120.000000","tags":{"purl":"URL_HERE"}}}
+                """.Replace("URL_HERE", url));
             await File.WriteAllTextAsync(media + ".fake-packets.json", """
                 {"packets":[{"stream_index":0,"pts_time":"119.960000","duration_time":"0.040000"},
                 {"stream_index":1,"pts_time":"119.980000","duration_time":"0.020000"}],
