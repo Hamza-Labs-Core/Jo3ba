@@ -89,19 +89,19 @@
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                 <Run Text="{Binding Stats.SubscribedChannels}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <Run Text=" channels" />
+                                <Run Text="{DynamicResource Loc.Subscriptions.Channels2}" />
                             </TextBlock>
                         </Border>
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                 <Run Text="{Binding Stats.SubscribedPlaylists}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <Run Text=" playlists" />
+                                <Run Text="{DynamicResource Loc.Subscriptions.Playlists2}" />
                             </TextBlock>
                         </Border>
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                 <Run Text="{Binding Stats.NewVideosToday}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
-                                <Run Text=" new today" />
+                                <Run Text="{DynamicResource Loc.Subscriptions.NewToday}" />
                             </TextBlock>
                         </Border>
                     </StackPanel>
@@ -109,7 +109,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <ToggleButton Classes="TwoState" IsChecked="{Binding IsGridView}"
                                   Padding="7,5" MinHeight="28" Height="28"
-                                  ToolTip.Tip="Toggle List/Grid view">
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.ToggleListGridView}">
                         <Panel>
                             <PathIcon Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"
                                       Width="13" Height="13"
@@ -119,26 +119,26 @@
                                       IsVisible="{Binding IsGridView}" />
                         </Panel>
                     </ToggleButton>
-                    <Button Padding="7,5" MinHeight="28" Height="28" ToolTip.Tip="More: the library folder, moving misplaced videos"
-                            AutomationProperties.Name="More subscription actions">
+                    <Button Padding="7,5" MinHeight="28" Height="28" ToolTip.Tip="{DynamicResource Loc.Subscriptions.MoreTheLibraryFolderMoving}"
+                            AutomationProperties.Name="{DynamicResource Loc.Subscriptions.MoreSubscriptionActions}">
                         <PathIcon Data="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="13" Height="13"/>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Header="Open library folder" Command="{Binding OpenLibraryFolderCommand}"
-                                          ToolTip.Tip="Open the library folder, where every channel's folder is" />
-                                <MenuItem Header="Move misplaced videos…" Command="{Binding FindMisplacedVideosCommand}"
-                                          ToolTip.Tip="Move videos downloaded into the app's own folder into their channels' folders" />
+                                <MenuItem Header="{DynamicResource Loc.Subscriptions.OpenLibraryFolder}" Command="{Binding OpenLibraryFolderCommand}"
+                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.OpenTheLibraryFolderWhere}" />
+                                <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveMisplacedVideos}" Command="{Binding FindMisplacedVideosCommand}"
+                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.MoveVideosDownloadedIntoThe}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
                     <Rectangle Width="1" Height="18" Fill="{DynamicResource DividerBrush}" Margin="2,0" VerticalAlignment="Center" />
                     <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Import}" Command="{Binding Import.OpenCommand}"
-                            ToolTip.Tip="Import YouTube subscriptions from Google Takeout's subscriptions.csv, an OPML file or a list of URLs" />
+                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.ImportYouTubeSubscriptionsFromGoogle}" />
                     <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Scan}" Command="{Binding ScanAllFilesCommand}"
-                            ToolTip.Tip="Find the videos that are already on disk in every channel's and playlist's folder, and mark them downloaded" />
+                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindTheVideosThatAre}" />
                     <Button Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Check}" Command="{Binding CheckAllNowCommand}"
                             IsEnabled="{Binding !IsCheckingSubscriptions}"
-                            ToolTip.Tip="Check every channel and playlist for new videos" />
+                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.CheckEveryChannelAndPlaylist}" />
                     <Button Content="{DynamicResource Loc.Subscriptions.Add}" Command="{Binding ShowAddSubscriptionDialogCommand}"
                             Classes="PrimaryButton" MinHeight="28" Height="28" Padding="11,4" FontSize="12" />
                 </StackPanel>
@@ -146,18 +146,18 @@
         </Border>
 
         <WrapPanel Margin="12,0,12,0">
-            <Button Classes="ChipButton" Margin="0,2,6,2" Content="Tick All" Command="{Binding SelectAllCommand}" />
-            <Button Classes="ChipButton" Margin="0,2,6,2" Content="Clear Ticks" Command="{Binding SelectNoneCommand}" />
+            <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.TickAll}" Command="{Binding SelectAllCommand}" />
+            <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.ClearTicks}" Command="{Binding SelectNoneCommand}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, StringFormat='Check Selected ({0})'}"
                     IsEnabled="{Binding CanCheckSelected}" Command="{Binding CheckSelectedCommand}" />
-            <ComboBox Width="150" Margin="0,2,6,2" PlaceholderText="Check profiles" AutomationProperties.Name="Check profiles"
+            <ComboBox Width="150" Margin="0,2,6,2" PlaceholderText="{DynamicResource Loc.Subscriptions.CheckProfiles}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckProfiles}"
                       ItemsSource="{Binding CheckProfiles}" SelectedItem="{Binding SelectedCheckProfile, Mode=TwoWay}" />
-            <Button Classes="ChipButton" Margin="0,2,6,2" Content="Check Profile" Command="{Binding CheckProfileCommand}"
+            <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.CheckProfile}" Command="{Binding CheckProfileCommand}"
                     IsEnabled="{Binding CanCheckProfile}" />
-            <Button Classes="ChipButton" Margin="0,2,12,2" Content="Delete Check Profile" Command="{Binding DeleteCheckProfileCommand}"
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.DeleteCheckProfile}" Command="{Binding DeleteCheckProfileCommand}"
                     IsEnabled="{Binding SelectedCheckProfile, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBox Width="150" Margin="0,2,6,2" Watermark="Check profile name" Text="{Binding CheckProfileName, Mode=TwoWay}" />
-            <Button Classes="ChipButton" Margin="0,2,12,2" Content="Save Check Profile" Command="{Binding SaveCheckProfileCommand}" />
+            <TextBox Width="150" Margin="0,2,6,2" Watermark="{DynamicResource Loc.Subscriptions.CheckProfileName}" Text="{Binding CheckProfileName, Mode=TwoWay}" />
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.SaveCheckProfile}" Command="{Binding SaveCheckProfileCommand}" />
             <Button Classes="ChipButton" Margin="0,2,0,2" Content="{Binding Stats.TotalPendingDownloads, FallbackValue=0, StringFormat='Download Pending ({0})'}"
                     IsVisible="{Binding Stats.HasPendingDownloads, FallbackValue=False}" Command="{Binding DownloadPendingCommand}" />
         </WrapPanel>
@@ -183,8 +183,8 @@
                         VerticalAlignment="Center"
                         Command="{Binding CancelCheckAllCommand}"
                         IsEnabled="{Binding !IsCancellingCheck}"
-                        AutomationProperties.Name="Cancel check all"
-                        ToolTip.Tip="Stop checking remaining subscriptions" />
+                        AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CancelCheckAll}"
+                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.StopCheckingRemainingSubscriptions}" />
             </Grid>
         </Border>
 
@@ -193,14 +193,14 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <StackPanel Grid.Column="0" Spacing="5">
                     <TextBlock Text="{Binding ScanFilesProgress}" FontSize="12" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.Name="Scan progress" />
+                               AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ScanProgress}" />
                     <ProgressBar IsIndeterminate="True" Height="6" />
                 </StackPanel>
                 <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Cancel}" Classes="RowAction TextAction"
                         VerticalAlignment="Center"
                         Command="{Binding CancelScanFilesCommand}"
-                        AutomationProperties.Name="Cancel file scan"
-                        ToolTip.Tip="Stop scanning folders for files on disk" />
+                        AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CancelFileScan}"
+                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.StopScanningFoldersForFiles}" />
             </Grid>
         </Border>
 
@@ -215,10 +215,10 @@
                           Data="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
                           Foreground="{DynamicResource ErrorBrush}" IsVisible="{Binding ScanFilesFailed}" />
                 <SelectableTextBlock Grid.Column="1" Text="{Binding ScanFilesResult}" TextWrapping="Wrap" FontSize="12"
-                                     VerticalAlignment="Center" AutomationProperties.Name="Scan result" />
+                                     VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ScanResult}" />
                 <Button Grid.Column="2" Classes="RowAction" Width="28" Height="28" VerticalAlignment="Center"
                         Command="{Binding CloseScanFilesResultCommand}"
-                        ToolTip.Tip="{DynamicResource Loc.Action.Close}" AutomationProperties.Name="Dismiss scan">
+                        ToolTip.Tip="{DynamicResource Loc.Action.Close}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.DismissScan}">
                     <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" Width="12" Height="12" />
                 </Button>
             </Grid>
@@ -237,7 +237,7 @@
             <!-- Channels Tab -->
             <TabItem Header="{DynamicResource Loc.Subscriptions.Channels}">
                 <Grid>
-                    <TextBlock Text="No channels yet. Click '+Add' to subscribe!"
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.NoChannelsYetClickAdd}"
                                IsVisible="{Binding !FilteredChannels.Count}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -253,30 +253,30 @@
                                     <Border Classes="Card" Margin="0,0,14,8" Padding="12,10">
                                         <Border.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Check for new videos" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Scan" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="View videos" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Details…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Open folder" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Copy URL" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download profile…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download folder…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Library folder…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="VPN route…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Auto-delete…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Schedule checks…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
                                                           IsVisible="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                 <Separator />
-                                                <MenuItem Header="Edit URLs…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Refresh metadata of all videos…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Move its videos into its folder…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Convert to playlist" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.RefreshMetadataOfAllVideos}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveItsVideosIntoIts}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToPlaylist}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
-                                                <MenuItem Header="Unsubscribe" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Remove from library…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
@@ -308,18 +308,18 @@
                                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,8,0"
                                                                Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                     <Border Classes="State On" Margin="0,0,6,0" IsVisible="{Binding AutoDownload}"
-                                                            ToolTip.Tip="New videos are downloaded by themselves">
-                                                        <TextBlock Text="Auto-download" />
+                                                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.NewVideosAreDownloadedBy}">
+                                                        <TextBlock Text="{DynamicResource Loc.Subscriptions.AutoDownload}" />
                                                     </Border>
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding IsFavorite}"
-                                                            ToolTip.Tip="Favourite channel: new videos from this channel are automatically marked as favourites">
-                                                        <TextBlock Text="★ Favourite" />
+                                                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouriteChannelNewVideosFrom}">
+                                                        <TextBlock Text="{DynamicResource Loc.Subscriptions.Favourite}" />
                                                     </Border>
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding AutoDelete}"
-                                                            ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
-                                                        <TextBlock Text="Auto-delete" />
+                                                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.OldDownloadedFilesAreDeleted}">
+                                                        <TextBlock Text="{DynamicResource Loc.Common.AutoDelete}" />
                                                     </Border>
-                                                    <Border Classes="State" Margin="0,0,6,0" ToolTip.Tip="How its checks and downloads connect">
+                                                    <Border Classes="State" Margin="0,0,6,0" ToolTip.Tip="{DynamicResource Loc.Subscriptions.HowItsChecksAndDownloads}">
                                                         <TextBlock Text="{Binding VpnRouteDisplay}" />
                                                     </Border>
                                                     <Border Classes="State" IsVisible="{Binding ProfileDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -343,63 +343,63 @@
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                 <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Check for new videos" AutomationProperties.Name="Check for new videos">
+                                                        ToolTip.Tip="{DynamicResource Loc.Common.CheckForNewVideos}" AutomationProperties.Name="{DynamicResource Loc.Common.CheckForNewVideos}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <PathIcon Data="{StaticResource IconRefresh}" />
-                                                        <TextBlock Text="Check" />
+                                                        <TextBlock Text="{DynamicResource Loc.Common.Check}" />
                                                     </StackPanel>
                                                 </Button>
                                                 <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Find its videos that are already on disk in its folders, and mark them downloaded"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindItsVideosThatAre}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
-                                                        <TextBlock Text="Scan" />
+                                                        <TextBlock Text="{DynamicResource Loc.Common.Scan}" />
                                                     </StackPanel>
                                                 </Button>
                                                 <Button Classes="RowCommand" Content="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                                         Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Classes="RowAction" ToolTip.Tip="More"
+                                                <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                                            <MenuItem Header="View videos" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Details…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open in browser" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInBrowserCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open via mirror" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInBrowserCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
-                                                            <MenuItem Header="Open folder" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{Binding DownloadFolder, StringFormat='Open folder: {0}', TargetNullValue='Open folder'}" />
-                                                            <MenuItem Header="Copy URL" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
-                                                            <MenuItem Header="Edit URLs…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Download profile…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="How its videos are downloaded" />
-                                                            <MenuItem Header="Download folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Where its videos are saved on disk (can be shared across channels)" />
-                                                            <MenuItem Header="Library folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Add to a library folder, or take it out. Files on disk are not moved." />
-                                                            <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Choose which VPN route checks and downloads for this channel use" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.HowItsVideosAreDownloaded}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.WhereItsVideosAreSaved}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.AddToALibraryFolder}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.ChooseWhichVPNRouteChecks2}" />
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="New videos from favourite channels are automatically marked as favourites" />
-                                                            <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Delete old downloaded files of this channel every day" />
-                                                            <MenuItem Header="Schedule checks…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Common.NewVideosFromFavouriteChannels}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Common.DeleteOldDownloadedFilesOf}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                             <Separator />
-                                                            <MenuItem Header="Refresh metadata of all videos…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Move its videos into its folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Move this channel's videos from the app's folder into its folder" />
-                                                            <MenuItem Header="Convert to playlist" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Convert this channel subscription into a playlist subscription, keeping its videos and settings" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.RefreshMetadataOfAllVideos}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveItsVideosIntoIts}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.MoveThisChannelSVideos}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToPlaylist}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisChannelSubscriptionInto}" />
                                                             <Separator />
-                                                            <MenuItem Header="Unsubscribe" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Remove from library…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Remove it and its videos from the library. Files stay on disk." />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.RemoveItAndItsVideos}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -425,30 +425,30 @@
                                     <Border Classes="Card" Width="196" Margin="0,0,12,12" Padding="12,14,12,10">
                                         <Border.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Check for new videos" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Scan" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="View videos" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Details…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Open folder" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Copy URL" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download profile…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download folder…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Library folder…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="VPN route…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Auto-delete…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Schedule checks…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
                                                           IsVisible="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                 <Separator />
-                                                <MenuItem Header="Edit URLs…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Refresh metadata of all videos…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Move its videos into its folder…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Convert to playlist" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.RefreshMetadataOfAllVideos}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveItsVideosIntoIts}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToPlaylist}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
-                                                <MenuItem Header="Unsubscribe" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Remove from library…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <StackPanel Spacing="6">
@@ -480,11 +480,11 @@
                                             <TextBlock Text="{Binding VideoCountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Center" />
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <Border Classes="State On" Margin="2" IsVisible="{Binding AutoDownload}">
-                                                    <TextBlock Text="Auto-download" />
+                                                    <TextBlock Text="{DynamicResource Loc.Subscriptions.AutoDownload}" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding AutoDelete}"
-                                                        ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
-                                                    <TextBlock Text="Auto-delete" />
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.OldDownloadedFilesAreDeleted}">
+                                                    <TextBlock Text="{DynamicResource Loc.Common.AutoDelete}" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding VpnRoute, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                                     <TextBlock Text="{Binding VpnRouteDisplay}" />
@@ -497,50 +497,50 @@
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="2">
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Check for new videos" AutomationProperties.Name="Check for new videos">
+                                                        ToolTip.Tip="{DynamicResource Loc.Common.CheckForNewVideos}" AutomationProperties.Name="{DynamicResource Loc.Common.CheckForNewVideos}">
                                                     <PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Scan: find its videos already on disk"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
                                                     <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" Width="15" Height="15"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="View videos">
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ViewVideos}">
                                                     <PathIcon Data="{StaticResource IconVideos}" Width="16" Height="16"/>
                                                 </Button>
-                                                <Button Classes="RowAction" ToolTip.Tip="More"
+                                                <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                             <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                                                       Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Details…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open in browser" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInBrowserCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open via mirror" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInBrowserCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
-                                                            <MenuItem Header="Open folder" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Copy URL" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
-                                                            <MenuItem Header="Edit URLs…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Download profile…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Download folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Library folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="New videos from favourite channels are automatically marked as favourites" />
-                                                            <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
+                                                                      ToolTip.Tip="{DynamicResource Loc.Common.NewVideosFromFavouriteChannels}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
-                                                            <MenuItem Header="Refresh metadata of all videos…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Move its videos into its folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Convert to playlist" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Convert this channel subscription into a playlist subscription, keeping its videos and settings" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.RefreshMetadataOfAllVideos}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveItsVideosIntoIts}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToPlaylist}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisChannelSubscriptionInto}" />
                                                             <Separator />
-                                                            <MenuItem Header="Unsubscribe" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Remove from library…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -557,7 +557,7 @@
             <!-- Playlists Tab -->
             <TabItem Header="{DynamicResource Loc.Subscriptions.Playlists}">
                 <Grid>
-                    <TextBlock Text="No playlists yet. Click '+Add' to subscribe!"
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.NoPlaylistsYetClickAdd}"
                                IsVisible="{Binding !FilteredPlaylists.Count}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -573,22 +573,22 @@
                                     <Border Classes="Card" Margin="0,0,14,8" Padding="12,10">
                                         <Border.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Check for new videos" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Scan" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="View videos" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Open folder" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Copy URL" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download profile…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download folder…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Library folder…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="VPN route…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Auto-delete…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Convert to channel" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
-                                                <MenuItem Header="Unsubscribe" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Remove from library…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
@@ -615,14 +615,14 @@
                                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,8,0"
                                                                Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                     <Border Classes="State On" Margin="0,0,6,0" IsVisible="{Binding AutoDownload}"
-                                                            ToolTip.Tip="New videos are downloaded by themselves">
-                                                        <TextBlock Text="Auto-download" />
+                                                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.NewVideosAreDownloadedBy}">
+                                                        <TextBlock Text="{DynamicResource Loc.Subscriptions.AutoDownload}" />
                                                     </Border>
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding AutoDelete}"
-                                                            ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
-                                                        <TextBlock Text="Auto-delete" />
+                                                            ToolTip.Tip="{DynamicResource Loc.Subscriptions.OldDownloadedFilesAreDeleted}">
+                                                        <TextBlock Text="{DynamicResource Loc.Common.AutoDelete}" />
                                                     </Border>
-                                                    <Border Classes="State" Margin="0,0,6,0" ToolTip.Tip="How its checks and downloads connect">
+                                                    <Border Classes="State" Margin="0,0,6,0" ToolTip.Tip="{DynamicResource Loc.Subscriptions.HowItsChecksAndDownloads}">
                                                         <TextBlock Text="{Binding VpnRouteDisplay}" />
                                                     </Border>
                                                     <Border Classes="State" IsVisible="{Binding ProfileDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -643,53 +643,53 @@
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                 <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Check for new videos" AutomationProperties.Name="Check for new videos">
+                                                        ToolTip.Tip="{DynamicResource Loc.Common.CheckForNewVideos}" AutomationProperties.Name="{DynamicResource Loc.Common.CheckForNewVideos}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <PathIcon Data="{StaticResource IconRefresh}" />
-                                                        <TextBlock Text="Check" />
+                                                        <TextBlock Text="{DynamicResource Loc.Common.Check}" />
                                                     </StackPanel>
                                                 </Button>
                                                 <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Find its videos that are already on disk in its folders, and mark them downloaded"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindItsVideosThatAre}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
-                                                        <TextBlock Text="Scan" />
+                                                        <TextBlock Text="{DynamicResource Loc.Common.Scan}" />
                                                     </StackPanel>
                                                 </Button>
                                                 <Button Classes="RowCommand" Content="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                                         Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Classes="RowAction" ToolTip.Tip="More"
+                                                <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                                            <MenuItem Header="View videos" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open in browser" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInBrowserCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open via mirror" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInBrowserCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
-                                                            <MenuItem Header="Open folder" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{Binding DownloadFolder, StringFormat='Open folder: {0}', TargetNullValue='Open folder'}" />
-                                                            <MenuItem Header="Copy URL" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
-                                                            <MenuItem Header="Download profile…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="How its videos are downloaded" />
-                                                            <MenuItem Header="Download folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Where its videos are saved on disk (can be shared across channels)" />
-                                                            <MenuItem Header="Library folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Add to a library folder, or take it out. Files on disk are not moved." />
-                                                            <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Choose which VPN route checks and downloads for this playlist use" />
-                                                            <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Delete old downloaded files of this playlist every day" />
-                                                            <MenuItem Header="Convert to channel" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Convert this playlist subscription into a channel subscription, keeping its videos and settings" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.HowItsVideosAreDownloaded}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.WhereItsVideosAreSaved}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.AddToALibraryFolder}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.ChooseWhichVPNRouteChecks}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.DeleteOldDownloadedFilesOf}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisPlaylistSubscriptionInto}" />
                                                             <Separator />
-                                                            <MenuItem Header="Unsubscribe" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Remove from library…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Remove it and its videos from the library. Files stay on disk." />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.RemoveItAndItsVideos}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -715,22 +715,22 @@
                                     <Border Classes="Card" Width="196" Margin="0,0,12,12" Padding="12,14,12,10">
                                         <Border.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Check for new videos" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Scan" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="View videos" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Open folder" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Copy URL" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download profile…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Download folder…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Library folder…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="VPN route…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Auto-delete…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Convert to channel" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
-                                                <MenuItem Header="Unsubscribe" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Remove from library…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <StackPanel Spacing="6">
@@ -759,11 +759,11 @@
                                             <TextBlock Text="{Binding VideoCountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Center" />
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <Border Classes="State On" Margin="2" IsVisible="{Binding AutoDownload}">
-                                                    <TextBlock Text="Auto-download" />
+                                                    <TextBlock Text="{DynamicResource Loc.Subscriptions.AutoDownload}" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding AutoDelete}"
-                                                        ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
-                                                    <TextBlock Text="Auto-delete" />
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.OldDownloadedFilesAreDeleted}">
+                                                    <TextBlock Text="{DynamicResource Loc.Common.AutoDelete}" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding VpnRoute, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                                     <TextBlock Text="{Binding VpnRouteDisplay}" />
@@ -776,43 +776,43 @@
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="2">
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Check for new videos" AutomationProperties.Name="Check for new videos">
+                                                        ToolTip.Tip="{DynamicResource Loc.Common.CheckForNewVideos}" AutomationProperties.Name="{DynamicResource Loc.Common.CheckForNewVideos}">
                                                     <PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Scan: find its videos already on disk"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
                                                     <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" Width="15" Height="15"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="View videos">
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ViewVideos}">
                                                     <PathIcon Data="{StaticResource IconVideos}" Width="16" Height="16"/>
                                                 </Button>
-                                                <Button Classes="RowAction" ToolTip.Tip="More"
+                                                <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
                                                         AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                             <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                                                       Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open in browser" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInBrowserCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Open via mirror" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInBrowserCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
-                                                            <MenuItem Header="Open folder" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Copy URL" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
-                                                            <MenuItem Header="Download profile…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Download folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Library folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Convert to channel" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="Convert this playlist subscription into a channel subscription, keeping its videos and settings" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisPlaylistSubscriptionInto}" />
                                                             <Separator />
-                                                            <MenuItem Header="Unsubscribe" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Remove from library…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -827,12 +827,12 @@
             </TabItem>
 
             <!-- Schedules Tab: loaded the first time it is shown -->
-            <TabItem Header="Schedules" IsVisible="{Binding HasSchedules}">
+            <TabItem Header="{DynamicResource Loc.Subscriptions.Schedules}" IsVisible="{Binding HasSchedules}">
                 <views:SchedulesTab DataContext="{Binding Schedules}" />
             </TabItem>
 
             <!-- Rules Tab: loaded the first time it is shown -->
-            <TabItem Header="Rules" IsVisible="{Binding HasRules}">
+            <TabItem Header="{DynamicResource Loc.Subscriptions.Rules}" IsVisible="{Binding HasRules}">
                 <views:RulesTab DataContext="{Binding Rules}" />
             </TabItem>
         </TabControl>
@@ -858,31 +858,31 @@
                Background="{DynamicResource OverlayBackgroundBrush}">
             <Border Classes="Dialog" Width="560">
                 <StackPanel Spacing="15">
-                    <TextBlock Text="Add Subscription" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.AddSubscription}" FontSize="20" FontWeight="Bold" />
 
-                    <TextBox AutomationProperties.Name="URL" Text="{Binding NewSubscriptionUrl}" Watermark="One channel or playlist URL per line"
+                    <TextBox AutomationProperties.Name="URL" Text="{Binding NewSubscriptionUrl}" Watermark="{DynamicResource Loc.Subscriptions.OneChannelOrPlaylistURL}"
                              AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="34" MaxHeight="180"
                              IsEnabled="{Binding CanAddSubscription}" />
 
-                    <CheckBox Content="Auto-download new videos" IsChecked="{Binding NewSubscriptionAutoDownload}"
+                    <CheckBox Content="{DynamicResource Loc.Subscriptions.AutoDownloadNewVideos}" IsChecked="{Binding NewSubscriptionAutoDownload}"
                               IsEnabled="{Binding CanAddSubscription}" />
                     <StackPanel Spacing="4" IsEnabled="{Binding CanAddSubscription}">
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
-                        <ComboBox AutomationProperties.Name="VPN route"
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
                                   ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
-                        <TextBlock Text="App default automatically cycles imported servers for queued downloads." Classes="Meta" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Loc.Subscriptions.AppDefaultAutomaticallyCyclesImported}" Classes="Meta" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel Spacing="4" IsEnabled="{Binding CanAddSubscription}">
                         <TextBlock Text="{DynamicResource Loc.Download.Profile}" Classes="SectionHeader"/>
-                        <ComboBox AutomationProperties.Name="Download profile"
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Profile}"
                                   ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding NewSubscriptionProfile}"/>
-                        <TextBlock Text="Its videos are downloaded with this profile. Use settings follows Settings." Classes="Meta" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Loc.Subscriptions.ItsVideosAreDownloadedWith}" Classes="Meta" TextWrapping="Wrap"/>
                     </StackPanel>
 
                     <!-- Several addresses: how far it got, then what happened to each -->
                     <StackPanel Spacing="4" IsVisible="{Binding IsAddingMany}">
                         <TextBlock FontSize="12">
-                            <Run Text="Adding… " />
+                            <Run Text="{DynamicResource Loc.Subscriptions.Adding}" />
                             <Run Text="{Binding AddManyDone}" />
                             <Run Text="/" />
                             <Run Text="{Binding AddManyTotal}" />
@@ -892,21 +892,21 @@
                     <StackPanel Spacing="8" IsVisible="{Binding HasAddResult}">
                         <SelectableTextBlock Text="{Binding AddResultSummary}" TextWrapping="Wrap" FontWeight="SemiBold"
                                              Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <Expander Header="What happened to each URL">
+                        <Expander Header="{DynamicResource Loc.Subscriptions.WhatHappenedToEachURL}">
                             <ScrollViewer MaxHeight="200">
                                 <SelectableTextBlock Text="{Binding AddResultDetails}" TextWrapping="Wrap"
                                                      Foreground="{DynamicResource TextSecondaryBrush}" />
                             </ScrollViewer>
                         </Expander>
-                        <TextBlock Text="New channels get their folder at their first download. Their names and pictures are fetched in the background; see the Queue's operations."
+                        <TextBlock Text="{DynamicResource Loc.Subscriptions.NewChannelsGetTheirFolder}"
                                    Classes="Meta" TextWrapping="Wrap" />
-                        <controls:LogActions Text="{Binding AddResultText}" CopyLabel="Copy result" />
+                        <controls:LogActions Text="{Binding AddResultText}" CopyLabel="{DynamicResource Loc.Common.CopyResult}" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,20,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseAddSubscriptionDialogCommand}" IsVisible="{Binding CanAddSubscription}" />
                         <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseAddSubscriptionDialogCommand}" IsVisible="{Binding HasAddResult}" />
-                        <Button Content="Add Subscription" Classes="PrimaryButton" Command="{Binding AddSubscriptionCommand}"
+                        <Button Content="{DynamicResource Loc.Subscriptions.AddSubscription}" Classes="PrimaryButton" Command="{Binding AddSubscriptionCommand}"
                                 IsVisible="{Binding CanAddSubscription}" />
                     </StackPanel>
                 </StackPanel>
@@ -919,11 +919,11 @@
             <Border Classes="Dialog" Width="720" MaxHeight="640" VerticalAlignment="Center" HorizontalAlignment="Center"
                     x:DataType="vm:SubscriptionImportViewModel">
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowSpacing="10">
-                    <TextBlock Grid.Row="0" Text="Import subscriptions" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Grid.Row="0" Text="{DynamicResource Loc.Subscriptions.ImportSubscriptions}" FontSize="20" FontWeight="Bold" />
                     <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
-                               Text="Choose Google Takeout's subscriptions.csv (YouTube and YouTube Music → subscriptions), an OPML file from another app, or a text file with one URL per line. Channels you already have are not added twice: a new URL of one is added to it." />
+                               Text="{DynamicResource Loc.Subscriptions.ChooseGoogleTakeoutSSubscriptions}" />
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10">
-                        <Button Content="Choose file…" Command="{Binding ChooseFileCommand}" IsEnabled="{Binding !IsImporting}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.ChooseFile}" Command="{Binding ChooseFileCommand}" IsEnabled="{Binding !IsImporting}" />
                         <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
@@ -931,13 +931,13 @@
                     <!-- The preview: what importing each row will do -->
                     <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6" IsVisible="{Binding HasRows}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Select all" Command="{Binding SelectAllCommand}" Padding="10,4" IsEnabled="{Binding !HasResult}" />
-                            <Button Content="Select none" Command="{Binding SelectNoneCommand}" Padding="10,4" IsEnabled="{Binding !HasResult}" />
+                            <Button Content="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding SelectAllCommand}" Padding="10,4" IsEnabled="{Binding !HasResult}" />
+                            <Button Content="{DynamicResource Loc.Subscriptions.SelectNone}" Command="{Binding SelectNoneCommand}" Padding="10,4" IsEnabled="{Binding !HasResult}" />
                             <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                         </StackPanel>
                         <ListBox Grid.Row="1" x:Name="ImportRowsList" ItemsSource="{Binding Rows}" MinHeight="120" MaxHeight="300"
-                                 IsEnabled="{Binding !HasResult}" AutomationProperties.Name="Subscriptions to import">
+                                 IsEnabled="{Binding !HasResult}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.SubscriptionsToImport}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SubscriptionImportRow">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -957,12 +957,12 @@
 
                     <!-- How to import -->
                     <StackPanel Grid.Row="4" Spacing="6" IsVisible="{Binding HasRows}" IsEnabled="{Binding CanImport}">
-                        <CheckBox Content="Auto-download new videos of the imported channels" IsChecked="{Binding AutoDownload}" />
-                        <CheckBox Content="Check imported channels now" IsChecked="{Binding CheckAfterImport}"
-                                  ToolTip.Tip="Checks each new channel after the import, one after another. Can take long for many channels." />
+                        <CheckBox Content="{DynamicResource Loc.Subscriptions.AutoDownloadNewVideosOf}" IsChecked="{Binding AutoDownload}" />
+                        <CheckBox Content="{DynamicResource Loc.Subscriptions.CheckImportedChannelsNow}" IsChecked="{Binding CheckAfterImport}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.ChecksEachNewChannelAfter}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="{DynamicResource Loc.Download.Route}" VerticalAlignment="Center" />
-                            <ComboBox AutomationProperties.Name="VPN route for imported channels" MinWidth="200"
+                            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.VPNRouteForImportedChannels}" MinWidth="200"
                                       ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}" />
                         </StackPanel>
                     </StackPanel>
@@ -971,7 +971,7 @@
                     <StackPanel Grid.Row="5" Spacing="8">
                         <StackPanel Spacing="4" IsVisible="{Binding IsImporting}">
                             <TextBlock FontSize="12">
-                                <Run Text="Importing… " />
+                                <Run Text="{DynamicResource Loc.Subscriptions.Importing}" />
                                 <Run Text="{Binding ImportDone}" />
                                 <Run Text="/" />
                                 <Run Text="{Binding ImportTotal}" />
@@ -981,13 +981,13 @@
                         <StackPanel Spacing="8" IsVisible="{Binding HasResult}">
                             <SelectableTextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" FontWeight="SemiBold"
                                                  Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <Expander Header="What happened to each subscription">
+                            <Expander Header="{DynamicResource Loc.Subscriptions.WhatHappenedToEachSubscription}">
                                 <ScrollViewer MaxHeight="160">
                                     <SelectableTextBlock Text="{Binding ResultDetails}" TextWrapping="Wrap"
                                                          Foreground="{DynamicResource TextSecondaryBrush}" />
                                 </ScrollViewer>
                             </Expander>
-                            <controls:LogActions Text="{Binding ResultText}" CopyLabel="Copy result" />
+                            <controls:LogActions Text="{Binding ResultText}" CopyLabel="{DynamicResource Loc.Common.CopyResult}" />
                         </StackPanel>
                     </StackPanel>
 
@@ -1005,14 +1005,14 @@
                Background="{DynamicResource OverlayBackgroundBrush}">
             <Border Classes="Dialog" Width="640" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="Move videos into their channel folders" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.MoveVideosIntoTheirChannel}" FontSize="20" FontWeight="Bold" />
                     <ScrollViewer MaxHeight="320">
                         <SelectableTextBlock Text="{Binding MoveVideosSummary}" TextWrapping="Wrap"
                                              Foreground="{DynamicResource TextSecondaryBrush}" />
                     </ScrollViewer>
                     <StackPanel Spacing="4" IsVisible="{Binding IsMovingVideos}">
                         <TextBlock FontSize="12">
-                            <Run Text="Moving… " />
+                            <Run Text="{DynamicResource Loc.Subscriptions.Moving}" />
                             <Run Text="{Binding MoveVideosDone}" />
                             <Run Text="/" />
                             <Run Text="{Binding MoveVideosTotal}" />
@@ -1023,12 +1023,12 @@
                         <SelectableTextBlock Text="{Binding MoveVideosResult}" TextWrapping="Wrap" FontWeight="SemiBold"
                                              Foreground="{DynamicResource TextPrimaryBrush}" />
                     </ScrollViewer>
-                    <controls:LogActions Text="{Binding MoveVideosResult}" CopyLabel="Copy result"
+                    <controls:LogActions Text="{Binding MoveVideosResult}" CopyLabel="{DynamicResource Loc.Common.CopyResult}"
                                          IsVisible="{Binding HasMoveVideosResult}"/>
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseMoveVideosCommand}" IsVisible="{Binding CanMoveVideos}" />
                         <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseMoveVideosCommand}" IsVisible="{Binding HasMoveVideosResult}" />
-                        <Button Content="Move" Classes="PrimaryButton" Command="{Binding ConfirmMoveVideosCommand}"
+                        <Button Content="{DynamicResource Loc.Subscriptions.Move}" Classes="PrimaryButton" Command="{Binding ConfirmMoveVideosCommand}"
                                 IsVisible="{Binding CanMoveVideos}" />
                     </StackPanel>
                 </StackPanel>
@@ -1043,15 +1043,15 @@
                     <TextBlock Text="{DynamicResource Loc.Download.Profile}" FontSize="20" FontWeight="Bold" />
                     <TextBlock Text="{Binding EditingProfileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="Videos queued from now on (by a check, Download All or auto-download) use this profile. Videos already in the queue keep theirs. The folder does not change."
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.VideosQueuedFromNowOn}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <ComboBox AutomationProperties.Name="Profile for downloads" HorizontalAlignment="Stretch"
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding EditingProfileChoice}"/>
                     <TextBlock Text="{Binding EditProfileError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditProfileError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditProfileCommand}" />
-                        <Button Content="Save profile" Classes="PrimaryButton" Command="{Binding SaveProfileCommand}" />
+                        <Button Content="{DynamicResource Loc.Common.SaveProfile}" Classes="PrimaryButton" Command="{Binding SaveProfileCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -1066,27 +1066,27 @@
                Background="{DynamicResource OverlayBackgroundBrush}">
             <Border Classes="Dialog" Width="560" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="Download folder" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{DynamicResource Loc.Common.DownloadFolder}" FontSize="20" FontWeight="Bold" />
                     <TextBlock Text="{Binding EditingDownloadFolderName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="Choose where new downloads for this channel or playlist are saved. Multiple channels or playlists can share the same folder. Leave blank to use the default library folder."
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.ChooseWhereNewDownloadsFor}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBox Grid.Column="0"
-                                 AutomationProperties.Name="Subscription download folder"
+                                 AutomationProperties.Name="{DynamicResource Loc.Subscriptions.SubscriptionDownloadFolder}"
                                  Text="{Binding EditDownloadFolderPath}"
-                                 Watermark="Default library folder (leave blank)" />
+                                 Watermark="{DynamicResource Loc.Subscriptions.DefaultLibraryFolderLeaveBlank}" />
                         <Button Grid.Column="1"
-                                Content="Browse…"
+                                Content="{DynamicResource Loc.Common.Browse2}"
                                 Click="BrowseDownloadFolder_Click"
-                                AutomationProperties.Name="Browse subscription download folder" />
+                                AutomationProperties.Name="{DynamicResource Loc.Subscriptions.BrowseSubscriptionDownloadFolder}" />
                     </Grid>
                     <TextBlock Text="{Binding EditDownloadFolderError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditDownloadFolderError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <Button Content="Use Default" Command="{Binding ClearDownloadFolderCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.UseDefault}" Command="{Binding ClearDownloadFolderCommand}" />
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditDownloadFolderCommand}" />
-                        <Button Content="Save Folder" Classes="PrimaryButton" Command="{Binding SaveDownloadFolderCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.SaveFolder}" Classes="PrimaryButton" Command="{Binding SaveDownloadFolderCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -1097,18 +1097,18 @@
                Background="{DynamicResource OverlayBackgroundBrush}">
             <Border Classes="Dialog" Width="480" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="VPN route" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{DynamicResource Loc.Download.Route}" FontSize="20" FontWeight="Bold" />
                     <TextBlock Text="{Binding EditingVpnRouteName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="Choose how checks and downloads for this channel or playlist connect. App default uses the automatic VPN pool when configured."
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.ChooseHowChecksAndDownloads}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <ComboBox AutomationProperties.Name="VPN route for subscription" HorizontalAlignment="Stretch"
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.VPNRouteForSubscription}" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding EditingVpnRouteChoice}" />
                     <TextBlock Text="{Binding EditVpnRouteError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditVpnRouteError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <Button Content="Cancel" Command="{Binding CancelEditVpnRouteCommand}" />
-                        <Button Content="Save route" Classes="PrimaryButton" Command="{Binding SaveVpnRouteCommand}" />
+                        <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditVpnRouteCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.SaveRoute}" Classes="PrimaryButton" Command="{Binding SaveVpnRouteCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -1119,19 +1119,19 @@
                Background="{DynamicResource OverlayBackgroundBrush}">
             <Border Classes="Dialog" Width="560" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="Channel URLs" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.ChannelURLs}" FontSize="20" FontWeight="Bold" />
                     <TextBlock Text="{Binding EditingUrlsChannel.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="One URL per line. The first is the main one. Checks read every URL and add the videos to this channel and its folder, e.g. its new handle after a rename, or its shorts and streams."
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.OneURLPerLineThe}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBox AutomationProperties.Name="Channel URLs" Text="{Binding EditUrlsText}"
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ChannelURLs}" Text="{Binding EditUrlsText}"
                              AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="120" MaxHeight="260"
-                             Watermark="https://www.youtube.com/@name/videos" />
+                             Watermark="{DynamicResource Loc.Subscriptions.HttpsWwwYoutubeComName}" />
                     <TextBlock Text="{Binding EditUrlsError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditUrlsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditChannelUrlsCommand}" />
-                        <Button Content="Save URLs" Classes="PrimaryButton" Command="{Binding SaveChannelUrlsCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.SaveURLs}" Classes="PrimaryButton" Command="{Binding SaveChannelUrlsCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -1148,7 +1148,7 @@
                     <TextBlock Text="{Binding MetadataRefreshText}" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                     <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsMetadataRefreshRunning}" />
-                    <controls:LogActions Text="{Binding MetadataRefreshResult}" CopyLabel="Copy result"
+                    <controls:LogActions Text="{Binding MetadataRefreshResult}" CopyLabel="{DynamicResource Loc.Common.CopyResult}"
                                          IsVisible="{Binding HasMetadataRefreshResult}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseChannelMetadataRefreshCommand}"
@@ -1172,11 +1172,11 @@
                                Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="{Binding PendingRemovalName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="This removes it and its videos from the library and stops checking it. It cannot be undone. Downloaded files stay on disk."
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.ThisRemovesItAndIts}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelRemoveCommand}" />
-                        <Button Content="Remove" Classes="DangerButton" Command="{Binding ConfirmRemoveCommand}" />
+                        <Button Content="{DynamicResource Loc.Common.Remove}" Classes="DangerButton" Command="{Binding ConfirmRemoveCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
