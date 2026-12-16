@@ -246,7 +246,7 @@ jobs:
         if: runner.os == 'Linux'
         run: >
           sudo apt-get update && sudo apt-get install -y libvlc-dev vlc-plugin-base vlc-plugin-video-output
-          xvfb xdotool openbox imagemagick
+          xvfb xdotool x11-utils openbox imagemagick
 
       - name: Install cliclick
         if: runner.os == 'macOS'

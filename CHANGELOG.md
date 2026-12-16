@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 - Clicking and double-clicking the video in the player is now checked with a real mouse on Linux (X11) and macOS too, not only on Windows. Every pull request plays a video on each system and clicks it: one click plays or pauses, a double click goes fullscreen and back, and the keys still work afterwards.
 
+### Fixed
+- On Linux (X11), clicking the video in the player did nothing: the click stayed in the video's own windows. One click now plays or pauses, and a double click goes fullscreen and back, as on Windows and macOS.
+
 ### Added
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 

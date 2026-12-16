@@ -67,11 +67,12 @@ def main() -> int:
             time.sleep(0.2)
 
     def wait_for_state(name: str, value: str, what: str) -> None:
-        wait_for(lambda: state(name) == value, what)
+        # Short, so that the 15 s clip never ends under a check and pauses by itself
+        wait_for(lambda: state(name) == value, what, 4)
         print(f"OK: {what}")
 
     def video_center() -> tuple[int, int]:
-        bounds = mio("get", "Video", "bounds", "--window", TITLE)
+        bounds = mio("get", "#VideoView", "bounds", "--window", TITLE)
         left, top, right, bottom = (int(v) for v in bounds.split())
         return (left + right) // 2, (top + bottom) // 2
 
@@ -84,14 +85,27 @@ def main() -> int:
             subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)], check=True)
             subprocess.run(["xdotool", "click", "--repeat", str(count), "--delay", "60", "1"], check=True)
         else:
-            subprocess.run(["cliclick", f"m:{x},{y}", "w:100", {1: "c", 2: "dc", 3: "tc"}[count] + f":{x},{y}"],
-                           check=True)
+            clicks = [f"m:{x},{y}", "w:100"]
+            for _ in range(count):
+                clicks += [f"c:{x},{y}", "w:60"]
+            subprocess.run(["cliclick", *clicks], check=True)
 
     def press(key: str) -> None:
         if tool == "xdotool":
             subprocess.run(["xdotool", "key", {"space": "space", "f": "f", "esc": "Escape"}[key]], check=True)
         else:
             subprocess.run(["cliclick", {"space": "kp:space", "f": "t:f", "esc": "kp:esc"}[key]], check=True)
+
+    def show_x11_windows() -> None:
+        """The windows under the player and who asks for which of their events, to see what could keep a click."""
+        found = subprocess.run(["xdotool", "search", "--name", TITLE], check=False, capture_output=True, text=True).stdout.split()
+        for window in found:
+            tree = subprocess.run(["xwininfo", "-tree", "-id", window], capture_output=True, text=True).stdout
+            print(tree)
+            for child in [window] + [line.split()[0] for line in tree.splitlines() if line.strip().startswith("0x")]:
+                info = subprocess.run(["xwininfo", "-all", "-id", child], capture_output=True, text=True).stdout
+                print(child, " | ".join(line.strip() for line in info.splitlines()
+                                        if "events" in line.lower() or "propagate" in line.lower() or "Map State" in line))
 
     def rewind() -> None:
         """The clip lasts 15 seconds: each part starts from its beginning, so that it does not end under it."""
@@ -141,6 +155,8 @@ def main() -> int:
         wait_for(lambda: state("IsLoading") == "False", "the video loads", 60)
         make_it_play()
         print(mio("windows"))
+        if tool == "xdotool":
+            show_x11_windows()
 
         # The first click may only bring the player window to the front (macOS): start from a known state after it
         click(1)
@@ -151,6 +167,7 @@ def main() -> int:
         rewind()
         click(1)
         wait_for_state("IsPlaying", "False", "a click pauses")
+        rewind()
         click(1)
         wait_for_state("IsPlaying", "True", "a click plays")
 
@@ -161,6 +178,7 @@ def main() -> int:
         time.sleep(PAUSE + 1)
         if state("IsPlaying") != "True":
             raise Failure("a double click to go fullscreen also paused")
+        rewind()
         click(2)
         wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen")
         time.sleep(PAUSE + 1)
@@ -174,6 +192,7 @@ def main() -> int:
         if state("IsFullscreen") != "True":
             raise Failure("a triple click did not leave the player fullscreen")
         time.sleep(1)
+        rewind()
         click(2)
         wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen after a triple click")
 

@@ -2,8 +2,10 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using LibVLCSharp.Avalonia;
 
 namespace MakeItOffline.Avalonia.Views.Controls;
@@ -21,11 +23,15 @@ namespace MakeItOffline.Avalonia.Views.Controls;
 /// (WindowsVideoClickInputTests, in the windows-title-bar job of the pull request checks).
 /// </para>
 /// <para>
-/// Linux and macOS need nothing of their own, going by the sources of VLC 3.0 and Avalonia 11.3; this is not run
-/// with a real mouse on those systems. On X11, VLC only asks for button events on its window when its mouse input
-/// is on, and Avalonia's holder and child windows ask for none, so the X server passes a click up to the player
-/// window, at the right point. On macOS, VLC's video view handles a click and then passes it up the responder
-/// chain, through Avalonia's holder views, to the player window's own view.
+/// On Linux (X11) the video is drawn in native child windows as well, and a click on them never reached the player
+/// window (seen with the real mouse in CI). The surface gives its own windows an empty input shape: the X server
+/// then passes the pointer through them and through every window inside them, VLC's included, so the click goes to
+/// the player window at the same point.
+/// </para>
+/// <para>
+/// macOS needs nothing of its own: VLC's video view handles a click and then passes it up the responder chain,
+/// through Avalonia's holder views, to the player window's own view. Linux and macOS are both checked with the real
+/// mouse in the video-clicks job of the pull request checks (tests/playback/check_video_clicks.py).
 /// </para>
 /// <para>
 /// LibVLCSharp's own way, content drawn in a see-through window floated over the video, adds a second window that
@@ -66,8 +72,22 @@ public class ClickThroughVideoView : VideoView
         LetClicksThrough();
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // The view is hidden while a video loads; on X11 its windows may be placed in the player window only once shown
+        if (OperatingSystem.IsLinux() && change.Property == IsVisibleProperty && IsVisible)
+            Dispatcher.UIThread.Post(LetClicksThrough, DispatcherPriority.Background);
+    }
+
     private void LetClicksThrough()
     {
+        if (OperatingSystem.IsLinux())
+        {
+            LetClicksThroughOnX11();
+            return;
+        }
+
         if (!OperatingSystem.IsWindows() || _surface is not { HandleDescriptor: "HWND", Handle: var surface } || surface == IntPtr.Zero)
             return;
 
@@ -87,6 +107,87 @@ public class ClickThroughVideoView : VideoView
             Serilog.Log.Warning(ex, "Could not let clicks on the video through to the player window");
         }
     }
+
+    /// <summary>
+    /// Gives the surface and Avalonia's windows holding it, up to the player window, an empty input shape. The pointer
+    /// passes through a window with an empty input shape and through everything inside it.
+    /// </summary>
+    private void LetClicksThroughOnX11()
+    {
+        if (_surface is not { HandleDescriptor: "XID", Handle: var surface } || surface == IntPtr.Zero)
+            return;
+        var player = TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        if (player == IntPtr.Zero)
+            return;
+
+        try
+        {
+            var display = XOpenDisplay(IntPtr.Zero);
+            if (display == IntPtr.Zero)
+            {
+                Serilog.Log.Warning("Could not let clicks on the video through to the player window: no X display");
+                return;
+            }
+
+            try
+            {
+                // Only when the surface is inside the player window: never the player window itself, nor its frame
+                var holders = new System.Collections.Generic.List<IntPtr>();
+                var window = surface;
+                while (window != player)
+                {
+                    holders.Add(window);
+                    if (XQueryTree(display, window, out var root, out var parent, out var children, out _) == 0)
+                        return;
+                    if (children != IntPtr.Zero)
+                        XFree(children);
+                    if (parent == root || parent == IntPtr.Zero)
+                    {
+                        Serilog.Log.Information("The video surface is not inside the player window yet");
+                        return;
+                    }
+                    window = parent;
+                }
+
+                foreach (var holder in holders)
+                    XShapeCombineRectangles(display, holder, ShapeInput, 0, 0, IntPtr.Zero, 0, ShapeSet, Unsorted);
+                XFlush(display);
+                Serilog.Log.Information("Let clicks on the video through {Count} X11 windows to the player window", holders.Count);
+            }
+            finally
+            {
+                XCloseDisplay(display);
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Could not let clicks on the video through to the player window");
+        }
+    }
+
+    private const int ShapeInput = 2;
+    private const int ShapeSet = 0;
+    private const int Unsorted = 0;
+
+    [DllImport("libX11.so.6")]
+    private static extern IntPtr XOpenDisplay(IntPtr name);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XCloseDisplay(IntPtr display);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XFlush(IntPtr display);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XFree(IntPtr data);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XQueryTree(IntPtr display, IntPtr window, out IntPtr root, out IntPtr parent,
+        out IntPtr children, out uint count);
+
+    [DllImport("libXext.so.6")]
+    private static extern void XShapeCombineRectangles(IntPtr display, IntPtr window, int kind, int x, int y,
+        IntPtr rectangles, int count, int operation, int ordering);
 
     private static string GetClassName(IntPtr window)
     {
