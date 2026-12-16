@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Tests.Helpers;
 using Xunit;
 using YoutubeDLSharp.Options;
 
@@ -16,8 +17,11 @@ public class NetworkArgumentsTests
 
         NetworkArguments.Apply(options, new NetworkOptions()).Should().BeEmpty();
 
-        options.ToString().Should().NotContain("--socket-timeout").And.NotContain("--retries")
-            .And.NotContain("--source-address").And.NotContain("--force-ipv");
+        YtDlpArgs.Values(options, YtDlpArgs.SocketTimeout).Should().BeEmpty();
+        YtDlpArgs.Values(options, YtDlpArgs.Retries).Should().BeEmpty();
+        YtDlpArgs.Values(options, YtDlpArgs.ExtractorRetries).Should().BeEmpty();
+        YtDlpArgs.Values(options, YtDlpArgs.SourceAddress).Should().BeEmpty();
+        YtDlpArgs.Count(options, [.. YtDlpArgs.ForceIpv4, .. YtDlpArgs.ForceIpv6]).Should().Be(0);
     }
 
     [Fact]
@@ -36,9 +40,12 @@ public class NetworkArgumentsTests
         NetworkArguments.Apply(options, network).Should().Equal(
             "--socket-timeout 45", "--retries 0", "--extractor-retries 5", "--source-address 192.168.1.20", "--force-ipv4");
 
-        var text = options.ToString();
-        text.Should().Contain("--socket-timeout 45").And.Contain("--retries 0").And.Contain("--extractor-retries 5")
-            .And.Contain("--source-address 192.168.1.20").And.Contain("--force-ipv4").And.NotContain("--force-ipv6");
+        YtDlpArgs.Values(options, YtDlpArgs.SocketTimeout).Should().Equal("45");
+        YtDlpArgs.Values(options, YtDlpArgs.Retries).Should().Equal("0");
+        YtDlpArgs.Values(options, YtDlpArgs.ExtractorRetries).Should().Equal("5");
+        YtDlpArgs.Values(options, YtDlpArgs.SourceAddress).Should().Equal("192.168.1.20");
+        YtDlpArgs.Count(options, YtDlpArgs.ForceIpv4).Should().Be(1);
+        YtDlpArgs.Count(options, YtDlpArgs.ForceIpv6).Should().Be(0);
     }
 
     [Fact]
@@ -61,7 +68,36 @@ public class NetworkArgumentsTests
         var applied = NetworkArguments.Apply(options, network, "--socket-timeout=10 -R 7 -6 --no-mtime");
 
         applied.Should().Equal("--extractor-retries 2");
-        options.ToString().Should().NotContain("--socket-timeout").And.NotContain("--retries 4").And.NotContain("--force-ipv4");
+        YtDlpArgs.Values(options, YtDlpArgs.SocketTimeout).Should().BeEmpty();
+        YtDlpArgs.Values(options, YtDlpArgs.Retries).Should().BeEmpty();
+        YtDlpArgs.Count(options, [.. YtDlpArgs.ForceIpv4, .. YtDlpArgs.ForceIpv6]).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("-4")]
+    [InlineData("--force-ipv4")]
+    [InlineData("-6")]
+    [InlineData("--force-ipv6")]
+    public void Apply_LeavesOutTheIpVersion_WhenAProfileSetsEitherInAnySpelling(string flag)
+    {
+        var options = new OptionSet();
+
+        NetworkArguments.Apply(options, new NetworkOptions { IpVersion = IpVersion.IPv4 }, $"--no-mtime {flag}").Should().BeEmpty();
+
+        options.ForceIPv4.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("-R 7")]
+    [InlineData("--retries 7")]
+    [InlineData("--retries=7")]
+    public void Apply_LeavesOutRetries_WhenAProfileSetsThemInAnySpelling(string arguments)
+    {
+        var options = new OptionSet();
+
+        NetworkArguments.Apply(options, new NetworkOptions { Retries = 4 }, arguments).Should().BeEmpty();
+
+        YtDlpArgs.Values(options, YtDlpArgs.Retries).Should().BeEmpty();
     }
 
     [Fact]
@@ -87,10 +123,10 @@ public class NetworkArgumentsTests
 
         VpnRoutes.Apply(options, "Route=socks5h://127.0.0.1:18101", "Route");
 
-        var text = options.ToString();
-        text.Should().Contain($"--socket-timeout {VpnRoutes.ProxiedSocketTimeoutSeconds}")
-            .And.Contain($"--retries {VpnRoutes.ProxiedRetries}")
-            .And.NotContain("--source-address").And.NotContain("--force-ipv6");
+        YtDlpArgs.Values(options, YtDlpArgs.SocketTimeout).Should().Equal(VpnRoutes.ProxiedSocketTimeoutSeconds.ToString());
+        YtDlpArgs.Values(options, YtDlpArgs.Retries).Should().Equal(VpnRoutes.ProxiedRetries.ToString());
+        YtDlpArgs.Values(options, YtDlpArgs.SourceAddress).Should().BeEmpty();
+        YtDlpArgs.Count(options, [.. YtDlpArgs.ForceIpv4, .. YtDlpArgs.ForceIpv6]).Should().Be(0);
     }
 
     [Theory]

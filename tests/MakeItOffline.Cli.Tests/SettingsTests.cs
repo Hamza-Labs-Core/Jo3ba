@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
@@ -515,8 +516,12 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", "button:Add");
             await app.RunAsync("click", "Start queue");
             await AppFixture.EventuallyAsync(
+                // YoutubeDLSharp writes -R for --retries and -4 for --force-ipv4; either spelling is the same to yt-dlp
                 async () => (await app.ReadYtDlpLogAsync()).Any(l =>
-                    l.Contains(id) && l.Contains("--socket-timeout 30") && l.Contains("--retries 4") && l.Contains("--force-ipv4")),
+                    l.Contains(id) &&
+                    Regex.IsMatch(l, @"(?<!\S)--socket-timeout ""?30""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(-R|--retries) ""?4""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(-4|--force-ipv4)(?!\S)")),
                 "yt-dlp is given the network options");
         }
         finally

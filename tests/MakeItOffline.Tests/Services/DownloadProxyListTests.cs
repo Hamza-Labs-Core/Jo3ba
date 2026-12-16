@@ -229,10 +229,11 @@ public sealed class DownloadProxyListTests : IDisposable
 
         (await CreateService(runner).DownloadVideoAsync(new DownloadItem { Url = Url }, profile)).Should().BeTrue();
 
-        var text = runner.DownloadCalls.Single().Options!.ToString();
-        text.Should().Contain("--socket-timeout 30").And.Contain("--force-ipv4").And.Contain("--retries 7")
-            .And.NotContain("--retries 4");
-        runner.FetchCalls[0].Options!.ToString().Should().Contain("--socket-timeout 30");
+        var options = runner.DownloadCalls.Single().Options!;
+        YtDlpArgs.Values(options, YtDlpArgs.SocketTimeout).Should().Equal("30");
+        YtDlpArgs.Count(options, YtDlpArgs.ForceIpv4).Should().Be(1);
+        YtDlpArgs.Values(options, YtDlpArgs.Retries).Should().Equal(new[] { "7" }, "the profile's own retries win and Settings adds none");
+        YtDlpArgs.Values(runner.FetchCalls[0].Options!, YtDlpArgs.SocketTimeout).Should().Equal("30");
     }
 
     [Theory]

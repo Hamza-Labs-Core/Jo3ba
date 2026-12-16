@@ -233,9 +233,12 @@ public static class ProfileValidator
         return tokens;
     }
 
-    /// <summary>An option starts with '-'; "-1" or "-5.5" is a value.</summary>
+    /// <summary>
+    /// An option starts with '-'; "-1" or "-5.5" is a value, except yt-dlp's -4 and -6 (--force-ipv4, --force-ipv6).
+    /// </summary>
     private static bool IsOption(string token) =>
-        token.Length > 1 && token[0] == '-' && !char.IsDigit(token[1]) && token[1] != '.';
+        token is "-4" or "-6" ||
+        (token.Length > 1 && token[0] == '-' && !char.IsDigit(token[1]) && token[1] != '.');
 
     private static string? ForbiddenName(string token)
     {
