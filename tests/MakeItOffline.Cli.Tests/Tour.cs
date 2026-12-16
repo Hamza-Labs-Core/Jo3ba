@@ -79,6 +79,7 @@ internal sealed class Tour(AppFixture app)
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
         await RepairSplitDownloadsAsync();
+        await RepairFailedDownloadsAsync();
 
         await DoAsync("click", "toggle:Select");
         await LookAsync();
@@ -437,6 +438,79 @@ internal sealed class Tour(AppFixture app)
             }
             catch
             {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Library → Repair Failed: one Failed entry whose file is complete (a row with its check box), one that stays
+    /// failed (the list of those), the question before writing, and the Stop button. A copy of the fake yt-dlp named
+    /// ffprobe answers for the file, and only during this step.
+    /// </summary>
+    private async Task RepairFailedDownloadsAsync()
+    {
+        var fakeYtDlp = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-yt-dlp.exe" : "fake-yt-dlp");
+        var ffprobe = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+        var media = Path.Combine(app.Downloads, "Tour failed download.mp4");
+        const string url = "https://www.youtube.com/watch?v=tourfail001";
+        try
+        {
+            File.Copy(fakeYtDlp, ffprobe, overwrite: true);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(ffprobe, File.GetUnixFileMode(fakeYtDlp));
+
+            await File.WriteAllBytesAsync(media, new byte[2048]);
+            await File.WriteAllTextAsync(media + ".fake-probe.json", $$"""
+                {"streams":[{"index":0,"codec_type":"video","width":640,"height":360,"duration":"120.000000"},
+                {"index":1,"codec_type":"audio","duration":"120.000000"}],
+                "format":{"duration":"120.000000","tags":{"purl":"{{url}}"}}}
+                """);
+            await File.WriteAllTextAsync(media + ".fake-packets.json", """
+                {"packets":[{"stream_index":0,"pts_time":"119.960000","duration_time":"0.040000"},
+                {"stream_index":1,"pts_time":"119.980000","duration_time":"0.020000"}],
+                "format":{"start_time":"0.000000"}}
+                """);
+
+            await using (var context = app.OpenDatabase())
+            {
+                context.Videos.AddRange(
+                    new Video { Url = url, Title = "Tour failed download", FilePath = media, Format = "mp4", Duration = TimeSpan.FromSeconds(120), Status = DownloadStatus.Failed, ErrorMessage = "ERROR: tour", CreatedAt = DateTime.UtcNow },
+                    new Video { Url = "https://www.youtube.com/watch?v=tourfail002", Title = "Tour failed missing", FilePath = Path.Combine(app.Downloads, "Tour failed missing.mp4"), Duration = TimeSpan.FromSeconds(120), Status = DownloadStatus.Failed, ErrorMessage = "ERROR: tour", CreatedAt = DateTime.UtcNow });
+                await context.SaveChangesAsync();
+            }
+
+            await DoAsync("click", "button:Tools");
+            await DoAsync("click", "menuitem:Repair Failed");
+            await DoAsync("wait", "checkbox:Tour failed download", "--timeout", "60");
+            await LookAsync();
+
+            await DoAsync("vm", "run", "FailedDownloadRepair.AskRepair");
+            await LookAsync();
+            await DoAsync("vm", "run", "FailedDownloadRepair.CancelRepair");
+
+            await DoAsync("vm", "set", "FailedDownloadRepair.IsBusy", "true");
+            await LookAsync();
+            await DoAsync("vm", "set", "FailedDownloadRepair.IsBusy", "false");
+
+            await DoAsync("click", "button:Close");
+            await DoAsync("wait", "checkbox:Tour failed download", "--gone");
+        }
+        finally
+        {
+            await using (var context = app.OpenDatabase())
+            {
+                await context.Videos.Where(v => v.Title.StartsWith("Tour failed")).ExecuteDeleteAsync();
+            }
+
+            foreach (var file in new[] { ffprobe, media, media + ".fake-probe.json", media + ".fake-packets.json" })
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
             }
         }
     }

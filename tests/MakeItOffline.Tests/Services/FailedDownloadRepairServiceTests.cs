@@ -40,7 +40,7 @@ public sealed class FailedDownloadRepairServiceTests : IDisposable
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
         Directory.CreateDirectory(_folder);
-        _verifier = () => new CompletedDownloadVerifier(FakeMediaProbe.Answering(FakeMediaProbe.Streams(600, 600)));
+        _verifier = () => new CompletedDownloadVerifier(FakeMediaProbe.Answering(FakeMediaProbe.Tagged(600, 600)));
     }
 
     public void Dispose()
@@ -55,8 +55,8 @@ public sealed class FailedDownloadRepairServiceTests : IDisposable
         }
     }
 
-    private FailedDownloadRepairService Service() =>
-        new(_factory, () => _verifier(), url => _queued.Contains(url), Mock.Of<ILoggerService>());
+    private FailedDownloadRepairService Service(Func<Func<Task>, Task>? whileQueueClosed = null, Func<BoundedFileSystem>? createFiles = null) =>
+        new(_factory, () => _verifier(), url => _queued.Contains(url), Mock.Of<ILoggerService>(), whileQueueClosed, createFiles);
 
     private string Make(string name, string content = "video bytes")
     {
@@ -131,15 +131,17 @@ public sealed class FailedDownloadRepairServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AFileWithoutTheVideosId_IsNotTakenOnItsNameAlone()
+    public async Task AFileWithoutTheVideosId_IsNotTakenOnItsNameAlone_NorOnItsInfoFile()
     {
         var file = Make("Talk.mp4");
+        Make("Talk.info.json", $"{{\"id\":\"{IdA}\"}}");
+        _verifier = () => new CompletedDownloadVerifier(FakeMediaProbe.Answering(FakeMediaProbe.Streams(600, 600)));
         await AddAsync(IdA, "Talk", partial: file + ".part");
 
         var scan = await Service().ScanAsync(null, CancellationToken.None);
 
         scan.Ready.Should().BeEmpty();
-        scan.Skipped.Should().ContainSingle().Which.Reason.Should().Contain("names this video");
+        scan.Skipped.Should().ContainSingle().Which.Reason.Should().Contain("tags");
     }
 
     [Fact]
@@ -160,7 +162,7 @@ public sealed class FailedDownloadRepairServiceTests : IDisposable
         var file = Make("Talk.mp4");
         Make("Talk.info.json", $"{{\"id\":\"{IdA}\"}}");
         _verifier = () => new CompletedDownloadVerifier(FakeMediaProbe.Answering(
-            new MediaProbeDetail([new ProbedStream("audio", false, 600)], 600, [])));
+            new MediaProbeDetail([FakeMediaProbe.Stream("audio", 600)], 600, [FakeMediaProbe.TaggedUrl])));
         await AddAsync(IdA, "Talk", file: file);
 
         (await Service().ScanAsync(null, CancellationToken.None)).Ready.Should().BeEmpty();
@@ -270,16 +272,146 @@ public sealed class FailedDownloadRepairServiceTests : IDisposable
     [Fact]
     public async Task ADisconnectedDrive_DoesNotHangTheScan()
     {
-        _verifier = () => new CompletedDownloadVerifier(FakeMediaProbe.Answering(FakeMediaProbe.Streams(600, 600)), new HangingFileSystem());
         for (var i = 0; i < 5; i++)
             await AddAsync(IdA, $"Talk {i}", file: Path.Combine(_folder, $"Talk {i}.mp4"));
         var watch = Stopwatch.StartNew();
 
-        var scan = await Service().ScanAsync(null, CancellationToken.None);
+        var scan = await Service(createFiles: () => new HangingFileSystem()).ScanAsync(null, CancellationToken.None);
 
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3), "a dead drive is given up on once and then skipped");
         scan.Ready.Should().BeEmpty();
         scan.Checked.Should().Be(5);
+    }
+
+    [Theory]
+    [InlineData("Url")]
+    [InlineData("Duration")]
+    [InlineData("Format")]
+    [InlineData("Quality")]
+    [InlineData("FileSizeBytes")]
+    [InlineData("DownloadProfile")]
+    [InlineData("InfoJsonPath")]
+    public async Task AnEditToAnyFieldTheScanSaw_StopsTheWrite(string field)
+    {
+        var file = Make("Talk.mp4");
+        var video = await AddAsync(IdA, "Talk", partial: file + ".part");
+        var scan = await Service().ScanAsync(null, CancellationToken.None);
+        scan.Ready.Should().ContainSingle();
+
+        await using (var context = _factory.CreateDbContext())
+        {
+            var entity = await context.Videos.SingleAsync(v => v.Id == video.Id);
+            switch (field)
+            {
+                case "Url":
+                    entity.Url = $"https://www.youtube.com/watch?v={IdA}&t=1";
+                    break;
+                case "Duration":
+                    entity.Duration = TimeSpan.FromSeconds(900);
+                    break;
+                case "Format":
+                    entity.Format = "m4a";
+                    break;
+                case "Quality":
+                    entity.Quality = "720p";
+                    break;
+                case "FileSizeBytes":
+                    entity.FileSizeBytes = 42;
+                    break;
+                case "DownloadProfile":
+                    var profile = new DownloadProfile { Name = "Other" };
+                    context.DownloadProfiles.Add(profile);
+                    await context.SaveChangesAsync();
+                    entity.DownloadProfileId = profile.Id;
+                    break;
+                case "InfoJsonPath":
+                    entity.InfoJsonPath = Path.Combine(_folder, "Talk.info.json");
+                    break;
+            }
+
+            await context.SaveChangesAsync();
+        }
+
+        var result = await Service().RepairAsync(scan.Ready, CancellationToken.None);
+
+        result.Repaired.Should().BeEmpty();
+        result.Skipped.Single().Reason.Should().Contain("changed");
+        (await ReloadAsync(video.Id)).Status.Should().Be(DownloadStatus.Failed);
+    }
+
+    [Fact]
+    public async Task AFileAnotherEntryTookAfterTheScan_IsNotGiven_EvenWrittenWithOtherLetterCase()
+    {
+        var file = Make("Talk.mp4");
+        var video = await AddAsync(IdA, "Talk", partial: file + ".part");
+        var scan = await Service().ScanAsync(null, CancellationToken.None);
+        scan.Ready.Should().ContainSingle();
+
+        await AddAsync(IdB, "Another talk", file: file.ToUpperInvariant(), status: DownloadStatus.Complete);
+
+        var result = await Service().RepairAsync(scan.Ready, CancellationToken.None);
+
+        result.Repaired.Should().BeEmpty();
+        result.Skipped.Single().Reason.Should().Contain("another library entry");
+        (await ReloadAsync(video.Id)).Status.Should().Be(DownloadStatus.Failed);
+    }
+
+    [Fact]
+    public async Task ARetryQueuedJustBeforeTheWrite_WinsOverTheRepair()
+    {
+        var file = Make("Talk.mp4");
+        var video = await AddAsync(IdA, "Talk", partial: file + ".part");
+        var scan = await Service().ScanAsync(null, CancellationToken.None);
+        scan.Ready.Should().ContainSingle();
+
+        // The user queues a retry after the first queue check, right before the queue closes for the write
+        var closed = 0;
+        var service = Service(whileQueueClosed: work =>
+        {
+            closed++;
+            _queued.Add(video.Url);
+            return work();
+        });
+
+        var result = await service.RepairAsync(scan.Ready, CancellationToken.None);
+
+        closed.Should().Be(1, "the write runs only while nothing can be queued");
+        result.Repaired.Should().BeEmpty();
+        result.Skipped.Single().Reason.Should().Contain("queue");
+        (await ReloadAsync(video.Id)).Status.Should().Be(DownloadStatus.Failed);
+    }
+
+    [Fact]
+    public async Task TheWrite_HappensWhileTheQueueIsClosed()
+    {
+        var file = Make("Talk.mp4");
+        var video = await AddAsync(IdA, "Talk", partial: file + ".part");
+        var scan = await Service().ScanAsync(null, CancellationToken.None);
+        DownloadStatus? statusInside = null;
+        var service = Service(whileQueueClosed: async work =>
+        {
+            await work();
+            statusInside = (await ReloadAsync(video.Id)).Status;
+        });
+
+        (await service.RepairAsync(scan.Ready, CancellationToken.None)).Repaired.Should().ContainSingle();
+
+        statusInside.Should().Be(DownloadStatus.Complete);
+    }
+
+    [Fact]
+    public async Task AFileReplacedAfterTheScan_IsCheckedAgain_AndNotWritten()
+    {
+        // Another video's file put in its place, with the same size and time, is caught by the second full check
+        var file = Make("Talk.mp4");
+        var video = await AddAsync(IdA, "Talk", partial: file + ".part");
+        var scan = await Service().ScanAsync(null, CancellationToken.None);
+
+        _verifier = () => new CompletedDownloadVerifier(FakeMediaProbe.Answering(
+            FakeMediaProbe.Streams(600, 600, $"https://www.youtube.com/watch?v={IdB}")));
+
+        (await Service().RepairAsync(scan.Ready, CancellationToken.None)).Repaired.Should().BeEmpty();
+        (await ReloadAsync(video.Id)).Status.Should().Be(DownloadStatus.Failed);
     }
 
     [Fact]

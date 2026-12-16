@@ -191,9 +191,6 @@ public static class LogEvents
     /// <summary>yt-dlp reported a failed run, but the file it recorded was checked and is complete.</summary>
     public const string DownloadVerifiedComplete = "DownloadVerifiedComplete";
 
-    /// <summary>A part file from another route or server did not match and was moved aside.</summary>
-    public const string DownloadPartSetAside = "DownloadPartSetAside";
-
     /// <summary>A library entry marked Failed was marked downloaded after its file was checked.</summary>
     public const string FailedDownloadRepaired = "FailedDownloadRepaired";
 }

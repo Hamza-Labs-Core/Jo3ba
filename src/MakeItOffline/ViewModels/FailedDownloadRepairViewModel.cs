@@ -98,8 +98,11 @@ public partial class FailedDownloadRepairViewModel : ViewModelBase
         StatusText = null;
         try
         {
+            // Progress is created here, so its reports come back to the window; the scan itself (file checks,
+            // database reads, ffprobe output) runs off the window's thread
             var progress = new Progress<string>(text => ProgressText = text);
-            var scan = await _service.ScanAsync(progress, _work.Token);
+            var token = _work.Token;
+            var scan = await Task.Run(() => _service.ScanAsync(progress, token), CancellationToken.None);
             foreach (var candidate in scan.Ready)
             {
                 var row = new FailedRepairRow(candidate);
@@ -158,7 +161,8 @@ public partial class FailedDownloadRepairViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            var result = await _service.RepairAsync(chosen, _work.Token);
+            var token = _work.Token;
+            var result = await Task.Run(() => _service.RepairAsync(chosen, token), token);
             foreach (var row in Rows.Where(r => result.Repaired.Contains(r.Candidate)).ToList())
                 Rows.Remove(row);
             OnPropertyChanged(nameof(HasRows));

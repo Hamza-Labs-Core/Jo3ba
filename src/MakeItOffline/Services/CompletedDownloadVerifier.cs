@@ -27,8 +27,9 @@ public enum CompletionVerdict
 }
 
 /// <summary>The outcome of <see cref="CompletedDownloadVerifier.VerifyAsync"/>.</summary>
+/// <param name="DriveUnresponsive">The file's drive did not answer in time during this check.</param>
 public sealed record CompletionCheck(CompletionVerdict Verdict, string Reason, string? FilePath = null, long? SizeBytes = null,
-    DateTime? LastWriteUtc = null)
+    DateTime? LastWriteUtc = null, bool DriveUnresponsive = false)
 {
     public bool IsComplete => Verdict == CompletionVerdict.Complete;
 }
@@ -40,7 +41,7 @@ public sealed record CompletionExpectation
     public required string CandidatePath { get; init; }
 
     /// <summary>
-    /// The site's ID of the video. Required: without it no file can be proven to be this video's download.
+    /// The site's ID of the video. Required: the file's own embedded tags must name it, and nothing else.
     /// </summary>
     public string? VideoId { get; init; }
 
@@ -53,14 +54,11 @@ public sealed record CompletionExpectation
     /// <summary>The file must have a sound stream.</summary>
     public bool ExpectsAudio { get; init; } = true;
 
-    /// <summary>
-    /// yt-dlp wrote this path through <c>--print-to-file after_move:filepath</c> during the run being checked: the run
-    /// finished the file (merge and move included) and named it as its own.
-    /// </summary>
-    public bool RecordedByThisRun { get; init; }
+    /// <summary>The picture size of the chosen format, when known. A smaller or other rendition is not accepted.</summary>
+    public int? ExpectedWidth { get; init; }
 
-    /// <summary>When the checked run started. A recorded file older than this came from an earlier attempt.</summary>
-    public DateTime? RunStartedUtc { get; init; }
+    /// <summary>The picture height of the chosen format, when known.</summary>
+    public int? ExpectedHeight { get; init; }
 
     /// <summary>A clip (download sections): its length is not the video's length, so it is never accepted.</summary>
     public bool IsClip { get; init; }
@@ -70,7 +68,18 @@ public sealed record CompletionExpectation
 }
 
 /// <summary>One audio or video stream as ffprobe reports it.</summary>
-public sealed record ProbedStream(string Kind, bool IsCoverArt, double? DurationSeconds);
+/// <param name="Kind"><c>video</c> or <c>audio</c>.</param>
+/// <param name="IsCoverArt">An attached picture, not a moving picture.</param>
+/// <param name="DurationSeconds">The length the stream's own header states.</param>
+/// <param name="EndSeconds">
+/// Where the stream's last packet really ends, read from the end of the file. Header lengths can survive a cut-short
+/// file; the last packets cannot.
+/// </param>
+/// <param name="Width">The picture width.</param>
+/// <param name="Height">The picture height.</param>
+/// <param name="Index">ffprobe's stream index.</param>
+public sealed record ProbedStream(string Kind, bool IsCoverArt, double? DurationSeconds, double? EndSeconds = null,
+    int? Width = null, int? Height = null, int Index = -1);
 
 /// <summary>
 /// What ffprobe says about a file: its streams, its length and its identity tags (<c>purl</c> and <c>comment</c>, where
@@ -78,20 +87,26 @@ public sealed record ProbedStream(string Kind, bool IsCoverArt, double? Duration
 /// </summary>
 public sealed record MediaProbeDetail(IReadOnlyList<ProbedStream> Streams, double? FormatDurationSeconds, IReadOnlyList<string> TagValues);
 
-/// <summary>Reads a file's streams and tags. Returns null when the file cannot be read or no prober exists.</summary>
+/// <summary>Reads a file's streams, tags and last packets. Returns null when the file cannot be read or no prober exists.</summary>
 public interface IMediaDetailProbe
 {
-    Task<MediaProbeDetail?> ProbeAsync(string filePath, CancellationToken cancellationToken);
+    /// <param name="filePath">The file.</param>
+    /// <param name="tailFromSeconds">Where to start reading packets, so each stream's real end is seen.</param>
+    /// <param name="cancellationToken">Stops the probe.</param>
+    Task<MediaProbeDetail?> ProbeAsync(string filePath, double tailFromSeconds, CancellationToken cancellationToken);
 }
 
 /// <summary>
 /// File checks that give up after a time limit, so a disconnected network drive or a sleeping disk cannot hang a scan.
-/// A location that timed out once is skipped for the rest of the check, and folder listings are kept.
+/// A location that timed out once is skipped for the rest of the work this instance is used for (one check, or one
+/// scan). Nothing else is remembered: every folder listing is read fresh.
 /// </summary>
 public class BoundedFileSystem
 {
+    /// <summary>A folder with more names than this is not read: the check is inconclusive instead.</summary>
+    public const int MaxListing = 50_000;
+
     private readonly ConcurrentDictionary<string, byte> _deadRoots = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, string[]?> _listings = new(StringComparer.OrdinalIgnoreCase);
 
     public BoundedFileSystem(TimeSpan? timeout = null)
     {
@@ -100,7 +115,7 @@ public class BoundedFileSystem
 
     public TimeSpan Timeout { get; }
 
-    /// <summary>True when a location stopped answering during this check.</summary>
+    /// <summary>True when a location stopped answering during this instance's work.</summary>
     public bool IsDead(string path) => RootOf(path) is { } root && _deadRoots.ContainsKey(root);
 
     public Task<FileInfo?> GetFileAsync(string path, CancellationToken ct) =>
@@ -122,18 +137,23 @@ public class BoundedFileSystem
             return File.ReadAllText(path);
         }, ct);
 
-    /// <summary>The names of the files in a folder, read once per check.</summary>
-    public async Task<string[]?> ListFolderAsync(string folder, CancellationToken ct)
-    {
-        if (_listings.TryGetValue(folder, out var cached))
-            return cached;
+    /// <summary>The names of the files in a folder, or null when it cannot be read in time or is too large.</summary>
+    public Task<string[]?> ListFolderAsync(string folder, CancellationToken ct) =>
+        RunAsync(folder, () =>
+        {
+            if (!Directory.Exists(folder))
+                return null;
+            var names = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(folder))
+            {
+                if (names.Count >= MaxListing)
+                    return null;
+                if (Path.GetFileName(file) is { Length: > 0 } name)
+                    names.Add(name);
+            }
 
-        var listed = await RunAsync(folder, () => Directory.Exists(folder)
-            ? Directory.GetFiles(folder).Select(Path.GetFileName).OfType<string>().ToArray()
-            : null, ct);
-        _listings[folder] = listed;
-        return listed;
-    }
+            return names.ToArray();
+        }, ct);
 
     /// <summary>Runs a file operation with the time limit. Null or false when it failed, timed out or the location is dead.</summary>
     protected virtual async Task<T?> RunAsync<T>(string path, Func<T> operation, CancellationToken ct)
@@ -152,9 +172,11 @@ public class BoundedFileSystem
         {
             if (root != null)
                 _deadRoots[root] = 0;
+            // The operation keeps running on its own thread; observe its end so a late failure is not reported
+            _ = work.ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
             return default;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
         {
             return default;
         }
@@ -178,13 +200,18 @@ public class BoundedFileSystem
 /// Decides whether a download that yt-dlp reported as failed is in fact complete on disk.
 /// </summary>
 /// <remarks>
-/// Only a positive answer changes anything. The file must be proven to be this video's download (the run recorded it,
-/// or its info file or tags carry the video's ID), have no unfinished parts beside it, and every expected stream must
-/// run the video's known length. Anything unknown (no ffprobe, no known length, a probe that did not answer in time)
-/// is <see cref="CompletionVerdict.Inconclusive"/>, and the download stays failed with its part files kept.
+/// Only a positive answer changes anything. The file's own embedded tags must name this video and no other one; its
+/// info file must not name another one; no unfinished parts may be beside it; and every expected stream must run the
+/// video's known length, both by its header and by where its last packet ends. Anything unknown (no ffprobe, no known
+/// length, no tags, a folder or drive that does not answer, a probe that does not answer in time) is
+/// <see cref="CompletionVerdict.Inconclusive"/>, and the download stays failed with its part files kept. The verifier
+/// keeps no state between checks.
 /// </remarks>
 public sealed partial class CompletedDownloadVerifier
 {
+    /// <summary>How many seconds before the end the packet read starts.</summary>
+    public const double TailWindowSeconds = 20;
+
     private static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mp4", ".mkv", ".webm", ".m4v", ".mov", ".avi", ".flv", ".ts",
@@ -192,24 +219,63 @@ public sealed partial class CompletedDownloadVerifier
     };
 
     private readonly IMediaDetailProbe _probe;
-    private readonly BoundedFileSystem _files;
     private readonly TimeSpan _probeTimeout;
+    private readonly TimeSpan _totalTimeout;
+    private readonly TimeSpan _fileTimeout;
 
-    public CompletedDownloadVerifier(IMediaDetailProbe probe, BoundedFileSystem? files = null, TimeSpan? probeTimeout = null)
+    /// <param name="probe">Reads the file's streams.</param>
+    /// <param name="probeTimeout">How long the probe may take (60 s).</param>
+    /// <param name="totalTimeout">How long the whole check may take (the probe's limit and 60 s more).</param>
+    /// <param name="fileTimeout">How long one file operation may take (5 s).</param>
+    public CompletedDownloadVerifier(IMediaDetailProbe probe, TimeSpan? probeTimeout = null, TimeSpan? totalTimeout = null,
+        TimeSpan? fileTimeout = null)
     {
         _probe = probe;
-        _files = files ?? new BoundedFileSystem();
         _probeTimeout = probeTimeout ?? TimeSpan.FromSeconds(60);
+        _totalTimeout = totalTimeout ?? _probeTimeout + TimeSpan.FromSeconds(60);
+        _fileTimeout = fileTimeout ?? TimeSpan.FromSeconds(5);
     }
 
-    public BoundedFileSystem Files => _files;
-
     /// <summary>
-    /// How far a stream's length may be from the video's: max(1 s, 1%), at most 10 s.
+    /// How far a stream's length may be from the video's: 1%, at least 1 s (but never more than a tenth of a short
+    /// video), at most 10 s.
     /// </summary>
-    public static double ToleranceSeconds(double expectedSeconds) => Math.Min(10, Math.Max(1, expectedSeconds * 0.01));
+    public static double ToleranceSeconds(double expectedSeconds) =>
+        Math.Min(10, Math.Max(expectedSeconds * 0.01, Math.Min(1, expectedSeconds * 0.1)));
 
-    public async Task<CompletionCheck> VerifyAsync(CompletionExpectation expected, CancellationToken ct)
+    /// <summary>Checks one file.</summary>
+    /// <param name="expected">What the file should hold.</param>
+    /// <param name="ct">Stops the check.</param>
+    /// <param name="files">
+    /// The file access to use. A scan passes one for all its checks, so a dead drive is given up on once; otherwise a
+    /// fresh one is made for this check.
+    /// </param>
+    public async Task<CompletionCheck> VerifyAsync(CompletionExpectation expected, CancellationToken ct, BoundedFileSystem? files = null)
+    {
+        ct.ThrowIfCancellationRequested();
+        files ??= new BoundedFileSystem(_fileTimeout);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(_totalTimeout);
+
+        // Nothing of the check runs on the caller's thread: resolving ffprobe and starting it are blocking calls
+        var work = Task.Run(() => VerifyCoreAsync(expected, files, limit.Token), CancellationToken.None);
+        try
+        {
+            return await work.WaitAsync(_totalTimeout, ct);
+        }
+        catch (TimeoutException)
+        {
+            limit.Cancel();
+            _ = work.ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
+            return new CompletionCheck(CompletionVerdict.Inconclusive, "The check did not finish in time.", expected.CandidatePath);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new CompletionCheck(CompletionVerdict.Inconclusive, "The check did not finish in time.", expected.CandidatePath);
+        }
+    }
+
+    private async Task<CompletionCheck> VerifyCoreAsync(CompletionExpectation expected, BoundedFileSystem files, CancellationToken ct)
     {
         var path = expected.CandidatePath;
         if (expected.IsClip)
@@ -223,31 +289,51 @@ public sealed partial class CompletedDownloadVerifier
         if (string.IsNullOrWhiteSpace(expected.VideoId))
             return Inconclusive("The video's ID is not known, so the file cannot be matched to it.");
 
-        var info = await _files.GetFileAsync(path, ct);
+        var info = await files.GetFileAsync(path, ct);
         if (info == null)
         {
-            return _files.IsDead(path)
-                ? Inconclusive("The drive did not answer in time.")
+            return files.IsDead(path)
+                ? Dead()
                 : new CompletionCheck(CompletionVerdict.Incomplete, "The finished file is not on disk.", path);
         }
 
         if (info.Length <= 0)
             return new CompletionCheck(CompletionVerdict.Incomplete, "The file is empty.", path);
 
-        // Parts left beside the file mean a merge or a transfer did not finish
-        var leftover = await FindLeftoverAsync(path, expected.UnfinishedFiles, ct);
-        if (leftover != null)
-            return Inconclusive($"Unfinished parts are still there ({Path.GetFileName(leftover)}).");
-        if (_files.IsDead(path))
-            return Inconclusive("The drive did not answer in time.");
+        // Parts left beside the file mean a merge or a transfer did not finish. A folder that cannot be read proves nothing
+        var leftover = await FindLeftoverAsync(files, path, expected.UnfinishedFiles, ct);
+        if (files.IsDead(path))
+            return Dead();
+        if (leftover.Unreadable)
+            return Inconclusive("The file's folder could not be read.");
+        if (leftover.Path != null)
+            return Inconclusive($"Unfinished parts are still there ({Path.GetFileName(leftover.Path)}).");
 
+        // An info file naming another video is a conflict. It never proves identity: it may be newer than the media
+        var infoJsonPath = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty,
+            Path.GetFileNameWithoutExtension(path) + ".info.json");
+        var infoId = ReadInfoJsonId(await files.ReadTextAsync(infoJsonPath, 64 * 1024 * 1024, ct));
+        if (infoId != null && !infoId.Equals(expected.VideoId, StringComparison.Ordinal))
+            return Inconclusive($"The file may not be this video's: its info file names another video ({infoId}).");
+        if (files.IsDead(path))
+            return Dead();
+
+        var tailFrom = Math.Max(0, expected.DurationSeconds.Value - TailWindowSeconds);
         MediaProbeDetail? probe;
         using (var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
             probeCts.CancelAfter(_probeTimeout);
+            var probeTask = Task.Run(() => _probe.ProbeAsync(path, tailFrom, probeCts.Token), CancellationToken.None);
             try
             {
-                probe = await _probe.ProbeAsync(path, probeCts.Token);
+                // The time limit holds even for a probe that ignores its cancellation
+                probe = await probeTask.WaitAsync(_probeTimeout, ct);
+            }
+            catch (TimeoutException)
+            {
+                probeCts.Cancel();
+                _ = probeTask.ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
+                return Inconclusive("ffprobe did not answer in time.");
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -258,8 +344,9 @@ public sealed partial class CompletedDownloadVerifier
         if (probe == null)
             return Inconclusive("ffprobe could not read the file, or it is not installed.");
 
-        // Identity: this run's own record of the file, its info file, or its tags. A name or a title is never enough
-        var identity = await CheckIdentityAsync(path, expected, info, probe, ct);
+        // Identity: the file's own embedded tags name this video and no other one. A name, a title, a write time or
+        // an info file beside it is never enough
+        var identity = CheckIdentity(expected, probe);
         if (identity != null)
             return identity;
 
@@ -267,29 +354,35 @@ public sealed partial class CompletedDownloadVerifier
         if (streams != null)
             return streams;
 
+        // The file must still be the one that was probed
+        var after = await files.GetFileAsync(path, ct);
+        if (after == null || after.Length != info.Length || after.LastWriteTimeUtc != info.LastWriteTimeUtc)
+            return files.IsDead(path) ? Dead() : Inconclusive("The file changed while it was checked.");
+
         return new CompletionCheck(CompletionVerdict.Complete,
-            $"Every stream runs the video's full length ({expected.DurationSeconds:0.#} s) and the file is this video's.",
+            $"Every stream runs the video's full length ({expected.DurationSeconds:0.#} s) and the file's tags name this video.",
             path, info.Length, info.LastWriteTimeUtc);
 
         CompletionCheck Inconclusive(string reason) => new(CompletionVerdict.Inconclusive, reason, path);
+        CompletionCheck Dead() => new(CompletionVerdict.Inconclusive, "The drive did not answer in time.", path, DriveUnresponsive: true);
     }
 
-    private async Task<string?> FindLeftoverAsync(string path, IReadOnlyList<string> unfinished, CancellationToken ct)
+    private static async Task<(string? Path, bool Unreadable)> FindLeftoverAsync(BoundedFileSystem files, string path,
+        IReadOnlyList<string> unfinished, CancellationToken ct)
     {
         foreach (var file in unfinished)
         {
-            if (await _files.FileExistsAsync(file, ct))
-                return file;
+            if (await files.FileExistsAsync(file, ct))
+                return (file, false);
         }
 
         var folder = Path.GetDirectoryName(path);
         if (string.IsNullOrEmpty(folder))
-            return null;
+            return (null, true);
 
-        // A folder that cannot be listed is reported by the caller's IsDead check
-        var names = await _files.ListFolderAsync(folder, ct);
+        var names = await files.ListFolderAsync(folder, ct);
         if (names == null)
-            return null;
+            return (null, true);
 
         var fileName = Path.GetFileName(path);
         var stem = Path.GetFileNameWithoutExtension(path);
@@ -298,10 +391,9 @@ public sealed partial class CompletedDownloadVerifier
             if (name.StartsWith(fileName + ".part", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals(fileName + ".ytdl", StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith(stem + ".temp.", StringComparison.OrdinalIgnoreCase))
-                return Path.Combine(folder, name);
+                return (Path.Combine(folder, name), false);
 
-            if (!name.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains(".set-aside-", StringComparison.OrdinalIgnoreCase))
+            if (!name.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             // yt-dlp's format pieces (Title.f137.mp4, Title.f140.m4a.part) are deleted once merged, and any other
@@ -311,48 +403,27 @@ public sealed partial class CompletedDownloadVerifier
                 rest.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
                 rest.EndsWith(".ytdl", StringComparison.OrdinalIgnoreCase) ||
                 rest.Contains(".part-Frag", StringComparison.OrdinalIgnoreCase))
-                return Path.Combine(folder, name);
+                return (Path.Combine(folder, name), false);
         }
 
-        return null;
+        return (null, false);
     }
 
-    private async Task<CompletionCheck?> CheckIdentityAsync(string path, CompletionExpectation expected, FileInfo info,
-        MediaProbeDetail probe, CancellationToken ct)
+    private static CompletionCheck? CheckIdentity(CompletionExpectation expected, MediaProbeDetail probe)
     {
+        var path = expected.CandidatePath;
         var id = expected.VideoId!;
-
-        // The info file yt-dlp writes beside the video names the video's ID
-        var infoJsonPath = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty,
-            Path.GetFileNameWithoutExtension(path) + ".info.json");
-        var infoId = ReadInfoJsonId(await _files.ReadTextAsync(infoJsonPath, 64 * 1024 * 1024, ct));
-        if (infoId != null && !infoId.Equals(id, StringComparison.Ordinal))
-            return Conflict($"its info file names another video ({infoId})");
-
         var tagIds = IdsInTags(probe.TagValues);
-        var tagsName = tagIds.Contains(id);
-        if (tagIds.Count > 0 && !tagsName)
-            return Conflict($"its tags name another video ({tagIds.First()})");
-
-        var idEvidence = tagsName || infoId != null;
-        if (expected.RecordedByThisRun)
-        {
-            // The run named the file. A file it did not write itself ("has already been downloaded") must also carry
-            // the ID, so a stale file of another attempt is never taken on the run's word alone
-            var writtenThisRun = expected.RunStartedUtc is { } started && info.LastWriteTimeUtc >= started.AddSeconds(-2);
-            if (writtenThisRun || idEvidence)
-                return null;
+        if (tagIds.Count == 0)
             return new CompletionCheck(CompletionVerdict.Inconclusive,
-                "The file was not written by this run and does not carry the video's ID.", path);
-        }
+                "The file's tags do not name the video, so it is not taken as this video's download.", path);
 
-        return idEvidence
-            ? null
-            : new CompletionCheck(CompletionVerdict.Inconclusive,
-                "Nothing in the file or its info file names this video, so it is not taken as its download.", path);
+        var others = tagIds.Where(found => !found.Equals(id, StringComparison.Ordinal)).ToList();
+        if (others.Count > 0)
+            return new CompletionCheck(CompletionVerdict.Inconclusive,
+                $"The file may not be this video's: its tags name another video ({others[0]}).", path);
 
-        CompletionCheck Conflict(string what) =>
-            new(CompletionVerdict.Inconclusive, $"The file may not be this video's: {what}.", path);
+        return null;
     }
 
     private static CompletionCheck? CheckStreams(CompletionExpectation expected, MediaProbeDetail probe)
@@ -384,9 +455,39 @@ public sealed partial class CompletedDownloadVerifier
             if (Math.Abs(seconds - length) > tolerance)
                 return new CompletionCheck(CompletionVerdict.Incomplete,
                     $"Its {stream.Kind} stream runs {seconds:0.#} s; the video runs {length:0.#} s.", path);
+
+            // The header can keep the full length after the file was cut short: the last packet is the evidence
+            if (stream.EndSeconds is not { } end)
+                return new CompletionCheck(CompletionVerdict.Inconclusive,
+                    $"The end of its {stream.Kind} stream could not be read.", path);
+
+            if (Math.Abs(end - length) > tolerance)
+                return new CompletionCheck(CompletionVerdict.Incomplete,
+                    $"Its {stream.Kind} stream ends at {end:0.#} s; the video runs {length:0.#} s.", path);
+        }
+
+        if (expected.ExpectsVideo && (expected.ExpectedWidth is > 0 || expected.ExpectedHeight is > 0))
+        {
+            var picture = video.OrderByDescending(s => (s.Width ?? 0) * (s.Height ?? 0)).First();
+            if (picture.Width is not > 0 || picture.Height is not > 0)
+                return new CompletionCheck(CompletionVerdict.Inconclusive, "The file does not say how large its picture is.", path);
+            if (!SameSize(picture.Width.Value, picture.Height.Value, expected.ExpectedWidth, expected.ExpectedHeight))
+                return new CompletionCheck(CompletionVerdict.Incomplete,
+                    $"Its picture is {picture.Width}x{picture.Height}; the chosen format is " +
+                    $"{expected.ExpectedWidth?.ToString(CultureInfo.InvariantCulture) ?? "?"}x{expected.ExpectedHeight?.ToString(CultureInfo.InvariantCulture) ?? "?"}.",
+                    path);
         }
 
         return null;
+    }
+
+    /// <summary>The same picture size, allowing for a picture stored on its side (rotation).</summary>
+    private static bool SameSize(int width, int height, int? expectedWidth, int? expectedHeight)
+    {
+        if (expectedWidth is > 0 && expectedHeight is > 0)
+            return (width == expectedWidth && height == expectedHeight) || (width == expectedHeight && height == expectedWidth);
+        var side = expectedHeight is > 0 ? expectedHeight.Value : expectedWidth!.Value;
+        return height == side || width == side;
     }
 
     /// <summary>The <c>id</c> in a yt-dlp info file, or null.</summary>
@@ -443,16 +544,10 @@ public sealed partial class CompletedDownloadVerifier
 
         var selector = (formatSelector ?? string.Empty).Trim().ToLowerInvariant();
         bool? video = null, audio = null;
-        if (data?.FormatID is { Length: > 0 } formatId && data.Formats is { Length: > 0 } formats)
+        if (PickedFormats(data) is { } picked)
         {
-            var picked = formatId.Split('+')
-                .Select(id => formats.FirstOrDefault(f => string.Equals(f.FormatId, id, StringComparison.Ordinal)))
-                .ToList();
-            if (picked.All(f => f != null))
-            {
-                video = picked.Any(f => HasCodec(f!.VideoCodec));
-                audio = picked.Any(f => HasCodec(f!.AudioCodec));
-            }
+            video = picked.Any(f => HasCodec(f.VideoCodec));
+            audio = picked.Any(f => HasCodec(f.AudioCodec));
         }
 
         if (video == null && audio == null)
@@ -464,9 +559,32 @@ public sealed partial class CompletedDownloadVerifier
         }
 
         return (video ?? true, audio ?? true);
-
-        static bool HasCodec(string? codec) => !string.IsNullOrWhiteSpace(codec) && !codec.Equals("none", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>The picture size of the format yt-dlp chose, when it says.</summary>
+    public static (int? Width, int? Height) ExpectedPicture(VideoData? data, bool extractAudio)
+    {
+        if (extractAudio || PickedFormats(data) is not { } picked)
+            return (null, null);
+        var picture = picked.Where(f => HasCodec(f.VideoCodec)).ToList();
+        if (picture.Count != 1)
+            return (null, null);
+        var width = (int?)picture[0].Width;
+        var height = (int?)picture[0].Height;
+        return (width is > 0 ? width : null, height is > 0 ? height : null);
+    }
+
+    private static List<FormatData>? PickedFormats(VideoData? data)
+    {
+        if (data?.FormatID is not { Length: > 0 } formatId || data.Formats is not { Length: > 0 } formats)
+            return null;
+        var picked = formatId.Split('+')
+            .Select(id => formats.FirstOrDefault(f => string.Equals(f.FormatId, id, StringComparison.Ordinal)))
+            .ToList();
+        return picked.All(f => f != null) ? picked.Select(f => f!).ToList() : null;
+    }
+
+    private static bool HasCodec(string? codec) => !string.IsNullOrWhiteSpace(codec) && !codec.Equals("none", StringComparison.OrdinalIgnoreCase);
 
     // A media extension only: subtitles such as Talk.fr.vtt are not format pieces
     [GeneratedRegex(@"^f[\w-]+\.(mp4|webm|m4a|mkv|mov|flv|3gp|ts|mp3|opus|ogg|aac|weba|mka)(\.(part|ytdl)\S*)?$", RegexOptions.IgnoreCase)]
@@ -476,10 +594,14 @@ public sealed partial class CompletedDownloadVerifier
     private static partial Regex UrlIdPattern();
 }
 
-/// <summary>Reads streams, their lengths and the tags of a file with ffprobe.</summary>
+/// <summary>Reads streams, their lengths, their last packets and the tags of a file with ffprobe.</summary>
 public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
 {
     private static readonly HashSet<string> IdentityTags = new(StringComparer.OrdinalIgnoreCase) { "purl", "comment" };
+
+    /// <summary>The packet read near the end gives up its output past this size.</summary>
+    private const int MaxTailOutputChars = 16 * 1024 * 1024;
+
     private readonly Func<string?> _resolveFfprobe;
     private readonly ILoggerService _logger;
 
@@ -496,12 +618,29 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
         return new FfprobeMediaDetailProbe(() => tool.ResolveFFprobeExecutable(configuredFFmpegPath()), logger);
     }
 
-    public async Task<MediaProbeDetail?> ProbeAsync(string filePath, CancellationToken cancellationToken)
+    public async Task<MediaProbeDetail?> ProbeAsync(string filePath, double tailFromSeconds, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var ffprobe = _resolveFfprobe();
         if (ffprobe == null)
             return null;
 
+        var header = await RunAsync(ffprobe, ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath], filePath, cancellationToken);
+        var detail = header == null ? null : Parse(header);
+        if (detail == null)
+            return null;
+
+        // Where each stream really ends: read the packets from shortly before the expected end to the end of the file
+        var from = tailFromSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+        var tail = await RunAsync(ffprobe,
+            ["-v", "error", "-read_intervals", from + "%", "-show_entries", "packet=stream_index,pts_time,duration_time:format=start_time",
+             "-of", "json", filePath],
+            filePath, cancellationToken);
+        return tail == null ? detail : WithStreamEnds(detail, tail);
+    }
+
+    private async Task<string?> RunAsync(string ffprobe, string[] arguments, string filePath, CancellationToken cancellationToken)
+    {
         var psi = new ProcessStartInfo(ffprobe)
         {
             UseShellExecute = false,
@@ -509,16 +648,18 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
             RedirectStandardError = true,
             CreateNoWindow = true
         };
-        foreach (var arg in new[] { "-v", "error", "-show_streams", "-show_format", "-of", "json", filePath })
+        foreach (var arg in arguments)
             psi.ArgumentList.Add(arg);
 
         Process? process = null;
         try
         {
-            process = Process.Start(psi);
-            if (process == null)
+            process = new Process { StartInfo = psi };
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!process.Start())
                 return null;
 
+            // Registered right after the start: a cancellation from now on ends the process
             using var reg = cancellationToken.Register(() =>
             {
                 try
@@ -535,13 +676,13 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
             await process.WaitForExitAsync(cancellationToken);
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
-            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout) || stdout.Length > MaxTailOutputChars)
             {
                 _logger.LogDebug("ffprobe returned {ExitCode} for {FilePath}: {Stderr}", process.ExitCode, filePath, stderr.Trim());
                 return null;
             }
 
-            return Parse(stdout);
+            return stdout;
         }
         catch (OperationCanceledException)
         {
@@ -569,6 +710,7 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
             var tags = new List<string>();
             if (root.TryGetProperty("streams", out var list) && list.ValueKind == JsonValueKind.Array)
             {
+                var position = 0;
                 foreach (var stream in list.EnumerateArray())
                 {
                     var kind = stream.TryGetProperty("codec_type", out var type) ? type.GetString() ?? string.Empty : string.Empty;
@@ -581,12 +723,15 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
                         // Matroska and WebM keep each stream's length in a DURATION tag
                         foreach (var tag in streamTags.EnumerateObject())
                         {
-                            if (seconds == null && tag.Name.Equals("DURATION", StringComparison.OrdinalIgnoreCase))
+                            if (seconds == null && tag.Name.Equals("DURATION", StringComparison.OrdinalIgnoreCase) &&
+                                tag.Value.ValueKind == JsonValueKind.String)
                                 seconds = ParseClock(tag.Value.GetString());
                         }
                     }
 
-                    streams.Add(new ProbedStream(kind, cover, seconds));
+                    var index = ReadInt(stream, "index") ?? position;
+                    streams.Add(new ProbedStream(kind, cover, seconds, null, ReadInt(stream, "width"), ReadInt(stream, "height"), index));
+                    position++;
                 }
             }
 
@@ -613,15 +758,63 @@ public sealed class FfprobeMediaDetailProbe : IMediaDetailProbe
         }
     }
 
-    private static double? ReadSeconds(JsonElement element, string name)
+    /// <summary>
+    /// Adds where each stream's last packet ends, from ffprobe's
+    /// <c>-read_intervals X% -show_entries packet=stream_index,pts_time,duration_time:format=start_time</c> output.
+    /// Times count from the file's start. A stream without packets in the output keeps no end.
+    /// </summary>
+    public static MediaProbeDetail WithStreamEnds(MediaProbeDetail detail, string json)
+    {
+        var ends = new Dictionary<int, double>();
+        double start = 0;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.Object &&
+                ReadNumber(format, "start_time") is { } formatStart)
+                start = formatStart;
+
+            if (root.TryGetProperty("packets", out var packets) && packets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var packet in packets.EnumerateArray())
+                {
+                    if (ReadInt(packet, "stream_index") is not { } index || ReadNumber(packet, "pts_time") is not { } pts)
+                        continue;
+                    var end = pts + (ReadNumber(packet, "duration_time") is { } length and > 0 ? length : 0);
+                    if (!ends.TryGetValue(index, out var known) || end > known)
+                        ends[index] = end;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        {
+            return detail;
+        }
+
+        var streams = detail.Streams
+            .Select(s => ends.TryGetValue(s.Index, out var end) ? s with { EndSeconds = end - start } : s)
+            .ToList();
+        return detail with { Streams = streams };
+    }
+
+    private static double? ReadSeconds(JsonElement element, string name) =>
+        ReadNumber(element, name) is { } seconds && seconds > 0 ? seconds : null;
+
+    private static double? ReadNumber(JsonElement element, string name)
     {
         if (!element.TryGetProperty(name, out var value))
             return null;
         var text = value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText();
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds > 0
-            ? seconds
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number)
+            ? number
             : null;
     }
+
+    private static int? ReadInt(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+            ? number
+            : null;
 
     /// <summary>Reads <c>01:02:03.500000000</c> as seconds.</summary>
     internal static double? ParseClock(string? text)

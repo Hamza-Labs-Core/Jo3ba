@@ -19,8 +19,8 @@ using UiDownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 namespace MakeItOffline.Tests.Services;
 
 /// <summary>
-/// A run yt-dlp reported as failed is saved as downloaded only when the file that run recorded is proven complete;
-/// a part file is continued on another route only when it is proven the same. Fake runner, fake probe, temp files.
+/// A run yt-dlp reported as failed is saved as downloaded only when the file that run recorded is proven complete.
+/// Fake runner, fake probe, temp files.
 /// </summary>
 public sealed class DownloadVerifiedCompletionTests : IDisposable
 {
@@ -54,7 +54,8 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
         }
     }
 
-    private DownloadService CreateService(FakeYtDlpRunner runner, MediaProbeDetail? probe)
+    private DownloadService CreateService(FakeYtDlpRunner runner, MediaProbeDetail? probe,
+        System.Collections.Generic.List<Video>? saved = null)
     {
         var repository = new Mock<IVideoRepository>();
         repository.Setup(x => x.GetByUrlAsync(It.IsAny<string>())).ReturnsAsync((Video?)null);
@@ -63,7 +64,11 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
             v.Id = 1;
             return v;
         });
-        repository.Setup(x => x.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video v) => v);
+        repository.Setup(x => x.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video v) =>
+        {
+            saved?.Add(v);
+            return v;
+        });
         return new DownloadService(_settings, repository.Object, new Mock<ILoggerService>().Object, null, runner)
         {
             TartubeLibraryFolder = () => null,
@@ -95,7 +100,7 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
         };
         var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
 
-        (await CreateService(runner, FakeMediaProbe.Streams(100, 100)).DownloadVideoAsync(item)).Should().BeTrue();
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeTrue();
 
         item.Status.Should().Be(UiDownloadStatus.Complete);
         item.FilePath.Should().Be(final);
@@ -119,7 +124,7 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
         };
         var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
 
-        (await CreateService(runner, FakeMediaProbe.Streams(41, 41)).DownloadVideoAsync(item)).Should().BeFalse();
+        (await CreateService(runner, FakeMediaProbe.Tagged(41, 41)).DownloadVideoAsync(item)).Should().BeFalse();
 
         item.Status.Should().Be(UiDownloadStatus.Failed);
         File.Exists(final).Should().BeTrue();
@@ -140,7 +145,7 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
             }
         };
         var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
-        var audioOnly = new MediaProbeDetail([new ProbedStream("audio", false, 100)], 100, []);
+        var audioOnly = new MediaProbeDetail([FakeMediaProbe.Stream("audio", 100)], 100, [FakeMediaProbe.TaggedUrl]);
 
         (await CreateService(runner, audioOnly).DownloadVideoAsync(item)).Should().BeFalse();
 
@@ -170,7 +175,7 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
         };
         var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
 
-        (await CreateService(runner, FakeMediaProbe.Streams(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
 
         runner.DownloadCalls.Should().HaveCount(2);
         item.Status.Should().Be(UiDownloadStatus.Failed);
@@ -192,51 +197,159 @@ public sealed class DownloadVerifiedCompletionTests : IDisposable
         };
         var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
 
-        (await CreateService(runner, FakeMediaProbe.Streams(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
     }
 
     [Fact]
-    public async Task APartFromAnotherRoute_WithAnotherSize_IsMovedAside_AndTheNewFileIsWhole()
+    public async Task EveryRun_WritesItsOwnRecord_AndARecordThatCannotBeDeletedIsNeverReadAgain()
     {
-        _settings.VpnGateways = "Route 1=socks5h://127.0.0.1:18121\nRoute 2=socks5h://127.0.0.1:18122";
-        var item = new DownloadItem { Url = Url };
-        var order = VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId);
-        var piece = Path.Combine(_folder, "Talk.f401.mp4");
+        // The first run records a file and fails on a subtitle, and its record stays open so it cannot be deleted
+        // (on Windows). The retry records nothing: it must not inherit the first run's path
+        _settings.Subtitle.AutoDownload = true;
         var final = Path.Combine(_folder, "Talk.mp4");
-        const string fresh = "abcdefghijkl";
+        var records = new System.Collections.Generic.List<string>();
+        FileStream? held = null;
         var runner = new FakeYtDlpRunner
         {
-            // The second server offers the same format at another size
-            FetchHandler = (_, options, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                var record = FinalPathFile(options!);
+                records.Add(record);
+                if (records.Count == 1)
+                {
+                    File.WriteAllText(final, "whole video");
+                    File.WriteAllText(record, final);
+                    held = new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    return Task.FromResult(Failed(YtDlpDiagnosticsTests.SubtitlesRateLimited));
+                }
+
+                return Task.FromResult(Failed(YtDlpDiagnosticsTests.GaveUpError));
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        try
+        {
+            (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+        }
+        finally
+        {
+            held?.Dispose();
+            foreach (var record in records)
+                File.Delete(record);
+        }
+
+        records.Should().HaveCount(2);
+        records.Distinct(StringComparer.OrdinalIgnoreCase).Should().HaveCount(2, "each run has its own record");
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+    }
+
+    [Fact]
+    public async Task ASameTitleFileWrittenByAnotherDownload_IsNotSaved()
+    {
+        // Another download with the same title wrote the file this run recorded: its tags name the other video
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                File.WriteAllText(final, "the other video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(Failed(YtDlpDiagnosticsTests.GaveUpError));
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+        var other = FakeMediaProbe.Streams(100, 100, "https://www.youtube.com/watch?v=bbbbbbbbbbb");
+
+        (await CreateService(runner, other).DownloadVideoAsync(item)).Should().BeFalse();
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        File.Exists(final).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ALowerResolutionFile_ThanTheChosenFormat_StaysFailed()
+    {
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
             {
                 ID = "wZDwbsrpICA",
                 Title = "Talk",
                 Duration = 100,
-                FormatID = "401",
-                Formats = [new FormatData { FormatId = "401", FileSize = options!.Proxy == order[0].Endpoint ? 10 : fresh.Length }]
+                FormatID = "137+140",
+                Formats =
+                [
+                    new FormatData { FormatId = "137", VideoCodec = "avc1", AudioCodec = "none", Width = 1920, Height = 1080 },
+                    new FormatData { FormatId = "140", VideoCodec = "none", AudioCodec = "mp4a" }
+                ]
             })),
-            DownloadHandler = (_, _, output, _, options) =>
+            DownloadHandler = (_, _, _, _, options) =>
             {
-                output!.Report($"[download] Destination: {piece}");
-                if (options!.Proxy == order[0].Endpoint)
-                {
-                    File.WriteAllText(piece + ".part", "01234");
-                    return Task.FromResult(Failed(DownloadRouteFailureSocks.Lines));
-                }
-
-                // Like --continue: append to whatever part file is there
-                var have = File.Exists(piece + ".part") ? File.ReadAllText(piece + ".part") : string.Empty;
-                File.AppendAllText(piece + ".part", fresh[have.Length..]);
-                File.Move(piece + ".part", final);
-                return Task.FromResult(new RunResult<string>(true, [], final));
+                File.WriteAllText(final, "small video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(Failed(YtDlpDiagnosticsTests.GaveUpError));
             }
         };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+        var small = new MediaProbeDetail(
+            [new ProbedStream("video", false, 100, 100, 1280, 720), FakeMediaProbe.Stream("audio", 100)], 100, [FakeMediaProbe.TaggedUrl]);
 
-        (await CreateService(runner, null).DownloadVideoAsync(item)).Should().BeTrue();
+        (await CreateService(runner, small).DownloadVideoAsync(item)).Should().BeFalse();
 
-        File.ReadAllText(final).Should().Be(fresh, "no bytes of the other server's stream are mixed in");
-        var setAside = Directory.GetFiles(_folder, "Talk.f401.mp4.set-aside-*.part").Should().ContainSingle().Subject;
-        File.ReadAllText(setAside).Should().Be("01234", "the old part is kept");
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+    }
+
+    [Fact]
+    public async Task AnUnprovenFinishedFile_KeepsItsParts_AndNoOtherAttemptStartsTheDownloadAgain()
+    {
+        // YouTube refused a request (HTTP 403), which normally deletes the parts and tries the fallback client. The run
+        // also recorded a finished file that cannot be proven either way, so nothing is deleted and nothing else runs
+        _settings.KeepPartialDownloads = false;
+        var final = Path.Combine(_folder, "Talk.mp4");
+        var part = Path.Combine(_folder, "Talk.f251.webm.part");
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata()),
+            DownloadHandler = (_, _, output, _, options) =>
+            {
+                output!.Report($"[download] Destination: {part[..^".part".Length]}");
+                File.WriteAllText(part, "audio piece");
+                File.WriteAllText(final, "video");
+                File.WriteAllText(FinalPathFile(options!), final);
+                return Task.FromResult(Failed("ERROR: unable to download video data: HTTP Error 403: Forbidden"));
+            }
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await CreateService(runner, FakeMediaProbe.Tagged(100, 100)).DownloadVideoAsync(item)).Should().BeFalse();
+
+        runner.DownloadCalls.Should().ContainSingle();
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        File.Exists(part).Should().BeTrue("an unproven file keeps its parts whatever the setting");
+        File.Exists(final).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AFailedDownload_KeepsTheVideosLength_SoRepairFailedCanCheckItLater()
+    {
+        var saved = new System.Collections.Generic.List<Video>();
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(Metadata(seconds: 321)),
+            DownloadHandler = (_, _, _, _, _) => Task.FromResult(Failed(YtDlpDiagnosticsTests.GaveUpError))
+        };
+        var service = CreateService(runner, null, saved);
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await service.DownloadVideoAsync(item)).Should().BeFalse();
+
+        var last = saved.Last();
+        last.Status.Should().Be(MakeItOffline.Avalonia.Models.Data.DownloadStatus.Failed);
+        last.DurationSeconds.Should().Be(321);
     }
 }
 

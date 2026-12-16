@@ -801,10 +801,8 @@ public partial class DownloadService
                     DiskSpace.LowSpaceMessage(lowSpace, _settings.PauseDownloadsBelowFreeGb));
             }
 
-            // yt-dlp writes the final path into this file as UTF-8. Console output can lose non-Latin
-            // characters (Arabic titles came back blank), so it is not trusted for the saved path.
-            var finalPathFile = Path.Combine(Path.GetTempPath(), $"mio-final-path-{downloadId:N}.txt");
-            AddFinalPathOutput(options, finalPathFile);
+            // yt-dlp writes the final path into a file as UTF-8 (each run its own file, see RunDownloadAsync). Console
+            // output can lose non-Latin characters (Arabic titles came back blank), so it is not trusted for the saved path.
 
             // A crash can leave the database with only a predicted path. Let yt-dlp
             // find the partials using the output template and selected formats.
@@ -874,10 +872,6 @@ public partial class DownloadService
                         expectedPartialPath);
                 }
             }
-
-            // A route that could not even load the page runs nothing: its parts and their facts wait for the next one
-            if (routeFailedEarly == null)
-                SetAsideMismatchedParts(item, videoData, activeRoute, terminal);
 
             _logger.LogInformation("Starting video download: DownloadId={DownloadId}, Title={Title}, OutputFolder={OutputFolder}",
                 downloadId, videoData?.Title ?? item.Title, Path.GetDirectoryName(organizedOutput) ?? DownloadFolder);
@@ -1026,17 +1020,23 @@ public partial class DownloadService
             }
 
             // Each run's own record of its finished file (yt-dlp's after_move print), kept with that run's result
-            var runRecords = new Dictionary<RunResult<string>, RunFinalPath>(ReferenceEqualityComparer.Instance);
+            var runRecords = new Dictionary<RunResult<string>, string?>(ReferenceEqualityComparer.Instance);
+            // Failed runs whose file was proven complete: the file as it was checked, which is the one saved
+            var verifiedRuns = new Dictionary<RunResult<string>, (RunResult<string> Failed, CompletionCheck Check)>(ReferenceEqualityComparer.Instance);
+            // A failed run left a finished file that could not be proven either way: nothing of it is deleted, and no
+            // other attempt that starts the download again runs
+            var keepUnprovenFiles = false;
 
             async Task<RunResult<string>> RunDownloadAsync(string url, OptionSet downloadOptions)
             {
                 async Task<RunResult<string>> RunAsync()
                 {
-                    // A record left by an earlier run is never read as this run's
-                    ReadFinalPath(finalPathFile);
-                    var started = DateTime.UtcNow;
+                    // Every run writes its own record, under a name no other run (or earlier attempt) used
+                    var record = Path.Combine(Path.GetTempPath(), $"mio-final-path-{downloadId:N}-{Guid.NewGuid():N}.txt");
+                    downloadOptions.DeleteCustomOption(FinalPathOption);
+                    AddFinalPathOutput(downloadOptions, record);
                     var run = await RunWatchedAsync(url, downloadOptions);
-                    runRecords[run] = new RunFinalPath(ReadFinalPath(finalPathFile), started);
+                    runRecords[run] = ReadFinalPath(record, _logger);
                     return run;
                 }
 
@@ -1087,10 +1087,11 @@ public partial class DownloadService
             async Task<RunResult<string>> AcceptVerifiedCompletionAsync(RunResult<string> failed, OptionSet downloadOptions)
             {
                 if (cancellationToken.IsCancellationRequested || item.IsLiveRecording || item.StopRecordingRequested ||
-                    !runRecords.TryGetValue(failed, out var record) || record.Path is not { Length: > 0 } recordedPath)
+                    !runRecords.TryGetValue(failed, out var recordedPath) || string.IsNullOrWhiteSpace(recordedPath))
                     return failed;
 
                 var (expectsVideo, expectsAudio) = CompletedDownloadVerifier.ExpectedStreams(videoData, downloadOptions.Format, downloadOptions.ExtractAudio);
+                var (width, height) = CompletedDownloadVerifier.ExpectedPicture(videoData, downloadOptions.ExtractAudio);
                 CompletionCheck check;
                 try
                 {
@@ -1101,8 +1102,8 @@ public partial class DownloadService
                         DurationSeconds = videoData?.Duration,
                         ExpectsVideo = expectsVideo,
                         ExpectsAudio = expectsAudio,
-                        RecordedByThisRun = true,
-                        RunStartedUtc = record.StartedUtc,
+                        ExpectedWidth = width,
+                        ExpectedHeight = height,
                         IsClip = !string.IsNullOrWhiteSpace(item.DownloadSections),
                         UnfinishedFiles = output.FindUnfinishedFiles()
                     }, cancellationToken);
@@ -1111,12 +1112,20 @@ public partial class DownloadService
                 {
                     _logger.LogWarning("Could not check the finished file after a failed run: DownloadId={DownloadId}, Path={Path}, Error={Error}",
                         downloadId, recordedPath, ex.Message);
+                    keepUnprovenFiles = true;
                     return failed;
                 }
 
                 var errorText = LoginConfigFiles.Redact(string.Join(" | ", YtDlpDiagnostics.FatalErrors(failed.ErrorOutput)), login?.Secret);
                 if (!check.IsComplete)
                 {
+                    if (check.Verdict == CompletionVerdict.Inconclusive)
+                    {
+                        keepUnprovenFiles = true;
+                        terminal.AppendLine($"yt-dlp reported an error. The file it finished could not be checked ({check.Reason}) " +
+                                            "It and its part files are kept, and the download stays failed.");
+                    }
+
                     _logger.LogInformation("Failed run stays failed: DownloadId={DownloadId}, Path={Path}, Verdict={Verdict}, Reason={Reason}, Error={Error}",
                         downloadId, recordedPath, check.Verdict, check.Reason, errorText);
                     return failed;
@@ -1125,7 +1134,9 @@ public partial class DownloadService
                 _logger.LogWarning("Event: {Event}, DownloadId={DownloadId}, Url={Url}, Path={Path}, Reason={Reason}, Error={Error}",
                     LogEvents.DownloadVerifiedComplete, downloadId, item.Url, recordedPath, check.Reason, errorText);
                 terminal.AppendLine($"yt-dlp reported an error, but the file is complete: {check.Reason} Saving it as downloaded.");
-                return new RunResult<string>(true, failed.ErrorOutput, recordedPath);
+                var accepted = new RunResult<string>(true, failed.ErrorOutput, check.FilePath ?? recordedPath);
+                verifiedRuns[accepted] = (failed, check);
+                return accepted;
             }
 
             var result = routeFailedEarly ?? (runStreamlink
@@ -1135,7 +1146,7 @@ public partial class DownloadService
             bool RouteFailed() => IsRouteFailedRun(result);
 
             var usedFallback = false;
-            if (!useStreamlink && !result.Success && !RouteFailed() && IsYouTube(item.Url) && YtDlpOutput.IsForbidden(result.ErrorOutput))
+            if (!useStreamlink && !result.Success && !keepUnprovenFiles && !RouteFailed() && IsYouTube(item.Url) && YtDlpOutput.IsForbidden(result.ErrorOutput))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 _logger.LogWarning("YouTube refused the download, trying the fallback client: DownloadId={DownloadId}, URL={Url}",
@@ -1172,7 +1183,7 @@ public partial class DownloadService
             // reused part files ("has already been downloaded") left by an earlier, unfinished download, which
             // are cut short and fail in every container, so delete them and download them again.
             var reusedParts = outputCapture.GetReusedParts();
-            if (!runStreamlink && !result.Success && !item.StopRecordingRequested && IsMergeFailure(result.ErrorOutput, outputCapture.MergedInto, reusedParts.Count > 0))
+            if (!runStreamlink && !result.Success && !keepUnprovenFiles && !item.StopRecordingRequested && IsMergeFailure(result.ErrorOutput, outputCapture.MergedInto, reusedParts.Count > 0))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 _logger.LogWarning("FFmpeg could not merge into {Container}; merging into MKV instead: DownloadId={DownloadId}, URL={Url}, ReusedParts={ReusedParts}, Error={Error}",
@@ -1205,7 +1216,7 @@ public partial class DownloadService
                 result = await RunDownloadAsync(activeUrl, options);
             }
 
-            if (!runStreamlink && !result.Success && !item.StopRecordingRequested && !RouteFailed() && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
+            if (!runStreamlink && !result.Success && !keepUnprovenFiles && !item.StopRecordingRequested && !RouteFailed() && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var primaryResult = result;
@@ -1240,7 +1251,6 @@ public partial class DownloadService
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
-                    AddFinalPathOutput(mirrorOptions, finalPathFile);
                     if (_settings.AutoResumeEnabled)
                     {
                         mirrorOptions.AddCustomOption("--no-force-overwrites", true);
@@ -1300,31 +1310,41 @@ public partial class DownloadService
             progressReporter.Dispose();
             await speedRefresh.DisposeAsync();
 
-            // What the next run (perhaps through another route) needs to know before it continues these files
-            // Parts this run did not touch keep the facts of the run that wrote them
-            if (result.Success || !_settings.AutoResumeEnabled)
+            // A file proven complete after a failed run is saved only as it was checked: no other path, no search
+            string? verifiedPath = null;
+            if (verifiedRuns.TryGetValue(result, out var verified))
             {
-                item.ResumeFacts = [];
-            }
-            else if (routeFailedEarly == null)
-            {
-                var written = PartResumeGuard.Describe(output.FindUnfinishedFiles(), videoData, activeRoute, item.ActiveVpnServer);
-                item.ResumeFacts = written
-                    .Concat(item.ResumeFacts.Where(old => File.Exists(old.PartPath) &&
-                        !written.Any(fact => string.Equals(fact.PartPath, old.PartPath, StringComparison.OrdinalIgnoreCase))))
-                    .ToList();
+                if (StillSameFile(verified.Check))
+                {
+                    verifiedPath = verified.Check.FilePath;
+                }
+                else
+                {
+                    _logger.LogWarning("The checked file changed or is gone before it was saved; the download stays failed: DownloadId={DownloadId}, Path={Path}",
+                        downloadId, verified.Check.FilePath ?? "(none)");
+                    terminal.AppendLine("The checked file changed before it was saved. The download stays failed.");
+                    result = verified.Failed;
+                }
             }
 
             if (result.Success && result.Data != null)
             {
                 // yt-dlp's own UTF-8 record of the final file beats the console-reported path, which can lose
                 // non-Latin characters
-                var reportedPath = (runRecords.TryGetValue(result, out var record) ? record.Path : null)
-                                   ?? ReadFinalPath(finalPathFile) ?? result.Data;
-                var outputPath = ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
-                fileSizeBytes = !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath)
-                    ? new FileInfo(outputPath).Length
-                    : null;
+                string outputPath;
+                if (verifiedPath != null)
+                {
+                    outputPath = verifiedPath;
+                    fileSizeBytes = verified.Check.SizeBytes;
+                }
+                else
+                {
+                    var reportedPath = (runRecords.TryGetValue(result, out var record) ? record : null) ?? result.Data;
+                    outputPath = ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
+                    fileSizeBytes = !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath)
+                        ? new FileInfo(outputPath).Length
+                        : null;
+                }
 
                 videoEntity.FilePath = outputPath;
                 videoEntity.FileSizeBytes = fileSizeBytes;
@@ -1447,9 +1467,14 @@ public partial class DownloadService
                     videoEntity.MissingReason = MissingVideoDetector.UnavailableOnlineReason;
                 }
 
-                // Handle partial file based on KeepPartialDownloads setting
-                TrackUnfinishedFiles(videoEntity, output);
-                if (!_settings.KeepPartialDownloads && !string.IsNullOrEmpty(videoEntity.PartialFilePath))
+                // The length from the site is kept, so Repair Failed can check the file later
+                if (videoEntity.Duration == null && videoData?.Duration is { } siteSeconds && siteSeconds > 0)
+                    videoEntity.Duration = TimeSpan.FromSeconds(siteSeconds);
+
+                // Handle partial file based on KeepPartialDownloads setting. A finished file that could not be
+                // checked keeps its parts whatever the setting: only a positive check may lead to deleting them
+                TrackUnfinishedFiles(videoEntity, output, keepUnprovenFiles);
+                if (!_settings.KeepPartialDownloads && !keepUnprovenFiles && !string.IsNullOrEmpty(videoEntity.PartialFilePath))
                 {
                     CleanupPartialFile(videoEntity.PartialFilePath, "Download failed and KeepPartialDownloads is false");
                     videoEntity.PartialFilePath = null;
@@ -2782,9 +2807,12 @@ public partial class DownloadService
     /// <summary>
     /// Remember the file that the next attempt continues, or remove what is left when nothing is to be kept.
     /// </summary>
-    private void TrackUnfinishedFiles(Video video, DownloadOutput output)
+    /// <param name="video">The library entry.</param>
+    /// <param name="output">What the runs printed.</param>
+    /// <param name="keepAll">Keep every unfinished file whatever the setting (a finished file could not be checked).</param>
+    private void TrackUnfinishedFiles(Video video, DownloadOutput output, bool keepAll = false)
     {
-        if (!_settings.KeepPartialDownloads)
+        if (!_settings.KeepPartialDownloads && !keepAll)
         {
             foreach (var file in output.FindUnfinishedFiles())
             {
@@ -3105,62 +3133,16 @@ public partial class DownloadService
     /// The template sits in the flag text: YoutubeDLSharp passes one value per flag, and --print-to-file
     /// needs two arguments.
     /// </summary>
-    /// <summary>
-    /// Before a run continues the parts an earlier run left through another route or server: a part whose format or
-    /// exact size cannot be proven the same is moved aside (never deleted), so yt-dlp starts that file again instead
-    /// of appending another stream's bytes to it.
-    /// </summary>
-    private void SetAsideMismatchedParts(DownloadItem item, VideoData? videoData, string? route, TerminalInstance terminal)
-    {
-        var facts = item.ResumeFacts;
-        if (facts.Count == 0 || !_settings.AutoResumeEnabled)
-            return;
-
-        var kept = new List<PartFacts>();
-        foreach (var fact in facts)
-        {
-            if (!File.Exists(fact.PartPath))
-                continue;
-
-            var decision = PartResumeGuard.Check(fact, videoData, route, item.ActiveVpnServer);
-            if (decision.Keep)
-            {
-                _logger.LogInformation("Continuing part file: Path={Path}, Reason={Reason}", fact.PartPath, decision.Reason);
-                kept.Add(fact);
-                continue;
-            }
-
-            try
-            {
-                var moved = PartResumeGuard.MoveAside(fact.PartPath, DateTime.UtcNow);
-                _logger.LogWarning("Event: {Event}, Path={Path}, MovedTo={MovedTo}, Reason={Reason}, Route={Route}, Server={Server}",
-                    LogEvents.DownloadPartSetAside, fact.PartPath, string.Join(" | ", moved), decision.Reason, route ?? VpnRoutes.Direct, item.ActiveVpnServer ?? "none");
-                terminal.AppendLine($"Not continuing {Path.GetFileName(fact.PartPath)} on this server: {decision.Reason} " +
-                                    "It was kept under another name, and this part starts again.");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // A part that cannot be moved must not be continued either: fail this run rather than risk the video
-                _logger.LogWarning("Could not move part file aside: Path={Path}, Error={Error}", fact.PartPath, ex.Message);
-                throw new IOException(
-                    $"The part file {Path.GetFileName(fact.PartPath)} came from another server and could not be moved aside: {ex.Message}", ex);
-            }
-        }
-
-        // Moved parts are gone from the record; the kept ones stay until this run says what it wrote
-        item.ResumeFacts = kept;
-    }
-
-    /// <summary>The file one run recorded as finished, and when that run started.</summary>
-    private readonly record struct RunFinalPath(string? Path, DateTime StartedUtc);
-
     internal static void AddFinalPathOutput(OptionSet options, string file) =>
-        options.AddCustomOption("--print-to-file after_move:filepath", file);
+        options.AddCustomOption(FinalPathOption, file);
+
+    /// <summary>The yt-dlp option that writes the final file's path into a file.</summary>
+    internal const string FinalPathOption = "--print-to-file after_move:filepath";
 
     /// <summary>
     /// Reads and deletes the final-path file. Returns the last path written, or null.
     /// </summary>
-    internal static string? ReadFinalPath(string file)
+    internal static string? ReadFinalPath(string file, ILoggerService? logger = null)
     {
         try
         {
@@ -3181,7 +3163,25 @@ public partial class DownloadService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // Each run has its own record file, so one that stays behind is never read again
+                logger?.LogDebug("Could not delete the final-path record {File}: {Error}", file, ex.Message);
             }
+        }
+    }
+
+    /// <summary>True when the checked file is still there with the size and time it had when it was checked.</summary>
+    private static bool StillSameFile(CompletionCheck check)
+    {
+        if (string.IsNullOrWhiteSpace(check.FilePath) || check.SizeBytes == null || check.LastWriteUtc == null)
+            return false;
+        try
+        {
+            var info = new FileInfo(check.FilePath);
+            return info.Exists && info.Length == check.SizeBytes && info.LastWriteTimeUtc == check.LastWriteUtc;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
         }
     }
 

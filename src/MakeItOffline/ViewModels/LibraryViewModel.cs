@@ -995,7 +995,8 @@ public partial class LibraryViewModel : ViewModelBase
             () => new CompletedDownloadVerifier(FfprobeMediaDetailProbe.ForSettings(() => settings.FFmpegPath, _logger),
                 probeTimeout: TimeSpan.FromSeconds(30)),
             url => IsInDownloadQueue(queue, url),
-            _logger);
+            _logger,
+            work => queue is DownloadQueueManager manager ? manager.WhileAdmissionClosedAsync(work) : work());
         var dialog = new FailedDownloadRepairViewModel(service, _logger);
         dialog.LibraryChanged += () => _ = RefreshAsync();
         if (ShowRepairFailedOverride != null)
@@ -1012,7 +1013,10 @@ public partial class LibraryViewModel : ViewModelBase
         }
     }
 
-    /// <summary>True when a download of this video is queued, running or paused.</summary>
+    /// <summary>
+    /// True when a download of this video is in the queue in any state but Complete: a failed or cancelled one can be
+    /// retried at any moment.
+    /// </summary>
     internal static bool IsInDownloadQueue(IDownloadQueueManager? queue, string url)
     {
         if (queue == null)
@@ -1030,7 +1034,7 @@ public partial class LibraryViewModel : ViewModelBase
         }
 
         return items.Any(item =>
-            (item.Status is Models.DownloadStatus.Queued or Models.DownloadStatus.Downloading or Models.DownloadStatus.Paused) &&
+            item.Status != Models.DownloadStatus.Complete &&
             (string.Equals(item.Url, url, StringComparison.OrdinalIgnoreCase) ||
              (id != null && DuplicateDetectionService.VideoIdOf(item.Url) == id)));
     }

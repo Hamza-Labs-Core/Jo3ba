@@ -18,7 +18,7 @@
         <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
             <TextBlock Text="Repair failed downloads" FontSize="18" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"/>
-            <TextBlock Text="Some downloads are marked Failed although the whole video was saved. Jo3ba checks each one: the file must name the video's ID and every stream must run the video's full length. Nothing changes until you confirm."
+            <TextBlock Text="Some downloads are marked Failed although the whole video was saved. Jo3ba checks each one: the file's own tags must name the video and every stream must run the video's full length. Nothing changes until you confirm."
                        FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
         </StackPanel>
 

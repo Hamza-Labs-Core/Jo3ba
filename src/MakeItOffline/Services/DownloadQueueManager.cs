@@ -197,6 +197,24 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         }
     }
 
+    /// <summary>
+    /// Runs <paramref name="work"/> while no download can be added to the queue: every addition takes the same lock.
+    /// Repair Failed writes an entry this way, so a retry queued at the same moment is either seen or starts after it.
+    /// </summary>
+    internal async Task WhileAdmissionClosedAsync(Func<Task> work)
+    {
+        await QueueLoaded.ConfigureAwait(false);
+        await _queueLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+        finally
+        {
+            _queueLock.Release();
+        }
+    }
+
     public Task AddToQueueAsync(string url, Models.DownloadPriority priority = Models.DownloadPriority.Normal)
         => AddToQueueAsync(url, priority, null);
 
