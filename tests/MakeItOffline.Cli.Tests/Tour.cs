@@ -84,6 +84,7 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await FileAndMarkAsync();
         await TagsAndCollectionsAsync();
+        await RemoveSelectedAsync();
         await DoAsync("click", "toggle:Cancel");
 
         await DoAsync("click", "Toggle between list and gallery view");
@@ -101,7 +102,12 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("press", "Escape");
 
         await DoAsync("click", "#VideoListBox >> row:1 >> Remove from library");
+        await DoAsync("wait", "#DeleteFilesSummary");
         await LookAsync();
+        await DoAsync("click", "button:Cancel");
+
+        await DoAsync("menu", "#VideoListBox >> row:1", "Remove from library…");
+        await DoAsync("wait", "button:Remove from library only");
         await DoAsync("click", "button:Cancel");
 
         await DoAsync("click", "#VideoListBox >> row:1 >> Video info");
@@ -459,6 +465,20 @@ internal sealed class Tour(AppFixture app)
     /// <summary>
     /// With a video selected: the library folder picker, the result of an action, and watched marks.
     /// </summary>
+    /// <summary>
+    /// Select mode: Remove… with every video ticked opens the question with the files on disk counted; cancelled.
+    /// </summary>
+    private async Task RemoveSelectedAsync()
+    {
+        await DoAsync("click", "button:Select All");
+        await DoAsync("click", "button:Remove selected videos");
+        await DoAsync("wait", "button:Remove and delete files", "--enabled", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel");
+        await DoAsync("wait", "#DeleteConfirmDialog", "--gone");
+        await DoAsync("click", "button:Clear");
+    }
+
     private async Task FileAndMarkAsync()
     {
         await DoAsync("click", "#VideoListBox >> row:1 >> checkbox:*");

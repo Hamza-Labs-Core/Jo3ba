@@ -980,7 +980,9 @@
         <!-- Batch action buttons wrap cleanly inside the main column even when the Inspector drawer is open -->
         <WrapPanel Orientation="Horizontal"
                    IsVisible="{Binding !IsPerformingBatchOperation}">
-          <Button Content="Delete"
+          <Button Content="{DynamicResource Loc.Library.RemoveSelected}"
+                  AutomationProperties.Name="Remove selected videos"
+                  ToolTip.Tip="Remove the ticked videos from the library, and their files if you choose"
                   Margin="0,0,6,4"
                   Command="{Binding DeleteSelectedCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
@@ -1165,6 +1167,10 @@
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  IsVisible="{Binding CurrentViewMode, Converter={StaticResource ViewModeToVisibilityConverter}, ConverterParameter=List}">
 
+          <ListBox.KeyBindings>
+            <KeyBinding Gesture="Delete" Command="{Binding RemoveWithDeleteKeyCommand}" />
+          </ListBox.KeyBindings>
+
           <ListBox.Styles>
             <Style Selector="ListBoxItem">
               <Setter Property="Padding" Value="0" />
@@ -1301,6 +1307,11 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsFileRemoved}" />
+                    <Separator />
+                    <MenuItem Header="Remove from library…"
+                              InputGesture="Delete"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
+                              CommandParameter="{Binding}" />
                   </ContextMenu>
                 </Border.ContextMenu>
                 <Grid ColumnDefinitions="Auto,128,*,Auto">
@@ -1635,6 +1646,9 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       IsVisible="{Binding CurrentViewMode, Converter={StaticResource ViewModeToVisibilityConverter}, ConverterParameter=Gallery}">
+          <ScrollViewer.KeyBindings>
+            <KeyBinding Gesture="Delete" Command="{Binding RemoveWithDeleteKeyCommand}" />
+          </ScrollViewer.KeyBindings>
           <ItemsControl ItemsSource="{Binding Videos}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -1760,6 +1774,11 @@
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsFileRemoved}" />
+                      <Separator />
+                      <MenuItem Header="Remove from library…"
+                                InputGesture="Delete"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
+                                CommandParameter="{Binding}" />
                     </ContextMenu>
                   </Border.ContextMenu>
                   <Grid RowDefinitions="126,*">
@@ -2424,31 +2443,45 @@
             Background="{DynamicResource OverlayBackgroundBrush}"
             IsVisible="{Binding IsDeleteConfirmOpen}">
       <Border Classes="Dialog"
-              Width="440"
+              Width="480"
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="14">
-          <TextBlock Text="Remove from library?"
+          <TextBlock Text="{Binding DeleteConfirmTitle}"
                      FontSize="17"
                      FontWeight="Bold"
+                     TextWrapping="Wrap"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="{Binding VideoPendingDelete.Title}"
+          <TextBlock Text="{Binding DeleteConfirmSubject}"
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis"
+                     MaxLines="2"
+                     TextWrapping="Wrap"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="This removes the library entry and cannot be undone. The downloaded file stays on disk."
+          <TextBlock Text="{DynamicResource Loc.Library.RemoveHint}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
-          <StackPanel Orientation="Horizontal"
-                      HorizontalAlignment="Right"
-                      Spacing="8"
-                      Margin="0,6,0,0">
+          <TextBlock x:Name="DeleteFilesSummary"
+                     Text="{Binding DeleteFilesSummary}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <WrapPanel HorizontalAlignment="Right"
+                     Margin="0,6,0,0">
             <Button Content="{DynamicResource Loc.Action.Cancel}"
+                    Margin="0,0,8,4"
                     Command="{Binding CancelDeleteVideoCommand}" />
-            <Button Content="Remove"
+            <Button Content="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
+                    AutomationProperties.Name="Remove and delete files"
+                    ToolTip.Tip="{DynamicResource Loc.Library.RemoveAndDeleteFilesHint}"
+                    Margin="0,0,8,4"
                     Classes="DangerButton"
+                    Command="{Binding ConfirmDeleteVideoAndFilesCommand}" />
+            <Button Content="{DynamicResource Loc.Library.RemoveFromLibrary}"
+                    AutomationProperties.Name="Remove from library only"
+                    Margin="0,0,0,4"
+                    Classes="PrimaryButton"
                     Command="{Binding ConfirmDeleteVideoCommand}" />
-          </StackPanel>
+          </WrapPanel>
         </StackPanel>
       </Border>
     </Border>

@@ -1382,51 +1382,6 @@ public partial class LibraryViewModel : ViewModelBase
     private bool CanExecuteVideoAction(Video? video) => (video ?? SelectedVideo) != null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDeleteConfirmOpen))]
-    private Video? _videoPendingDelete;
-
-    public bool IsDeleteConfirmOpen => VideoPendingDelete != null;
-
-    /// <summary>
-    /// Ask before removing a video unless confirmation prompts for video removal are disabled in Settings.
-    /// </summary>
-    [RelayCommand]
-    private async Task RequestDeleteVideoAsync(Video? video)
-    {
-        var target = video ?? SelectedVideo;
-        if (target == null)
-            return;
-
-        if (_settings?.ConfirmBeforeDeleteVideo != false)
-        {
-            VideoPendingDelete = target;
-            return;
-        }
-
-        _logger.LogInformation("Removing video from library (confirmation skipped): {VideoId} {Title}", target.Id, target.Title);
-        await DeleteVideoAsync(target);
-    }
-
-    [RelayCommand]
-    private void CancelDeleteVideo()
-    {
-        VideoPendingDelete = null;
-    }
-
-    [RelayCommand]
-    private async Task ConfirmDeleteVideoAsync()
-    {
-        var video = VideoPendingDelete;
-        VideoPendingDelete = null;
-
-        if (video == null)
-            return;
-
-        _logger.LogInformation("Removing video from library: {VideoId} {Title}", video.Id, video.Title);
-        await DeleteVideoAsync(video);
-    }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRemoveChannelConfirmOpen))]
     private Channel? _channelPendingRemoval;
 
@@ -1624,53 +1579,7 @@ public partial class LibraryViewModel : ViewModelBase
         }
     }
 
-    // Batch operation commands
-    [RelayCommand(CanExecute = nameof(CanExecuteBatchOperation))]
-    private async Task DeleteSelectedAsync()
-    {
-        if (_batchOperationService == null || SelectedVideos.Count == 0)
-            return;
-
-        IsPerformingBatchOperation = true;
-        BatchOperationStatus = $"Deleting {SelectedVideos.Count} videos...";
-
-        try
-        {
-            using var progress = new OperationProgress<BatchOperationProgress>(p =>
-            {
-                BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
-            });
-
-            var videoIds = SelectedVideos.Select(v => v.Id).ToList();
-            var deletedCount = await _batchOperationService.DeleteVideosAsync(videoIds, progress);
-
-            // Remove deleted videos from UI
-            foreach (var video in SelectedVideos.ToList())
-            {
-                Videos.Remove(video);
-            }
-
-            TotalCount = Math.Max(0, TotalCount - deletedCount);
-            LoadedCount = Videos.Count;
-            RecordDeletedFromContinuousScroll(videoIds);
-            SelectedVideos.Clear();
-
-            _logger.LogInformation("Batch delete completed: {DeletedCount} videos deleted", deletedCount);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error during batch delete");
-            BatchOperationStatus = "Delete failed";
-        }
-        finally
-        {
-            IsPerformingBatchOperation = false;
-            BatchOperationStatus = null;
-            BatchOperationProgress = 0;
-        }
-    }
-
+    // Batch operation commands (Remove: see LibraryViewModel.Remove.cs)
     [RelayCommand(CanExecute = nameof(CanExecuteBatchOperation))]
     private async Task AddToCollectionAsync(int collectionId)
     {

@@ -10,7 +10,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 34 | 6 | 3 | 79% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
-| [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
+| [Library and organisation](#library-and-organisation) | 27 | 19 | 3 | 5 | 70% |
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
 | [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
@@ -152,7 +152,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI10 | Mark videos downloaded or not downloaded | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
 | LI11 | Video properties | Done | `Views/VideoInfoDialog.axaml` | Read-only; no test. |
 | LI12 | Open folder, open in browser, copy URL | Done | Library menus; Copy URL in the info dialog | |
-| LI13 | Delete videos, with or without the file | Partial | `Services/BatchOperationService.cs`; `tests/.../LibraryViewModelBatchTests.cs` | Removing from the library keeps the file. Deleting the file is only possible from Find Duplicates and auto-delete. |
+| LI13 | Delete videos, with or without the file | Done | `Services/LibraryVideoRemover.cs`, `Services/FileTrash.cs`; row button, video menu, Delete key and **Remove…** in select mode; `tests/.../LibraryVideoRemoverTests.cs`, `tests/.../LibraryViewModelBatchTests.cs` | The question offers **Remove from library** or **Remove and delete files**, with the file count and size. Files go to the Recycle Bin or Trash where the system allows. |
 | LI14 | Actions on a selection (re-download, mark, move, export) | Done | Library batch bar; `tests/.../LibraryViewModelBatchTests.cs` | |
 | LI15 | Add already-downloaded files from disk | Done | **Scan Files** (`Services/FileScannerService.cs`); `tests/.../FileScannerServiceTests.cs` | |
 | LI16 | Check and tidy the database | Done | `Services/DatabaseMaintenanceService.cs`; Settings → Library & storage; `tests/.../DatabaseMaintenanceServiceTests.cs` | |

@@ -206,15 +206,112 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
 
         var initialTotalCount = _viewModel.TotalCount;
 
-        // Act
+        // Act: Remove… asks first, then removes on confirm
         await _viewModel.DeleteSelectedCommand.ExecuteAsync(null);
+        await _viewModel.DeleteFilesPlanTask;
+        _viewModel.IsDeleteConfirmOpen.Should().BeTrue();
+        _viewModel.DeleteConfirmTitle.Should().Be("Remove 2 videos from the library?");
+        _viewModel.Videos.Should().HaveCount(3, "nothing is removed before the answer");
+        await _viewModel.ConfirmDeleteVideoCommand.ExecuteAsync(null);
 
         // Assert
+        _viewModel.IsDeleteConfirmOpen.Should().BeFalse();
         _viewModel.Videos.Should().HaveCount(1);
         _viewModel.Videos.Should().NotContain(video1);
         _viewModel.Videos.Should().NotContain(video2);
         _viewModel.Videos.Should().Contain(video3);
         _viewModel.SelectedVideos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RemoveAndDeleteFiles_ShouldDeleteTheSelectedVideosFiles()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MakeItOfflineTests", $"vm-remove-{Guid.NewGuid():N}");
+        System.IO.Directory.CreateDirectory(folder);
+        try
+        {
+            string Make(string name, int size)
+            {
+                var path = System.IO.Path.Combine(folder, name);
+                System.IO.File.WriteAllBytes(path, new byte[size]);
+                return path;
+            }
+
+            var first = CreateTestVideo("First");
+            first.FilePath = Make("First.mp4", 2048);
+            Make("First.info.json", 1024);
+            var second = CreateTestVideo("Second");
+            second.FilePath = Make("Second.mp4", 1024);
+            var kept = Make("Other.mp4", 10);
+            first = await _videoRepository.AddAsync(first);
+            second = await _videoRepository.AddAsync(second);
+            _viewModel.Videos.Add(first);
+            _viewModel.Videos.Add(second);
+            _viewModel.SelectedVideos.Add(first);
+            _viewModel.SelectedVideos.Add(second);
+            var trash = new MakeItOffline.Tests.Services.FakeTrash();
+            _viewModel.VideoRemover = new LibraryVideoRemover(
+                _contextFactory, trash, LoggerService.ForContext<LibraryViewModelBatchTests>(), () => folder);
+
+            await _viewModel.DeleteSelectedCommand.ExecuteAsync(null);
+            await _viewModel.DeleteFilesPlanTask;
+
+            _viewModel.DeleteConfirmSubject.Should().Be("First, Second");
+            _viewModel.CanDeletePendingFiles.Should().BeTrue();
+            _viewModel.DeleteFilesSummary.Should().StartWith("3 files on disk, 4.0 KB.");
+            await _viewModel.ConfirmDeleteVideoAndFilesCommand.ExecuteAsync(null);
+
+            _viewModel.Videos.Should().BeEmpty();
+            (await _videoRepository.GetByIdAsync(first.Id)).Should().BeNull();
+            trash.Trashed.Should().HaveCount(3);
+            System.IO.File.Exists(kept).Should().BeTrue();
+            _viewModel.ActionResult.Should().Contain("Removed 2 videos and 3 files");
+        }
+        finally
+        {
+            System.IO.Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RemoveQuestion_ForAVideoWithoutFiles_ShouldOnlyOfferRemovingFromTheLibrary()
+    {
+        var video = await _videoRepository.AddAsync(CreateTestVideo("No file"));
+        _viewModel.Videos.Add(video);
+
+        await _viewModel.RequestDeleteVideoCommand.ExecuteAsync(video);
+        await _viewModel.DeleteFilesPlanTask;
+
+        _viewModel.VideoPendingDelete.Should().Be(video);
+        _viewModel.DeleteConfirmTitle.Should().Be("Remove from library?");
+        _viewModel.DeleteFilesSummary.Should().Be("This video has no file on disk.");
+        _viewModel.ConfirmDeleteVideoAndFilesCommand.CanExecute(null).Should().BeFalse();
+        _viewModel.CancelDeleteVideoCommand.Execute(null);
+        _viewModel.IsDeleteConfirmOpen.Should().BeFalse();
+        (await _videoRepository.GetByIdAsync(video.Id)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task DeleteKey_ShouldAskAboutTheTickedVideosInSelectMode_OrElseTheSelectedVideo()
+    {
+        var first = await _videoRepository.AddAsync(CreateTestVideo("First"));
+        var second = await _videoRepository.AddAsync(CreateTestVideo("Second"));
+        _viewModel.Videos.Add(first);
+        _viewModel.Videos.Add(second);
+
+        _viewModel.SelectedVideo = first;
+        await _viewModel.RemoveWithDeleteKeyCommand.ExecuteAsync(null);
+        await _viewModel.DeleteFilesPlanTask;
+        _viewModel.VideoPendingDelete.Should().Be(first);
+        _viewModel.CancelDeleteVideoCommand.Execute(null);
+
+        _viewModel.IsSelectionMode = true;
+        _viewModel.SelectedVideos.Add(first);
+        _viewModel.SelectedVideos.Add(second);
+        await _viewModel.RemoveWithDeleteKeyCommand.ExecuteAsync(null);
+        await _viewModel.DeleteFilesPlanTask;
+        _viewModel.VideosPendingDelete.Should().HaveCount(2);
+        _viewModel.CancelDeleteVideoCommand.Execute(null);
     }
 
     [Fact]
