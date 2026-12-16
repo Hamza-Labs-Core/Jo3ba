@@ -1,5 +1,7 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -7,86 +9,254 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Background service that periodically checks subscriptions for new videos
+/// Checks all subscriptions for new videos while the app runs, every
+/// <see cref="AppSettings.SubscriptionPollingIntervalMinutes"/> minutes. A change of the interval, or of
+/// <see cref="AppSettings.SubscriptionBackgroundChecks"/>, applies at once: the next check is counted again from now.
+/// Only one check runs at a time. Schedules are separate (<see cref="SchedulerService"/>) and run when this is off.
 /// </summary>
 public class BackgroundPollingService : IDisposable
 {
+    /// <summary>The shortest wait between two background checks, whatever the settings file holds.</summary>
+    public const int MinimumIntervalMinutes = 5;
+
     private readonly ISubscriptionService _subscriptionService;
     private readonly AutoDownloadService? _autoDownloadService;
     private readonly AppSettings _settings;
     private readonly ILoggerService _logger;
+    private readonly TimeProvider _time;
+    private readonly object _gate = new();
+    private ITimer? _timer;
+    private long _generation;
     private bool _isRunning;
+    private bool _isChecking;
     private bool _disposed;
-    private CancellationTokenSource? _cancellationTokenSource;
+    private DateTimeOffset? _nextCheckAt;
 
     public BackgroundPollingService(
         ISubscriptionService subscriptionService,
         AppSettings settings,
-        AutoDownloadService? autoDownloadService = null)
+        AutoDownloadService? autoDownloadService = null,
+        TimeProvider? timeProvider = null)
     {
         _logger = LoggerService.ForContext<BackgroundPollingService>();
         _subscriptionService = subscriptionService;
         _autoDownloadService = autoDownloadService;
         _settings = settings;
-        _isRunning = false;
+        _time = timeProvider ?? TimeProvider.System;
+        _settings.PropertyChanged += OnSettingsChanged;
 
-        _logger.LogInformation("BackgroundPollingService initialized: PollingInterval={IntervalMinutes}min, AutoDownload={AutoDownloadEnabled}",
+        _logger.LogInformation("BackgroundPollingService initialized: Enabled={Enabled}, PollingInterval={IntervalMinutes}min, AutoDownload={AutoDownloadEnabled}",
+            settings.SubscriptionBackgroundChecks,
             settings.SubscriptionPollingIntervalMinutes,
             autoDownloadService != null);
     }
 
+    /// <summary>Raised when the next check time changes: a check starts or ends, or the settings change.</summary>
+    public event EventHandler? NextCheckChanged;
+
+    /// <summary>When the next background check runs, or null when none is planned (off, stopped or checking).</summary>
+    public DateTimeOffset? NextCheckAt
+    {
+        get { lock (_gate) return _nextCheckAt; }
+    }
+
+    public bool IsRunning
+    {
+        get { lock (_gate) return _isRunning; }
+    }
+
+    /// <summary>True while a background check runs.</summary>
+    public bool IsChecking
+    {
+        get { lock (_gate) return _isChecking; }
+    }
+
+    /// <summary>The check that runs now, if any (for tests).</summary>
+    internal Task? CurrentCheck { get; private set; }
+
     /// <summary>
-    /// Start the background polling service
+    /// Start the background checks. The first check runs right away when background checks are on.
     /// </summary>
     public void Start()
     {
-        if (_isRunning)
-            return;
-
-        _isRunning = true;
-        _cancellationTokenSource = new CancellationTokenSource();
-
-        // Start the timer with the configured interval
-        var intervalMs = _settings.SubscriptionPollingIntervalMinutes * 60 * 1000;
-
-        // Use Task.Run with cancellation token
-        _ = Task.Run(async () =>
+        bool checkNow;
+        lock (_gate)
         {
-            while (!_cancellationTokenSource.Token.IsCancellationRequested)
-            {
-                try
-                {
-                    await CheckAllSubscriptionsAsync();
-                    await Task.Delay(intervalMs, _cancellationTokenSource.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    // Expected when stopping
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error checking subscriptions in background polling");
-                }
-            }
-        }, _cancellationTokenSource.Token);
+            if (_isRunning || _disposed)
+                return;
 
-        _logger.LogInformation("Background polling service started with interval: {IntervalMinutes} minutes", _settings.SubscriptionPollingIntervalMinutes);
+            _isRunning = true;
+            // A check left over from before a Stop is still running: it plans the next one when it ends
+            checkNow = _settings.SubscriptionBackgroundChecks && !_isChecking;
+            if (checkNow)
+            {
+                _isChecking = true;
+                _generation++;
+            }
+            else
+            {
+                ScheduleLocked();
+            }
+        }
+
+        _logger.LogInformation("Background checks started: Enabled={Enabled}, Interval={IntervalMinutes}min",
+            _settings.SubscriptionBackgroundChecks, IntervalMinutes);
+        RaiseNextCheckChanged();
+
+        if (checkNow)
+            CurrentCheck = Task.Run(RunCheckAsync);
     }
 
     /// <summary>
-    /// Stop the background polling service
+    /// Stop the background checks. A check that runs now finishes, and no other is planned.
     /// </summary>
     public void Stop()
     {
-        if (!_isRunning)
+        lock (_gate)
+        {
+            if (!_isRunning)
+                return;
+
+            _isRunning = false;
+            _generation++;
+            _timer?.Dispose();
+            _timer = null;
+            _nextCheckAt = null;
+        }
+
+        _logger.LogInformation("Background polling service stopped");
+        RaiseNextCheckChanged();
+    }
+
+    private int IntervalMinutes => Math.Max(MinimumIntervalMinutes, _settings.SubscriptionPollingIntervalMinutes);
+
+    /// <summary>Plans the next check from now, or none when background checks are off. Call with the lock held.</summary>
+    private void ScheduleLocked()
+    {
+        _generation++;
+        _timer?.Dispose();
+        _timer = null;
+        _nextCheckAt = null;
+        if (!_isRunning || _isChecking || !_settings.SubscriptionBackgroundChecks)
             return;
 
-        _cancellationTokenSource?.Cancel();
-        _cancellationTokenSource?.Dispose();
-        _cancellationTokenSource = null;
-        _isRunning = false;
-        _logger.LogInformation("Background polling service stopped");
+        var due = TimeSpan.FromMinutes(IntervalMinutes);
+        var generation = _generation;
+        _nextCheckAt = _time.GetUtcNow() + due;
+        // A new one-shot timer each time: a call of an older timer is told apart by its generation and ignored
+        _timer = _time.CreateTimer(_ => OnTimer(generation), null, due, Timeout.InfiniteTimeSpan);
+    }
+
+    private void OnTimer(long generation)
+    {
+        lock (_gate)
+        {
+            if (!_isRunning || _isChecking || generation != _generation || !_settings.SubscriptionBackgroundChecks)
+                return;
+
+            _isChecking = true;
+            _nextCheckAt = null;
+            _timer?.Dispose();
+            _timer = null;
+        }
+
+        RaiseNextCheckChanged();
+        CurrentCheck = RunCheckAsync();
+    }
+
+    private async Task RunCheckAsync()
+    {
+        try
+        {
+            await CheckAllSubscriptionsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error checking subscriptions in background polling");
+        }
+        finally
+        {
+            DateTimeOffset? next;
+            lock (_gate)
+            {
+                _isChecking = false;
+                ScheduleLocked();
+                next = _nextCheckAt;
+            }
+
+            _logger.LogDebug("Background check finished, next check at {NextCheckAt}", Describe(next));
+            RaiseNextCheckChanged();
+        }
+    }
+
+    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(AppSettings.SubscriptionPollingIntervalMinutes) or nameof(AppSettings.SubscriptionBackgroundChecks)))
+            return;
+
+        DateTimeOffset? next;
+        bool checking;
+        lock (_gate)
+        {
+            if (!_isRunning || _disposed)
+                return;
+
+            checking = _isChecking;
+            // While a check runs, the next one is planned when it ends, with the new settings
+            if (!checking)
+                ScheduleLocked();
+            next = _nextCheckAt;
+        }
+
+        _logger.LogInformation("Background check settings changed: Enabled={Enabled}, Interval={IntervalMinutes}min, NextCheckAt={NextCheckAt}, CheckRunning={Checking}",
+            _settings.SubscriptionBackgroundChecks, IntervalMinutes, Describe(next), checking);
+        RaiseNextCheckChanged();
+    }
+
+    private static string Describe(DateTimeOffset? next) => next?.ToString("O", CultureInfo.InvariantCulture) ?? "none";
+
+    private void RaiseNextCheckChanged()
+    {
+        try
+        {
+            NextCheckChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "A handler of NextCheckChanged failed");
+        }
+    }
+
+    /// <summary>
+    /// The line shown next to the setting: "Next check at 14:05", "Background checks are off", or
+    /// "Checking subscriptions now". Empty when the checks have not started.
+    /// </summary>
+    /// <param name="text">Looks up a text of the interface catalog by key.</param>
+    public string DescribeNextCheck(Func<string, string> text)
+    {
+        if (!_settings.SubscriptionBackgroundChecks)
+            return text("Subscriptions.BackgroundChecksOff");
+
+        DateTimeOffset? next;
+        lock (_gate)
+        {
+            if (_isChecking)
+                return text("Subscriptions.CheckingNow");
+            if (!_isRunning)
+                return string.Empty;
+            next = _nextCheckAt;
+        }
+
+        if (next is not { } at)
+            return string.Empty;
+
+        var zone = _time.LocalTimeZone;
+        var local = TimeZoneInfo.ConvertTime(at, zone);
+        var today = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), zone).Date;
+        var when = local.Date == today
+            ? local.ToString("t", CultureInfo.CurrentCulture)
+            : local.ToString("g", CultureInfo.CurrentCulture);
+        return string.Format(CultureInfo.CurrentCulture, text("Subscriptions.NextCheckAt"), when);
     }
 
     /// <summary>
@@ -155,18 +325,11 @@ public class BackgroundPollingService : IDisposable
     }
 
     /// <summary>
-    /// Update the polling interval (requires restart to take effect)
+    /// Change the polling interval. It applies at once: the next check is counted from now.
     /// </summary>
     public void UpdatePollingInterval(int intervalMinutes)
     {
         _settings.SubscriptionPollingIntervalMinutes = intervalMinutes;
-
-        // Restart the service if it's running
-        if (_isRunning)
-        {
-            Stop();
-            Start();
-        }
     }
 
     public void Dispose()
@@ -174,7 +337,13 @@ public class BackgroundPollingService : IDisposable
         if (_disposed)
             return;
 
-        _disposed = true;
         Stop();
+        lock (_gate)
+        {
+            _disposed = true;
+        }
+
+        _settings.PropertyChanged -= OnSettingsChanged;
+        GC.SuppressFinalize(this);
     }
 }

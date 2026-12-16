@@ -4,7 +4,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 98 Done (69%), 26 Partial, 19 Missing.**
+**143 Tartube features checked: 99 Done (69%), 25 Partial, 19 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
@@ -12,12 +12,12 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
 | [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
-| [Scheduling and automation](#scheduling-and-automation) | 11 | 7 | 3 | 1 | 64% |
+| [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
 | [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
 | [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **98** | **26** | **19** | **69%** |
+| **Total** | **143** | **99** | **25** | **19** | **69%** |
 
 ### Most important gaps
 
@@ -27,16 +27,16 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 |---|---|---|
 | 1 | Removing a video from the library never deletes its file. Files can only be deleted from Find Duplicates or by auto-delete. | LI13 |
 | 2 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. | SU15 |
-| 3 | The background check interval is read once at startup. A change applies only after a restart, and background checks can't be turned off. | SC1 |
-| 4 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
-| 5 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
-| 6 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 7 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
-| 8 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 9 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
-| 10 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 3 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
+| 4 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
+| 5 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
+| 6 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
+| 7 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 8 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
+| 9 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 10 | Auto-delete works by age only. It can't keep only the newest N videos of a channel. | SC8 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
+Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
 
 ### Needs confirming
 
@@ -184,7 +184,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
-| SC1 | Periodic background check | Partial | `Services/BackgroundPollingService.cs`; Settings → Subscriptions; `tests/.../BackgroundPollingServiceTests.cs` | The interval is read at startup; a change needs a restart. Can't be turned off (minimum 5 minutes). |
+| SC1 | Periodic background check | Done | `Services/BackgroundPollingService.cs`; Settings → Subscriptions (Check in the background, Check for new videos every); `tests/.../BackgroundPollingServiceTests.cs` | A new interval applies at once, counted from now. Can be turned off; manual checks and schedules still run. The next check time shows under the setting. |
 | SC2 | Scheduled runs: once, at startup, every N, daily, weekly | Done | `Services/SchedulerService.cs`; Subscriptions → Schedules; `tests/.../SchedulerServiceTests.cs` | |
 | SC3 | Choose what a schedule runs on | Partial | Chosen channels and playlists, all, or a URL; `tests/.../ScheduleTargetsTests.cs` | Library folders can't be targets. "Schedule checks…" is in channel menus only. |
 | SC4 | Per-schedule limits and check-only mode | Done | Videos, MB and minutes limits; `tests/.../SchedulerServiceTests.cs` | |
