@@ -13,10 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS), and the release downloads are `Jo3ba-<OS>-<arch>`. Updating from 0.3.50-beta in the app works: the release also has the downloads with the old name for a while. The update removes `MakeItOffline.Avalonia.exe`, so pin `Jo3ba.exe` to the taskbar or Start menu again.
 - With **Start with the system** on, the login entry now starts `Jo3ba` and the old entry is removed.
 - The full log is now `jo3ba-YYYYMMDD.log`, a new library is `jo3ba.db` (an existing `makeitoffline.db` keeps its name), and new backups start with `jo3ba-`. Older backups are still listed and can be restored. The default Splunk source is `jo3ba`.
+- A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+- Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
+- The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
 
 ## [0.3.50-beta] - 2026-12-15
 

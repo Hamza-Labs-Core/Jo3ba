@@ -332,6 +332,9 @@ public partial class MainWindowViewModel : ViewModelBase
             else
                 Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(Livestreams)));
         }
+
+        if (e.PropertyName is nameof(AppSettings.SubscriptionBackgroundChecks) or null)
+            PostBackgroundCheckStatus();
     }
 
     /// <summary>
@@ -537,6 +540,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ApplyLanguage(ILocalizationService localization)
     {
         OnPropertyChanged(nameof(SelectedLanguage));
+        UpdateBackgroundCheckStatus();
         SettingsScreen.ApplyLanguage(localization);
         _libraryViewModel.Filters.FiltersLabel = localization["Action.Filters"];
     }
@@ -761,8 +765,11 @@ public partial class MainWindowViewModel : ViewModelBase
         var subscriptionService = App.ServiceProvider?.GetService<ISubscriptionService>()
             ?? new Services.SubscriptionService(channelRepository, playlistRepository, _videoRepository, Settings,
                 App.ServiceProvider?.GetService<IVpnGatewayManager>(), avatarService);
-        var pollingService = new Services.BackgroundPollingService(subscriptionService, Settings);
+        // The running service, so the next check time shown in Settings is the real one
+        var pollingService = App.ServiceProvider?.GetService<BackgroundPollingService>()
+            ?? new Services.BackgroundPollingService(subscriptionService, Settings);
         _pollingService = pollingService;
+        HookBackgroundCheckStatus();
         _scheduledDownloadViewModel = schedules;
         // Checks from the Subscriptions screen judge the download rules too
         var checkRunner = new ChannelCheckRunner(subscriptionService, App.ServiceProvider?.GetService<IDownloadRuleService>(), downloadQueueManager, Settings);
@@ -928,6 +935,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var subscriptionService = new Services.SubscriptionService(channelRepo, playlistRepo, _videoRepository, Settings);
         var pollingService = new Services.BackgroundPollingService(subscriptionService, Settings);
         _pollingService = pollingService;
+        HookBackgroundCheckStatus();
         _subscriptionsViewModel = new SubscriptionsViewModel(subscriptionService, pollingService,
             folderRepository: App.ServiceProvider?.GetService<IFolderRepository>());
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();

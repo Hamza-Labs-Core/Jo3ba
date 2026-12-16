@@ -9,14 +9,26 @@
     <!-- Subscriptions: how subscribed channels and playlists are checked, the limits of a batch of downloads, and
          livestreams. Rules and schedules are edited on the Subscriptions screen. -->
     <StackPanel>
+        <settings:SettingRow Title="{DynamicResource Loc.Subscriptions.BackgroundChecks}"
+                             Description="{DynamicResource Loc.Subscriptions.BackgroundChecksHint}"
+                             Keywords="subscription background check automatic polling off turn off disable">
+            <ToggleSwitch AutomationProperties.Name="Check in the background" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.SubscriptionBackgroundChecks}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="Check for new videos every"
-                             Description="How often subscribed channels and playlists are looked at while the app runs. Checking often can get you blocked."
-                             Keywords="subscription interval polling minutes channels playlists">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <NumericUpDown AutomationProperties.Name="Subscription Check" Width="120"
-                               Minimum="5" Maximum="1440" Increment="5" FormatString="0"
-                               Value="{Binding Settings.SubscriptionPollingIntervalMinutes}"/>
-                <TextBlock Text="minutes" Classes="Meta"/>
+                             Description="How often subscribed channels and playlists are looked at while the app runs. A change applies at once. Checking often can get you blocked."
+                             Keywords="subscription interval polling minutes channels playlists next check">
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown AutomationProperties.Name="Subscription Check" Width="120"
+                                   Minimum="5" Maximum="1440" Increment="5" FormatString="0"
+                                   IsEnabled="{Binding Settings.SubscriptionBackgroundChecks}"
+                                   Value="{Binding Settings.SubscriptionPollingIntervalMinutes}"/>
+                    <TextBlock Text="minutes" Classes="Meta" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Classes="Meta" AutomationProperties.Name="Next background check"
+                           Text="{Binding BackgroundCheckStatus}"
+                           IsVisible="{Binding BackgroundCheckStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
         </settings:SettingRow>
         <settings:SettingRow Title="Stop checking a channel after known videos"

@@ -1099,6 +1099,12 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Livestream check interval", "--gone");
         await LookAsync();
         await DoAsync("set", "Watch upcoming and live streams", "on");
+        // Background checks: off shows that they are off, on plans the next check from now
+        await DoAsync("set", "Check in the background", "off");
+        await DoAsync("wait", "text:Background checks are off");
+        await LookAsync();
+        await DoAsync("set", "Check in the background", "on");
+        await DoAsync("wait", "text:Next check at");
 
         await DoAsync("click", "item:Network");
         await DoAsync("set", "Browser Cookies", "Brave");
