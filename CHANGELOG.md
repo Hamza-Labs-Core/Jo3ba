@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - On Linux (X11), clicking the video in the player did nothing: the click stayed in the video's own windows. One click now plays or pauses, and a double click goes fullscreen and back, as on Windows and macOS.
+- A double click on the video is no longer taken for two single clicks (pause, then play) when Jo3ba is busy and handles the second click late. The clicks are paired by when they happened.
 
 ### Added
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.

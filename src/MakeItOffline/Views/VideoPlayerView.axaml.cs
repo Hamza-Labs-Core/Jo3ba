@@ -138,7 +138,7 @@ public partial class VideoPlayerView : UserControl
 
         try
         {
-            await viewModel.VideoAreaClickedAsync();
+            await viewModel.VideoAreaClickedAsync(TimeSpan.FromMilliseconds(e.Timestamp));
         }
         catch (Exception ex)
         {

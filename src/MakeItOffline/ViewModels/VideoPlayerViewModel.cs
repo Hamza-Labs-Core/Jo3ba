@@ -479,16 +479,21 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     private CancellationTokenSource? _pendingVideoClick;
     private long _pendingVideoClickAt;
+    private TimeSpan? _pendingVideoClickTime;
 
     /// <summary>
     /// A click on the video. One click plays or pauses once the double-click time has passed without a second one;
     /// two clicks within it toggle fullscreen. Clicks pair up on their own: a third click starts a new pair, so a
     /// triple click does not go fullscreen and straight back.
     /// </summary>
-    public Task VideoAreaClickedAsync()
+    /// <param name="clickedAt">
+    /// When the click happened, from the pointer event. Clicks are paired by these times when both have one, so a
+    /// double click stays one when the app was busy and handled its second click late.
+    /// </param>
+    public Task VideoAreaClickedAsync(TimeSpan? clickedAt = null)
     {
         var now = Clock.GetTimestamp();
-        if (_pendingVideoClick != null && Clock.GetElapsedTime(_pendingVideoClickAt, now) <= DoubleClickTime)
+        if (_pendingVideoClick != null && IsSecondClick(now, clickedAt))
         {
             CancelPendingVideoClick();
             _logger.LogDebug("Video double-clicked: toggling fullscreen");
@@ -497,13 +502,19 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
 
         CancelPendingVideoClick();
-        return PlayOrPauseUnlessClickedAgainAsync(now);
+        return PlayOrPauseUnlessClickedAgainAsync(now, clickedAt);
     }
 
-    private async Task PlayOrPauseUnlessClickedAgainAsync(long clickedAt)
+    private bool IsSecondClick(long now, TimeSpan? clickedAt) =>
+        clickedAt is { } at && _pendingVideoClickTime is { } first
+            ? (at - first).Duration() <= DoubleClickTime
+            : Clock.GetElapsedTime(_pendingVideoClickAt, now) <= DoubleClickTime;
+
+    private async Task PlayOrPauseUnlessClickedAgainAsync(long handledAt, TimeSpan? clickedAt)
     {
         var pending = _pendingVideoClick = new CancellationTokenSource();
-        _pendingVideoClickAt = clickedAt;
+        _pendingVideoClickAt = handledAt;
+        _pendingVideoClickTime = clickedAt;
         try
         {
             await Task.Delay(DoubleClickTime, Clock, pending.Token);
