@@ -1,0 +1,220 @@
+"""Clicks the playing video with the real mouse on Linux (X11) and macOS, and fails when the clicks do not reach Jo3ba.
+
+The video is drawn by VLC into a native window (X11) or view (macOS) inside the player window. One click on it must
+play or pause, a double click must toggle fullscreen, a triple click is a double click and a new single click, and the
+keys must still work after a click.
+
+Real input goes to whatever is under the pointer, so this is only for a disposable CI desktop: an Xvfb display on Linux
+(xdotool), the hosted runner's own session on macOS (cliclick). It refuses to run anywhere else.
+
+Usage: check_video_clicks.py <application> <mio.dll> <data folder>
+"""
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_playback import build_software_opengl  # noqa: E402
+
+CLIP = Path(__file__).resolve().parent / "h264.mp4"
+TITLE = "Clicks with the real mouse"
+# Longer than the double-click time of Avalonia on X11 and of macOS (500 ms by default), so clicks are not paired
+PAUSE = 0.9
+
+
+class Failure(Exception):
+    pass
+
+
+def main() -> int:
+    if os.environ.get("CI") != "true" or os.environ.get("GITHUB_ACTIONS") != "true" \
+            or os.environ.get("MIO_VIDEO_CLICK_INPUT") != "github-hosted":
+        print("Only runs on a GitHub-hosted runner, with MIO_VIDEO_CLICK_INPUT=github-hosted")
+        return 1
+    if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+        print("No X display: run it under xvfb-run")
+        return 1
+    tool = "xdotool" if sys.platform.startswith("linux") else "cliclick"
+    if shutil.which(tool) is None:
+        print(f"{tool} is not installed")
+        return 1
+
+    application, mio_dll, data = (Path(a).resolve() for a in sys.argv[1:4])
+    data.mkdir(parents=True, exist_ok=True)
+    roaming = data / "Roaming" / "Make-It-Offline"
+    roaming.mkdir(parents=True, exist_ok=True)
+    (roaming / "settings.json").write_text('{ "HasShownWelcomeScreen": true, "ClipboardMonitor": { "Enabled": false } }')
+    clip = data / "clicks.mp4"
+    shutil.copyfile(CLIP, clip)
+
+    def mio(*arguments: str) -> str:
+        result = subprocess.run(["dotnet", str(mio_dll), "--data", str(data), *arguments],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+        return (result.stdout + result.stderr).strip()
+
+    def state(name: str) -> str:
+        return mio("vm", "get", f"VideoPlayer.{name}")
+
+    def wait_for(condition, what: str, seconds: float = 10) -> None:
+        deadline = time.monotonic() + seconds
+        while not condition():
+            if time.monotonic() > deadline:
+                raise Failure(f"Timed out waiting until {what}")
+            time.sleep(0.2)
+
+    def wait_for_state(name: str, value: str, what: str) -> None:
+        wait_for(lambda: state(name) == value, what)
+        print(f"OK: {what}")
+
+    def video_center() -> tuple[int, int]:
+        bounds = mio("get", "Video", "bounds", "--window", TITLE)
+        left, top, right, bottom = (int(v) for v in bounds.split())
+        return (left + right) // 2, (top + bottom) // 2
+
+    def click(count: int) -> None:
+        """Waits so it is not paired with the clicks before, then clicks count times in a row at the video's center."""
+        time.sleep(PAUSE)
+        x, y = video_center()
+        print(f"Clicking {count}x at {x},{y}")
+        if tool == "xdotool":
+            subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)], check=True)
+            subprocess.run(["xdotool", "click", "--repeat", str(count), "--delay", "60", "1"], check=True)
+        else:
+            subprocess.run(["cliclick", f"m:{x},{y}", "w:100", {1: "c", 2: "dc", 3: "tc"}[count] + f":{x},{y}"],
+                           check=True)
+
+    def press(key: str) -> None:
+        if tool == "xdotool":
+            subprocess.run(["xdotool", "key", {"space": "space", "f": "f", "esc": "Escape"}[key]], check=True)
+        else:
+            subprocess.run(["cliclick", {"space": "kp:space", "f": "t:f", "esc": "kp:esc"}[key]], check=True)
+
+    def rewind() -> None:
+        """The clip lasts 15 seconds: each part starts from its beginning, so that it does not end under it."""
+        mio("vm", "run", "VideoPlayer.SeekToPosition", "0")
+        time.sleep(0.5)
+
+    def make_it_play() -> None:
+        if state("IsPlaying") != "True":
+            mio("click", "Play/Pause (Space)", "--window", TITLE)
+        wait_for_state("IsPlaying", "True", "it plays")
+
+    environment = dict(os.environ, MAKEITOFFLINE_DATA_ROOT=str(data), MAKEITOFFLINE_NO_EXTERNAL="1")
+    if sys.platform == "darwin":
+        environment["DYLD_INSERT_LIBRARIES"] = build_software_opengl(data)
+    else:
+        # Xvfb has no sound card and no video acceleration: decode in software, draw with plain X11
+        environment["MAKEITOFFLINE_VLC_OPTIONS"] = "--avcodec-hw=none --vout=xcb_x11 --aout=adummy"
+
+    with open(data / "output.log", "w") as output:
+        process = subprocess.Popen([str(application)], env=environment, stdout=output, stderr=output)
+
+    failed = None
+    try:
+        wait_for(lambda: "ready" in mio("status"), "the app is ready", 120)
+        wait_for(lambda: "LibVLC warm-up finished" in "".join(
+            log.read_text(errors="replace") for log in data.rglob("makeitoffline-*.log")),
+            "the video player engine has loaded", 240)
+
+        database = next(data.rglob("makeitoffline.db"))
+        with sqlite3.connect(database, timeout=30) as connection:
+            connection.execute(
+                "INSERT INTO Videos (CreatedAt, DownloadedAt, FilePath, Status, Title, Url) "
+                "SELECT '2026-01-01 00:00:00', '2026-01-01 00:00:00', ?, 2, ?, ?",
+                (str(clip), TITLE, "https://example.com/real-clicks"))
+        connection.close()
+
+        # The way a person plays it, from the library, in the player window with the video's title
+        print(mio("home"))
+        print(mio("set", "Search videos...", TITLE))
+        wait_for(lambda: TITLE in mio("text"), "the library shows the video")
+
+        def play_clicked() -> bool:
+            mio("leave")
+            return mio("click", "Play video", "--force").startswith("Clicked ")
+        wait_for(play_clicked, "Play video is clicked")
+        wait_for(lambda: TITLE in mio("windows"), "the player window opens", 60)
+        wait_for(lambda: state("IsLoading") == "False", "the video loads", 60)
+        make_it_play()
+        print(mio("windows"))
+
+        # The first click may only bring the player window to the front (macOS): start from a known state after it
+        click(1)
+        time.sleep(PAUSE)
+        make_it_play()
+
+        # One click pauses once the double-click time is over, another plays again
+        rewind()
+        click(1)
+        wait_for_state("IsPlaying", "False", "a click pauses")
+        click(1)
+        wait_for_state("IsPlaying", "True", "a click plays")
+
+        # A double click goes fullscreen and back, and leaves playing alone
+        rewind()
+        click(2)
+        wait_for_state("IsFullscreen", "True", "a double click goes fullscreen")
+        time.sleep(PAUSE + 1)
+        if state("IsPlaying") != "True":
+            raise Failure("a double click to go fullscreen also paused")
+        click(2)
+        wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen")
+        time.sleep(PAUSE + 1)
+        if state("IsPlaying") != "True":
+            raise Failure("a double click to leave fullscreen also paused")
+
+        # A triple click is a double click and a new single click: fullscreen stays, and the video pauses
+        rewind()
+        click(3)
+        wait_for_state("IsPlaying", "False", "the third click of a triple click pauses")
+        if state("IsFullscreen") != "True":
+            raise Failure("a triple click did not leave the player fullscreen")
+        time.sleep(1)
+        click(2)
+        wait_for_state("IsFullscreen", "False", "a double click leaves fullscreen after a triple click")
+
+        # The keys go to the player after a click on the video
+        rewind()
+        click(1)
+        wait_for_state("IsPlaying", "True", "a click plays")
+        press("space")
+        wait_for_state("IsPlaying", "False", "Space pauses after a click on the video")
+        press("f")
+        wait_for_state("IsFullscreen", "True", "F goes fullscreen after a click on the video")
+        press("esc")
+        wait_for_state("IsFullscreen", "False", "Esc leaves fullscreen")
+
+        print(mio("click", "Stop", "--window", TITLE))
+        print(mio("close", TITLE))
+    except Failure as error:
+        failed = str(error)
+        print(mio("windows"))
+        print(mio("text", "--window", TITLE))
+        if sys.platform == "darwin":
+            subprocess.run(["screencapture", "-x", str(data / "failure.png")], check=False)
+        else:
+            subprocess.run(["import", "-window", "root", str(data / "failure.png")], check=False)
+    finally:
+        mio("stop")
+        try:
+            process.wait(30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+        for log in data.rglob("logs/*.log"):
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower():
+                    print(line[:400])
+        if failed:
+            print((data / "output.log").read_text(errors="replace")[-3000:])
+
+    print(f"Failed: {failed}" if failed else "Clicks, double clicks and keys on the video all work")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

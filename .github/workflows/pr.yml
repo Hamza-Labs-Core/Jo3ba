@@ -214,3 +214,75 @@ jobs:
           dotnet test tests/MakeItOffline.Cli.Tests --configuration Release --no-build
           --filter "FullyQualifiedName~TrayTests|FullyQualifiedName~CoverageTests.EveryControlOfEveryScreen_ShouldBeFound"
           --blame-hang-timeout 15m --logger "console;verbosity=normal"
+
+  # Clicks on the playing video with the real mouse, where VLC draws into an X11 window (Linux) or an NSView (macOS)
+  video-clicks:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            runtime: linux-x64
+          - os: macos-latest
+            runtime: osx-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      # As in the release: newer SDKs are installed on the runners, and their packages lack the files of VLC
+      - name: Use the SDK of .NET 9
+        shell: bash
+        run: |
+          echo '{ "sdk": { "version": "9.0.100", "rollForward": "latestFeature" } }' > global.json
+          dotnet --version
+
+      - name: Install VLC, Xvfb, a window manager and xdotool
+        if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update && sudo apt-get install -y libvlc-dev vlc-plugin-base vlc-plugin-video-output
+          xvfb xdotool openbox imagemagick
+
+      - name: Install cliclick
+        if: runner.os == 'macOS'
+        run: brew install cliclick
+
+      - name: Build the application and mio
+        shell: bash
+        run: |
+          dotnet publish src/MakeItOffline/MakeItOffline.Avalonia.csproj --configuration Release \
+            --runtime ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=true --output publish
+          dotnet build src/MakeItOffline.Cli/MakeItOffline.Cli.csproj --configuration Release
+
+      - name: Click the playing video with the real mouse (Xvfb)
+        if: runner.os == 'Linux'
+        env:
+          MIO_VIDEO_CLICK_INPUT: ${{ runner.environment }}
+        run: >
+          xvfb-run --auto-servernum --server-args="-screen 0 1600x900x24"
+          bash -c 'openbox & sleep 2;
+          python3 tests/playback/check_video_clicks.py publish/MakeItOffline.Avalonia
+          src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll video-clicks'
+
+      - name: Click the playing video with the real mouse (macOS)
+        if: runner.os == 'macOS'
+        env:
+          MIO_VIDEO_CLICK_INPUT: ${{ runner.environment }}
+        run: >
+          python3 tests/playback/check_video_clicks.py publish/MakeItOffline.Avalonia
+          src/MakeItOffline.Cli/bin/Release/net9.0/mio.dll video-clicks
+
+      - name: Upload the screen on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-clicks-${{ matrix.runtime }}
+          path: |
+            video-clicks/*.png
+            video-clicks/**/*.log
+          if-no-files-found: ignore
