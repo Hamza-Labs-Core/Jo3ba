@@ -8,11 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- A new subscription check interval (Settings → Subscriptions → Check for new videos every) applies at once, without a restart. The next check is counted from the moment of the change, and only one check runs at a time.
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
 - A download that yt-dlp ends with an error is saved as downloaded when its file is complete. Jo3ba checks the file that run itself reported as finished. The file's embedded tags must name the video and no other one (Embed metadata, on in the built-in profiles). No unfinished parts may be beside it. Every picture and sound stream must run the video's full length, both by its header and by where its last packets end (within 1%, at least 1 s but never more than a tenth of a short video, at most 10 s). The picture must have the size of the chosen format. The error stays in the terminal, the log and the download's warnings. A stream whose codec yt-dlp does not state is still required, so a silent file does not pass for a video with sound. The file is looked at again right before it is saved (after any dubbed tracks), and a file that changed stays Failed. When anything is unknown (no ffprobe, no known length, no tags, a clip, a slow drive), the download stays Failed and its files are kept whatever the Keep partial downloads setting, for as long as it stays in the queue. Nothing starts it again on its own: no automatic retry, other VPN route, fallback client, mirror or merge retry. Its error shows the size of the parts kept. A retry you start still runs, and still deletes nothing.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
+- Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
+- The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".
+
+### Fixed
+- Pausing a download in the moment it starts no longer turns it into a cancelled download. It stays paused and can be resumed.
 
 ## [0.3.50-beta] - 2026-12-15
 

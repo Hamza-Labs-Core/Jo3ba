@@ -157,6 +157,13 @@ public partial class AppSettings : ObservableObject
     private int _subscriptionPollingIntervalMinutes = 30;
 
     /// <summary>
+    /// Check all subscriptions in the background every <see cref="SubscriptionPollingIntervalMinutes"/> minutes.
+    /// Off: subscriptions are checked only by hand and by schedules. Default: on.
+    /// </summary>
+    [ObservableProperty]
+    private bool _subscriptionBackgroundChecks = true;
+
+    /// <summary>
     /// Stop checking a channel address after this many videos already in the library in a row (newest come first).
     /// 0 checks every entry.
     /// </summary>

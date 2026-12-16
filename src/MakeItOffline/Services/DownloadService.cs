@@ -672,6 +672,14 @@ public partial class DownloadService
                 }
             }
 
+            // Paused or cancelled while the download got ready (the row already showed Pause): that status stays,
+            // and the run ends here instead of starting yt-dlp
+            if (cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogInformation("Download stopped before yt-dlp started: Url={Url}, Status={Status}", item.Url, item.Status);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             item.ErrorType = YtDlpErrorType.Unknown;
             item.Status = Models.DownloadStatus.Downloading;
             item.ProgressInfo = isResuming ? "Resuming download..." : "Starting download...";
