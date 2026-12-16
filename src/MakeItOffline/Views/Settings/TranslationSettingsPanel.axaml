@@ -11,7 +11,7 @@
         <StackPanel Margin="20" Spacing="20">
 
             <!-- Header -->
-            <TextBlock Text="Translation Settings"
+            <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.TranslationSettings}"
                        FontSize="24"
                        FontWeight="Bold" />
 
@@ -20,35 +20,35 @@
                     CornerRadius="6"
                     Padding="15">
                 <StackPanel Spacing="15">
-                    <TextBlock Text="DeepL API Configuration"
+                    <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.DeepLAPIConfiguration}"
                                FontSize="18"
                                FontWeight="SemiBold" />
 
                     <!-- API Key -->
                     <StackPanel Spacing="5">
-                        <TextBlock Text="API Key:" />
+                        <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.APIKey}" />
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBox Grid.Column="0"
                                      Text="{Binding ApiKey}"
                                      PasswordChar="•"
                                      RevealPassword="{Binding ShowApiKey}"
-                                     Watermark="Enter your DeepL API key" />
+                                     Watermark="{DynamicResource Loc.Settings.TranslationSettings.EnterYourDeepLAPIKey}" />
                             <Button Grid.Column="1"
                                     Content="{Binding ShowApiKeyText}"
                                     Command="{Binding ToggleShowApiKeyCommand}"
                                     Margin="5,0,0,0"
-                                    ToolTip.Tip="Toggle API key visibility" />
+                                    ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.ToggleAPIKeyVisibility}" />
                         </Grid>
                     </StackPanel>
 
                     <!-- Use Free API -->
-                    <CheckBox Content="Use Free API (500,000 characters/month)"
+                    <CheckBox Content="{DynamicResource Loc.Settings.TranslationSettings.UseFreeAPI500000}"
                               IsChecked="{Binding UseFreeApi}"
-                              ToolTip.Tip="Use DeepL's free API tier instead of paid" />
+                              ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.UseDeepLSFreeAPI}" />
 
                     <!-- Test Connection -->
                     <StackPanel Spacing="10">
-                        <Button Content="Test Connection"
+                        <Button Content="{DynamicResource Loc.Settings.TranslationSettings.TestConnection}"
                                 Command="{Binding TestConnectionCommand}"
                                 Classes="SecondaryButton"
                                 HorizontalAlignment="Left" />
@@ -70,16 +70,16 @@
                     CornerRadius="6"
                     Padding="15">
                 <StackPanel Spacing="15">
-                    <TextBlock Text="Cache Settings"
+                    <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.CacheSettings}"
                                FontSize="18"
                                FontWeight="SemiBold" />
 
-                    <CheckBox Content="Enable translation cache"
+                    <CheckBox Content="{DynamicResource Loc.Settings.TranslationSettings.EnableTranslationCache}"
                               IsChecked="{Binding EnableCache}"
-                              ToolTip.Tip="Store translations locally to reduce API costs" />
+                              ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.StoreTranslationsLocallyToReduce}" />
 
                     <StackPanel Spacing="5" IsEnabled="{Binding EnableCache}">
-                        <TextBlock Text="Cache expiration (days):" />
+                        <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.CacheExpirationDays}" />
                         <NumericUpDown Value="{Binding CacheExpirationDays}"
                                        Minimum="1"
                                        Maximum="3650"
@@ -89,11 +89,11 @@
                                        HorizontalAlignment="Left" />
                     </StackPanel>
 
-                    <Button Content="Clear Cache"
+                    <Button Content="{DynamicResource Loc.Settings.TranslationSettings.ClearCache}"
                             Command="{Binding ClearCacheCommand}"
                             Classes="SecondaryButton"
                             HorizontalAlignment="Left"
-                            ToolTip.Tip="Delete all cached translations" />
+                            ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.DeleteAllCachedTranslations}" />
                 </StackPanel>
             </Border>
 
@@ -102,12 +102,12 @@
                     CornerRadius="6"
                     Padding="15">
                 <StackPanel Spacing="15">
-                    <TextBlock Text="Performance"
+                    <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.Performance}"
                                FontSize="18"
                                FontWeight="SemiBold" />
 
                     <StackPanel Spacing="5">
-                        <TextBlock Text="Max concurrent requests:" />
+                        <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.MaxConcurrentRequests}" />
                         <NumericUpDown Value="{Binding MaxConcurrentRequests}"
                                        Minimum="1"
                                        Maximum="20"
@@ -115,11 +115,11 @@
                                        FormatString="N0"
                                        Width="150"
                                        HorizontalAlignment="Left"
-                                       ToolTip.Tip="Number of parallel API requests (1-20)" />
+                                       ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.NumberOfParallelAPIRequests}" />
                     </StackPanel>
 
                     <StackPanel Spacing="5">
-                        <TextBlock Text="Batch size:" />
+                        <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.BatchSize}" />
                         <NumericUpDown Value="{Binding BatchSize}"
                                        Minimum="1"
                                        Maximum="50"
@@ -127,7 +127,7 @@
                                        FormatString="N0"
                                        Width="150"
                                        HorizontalAlignment="Left"
-                                       ToolTip.Tip="Number of texts to translate per API call (1-50)" />
+                                       ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.NumberOfTextsToTranslate}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -137,13 +137,13 @@
                     CornerRadius="6"
                     Padding="15">
                 <StackPanel Spacing="15">
-                    <TextBlock Text="Defaults"
+                    <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.Defaults}"
                                FontSize="18"
                                FontWeight="SemiBold" />
 
-                    <CheckBox Content="Skip non-dialogue text by default"
+                    <CheckBox Content="{DynamicResource Loc.Settings.TranslationSettings.SkipNonDialogueTextBy}"
                               IsChecked="{Binding DefaultSkipNonDialogue}"
-                              ToolTip.Tip="Don't translate [MUSIC], [APPLAUSE], etc." />
+                              ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.DonTTranslateMUSICAPPLAUSE}" />
                 </StackPanel>
             </Border>
 
@@ -154,7 +154,7 @@
                     IsVisible="{Binding HasUsageStats}">
                 <StackPanel Spacing="15">
                     <Grid>
-                        <TextBlock Text="Usage Statistics"
+                        <TextBlock Text="{DynamicResource Loc.Settings.TranslationSettings.UsageStatistics}"
                                    FontSize="18"
                                    FontWeight="SemiBold"
                                    VerticalAlignment="Center" />
@@ -168,7 +168,7 @@
                     <StackPanel Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0"
-                                       Text="Characters this month:"
+                                       Text="{DynamicResource Loc.Settings.TranslationSettings.CharactersThisMonth}"
                                        VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1"
                                        FontWeight="SemiBold"
@@ -193,7 +193,7 @@
                     <!-- Cache Stats -->
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Grid.Column="0"
-                                   Text="Cache hit rate:"
+                                   Text="{DynamicResource Loc.Settings.TranslationSettings.CacheHitRate}"
                                    VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding UsageStats.CacheHitRate, StringFormat='{}{0:F1}%'}"
@@ -205,7 +205,7 @@
                     <!-- Total Translations -->
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Grid.Column="0"
-                                   Text="Total translations:"
+                                   Text="{DynamicResource Loc.Settings.TranslationSettings.TotalTranslations}"
                                    VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding UsageStats.TotalTranslations, StringFormat='{}{0:N0}'}"
@@ -217,7 +217,7 @@
                     <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                FontSize="12"
                                IsVisible="{Binding HasResetDate}">
-                        <Run Text="Quota resets:" />
+                        <Run Text="{DynamicResource Loc.Settings.TranslationSettings.QuotaResets}" />
                         <Run Text="{Binding UsageStats.ResetDate, StringFormat='{}{0:MMMM d, yyyy}'}" />
                     </TextBlock>
                 </StackPanel>
@@ -227,7 +227,7 @@
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Spacing="10">
-                <Button Content="Reset to Defaults"
+                <Button Content="{DynamicResource Loc.Settings.TranslationSettings.ResetToDefaults}"
                         Command="{Binding ResetToDefaultsCommand}"
                         Classes="SecondaryButton" />
                 <Button Content="{DynamicResource Loc.Action.Save}"

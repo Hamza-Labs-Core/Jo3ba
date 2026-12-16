@@ -8,19 +8,19 @@
 
     <!-- Site logins: a username and password, or a cookies file, for sites that need one -->
     <StackPanel Spacing="8">
-        <settings:SettingRow Title="Site logins"
-                             Description="For sites that need a login (members-only or private videos). Passwords are kept in your system's secret store and never shown again."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.SiteLogins.SiteLogins}"
+                             Description="{DynamicResource Loc.Settings.SiteLogins.ForSitesThatNeedA}"
                              Keywords="login account password username cookies file members private vimeo patreon secret">
-            <Button Content="Add login" Classes="SecondaryButton"
-                    ToolTip.Tip="Save a login for a site"
-                    AutomationProperties.Name="Add site login"
+            <Button Content="{DynamicResource Loc.Common.AddLogin}" Classes="SecondaryButton"
+                    ToolTip.Tip="{DynamicResource Loc.Settings.SiteLogins.SaveALoginForA}"
+                    AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.AddSiteLogin}"
                     Command="{Binding AddLoginCommand}"/>
         </settings:SettingRow>
 
         <TextBlock Text="{Binding ProtectionWarning}" IsVisible="{Binding HasProtectionWarning}"
                    Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap"/>
 
-        <TextBlock Text="No site logins yet." Classes="Meta" IsVisible="{Binding !HasLogins}"/>
+        <TextBlock Text="{DynamicResource Loc.Settings.SiteLogins.NoSiteLoginsYet}" Classes="Meta" IsVisible="{Binding !HasLogins}"/>
 
         <ItemsControl x:Name="SiteLoginsList" ItemsSource="{Binding Logins}">
             <ItemsControl.ItemTemplate>
@@ -33,19 +33,19 @@
                                     <TextBlock Text="{Binding Method}" Classes="Meta"/>
                                 </StackPanel>
                                 <TextBlock Text="{Binding Summary}" Classes="Meta" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="Re-enter the password: it cannot be read on this computer"
+                                <TextBlock Text="{DynamicResource Loc.Settings.SiteLogins.ReEnterThePasswordIt}"
                                            Foreground="{DynamicResource WarningBrush}" FontSize="12"
                                            IsVisible="{Binding NeedsReentry}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <CheckBox Content="Enabled" IsChecked="{Binding IsEnabled}"
-                                          AutomationProperties.Name="Login enabled"
+                                <CheckBox Content="{DynamicResource Loc.Settings.SiteLogins.Enabled}" IsChecked="{Binding IsEnabled}"
+                                          AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.LoginEnabled}"
                                           ToolTip.Tip="{Binding EnabledLabel}"/>
-                                <Button Content="Edit" Classes="RowAction TextAction"
+                                <Button Content="{DynamicResource Loc.Common.Edit}" Classes="RowAction TextAction"
                                         ToolTip.Tip="{Binding EditTip}"
                                         Command="{Binding $parent[ItemsControl].((vm:SiteLoginsViewModel)DataContext).EditLoginCommand}"
                                         CommandParameter="{Binding}"/>
-                                <Button Content="Remove" Classes="RowAction TextAction Danger"
+                                <Button Content="{DynamicResource Loc.Common.Remove}" Classes="RowAction TextAction Danger"
                                         ToolTip.Tip="{Binding RemoveTip}"
                                         Command="{Binding $parent[ItemsControl].((vm:SiteLoginsViewModel)DataContext).RemoveLoginCommand}"
                                         CommandParameter="{Binding}"/>
@@ -61,43 +61,43 @@
             <StackPanel Spacing="8">
                 <TextBlock Text="{Binding FormTitle}" FontWeight="SemiBold"/>
                 <TextBox Text="{Binding FormSite}"
-                         AutomationProperties.Name="Login site"
-                         Watermark="Site, e.g. vimeo.com or a video's address"/>
-                <CheckBox Content="Use a cookies file instead of a password"
+                         AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.LoginSite}"
+                         Watermark="{DynamicResource Loc.Settings.SiteLogins.SiteEGVimeoCom}"/>
+                <CheckBox Content="{DynamicResource Loc.Settings.SiteLogins.UseACookiesFileInstead}"
                           IsChecked="{Binding UseCookiesFile}"/>
                 <TextBox Text="{Binding FormUsername}"
-                         AutomationProperties.Name="Login username"
-                         Watermark="Username or email"
+                         AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.LoginUsername}"
+                         Watermark="{DynamicResource Loc.Settings.SiteLogins.UsernameOrEmail}"
                          IsVisible="{Binding UsesPassword}"/>
                 <StackPanel Spacing="4" IsVisible="{Binding UsesPassword}">
                     <TextBox Text="{Binding FormPassword}"
                              PasswordChar="{Binding PasswordChar}"
-                             AutomationProperties.Name="Login password"
-                             Watermark="Password"/>
+                             AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.LoginPassword}"
+                             Watermark="{DynamicResource Loc.Common.Password}"/>
                     <TextBlock Text="{Binding PasswordHint}" Classes="Meta" TextWrapping="Wrap"/>
-                    <CheckBox Content="Show password" IsChecked="{Binding IsPasswordRevealed}"/>
+                    <CheckBox Content="{DynamicResource Loc.Settings.SiteLogins.ShowPassword}" IsChecked="{Binding IsPasswordRevealed}"/>
                 </StackPanel>
                 <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding UseCookiesFile}">
                     <TextBox Text="{Binding FormCookiesFile}"
-                             AutomationProperties.Name="Cookies file"
-                             Watermark="cookies.txt (Netscape format)"/>
-                    <Button Grid.Column="1" Content="Find" Margin="6,0,0,0"
-                            AutomationProperties.Name="Find cookies file"
-                            ToolTip.Tip="Look in Downloads, Desktop and Documents for an exported cookies.txt"
+                             AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.CookiesFile}"
+                             Watermark="{DynamicResource Loc.Settings.SiteLogins.CookiesTxtNetscapeFormat}"/>
+                    <Button Grid.Column="1" Content="{DynamicResource Loc.Settings.SiteLogins.Find}" Margin="6,0,0,0"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.FindCookiesFile}"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.SiteLogins.LookInDownloadsDesktopAnd}"
                             Command="{Binding FindCookiesFileCommand}"/>
-                    <Button Grid.Column="2" Content="Browse…" Margin="6,0,0,0"
-                            AutomationProperties.Name="Choose cookies file"
+                    <Button Grid.Column="2" Content="{DynamicResource Loc.Common.Browse2}" Margin="6,0,0,0"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.ChooseCookiesFile}"
                             Command="{Binding BrowseCookiesFileCommand}"/>
                 </Grid>
                 <TextBlock Text="{Binding CookiesFileHint}" Classes="Meta" TextWrapping="Wrap"
-                           AutomationProperties.Name="Cookies file hint"
+                           AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.CookiesFileHint}"
                            IsVisible="{Binding HasCookiesFileHint}"/>
                 <TextBlock Text="{Binding FormError}" IsVisible="{Binding HasFormError}"
                            Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelLoginCommand}"
-                            AutomationProperties.Name="Cancel login" Padding="12,4"/>
-                    <Button Content="Save login" Command="{Binding SaveLoginCommand}"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.SiteLogins.CancelLogin}" Padding="12,4"/>
+                    <Button Content="{DynamicResource Loc.Settings.SiteLogins.SaveLogin}" Command="{Binding SaveLoginCommand}"
                             Classes="PrimaryButton" Padding="12,4"/>
                 </StackPanel>
             </StackPanel>
@@ -106,7 +106,7 @@
         <StackPanel Spacing="6" IsVisible="{Binding HasStatus}">
             <TextBlock Text="{Binding StatusText}" FontSize="12" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>
-            <controls:LogActions Text="{Binding StatusText}" CopyLabel="Copy login status"/>
+            <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Settings.SiteLogins.CopyLoginStatus}"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

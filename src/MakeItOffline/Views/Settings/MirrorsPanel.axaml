@@ -7,34 +7,34 @@
 
     <!-- Mirrors (Invidious / Piped): rewrite YouTube URLs for browser playback or download fallback -->
     <StackPanel Spacing="8">
-        <settings:SettingRow Title="Enable YouTube mirrors"
-                             Description="Use an Invidious, Piped, or custom frontend mirror for YouTube links. Non-YouTube sites (Vimeo, Twitch, SoundCloud, etc.) are never rewritten."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Mirrors.EnableYouTubeMirrors}"
+                             Description="{DynamicResource Loc.Settings.Mirrors.UseAnInvidiousPipedOr}"
                              Keywords="mirror invidious piped youtube frontend privacy alternative">
-            <ToggleSwitch AutomationProperties.Name="Enable YouTube mirrors" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.EnableYouTubeMirrors}" OnContent="" OffContent=""
                           IsChecked="{Binding Enabled}"/>
         </settings:SettingRow>
 
         <StackPanel IsVisible="{Binding Enabled}">
-            <settings:SettingRow Classes="Nested" Title="Use mirror for &quot;Open in browser&quot;"
-                                 Description="Rewrites YouTube video, channel, and playlist links to the active mirror when opening them in your browser."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Mirrors.UseMirrorForOpenIn2}"
+                                 Description="{DynamicResource Loc.Settings.Mirrors.RewritesYouTubeVideoChannelAnd}"
                                  Keywords="mirror browser watch online open invidious piped">
-                <ToggleSwitch AutomationProperties.Name="Use mirror for Open in browser" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.UseMirrorForOpenIn}" OnContent="" OffContent=""
                               IsChecked="{Binding UseMirrorForOpenInBrowser}"/>
             </settings:SettingRow>
 
-            <settings:SettingRow Classes="Nested" Title="Use mirror as download fallback"
-                                 Description="If YouTube refuses or blocks a download or metadata check, retry using the active mirror URL."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Mirrors.UseMirrorAsDownloadFallback}"
+                                 Description="{DynamicResource Loc.Settings.Mirrors.IfYouTubeRefusesOrBlocks}"
                                  Keywords="mirror fallback download blocked youtube retry invidious piped">
-                <ToggleSwitch AutomationProperties.Name="Use mirror as download fallback" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.UseMirrorAsDownloadFallback}" OnContent="" OffContent=""
                               IsChecked="{Binding UseMirrorFallbackForDownloads}"/>
             </settings:SettingRow>
         </StackPanel>
 
-        <settings:SettingRow Classes="Stacked" Title="Mirror instances"
-                             Description="Select the active mirror, test reachability and latency, or add your own self-hosted Invidious or Piped instance."
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Mirrors.MirrorInstances}"
+                             Description="{DynamicResource Loc.Settings.Mirrors.SelectTheActiveMirrorTest}"
                              Keywords="mirror instances list invidious piped yewtu latency health test add">
             <StackPanel Spacing="8">
-                <TextBlock Text="No mirror instances configured yet. Add one below." Classes="Meta"
+                <TextBlock Text="{DynamicResource Loc.Settings.Mirrors.NoMirrorInstancesConfiguredYet}" Classes="Meta"
                            IsVisible="{Binding !HasInstances}"/>
 
                 <ItemsControl x:Name="MirrorInstancesList" ItemsSource="{Binding Instances}">
@@ -103,7 +103,7 @@
                                                 Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).TestInstanceCommand}"
                                                 CommandParameter="{Binding}"/>
 
-                                        <Button Content="Remove" Classes="RowAction TextAction Danger"
+                                        <Button Content="{DynamicResource Loc.Common.Remove}" Classes="RowAction TextAction Danger"
                                                 AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
                                                 ToolTip.Tip="{Binding RemoveToolTip}"
                                                 Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).RemoveInstanceCommand}"
@@ -118,28 +118,28 @@
                 <!-- Inline add-instance form (no popup windows) -->
                 <Border x:Name="AddMirrorForm" Classes="CardCompact">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Add mirror instance" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBlock Text="{DynamicResource Loc.Settings.Mirrors.AddMirrorInstance}" FontWeight="SemiBold" FontSize="13"/>
                         <Grid ColumnDefinitions="*,140" ColumnSpacing="8">
                             <TextBox Grid.Column="0"
                                      Text="{Binding NewName}"
-                                     AutomationProperties.Name="Mirror name"
-                                     Watermark="Display name (e.g. Home Invidious)"/>
+                                     AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.MirrorName}"
+                                     Watermark="{DynamicResource Loc.Settings.Mirrors.DisplayNameEGHome}"/>
                             <ComboBox Grid.Column="1"
                                       HorizontalAlignment="Stretch"
-                                      AutomationProperties.Name="Mirror kind"
+                                      AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.MirrorKind}"
                                       ItemsSource="{Binding KindOptions}"
                                       SelectedItem="{Binding NewKind}"/>
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBox Grid.Column="0"
                                      Text="{Binding NewBaseUrl}"
-                                     AutomationProperties.Name="Mirror base URL"
-                                     Watermark="Base URL (e.g. https://yewtu.be)"/>
+                                     AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.MirrorBaseURL}"
+                                     Watermark="{DynamicResource Loc.Settings.Mirrors.BaseURLEGHttps}"/>
                             <Button Grid.Column="1"
-                                    Content="Add"
+                                    Content="{DynamicResource Loc.Common.Add}"
                                     Classes="PrimaryButton"
                                     Padding="16,4"
-                                    AutomationProperties.Name="Add mirror instance"
+                                    AutomationProperties.Name="{DynamicResource Loc.Settings.Mirrors.AddMirrorInstance}"
                                     Command="{Binding AddInstanceCommand}"/>
                         </Grid>
                         <TextBlock Text="{Binding FormError}"

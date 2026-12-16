@@ -16,85 +16,85 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="10" Margin="0,0,14,0">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Name" Classes="SectionHeader"/>
-                            <TextBox AutomationProperties.Name="Profile name" Text="{Binding Name}" Watermark="e.g. 720p with thumbnail"/>
+                            <TextBlock Text="{DynamicResource Loc.Common.Name}" Classes="SectionHeader"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileName}" Text="{Binding Name}" Watermark="{DynamicResource Loc.Settings.ProfileEditor.EG720pWithThumbnail}"/>
                         </StackPanel>
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Description" Classes="SectionHeader"/>
-                            <TextBox AutomationProperties.Name="Profile description" Text="{Binding Description}" Watermark="Optional"/>
+                            <TextBlock Text="{DynamicResource Loc.Common.Description}" Classes="SectionHeader"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileDescription}" Text="{Binding Description}" Watermark="{DynamicResource Loc.Settings.ProfileEditor.Optional}"/>
                         </StackPanel>
 
-                        <CheckBox Content="Audio only" IsChecked="{Binding AudioOnly}"/>
+                        <CheckBox Content="{DynamicResource Loc.Settings.ProfileEditor.AudioOnly}" IsChecked="{Binding AudioOnly}"/>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsVideo}">
                             <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="Video quality" Classes="SectionHeader"/>
-                                <ComboBox AutomationProperties.Name="Profile video quality" HorizontalAlignment="Stretch"
+                                <TextBlock Text="{DynamicResource Loc.Common.VideoQuality}" Classes="SectionHeader"/>
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileVideoQuality}" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding VideoQualities}" SelectedItem="{Binding VideoQuality}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="Container" Classes="SectionHeader"/>
-                                <ComboBox AutomationProperties.Name="Profile container" HorizontalAlignment="Stretch"
+                                <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.Container}" Classes="SectionHeader"/>
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileContainer}" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding Containers}" SelectedItem="{Binding Container}"/>
                             </StackPanel>
                         </Grid>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding AudioOnly}">
                             <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="Audio format" Classes="SectionHeader"/>
-                                <ComboBox AutomationProperties.Name="Profile audio format" HorizontalAlignment="Stretch"
+                                <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.AudioFormat}" Classes="SectionHeader"/>
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAudioFormat}" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding AudioFormats}" SelectedItem="{Binding AudioFormat}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="Audio quality (kbps)" Classes="SectionHeader"/>
-                                <ComboBox AutomationProperties.Name="Profile audio quality" HorizontalAlignment="Stretch"
+                                <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.AudioQualityKbps}" Classes="SectionHeader"/>
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAudioQuality}" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding AudioQualities}" SelectedItem="{Binding AudioQuality}"/>
                             </StackPanel>
                         </Grid>
 
                         <StackPanel Orientation="Horizontal" Spacing="16">
-                            <CheckBox Content="Embed thumbnail" IsChecked="{Binding EmbedThumbnail}"/>
-                            <CheckBox Content="Embed metadata" IsChecked="{Binding EmbedMetadata}"/>
+                            <CheckBox Content="{DynamicResource Loc.Settings.ProfileEditor.EmbedThumbnail}" IsChecked="{Binding EmbedThumbnail}"/>
+                            <CheckBox Content="{DynamicResource Loc.Settings.ProfileEditor.EmbedMetadata}" IsChecked="{Binding EmbedMetadata}"/>
                         </StackPanel>
 
                         <!-- Subtitles: as in Settings, none, or the profile's own languages and format -->
                         <StackPanel Spacing="6">
                             <TextBlock Text="{DynamicResource Loc.Settings.Subtitles}" Classes="SectionHeader"/>
-                            <ComboBox AutomationProperties.Name="Profile subtitles" Width="200"
+                            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSubtitles}" Width="200"
                                       ItemsSource="{Binding SubtitleModes}" SelectedItem="{Binding SubtitleMode}"/>
                             <StackPanel Spacing="6" Margin="20,0,0,0" IsVisible="{Binding IsCustomSubtitles}">
-                                <CheckBox Content="All languages" AutomationProperties.Name="Profile all subtitle languages"
+                                <CheckBox Content="{DynamicResource Loc.Common.AllLanguages}" AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAllSubtitleLanguages}"
                                           IsChecked="{Binding AllSubtitleLanguages}"
-                                          ToolTip.Tip="Every language the creator made; never the live chat of streams"/>
+                                          ToolTip.Tip="{DynamicResource Loc.Settings.ProfileEditor.EveryLanguageTheCreatorMade}"/>
                                 <Panel IsVisible="{Binding ShowSubtitleLanguages}">
                                     <controls:SubtitleLanguagePicker DataContext="{Binding SubtitleLanguages}"/>
                                 </Panel>
-                                <CheckBox Content="Include auto-generated" AutomationProperties.Name="Profile auto-generated subtitles"
+                                <CheckBox Content="{DynamicResource Loc.Common.IncludeAutoGenerated}" AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAutoGeneratedSubtitles}"
                                           IsChecked="{Binding IncludeAutoGeneratedSubtitles}"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="Format" VerticalAlignment="Center"/>
-                                    <ComboBox AutomationProperties.Name="Profile subtitle format" Width="240"
+                                    <TextBlock Text="{DynamicResource Loc.Common.Format}" VerticalAlignment="Center"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSubtitleFormat}" Width="240"
                                               ItemsSource="{Binding SubtitleFormats}" SelectedItem="{Binding SubtitleFormat}"/>
                                 </StackPanel>
-                                <CheckBox Content="Embed in video file" AutomationProperties.Name="Profile embed subtitles"
+                                <CheckBox Content="{DynamicResource Loc.Common.EmbedInVideoFile}" AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileEmbedSubtitles}"
                                           IsChecked="{Binding EmbedSubtitles}"/>
                             </StackPanel>
-                            <TextBlock Text="None saves no subtitles even when Settings saves them."
+                            <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.NoneSavesNoSubtitlesEven}"
                                        Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <StackPanel Spacing="4">
-                            <TextBlock Text="SponsorBlock" Classes="SectionHeader"/>
-                            <ComboBox AutomationProperties.Name="Profile SponsorBlock" Width="260"
+                            <TextBlock Text="{DynamicResource Loc.Common.SponsorBlock}" Classes="SectionHeader"/>
+                            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSponsorBlock}" Width="260"
                                       ItemsSource="{Binding SponsorBlockChoices}" SelectedItem="{Binding SponsorBlock}"/>
-                            <TextBlock Text="App setting follows Settings → Download Behavior. The categories always come from there. A channel or playlist with this profile uses it for its videos."
+                            <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.AppSettingFollowsSettingsDownload}"
                                        Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="File-name template" Classes="SectionHeader"/>
-                            <TextBox AutomationProperties.Name="Profile file-name template" Text="{Binding OutputTemplate}"
-                                     Watermark="%(title)s.%(ext)s (default)"/>
+                            <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.FileNameTemplate}" Classes="SectionHeader"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileFileNameTemplate}" Text="{Binding OutputTemplate}"
+                                     Watermark="{DynamicResource Loc.Settings.ProfileEditor.TitleSExtSDefault}"/>
                             <ItemsControl ItemsSource="{Binding TemplatePresets}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -115,30 +115,30 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"
-                                       AutomationProperties.Name="File-name template preview"
+                                       AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.FileNameTemplatePreview}"
                                        ToolTip.Tip="{Binding OutputTemplatePreview}">
-                                <Run Text="Preview: "/>
+                                <Run Text="{DynamicResource Loc.Settings.ProfileEditor.Preview}"/>
                                 <Run Text="{Binding OutputTemplatePreview}" FontWeight="SemiBold"/>
                             </TextBlock>
-                            <TextBlock Text="The file name only. The folder is always the channel's or playlist's folder."
+                            <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.TheFileNameOnlyThe}"
                                        Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <StackPanel Spacing="4">
-                            <TextBlock Text="External downloader" Classes="SectionHeader"/>
-                            <TextBox AutomationProperties.Name="Profile external downloader" Text="{Binding ExternalDownloader}"
-                                     Watermark="Use Settings"/>
+                            <TextBlock Text="{DynamicResource Loc.Common.ExternalDownloader}" Classes="SectionHeader"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileExternalDownloader}" Text="{Binding ExternalDownloader}"
+                                     Watermark="{DynamicResource Loc.Settings.ProfileEditor.UseSettings}"/>
                             <TextBlock Classes="Meta" TextWrapping="Wrap"
-                                       Text="Leave blank to inherit, or enter native, aria2c, streamlink, ffmpeg or a compatible executable path."/>
-                            <TextBox AutomationProperties.Name="Profile downloader arguments" Text="{Binding ExternalDownloaderArgs}"
-                                     Watermark="Downloader arguments (optional)"/>
+                                       Text="{DynamicResource Loc.Settings.ProfileEditor.LeaveBlankToInheritOr}"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileDownloaderArguments}" Text="{Binding ExternalDownloaderArgs}"
+                                     Watermark="{DynamicResource Loc.Settings.ProfileEditor.DownloaderArgumentsOptional}"/>
                         </StackPanel>
 
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Extra yt-dlp arguments" Classes="SectionHeader"/>
-                            <TextBox AutomationProperties.Name="Profile extra arguments" Text="{Binding CustomArguments}"
-                                     Watermark="e.g. --no-mtime --limit-rate 2M"/>
-                            <TextBlock Text="Options that run programs or put files elsewhere (--exec, -o, -P, --batch-file, --download-archive, --config-location) cannot be used."
+                            <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.ExtraYtDlpArguments}" Classes="SectionHeader"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileExtraArguments}" Text="{Binding CustomArguments}"
+                                     Watermark="{DynamicResource Loc.Settings.ProfileEditor.EGNoMtimeLimit}"/>
+                            <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.OptionsThatRunProgramsOr}"
                                        Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
@@ -146,14 +146,14 @@
                                    IsVisible="{Binding HasValidationError}"/>
                         <StackPanel Spacing="6" IsVisible="{Binding HasError}">
                             <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
-                            <controls:LogActions Text="{Binding ErrorMessage}" CopyLabel="Copy error"/>
+                            <controls:LogActions Text="{Binding ErrorMessage}" CopyLabel="{DynamicResource Loc.Common.CopyError}"/>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,12,0,0">
                     <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelCommand}"/>
-                    <Button Content="Save profile" Classes="PrimaryButton" Command="{Binding SaveCommand}"/>
+                    <Button Content="{DynamicResource Loc.Common.SaveProfile}" Classes="PrimaryButton" Command="{Binding SaveCommand}"/>
                 </StackPanel>
             </Grid>
         </Border>
