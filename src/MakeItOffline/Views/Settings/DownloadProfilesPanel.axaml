@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              x:Class="MakeItOffline.Avalonia.Views.Settings.DownloadProfilesPanel"
@@ -9,21 +10,21 @@
     <StackPanel Spacing="8">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" Spacing="2">
-                <TextBlock Text="Download profiles" Classes="SectionHeader"/>
-                <TextBlock Text="Saved choices of quality, format and yt-dlp options. Choose one when adding a download; without one, downloads follow the settings above. Files still go into their channel's or playlist's folder."
+                <TextBlock Text="{DynamicResource Loc.Common.DownloadProfiles}" Classes="SectionHeader"/>
+                <TextBlock Text="{DynamicResource Loc.Settings.DownloadProfiles.SavedChoicesOfQualityFormat}"
                            Classes="SectionDesc" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Top">
                 <Button Content="{DynamicResource Loc.Subscriptions.Import}" Classes="SecondaryButton" Padding="10,4"
-                        ToolTip.Tip="Import download profiles from a JSON file"
-                        AutomationProperties.Name="Import download profiles"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.DownloadProfiles.ImportDownloadProfilesFromA}"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.DownloadProfiles.ImportDownloadProfiles}"
                         Command="{Binding ImportProfilesCommand}"/>
-                <Button Content="Export…" Classes="SecondaryButton" Padding="10,4"
-                        ToolTip.Tip="Export download profiles to a JSON file"
-                        AutomationProperties.Name="Export download profiles"
+                <Button Content="{DynamicResource Loc.Common.Export}" Classes="SecondaryButton" Padding="10,4"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.DownloadProfiles.ExportDownloadProfilesToA}"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.DownloadProfiles.ExportDownloadProfiles}"
                         Command="{Binding ExportProfilesCommand}"/>
-                <Button Content="New profile" Classes="SecondaryButton" Padding="12,4"
-                        ToolTip.Tip="Make a profile of your own"
+                <Button Content="{DynamicResource Loc.Settings.DownloadProfiles.NewProfile}" Classes="SecondaryButton" Padding="12,4"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.DownloadProfiles.MakeAProfileOfYour}"
                         Command="{Binding NewProfileCommand}"/>
             </StackPanel>
         </Grid>
@@ -32,7 +33,7 @@
                    Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding HasStatus}"/>
         <StackPanel Spacing="6" IsVisible="{Binding HasError}">
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
-            <controls:LogActions Text="{Binding ErrorMessage}" CopyLabel="Copy error"/>
+            <controls:LogActions Text="{Binding ErrorMessage}" CopyLabel="{DynamicResource Loc.Common.CopyError}"/>
         </StackPanel>
 
         <ItemsControl x:Name="ProfilesList" ItemsSource="{Binding Profiles}">
@@ -43,22 +44,22 @@
                             <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                 <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="1" Text="Built-in" Margin="8,0,0,0" Classes="Meta" IsVisible="{Binding IsBuiltIn}"/>
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Loc.Settings.DownloadProfiles.BuiltIn}" Margin="8,0,0,0" Classes="Meta" IsVisible="{Binding IsBuiltIn}"/>
                                 </Grid>
                                 <TextBlock Text="{Binding Summary}" Classes="Meta" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding UsageText}" Classes="Meta" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <Button Content="Clone" Classes="RowAction TextAction"
-                                        ToolTip.Tip="{Binding Name, StringFormat='Make a copy of {0} to change'}"
+                                <Button Content="{DynamicResource Loc.Settings.DownloadProfiles.Clone}" Classes="RowAction TextAction"
+                                        ToolTip.Tip="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.DownloadProfiles.MakeACopyOfToFormat}"
                                         Command="{Binding $parent[ItemsControl].DataContext.CloneProfileCommand}"
                                         CommandParameter="{Binding}"/>
-                                <Button Content="Edit" Classes="RowAction TextAction"
+                                <Button Content="{DynamicResource Loc.Common.Edit}" Classes="RowAction TextAction"
                                         IsEnabled="{Binding CanChange}"
                                         ToolTip.Tip="{Binding EditTip}" ToolTip.ShowOnDisabled="True"
                                         Command="{Binding $parent[ItemsControl].DataContext.EditProfileCommand}"
                                         CommandParameter="{Binding}"/>
-                                <Button Content="Delete" Classes="RowAction TextAction Danger"
+                                <Button Content="{DynamicResource Loc.Common.Delete}" Classes="RowAction TextAction Danger"
                                         IsEnabled="{Binding CanChange}"
                                         ToolTip.Tip="{Binding DeleteTip}" ToolTip.ShowOnDisabled="True"
                                         Command="{Binding $parent[ItemsControl].DataContext.DeleteProfileCommand}"

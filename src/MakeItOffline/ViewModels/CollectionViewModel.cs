@@ -1,6 +1,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -103,7 +104,7 @@ public partial class CollectionViewModel : ViewModelBase
         var timeSpan = DateTime.UtcNow - referenceDate;
 
         if (timeSpan.TotalMinutes < 1)
-            return "Just now";
+            return Loc.T("Collection.JustNow");
         if (timeSpan.TotalMinutes < 60)
             return $"{(int)timeSpan.TotalMinutes}m ago";
         if (timeSpan.TotalHours < 24)

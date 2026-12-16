@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              x:Class="MakeItOffline.Avalonia.Views.Controls.SubtitleLanguagePicker"
              x:DataType="vm:SubtitleLanguageListViewModel">
@@ -7,29 +8,29 @@
     <!-- The chosen subtitle languages, in order, and a search to add one: Settings → Subtitles and the profile editor -->
     <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
-            <TextBox Grid.Column="0" AutomationProperties.Name="Search subtitle languages" Text="{Binding Search}"
-                     Watermark="Search, e.g. Arabic or ar"/>
-            <ComboBox Grid.Column="1" AutomationProperties.Name="Subtitle language to add" HorizontalAlignment="Stretch"
+            <TextBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.SubtitleLanguagePicker.SearchSubtitleLanguages}" Text="{Binding Search}"
+                     Watermark="{DynamicResource Loc.SubtitleLanguagePicker.SearchEGArabicOr}"/>
+            <ComboBox Grid.Column="1" AutomationProperties.Name="{DynamicResource Loc.SubtitleLanguagePicker.SubtitleLanguageToAdd}" HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Matches}" SelectedItem="{Binding SelectedLanguageToAdd}"
-                      PlaceholderText="Language to add"/>
-            <Button Grid.Column="2" Content="Add language" Command="{Binding AddLanguageCommand}"
-                    ToolTip.Tip="Add the language to the end of the list"/>
+                      PlaceholderText="{DynamicResource Loc.SubtitleLanguagePicker.LanguageToAdd}"/>
+            <Button Grid.Column="2" Content="{DynamicResource Loc.SubtitleLanguagePicker.AddLanguage}" Command="{Binding AddLanguageCommand}"
+                    ToolTip.Tip="{DynamicResource Loc.SubtitleLanguagePicker.AddTheLanguageToThe}"/>
         </Grid>
-        <ItemsControl ItemsSource="{Binding Chosen}" AutomationProperties.Name="Chosen subtitle languages">
+        <ItemsControl ItemsSource="{Binding Chosen}" AutomationProperties.Name="{DynamicResource Loc.SubtitleLanguagePicker.ChosenSubtitleLanguages}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,1">
                         <TextBlock Grid.Column="0" Text="{Binding}" VerticalAlignment="Center" FontSize="12"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <Button Grid.Column="1" Content="Remove" Classes="IconButton" FontSize="11" Padding="6,2"
+                        <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Remove}" Classes="IconButton" FontSize="11" Padding="6,2"
                                 Command="{Binding $parent[UserControl].((vm:SubtitleLanguageListViewModel)DataContext).RemoveLanguageCommand}"
                                 CommandParameter="{Binding}"
-                                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
-                                ToolTip.Tip="Remove this language"/>
+                                AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=SubtitleLanguagePicker.RemoveFormat}"
+                                ToolTip.Tip="{DynamicResource Loc.SubtitleLanguagePicker.RemoveThisLanguage}"/>
                     </Grid>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Text="No language chosen yet." Classes="Meta" IsVisible="{Binding HasNone}"/>
+        <TextBlock Text="{DynamicResource Loc.SubtitleLanguagePicker.NoLanguageChosenYet}" Classes="Meta" IsVisible="{Binding HasNone}"/>
     </StackPanel>
 </UserControl>

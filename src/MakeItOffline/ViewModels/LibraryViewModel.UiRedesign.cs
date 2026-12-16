@@ -68,19 +68,19 @@ public partial class LibraryViewModel
     public bool IsListViewMode => CurrentViewMode == ViewMode.List;
 
     public string ActiveHeadingTitle =>
-        SelectedChannel?.Name
+        SelectedChannel?.DisplayName
         ?? SourceName
         ?? SystemViews.FirstOrDefault(v => v.IsSelected)?.Name
-        ?? "All Videos";
+        ?? Loc.T("Library.All");
 
     public string FeaturedEyebrow =>
-        FeaturedVideo?.IsPartlyWatched == true ? "CONTINUE WATCHING" : "FEATURED IN VAULT";
+        FeaturedVideo?.IsPartlyWatched == true ? Loc.T("Library.CONTINUEWATCHING") : Loc.T("Library.FEATUREDINVAULT");
 
     public string FeaturedCtaLabel =>
-        FeaturedVideo?.IsPartlyWatched == true ? "Resume Offline" : "Play Offline";
+        FeaturedVideo?.IsPartlyWatched == true ? Loc.T("Library.ResumeOffline") : Loc.T("Action.PlayOffline");
 
     public string LibrarySummaryText =>
-        TotalCount == 1 ? "1 Local Video · Ready Offline" : $"{TotalCount:N0} Local Videos · Ready Offline";
+        TotalCount == 1 ? Loc.T("Library.T1LocalVideoReadyOffline") : $"{TotalCount:N0} Local Videos · Ready Offline";
 
     /// <summary>True when hosted in MainWindow under Cinema Vault (A), embedding primary nav at the top of the left sidebar.</summary>
     public bool ShowUnifiedRailNav => IsCinemaVaultLayout && _navigateToShellSection != null;

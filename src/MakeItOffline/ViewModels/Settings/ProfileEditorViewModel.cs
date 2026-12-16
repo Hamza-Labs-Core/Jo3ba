@@ -83,6 +83,16 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [ObservableProperty]
     private string _sponsorBlock = SponsorBlockFromSettings;
 
+    /// <summary>Save one file per chapter next to the video (--split-chapters).</summary>
+    [ObservableProperty]
+    private bool _splitChapters;
+
+    /// <summary>Cut chapters whose title matches this regular expression out of the file (--remove-chapters).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _removeChapters;
+
     public bool IsCustomSubtitles => SubtitleMode == CustomSubtitles;
 
     public bool ShowSubtitleLanguages => !AllSubtitleLanguages;
@@ -91,7 +101,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
     private bool _isOpen;
 
     [ObservableProperty]
-    private string _title = "New profile";
+    private string _title = Loc.T("Settings.DownloadProfiles.NewProfile");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
@@ -156,7 +166,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
     public string? ValidationError =>
         ProfileValidator.ValidateName(Name) is { } nameProblem && !string.IsNullOrEmpty(Name)
             ? nameProblem
-            : ProfileValidator.ValidateOutputTemplate(OutputTemplate) ?? ProfileValidator.ValidateCustomArguments(CustomArguments);
+            : ProfileValidator.ValidateOutputTemplate(OutputTemplate) ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
+                ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters);
 
     public bool HasValidationError => ValidationError != null;
 
@@ -190,7 +201,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
             AudioQuality = "192",
             EmbedMetadata = true
         });
-        Title = "New profile";
+        Title = Loc.T("Settings.DownloadProfiles.NewProfile");
         Show("new");
     }
 
@@ -201,7 +212,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         _cloneSource = source;
         Fill(source);
         Name = $"{source.Name} copy";
-        Title = $"Clone {source.Name}";
+        Title = Loc.F("ProfileEditor.Clone", source.Name);
         Show($"clone of {source.Name} ({source.Id})");
     }
 
@@ -211,7 +222,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         _editing = profile;
         _cloneSource = null;
         Fill(profile);
-        Title = $"Edit {profile.Name}";
+        Title = Loc.F("ProfileEditor.Edit", profile.Name);
         Show($"edit of {profile.Name} ({profile.Id})");
     }
 
@@ -256,6 +267,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
             SponsorBlockMode.Remove => SponsorBlockOptions.RemoveLabel,
             _ => SponsorBlockFromSettings
         };
+        SplitChapters = profile.SplitChapters;
+        RemoveChapters = profile.RemoveChapters;
     }
 
     [RelayCommand]
@@ -308,20 +321,24 @@ public partial class ProfileEditorViewModel : ViewModelBase
                 SponsorBlockOptions.RemoveLabel => SponsorBlockMode.Remove,
                 _ => null
             };
+            profile.SplitChapters = SplitChapters;
+            profile.RemoveChapters = string.IsNullOrWhiteSpace(RemoveChapters) ? null : RemoveChapters.Trim();
 
             DownloadProfile saved;
             if (_editing == null)
             {
                 saved = await _profiles.CreateProfileAsync(profile);
-                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}",
-                    saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting");
+                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}",
+                    saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)");
             }
             else
             {
                 profile.UpdatedAt = DateTime.UtcNow;
                 saved = await _profiles.UpdateProfileAsync(profile);
-                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}",
-                    saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting");
+                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}",
+                    saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)");
             }
 
             IsOpen = false;
@@ -335,7 +352,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"The profile could not be saved: {ex.Message}";
+            ErrorMessage = Loc.F("ProfileEditor.TheProfileCouldNotBe", ex.Message);
             _logger.LogError(ex, "Saving profile '{ProfileName}' failed", Name);
         }
         finally

@@ -59,30 +59,30 @@ public sealed partial class DuplicateVideoRow : DuplicateListItem
     public bool IsMissingOnDisk => !IsNotDownloaded && FileExistsOnDisk == false;
 
     public string DiskStatusLabel => IsNotDownloaded
-        ? "DB only"
+        ? Loc.T("Duplicates.DBOnly")
         : FileExistsOnDisk switch
         {
-            true => "On disk",
-            false => "Missing on disk",
-            null => "Not checked"
+            true => Loc.T("Duplicates.OnDisk"),
+            false => Loc.T("Duplicates.MissingOnDisk"),
+            null => Loc.T("Duplicates.NotChecked")
         };
 
     public bool CanPlay => !IsNotDownloaded && FileExistsOnDisk != false;
 
     public string Details => string.Join("  ·  ", new[]
     {
-        Video.Channel == null ? null : $"Channel: {Video.Channel}",
-        Video.Folder ?? "Not downloaded",
+        Video.Channel == null ? null : Loc.F("DownloadRules.Channel", Video.Channel),
+        Video.Folder ?? Loc.T("Duplicates.NotDownloaded"),
         Video.SizeBytes is long size ? BackupService.FormatSize(size) : null
     }.Where(p => !string.IsNullOrEmpty(p)));
 
     public bool HasFolder => Video.Folder != null;
 
-    public string PlayTip => $"Play {Video.Title}";
+    public string PlayTip => Loc.F("Duplicates.Play", Video.Title);
 
-    public string OpenFolderTip => $"Open the folder of {Video.Title}";
+    public string OpenFolderTip => Loc.F("Duplicates.OpenTheFolderOf", Video.Title);
 
-    public string RemoveTip => $"Remove {Video.Title} from the library";
+    public string RemoveTip => Loc.F("Duplicates.RemoveFromTheLibrary", Video.Title);
 }
 
 /// <summary>A group of videos that are the same.</summary>
@@ -134,11 +134,11 @@ public partial class DuplicatesViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(RemoveModeHint))]
     private bool _alsoDeleteFiles;
 
-    public string RemoveActionLabel => AlsoDeleteFiles ? "Delete DB + file" : "Remove (DB only)";
+    public string RemoveActionLabel => AlsoDeleteFiles ? Loc.T("Duplicates.DeleteDBFile") : Loc.T("Duplicates.RemoveDBOnly");
 
     public string RemoveModeHint => AlsoDeleteFiles
-        ? "Deletes the database entry AND removes the video + companion files from disk (asks to confirm)."
-        : "Removes the database entry only — your files on disk are never touched.";
+        ? Loc.T("Duplicates.DeletesTheDatabaseEntryAND")
+        : Loc.T("Duplicates.RemovesTheDatabaseEntryOnly");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
@@ -166,7 +166,7 @@ public partial class DuplicatesViewModel : ViewModelBase
 
     public string ConfirmText => PendingDelete == null
         ? string.Empty
-        : $"Delete {PendingDelete.Video.FilePath} and its thumbnail, subtitles and info file from the disk, and remove it from the library? This cannot be undone.";
+        : Loc.F("Duplicates.DeleteAndItsThumbnailSubtitles", PendingDelete.Video.FilePath);
 
     partial void OnCheckFilesExistChanged(bool value)
     {
@@ -239,28 +239,28 @@ public partial class DuplicatesViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "FindDuplicates", CompareFiles, CheckFilesExist });
         _search = new CancellationTokenSource();
         IsBusy = true;
-        ProgressText = "Looking for duplicates…";
+        ProgressText = Loc.T("Duplicates.LookingForDuplicates");
         try
         {
             var progress = new Progress<(int Done, int Total)>(p =>
-                ProgressText = p.Total == 0 ? "Comparing…" : $"Comparing files: {p.Done} of {p.Total}");
+                ProgressText = p.Total == 0 ? Loc.T("Duplicates.Comparing") : Loc.F("Duplicates.ComparingFilesOf", p.Done, p.Total));
             var groups = await _finder.FindAsync(CompareFiles, progress, _search.Token, CheckFilesExist);
             Groups.Clear();
             foreach (var group in groups)
                 Groups.Add(new DuplicateGroupRow(group));
             RebuildDisplayItems();
             StatusText = groups.Count == 0
-                ? "No duplicates found."
+                ? Loc.T("Duplicates.NoDuplicatesFound")
                 : $"Found {groups.Count} group{(groups.Count == 1 ? "" : "s")} of duplicates ({groups.Sum(g => g.Videos.Count)} videos).";
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Stopped. The files compared so far are remembered.";
+            StatusText = Loc.T("Duplicates.StoppedTheFilesComparedSo");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Finding duplicates failed");
-            StatusText = $"Could not finish looking for duplicates: {ex.Message}";
+            StatusText = Loc.F("Duplicates.CouldNotFinishLookingFor", ex.Message);
         }
         finally
         {
@@ -348,13 +348,13 @@ public partial class DuplicatesViewModel : ViewModelBase
 
             StatusText = deleteFiles
                 ? $"Removed {row.Title} from the library and deleted {deleted.Count} file{(deleted.Count == 1 ? "" : "s")}."
-                : $"Removed {row.Title} from the library. Its files are still on the disk.";
+                : Loc.F("Duplicates.RemovedFromTheLibraryIts", row.Title);
             LibraryChanged?.Invoke();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not remove duplicate {VideoId}", row.Video.Id);
-            StatusText = $"Could not remove {row.Title}: {ex.Message}";
+            StatusText = Loc.F("Duplicates.CouldNotRemove", row.Title, ex.Message);
         }
     }
 

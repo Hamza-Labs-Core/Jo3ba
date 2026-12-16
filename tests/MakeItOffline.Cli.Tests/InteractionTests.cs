@@ -46,8 +46,62 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", $"{List} >> row:A seeded video 01 >> Play video");
         (await app.RunAsync("windows")).Should().Contain("A seeded video 01");
         await app.RunAsync("close", "A seeded video 01");
-        await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open in default player");
+        await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open with default app");
         (await app.RunAsync("opened")).Should().EndWith("A seeded video 01.mp4");
+    }
+
+    [Fact]
+    public async Task Play_ShouldUseThePlayerChosenInSettings()
+    {
+        // Any program that exists will do: the tests never start other programs, they only note what would run
+        var program = Environment.ProcessPath!;
+        await app.RunAsync("open", "settings", "General");
+        try
+        {
+            await app.RunAsync("set", "Play videos with", "Another program");
+            await app.RunAsync("type", "textbox:Player program", program);
+            await app.RunAsync("type", "textbox:Player arguments", "--fs {file}");
+            await AppFixture.EventuallyAsync(
+                async () =>
+                {
+                    await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+                    var saved = app.ReadSettings();
+                    return saved.VideoPlayer == VideoPlayerChoice.External && saved.ExternalPlayerPath == program &&
+                           saved.ExternalPlayerArguments == "--fs {file}";
+                },
+                "the player program is saved");
+
+            await ShowSeededVideosAsync();
+            await app.RunAsync("click", $"{List} >> row:A seeded video 01 >> Play video");
+            var opened = await app.RunAsync("opened");
+            opened.Should().StartWith($"{program} --fs ").And.EndWith("A seeded video 01.mp4");
+            (await app.RunAsync("windows")).Should().NotContain("A seeded video 01", "the built-in player stays closed");
+
+            // The built-in player is still in the video's menu
+            await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open in built-in player");
+            (await app.RunAsync("windows")).Should().Contain("A seeded video 01");
+            await app.RunAsync("close", "A seeded video 01");
+
+            await app.RunAsync("open", "settings", "General");
+            await app.RunAsync("set", "Play videos with", "System default app");
+            await ShowSeededVideosAsync();
+            await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Play");
+            (await app.RunAsync("opened")).Should().NotStartWith(program).And.EndWith("A seeded video 01.mp4");
+        }
+        finally
+        {
+            await app.RunAsync("open", "settings", "General");
+            await app.RunAsync("set", "Play videos with", "Built-in player");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            await app.RunAsync("home");
+        }
+    }
+
+    private async Task ShowSeededVideosAsync()
+    {
+        await app.RunAsync("home");
+        await app.RunAsync("type", "Search videos...", "A seeded video 0");
+        await app.RunAsync("wait", $"{List} >> row:A seeded video 01");
     }
 
     [Fact]
@@ -59,7 +113,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", $"{Gallery} >> row:A seeded video 02 >> Play video");
             (await app.RunAsync("windows")).Should().Contain("A seeded video 02");
             await app.RunAsync("close", "A seeded video 02");
-            await app.RunAsync("menu", $"{Gallery} >> row:A seeded video 02", "Open in default player");
+            await app.RunAsync("menu", $"{Gallery} >> row:A seeded video 02", "Open with default app");
             (await app.RunAsync("opened")).Should().EndWith("A seeded video 02.mp4");
             await app.RunAsync("click", $"{Gallery} >> row:A seeded video 02 >> Open in browser");
             (await app.RunAsync("opened")).Should().Contain("seed0000002");

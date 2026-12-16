@@ -6,7 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="650" d:DesignHeight="450"
         x:Class="MakeItOffline.Avalonia.Views.FileScannerView"
         x:DataType="vm:FileScannerViewModel"
-        Title="Scan for Video Files"
+        Title="{DynamicResource Loc.FileScanner.ScanForVideoFiles}"
         Icon="/Assets/Brand/jo3ba.ico"
         Width="900" Height="650"
         MinWidth="800" MinHeight="600"
@@ -21,10 +21,10 @@
 
         <!-- Header -->
         <StackPanel Grid.Row="0" Margin="0,0,0,20">
-            <TextBlock Text="Scan for Video Files"
+            <TextBlock Text="{DynamicResource Loc.FileScanner.ScanForVideoFiles}"
                        FontSize="24"
                        FontWeight="Bold"/>
-            <TextBlock Text="Find the videos of your library that are already on disk, and mark them downloaded"
+            <TextBlock Text="{DynamicResource Loc.FileScanner.FindTheVideosOfYour}"
                        Foreground="{DynamicResource TextTertiaryBrush}"
                        Margin="0,5,0,0"/>
         </StackPanel>
@@ -40,28 +40,28 @@
             <Panel>
                 <!-- Configuration (before scan) -->
                 <StackPanel IsVisible="{Binding !IsScanning}" Spacing="15">
-                    <TextBlock Text="Folder to scan (its subfolders too):" FontWeight="Medium"/>
+                    <TextBlock Text="{DynamicResource Loc.FileScanner.FolderToScanItsSubfolders}" FontWeight="Medium"/>
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBox Grid.Column="0"
                                  Text="{Binding DownloadsPath}"
-                                 Watermark="e.g. D:\Videos\YouTube, /home/user/videos or a network folder"
+                                 Watermark="{DynamicResource Loc.FileScanner.EGDVideosYouTube}"
                                  IsReadOnly="False"/>
                         <Button Grid.Column="1"
-                                Content="Browse..."
+                                Content="{DynamicResource Loc.Common.Browse}"
                                 Margin="5,0,0,0"
                                 Click="BrowseFolder_Click"
-                                ToolTip.Tip="Browse for folder (or type network path directly in text box)"/>
+                                ToolTip.Tip="{DynamicResource Loc.FileScanner.BrowseForFolderOrType}"/>
                     </Grid>
-                    <TextBlock Text="It starts with your library folder, where the channels' folders are. To scan each channel's own folder, use Scan or Scan All in Subscriptions."
+                    <TextBlock Text="{DynamicResource Loc.FileScanner.ItStartsWithYourLibrary}"
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextTertiaryBrush}"/>
 
-                    <TextBlock Text="How it finds a video's file:" Margin="0,10,0,0" FontWeight="Medium"/>
+                    <TextBlock Text="{DynamicResource Loc.FileScanner.HowItFindsAVideo}" Margin="0,10,0,0" FontWeight="Medium"/>
                     <StackPanel Margin="10,0,0,0" Spacing="5">
-                        <TextBlock TextWrapping="Wrap" Text="• By the video's ID: in the .info.json next to the file, or in [brackets] at the end of its name" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                        <TextBlock TextWrapping="Wrap" Text="• Otherwise by its title. A file that is another video's, or already linked to one, is never taken" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                        <TextBlock TextWrapping="Wrap" Text="• Unfinished downloads (.part files and the pieces yt-dlp joins at the end) are skipped" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                        <TextBlock TextWrapping="Wrap" Text="• A video found is marked downloaded, with its file and thumbnail" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.FileScanner.ByTheVideoSID}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.FileScanner.OtherwiseByItsTitleA}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.FileScanner.UnfinishedDownloadsPartFilesAnd}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.FileScanner.AVideoFoundIsMarked}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                     </StackPanel>
 
                     <!-- Show results if scan completed -->
@@ -75,7 +75,7 @@
                         <StackPanel Spacing="15">
                             <!-- Success -->
                             <StackPanel IsVisible="{Binding ScanSuccessful}" Spacing="10">
-                                <TextBlock Text="✓ Scan Complete!"
+                                <TextBlock Text="{DynamicResource Loc.FileScanner.ScanComplete}"
                                            FontSize="18"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource SuccessBrush}"/>
@@ -84,53 +84,53 @@
                                 <Grid ColumnDefinitions="220,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                                     <!-- Files Section Header -->
                                     <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
-                                               Text="Video Files"
+                                               Text="{DynamicResource Loc.FileScanner.VideoFiles}"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextSecondaryBrush}"
                                                Margin="0,5,0,3"/>
 
                                     <!-- Videos without paths -->
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Videos without a file:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.VideosWithoutAFile}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TotalVideosWithoutPaths}" Margin="10,3" FontWeight="SemiBold"/>
 
                                     <!-- Files found -->
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Video files found on disk:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.VideoFilesFoundOnDisk}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TotalFilesFound}" Margin="10,3" FontWeight="SemiBold"/>
 
                                     <!-- Successfully matched -->
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Successfully matched:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.SuccessfullyMatched}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MatchedVideos}" Margin="10,3" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
                                     <TextBlock Grid.Row="3" Grid.Column="2"
                                                Text="{Binding MatchPercentage, StringFormat='({0:F1}%)'}"
                                                Foreground="{DynamicResource SuccessBrush}"
                                                Margin="5,3"/>
 
-                                    <TextBlock Grid.Row="8" Grid.Column="0" Text="Found by ID / by title:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="8" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.FoundByIDByTitle}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="8" Grid.Column="1" Margin="10,3" FontWeight="SemiBold">
                                         <Run Text="{Binding MatchedById}"/>
                                         <Run Text="/" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                         <Run Text="{Binding MatchedByTitle}"/>
                                     </TextBlock>
-                                    <TextBlock Grid.Row="9" Grid.Column="0" Text="Unfinished downloads skipped:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="9" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.UnfinishedDownloadsSkipped}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding UnfinishedFilesSkipped}" Margin="10,3" FontWeight="SemiBold"/>
 
                                     <!-- Thumbnails Section Header -->
                                     <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
-                                               Text="Thumbnails"
+                                               Text="{DynamicResource Loc.Common.Thumbnails}"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextSecondaryBrush}"
                                                Margin="0,10,0,3"/>
 
                                     <!-- Thumbnails found -->
-                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Thumbnail files found:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.ThumbnailFilesFound}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding TotalThumbnailsFound}" Margin="10,3" FontWeight="SemiBold"/>
 
                                     <!-- Thumbnails matched -->
-                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Videos updated:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.VideosUpdated}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="10,3,0,3"/>
                                     <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding VideosWithThumbnailsUpdated}" Margin="10,3" FontWeight="Bold" Foreground="{DynamicResource InfoBrush}"/>
 
                                     <!-- Duration -->
-                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Total duration:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,10,0,3"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.TotalDuration}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,10,0,3"/>
                                     <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Duration}" Margin="10,10,10,3"/>
                                 </Grid>
 
@@ -138,7 +138,7 @@
 
                             <!-- Error -->
                             <StackPanel IsVisible="{Binding !ScanSuccessful}" Spacing="5">
-                                <TextBlock Text="✗ Scan Failed"
+                                <TextBlock Text="{DynamicResource Loc.FileScanner.ScanFailed}"
                                            FontSize="18"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource ErrorBrush}"/>
@@ -154,7 +154,7 @@
                 <!-- Progress (during scan) -->
                 <StackPanel IsVisible="{Binding IsScanning}"
                             Spacing="15">
-                    <TextBlock Text="Scanning..."
+                    <TextBlock Text="{DynamicResource Loc.FileScanner.Scanning}"
                                FontSize="18"
                                FontWeight="SemiBold"
                                HorizontalAlignment="Center"/>
@@ -167,22 +167,22 @@
 
                     <!-- Progress Details -->
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Status:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Common.Status}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" VerticalAlignment="Top"/>
                         <TextBlock Grid.Row="0" Grid.Column="1"
                                    Text="{Binding StatusMessage}"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="10,2"/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Progress:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" IsVisible="{Binding !!TotalItems}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.Progress}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" IsVisible="{Binding !!TotalItems}"/>
                         <TextBlock Grid.Row="1" Grid.Column="1" Margin="10,2" IsVisible="{Binding !!TotalItems}">
                             <Run Text="{Binding ProcessedItems}"/>
                             <Run Text="/" Foreground="{DynamicResource TextSecondaryBrush}"/>
                             <Run Text="{Binding TotalItems}"/>
-                            <Run Text="videos processed" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <Run Text="{DynamicResource Loc.FileScanner.VideosProcessed}" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </TextBlock>
 
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Matched:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" IsVisible="{Binding !!MatchedVideos}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Loc.FileScanner.Matched}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" IsVisible="{Binding !!MatchedVideos}"/>
                         <TextBlock Grid.Row="2" Grid.Column="1"
                                    Text="{Binding MatchedVideos}"
                                    Margin="10,2"
@@ -192,7 +192,7 @@
                     </Grid>
 
                     <!-- Cancel Button - Prominent at top -->
-                    <Button Content="⏹ Cancel Scan"
+                    <Button Content="{DynamicResource Loc.FileScanner.CancelScan}"
                             Command="{Binding CancelScanCommand}"
                             HorizontalAlignment="Center"
                             Width="150"
@@ -211,7 +211,7 @@
                             MaxHeight="300">
                         <Grid RowDefinitions="Auto,*">
                             <TextBlock Grid.Row="0"
-                                       Text="Live Activity Log:"
+                                       Text="{DynamicResource Loc.FileScanner.LiveActivityLog}"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        Margin="0,0,0,5"/>
@@ -243,7 +243,7 @@
               Margin="0,20,0,0">
 
             <Button Grid.Column="1"
-                    Content="Start Scan"
+                    Content="{DynamicResource Loc.FileScanner.StartScan}"
                     Command="{Binding StartScanCommand}"
                     IsVisible="{Binding !IsScanning}"
                     Width="120"

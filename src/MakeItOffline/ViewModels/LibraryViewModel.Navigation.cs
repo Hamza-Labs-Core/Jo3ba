@@ -47,7 +47,7 @@ public sealed class LibrarySidebarItem
     public bool IsPlaylist => Playlist != null;
     public bool IsSubscribed => Channel?.IsSubscribed ?? Playlist?.IsSubscribed ?? false;
 
-    public string Name => Channel?.Name ?? Playlist?.Name ?? string.Empty;
+    public string Name => Channel?.DisplayName ?? Playlist?.DisplayName ?? string.Empty;
 
     public int ChannelId => Channel?.Id ?? 0;
 
@@ -150,10 +150,10 @@ public partial class LibraryViewModel
     {
         _allLibraries.Clear();
 
-        foreach (var channel in Channels.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var channel in Channels.OrderBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase))
             _allLibraries.Add(new LibrarySidebarItem(channel));
 
-        foreach (var playlist in StandalonePlaylists.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var playlist in StandalonePlaylists.OrderBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase))
             _allLibraries.Add(new LibrarySidebarItem(playlist));
 
         OnPropertyChanged(nameof(TotalLibrariesCount));
@@ -420,7 +420,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to open folder of {What}: {Folder}", what, existing);
-            ActionResult = $"Could not open {existing}: {ex.Message}";
+            ActionResult = Loc.F("Library.CouldNotOpen", existing, ex.Message);
             IsActionError = true;
         }
     }

@@ -23,7 +23,7 @@ public partial class SubscriptionsView : UserControl
 
             var folder = await FilePickers.PickFolderAsync(topLevel, new FolderPickerOpenOptions
             {
-                Title = "Select download folder",
+                Title = Loc.T("Subscriptions.SelectDownloadFolder"),
                 AllowMultiple = false
             });
             if (!string.IsNullOrWhiteSpace(folder))

@@ -13,14 +13,14 @@
             VerticalAlignment="Center"
             HorizontalAlignment="Center">
       <StackPanel Spacing="12">
-        <TextBlock Text="Library folder"
+        <TextBlock Text="{DynamicResource Loc.LibraryFolderPicker.LibraryFolder}"
                    FontSize="17"
                    FontWeight="Bold"
                    Foreground="{DynamicResource TextPrimaryBrush}" />
         <TextBlock Text="{Binding Title}"
                    TextTrimming="CharacterEllipsis"
                    Foreground="{DynamicResource TextPrimaryBrush}" />
-        <TextBlock Text="The library folder shows all of its videos, also ones downloaded later. Library folders group videos inside Jo3ba: files on disk are not moved, and downloads keep going to the same folder."
+        <TextBlock Text="{DynamicResource Loc.LibraryFolderPicker.TheLibraryFolderShowsAll}"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource TextSecondaryBrush}" />
         <Border BorderBrush="{DynamicResource BorderBrush}"
@@ -29,7 +29,7 @@
                 MinHeight="80"
                 MaxHeight="260">
           <Grid>
-            <TextBlock Text="No library folders yet. Make one below."
+            <TextBlock Text="{DynamicResource Loc.LibraryFolderPicker.NoLibraryFoldersYetMake}"
                        Margin="12"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
@@ -56,11 +56,11 @@
         </Border>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBox Grid.Column="0"
-                   AutomationProperties.Name="New library folder name"
-                   Watermark="New library folder name"
+                   AutomationProperties.Name="{DynamicResource Loc.LibraryFolderPicker.NewLibraryFolderName}"
+                   Watermark="{DynamicResource Loc.LibraryFolderPicker.NewLibraryFolderName}"
                    Text="{Binding NewFolderName}" />
           <Button Grid.Column="1"
-                  Content="Make folder"
+                  Content="{DynamicResource Loc.LibraryFolderPicker.MakeFolder}"
                   Command="{Binding CreateFolderCommand}" />
         </Grid>
         <TextBlock Text="{Binding Error}"
@@ -69,15 +69,15 @@
                    IsVisible="{Binding HasError}" />
         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
           <Button Grid.Column="0"
-                  Content="Take out of library folder"
+                  Content="{DynamicResource Loc.LibraryFolderPicker.TakeOutOfLibraryFolder}"
                   Command="{Binding RemoveFromFolderCommand}"
-                  ToolTip.Tip="Its videos stay in the library and its files stay where they are" />
+                  ToolTip.Tip="{DynamicResource Loc.LibraryFolderPicker.ItsVideosStayInThe}" />
           <Button Grid.Column="2"
                   Content="{DynamicResource Loc.Action.Cancel}"
                   Margin="0,0,8,0"
                   Command="{Binding CancelCommand}" />
           <Button Grid.Column="3"
-                  Content="Put in folder"
+                  Content="{DynamicResource Loc.LibraryFolderPicker.PutInFolder}"
                   Classes="PrimaryButton"
                   IsDefault="True"
                   Command="{Binding ConfirmCommand}" />

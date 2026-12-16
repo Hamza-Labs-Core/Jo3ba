@@ -56,12 +56,12 @@ public partial class AboutDialogViewModel : ViewModelBase
     /// <summary>
     /// Project description
     /// </summary>
-    public string Description => "A modern video downloading and management application. Download videos from YouTube and 1000+ other sites for offline viewing.";
+    public string Description => Loc.T("AboutDialog.AModernVideoDownloadingAnd");
 
     /// <summary>
     /// License text
     /// </summary>
-    public string License => "MIT License";
+    public string License => Loc.T("AboutDialog.MITLicense");
 
     /// <summary>
     /// GitHub repository URL

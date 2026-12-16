@@ -49,10 +49,10 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 - Database backups and restore, several databases, and export to JSON, CSV or a URL list.
 
 **Playback and the desktop**
-- A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Click the video to play or pause, double-click for full screen. Videos can also open in your default player.
+- A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Click the video to play or pause, double-click for full screen. Videos can also play in your default app or in another player such as mpv, VLC, MPC-HC or IINA.
 - Tray icon, system notifications, start with the system, keyboard shortcuts (press **F1** to see them) and drag-and-drop of links.
 - On Windows, the app draws its own title bar to match the theme.
-- Seven themes, three layouts, and the interface in English, Arabic, Spanish, French or German (partly translated).
+- Seven themes, three layouts, and the interface in English, Arabic, Spanish, French or German.
 - In-app updates.
 
 ## Download and install
@@ -136,4 +136,4 @@ Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIB
 
 ## Licence
 
-[MIT](LICENSE). Jo3ba isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.
+[MIT](LICENSE). Third-party licences are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Jo3ba isn't affiliated with Tartube, yt-dlp or YouTube. Download only what you have the right to download.

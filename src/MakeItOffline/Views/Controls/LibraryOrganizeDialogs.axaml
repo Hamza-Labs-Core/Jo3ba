@@ -16,14 +16,14 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Tags"
+          <TextBlock Text="{DynamicResource Loc.Common.Tags}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
           <TextBlock Text="{Binding TagEditorTitle}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
-          <TextBlock Text="Type a tag and press Enter: an existing tag is added, or a new one is made. Changes are saved at once."
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.TypeATagAndPress}"
                      FontSize="12"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextTertiaryBrush}" />
@@ -32,7 +32,7 @@
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource ErrorBrush}"
                      IsVisible="{Binding TagEditor.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-          <Button Content="Done"
+          <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.Done}"
                   Classes="PrimaryButton"
                   HorizontalAlignment="Right"
                   Command="{Binding CloseTagEditorCommand}" />
@@ -49,14 +49,14 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Manage tags"
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.ManageTags}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
           <Grid ColumnDefinitions="220,*" ColumnSpacing="16">
             <StackPanel Grid.Column="0" Spacing="6">
-              <TextBox AutomationProperties.Name="Find a tag"
-                       Watermark="Find a tag"
+              <TextBox AutomationProperties.Name="{DynamicResource Loc.LibraryOrganizeDialogs.FindATag}"
+                       Watermark="{DynamicResource Loc.LibraryOrganizeDialogs.FindATag}"
                        Text="{Binding TagManager.SearchQuery, FallbackValue=''}" />
               <Border BorderBrush="{DynamicResource BorderBrush}"
                       BorderThickness="1"
@@ -81,14 +81,14 @@
               </Border>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="8">
-              <TextBlock Text="Choose a tag to rename or recolour it, or make a new one."
+              <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.ChooseATagToRename}"
                          TextWrapping="Wrap"
                          Foreground="{DynamicResource TextSecondaryBrush}" />
               <TextBox x:Name="TagNameBox"
-                       AutomationProperties.Name="Tag name"
-                       Watermark="Tag name"
+                       AutomationProperties.Name="{DynamicResource Loc.LibraryOrganizeDialogs.TagName}"
+                       Watermark="{DynamicResource Loc.LibraryOrganizeDialogs.TagName}"
                        Text="{Binding TagManager.TagName, FallbackValue=''}" />
-              <ComboBox AutomationProperties.Name="Tag colour"
+              <ComboBox AutomationProperties.Name="{DynamicResource Loc.LibraryOrganizeDialogs.TagColour}"
                         ItemsSource="{x:Static vm:TagManagerViewModel.Colors}"
                         SelectedItem="{Binding TagManager.SelectedColor, FallbackValue={x:Null}}"
                         HorizontalAlignment="Stretch" />
@@ -101,19 +101,19 @@
                          Foreground="{DynamicResource TextSecondaryBrush}"
                          IsVisible="{Binding TagManager.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
               <WrapPanel>
-                <Button Content="Save tag"
+                <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.SaveTag}"
                         Classes="PrimaryButton"
                         Command="{Binding TagManager.SaveCommand, FallbackValue={x:Null}}"
                         Margin="0,0,8,4" />
-                <Button Content="New tag"
+                <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.NewTag}"
                         Command="{Binding TagManager.InitializeForCreateCommand, FallbackValue={x:Null}}"
-                        ToolTip.Tip="Clear the form to make a new tag"
+                        ToolTip.Tip="{DynamicResource Loc.LibraryOrganizeDialogs.ClearTheFormToMake}"
                         Margin="0,0,8,4" />
-                <Button Content="Delete tag…"
+                <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.DeleteTag}"
                         Classes="DangerButton"
                         Command="{Binding TagManager.RequestDeleteTagCommand, FallbackValue={x:Null}}"
                         IsEnabled="{Binding TagManager.IsEditMode, FallbackValue=False}"
-                        ToolTip.Tip="The tag is taken off its videos; the videos stay"
+                        ToolTip.Tip="{DynamicResource Loc.LibraryOrganizeDialogs.TheTagIsTakenOff}"
                         Margin="0,0,0,4" />
               </WrapPanel>
               <Border Classes="Panel"
@@ -122,9 +122,9 @@
                 <StackPanel Spacing="8">
                   <TextBlock Text="{Binding TagManager.DeleteQuestion, FallbackValue=''}" TextWrapping="Wrap" />
                   <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                    <Button Content="Keep tag"
+                    <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.KeepTag}"
                             Command="{Binding TagManager.CancelDeleteTagCommand, FallbackValue={x:Null}}" />
-                    <Button Content="Delete"
+                    <Button Content="{DynamicResource Loc.Common.Delete}"
                             Classes="DangerButton"
                             Command="{Binding TagManager.ConfirmDeleteTagCommand, FallbackValue={x:Null}}" />
                   </StackPanel>
@@ -148,7 +148,7 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Add to collection"
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.AddToCollection}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -161,7 +161,7 @@
                   MinHeight="80"
                   MaxHeight="300">
             <Grid>
-              <TextBlock Text="No collections yet"
+              <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.NoCollectionsYet}"
                          Margin="12"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center"
@@ -181,14 +181,14 @@
           </Border>
           <Grid ColumnDefinitions="Auto,*,Auto,Auto">
             <Button Grid.Column="0"
-                    Content="New collection…"
+                    Content="{DynamicResource Loc.Common.NewCollection}"
                     Command="{Binding NewCollectionCommand}" />
             <Button Grid.Column="2"
                     Content="{DynamicResource Loc.Action.Cancel}"
                     Margin="0,0,8,0"
                     Command="{Binding CancelAddToCollectionCommand}" />
             <Button Grid.Column="3"
-                    Content="Add"
+                    Content="{DynamicResource Loc.Common.Add}"
                     Classes="PrimaryButton"
                     IsDefault="True"
                     Command="{Binding ConfirmAddToCollectionCommand}" />
@@ -210,17 +210,17 @@
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="A collection is a hand-picked list of videos from any channel. A video can be in many collections."
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.ACollectionIsAHand}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBox x:Name="CollectionNameBox"
-                   AutomationProperties.Name="Collection name"
-                   Watermark="Collection name"
+                   AutomationProperties.Name="{DynamicResource Loc.LibraryOrganizeDialogs.CollectionName}"
+                   Watermark="{DynamicResource Loc.LibraryOrganizeDialogs.CollectionName}"
                    Text="{Binding CollectionEditor.Name, FallbackValue=''}" />
-          <TextBox AutomationProperties.Name="Collection description"
-                   Watermark="Description (optional)"
+          <TextBox AutomationProperties.Name="{DynamicResource Loc.LibraryOrganizeDialogs.CollectionDescription}"
+                   Watermark="{DynamicResource Loc.LibraryOrganizeDialogs.DescriptionOptional}"
                    Text="{Binding CollectionEditor.Description, FallbackValue=''}" />
-          <ComboBox AutomationProperties.Name="Collection colour"
+          <ComboBox AutomationProperties.Name="{DynamicResource Loc.LibraryOrganizeDialogs.CollectionColour}"
                     ItemsSource="{Binding CollectionColors}"
                     SelectedItem="{Binding CollectionEditorColor}"
                     HorizontalAlignment="Stretch" />
@@ -251,7 +251,7 @@
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
         <StackPanel Spacing="12">
-          <TextBlock Text="Delete collection?"
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.DeleteCollection2}"
                      FontSize="17"
                      FontWeight="Bold"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -259,7 +259,7 @@
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="Only the collection is deleted. Its videos stay in the library."
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.OnlyTheCollectionIsDeleted}"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
           <StackPanel Orientation="Horizontal"
@@ -267,7 +267,7 @@
                       Spacing="8">
             <Button Content="{DynamicResource Loc.Action.Cancel}"
                     Command="{Binding CancelDeleteCollectionCommand}" />
-            <Button Content="Delete collection"
+            <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.DeleteCollection}"
                     Classes="DangerButton"
                     Command="{Binding ConfirmDeleteCollectionCommand}" />
           </StackPanel>

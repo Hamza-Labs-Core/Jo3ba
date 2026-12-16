@@ -185,6 +185,12 @@ public class ExportChannel
     public string? ThumbnailFilePath { get; set; }
     public bool IsSubscribed { get; set; }
     public bool AutoDownload { get; set; }
+
+    /// <summary>"Don't check": checks of many and schedules skip it. Older files leave it off.</summary>
+    public bool DontCheck { get; set; }
+
+    /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
+    public bool DontDownload { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? DownloadProfileName { get; set; }
@@ -220,6 +226,12 @@ public class ExportPlaylist
     public string? ThumbnailUrl { get; set; }
     public bool IsSubscribed { get; set; }
     public bool AutoDownload { get; set; }
+
+    /// <summary>"Don't check": checks of many and schedules skip it. Older files leave it off.</summary>
+    public bool DontCheck { get; set; }
+
+    /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
+    public bool DontDownload { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? ChannelUrl { get; set; }
@@ -349,6 +361,8 @@ public class ExportDownloadProfile
     public ProfileSubtitleMode SubtitleMode { get; set; }
     public SubtitleFormat? SubtitleFormat { get; set; }
     public SponsorBlockMode? SponsorBlockMode { get; set; }
+    public bool SplitChapters { get; set; }
+    public string? RemoveChapters { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }

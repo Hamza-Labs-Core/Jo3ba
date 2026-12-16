@@ -10,6 +10,7 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -43,7 +44,7 @@ public partial class LibraryViewModel
     [NotifyPropertyChangedFor(nameof(ShowAllTagsLabel))]
     private bool _showAllTags;
 
-    public string ShowAllTagsLabel => ShowAllTags ? "Show fewer" : $"Show all {AllTags.Count} tags";
+    public string ShowAllTagsLabel => ShowAllTags ? Loc.T("Library.ShowFewer") : Loc.F("Library.ShowAllTags", AllTags.Count);
 
     /// <summary>Whether there are more tags than the section shows.</summary>
     public bool HasMoreTags => AllTags.Count > TopTagCount && string.IsNullOrWhiteSpace(TagSearchQuery);
@@ -151,7 +152,7 @@ public partial class LibraryViewModel
 
         TagEditorTitle = ids.Count == 1
             ? $"Tags of \"{video?.Title ?? SelectedVideos[0].Title}\""
-            : $"Tags of {ids.Count} videos: a tag you choose is added to all of them, a tag you remove is taken off all of them.";
+            : Loc.F("Library.TagsOfVideosATag", ids.Count);
         TagEditor = editor;
         _logger.LogInformation("Tag editor opened for {Count} videos", ids.Count);
     }
@@ -220,7 +221,7 @@ public partial class LibraryViewModel
 
     public bool IsCollectionEditorOpen => CollectionEditor != null;
 
-    public string CollectionEditorTitle => _editingCollectionId == null ? "New collection" : "Rename collection";
+    public string CollectionEditorTitle => _editingCollectionId == null ? Loc.T("Library.NewCollection") : Loc.T("Library.RenameCollection");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCollectionEditorError))]
@@ -363,13 +364,13 @@ public partial class LibraryViewModel
         var name = editor.Name?.Trim() ?? string.Empty;
         if (name.Length == 0)
         {
-            CollectionEditorError = "Give the collection a name.";
+            CollectionEditorError = Loc.T("Library.GiveTheCollectionAName");
             return;
         }
 
         if (name.Length > 200)
         {
-            CollectionEditorError = "The name can be at most 200 characters.";
+            CollectionEditorError = Loc.T("Library.TheNameCanBeAt");
             return;
         }
 
@@ -377,7 +378,7 @@ public partial class LibraryViewModel
         {
             if (await _collectionRepository.NameExistsAsync(name, _editingCollectionId))
             {
-                CollectionEditorError = $"There is already a collection called \"{name}\".";
+                CollectionEditorError = Loc.F("Library.ThereIsAlreadyACollection", name);
                 return;
             }
 
@@ -405,7 +406,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving collection {Name}", name);
-            CollectionEditorError = $"Could not save the collection: {ex.Message}";
+            CollectionEditorError = Loc.F("Library.CouldNotSaveTheCollection", ex.Message);
         }
     }
 
@@ -431,12 +432,12 @@ public partial class LibraryViewModel
         {
             await _collectionRepository.DeleteAsync(collection.Id);
             _logger.LogInformation("Collection {CollectionId} {Name} deleted; its {Count} videos are kept", collection.Id, collection.Name, collection.VideoCount);
-            ShowResult($"Deleted the collection \"{collection.Name}\". Its videos stay in the library.");
+            ShowResult(Loc.F("Library.DeletedTheCollectionItsVideos", collection.Name));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting collection {CollectionId}", collection.Id);
-            ShowResult($"Could not delete the collection \"{collection.Name}\": {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotDeleteTheCollection", collection.Name, ex.Message), isError: true);
         }
 
         await LoadCollectionsAsync();
@@ -455,7 +456,7 @@ public partial class LibraryViewModel
 
         _videosToCollect = ids;
         PickedCollection = null;
-        CollectionPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : $"Add {ids.Count} videos to:";
+        CollectionPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : Loc.F("Library.AddVideosTo", ids.Count);
         IsCollectionPickerOpen = true;
         _logger.LogInformation("Choosing a collection for {Count} videos", ids.Count);
     }
@@ -480,15 +481,15 @@ public partial class LibraryViewModel
             });
             var added = await _batchOperationService.AddToCollectionAsync(ids, collection.Id, progress);
             var already = ids.Count - added;
-            ShowResult($"Added {CountVideos(added)} to the collection \"{collection.Name}\"" +
-                       (already > 0 ? $" ({CountVideos(already)} already in it)." : "."));
+            ShowResult(Loc.F("Library.AddedToTheCollection", CountVideos(added), collection.Name) +
+                       (already > 0 ? Loc.F("Library.AlreadyInIt", CountVideos(already)) : "."));
             if (fromSelection)
                 SelectedVideos.Clear();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding {Count} videos to collection {CollectionId}", ids.Count, collection.Id);
-            ShowResult($"Could not add to the collection \"{collection.Name}\": {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotAddToThe", collection.Name, ex.Message), isError: true);
         }
         finally
         {
@@ -522,21 +523,21 @@ public partial class LibraryViewModel
         try
         {
             var removed = await _batchOperationService.RemoveFromCollectionAsync(ids, collection.Id);
-            ShowResult($"Took {CountVideos(removed)} out of the collection \"{collection.Name}\". They stay in the library.");
+            ShowResult(Loc.F("Library.TookOutOfTheCollection", CountVideos(removed), collection.Name));
             if (video == null)
                 SelectedVideos.Clear();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error removing {Count} videos from collection {CollectionId}", ids.Count, collection.Id);
-            ShowResult($"Could not take the videos out of the collection: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotTakeTheVideos", ex.Message), isError: true);
         }
 
         await LoadCollectionsAsync();
         await LoadPageAsync(CurrentPage);
     }
 
-    private static string CountVideos(int count) => count == 1 ? "1 video" : $"{count} videos";
+    private static string CountVideos(int count) => count == 1 ? Loc.T("Library.T1Video") : $"{count} videos";
 
     // ---------------------------------------------------------------- Dragging onto library folders
 
@@ -588,7 +589,7 @@ public partial class LibraryViewModel
         _videosToFile = [];
         _channelToFile = channel;
         PickedLibraryFolder = null;
-        LibraryFolderPickerTitle = $"Add the channel \"{channel.Name}\" to:";
+        LibraryFolderPickerTitle = Loc.F("Library.AddTheChannelTo", channel.DisplayName);
         IsLibraryFolderPickerOpen = true;
         _logger.LogInformation("Choosing a library folder for channel {ChannelId} {Name}", channel.Id, channel.Name);
     }
@@ -605,13 +606,13 @@ public partial class LibraryViewModel
             await _folderRepository.SetChannelLibraryFolderAsync(channel.Id, folderId);
             _logger.LogInformation("Channel {ChannelId} {Name} put in library folder {FolderId}", channel.Id, channel.Name, folderId?.ToString() ?? "none");
             ShowResult(folderId == null
-                ? $"Took the channel \"{channel.Name}\" out of its library folder. Files on disk were not moved."
-                : $"Added the channel \"{channel.Name}\" to library folder \"{folderName}\": all of its videos are in it, also ones downloaded later. Files on disk were not moved.");
+                ? Loc.F("Library.TookTheChannelOutOf", channel.DisplayName)
+                : Loc.F("Library.AddedTheChannelToLibrary", channel.DisplayName, folderName));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error putting channel {ChannelId} in library folder {FolderId}", channel.Id, folderId?.ToString() ?? "none");
-            ShowResult($"Could not change the library folder of \"{channel.Name}\": {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotChangeTheLibrary2", channel.DisplayName, ex.Message), isError: true);
         }
 
         await ReloadLibraryFoldersAsync();

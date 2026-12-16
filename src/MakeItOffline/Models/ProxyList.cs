@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -30,7 +31,7 @@ public static partial class ProxyList
     {
         var lines = Lines(text).ToList();
         if (lines.Count == 0)
-            return "Add at least one proxy, one per line.";
+            return Loc.T("ProxyList.AddAtLeastOne");
 
         var wrong = lines
             .Select(line => (line.Number, Problem: DescribeProblem(line.Text)))
@@ -40,8 +41,13 @@ public static partial class ProxyList
             return null;
 
         var first = wrong[0];
-        var more = wrong.Count > 1 ? $" {wrong.Count - 1} more line{(wrong.Count == 2 ? " has" : "s have")} a problem too." : string.Empty;
-        return $"Line {first.Number}: {first.Problem}{more}";
+        var line = Loc.F("ProxyList.LineProblem", first.Number, first.Problem);
+        return wrong.Count switch
+        {
+            1 => line,
+            2 => $"{line} {Loc.T("ProxyList.OneMoreLineHasAProblem")}",
+            _ => $"{line} {Loc.F("ProxyList.MoreLinesHaveAProblem", wrong.Count - 1)}"
+        };
     }
 
     /// <summary>What is wrong with one proxy address, or null when yt-dlp can use it.</summary>
@@ -49,19 +55,19 @@ public static partial class ProxyList
     {
         var text = line.Trim();
         if (!text.Contains("://", StringComparison.Ordinal))
-            return "write it as a full address, like socks5://host:1080 or http://host:8080.";
+            return Loc.T("ProxyList.WriteFullAddress");
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
-            return "this is not a valid address.";
+            return Loc.T("ProxyList.NotAValidAddress");
         if (!Schemes.Contains(uri.Scheme, StringComparer.OrdinalIgnoreCase))
-            return $"\"{uri.Scheme}\" is not a proxy kind. Use http, https, socks4 or socks5.";
+            return Loc.F("ProxyList.NotAProxyKind", uri.Scheme);
         if (string.IsNullOrWhiteSpace(uri.Host))
-            return "the server name is missing.";
+            return Loc.T("ProxyList.ServerNameMissing");
         if (!HasPort(text))
-            return "add the port, like :1080.";
+            return Loc.T("ProxyList.AddThePort");
         if (uri.Port is < 1 or > 65535)
-            return "the port must be between 1 and 65535.";
+            return Loc.T("ProxyList.PortRange");
         if (uri.AbsolutePath is not ("" or "/") || uri.Query.Length > 0 || uri.Fragment.Length > 0)
-            return "remove the path after the port.";
+            return Loc.T("ProxyList.RemoveThePath");
         return null;
     }
 

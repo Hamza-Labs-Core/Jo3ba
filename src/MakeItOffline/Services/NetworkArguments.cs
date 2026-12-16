@@ -108,7 +108,7 @@ public static class NetworkArguments
             return null;
         if (!IPAddress.TryParse(text, out var ip) || ip.AddressFamily is not (AddressFamily.InterNetwork or AddressFamily.InterNetworkV6) ||
             (ip.AddressFamily == AddressFamily.InterNetwork && text.Count(c => c == '.') != 3))
-            return "Use an IP address of this computer, like 192.168.1.20 or 2001:db8::20.";
+            return Loc.T("SettingsValidator.SourceAddressInvalid");
         return null;
     }
 
@@ -120,8 +120,8 @@ public static class NetworkArguments
             return null;
         return (network.IpVersion, ip.AddressFamily) switch
         {
-            (IpVersion.IPv4, AddressFamily.InterNetworkV6) => "The source address is IPv6 but only IPv4 is chosen. yt-dlp would not connect.",
-            (IpVersion.IPv6, AddressFamily.InterNetwork) => "The source address is IPv4 but only IPv6 is chosen. yt-dlp would not connect.",
+            (IpVersion.IPv4, AddressFamily.InterNetworkV6) => Loc.T("SettingsValidator.SourceAddressIsIPv6"),
+            (IpVersion.IPv6, AddressFamily.InterNetwork) => Loc.T("SettingsValidator.SourceAddressIsIPv4"),
             _ => null
         };
     }

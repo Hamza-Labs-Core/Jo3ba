@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 100 Done (70%), 26 Partial, 17 Missing.**
+**143 Tartube features checked: 112 Done (78%), 22 Partial, 9 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 43 | 36 | 6 | 1 | 84% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
-| [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
-| [Search](#search) | 7 | 5 | 1 | 1 | 71% |
-| [Scheduling and automation](#scheduling-and-automation) | 11 | 7 | 3 | 1 | 64% |
-| [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
-| [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
-| [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
+| [Downloading](#downloading) | 43 | 37 | 6 | 0 | 86% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 4 | 2 | 71% |
+| [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
+| [Search](#search) | 7 | 6 | 1 | 0 | 86% |
+| [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
+| [Playback](#playback) | 6 | 6 | 0 | 0 | 100% |
+| [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
+| [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **100** | **26** | **17** | **70%** |
+| **Total** | **143** | **112** | **22** | **9** | **78%** |
 
 ### Most important gaps
 
@@ -25,17 +25,17 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Removing a video from the library never deletes its file. Files can only be deleted from Find Duplicates or by auto-delete. | LI13 |
-| 2 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. | SU15 |
-| 3 | The background check interval is read once at startup. A change applies only after a restart, and background checks can't be turned off. | SC1 |
-| 4 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
-| 5 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
-| 6 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
-| 7 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 8 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
-| 9 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 1 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 2 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
+| 3 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
+| 4 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
+| 5 | A channel or folder can't be hidden. | SU16 |
+| 6 | Downloaded comments can't be viewed in the app. | LI26 |
+| 7 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
+| 8 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
+| 9 | No sound when downloads finish. | SY9 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
+Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
 
 ### Needs confirming
 
@@ -100,7 +100,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | DL33 | External downloaders (aria2c, streamlink) | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
 | DL34 | Classic mode (save to a folder, not the library) | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
 | DL35 | Clips and time ranges | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. |
-| DL36 | Split by chapters, remove chapters or slices | Missing | | No `--split-chapters` or `--remove-chapters`. |
+| DL36 | Split by chapters, remove chapters or slices | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. Split into chapters saves one file per chapter in a `<title> - chapters` folder next to the video; the video stays whole and is the library item. Remove chapters matching cuts chapters by title or time range. SponsorBlock "Remove segments" cuts slices (DL26). Needs FFmpeg. |
 | DL37 | Dubbed and extra audio tracks | Done | `DownloadService.DownloadDubsAsync`; Settings → Downloads; `tests/.../DownloadServiceTests.cs` | |
 | DL38 | Clipboard URL monitoring | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
 | DL39 | Many URLs at once, URL list from a file | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |
@@ -126,11 +126,11 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | SU11 | Convert a channel to a playlist and back | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel details, avatar, banner, statistics | Done | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Playlists have no Details dialog. |
 | SU13 | Playlist order kept | Partial | `PlaylistVideo.Position` in `Data/Repositories/PlaylistRepository.cs` | Kept in the order videos were found, not yt-dlp's playlist index, so later reordering on the site isn't followed. |
-| SU14 | Rename a channel or playlist | Missing | | |
-| SU15 | "Don't check" / "don't download" flags | Missing | | Only unsubscribe, or turning auto-download off. |
+| SU14 | Rename a channel or playlist | Done | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Checks keep the name on the site, and folders on disk keep their names. |
+| SU15 | "Don't check" / "don't download" flags | Done | `Services/SubscriptionSwitches.cs`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | Its own Check still runs with "Don't check" on. Tartube's flags come in with the import. |
 | SU16 | Hide a channel or folder | Missing | | |
 | SU17 | Add a channel's playlists or tabs (shorts, streams) | Missing | | A `/shorts` or `/streams` URL can be added by hand with Edit URLs. |
-| SU18 | Export subscriptions (OPML, URL list) | Missing | | Only the full library export (IE2). |
+| SU18 | Export subscriptions (OPML, URL list) | Done | `Services/Import/SubscriptionListExporter.cs`; Subscriptions **Export…**; `tests/.../SubscriptionListExporterTests.cs` | YouTube feeds in OPML. Both files read back through **Import…**. |
 | SU19 | Import subscriptions (Takeout CSV, OPML, URL list) | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | |
 | SU20 | Mark a channel's videos downloaded or not | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |
 | SU21 | Find a channel's files already on disk | Done | Scan, Scan All (`ViewModels/SubscriptionsViewModel.FileScan.cs`) | |
@@ -143,15 +143,15 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI2 | List and thumbnail grid, details panel | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
 | LI3 | Large libraries | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
 | LI4 | Nested folders, drag videos into them | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. |
-| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Partial | `ViewModels/SystemViewItem.cs`: All, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Not downloaded | Livestreams and Archived filters exist in `Models/LibraryShow.cs`, but nothing in the UI opens them. |
+| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Done | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Livestreams lists upcoming and live streams, like Tartube. The Temporary folder is LI25. |
 | LI6 | Mark new, watched, unwatched; mark all not new | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
 | LI7 | Favourites, bookmarks, watch later | Done | Library menus and heart toggle; `tests/.../VideoMarksTests.cs` | |
-| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; `tests/.../VideoRepositoryArchiveTests.cs` | No view lists archived videos (LI5). |
+| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
 | LI9 | Tags and collections | Done | Organize drawer, video menus; `tests/.../LibraryViewModelTagsAndCollectionsTests.cs` | |
 | LI10 | Mark videos downloaded or not downloaded | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
 | LI11 | Video properties | Done | `Views/VideoInfoDialog.axaml` | Read-only; no test. |
 | LI12 | Open folder, open in browser, copy URL | Done | Library menus; Copy URL in the info dialog | |
-| LI13 | Delete videos, with or without the file | Partial | `Services/BatchOperationService.cs`; `tests/.../LibraryViewModelBatchTests.cs` | Removing from the library keeps the file. Deleting the file is only possible from Find Duplicates and auto-delete. |
+| LI13 | Delete videos, with or without the file | Done | `Services/LibraryVideoRemover.cs`, `Services/FileTrash.cs`; row button, video menu, Delete key and **Remove…** in select mode; `tests/.../LibraryVideoRemoverTests.cs`, `tests/.../LibraryViewModelBatchTests.cs` | The question offers **Remove from library** or **Remove and delete files**, with the file count and size. Files go to the Recycle Bin or Trash where the system allows. |
 | LI14 | Actions on a selection (re-download, mark, move, export) | Done | Library batch bar; `tests/.../LibraryViewModelBatchTests.cs` | |
 | LI15 | Add already-downloaded files from disk | Done | **Scan Files** (`Services/FileScannerService.cs`); `tests/.../FileScannerServiceTests.cs` | |
 | LI16 | Check and tidy the database | Done | `Services/DatabaseMaintenanceService.cs`; Settings → Library & storage; `tests/.../DatabaseMaintenanceServiceTests.cs` | |
@@ -160,7 +160,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI19 | Missing videos (file gone, removed by uploader) | Done | `Services/MissingVideoDetector.cs`; **Check missing files**, Missing view; `tests/.../MissingVideoTests.cs` | |
 | LI20 | Disk space and storage statistics | Done | `Services/StorageOverview.cs`; Settings → Library & storage; `tests/.../StorageOverviewTests.cs` | |
 | LI21 | Find duplicates | Done | `Services/LibraryDuplicateFinder.cs`; Library → Tools; `tests/.../LibraryDuplicateFinderTests.cs` | |
-| LI22 | Rename a video or its file | Missing | | |
+| LI22 | Rename a video or its file | Done | `Data/LibraryRename.cs`, `Video.OriginalTitle`; **Rename…** in a video's menu, `F2`; `tests/.../LibraryRenameTests.cs` | **Also rename the file on disk** renames the thumbnail, info file and subtitles with it, and never replaces a file. |
 | LI23 | Copy (not move) a video into another folder | Missing | | A video is in one library folder. Collections can hold any video. |
 | LI24 | Check for corrupted files, tidy leftover files | Partial | ffprobe checks in Repair Split | No general corrupted-file check. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
 | LI25 | Temporary folder emptied at shutdown | Missing | | |
@@ -172,8 +172,8 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
 | SE1 | Search title, description, uploader | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
-| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
-| SE3 | Regex search | Missing | | |
+| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`, `re:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
+| SE3 | Regex search | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
 | SE4 | Filters: uploader, length, size, dates, quality, format, tags | Done | `Models/LibraryFilter.cs`, `Views/Controls/LibraryFiltersPanel.axaml`; `tests/.../VideoRepositoryFilterTests.cs` | |
 | SE5 | Saved searches | Done | `Services/SavedSearchService.cs`; `tests/.../SavedSearchServiceTests.cs` | |
 | SE6 | Sort options | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, views or likes. |
@@ -183,7 +183,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
-| SC1 | Periodic background check | Partial | `Services/BackgroundPollingService.cs`; Settings → Subscriptions; `tests/.../BackgroundPollingServiceTests.cs` | The interval is read at startup; a change needs a restart. Can't be turned off (minimum 5 minutes). |
+| SC1 | Periodic background check | Done | `Services/BackgroundPollingService.cs`; Settings → Subscriptions (Check in the background, Check for new videos every); `tests/.../BackgroundPollingServiceTests.cs` | A new interval applies at once, counted from now. Can be turned off; manual checks and schedules still run. The next check time shows under the setting. |
 | SC2 | Scheduled runs: once, at startup, every N, daily, weekly | Done | `Services/SchedulerService.cs`; Subscriptions → Schedules; `tests/.../SchedulerServiceTests.cs` | |
 | SC3 | Choose what a schedule runs on | Partial | Chosen channels and playlists, all, or a URL; `tests/.../ScheduleTargetsTests.cs` | Library folders can't be targets. "Schedule checks…" is in channel menus only. |
 | SC4 | Per-schedule limits and check-only mode | Done | Videos, MB and minutes limits; `tests/.../SchedulerServiceTests.cs` | |
@@ -199,8 +199,8 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 
 | ID | Feature | Status | Evidence | Missing / notes |
 |---|---|---|---|---|
-| PL1 | Play in the system's default player | Done | **Open in default player** in Library menus | Doesn't record watch progress. |
-| PL2 | Choose an external player program | Missing | | |
+| PL1 | Play in the system's default player | Done | **Play videos with** → System default app (Settings → General → Playback); **Open with default app** in Library menus | Doesn't record watch progress. |
+| PL2 | Choose an external player program | Done | `Services/ExternalPlayer.cs`, `Services/VideoLauncher.cs`, `Views/VideoPlayback.cs`; Settings → General → Playback (program, arguments with `{file}`, players found); `tests/.../ExternalPlayerTests.cs` | Doesn't mark videos watched or save where you stopped. **Open in built-in player** stays in Library menus. |
 | PL3 | Player with seek, speed, fullscreen, audio and subtitle tracks | Done | LibVLC, `ViewModels/VideoPlayerViewModel.cs`, `Views/PlayerWindow.cs`; `tests/.../PlayerSeekTests.cs` | Tartube has no built-in player. |
 | PL4 | Watched state, resume position | Done | Marks watched at 90%; resumes; Continue watching view; `tests/.../WatchHistoryRepositoryTests.cs` | Built-in player only. |
 | PL5 | Continuous, playlist, shuffle, repeat | Done | Play All, Shuffle; `tests/.../PlaybackQueueTests.cs` | |
@@ -215,7 +215,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | IE3 | Export to CSV or a URL list | Done | `Services/LibraryTextExportFormatter.cs`; `tests/.../LibraryTextExportTests.cs` | Format chosen by file extension. |
 | IE4 | Export selected videos | Partial | Library batch bar **Export…** | JSON only. |
 | IE5 | Export and import download profiles | Done | `Services/ProfilePortabilityService.cs`; `tests/.../ProfilePortabilityTests.cs` | |
-| IE6 | Export and import app settings | Missing | | The library export always leaves settings out. |
+| IE6 | Export and import app settings | Done | `Services/SettingsPortabilityService.cs`; Settings → Library & storage → *Your settings*; `tests/.../SettingsPortabilityServiceTests.cs` | Passwords, keys, tokens and VPN servers stay out. Import shows the changes, asks first and backs up the old settings. |
 | IE7 | RSS feeds | Missing | | |
 
 ## Settings
@@ -227,7 +227,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | ST3 | FFmpeg conversion of downloaded files | Done | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs` | |
 | ST4 | File-name templates | Done | `Services/OutputTemplatePresets.cs`, presets and preview in the profile editor; `tests/.../OutputTemplatePresetsTests.cs` | |
 | ST5 | Themes | Done | 7 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
-| ST6 | Interface languages | Partial | `Services/LocalizationService.cs`; English, Arabic (right to left), Spanish, French, German | About 15% of the interface text is translated; most settings pages and messages are English. |
+| ST6 | Interface languages | Done | `Services/LocalizationService.cs`, `Services/Loc.cs`, `Localization/*.json`; English, Arabic (right to left), Spanish, French, German; `tests/.../LocalizationCoverageTests.cs` | Every screen, menu, dialog, tooltip, message and notification is translated. Tool output, logs and error details that come from yt-dlp stay in English. |
 | ST7 | First-run setup | Partial | `Views/WelcomeWindow.axaml` | Get started, Import Tartube library or open download settings. No guided yt-dlp or FFmpeg setup. |
 | ST8 | Help | Partial | F1 shortcut and tips overlay, About | No help pages in the app. |
 | ST9 | Reset to defaults | Done | Reset per page and Reset all; `tests/.../SettingsLogicTests.cs` | |

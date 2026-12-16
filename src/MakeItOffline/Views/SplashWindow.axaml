@@ -71,7 +71,7 @@
                 </Border>
 
                 <!-- App Tagline -->
-                <TextBlock Text="Video Downloading &amp; Management"
+                <TextBlock Text="{DynamicResource Loc.Splash.VideoDownloadingManagement}"
                           FontSize="12"
                           Foreground="{DynamicResource TextSecondaryBrush}"
                           HorizontalAlignment="Center"
@@ -143,7 +143,7 @@
                 </StackPanel>
 
                 <!-- Copyright -->
-                <TextBlock Text="© 2024-2026 Jo3ba Contributors"
+                <TextBlock Text="{DynamicResource Loc.Splash.T20242026Jo3baContributors}"
                           FontSize="11"
                           Foreground="{DynamicResource TextTertiaryBrush}"
                           HorizontalAlignment="Center"/>

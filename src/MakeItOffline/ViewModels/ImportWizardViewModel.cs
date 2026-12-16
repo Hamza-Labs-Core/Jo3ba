@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Services.Import;
 using Microsoft.Extensions.Logging;
 using Serilog.Extensions.Logging;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -211,8 +212,8 @@ public partial class ImportWizardViewModel : ViewModelBase
             }
             else
             {
-                ErrorMessage = "No Tartube database found in common locations.\n\n" +
-                              "Common paths checked:\n" +
+                ErrorMessage = Loc.T("ImportWizard.NoTartubeDatabaseFoundIn") +
+                              Loc.T("ImportWizard.CommonPathsChecked") +
                               "• ~/tartube-data/tartube.db\n" +
                               "• ~/.tartube/tartube.db\n" +
                               "• ~/Documents/tartube-data/tartube.db";
@@ -221,7 +222,7 @@ public partial class ImportWizardViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Error during auto-detection: {ex.Message}";
+            ErrorMessage = Loc.F("ImportWizard.ErrorDuringAutoDetection", ex.Message);
             _logger?.LogError(ex, "Auto-detection error");
         }
 
@@ -266,26 +267,26 @@ public partial class ImportWizardViewModel : ViewModelBase
         {
             // IsLoadingPreview is set by GoNextAsync() before calling this method
             ErrorMessage = string.Empty;
-            ProgressMessage = "Analyzing database structure...";
+            ProgressMessage = Loc.T("ImportWizard.AnalyzingDatabaseStructure");
 
             _logger?.LogInformation("Loading preview for: {Path}", SelectedFilePath);
 
             // Update progress message for better UX
             await Task.Delay(100); // Allow UI to update
-            ProgressMessage = "Converting database (if needed)...";
+            ProgressMessage = Loc.T("ImportWizard.ConvertingDatabaseIfNeeded");
 
             var options = CreateImportOptions();
             var result = await _coordinator.GetPreviewAsync(SelectedFilePath, options);
 
             if (!result.Success || result.Data == null)
             {
-                ErrorMessage = result.ErrorMessage ?? "Failed to load preview";
+                ErrorMessage = result.ErrorMessage ?? Loc.T("ImportWizard.FailedToLoadPreview");
                 _logger?.LogError("Preview failed: {Error}", ErrorMessage);
                 PreviewStatistics = null;
                 return;
             }
 
-            ProgressMessage = "Validating data...";
+            ProgressMessage = Loc.T("ImportWizard.ValidatingData");
             await Task.Delay(50); // Allow UI to update
 
             PreviewStatistics = result.Data;
@@ -300,7 +301,7 @@ public partial class ImportWizardViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Error loading preview: {ex.Message}";
+            ErrorMessage = Loc.F("ImportWizard.ErrorLoadingPreview", ex.Message);
             _logger?.LogError(ex, "Preview error");
             PreviewStatistics = null;
         }
@@ -322,7 +323,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             IsImporting = true;
             ImportComplete = false;
             ProgressPercent = 0;
-            ProgressMessage = "Starting import...";
+            ProgressMessage = Loc.T("ImportWizard.StartingImport");
             CurrentStep = 3; // Move to progress step
 
             _logger?.LogInformation("Starting import for: {Path}", SelectedFilePath);
@@ -382,7 +383,7 @@ public partial class ImportWizardViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Import failed: {ex.Message}";
+            ErrorMessage = Loc.F("ImportWizard.ImportFailed2", ex.Message);
             _logger?.LogError(ex, "Import exception");
             ImportSuccessful = false;
             CurrentStep = 4;
@@ -413,13 +414,13 @@ public partial class ImportWizardViewModel : ViewModelBase
     {
         return phase switch
         {
-            ImportPhase.Loading => "Loading Tartube data...",
-            ImportPhase.Validating => "Validating import data...",
-            ImportPhase.ImportingChannels => "Importing channels...",
-            ImportPhase.ImportingPlaylists => "Importing playlists...",
-            ImportPhase.ImportingVideos => "Importing videos...",
-            ImportPhase.CreatingRelationships => "Creating relationships...",
-            ImportPhase.Complete => "Import complete!",
+            ImportPhase.Loading => Loc.T("ImportWizard.LoadingTartubeData"),
+            ImportPhase.Validating => Loc.T("ImportWizard.ValidatingImportData"),
+            ImportPhase.ImportingChannels => Loc.T("ImportWizard.ImportingChannels"),
+            ImportPhase.ImportingPlaylists => Loc.T("ImportWizard.ImportingPlaylists"),
+            ImportPhase.ImportingVideos => Loc.T("ImportWizard.ImportingVideos"),
+            ImportPhase.CreatingRelationships => Loc.T("ImportWizard.CreatingRelationships"),
+            ImportPhase.Complete => Loc.T("ImportWizard.ImportComplete"),
             _ => "Processing..."
         };
     }
@@ -427,14 +428,14 @@ public partial class ImportWizardViewModel : ViewModelBase
     private string GetImportSummary()
     {
         if (ImportResult == null)
-            return "No results";
+            return Loc.T("ImportWizard.NoResults");
 
         var customDestinations = ImportResult.TotalCustomDownloadFolders > 0
             ? $", {ImportResult.TotalCustomDownloadFolders} custom download folder{(ImportResult.TotalCustomDownloadFolders == 1 ? "" : "s")} ({ImportResult.ExternalDownloadFolders} external, {ImportResult.AlternativeDownloadFolders} alternative)"
             : string.Empty;
 
         return $"{ImportResult.TotalImported} items imported " +
-               $"({ImportResult.ImportedChannels} channels, " +
+               Loc.F("ImportWizard.Channels2", ImportResult.ImportedChannels) +
                $"{ImportResult.ImportedPlaylists} playlists, " +
                $"{ImportResult.ImportedFolders} folders, " +
                $"{ImportResult.ImportedVideos} videos{customDestinations})";

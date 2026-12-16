@@ -38,7 +38,7 @@ public sealed class DownloadAlerts : IDisposable
         if (item.Status == DownloadStatus.Complete)
         {
             _notifications.ShowEvent(AppEvent.DownloadFinished,
-                new AppNotification { Type = NotificationType.Success, Title = "Download finished", Message = text },
+                new AppNotification { Type = NotificationType.Success, Title = Loc.T("General.Finished"), Message = text },
                 showToast: false, screen: "Queue");
             return;
         }
@@ -53,10 +53,10 @@ public sealed class DownloadAlerts : IDisposable
             _notifications.ShowEvent(AppEvent.DownloadFailed, new AppNotification
             {
                 Type = NotificationType.Error,
-                Title = "This site needs a login",
+                Title = Loc.T("DownloadAlerts.ThisSiteNeedsALogin"),
                 Message = $"{text}. Add a login for the site, then retry.",
                 Details = item.ErrorMessage,
-                ActionText = "Add login",
+                ActionText = Loc.T("Common.AddLogin"),
                 OnAction = () => QueueViewModel.RequestLogin(url),
                 AutoDismissSeconds = 60
             }, showToast: true, screen: "Queue");
@@ -66,7 +66,7 @@ public sealed class DownloadAlerts : IDisposable
         _notifications.ShowEvent(AppEvent.DownloadFailed, new AppNotification
         {
             Type = NotificationType.Error,
-            Title = "Download failed",
+            Title = Loc.T("General.Failed"),
             Message = text,
             Details = item.ErrorMessage
         }, showToast: false, screen: "Queue");
@@ -77,7 +77,7 @@ public sealed class DownloadAlerts : IDisposable
         _notifications.ShowEvent(AppEvent.NewVideos, new AppNotification
         {
             Type = NotificationType.Info,
-            Title = "New videos",
+            Title = Loc.T("Library.NewVideos"),
             Message = $"{count} new video{(count == 1 ? "" : "s")} in {name}"
         }, showToast: false, screen: "Subscriptions");
     }

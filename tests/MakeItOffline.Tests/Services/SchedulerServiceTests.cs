@@ -458,6 +458,50 @@ public class SchedulerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteScheduleAsync_ChannelWithDontCheck_ShouldSkipTheCheck()
+    {
+        var channel = await AddChannelAsync();
+        channel.DontCheck = true;
+        await _context.SaveChangesAsync();
+        GivenCheckFinds(channel.Id, null, "new1");
+        var schedule = await _scheduledDownloadRepository.AddAsync(new ScheduledDownload
+        {
+            Name = "Skipped",
+            ChannelId = channel.Id,
+            ScheduleType = ScheduleType.Daily,
+            NextRunTime = _now.AddMinutes(-1),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Be("Nothing to check: Don't check is on for all of them");
+
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>()), Times.Never);
+        _mockQueueManager.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExecuteScheduleAsync_ChannelWithDontDownload_ShouldCheckButQueueNothing()
+    {
+        var channel = await AddChannelAsync(route: "Channel gateway");
+        channel.DontDownload = true;
+        await _context.SaveChangesAsync();
+        GivenCheckFinds(channel.Id, "Channel gateway", "new1", "new2");
+        var schedule = await _scheduledDownloadRepository.AddAsync(new ScheduledDownload
+        {
+            Name = "Check only",
+            ChannelId = channel.Id,
+            ScheduleType = ScheduleType.Daily,
+            NextRunTime = _now.AddMinutes(-1),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Be("Queued 0 of 2 videos");
+
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockQueueManager.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ExecuteScheduleAsync_ChannelWithNothingNew_ShouldQueueNothing()
     {
         var channel = await AddChannelAsync();

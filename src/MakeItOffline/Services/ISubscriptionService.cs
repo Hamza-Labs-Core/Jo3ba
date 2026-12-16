@@ -69,6 +69,15 @@ public interface ISubscriptionService
     /// <summary>Sets or clears a channel's VPN route; null follows App default.</summary>
     Task SetChannelVpnRouteAsync(int channelId, string? vpnRoute);
 
+    /// <summary>
+    /// Sets the channel's "Don't check" and "Don't download" switches (see <see cref="SubscriptionSwitches"/>).
+    /// It stays subscribed either way.
+    /// </summary>
+    Task SetChannelSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
+
+    /// <summary>Sets the playlist's "Don't check" and "Don't download" switches. It stays subscribed either way.</summary>
+    Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload);
+
     /// <summary>Sets or clears a playlist's VPN route; null follows App default.</summary>
     Task SetPlaylistVpnRouteAsync(int playlistId, string? vpnRoute);
 

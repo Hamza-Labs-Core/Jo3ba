@@ -34,6 +34,22 @@ public partial class LibraryViewModel
     /// <summary>Whether the search box has text: the sort list then offers Relevance.</summary>
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchQuery);
 
+    /// <summary>Why part of the search was left out, such as a regex that is not valid; none when all of it is used.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchError))]
+    private string? _searchError;
+
+    public bool HasSearchError => !string.IsNullOrEmpty(SearchError);
+
+    /// <summary>Shows why a regex in the search box cannot be used. The rest of the search still runs.</summary>
+    private void UpdateSearchError(string? text)
+    {
+        var error = Services.Search.LibrarySearchQuery.Parse(text).PatternError;
+        if (error != null && SearchError == null)
+            _logger.LogInformation("Library search has a regex that cannot be used; the rest of the search runs");
+        SearchError = error;
+    }
+
     /// <summary>The saved searches in the sidebar: favourites first, then the most recently used.</summary>
     public ObservableCollection<SavedSearch> SavedSearches { get; } = new();
 
@@ -48,7 +64,7 @@ public partial class LibraryViewModel
     private bool _isSavedSearchDialogOpen;
 
     [ObservableProperty]
-    private string _savedSearchDialogTitle = "Save search";
+    private string _savedSearchDialogTitle = Loc.T("Library.SaveSearch");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSavedSearchNameError))]
@@ -127,7 +143,7 @@ public partial class LibraryViewModel
     private void RequestSaveSearch()
     {
         _savedSearchToRename = null;
-        SavedSearchDialogTitle = "Save search";
+        SavedSearchDialogTitle = Loc.T("Library.SaveSearch");
         SavedSearchName = string.Empty;
         SavedSearchNameError = null;
         IsSavedSearchDialogOpen = true;
@@ -140,7 +156,7 @@ public partial class LibraryViewModel
             return;
 
         _savedSearchToRename = search;
-        SavedSearchDialogTitle = "Rename saved search";
+        SavedSearchDialogTitle = Loc.T("Library.RenameSavedSearch");
         SavedSearchName = search.Name ?? string.Empty;
         SavedSearchNameError = null;
         IsSavedSearchDialogOpen = true;
@@ -160,7 +176,7 @@ public partial class LibraryViewModel
         var name = SavedSearchName.Trim();
         if (name.Length == 0)
         {
-            SavedSearchNameError = "Type a name.";
+            SavedSearchNameError = Loc.T("Library.TypeAName");
             return;
         }
 
@@ -168,7 +184,7 @@ public partial class LibraryViewModel
         var sameName = renaming != null && string.Equals(renaming.Name, name, StringComparison.OrdinalIgnoreCase);
         if (!sameName && SavedSearchStore.Exists(name))
         {
-            SavedSearchNameError = $"A saved search called \"{name}\" already exists.";
+            SavedSearchNameError = Loc.F("Library.ASavedSearchCalledAlready", name);
             return;
         }
 
@@ -193,7 +209,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not save the search {Name}", name);
-            SavedSearchNameError = $"Could not save the search: {ex.Message}";
+            SavedSearchNameError = Loc.F("Library.CouldNotSaveTheSearch", ex.Message);
         }
     }
 
@@ -221,7 +237,7 @@ public partial class LibraryViewModel
         }
         catch (Exception ex)
         {
-            ShowResult($"Could not delete the saved search \"{search.Name}\": {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotDeleteTheSaved", search.Name, ex.Message), isError: true);
         }
     }
 

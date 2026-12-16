@@ -112,7 +112,7 @@ public partial class TagSelectionViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error loading tags");
-            StatusMessage = "Error loading tags";
+            StatusMessage = Loc.T("TagSelection.ErrorLoadingTags");
         }
         finally
         {
@@ -300,7 +300,7 @@ public partial class TagSelectionViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error {Change} tag {TagId} for {Count} videos", add ? "adding" : "removing", tag.Id, VideoIds.Count);
-            StatusMessage = $"Could not save the tag \"{tag.Name}\": {ex.Message}";
+            StatusMessage = Loc.F("TagSelection.CouldNotSaveTheTag", tag.Name, ex.Message);
         }
     }
 
@@ -327,7 +327,7 @@ public partial class TagSelectionViewModel : ViewModelBase
         try
         {
             IsLoading = true;
-            StatusMessage = "Saving tags...";
+            StatusMessage = Loc.T("TagSelection.SavingTags");
 
             var selectedTagIds = SelectedTags.Select(t => t.Id).ToList();
 
@@ -346,13 +346,13 @@ public partial class TagSelectionViewModel : ViewModelBase
                 _logger.LogInformation("Updated tags for {VideoCount} videos: {TagCount} tags", _videoIds.Count, selectedTagIds.Count);
             }
 
-            StatusMessage = "Tags saved successfully";
+            StatusMessage = Loc.T("TagSelection.TagsSavedSuccessfully");
             return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving tags");
-            StatusMessage = $"Error saving tags: {ex.Message}";
+            StatusMessage = Loc.F("TagSelection.ErrorSavingTags", ex.Message);
             return false;
         }
         finally
@@ -373,7 +373,7 @@ public partial class TagSelectionViewModel : ViewModelBase
         try
         {
             IsLoading = true;
-            StatusMessage = $"Creating tag '{tagName}'...";
+            StatusMessage = Loc.F("TagSelection.CreatingTag", tagName);
 
             // Check if tag already exists
             var existingTag = _allTags.FirstOrDefault(t =>
@@ -387,7 +387,7 @@ public partial class TagSelectionViewModel : ViewModelBase
                     await AddTagAsync(existingTag);
                 }
 
-                StatusMessage = $"Tag '{tagName}' already exists and was selected";
+                StatusMessage = Loc.F("TagSelection.TagAlreadyExistsAndWas", tagName);
                 return;
             }
 
@@ -409,12 +409,12 @@ public partial class TagSelectionViewModel : ViewModelBase
 
             _logger.LogInformation("Created and added new tag: {TagName}", tagName);
             if (!SaveImmediately)
-                StatusMessage = $"Created tag '{tagName}'";
+                StatusMessage = Loc.F("TagSelection.CreatedTag", tagName);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error creating tag: {TagName}", tagName);
-            StatusMessage = $"Error creating tag: {ex.Message}";
+            StatusMessage = Loc.F("TagSelection.ErrorCreatingTag", ex.Message);
         }
         finally
         {
