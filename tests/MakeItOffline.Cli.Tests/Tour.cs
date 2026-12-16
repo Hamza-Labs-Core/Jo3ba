@@ -833,6 +833,21 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Cancel");
 
+        // "Don't check" and "Don't download": on from the menu (the row shows both), then off again from the menu
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't check");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't download");
+        await LookAsync();
+        await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow checks");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow downloads");
+
+        // The same switches in the channel's details
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
+        await DoAsync("click", "checkbox:Don't download");
+        await LookAsync();
+        await DoAsync("click", "checkbox:Don't download");
+        await DoAsync("click", "button:Close");
+
         // The library folder of a channel: a refused name, a new folder, then out of it again
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Library folder…");
         await DoAsync("wait", "#SourceFolderPicker >> button:Make folder");

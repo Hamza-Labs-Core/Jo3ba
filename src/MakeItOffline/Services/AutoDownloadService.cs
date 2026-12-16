@@ -77,6 +77,8 @@ public class AutoDownloadService
                 {
                     if (!seen.Add(match.Video.Url))
                         continue;
+                    if (await IsDownloadOffAsync(match.Video))
+                        continue;
                     var (_, route) = await GetDownloadRouteAsync(match.Video);
                     await _rules.ExecuteRuleActionsAsync(match.Rule, match.Video, route ?? await GetChannelRouteAsync(match.Video));
                     queuedCount++;
@@ -121,10 +123,16 @@ public class AutoDownloadService
     /// </summary>
     private async Task<(bool Enabled, string? Route)> GetDownloadRouteAsync(Video video)
     {
-        // Check if the video's channel has auto-download enabled
+        // Check if the video's channel has auto-download enabled; "Don't download" wins over it
         if (video.ChannelId.HasValue)
         {
             var channel = await _subscriptionService.GetChannelByIdAsync(video.ChannelId.Value);
+            if (channel is { DontDownload: true })
+            {
+                LogDownloadOff(video, channel.Name);
+                return (false, null);
+            }
+
             if (channel is { IsSubscribed: true, AutoDownload: true })
             {
                 return (true, channel.VpnRoute);
@@ -134,6 +142,20 @@ public class AutoDownloadService
         var playlist = await _playlistRepository.GetAutoDownloadPlaylistForVideoAsync(video.Id);
         return (playlist != null, playlist?.VpnRoute);
     }
+
+    /// <summary>True when the video's channel has "Don't download" on: nothing queues its videos by itself.</summary>
+    private async Task<bool> IsDownloadOffAsync(Video video)
+    {
+        if (video.ChannelId is not int channelId ||
+            await _subscriptionService.GetChannelByIdAsync(channelId) is not { DontDownload: true } channel)
+            return false;
+
+        LogDownloadOff(video, channel.Name);
+        return true;
+    }
+
+    private void LogDownloadOff(Video video, string channelName) =>
+        _logger.LogInformation("Not auto-downloading {Url}: Don't download is on for channel {Channel}", video.Url, channelName);
 
     /// <summary>The route of the video's channel, whether or not it downloads automatically.</summary>
     private async Task<string?> GetChannelRouteAsync(Video video) => video.ChannelId is int channelId

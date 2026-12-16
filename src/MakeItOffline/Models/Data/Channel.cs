@@ -57,6 +57,28 @@ public partial class Channel : ObservableObject
     private bool _autoDownload;
 
     /// <summary>
+    /// "Don't check": Check All, checks of ticked rows, background checks and schedules skip it. Its own Check still
+    /// runs. It stays subscribed.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DontCheckMenuHeader))]
+    private bool _dontCheck;
+
+    /// <summary>
+    /// "Don't download": checks still add its new videos to the library, but nothing downloads them by itself:
+    /// no auto-download, no rule, no schedule and no "Download all pending".
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DontDownloadMenuHeader))]
+    private bool _dontDownload;
+
+    [NotMapped]
+    public string DontCheckMenuHeader => Services.SubscriptionSwitches.DontCheckMenuHeader(DontCheck);
+
+    [NotMapped]
+    public string DontDownloadMenuHeader => Services.SubscriptionSwitches.DontDownloadMenuHeader(DontDownload);
+
+    /// <summary>
     /// Favourite channel: new videos discovered for this channel are automatically marked as favourites.
     /// </summary>
     [ObservableProperty]

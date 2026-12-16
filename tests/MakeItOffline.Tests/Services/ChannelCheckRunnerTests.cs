@@ -233,6 +233,63 @@ public class ChannelCheckRunnerTests
     }
 
     [Fact]
+    public async Task CheckChannel_WithDontDownload_ShouldOfferWhatRulesChoseAndQueueNothing()
+    {
+        var rules = new Mock<IDownloadRuleService>();
+        var queue = new Mock<IDownloadQueueManager>();
+        var download = new DownloadRule { Name = "Tutorials", ConditionsJson = "[]", ActionsJson = "{}" };
+        Video a = Found("a"), tutorial = Found("tutorial");
+        rules.Setup(r => r.ApplyToFoundVideosAsync(It.IsAny<IReadOnlyList<Video>>(), 7, null)).ReturnsAsync(() =>
+        {
+            var outcome = new FoundVideoRules();
+            outcome.Unmatched.Add(a);
+            outcome.ToDownload.Add(new RuleMatch(tutorial, download));
+            return outcome;
+        });
+        var runner = new ChannelCheckRunner(_subscriptions.Object, _history, title => new FakeTerminal(title), action =>
+        {
+            action();
+            return Task.CompletedTask;
+        }, rules.Object, queue.Object, new AppSettings());
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel
+        {
+            Id = 7,
+            Name = "Seeded channel",
+            Url = "https://www.youtube.com/@7",
+            DontDownload = true
+        });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()))
+            .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [a, tutorial] });
+
+        var run = await runner.CheckChannelAsync(7, CheckTrigger.Schedule);
+
+        run.Result.NewVideos.Should().Equal(a, tutorial);
+        run.Result.QueuedByRules.Should().Be(0);
+        run.Operation.FoundVideos.Should().Equal(a, tutorial);
+        run.Operation.OutputLines.Should().Contain(l => l.Contains("Don't download is on"));
+        queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CheckChannel_WithDontCheck_ShouldStillRunWhenAskedForItself()
+    {
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel
+        {
+            Id = 7,
+            Name = "Seeded channel",
+            Url = "https://www.youtube.com/@7",
+            DontCheck = true
+        });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()))
+            .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [Found("a")] });
+
+        var run = await _runner.CheckChannelAsync(7, CheckTrigger.User);
+
+        run.Result.Success.Should().BeTrue();
+        run.Operation.FoundVideos.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task CheckChannel_WhenRulesFail_ShouldOfferEveryVideo()
     {
         var rules = new Mock<IDownloadRuleService>();

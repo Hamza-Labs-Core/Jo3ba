@@ -150,15 +150,16 @@ public partial class VideoRepository
         var pending = Pending(context);
         var items = new List<PendingDownload>();
         // For a global run prefer the subscribed channel, then the first subscribed playlist by ID.
+        // A global run leaves out channels and playlists with "Don't download" on.
         if (playlistId == null)
             items.AddRange(await pending.Where(v => v.Channel != null && v.Channel.IsSubscribed &&
-                    (channelId == null || v.ChannelId == channelId))
+                    (channelId == null ? !v.Channel.DontDownload : v.ChannelId == channelId))
                 .OrderByDescending(v => v.CreatedAt)
                 .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId))
                 .ToListAsync());
         if (channelId == null)
             items.AddRange(await pending.SelectMany(v => v.PlaylistVideos)
-                .Where(p => p.Playlist.IsSubscribed && (playlistId == null || p.PlaylistId == playlistId))
+                .Where(p => p.Playlist.IsSubscribed && (playlistId == null ? !p.Playlist.DontDownload : p.PlaylistId == playlistId))
                 .OrderBy(p => p.PlaylistId).ThenBy(p => p.Position)
                 .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId))
                 .ToListAsync());

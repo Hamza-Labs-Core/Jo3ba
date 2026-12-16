@@ -1850,6 +1850,16 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (IsCheckingSubscriptions || IsCheckingInProgress)
             return;
 
+        // "Don't check" leaves a channel or playlist out of Check All and of ticked checks; only its own Check runs it
+        var askedFor = channelsList.Count + playlistsList.Count;
+        channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger);
+        playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger);
+        if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
+        {
+            _ = ShowCheckStatusAsync("Nothing to check: Don't check is on for all of them.");
+            return;
+        }
+
         _checkAllCts?.Dispose();
         _checkAllCts = new CancellationTokenSource();
         var ct = _checkAllCts.Token;
