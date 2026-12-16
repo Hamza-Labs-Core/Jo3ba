@@ -74,6 +74,48 @@
                 <controls:LogActions Text="{Binding StatusText}" CopyLabel="Copy export result"/>
             </StackPanel>
         </StackPanel>
+        <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="Your settings"/>
+        <settings:SettingRow Title="Export settings"
+                             Description="Saves every setting to a JSON file, to keep or to use on another computer. Passwords, keys, tokens and VPN servers are left out."
+                             Keywords="export settings preferences json save move computer copy backup">
+            <Button Content="Export settings…" Classes="SecondaryButton"
+                    Command="{Binding SettingsScreen.ExportSettingsCommand}"
+                    ToolTip.Tip="Choose where to save the settings file"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="Import settings"
+                             Description="Shows what a settings file changes and asks first. Your current settings are backed up. Paths to folders and programs that are not on this computer are kept as they are."
+                             Keywords="import settings preferences json restore move computer copy">
+            <Button Content="Import settings…" Classes="SecondaryButton"
+                    Command="{Binding SettingsScreen.ImportSettingsCommand}"
+                    ToolTip.Tip="Choose a settings file exported by Jo3ba"/>
+        </settings:SettingRow>
+        <Border Classes="Card" Padding="12" Margin="0,8,0,0" IsVisible="{Binding SettingsScreen.IsConfirmingSettingsImport}">
+            <StackPanel Spacing="8">
+                <TextBlock TextWrapping="Wrap" Text="{Binding SettingsScreen.SettingsImportQuestion}"/>
+                <ScrollViewer MaxHeight="220">
+                    <ItemsControl ItemsSource="{Binding SettingsScreen.SettingsImportLines}"
+                                  AutomationProperties.Name="Settings the import changes">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Apply these settings" Classes="PrimaryButton"
+                            Command="{Binding SettingsScreen.ConfirmSettingsImportCommand}"/>
+                    <Button Content="Keep current settings" Classes="SecondaryButton"
+                            Command="{Binding SettingsScreen.CancelSettingsImportCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <StackPanel Spacing="6" Margin="0,6,0,0" IsVisible="{Binding SettingsScreen.HasSettingsTransferStatus}">
+            <TextBlock Classes="SettingsNote" Text="{Binding SettingsScreen.SettingsTransferStatus}"
+                       AutomationProperties.Name="Settings file result"/>
+            <controls:LogActions Text="{Binding SettingsScreen.SettingsTransferStatus}" CopyLabel="Copy settings file result"/>
+        </StackPanel>
         <settings:SettingRow Title="Data folder"
                              Description="Where the library database, logs and backups are kept. Videos are in the download folder."
                              Keywords="database data folder logs open">

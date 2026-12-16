@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - "Don't check": Check All, checks of ticked rows, background checks and schedules skip it. Its own Check still works.
   - "Don't download": checks still add its new videos to the library, but nothing downloads them by itself. Auto-download, rules, schedules, livestream recording and "Download all pending" leave it out, and its Download button asks you to turn the switch off first.
   - Each skip is written to the log with the reason. Backups keep both switches. A Tartube import keeps "Just check, don't download" and "Disable checking and downloading".
+- Export your subscriptions from Subscriptions → **Export…**, as an OPML file with YouTube feeds or as a list of URLs. **Import…** reads both back.
+- Export and import your settings in Settings → Library & storage → *Your settings*. Passwords, keys, tokens and VPN servers are left out. An import lists what it changes and asks first, and saves your current settings before it applies. Files from a newer Jo3ba are refused, and settings this version does not know are ignored.
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 - Settings → Subscriptions → Check in the background turns the automatic subscription checks off and on. When off, Check, Check All and schedules still work.
 - The time of the next background check shows under the interval, such as "Next check at 14:05", or "Background checks are off".

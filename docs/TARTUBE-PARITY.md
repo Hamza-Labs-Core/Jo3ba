@@ -14,7 +14,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
 | [Playback](#playback) | 6 | 5 | 0 | 1 | 83% |
-| [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
+| [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
 | **Total** | **143** | **99** | **25** | **19** | **69%** |
@@ -131,7 +131,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | SU15 | "Don't check" / "don't download" flags | Done | `Services/SubscriptionSwitches.cs`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | Its own Check still runs with "Don't check" on. Tartube's flags come in with the import. |
 | SU16 | Hide a channel or folder | Missing | | |
 | SU17 | Add a channel's playlists or tabs (shorts, streams) | Missing | | A `/shorts` or `/streams` URL can be added by hand with Edit URLs. |
-| SU18 | Export subscriptions (OPML, URL list) | Missing | | Only the full library export (IE2). |
+| SU18 | Export subscriptions (OPML, URL list) | Done | `Services/Import/SubscriptionListExporter.cs`; Subscriptions **Export…**; `tests/.../SubscriptionListExporterTests.cs` | YouTube feeds in OPML. Both files read back through **Import…**. |
 | SU19 | Import subscriptions (Takeout CSV, OPML, URL list) | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | |
 | SU20 | Mark a channel's videos downloaded or not | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |
 | SU21 | Find a channel's files already on disk | Done | Scan, Scan All (`ViewModels/SubscriptionsViewModel.FileScan.cs`) | |
@@ -216,7 +216,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | IE3 | Export to CSV or a URL list | Done | `Services/LibraryTextExportFormatter.cs`; `tests/.../LibraryTextExportTests.cs` | Format chosen by file extension. |
 | IE4 | Export selected videos | Partial | Library batch bar **Export…** | JSON only. |
 | IE5 | Export and import download profiles | Done | `Services/ProfilePortabilityService.cs`; `tests/.../ProfilePortabilityTests.cs` | |
-| IE6 | Export and import app settings | Missing | | The library export always leaves settings out. |
+| IE6 | Export and import app settings | Done | `Services/SettingsPortabilityService.cs`; Settings → Library & storage → *Your settings*; `tests/.../SettingsPortabilityServiceTests.cs` | Passwords, keys, tokens and VPN servers stay out. Import shows the changes, asks first and backs up the old settings. |
 | IE7 | RSS feeds | Missing | | |
 
 ## Settings

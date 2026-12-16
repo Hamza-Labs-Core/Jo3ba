@@ -14,7 +14,7 @@ control moves under its text.
 | 4 | Subtitles (`Subtitles`) | `SubtitleSettingsPanel`, bound to `MainWindowViewModel.Subtitles`: save subtitles, all or chosen languages, languages to save, include auto-generated, include live chat, subtitle format, convert to this format, embed in video file |
 | 5 | Subscriptions (`Subscriptions`) | Check in the background (on or off, with the next check time); check for new videos every N minutes (applies at once); stop checking a channel after N known videos; *Stop each batch*: after N videos, N MB/GB, N minutes; *Livestreams*: watch upcoming and live streams, check interval, notify when a stream starts / ends, stop watching after N hours, record automatically, record from the beginning, recordings at once, when a stream ends |
 | 6 | Network (`Network`) | *Signing in*: cookies from a browser, browser profile; *Accounts*: site logins (user name and password or a cookies file); *Speed limit*: on/off, maximum KB/s with presets, only between certain hours; *Proxy*: on/off, kind, server, port, user name, password; *Proton VPN*: automatic setup (with a browser choice), import a folder of WireGuard files, clear blocked servers, server list, countries; *Advanced: manual external gateways*; *Mirrors (Invidious / Piped)*: on/off, use for Open in browser, use as download fallback, mirror instances (add, test, remove, choose the active one) |
-| 7 | Library & storage (`Library`) | *Databases*: active database, rename, switch, open folder, remove from list, create a new database, add an existing .db file; *Your library*: export, import, data folder, rebuild the search index, database maintenance (check, tidy & compact); *Backups*: mode, how many, back up now, open folder, restore; *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze, largest videos, size per channel), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), preview per item, Delete now (asks first) |
+| 7 | Library & storage (`Library`) | *Databases*: active database, rename, switch, open folder, remove from list, create a new database, add an existing .db file; *Your library*: export, import, data folder, rebuild the search index, database maintenance (check, tidy & compact); *Your settings*: export settings, import settings (shows the changes, asks first, backs up the old settings); *Backups*: mode, how many, back up now, open folder, restore; *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze, largest videos, size per channel), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), preview per item, Delete now (asks first) |
 | 8 | Tools & updates (`Tools`) | *yt-dlp*: program path with downloader presets (yt-dlp, yt-dlp_x86, youtube-dl, yt-dlc), installed version + update, check at start, install without asking; *FFmpeg*: program path, installed version, Check, Install / Update FFmpeg; *Jo3ba*: version, check for app updates, download update / restart and update, check at start, include beta versions |
 | 9 | Advanced (`Advanced`) | Log detail; SponsorBlock server; *Splunk logging* (see [splunk.md](splunk.md)); reset all settings |
 
@@ -45,6 +45,22 @@ control moves under its text.
   field, add a constant to `SettingsFields`, a check to `SettingsValidator`, and a property to `SettingsProblems`.
 - `SettingsDefaults.Reset(settings, section)` decides what each page's **Reset to defaults** touches. Add a new
   setting there, under its page.
+
+## Exporting and importing settings
+
+`Services/SettingsPortabilityService.cs` writes the settings file and reads it back. The file has `format`
+(`jo3ba-settings`), `formatVersion`, `appVersion`, `exportedAtUtc`, `pathsFromThisComputer` and `settings`, which
+holds the same names and values as `settings.json`.
+
+- `Secrets` (proxy user and password, Splunk token, DeepL key, VPN routes and gateways) and `ThisComputerOnly`
+  (records such as the welcome screen, update checks and starting with the system) are never written, and are kept
+  when a file has them.
+- `ProgramPaths` are taken only when the program exists here or is a bare name found on the PATH. `CreatedPaths`
+  are taken when they, or the folder they go in, exist.
+- A newer `formatVersion` is refused; unknown settings are ignored; a value of the wrong kind is skipped.
+- Import only sets the values that changed, in the objects the app already holds, so watchers keep working.
+
+A new setting is exported by itself. If it is a secret or belongs to one computer, add it to one of these lists.
 
 ## Adding a setting
 

@@ -63,6 +63,7 @@
   "Library.RemoveSelected": "Quitar…",
   "Subscriptions.Search": "Buscar canales y listas...",
   "Subscriptions.Import": "Importar…",
+  "Subscriptions.Export": "Exportar…",
   "Subscriptions.Scan": "Analizar todo",
   "Subscriptions.Check": "Comprobar todo",
   "Subscriptions.Add": "+ Añadir",

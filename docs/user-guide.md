@@ -321,6 +321,16 @@ The preview marks each channel **New**, **Will merge into ‹name›**, **Alread
 Untick what you don't want and click **Import**. **Check imported channels now** checks each new channel right
 away; for many channels this takes a long time, so it is off by default.
 
+### Export your subscriptions
+
+**Export…**, next to **Import…**, saves every channel and playlist you subscribe to:
+
+- **Export as OPML…** writes an OPML file with each channel's YouTube feed, as YouTube itself used to. Feed readers
+  and other apps read it. A channel from another site, or one known only by its @handle, is written by its address.
+- **Export as a URL list…** writes a text file with one address per line.
+
+**Import…** reads both files back, here or on another computer.
+
 ### Check for new videos
 
 - **Check** on a row checks that channel or playlist. **Check All** checks all of them. **Cancel** stops.
@@ -526,6 +536,19 @@ All in **Settings → Library & storage**.
   schedules, never site logins), a CSV spreadsheet or a plain list of URLs.
 - **Import Data…** reads a JSON export. Choose **Skip existing**, **Update existing** or **Replace** for what is
   already in the library. The library is backed up first.
+
+### Your settings
+
+- **Export settings…** saves every setting to a JSON file. Proxy and site passwords, API keys, tokens and VPN
+  servers are left out. So are records of this computer, such as whether Jo3ba starts with the system. Paths to
+  folders and programs are written, and marked as from this computer.
+- **Import settings…** reads such a file and lists each setting it changes, with the old and the new value. Nothing
+  changes until you click **Apply these settings**; **Keep current settings** leaves everything as it is.
+- Before applying, Jo3ba saves your current settings in the `settings-backups` folder next to `settings.json`. It
+  keeps the newest ten.
+- A file from a newer Jo3ba is refused. Settings this version does not know are ignored. A path to a folder or
+  program that is not on this computer is kept as it is here. Restart Jo3ba after an import so every screen uses
+  the new settings.
 
 ### Backups
 
