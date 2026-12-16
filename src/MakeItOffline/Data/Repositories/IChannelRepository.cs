@@ -49,6 +49,9 @@ public interface IChannelRepository
     /// <summary>Sets or clears a channel's VPN route; null follows App default.</summary>
     Task SetVpnRouteAsync(int channelId, string? vpnRoute);
 
+    /// <summary>Sets its "Don't check" and "Don't download" switches. Throws when the channel is gone.</summary>
+    Task SetSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
+
     /// <summary>Updates the cached local avatar and/or banner file paths for a channel.</summary>
     Task UpdateMediaPathsAsync(int channelId, string? thumbnailFilePath, string? bannerFilePath);
 

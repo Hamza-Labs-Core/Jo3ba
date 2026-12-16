@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 
 ### Added
+- "Don't check" and "Don't download" for each channel and playlist, in its row menu, in a channel's Details and as a label on its row. It stays subscribed either way.
+  - "Don't check": Check All, checks of ticked rows, background checks and schedules skip it. Its own Check still works.
+  - "Don't download": checks still add its new videos to the library, but nothing downloads them by itself. Auto-download, rules, schedules, livestream recording and "Download all pending" leave it out, and its Download button asks you to turn the switch off first.
+  - Each skip is written to the log with the reason. Backups keep both switches. A Tartube import keeps "Just check, don't download" and "Disable checking and downloading".
 - A light Jo3ba icon: the same pouch, cord, play button and coin on a cream tile with a gold rim. The About, splash and welcome screens and the title bar show it in the Light theme, and switch at once when the theme changes. The README shows it, with the wordmark, when GitHub is in light mode.
 
 ## [0.3.50-beta] - 2026-12-15

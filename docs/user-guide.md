@@ -295,6 +295,22 @@ Removing a channel removes it and its videos from the library. Downloaded files 
 
 Mark a channel **★ Favourite** to mark its new videos as favourites.
 
+### Don't check, don't download
+
+A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have two switches,
+and a channel's **Details** has them as check boxes. A row with a switch on shows a **Don't check** or **Don't
+download** label.
+
+- **Don't check**: **Check All**, **Check Selected**, background checks and schedules skip it. Its own **Check**
+  still works.
+- **Don't download**: checks still add its new videos to the library, but nothing downloads them by itself.
+  Auto-download, rules, schedules, livestream recording and **Download Pending** leave it out. Its own
+  **Download (N)** button asks you to turn the switch off first.
+
+To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
+the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
+downloading".
+
 ### Schedules
 
 **Schedules → + Add schedule** runs checks at set times, in your computer's local time.

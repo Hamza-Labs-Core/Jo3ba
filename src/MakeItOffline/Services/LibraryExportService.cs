@@ -804,6 +804,8 @@ public class LibraryExportService : ILibraryExportService
             ThumbnailFilePath = channel.ThumbnailFilePath,
             IsSubscribed = channel.IsSubscribed,
             AutoDownload = channel.AutoDownload,
+            DontCheck = channel.DontCheck,
+            DontDownload = channel.DontDownload,
             LastChecked = channel.LastChecked,
             CreatedAt = channel.CreatedAt,
             DownloadProfileName = channel.DownloadProfile?.Name,
@@ -826,6 +828,8 @@ public class LibraryExportService : ILibraryExportService
             ThumbnailUrl = playlist.ThumbnailUrl,
             IsSubscribed = playlist.IsSubscribed,
             AutoDownload = playlist.AutoDownload,
+            DontCheck = playlist.DontCheck,
+            DontDownload = playlist.DontDownload,
             LastChecked = playlist.LastChecked,
             CreatedAt = playlist.CreatedAt,
             ChannelUrl = playlist.ChannelId.HasValue && channelUrlMap.ContainsKey(playlist.ChannelId.Value)
@@ -1004,6 +1008,8 @@ public class LibraryExportService : ILibraryExportService
         channel.ThumbnailFilePath = export.ThumbnailFilePath;
         channel.IsSubscribed = export.IsSubscribed;
         channel.AutoDownload = export.AutoDownload;
+        channel.DontCheck = export.DontCheck;
+        channel.DontDownload = export.DontDownload;
         channel.LastChecked = export.LastChecked;
         channel.CreatedAt = export.CreatedAt;
         ApplyFolderUrlsAndRoute(export, channel, replace: true);
@@ -1040,6 +1046,8 @@ public class LibraryExportService : ILibraryExportService
         {
             existing.IsSubscribed = true;
             existing.AutoDownload = export.AutoDownload;
+            existing.DontCheck = export.DontCheck;
+            existing.DontDownload = export.DontDownload;
         }
 
         ApplyFolderUrlsAndRoute(export, existing, replace: false);
@@ -1053,6 +1061,8 @@ public class LibraryExportService : ILibraryExportService
         playlist.ThumbnailUrl = export.ThumbnailUrl;
         playlist.IsSubscribed = export.IsSubscribed;
         playlist.AutoDownload = export.AutoDownload;
+        playlist.DontCheck = export.DontCheck;
+        playlist.DontDownload = export.DontDownload;
         playlist.LastChecked = export.LastChecked;
         playlist.CreatedAt = export.CreatedAt;
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder))
@@ -1069,6 +1079,8 @@ public class LibraryExportService : ILibraryExportService
         {
             existing.IsSubscribed = true;
             existing.AutoDownload = export.AutoDownload;
+            existing.DontCheck = export.DontCheck;
+            existing.DontDownload = export.DontDownload;
         }
 
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder) && string.IsNullOrWhiteSpace(existing.DownloadFolder))

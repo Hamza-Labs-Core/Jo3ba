@@ -58,6 +58,9 @@ public class TartubeDataMapper
             ThumbnailUrl = source.ThumbnailUrl,
             IsSubscribed = true, // All imported channels marked as subscribed by default
             AutoDownload = source.AutoDownload == true && source.DownloadDisabled != true,
+            // Tartube's "Disable checking and downloading" and "Just check, don't download"
+            DontCheck = source.DownloadDisabled == true,
+            DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             LastChecked = ParseDateTime(source.LastChecked),
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
@@ -84,6 +87,9 @@ public class TartubeDataMapper
             ThumbnailUrl = source.ThumbnailUrl,
             IsSubscribed = true, // All imported playlists marked as subscribed
             AutoDownload = source.AutoDownload == true && source.DownloadDisabled != true,
+            // Tartube's "Disable checking and downloading" and "Just check, don't download"
+            DontCheck = source.DownloadDisabled == true,
+            DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             LastChecked = ParseDateTime(source.LastChecked),
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow

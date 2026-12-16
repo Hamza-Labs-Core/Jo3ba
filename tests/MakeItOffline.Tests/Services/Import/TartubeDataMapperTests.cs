@@ -30,6 +30,32 @@ public sealed class TartubeDataMapperTests
 
     private static Video Target() => new() { Url = "https://www.youtube.com/watch?v=abcdefghijk", Title = "A video" };
 
+    [Theory]
+    [InlineData(null, null, false, false)]
+    [InlineData(true, null, false, true)]
+    [InlineData(null, true, true, true)]
+    [InlineData(true, true, true, true)]
+    public void ChannelAndPlaylist_ShouldKeepTartubesCheckAndDownloadSwitches(bool? simulate, bool? disabled, bool dontCheck, bool dontDownload)
+    {
+        TartubeMediaObject Container(string type) => new()
+        {
+            Type = type,
+            DbId = 9,
+            Name = "A " + type,
+            Source = "https://www.youtube.com/@switches",
+            AutoDownload = true,
+            DlSimFlag = simulate,
+            DownloadDisabled = disabled
+        };
+        var mapper = new TartubeDataMapper();
+
+        var channel = mapper.MapChannel(Container("channel"));
+        var playlist = mapper.MapPlaylist(Container("playlist"));
+
+        channel.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
+        playlist.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
+    }
+
     [Fact]
     public void EachFlag_ShouldMapToItsColumnWithTheImportTime()
     {

@@ -266,6 +266,10 @@
                                                 <MenuItem Header="Download folder…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Library folder…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="VPN route…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                 <MenuItem Header="Auto-delete…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Schedule checks…" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
                                                           IsVisible="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
@@ -314,6 +318,12 @@
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding IsFavorite}"
                                                             ToolTip.Tip="Favourite channel: new videos from this channel are automatically marked as favourites">
                                                         <TextBlock Text="★ Favourite" />
+                                                    </Border>
+                                                    <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding DontCheck}" ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works.">
+                                                        <TextBlock Text="Don't check" />
+                                                    </Border>
+                                                    <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding DontDownload}" ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself.">
+                                                        <TextBlock Text="Don't download" />
                                                     </Border>
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding AutoDelete}"
                                                             ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
@@ -386,6 +396,10 @@
                                                                       ToolTip.Tip="Choose which VPN route checks and downloads for this channel use" />
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="New videos from favourite channels are automatically marked as favourites" />
+                                                            <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                            <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                             <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="Delete old downloaded files of this channel every day" />
                                                             <MenuItem Header="Schedule checks…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
@@ -438,6 +452,10 @@
                                                 <MenuItem Header="Download folder…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Library folder…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="VPN route…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                 <MenuItem Header="Auto-delete…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Schedule checks…" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ScheduleChannelCommand}" CommandParameter="{Binding}"
                                                           IsVisible="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
@@ -481,6 +499,12 @@
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <Border Classes="State On" Margin="2" IsVisible="{Binding AutoDownload}">
                                                     <TextBlock Text="Auto-download" />
+                                                </Border>
+                                                <Border Classes="State" Margin="2" IsVisible="{Binding DontCheck}" ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works.">
+                                                    <TextBlock Text="Don't check" />
+                                                </Border>
+                                                <Border Classes="State" Margin="2" IsVisible="{Binding DontDownload}" ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself.">
+                                                    <TextBlock Text="Don't download" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding AutoDelete}"
                                                         ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
@@ -532,6 +556,10 @@
                                                             <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="New videos from favourite channels are automatically marked as favourites" />
+                                                            <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                            <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                             <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeleteChannelCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
                                                             <MenuItem Header="Refresh metadata of all videos…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
@@ -584,6 +612,10 @@
                                                 <MenuItem Header="Download folder…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Library folder…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="VPN route…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                 <MenuItem Header="Auto-delete…" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Convert to channel" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
@@ -617,6 +649,12 @@
                                                     <Border Classes="State On" Margin="0,0,6,0" IsVisible="{Binding AutoDownload}"
                                                             ToolTip.Tip="New videos are downloaded by themselves">
                                                         <TextBlock Text="Auto-download" />
+                                                    </Border>
+                                                    <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding DontCheck}" ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works.">
+                                                        <TextBlock Text="Don't check" />
+                                                    </Border>
+                                                    <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding DontDownload}" ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself.">
+                                                        <TextBlock Text="Don't download" />
                                                     </Border>
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding AutoDelete}"
                                                             ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
@@ -682,6 +720,10 @@
                                                                       ToolTip.Tip="Add to a library folder, or take it out. Files on disk are not moved." />
                                                             <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="Choose which VPN route checks and downloads for this playlist use" />
+                                                            <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                            <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                             <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="Delete old downloaded files of this playlist every day" />
                                                             <MenuItem Header="Convert to channel" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
@@ -726,6 +768,10 @@
                                                 <MenuItem Header="Download folder…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Library folder…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="VPN route…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                 <MenuItem Header="Auto-delete…" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Convert to channel" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
@@ -760,6 +806,12 @@
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <Border Classes="State On" Margin="2" IsVisible="{Binding AutoDownload}">
                                                     <TextBlock Text="Auto-download" />
+                                                </Border>
+                                                <Border Classes="State" Margin="2" IsVisible="{Binding DontCheck}" ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works.">
+                                                    <TextBlock Text="Don't check" />
+                                                </Border>
+                                                <Border Classes="State" Margin="2" IsVisible="{Binding DontDownload}" ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself.">
+                                                    <TextBlock Text="Don't download" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding AutoDelete}"
                                                         ToolTip.Tip="Old downloaded files are deleted every day while auto-delete is on in Settings">
@@ -807,6 +859,10 @@
                                                             <MenuItem Header="Download folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="Library folder…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="VPN route…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Check All, ticked checks, background checks and schedules skip it. Its own Check still works." />
+                                                            <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="Checks still add its new videos to the library, but nothing downloads them by itself." />
                                                             <MenuItem Header="Auto-delete…" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="Convert to channel" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="Convert this playlist subscription into a channel subscription, keeping its videos and settings" />
