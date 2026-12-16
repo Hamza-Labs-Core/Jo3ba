@@ -186,26 +186,26 @@ public static class ExternalPlayer
         switch (os)
         {
             case PlayerPlatform.Windows:
-            {
-                var roots = new[] { environment("ProgramFiles"), environment("ProgramW6432"), environment("ProgramFiles(x86)") }
-                    .Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                var local = environment("LOCALAPPDATA");
-                var home = environment("USERPROFILE");
-                IEnumerable<string> Under(params string[] relative) =>
-                    roots.SelectMany(root => relative.Select(r => Path.Combine(root, r)));
-                IEnumerable<string> Optional(string? root, string relative) =>
-                    string.IsNullOrWhiteSpace(root) ? Array.Empty<string>() : new[] { Path.Combine(root, relative) };
+                {
+                    var roots = new[] { environment("ProgramFiles"), environment("ProgramW6432"), environment("ProgramFiles(x86)") }
+                        .Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    var local = environment("LOCALAPPDATA");
+                    var home = environment("USERPROFILE");
+                    IEnumerable<string> Under(params string[] relative) =>
+                        roots.SelectMany(root => relative.Select(r => Path.Combine(root, r)));
+                    IEnumerable<string> Optional(string? root, string relative) =>
+                        string.IsNullOrWhiteSpace(root) ? Array.Empty<string>() : new[] { Path.Combine(root, relative) };
 
-                yield return ("mpv", Under(@"mpv\mpv.exe")
-                    .Concat(Optional(local, @"Programs\mpv\mpv.exe"))
-                    .Concat(Optional(home, @"scoop\apps\mpv\current\mpv.exe")), ["mpv.exe"]);
-                yield return ("VLC", Under(@"VideoLAN\VLC\vlc.exe"), ["vlc.exe"]);
-                yield return ("MPC-HC", Under(@"MPC-HC\mpc-hc64.exe", @"MPC-HC\mpc-hc.exe",
-                    @"K-Lite Codec Pack\MPC-HC64\mpc-hc64.exe", @"K-Lite Codec Pack\MPC-HC\mpc-hc.exe"), ["mpc-hc64.exe", "mpc-hc.exe"]);
-                yield return ("MPC-BE", Under(@"MPC-BE x64\mpc-be64.exe", @"MPC-BE\mpc-be.exe"), ["mpc-be64.exe", "mpc-be.exe"]);
-                yield return ("PotPlayer", Under(@"DAUM\PotPlayer\PotPlayerMini64.exe", @"DAUM\PotPlayer\PotPlayerMini.exe"), []);
-                break;
-            }
+                    yield return ("mpv", Under(@"mpv\mpv.exe")
+                        .Concat(Optional(local, @"Programs\mpv\mpv.exe"))
+                        .Concat(Optional(home, @"scoop\apps\mpv\current\mpv.exe")), ["mpv.exe"]);
+                    yield return ("VLC", Under(@"VideoLAN\VLC\vlc.exe"), ["vlc.exe"]);
+                    yield return ("MPC-HC", Under(@"MPC-HC\mpc-hc64.exe", @"MPC-HC\mpc-hc.exe",
+                        @"K-Lite Codec Pack\MPC-HC64\mpc-hc64.exe", @"K-Lite Codec Pack\MPC-HC\mpc-hc.exe"), ["mpc-hc64.exe", "mpc-hc.exe"]);
+                    yield return ("MPC-BE", Under(@"MPC-BE x64\mpc-be64.exe", @"MPC-BE\mpc-be.exe"), ["mpc-be64.exe", "mpc-be.exe"]);
+                    yield return ("PotPlayer", Under(@"DAUM\PotPlayer\PotPlayerMini64.exe", @"DAUM\PotPlayer\PotPlayerMini.exe"), []);
+                    break;
+                }
             case PlayerPlatform.MacOS:
                 yield return ("IINA", ["/Applications/IINA.app/Contents/MacOS/iina-cli"], ["iina"]);
                 yield return ("mpv", ["/Applications/mpv.app/Contents/MacOS/mpv", "/opt/homebrew/bin/mpv", "/usr/local/bin/mpv"], ["mpv"]);
