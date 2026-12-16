@@ -9,11 +9,11 @@
         <!-- What rules do, and adding one -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,14,8">
             <TextBlock Grid.Column="0" TextWrapping="Wrap" VerticalAlignment="Center" Classes="Meta"
-                       Text="Rules look at the new videos every check finds (by hand, by a schedule or in the background). The highest rule that matches decides: Skip leaves the video out, Download queues it even when the channel does not download automatically. Data a check does not have, such as an upload date, never matches; the check's output says so." />
+                       Text="{DynamicResource Loc.RulesTab.RulesLookAtTheNew}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Top">
                 <Button Content="{DynamicResource Loc.Action.Refresh}" Command="{Binding LoadCommand}" Padding="10,4"
-                        AutomationProperties.Name="Refresh rules" ToolTip.Tip="Show the rules' latest matches" />
-                <Button Content="+ Add rule" Command="{Binding ShowAddRuleCommand}" Classes="PrimaryButton" />
+                        AutomationProperties.Name="{DynamicResource Loc.RulesTab.RefreshRules}" ToolTip.Tip="{DynamicResource Loc.RulesTab.ShowTheRulesLatestMatches}" />
+                <Button Content="{DynamicResource Loc.RulesTab.AddRule}" Command="{Binding ShowAddRuleCommand}" Classes="PrimaryButton" />
             </StackPanel>
         </Grid>
 
@@ -23,9 +23,9 @@
                 <SelectableTextBlock Text="{Binding TestResult}" TextWrapping="Wrap" MaxHeight="220"
                                      Foreground="{DynamicResource TextPrimaryBrush}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <controls:LogActions Text="{Binding TestResult}" CopyLabel="Copy test result" />
+                    <controls:LogActions Text="{Binding TestResult}" CopyLabel="{DynamicResource Loc.RulesTab.CopyTestResult}" />
                     <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseTestResultCommand}" Padding="10,4"
-                            AutomationProperties.Name="Close test result" />
+                            AutomationProperties.Name="{DynamicResource Loc.RulesTab.CloseTestResult}" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -36,20 +36,20 @@
                 <TextBlock Text="{Binding EditorTitle}" FontSize="16" FontWeight="SemiBold" />
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Name" Classes="SectionHeader" />
-                    <TextBox AutomationProperties.Name="Rule name" Text="{Binding RuleName}" Watermark="e.g. No shorts" />
+                    <TextBlock Text="{DynamicResource Loc.Common.Name}" Classes="SectionHeader" />
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.RulesTab.RuleName}" Text="{Binding RuleName}" Watermark="{DynamicResource Loc.RulesTab.EGNoShorts}" />
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="What it does" Classes="SectionHeader" />
-                    <ComboBox AutomationProperties.Name="Rule effect" MinWidth="300"
+                    <TextBlock Text="{DynamicResource Loc.Common.WhatItDoes}" Classes="SectionHeader" />
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.RulesTab.RuleEffect}" MinWidth="300"
                               ItemsSource="{x:Static vm:DownloadRulesViewModel.Effects}" SelectedItem="{Binding SelectedEffect}" />
                 </StackPanel>
 
                 <StackPanel Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="When it matches" Classes="SectionHeader" VerticalAlignment="Center" />
-                        <ComboBox AutomationProperties.Name="Match" MinWidth="150"
+                        <TextBlock Text="{DynamicResource Loc.RulesTab.WhenItMatches}" Classes="SectionHeader" VerticalAlignment="Center" />
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.RulesTab.Match}" MinWidth="150"
                                   ItemsSource="{x:Static vm:DownloadRulesViewModel.LogicOperators}" SelectedItem="{Binding SelectedLogic}" />
                     </StackPanel>
                     <ItemsControl ItemsSource="{Binding Conditions}">
@@ -58,58 +58,58 @@
                                 <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,6">
                                     <StackPanel Spacing="6">
                                         <Grid ColumnDefinitions="*,Auto">
-                                            <ComboBox Grid.Column="0" AutomationProperties.Name="Condition" MinWidth="260"
+                                            <ComboBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.RulesTab.Condition}" MinWidth="260"
                                                       ItemsSource="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).ConditionTypes}"
                                                       SelectedItem="{Binding Type}" />
                                             <Button Grid.Column="1" Classes="RowAction Danger" Margin="6,0,0,0"
                                                     Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).RemoveConditionCommand}"
-                                                    CommandParameter="{Binding}" ToolTip.Tip="Remove condition">
+                                                    CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource Loc.RulesTab.RemoveCondition}">
                                                 <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" Width="14" Height="14" />
                                             </Button>
                                         </Grid>
-                                        <TextBox AutomationProperties.Name="Condition text" Text="{Binding Text}" Watermark="{Binding TextWatermark}"
+                                        <TextBox AutomationProperties.Name="{DynamicResource Loc.RulesTab.ConditionText}" Text="{Binding Text}" Watermark="{Binding TextWatermark}"
                                                  IsVisible="{Binding IsText}" />
                                         <TextBlock Text="{Binding RegexError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                                    IsVisible="{Binding HasRegexError}" />
                                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsDuration}">
-                                            <TextBlock Text="from" VerticalAlignment="Center" Classes="Meta" />
-                                            <NumericUpDown AutomationProperties.Name="Shortest (minutes)" Value="{Binding MinMinutes}" Minimum="0" Maximum="100000"
+                                            <TextBlock Text="{DynamicResource Loc.RulesTab.From}" VerticalAlignment="Center" Classes="Meta" />
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Common.ShortestMinutes}" Value="{Binding MinMinutes}" Minimum="0" Maximum="100000"
                                                            Increment="1" FormatString="0.#" Width="120" />
-                                            <TextBlock Text="to" VerticalAlignment="Center" Classes="Meta" />
-                                            <NumericUpDown AutomationProperties.Name="Longest (minutes)" Value="{Binding MaxMinutes}" Minimum="0" Maximum="100000"
+                                            <TextBlock Text="{DynamicResource Loc.Common.To}" VerticalAlignment="Center" Classes="Meta" />
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Common.LongestMinutes}" Value="{Binding MaxMinutes}" Minimum="0" Maximum="100000"
                                                            Increment="1" FormatString="0.#" Width="120" />
-                                            <TextBlock Text="minutes (leave one empty for no limit)" VerticalAlignment="Center" Classes="Meta" />
+                                            <TextBlock Text="{DynamicResource Loc.RulesTab.MinutesLeaveOneEmptyFor}" VerticalAlignment="Center" Classes="Meta" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsDateRange}">
-                                            <DatePicker AutomationProperties.Name="First upload date" SelectedDate="{Binding StartDate}" />
-                                            <TextBlock Text="to" VerticalAlignment="Center" Classes="Meta" />
-                                            <DatePicker AutomationProperties.Name="Last upload date" SelectedDate="{Binding EndDate}" />
+                                            <DatePicker AutomationProperties.Name="{DynamicResource Loc.RulesTab.FirstUploadDate}" SelectedDate="{Binding StartDate}" />
+                                            <TextBlock Text="{DynamicResource Loc.Common.To}" VerticalAlignment="Center" Classes="Meta" />
+                                            <DatePicker AutomationProperties.Name="{DynamicResource Loc.RulesTab.LastUploadDate}" SelectedDate="{Binding EndDate}" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsDays}">
-                                            <NumericUpDown AutomationProperties.Name="Days" Value="{Binding Days}" Minimum="1" Maximum="36500"
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.Days}" Value="{Binding Days}" Minimum="1" Maximum="36500"
                                                            Increment="1" FormatString="0" Width="110" />
-                                            <TextBlock Text="days" VerticalAlignment="Center" Classes="Meta" />
+                                            <TextBlock Text="{DynamicResource Loc.Common.Days}" VerticalAlignment="Center" Classes="Meta" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsViews}">
-                                            <TextBlock Text="from" VerticalAlignment="Center" Classes="Meta" />
-                                            <NumericUpDown AutomationProperties.Name="Fewest views" Value="{Binding MinViews}" Minimum="0" Maximum="100000000000"
+                                            <TextBlock Text="{DynamicResource Loc.RulesTab.From}" VerticalAlignment="Center" Classes="Meta" />
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.FewestViews}" Value="{Binding MinViews}" Minimum="0" Maximum="100000000000"
                                                            Increment="1000" FormatString="0" Width="140" />
-                                            <TextBlock Text="to" VerticalAlignment="Center" Classes="Meta" />
-                                            <NumericUpDown AutomationProperties.Name="Most views" Value="{Binding MaxViews}" Minimum="0" Maximum="100000000000"
+                                            <TextBlock Text="{DynamicResource Loc.Common.To}" VerticalAlignment="Center" Classes="Meta" />
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.MostViews}" Value="{Binding MaxViews}" Minimum="0" Maximum="100000000000"
                                                            Increment="1000" FormatString="0" Width="140" />
                                         </StackPanel>
-                                        <CheckBox Content="Has subtitles (untick: has none)" IsChecked="{Binding HasSubtitles}" IsVisible="{Binding IsSubtitles}" />
+                                        <CheckBox Content="{DynamicResource Loc.RulesTab.HasSubtitlesUntickHasNone}" IsChecked="{Binding HasSubtitles}" IsVisible="{Binding IsSubtitles}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Content="+ Add condition" Command="{Binding AddConditionCommand}" Padding="10,4" HorizontalAlignment="Left" />
+                    <Button Content="{DynamicResource Loc.RulesTab.AddCondition}" Command="{Binding AddConditionCommand}" Padding="10,4" HorizontalAlignment="Left" />
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Only for these channels and playlists" Classes="SectionHeader" />
-                    <TextBlock Classes="Meta" Text="Tick none to use it for every channel and playlist." />
+                    <TextBlock Text="{DynamicResource Loc.RulesTab.OnlyForTheseChannelsAnd}" Classes="SectionHeader" />
+                    <TextBlock Classes="Meta" Text="{DynamicResource Loc.RulesTab.TickNoneToUseIt}" />
                     <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6" MaxHeight="150">
                         <ScrollViewer>
                             <ItemsControl ItemsSource="{Binding ScopeChoices}">
@@ -125,7 +125,7 @@
                 </StackPanel>
 
                 <Expander Header="{DynamicResource Loc.Settings.Advanced}" HorizontalAlignment="Stretch">
-                    <CheckBox Content="Offer regular expression and resolution conditions" IsChecked="{Binding ShowAdvancedConditions}" />
+                    <CheckBox Content="{DynamicResource Loc.RulesTab.OfferRegularExpressionAndResolution}" IsChecked="{Binding ShowAdvancedConditions}" />
                 </Expander>
 
                 <TextBlock Text="{Binding ValidationMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
@@ -133,15 +133,15 @@
 
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                        <Button Content="Test" Command="{Binding TestEditedRuleCommand}" AutomationProperties.Name="Test this rule"
-                                ToolTip.Tip="See which library videos it matches; nothing is saved or changed" />
-                        <ComboBox AutomationProperties.Name="Test against" MinWidth="200"
+                        <Button Content="{DynamicResource Loc.RulesTab.Test}" Command="{Binding TestEditedRuleCommand}" AutomationProperties.Name="{DynamicResource Loc.RulesTab.TestThisRule}"
+                                ToolTip.Tip="{DynamicResource Loc.RulesTab.SeeWhichLibraryVideosIt2}" />
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.RulesTab.TestAgainst}" MinWidth="200"
                                   ItemsSource="{Binding TestSources}" SelectedItem="{Binding SelectedTestSource}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
-                        <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseEditorCommand}" AutomationProperties.Name="Cancel rule" />
+                        <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseEditorCommand}" AutomationProperties.Name="{DynamicResource Loc.RulesTab.CancelRule}" />
                         <Button Content="{Binding SaveLabel}" Classes="PrimaryButton" Command="{Binding SaveRuleCommand}"
-                                AutomationProperties.Name="Save rule" />
+                                AutomationProperties.Name="{DynamicResource Loc.RulesTab.SaveRule}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>
@@ -150,20 +150,20 @@
         <!-- Delete, after asking -->
         <Border Grid.Row="3" Classes="Card" Margin="0,0,14,8" IsVisible="{Binding IsDeleteConfirmOpen}">
             <StackPanel Spacing="10">
-                <TextBlock Text="Delete this rule?" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock Text="{DynamicResource Loc.RulesTab.DeleteThisRule}" FontSize="16" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding PendingDelete.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="Videos it skipped or queued stay as they are. Only the rule is deleted." Classes="Meta" TextWrapping="Wrap" />
+                <TextBlock Text="{DynamicResource Loc.RulesTab.VideosItSkippedOrQueued}" Classes="Meta" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelDeleteCommand}" AutomationProperties.Name="Keep rule" />
-                    <Button Content="Delete" Classes="DangerButton" Command="{Binding ConfirmDeleteCommand}"
-                            AutomationProperties.Name="Confirm delete rule" />
+                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelDeleteCommand}" AutomationProperties.Name="{DynamicResource Loc.RulesTab.KeepRule}" />
+                    <Button Content="{DynamicResource Loc.Common.Delete}" Classes="DangerButton" Command="{Binding ConfirmDeleteCommand}"
+                            AutomationProperties.Name="{DynamicResource Loc.RulesTab.ConfirmDeleteRule}" />
                 </StackPanel>
             </StackPanel>
         </Border>
 
         <!-- The rules -->
         <Grid Grid.Row="4">
-            <TextBlock Text="No rules yet. Click '+ Add rule' to skip shorts or always download tutorials."
+            <TextBlock Text="{DynamicResource Loc.RulesTab.NoRulesYetClickAdd}"
                        IsVisible="{Binding !Rules.Count}" HorizontalAlignment="Center" VerticalAlignment="Center"
                        FontSize="13" Foreground="{DynamicResource TextTertiaryBrush}" />
             <ScrollViewer>
@@ -187,29 +187,29 @@
                                         <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=OneWay}" OnContent="On" OffContent="Off"
                                                       Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).ToggleRuleCommand}"
                                                       CommandParameter="{Binding}"
-                                                      AutomationProperties.Name="Rule on" ToolTip.Tip="Switch this rule on or off" />
-                                        <Button Content="Test" Padding="10,4"
+                                                      AutomationProperties.Name="{DynamicResource Loc.RulesTab.RuleOn}" ToolTip.Tip="{DynamicResource Loc.RulesTab.SwitchThisRuleOnOr}" />
+                                        <Button Content="{DynamicResource Loc.RulesTab.Test}" Padding="10,4"
                                                 Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).TestRuleCommand}"
-                                                CommandParameter="{Binding}" AutomationProperties.Name="Test rule"
-                                                ToolTip.Tip="See which library videos it matches; nothing is changed" />
+                                                CommandParameter="{Binding}" AutomationProperties.Name="{DynamicResource Loc.RulesTab.TestRule}"
+                                                ToolTip.Tip="{DynamicResource Loc.RulesTab.SeeWhichLibraryVideosIt}" />
                                         <Button Classes="RowAction"
                                                 Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).MoveRuleUpCommand}"
-                                                CommandParameter="{Binding}" ToolTip.Tip="Move rule up (higher priority)">
+                                                CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource Loc.RulesTab.MoveRuleUpHigherPriority}">
                                             <PathIcon Data="M7 14l5-5 5 5z" Width="14" Height="14" />
                                         </Button>
                                         <Button Classes="RowAction"
                                                 Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).MoveRuleDownCommand}"
-                                                CommandParameter="{Binding}" ToolTip.Tip="Move rule down (lower priority)">
+                                                CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource Loc.RulesTab.MoveRuleDownLowerPriority}">
                                             <PathIcon Data="M7 10l5 5 5-5z" Width="14" Height="14" />
                                         </Button>
                                         <Button Classes="RowAction"
                                                 Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).ShowEditRuleCommand}"
-                                                CommandParameter="{Binding}" ToolTip.Tip="Edit rule">
+                                                CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource Loc.RulesTab.EditRule}">
                                             <PathIcon Data="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" Width="14" Height="14"/>
                                         </Button>
                                         <Button Classes="RowAction Danger"
                                                 Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).RequestDeleteRuleCommand}"
-                                                CommandParameter="{Binding}" ToolTip.Tip="Delete rule">
+                                                CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource Loc.RulesTab.DeleteRule}">
                                             <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" Width="14" Height="14" />
                                         </Button>
                                     </StackPanel>
