@@ -21,7 +21,6 @@
 
             <!-- Converters -->
             <converters:FileSizeConverter x:Key="FileSizeConverter" />
-            <converters:LocFormatConverter x:Key="LocFormat" />
             <converters:StatusColorConverter x:Key="StatusColorConverter" />
             <converters:AutoDownloadConverter x:Key="AutoDownloadConverter" />
             <converters:AutoDownloadButtonConverter x:Key="AutoDownloadButtonConverter" />

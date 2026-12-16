@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
         xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings">
 
     <!-- One setting: text on the left, its control on the right, a problem under both -->
@@ -75,7 +76,7 @@
                         </StackPanel>
                         <Button Grid.Column="1" Content="{DynamicResource Loc.Settings.Reset}" Classes="SecondaryButton"
                                 VerticalAlignment="Top" Padding="10,4" FontSize="12"
-                                AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}, StringFormat='Reset {0} to defaults'}"
+                                AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=SettingsStyles.ResetToDefaultsFormat}"
                                 ToolTip.Tip="{DynamicResource Loc.SettingsStyles.PutTheSettingsOnThis}"
                                 Command="{TemplateBinding ResetCommand}"
                                 CommandParameter="{TemplateBinding Section}"

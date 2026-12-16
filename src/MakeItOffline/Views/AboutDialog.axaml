@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
@@ -38,7 +39,7 @@
                        Foreground="{DynamicResource TextPrimaryBrush}"/>
 
             <!-- Version -->
-            <TextBlock Text="{Binding AppVersion, StringFormat='Version {0}'}"
+            <TextBlock Text="{Binding AppVersion, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=About.VersionFormat}"
                        FontSize="14"
                        HorizontalAlignment="Center"
                        Margin="0,4,0,0"

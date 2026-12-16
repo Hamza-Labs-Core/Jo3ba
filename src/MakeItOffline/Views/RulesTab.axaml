@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="clr-namespace:MakeItOffline.Avalonia.ViewModels"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              x:Class="MakeItOffline.Avalonia.Views.RulesTab"
@@ -116,7 +117,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ScheduleTargetChoice">
                                         <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChosen}"
-                                                  AutomationProperties.Name="{Binding Label, StringFormat='Only {0}'}" />
+                                                  AutomationProperties.Name="{Binding Label, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=RulesTab.OnlyFormat}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

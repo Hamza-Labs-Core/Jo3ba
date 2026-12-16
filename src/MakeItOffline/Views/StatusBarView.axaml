@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -338,7 +339,7 @@
                                                                    Foreground="{DynamicResource InfoBrush}"
                                                                    FontWeight="SemiBold"
                                                                    IsVisible="{Binding FormattedSpeed, Converter={StaticResource GreaterThanZeroConverter}}"/>
-                                                        <TextBlock Text="{Binding FormattedETA, StringFormat='ETA: {0}'}"
+                                                        <TextBlock Text="{Binding FormattedETA, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.ETAFormat}"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource TextTertiaryBrush}"
                                                                    IsVisible="{Binding FormattedETA, Converter={StaticResource GreaterThanZeroConverter}}"/>

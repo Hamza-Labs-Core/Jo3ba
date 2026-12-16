@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
              x:Class="MakeItOffline.Avalonia.Views.Settings.MirrorsPanel"
@@ -47,7 +48,7 @@
                                                  GroupName="ActiveMirrorGroup"
                                                  VerticalAlignment="Center"
                                                  IsChecked="{Binding IsActive, Mode=OneWay}"
-                                                 AutomationProperties.Name="{Binding Name, StringFormat='Select {0} as active mirror'}"
+                                                 AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.Mirrors.SelectAsActiveMirrorFormat}"
                                                  ToolTip.Tip="{Binding ActiveToolTip}"
                                                  Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).SelectActiveMirrorCommand}"
                                                  CommandParameter="{Binding}"/>
@@ -98,13 +99,13 @@
 
                                         <Button Content="{Binding TestButtonText}" Classes="RowAction TextAction"
                                                 IsEnabled="{Binding IsNotTesting}"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Test {0}'}"
+                                                AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.Mirrors.TestFormat}"
                                                 ToolTip.Tip="{Binding TestToolTip}"
                                                 Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).TestInstanceCommand}"
                                                 CommandParameter="{Binding}"/>
 
                                         <Button Content="{DynamicResource Loc.Common.Remove}" Classes="RowAction TextAction Danger"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                                                AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=SubtitleLanguagePicker.RemoveFormat}"
                                                 ToolTip.Tip="{Binding RemoveToolTip}"
                                                 Command="{Binding $parent[ItemsControl].((vm:MirrorSettingsViewModel)DataContext).RemoveInstanceCommand}"
                                                 CommandParameter="{Binding}"/>

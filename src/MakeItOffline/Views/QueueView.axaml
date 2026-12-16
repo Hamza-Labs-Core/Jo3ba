@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:services="using:MakeItOffline.Avalonia.Services"
@@ -230,7 +231,7 @@
                                                           Classes="Meta"
                                                           TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding VpnRouteDisplay}" Classes="Meta"/>
-                                                <TextBlock Text="{Binding FilePath, StringFormat='Saved: {0}'}" Classes="Meta"
+                                                <TextBlock Text="{Binding FilePath, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.SavedFormat}" Classes="Meta"
                                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}"
                                                            IsVisible="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                             </StackPanel>
@@ -261,7 +262,7 @@
                                                                   FontSize="12"
                                                                   Foreground="{DynamicResource SuccessBrush}"
                                                                   IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Downloading}"/>
-                                                        <TextBlock Text="{Binding FormattedETA, StringFormat='ETA: {0}'}"
+                                                        <TextBlock Text="{Binding FormattedETA, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.ETAFormat}"
                                                                   FontSize="12"
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Downloading}"/>
@@ -585,7 +586,7 @@
                                                                     Command="{Binding $parent[ItemsControl].((vm:QueueViewModel)DataContext).CopyOperationCommand}"
                                                                     CommandParameter="{Binding}"
                                                                     ToolTip.Tip="{DynamicResource Loc.Queue.CopyWhatThisOperationDid}"
-                                                                    AutomationProperties.Name="{Binding Title, StringFormat='Copy {0}'}">
+                                                                    AutomationProperties.Name="{Binding Title, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.CopyFormat}">
                                                                 <PathIcon Data="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" Width="13" Height="13"/>
                                                             </Button>
                                                         </StackPanel>
@@ -797,12 +798,12 @@
                                                                 IsVisible="{Binding CanRetry}"
                                                                 Command="{Binding $parent[ItemsControl].((vm:QueueViewModel)DataContext).RetryErrorEntryCommand}"
                                                                 CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding Title, StringFormat='Retry {0}'}"/>
+                                                                AutomationProperties.Name="{Binding Title, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.RetryFormat}"/>
                                                         <Button Classes="RowAction"
                                                                 Command="{Binding $parent[ItemsControl].((vm:QueueViewModel)DataContext).CopyErrorEntryCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 ToolTip.Tip="{DynamicResource Loc.Queue.CopyErrorDetails}"
-                                                                AutomationProperties.Name="{Binding Title, StringFormat='Copy error {0}'}">
+                                                                AutomationProperties.Name="{Binding Title, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.CopyErrorFormat}">
                                                             <PathIcon Data="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" Width="13" Height="13"/>
                                                         </Button>
                                                     </StackPanel>
@@ -1142,7 +1143,7 @@
                                 Command="{Binding OpenUrlCommand}" CommandParameter="{Binding DetailsItem}"/>
                     </Grid>
                     <StackPanel Grid.Row="2" Spacing="4">
-                        <SelectableTextBlock Text="{Binding DetailsItem.FilePath, StringFormat='Saved: {0}'}" Classes="Meta" TextWrapping="Wrap"
+                        <SelectableTextBlock Text="{Binding DetailsItem.FilePath, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.SavedFormat}" Classes="Meta" TextWrapping="Wrap"
                                              IsVisible="{Binding DetailsItem.FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <TextBlock Classes="Meta">
                             <Run Text="{DynamicResource Loc.Common.Status}"/>
@@ -1179,7 +1180,7 @@
                                             Command="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).ShowAttemptTerminalCommand}"
                                             CommandParameter="{Binding}"
                                             ToolTip.Tip="{DynamicResource Loc.Queue.ShowThisAttemptSOutput}"
-                                            AutomationProperties.Name="{Binding Number, StringFormat='Show terminal of attempt {0}'}"/>
+                                            AutomationProperties.Name="{Binding Number, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.ShowTerminalOfAttemptFormat}"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

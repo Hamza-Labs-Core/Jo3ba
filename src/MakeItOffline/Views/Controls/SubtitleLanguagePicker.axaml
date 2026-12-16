@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              x:Class="MakeItOffline.Avalonia.Views.Controls.SubtitleLanguagePicker"
              x:DataType="vm:SubtitleLanguageListViewModel">
@@ -24,7 +25,7 @@
                         <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Remove}" Classes="IconButton" FontSize="11" Padding="6,2"
                                 Command="{Binding $parent[UserControl].((vm:SubtitleLanguageListViewModel)DataContext).RemoveLanguageCommand}"
                                 CommandParameter="{Binding}"
-                                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                                AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=SubtitleLanguagePicker.RemoveFormat}"
                                 ToolTip.Tip="{DynamicResource Loc.SubtitleLanguagePicker.RemoveThisLanguage}"/>
                     </Grid>
                 </DataTemplate>

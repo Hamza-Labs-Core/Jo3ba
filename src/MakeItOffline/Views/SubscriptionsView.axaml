@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:MakeItOffline.Avalonia.ViewModels"
@@ -148,7 +149,7 @@
         <WrapPanel Margin="12,0,12,0">
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.TickAll}" Command="{Binding SelectAllCommand}" />
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.ClearTicks}" Command="{Binding SelectNoneCommand}" />
-            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, StringFormat='Check Selected ({0})'}"
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.CheckSelectedFormat}"
                     IsEnabled="{Binding CanCheckSelected}" Command="{Binding CheckSelectedCommand}" />
             <ComboBox Width="150" Margin="0,2,6,2" PlaceholderText="{DynamicResource Loc.Subscriptions.CheckProfiles}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckProfiles}"
                       ItemsSource="{Binding CheckProfiles}" SelectedItem="{Binding SelectedCheckProfile, Mode=TwoWay}" />
@@ -158,7 +159,7 @@
                     IsEnabled="{Binding SelectedCheckProfile, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBox Width="150" Margin="0,2,6,2" Watermark="{DynamicResource Loc.Subscriptions.CheckProfileName}" Text="{Binding CheckProfileName, Mode=TwoWay}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.SaveCheckProfile}" Command="{Binding SaveCheckProfileCommand}" />
-            <Button Classes="ChipButton" Margin="0,2,0,2" Content="{Binding Stats.TotalPendingDownloads, FallbackValue=0, StringFormat='Download Pending ({0})'}"
+            <Button Classes="ChipButton" Margin="0,2,0,2" Content="{Binding Stats.TotalPendingDownloads, FallbackValue=0, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadPendingFormat}"
                     IsVisible="{Binding Stats.HasPendingDownloads, FallbackValue=False}" Command="{Binding DownloadPendingCommand}" />
         </WrapPanel>
         </DockPanel>
@@ -298,12 +299,12 @@
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                                                 <WrapPanel Orientation="Horizontal">
                                                     <CheckBox IsChecked="{Binding IsCheckedForRun, Mode=TwoWay}" MinHeight="22" Margin="0,0,4,0"
-                                                              AutomationProperties.Name="{Binding Name, StringFormat='Select {0} for check'}" />
+                                                              AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.SelectForCheckFormat}" />
                                                     <Border Classes="State On" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0">
                                                         <TextBlock Text="{Binding PendingDownloadsText}" />
                                                     </Border>
                                                     <Button Classes="ChipButton" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0"
-                                                            Content="{Binding PendingDownloadCount, StringFormat='Download ({0})'}" CommandParameter="{Binding}"
+                                                            Content="{Binding PendingDownloadCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadFormat}" CommandParameter="{Binding}"
                                                             Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).DownloadPendingCommand}" />
                                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,8,0"
                                                                Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -331,9 +332,9 @@
                                                     <Run Text=" · " Foreground="{DynamicResource TextTertiaryBrush}" />
                                                     <Run Text="{Binding Url}" Foreground="{DynamicResource TextTertiaryBrush}" />
                                                 </TextBlock>
-                                                <TextBlock Text="{Binding ExtraUrlCount, StringFormat='+{0} more URLs'}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                <TextBlock Text="{Binding ExtraUrlCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreURLsFormat}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
                                                            IsVisible="{Binding ExtraUrlCount}" ToolTip.Tip="{Binding ExtraUrls}" />
-                                                <TextBlock Text="{Binding DownloadFolder, StringFormat='Folder: {0}'}" Classes="Meta"
+                                                <TextBlock Text="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.FolderFormat}" Classes="Meta"
                                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DownloadFolder}"
                                                            IsVisible="{Binding DownloadFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                 <controls:FailureLabel Message="{Binding LastCheckError}" SourceUrl="{Binding Url}"/>
@@ -352,7 +353,7 @@
                                                 <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindItsVideosThatAre}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
                                                         <TextBlock Text="{DynamicResource Loc.Common.Scan}" />
@@ -362,7 +363,7 @@
                                                         Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}"
                                                         CommandParameter="{Binding}" />
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreActionsForFormat}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -372,7 +373,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelFolderCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="{Binding DownloadFolder, StringFormat='Open folder: {0}', TargetNullValue='Open folder'}" />
+                                                                      ToolTip.Tip="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.OpenFolderFormat;Common.OpenFolder2}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
@@ -469,12 +470,12 @@
                                                        MaxLines="2" TextWrapping="Wrap" />
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <CheckBox IsChecked="{Binding IsCheckedForRun, Mode=TwoWay}" MinHeight="22" Margin="0,0,4,0"
-                                                          AutomationProperties.Name="{Binding Name, StringFormat='Select {0} for check'}" />
+                                                          AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.SelectForCheckFormat}" />
                                                 <Border Classes="State On" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0">
                                                     <TextBlock Text="{Binding PendingDownloadsText}" />
                                                 </Border>
                                                 <Button Classes="ChipButton" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0"
-                                                        Content="{Binding PendingDownloadCount, StringFormat='Download ({0})'}" CommandParameter="{Binding}"
+                                                        Content="{Binding PendingDownloadCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadFormat}" CommandParameter="{Binding}"
                                                         Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).DownloadPendingCommand}" />
                                             </WrapPanel>
                                             <TextBlock Text="{Binding VideoCountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Center" />
@@ -503,7 +504,7 @@
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
                                                     <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" Width="15" Height="15"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}"
@@ -512,7 +513,7 @@
                                                     <PathIcon Data="{StaticResource IconVideos}" Width="16" Height="16"/>
                                                 </Button>
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreActionsForFormat}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -605,12 +606,12 @@
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                                                 <WrapPanel Orientation="Horizontal">
                                                     <CheckBox IsChecked="{Binding IsCheckedForRun, Mode=TwoWay}" MinHeight="22" Margin="0,0,4,0"
-                                                              AutomationProperties.Name="{Binding Name, StringFormat='Select {0} for check'}" />
+                                                              AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.SelectForCheckFormat}" />
                                                     <Border Classes="State On" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0">
                                                         <TextBlock Text="{Binding PendingDownloadsText}" />
                                                     </Border>
                                                     <Button Classes="ChipButton" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0"
-                                                            Content="{Binding PendingDownloadCount, StringFormat='Download ({0})'}" CommandParameter="{Binding}"
+                                                            Content="{Binding PendingDownloadCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadFormat}" CommandParameter="{Binding}"
                                                             Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).DownloadPendingCommand}" />
                                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,8,0"
                                                                Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -634,7 +635,7 @@
                                                     <Run Text=" · " Foreground="{DynamicResource TextTertiaryBrush}" />
                                                     <Run Text="{Binding Url}" Foreground="{DynamicResource TextTertiaryBrush}" />
                                                 </TextBlock>
-                                                <TextBlock Text="{Binding DownloadFolder, StringFormat='Folder: {0}'}" Classes="Meta"
+                                                <TextBlock Text="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.FolderFormat}" Classes="Meta"
                                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DownloadFolder}"
                                                            IsVisible="{Binding DownloadFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                 <controls:FailureLabel Message="{Binding LastCheckError}" SourceUrl="{Binding Url}"/>
@@ -652,7 +653,7 @@
                                                 <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindItsVideosThatAre}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
                                                         <TextBlock Text="{DynamicResource Loc.Common.Scan}" />
@@ -662,7 +663,7 @@
                                                         Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}"
                                                         CommandParameter="{Binding}" />
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreActionsForFormat}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -671,7 +672,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}"
-                                                                      ToolTip.Tip="{Binding DownloadFolder, StringFormat='Open folder: {0}', TargetNullValue='Open folder'}" />
+                                                                      ToolTip.Tip="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.OpenFolderFormat;Common.OpenFolder2}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
@@ -748,12 +749,12 @@
                                                        MaxLines="2" TextWrapping="Wrap" />
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <CheckBox IsChecked="{Binding IsCheckedForRun, Mode=TwoWay}" MinHeight="22" Margin="0,0,4,0"
-                                                          AutomationProperties.Name="{Binding Name, StringFormat='Select {0} for check'}" />
+                                                          AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.SelectForCheckFormat}" />
                                                 <Border Classes="State On" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0">
                                                     <TextBlock Text="{Binding PendingDownloadsText}" />
                                                 </Border>
                                                 <Button Classes="ChipButton" IsVisible="{Binding HasPendingDownloads}" Margin="0,0,6,0"
-                                                        Content="{Binding PendingDownloadCount, StringFormat='Download ({0})'}" CommandParameter="{Binding}"
+                                                        Content="{Binding PendingDownloadCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadFormat}" CommandParameter="{Binding}"
                                                         Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).DownloadPendingCommand}" />
                                             </WrapPanel>
                                             <TextBlock Text="{Binding VideoCountText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextAlignment="Center" />
@@ -782,7 +783,7 @@
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='Scan files of {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
                                                     <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" Width="15" Height="15"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}"
@@ -791,7 +792,7 @@
                                                     <PathIcon Data="{StaticResource IconVideos}" Width="16" Height="16"/>
                                                 </Button>
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}">
+                                                        AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreActionsForFormat}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -942,7 +943,7 @@
                                 <DataTemplate x:DataType="vm:SubscriptionImportRow">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                         <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}"
-                                                  AutomationProperties.Name="{Binding Title, StringFormat='Import {0}'}" />
+                                                  AutomationProperties.Name="{Binding Title, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ImportFormat}" />
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding Url}" Classes="Meta" TextTrimming="CharacterEllipsis" />

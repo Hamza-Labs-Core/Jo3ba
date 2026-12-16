@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
@@ -185,7 +186,7 @@
                                      Height="8"
                                      Foreground="{Binding UsageBarColor}" />
 
-                        <TextBlock Text="{Binding UsageStats.UsagePercentage, StringFormat='Usage: {0:F1}%'}"
+                        <TextBlock Text="{Binding UsageStats.UsagePercentage, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.TranslationSettings.UsageFFormat}"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    FontSize="12" />
                     </StackPanel>

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              x:Class="MakeItOffline.Avalonia.Views.Settings.DownloadProfilesPanel"
@@ -50,7 +51,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                 <Button Content="{DynamicResource Loc.Settings.DownloadProfiles.Clone}" Classes="RowAction TextAction"
-                                        ToolTip.Tip="{Binding Name, StringFormat='Make a copy of {0} to change'}"
+                                        ToolTip.Tip="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.DownloadProfiles.MakeACopyOfToFormat}"
                                         Command="{Binding $parent[ItemsControl].DataContext.CloneProfileCommand}"
                                         CommandParameter="{Binding}"/>
                                 <Button Content="{DynamicResource Loc.Common.Edit}" Classes="RowAction TextAction"

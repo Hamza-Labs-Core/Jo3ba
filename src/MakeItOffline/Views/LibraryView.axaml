@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
@@ -938,7 +939,7 @@
         <!-- Selection count, select/clear, and active batch progress -->
         <Grid ColumnDefinitions="Auto,*">
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="{Binding SelectedCount, StringFormat='{}{0} selected'}"
+            <TextBlock Text="{Binding SelectedCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Library.SelectedFormat}"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource OnAccentBrush}"
                        VerticalAlignment="Center" />
