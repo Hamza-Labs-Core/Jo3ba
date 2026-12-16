@@ -132,5 +132,10 @@
   "General.RemoveChannelHint": "Demander avant de retirer une chaîne ou playlist de la bibliothèque.",
   "General.ClearQueue": "Confirmer avant de vider la file de téléchargement",
   "General.ClearQueueHint": "Demander avant de retirer tous les éléments de la file de téléchargement.",
-  "Action.ResetFilters": "Réinitialiser les filtres"
+  "Action.ResetFilters": "Réinitialiser les filtres",
+  "Profile.Chapters": "Chapitres",
+  "Profile.SplitChapters": "Découper en chapitres",
+  "Profile.SplitChaptersHint": "Enregistre aussi un fichier par chapitre, dans un dossier « <title> - chapters » à côté de la vidéo. La vidéo reste entière et c'est elle qui figure dans la bibliothèque. Nécessite FFmpeg.",
+  "Profile.RemoveChapters": "Supprimer les chapitres correspondant à",
+  "Profile.RemoveChaptersHint": "Une expression régulière pour les titres de chapitre, ou une plage comme *10:15-15:00. Les chapitres correspondants sont coupés du fichier. Nécessite FFmpeg."
 }

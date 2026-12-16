@@ -888,6 +888,8 @@ public class LibraryExportService : ILibraryExportService
             SubtitleMode = profile.SubtitleMode,
             SubtitleFormat = profile.SubtitleFormat,
             SponsorBlockMode = profile.SponsorBlockMode,
+            SplitChapters = profile.SplitChapters,
+            RemoveChapters = profile.RemoveChapters,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
             IsBuiltIn = profile.IsBuiltIn,
@@ -1089,6 +1091,8 @@ public class LibraryExportService : ILibraryExportService
         profile.SubtitleMode = export.SubtitleMode;
         profile.SubtitleFormat = export.SubtitleFormat;
         profile.SponsorBlockMode = export.SponsorBlockMode;
+        profile.SplitChapters = export.SplitChapters;
+        profile.RemoveChapters = export.RemoveChapters;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
         profile.IsBuiltIn = export.IsBuiltIn;

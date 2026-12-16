@@ -132,5 +132,10 @@
   "General.RemoveChannelHint": "السؤال قبل إزالة قناة أو قائمة تشغيل من المكتبة.",
   "General.ClearQueue": "التأكيد قبل مسح قائمة التنزيلات",
   "General.ClearQueueHint": "السؤال قبل مسح كل العناصر من قائمة التنزيلات.",
-  "Action.ResetFilters": "إعادة ضبط عوامل التصفية"
+  "Action.ResetFilters": "إعادة ضبط عوامل التصفية",
+  "Profile.Chapters": "الفصول",
+  "Profile.SplitChapters": "التقسيم إلى فصول",
+  "Profile.SplitChaptersHint": "يحفظ أيضًا ملفًا لكل فصل في مجلد \"<title> - chapters\" بجانب الفيديو. يبقى الفيديو كاملًا وهو العنصر في المكتبة. يحتاج FFmpeg.",
+  "Profile.RemoveChapters": "إزالة الفصول المطابقة",
+  "Profile.RemoveChaptersHint": "تعبير نمطي لعناوين الفصول، أو مدى زمني مثل *10:15-15:00. تُقص الفصول المطابقة من الملف. يحتاج FFmpeg."
 }

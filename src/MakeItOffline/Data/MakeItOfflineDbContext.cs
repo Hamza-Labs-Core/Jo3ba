@@ -387,6 +387,8 @@ public class MakeItOfflineDbContext : DbContext
             // SchemaRepair adds these to older databases as 0 (Settings) and null (Settings): downloads stay as they were
             entity.Property(p => p.SubtitleFormat).HasConversion<string>().HasMaxLength(20);
             entity.Property(p => p.SponsorBlockMode).HasConversion<string>().HasMaxLength(20);
+            // Added to older databases as 0 (off) and null (nothing removed)
+            entity.Property(p => p.RemoveChapters).HasMaxLength(500);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);

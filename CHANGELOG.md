@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Download profiles have a Chapters part. "Split into chapters" also saves one file per chapter, in a `<title> - chapters` folder next to the video. The video stays whole and stays the item in the library. "Remove chapters matching" cuts chapters out of the file by title (a regular expression) or by time range (for example `*10:15-15:00`). Both need FFmpeg. Without it the video downloads whole and a notice says why. Profile export and import, and library export, keep both choices.
+- The profile editor says that SponsorBlock "Remove segments" cuts them out of the file and needs FFmpeg.
+
 ### Changed
 - The realistic Jo3ba icon is now used at every size, also in the taskbar, tray and title bar. The flat gold icon is gone.
 

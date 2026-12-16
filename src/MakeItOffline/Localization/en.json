@@ -132,5 +132,10 @@
   "General.RemoveChannelHint": "Ask before removing a channel or playlist from the library.",
   "General.ClearQueue": "Confirm before clearing the download queue",
   "General.ClearQueueHint": "Ask before clearing all items from the download queue.",
-  "Action.ResetFilters": "Reset filters"
+  "Action.ResetFilters": "Reset filters",
+  "Profile.Chapters": "Chapters",
+  "Profile.SplitChapters": "Split into chapters",
+  "Profile.SplitChaptersHint": "Also saves one file per chapter, in a \"<title> - chapters\" folder next to the video. The video stays whole and is the item in the library. Needs FFmpeg.",
+  "Profile.RemoveChapters": "Remove chapters matching",
+  "Profile.RemoveChaptersHint": "A regular expression for chapter titles, or a time range such as *10:15-15:00. Matching chapters are cut out of the file. Needs FFmpeg."
 }

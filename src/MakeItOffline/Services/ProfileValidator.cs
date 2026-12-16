@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -39,6 +40,7 @@ public static class ProfileValidator
         return ValidateName(profile.Name)
             ?? ValidateOutputTemplate(profile.OutputTemplate)
             ?? ValidateCustomArguments(profile.CustomArguments)
+            ?? ValidateRemoveChapters(profile.RemoveChapters)
             ?? ValidateExternalDownloader(profile.ExternalDownloader)
             ?? ValidateExternalDownloaderArgs(profile.ExternalDownloaderArgs, profile.ExternalDownloader);
     }
@@ -123,6 +125,33 @@ public static class ProfileValidator
         return bad.Length > 0
             ? $"The file-name template contains {string.Join(" ", bad.Select(c => $"'{c}'"))}, which cannot be in a file name."
             : null;
+    }
+
+    /// <summary>
+    /// "Remove chapters matching": a regular expression for chapter titles, or a time range that starts with '*'
+    /// (for example *10:15-15:00), as yt-dlp's --remove-chapters takes them.
+    /// </summary>
+    public static string? ValidateRemoveChapters(string? pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+            return null;
+        var trimmed = pattern.Trim();
+        if (trimmed.Length > MaxTemplateLength)
+            return $"Remove chapters matching must be {MaxTemplateLength} characters or less.";
+        if (trimmed.IndexOfAny(['"', '\r', '\n', '\0']) >= 0)
+            return "Remove chapters matching cannot contain double quotes or line breaks.";
+        if (trimmed.StartsWith('*'))
+            return null;
+
+        try
+        {
+            _ = new Regex(trimmed, RegexOptions.None, TimeSpan.FromSeconds(1));
+            return null;
+        }
+        catch (ArgumentException ex)
+        {
+            return $"Remove chapters matching is not a valid regular expression: {ex.Message}";
+        }
     }
 
     /// <summary>

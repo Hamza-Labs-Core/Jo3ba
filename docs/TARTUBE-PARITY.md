@@ -4,11 +4,11 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 98 Done (69%), 26 Partial, 19 Missing.**
+**143 Tartube features checked: 99 Done (69%), 26 Partial, 18 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 43 | 34 | 6 | 3 | 79% |
+| [Downloading](#downloading) | 43 | 35 | 6 | 2 | 81% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 4 | 5 | 57% |
 | [Library and organisation](#library-and-organisation) | 27 | 18 | 4 | 5 | 67% |
 | [Search](#search) | 7 | 5 | 1 | 1 | 71% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Import and export](#import-and-export) | 7 | 3 | 2 | 2 | 43% |
 | [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **98** | **26** | **19** | **69%** |
+| **Total** | **143** | **99** | **26** | **18** | **69%** |
 
 ### Most important gaps
 
@@ -31,10 +31,9 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 4 | Channels, playlists and videos can't be renamed in the app. | SU14, LI22 |
 | 5 | There's no setting to pick an external player. Videos open in the built-in player or the system's default app. | PL2 |
 | 6 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 7 | No splitting a video into chapters and no removing chapters or slices. | DL36 |
-| 8 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 9 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
-| 10 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
+| 7 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 8 | The Archived and Livestreams library views exist in code but nothing opens them. There's no Temporary folder. | LI5, LI25 |
+| 9 | Subscriptions (OPML or URL list) and app settings can't be exported. | SU18, IE6 |
 
 Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3); auto-delete works by age only, not "keep the newest N" (SC8); and a channel's playlists, shorts and streams tabs can't be added automatically (SU17).
 
@@ -101,7 +100,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | DL33 | External downloaders (aria2c, streamlink) | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
 | DL34 | Classic mode (save to a folder, not the library) | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
 | DL35 | Clips and time ranges | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. |
-| DL36 | Split by chapters, remove chapters or slices | Missing | | No `--split-chapters` or `--remove-chapters`. |
+| DL36 | Split by chapters, remove chapters or slices | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. Split into chapters saves one file per chapter in a `<title> - chapters` folder next to the video; the video stays whole and is the library item. Remove chapters matching cuts chapters by title or time range. SponsorBlock "Remove segments" cuts slices (DL26). Needs FFmpeg. |
 | DL37 | Dubbed and extra audio tracks | Done | `DownloadService.DownloadDubsAsync`; Settings → Downloads; `tests/.../DownloadServiceTests.cs` | |
 | DL38 | Clipboard URL monitoring | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
 | DL39 | Many URLs at once, URL list from a file | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |

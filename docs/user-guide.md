@@ -151,8 +151,17 @@ Download profiles**.
 - Built-in profiles: **Best Quality**, **1080p**, **720p**, **480p**, **Audio Only (MP3)** and
   **Audio Only (Best)**. **Clone** one to change it.
 - **New profile** opens the editor: name, audio only, video quality, container, audio format and quality, embed
-  thumbnail and metadata, subtitles, SponsorBlock, file-name template, external downloader and extra yt-dlp
-  arguments. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+  thumbnail and metadata, subtitles, SponsorBlock, chapters, file-name template, external downloader and extra
+  yt-dlp arguments. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+- **Chapters** (needs FFmpeg; without it the video downloads whole and a notice says why):
+  - **Split into chapters** also saves one file per chapter, in a `<title> - chapters` folder next to the video,
+    named `001 Chapter title.mp4` and so on. The video itself stays whole and is the item in the library. The
+    chapter files are not library items: they are not moved or deleted with the video.
+  - **Remove chapters matching** cuts chapters out of the file. Enter a regular expression for chapter titles, for
+    example `(?i)intro|outro`, or a time range that starts with `*`, for example `*10:15-15:00`. The editor
+    refuses a pattern that is not valid.
+  - To cut sponsor reads and other SponsorBlock segments, choose **Remove segments** under SponsorBlock. Removing
+    chapters or segments changes the file itself.
 - The file-name template sets the file name only, for example `%(title)s - %(id)s.%(ext)s`. The folder is always
   the channel's or playlist's folder. The editor shows a preview.
 - **Export…** and **Import…** save profiles to a JSON file and read them back.
@@ -398,8 +407,9 @@ download profile can follow these settings, save no subtitles, or choose its own
 ### SponsorBlock
 
 **Settings → Quality & formats → Sponsor segments**: off, mark segments as chapters, or remove them from the video.
-Choose the segment kinds under **Segments to mark or remove**. Removing re-encodes around the cuts. Both need
-FFmpeg. A download profile can set its own mode.
+Choose the segment kinds under **Segments to mark or remove**. Removing cuts the segments out of the file and
+re-encodes around the cuts. Both need FFmpeg. A download profile can set its own mode, and can also remove
+chapters by title or split a video into chapter files (see [Download profiles](#download-profiles)).
 
 ### External downloaders
 
@@ -581,7 +591,7 @@ Right-click it and choose **Cancel**, then **Retry**. The queue is kept if you r
 
 A drive is below the **Pause downloads below** limit. Free space or lower the limit, then **Resume All**.
 
-### Videos and audio are separate files, or SponsorBlock and subtitles are missing
+### Videos and audio are separate files, or SponsorBlock, chapters and subtitles are missing
 
 FFmpeg is missing. Install it (see [Updates](#updates)). Use **Library → Tools → Repair Split** for downloads that
 are already split.
