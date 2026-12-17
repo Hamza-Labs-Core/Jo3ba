@@ -162,13 +162,32 @@ Download profiles**.
     refuses a pattern that is not valid.
   - To cut sponsor reads and other SponsorBlock segments, choose **Remove segments** under SponsorBlock. Removing
     chapters or segments changes the file itself.
-- The file-name template sets the file name only, for example `%(title)s - %(id)s.%(ext)s`. The folder is always
-  the channel's or playlist's folder. The editor shows a preview.
+- **File names** set how downloaded files are named. See [File names](#file-names).
 - **Export…** and **Import…** save profiles to a JSON file and read them back.
 
 Without a profile, downloads follow **Settings → Quality & formats → Video quality** and the other settings.
 Choose a profile when adding a download, or give a channel or playlist its own with **Download profile…** in its
 menu.
+
+### File names
+
+Choose how downloaded files are named in **Settings → Downloads → File names**, in a download profile, or for one
+channel or playlist with **Download profile…** → **Its own file names** in its menu.
+
+- **File-name template**: pick a preset (**Title**, **Upload date - Title**, **Channel - Title**, **Playlist index -
+  Title**, **Title [ID]** and more) or type a yt-dlp output template, for example `%(upload_date)s - %(title)s.%(ext)s`.
+  A sample name shows the result. The template sets the file name only; the folder is always the download folder
+  or the channel's or playlist's folder, so `/`, `\` and `..` are refused, as are unknown fields and a template
+  without `%(ext)s`.
+- **Only plain letters, digits, - and _**: no spaces, accents or other characters (yt-dlp's `--restrict-filenames`).
+- **Names that also work on Windows**: replaces characters Windows can't use, also on Linux and macOS
+  (`--windows-filenames`).
+- **Maximum file-name length**: cuts long names, keeping the extension (`--trim-filenames`). 0 means no limit.
+- **Characters to replace** and **Replace with**: for example replace `#&` with `-` in titles and other fields.
+- Which rules apply: a channel's or playlist's own file names first, then its download profile's, then Settings.
+  Each level is used whole. When a video is in more than one playlist, the playlist with its own file names wins.
+- A playlist index in the name is the video's place in that playlist in the library.
+- Files already downloaded keep their names, and the library finds files with any name.
 
 ---
 

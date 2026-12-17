@@ -9,7 +9,7 @@ control moves under its text.
 | # | Page (`SettingsSection`) | What is on it |
 |---|---|---|
 | 1 | General (`General`) | Interface language; theme; layout style; *Library & browsing*: continuous scroll, video hover preview; *Playback*: play videos with (built-in player, system default app, another program), and for another program: players found on this computer, player program (Browse…), player arguments with `{file}`; *Notifications*: start with the system, tray icon, minimise / close to tray, system notifications with a switch per event (download finished, download failed, new videos found by a check, backup failed, livestream started or ended, low disk space or auto-delete), only when the window is hidden; *Clipboard*: watch, add without asking, ignore repeats, title and thumbnail, hide after N seconds, check all the time + interval; *Confirmations*: before removing a video, before removing a channel or playlist, before clearing the queue |
-| 2 | Downloads (`Downloads`) | Download folder (Browse / Open); external downloader (path, extra arguments, aria2c preset); downloads at the same time; downloads from one site at the same time; pause between downloads (seconds); resume unfinished downloads at start; *Saved with each video*: thumbnail, description, video details (.info.json), video comments, dubbed audio tracks; *Advanced: unfinished files & archive*: keep unfinished (.part) files, use the yt-dlp download archive, archive file path |
+| 2 | Downloads (`Downloads`) | Download folder (Browse / Open); external downloader (path, extra arguments, aria2c preset); downloads at the same time; downloads from one site at the same time; pause between downloads (seconds); resume unfinished downloads at start; *File names*: file-name template with presets and a sample name, only plain letters, names that also work on Windows, maximum length, characters to replace and what with; *Saved with each video*: thumbnail, description, video details (.info.json), video comments, dubbed audio tracks; *Advanced: unfinished files & archive*: keep unfinished (.part) files, use the yt-dlp download archive, archive file path |
 | 3 | Quality & formats (`Quality`) | Video quality; *SponsorBlock*: mode and segments; *Download profiles* (built-in and own, editor with subtitles, SponsorBlock and *Chapters*: split into chapters, remove chapters matching) |
 | 4 | Subtitles (`Subtitles`) | `SubtitleSettingsPanel`, bound to `MainWindowViewModel.Subtitles`: save subtitles, all or chosen languages, languages to save, include auto-generated, include live chat, subtitle format, convert to this format, embed in video file |
 | 5 | Subscriptions (`Subscriptions`) | Check in the background (on or off, with the next check time); check for new videos every N minutes (applies at once); stop checking a channel after N known videos; *Stop each batch*: after N videos, N MB/GB, N minutes; *Livestreams*: watch upcoming and live streams, check interval, notify when a stream starts / ends, stop watching after N hours, record automatically, record from the beginning, recordings at once, when a stream ends |
@@ -72,8 +72,13 @@ A new setting is exported by itself. If it is a secret or belongs to one compute
    (`SettingsAsync`) so `CoverageTests` passes, and add a CLI test that it is saved and used.
 
 Some settings belong to one channel, playlist or library folder and are not on a Settings page: its download
-profile, VPN route, library folder and **Auto-delete…** (switch and own days) are in its menus in Subscriptions and
-the Library. Auto-delete there only works while the Settings switch is on.
+profile, its own file names (in **Download profile…**), VPN route, library folder and **Auto-delete…** (switch and own
+days) are in its menus in Subscriptions and the Library. Auto-delete there only works while the Settings switch is on.
+
+File names (`Models/FileNameRules.cs`, `Services/FileNameTemplate.cs`) can be set in three places, and the first one
+set is used whole: the channel's or playlist's own (`Channel.FileNames`, `Playlist.FileNames`, JSON), the download
+profile's (template and the file-name columns of `DownloadProfile`), then `AppSettings.Download.FileNames`. None of
+them holds a path.
 
 ## Network options and the proxy list
 

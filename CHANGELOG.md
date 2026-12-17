@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- File names for downloads, in Settings → Downloads → File names, in each download profile, and for a channel or playlist in its **Download profile…** dialog. Pick a preset (Title, Upload date - Title, Channel - Title, Playlist index - Title, Title [ID] and more) or type a yt-dlp output template, with a sample name and checks for unknown fields, folder parts and missing `%(ext)s`. Options: only plain letters, digits, `-` and `_`; names that also work on Windows; a maximum length; characters to replace and what with. A channel's or playlist's own rules come first, then its profile's, then Settings. A playlist index in the name is the video's place in the playlist. Unfinished downloads are found under the new names, and profile export, library export and backups keep the rules.
 - Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
 - Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
 - **Play** and **Open in built-in player** in a video's right-click menu in the Library.
