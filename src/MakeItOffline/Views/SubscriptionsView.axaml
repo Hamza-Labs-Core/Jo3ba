@@ -281,6 +281,8 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                 <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                 <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
@@ -411,6 +413,8 @@
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.AddToALibraryFolder}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.ChooseWhichVPNRouteChecks2}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Common.NewVideosFromFavouriteChannels}" />
                                                             <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
@@ -471,6 +475,8 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                 <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                 <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
@@ -575,6 +581,8 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Common.NewVideosFromFavouriteChannels}" />
                                                             <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
@@ -635,6 +643,8 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                 <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                 <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
@@ -745,6 +755,8 @@
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.AddToALibraryFolder}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.ChooseWhichVPNRouteChecks}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                             <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                             <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
@@ -795,6 +807,8 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                 <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                 <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
@@ -888,6 +902,8 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditVpnRouteCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                             <MenuItem Header="{Binding DontCheckMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                             <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
@@ -1198,6 +1214,54 @@
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditVpnRouteCommand}" />
                         <Button Content="{DynamicResource Loc.Subscriptions.SaveRoute}" Classes="PrimaryButton" Command="{Binding SaveVpnRouteCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Panel>
+
+        <!-- Edit Playlist Range Dialog -->
+        <Panel Grid.RowSpan="6" IsVisible="{Binding IsEditPlaylistRangeOpen}"
+               Background="{DynamicResource OverlayBackgroundBrush}">
+            <Border Classes="Dialog" Width="520" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.PlaylistRangeTitle}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{Binding EditingPlaylistRangeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.PlaylistRangeDescription}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="{DynamicResource Loc.PlaylistRange.FromItem}" />
+                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.FromItemName}"
+                                           Minimum="1" Maximum="100000" Increment="1" FormatString="0"
+                                           Watermark="{DynamicResource Loc.PlaylistRange.FirstItem}"
+                                           Value="{Binding EditRangeStart}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="{DynamicResource Loc.PlaylistRange.ToItem}" />
+                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.ToItemName}"
+                                           Minimum="1" Maximum="100000" Increment="1" FormatString="0"
+                                           Watermark="{DynamicResource Loc.PlaylistRange.UsualNumber}"
+                                           Value="{Binding EditRangeEnd}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{DynamicResource Loc.PlaylistRange.MaxNew}" />
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.MaxNewName}" Width="200" HorizontalAlignment="Left"
+                                       Minimum="1" Maximum="100000" Increment="1" FormatString="0"
+                                       Watermark="{DynamicResource Loc.PlaylistRange.NoLimit}"
+                                       Value="{Binding EditRangeMaxNew}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding EditPlaylistRangeProfileNote}" Classes="Meta" TextWrapping="Wrap"
+                               IsVisible="{Binding EditPlaylistRangeProfileNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="{Binding EditPlaylistRangeProblem}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                               IsVisible="{Binding EditPlaylistRangeProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="{Binding EditPlaylistRangeError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                               IsVisible="{Binding EditPlaylistRangeError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Content="{DynamicResource Loc.PlaylistRange.UseProfile}" Command="{Binding ClearPlaylistRangeCommand}" />
+                        <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditPlaylistRangeCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.SaveRange}" Classes="PrimaryButton" Command="{Binding SavePlaylistRangeCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

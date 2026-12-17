@@ -6,7 +6,7 @@ Where Jo3ba is and what comes next. Updated for **0.3.49-beta**. The release his
 
 The desktop app for Windows, Linux and macOS (Apple Silicon) is in beta. The original plan's phases 1–3 have shipped: download queue and profiles, subscriptions with checks, schedules and rules, the library with search, folders, tags and collections, Tartube import, the built-in player, backups, tray and notifications, and in-app updates.
 
-[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status. Of 143 Tartube features checked, 112 are done, 22 partial and 9 missing.
+[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status. Of 146 Tartube features checked, 115 are done, 22 partial and 9 missing.
 
 ## Next: close the gaps Tartube users notice
 

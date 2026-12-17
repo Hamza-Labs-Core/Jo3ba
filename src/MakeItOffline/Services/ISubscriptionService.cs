@@ -81,6 +81,17 @@ public interface ISubscriptionService
     /// <summary>Sets or clears a playlist's VPN route; null follows App default.</summary>
     Task SetPlaylistVpnRouteAsync(int playlistId, string? vpnRoute);
 
+    /// <summary>
+    /// Sets which items of the channel's list a check reads and how many new videos one check takes
+    /// (<see cref="Models.PlaylistRange"/>). An empty range follows the channel's profile.
+    /// </summary>
+    /// <exception cref="ArgumentException">The values are not allowed (<see cref="Models.PlaylistRange.Validate"/>).</exception>
+    Task SetChannelPlaylistRangeAsync(int channelId, Models.PlaylistRange range);
+
+    /// <summary>Sets the playlist's playlist range; an empty range follows its profile.</summary>
+    /// <exception cref="ArgumentException">The values are not allowed.</exception>
+    Task SetPlaylistPlaylistRangeAsync(int playlistId, Models.PlaylistRange range);
+
     /// <summary>Persists locally cached avatar and/or banner file paths for a channel.</summary>
     Task UpdateChannelMediaPathsAsync(int channelId, string? thumbnailFilePath, string? bannerFilePath);
 

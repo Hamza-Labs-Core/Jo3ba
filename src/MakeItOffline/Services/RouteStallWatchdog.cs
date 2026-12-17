@@ -36,12 +36,19 @@ public sealed class RouteStallWatchdog
     private DateTime? _lastCheck;
     private long _mark;
     private bool _postProcessing;
+    private readonly long _minimumProgressBytes;
 
-    public RouteStallWatchdog(DateTime startUtc, TimeSpan? stallLimit = null, TimeSpan? checkAfter = null)
+    /// <param name="minimumProgressBytes">
+    /// Less new data than this is not progress. Routes use <see cref="MinimumProgressBytes"/>; the stall restart of
+    /// any download (Settings → Downloads) counts every byte, so only a download that receives nothing stalls.
+    /// </param>
+    public RouteStallWatchdog(DateTime startUtc, TimeSpan? stallLimit = null, TimeSpan? checkAfter = null,
+        long minimumProgressBytes = MinimumProgressBytes)
     {
         _lastProgress = startUtc;
         StallLimit = stallLimit ?? DefaultStallLimit;
         CheckAfter = checkAfter ?? DefaultCheckAfter;
+        _minimumProgressBytes = Math.Max(1, minimumProgressBytes);
     }
 
     public TimeSpan StallLimit { get; }
@@ -51,7 +58,7 @@ public sealed class RouteStallWatchdog
     /// <summary>The bytes of the current stream so far. A smaller number starts the next stream (the audio).</summary>
     public void ReportBytes(long downloadedBytes, DateTime nowUtc)
     {
-        if (downloadedBytes < _mark || downloadedBytes - _mark >= MinimumProgressBytes)
+        if (downloadedBytes < _mark || downloadedBytes - _mark >= _minimumProgressBytes)
         {
             _mark = downloadedBytes;
             _lastProgress = nowUtc;

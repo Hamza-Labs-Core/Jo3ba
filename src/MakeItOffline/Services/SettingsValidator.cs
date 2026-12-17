@@ -36,6 +36,9 @@ public static class SettingsFields
     public const string ProxyList = nameof(ProxyList);
     public const string NetworkLimits = nameof(NetworkLimits);
     public const string SourceAddress = nameof(SourceAddress);
+    public const string DownloadPause = nameof(DownloadPause);
+    public const string YtDlpWaits = nameof(YtDlpWaits);
+    public const string StalledDownloads = nameof(StalledDownloads);
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
     public const string ExternalPlayer = nameof(ExternalPlayer);
@@ -66,6 +69,7 @@ public sealed partial class SettingsValidator
         CheckCountries(settings.VpnCountries, problems);
         CheckProxy(settings.Proxy, problems);
         CheckNetworkOptions(settings.Network, problems);
+        CheckPacing(settings, problems);
         CheckBandwidthSchedule(settings.Bandwidth, problems);
         CheckSplunk(settings.Splunk, problems);
         CheckExternalPlayer(settings, problems);
@@ -202,6 +206,19 @@ public sealed partial class SettingsValidator
         {
             problems.Add(Error(SettingsFields.Proxy, string.Join(" ", result.Errors.Select(e => e.TrimEnd('.') + "."))));
         }
+    }
+
+    /// <summary>The pause between downloads, the waits yt-dlp makes and restarting stalled downloads.</summary>
+    private static void CheckPacing(AppSettings settings, List<SettingsProblem> problems)
+    {
+        if (settings.DelayBetweenDownloadsMaxMs > 0 && settings.DelayBetweenDownloadsMaxMs < settings.DelayBetweenDownloadsMs)
+            problems.Add(Error(SettingsFields.DownloadPause, Loc.T("SettingsValidator.LongestPauseBelowShortest")));
+
+        if (PacingArguments.Describe(settings.Pacing) is { } waits)
+            problems.Add(Error(SettingsFields.YtDlpWaits, waits));
+
+        if (settings.Pacing?.RestartStalledDownloads == true && PacingArguments.DescribeStall(settings.Pacing) is { } stall)
+            problems.Add(Error(SettingsFields.StalledDownloads, stall));
     }
 
     private static void CheckNetworkOptions(NetworkOptions? network, List<SettingsProblem> problems)

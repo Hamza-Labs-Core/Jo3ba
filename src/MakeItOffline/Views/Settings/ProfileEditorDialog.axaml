@@ -103,6 +103,35 @@
                             <TextBlock Text="{DynamicResource Loc.Profile.RemoveChaptersHint}" Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
+                        <!-- Playlist range: what a check of a channel or playlist with this profile reads and takes -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Loc.PlaylistRange.Title}" Classes="SectionHeader"/>
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.PlaylistRange.FromItem}"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.PlaylistStartName}"
+                                                   Minimum="1" Maximum="100000" Increment="1" FormatString="0"
+                                                   Watermark="{DynamicResource Loc.PlaylistRange.FirstItem}"
+                                                   Value="{Binding PlaylistStart}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.PlaylistRange.ToItem}"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.PlaylistEndName}"
+                                                   Minimum="1" Maximum="100000" Increment="1" FormatString="0"
+                                                   Watermark="{DynamicResource Loc.PlaylistRange.UsualNumber}"
+                                                   Value="{Binding PlaylistEnd}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.PlaylistRange.MaxNewShort}"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.MaxNewDownloadsName}"
+                                                   Minimum="1" Maximum="100000" Increment="1" FormatString="0"
+                                                   Watermark="{DynamicResource Loc.PlaylistRange.NoLimit}"
+                                                   Value="{Binding MaxNewDownloads}"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource Loc.Profile.PlaylistRangeHint}" Classes="Meta" TextWrapping="Wrap"/>
+                        </StackPanel>
+
                         <StackPanel Spacing="6">
                             <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.FileNameTemplate}" Classes="SectionHeader"/>
                             <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileFileNameTemplate}" Text="{Binding OutputTemplate}"

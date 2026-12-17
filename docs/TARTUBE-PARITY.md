@@ -4,11 +4,11 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 112 Done (78%), 22 Partial, 9 Missing.**
+**146 Tartube features checked: 115 Done (79%), 22 Partial, 9 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 43 | 37 | 6 | 0 | 86% |
+| [Downloading](#downloading) | 46 | 40 | 6 | 0 | 87% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 4 | 2 | 71% |
 | [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
 | [Search](#search) | 7 | 6 | 1 | 0 | 86% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **112** | **22** | **9** | **78%** |
+| **Total** | **146** | **115** | **22** | **9** | **79%** |
 
 ### Most important gaps
 
@@ -108,6 +108,9 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | DL41 | Download a video again | Done | `ReDownloadSelectedCommand` in Library; `tests/.../LibraryViewModelBatchTests.cs` | |
 | DL42 | Progress, per-job output, errors list | Done | Queue → Downloads, Operations, Terminal, Errors; `Services/SpeedMeter.cs`; `tests/.../QueueErrorsTabTests.cs` | |
 | DL43 | Merge or repair split video and audio downloads | Done | Automatic MKV re-merge in `DownloadService.cs`; Library → Tools → Repair Split (`Services/SplitDownloadRepairService.cs`); `tests/.../SplitDownloadRepairServiceTests.cs` | |
+| DL44 | Playlist range: items N to M, at most N new videos | Done | `Models/PlaylistRange.cs`; `SubscriptionService` (`--playlist-start`/`--playlist-end`); **Playlist range…** in a channel's or playlist's menu; profile editor → Playlist range; `tests/.../PlaylistRangeTests.cs`, `SubscriptionPlaylistRangeTests.cs` | Per channel or playlist, else from its download profile, like Tartube's per-object options. "At most N new videos" stops a check after N new videos; later checks take the rest. |
+| DL45 | Wait between downloads and between requests | Done | `DownloadThrottleService` (fixed or random pause); `Services/PacingArguments.cs` (`--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`); Settings → Downloads; `tests/.../PacingArgumentsTests.cs` | Global; a profile's extra arguments win over the yt-dlp waits. |
+| DL46 | Restart stalled downloads | Done | `DownloadService.RunStallWatchedAsync`; Settings → Downloads → Restart stalled downloads; `tests/.../DownloadStallRestartTests.cs` | On by default (Tartube: off): 5 minutes without progress, at most 3 restarts, then Failed. The part file is kept and resumed. Downloads on a VPN route switch route instead; live recordings and external downloaders are not watched. |
 
 ## Subscriptions, channels and playlists
 

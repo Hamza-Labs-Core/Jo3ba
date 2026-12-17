@@ -84,17 +84,25 @@ public class SubscriptionService : ISubscriptionService
     /// <summary>
     /// Creates options for fetching channel/playlist videos
     /// </summary>
-    private OptionSet CreateFetchOptions(string? vpnRoute)
+    private OptionSet CreateFetchOptions(string? vpnRoute) => CreateFetchOptions(vpnRoute, PlaylistRange.None);
+
+    /// <summary>
+    /// Options for fetching the videos of a channel or playlist: the items of <paramref name="range"/>, or the first
+    /// <see cref="MaxVideosToCheck"/> items when it has no end (yt-dlp --playlist-start and --playlist-end).
+    /// </summary>
+    private OptionSet CreateFetchOptions(string? vpnRoute, PlaylistRange range)
     {
         var options = new OptionSet
         {
-            // Fetch up to maxVideos entries (fetches multiple pages)
-            PlaylistEnd = MaxVideosToCheck,
             // Use Android player client to bypass YouTube's n-parameter JavaScript challenge
             ExtractorArgs = "youtube:player_client=android,web"
             // Note: We don't use FlatPlaylist because we need full metadata
             // (title, description, thumbnail, duration) for new videos
         };
+        range.ApplyTo(options, MaxVideosToCheck);
+        if (!range.IsEmpty)
+            _logger.LogInformation("Check reads a playlist range: {Range} (--playlist-start {Start} --playlist-end {End})",
+                range.Describe(), range.FirstItem, range.LastItem(MaxVideosToCheck));
         // Upcoming streams have no formats yet; without this yt-dlp drops them from the list with an error
         options.AddCustomOption("--ignore-no-formats-error", true);
         VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
@@ -229,8 +237,10 @@ public class SubscriptionService : ISubscriptionService
     private async Task<(RunResult<VideoData> Result, int[] Starts)> FetchChannelWithStartsAsync(Channel channel, CancellationToken cancellationToken = default)
     {
         var urls = channel.AllUrls;
+        var range = PlaylistRange.For(channel);
+        OptionSet CreateOptions(string? route) => CreateFetchOptions(route, range);
         if (urls.Count == 1)
-            return (await FetchThroughRouteAsync(urls[0], channel.VpnRoute, CreateFetchOptions, cancellationToken), [0]);
+            return (await FetchThroughRouteAsync(urls[0], channel.VpnRoute, CreateOptions, cancellationToken), [0]);
 
         var starts = new List<int>();
 
@@ -241,7 +251,7 @@ public class SubscriptionService : ISubscriptionService
         foreach (var url in urls)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await FetchThroughRouteAsync(url, channel.VpnRoute, CreateFetchOptions, cancellationToken);
+            var result = await FetchThroughRouteAsync(url, channel.VpnRoute, CreateOptions, cancellationToken);
             if (!result.Success || result.Data == null)
             {
                 _logger.LogWarning("Channel address failed: Channel={Channel}, URL={Url}", channel.Name, url);
@@ -390,7 +400,25 @@ public class SubscriptionService : ISubscriptionService
     /// <summary>
     /// The most entries a check of <paramref name="channel"/> reads: the limit for each of its addresses.
     /// </summary>
-    private static int MaxEntries(Channel channel) => MaxVideosToCheck * Math.Max(1, channel.AllUrls.Count);
+    private static int MaxEntries(Channel channel) =>
+        PlaylistRange.For(channel).ItemCount(MaxVideosToCheck) * Math.Max(1, channel.AllUrls.Count);
+
+    /// <summary>The most entries a check of <paramref name="playlist"/> reads: the items of its playlist range.</summary>
+    private static int MaxEntries(Playlist playlist) => PlaylistRange.For(playlist).ItemCount(MaxVideosToCheck);
+
+    /// <summary>
+    /// Whether a check that has taken <paramref name="newCount"/> new videos stops taking more (the playlist range's
+    /// "at most N new videos"). Says so in the log and, when given, the check's output.
+    /// </summary>
+    private bool ReachedMaxNew(PlaylistRange range, int newCount, string name, Action<string>? output = null)
+    {
+        if (!range.ReachedMax(newCount))
+            return false;
+        _logger.LogInformation("Check of {Name} took its most new videos ({Max}, playlist range); later checks take the rest",
+            name, range.MaxNew);
+        output?.Invoke($"[{DateTime.Now:HH:mm:ss}] Took the most new videos for one check ({range.MaxNew}, playlist range). The rest are taken by later checks.");
+        return true;
+    }
 
     private void LogStoppedEarly(Channel channel, KnownVideoLimit limit) =>
         _logger.LogInformation("Check of {ChannelName} (ID: {ChannelId}) stopped reading an address after {Limit} known videos in a row (setting)",
@@ -481,6 +509,28 @@ public class SubscriptionService : ISubscriptionService
         await _playlistRepository.SetVpnRouteAsync(playlistId, normalized);
         _logger.LogInformation("Playlist VPN route set: PlaylistId={PlaylistId}, Route={Route}",
             playlistId, normalized ?? "(app default)");
+    }
+
+    public async Task SetChannelPlaylistRangeAsync(int channelId, PlaylistRange range)
+    {
+        ValidateRange(range);
+        await _channelRepository.SetPlaylistRangeAsync(channelId, range);
+        _logger.LogInformation("Channel playlist range set: ChannelId={ChannelId}, Range={Range}",
+            channelId, range.IsEmpty ? "(from its profile)" : range.Describe());
+    }
+
+    public async Task SetPlaylistPlaylistRangeAsync(int playlistId, PlaylistRange range)
+    {
+        ValidateRange(range);
+        await _playlistRepository.SetPlaylistRangeAsync(playlistId, range);
+        _logger.LogInformation("Playlist playlist range set: PlaylistId={PlaylistId}, Range={Range}",
+            playlistId, range.IsEmpty ? "(from its profile)" : range.Describe());
+    }
+
+    private static void ValidateRange(PlaylistRange range)
+    {
+        if (PlaylistRange.Validate(range.Start, range.End, range.MaxNew) is { } problem)
+            throw new ArgumentException(problem, nameof(range));
     }
 
     public async Task UpdateChannelMediaPathsAsync(int channelId, string? thumbnailFilePath, string? bannerFilePath)
@@ -1257,6 +1307,8 @@ public class SubscriptionService : ISubscriptionService
                         }
                         else
                         {
+                            if (ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name))
+                                break;
                             limit.New();
                             var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: false);
                             if (isNew)
@@ -1414,6 +1466,8 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
+                if (ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, result.ToolOutput.Add))
+                    break;
                 limit.New();
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
                 if (result.NewVideos.All(v => v.Id != video.Id))
@@ -1572,6 +1626,8 @@ public class SubscriptionService : ISubscriptionService
                     continue;
                 }
 
+                if (ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, Log))
+                    break;
                 limit.New();
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
                 if (result.NewVideos.All(v => v.Id != video.Id))
@@ -1641,7 +1697,7 @@ public class SubscriptionService : ISubscriptionService
         {
             // Fetch latest videos from playlist using yt-dlp data fetch
             // Use options to fetch more than the first page
-            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, CreateFetchOptions);
+            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist)));
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(playlist.VpnRoute, GetCheckError(result.ErrorOutput));
 
@@ -1658,7 +1714,7 @@ public class SubscriptionService : ISubscriptionService
                 {
                     // Process each video entry from the playlist
                     var files = new SubscriptionFileCheck();
-                    foreach (var entry in entries.Take(MaxVideosToCheck))
+                    foreach (var entry in entries.Take(MaxEntries(playlist)))
                     {
                         if (string.IsNullOrEmpty(entry.ID))
                             continue;
@@ -1671,6 +1727,8 @@ public class SubscriptionService : ISubscriptionService
 
                         Video video;
                         bool isNewVideo = !isDownloaded; // New = not yet downloaded
+                        if (isNewVideo && ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name))
+                            break;
 
                         if (existingVideo == null)
                         {
@@ -1755,7 +1813,7 @@ public class SubscriptionService : ISubscriptionService
         try
         {
             // Use options to fetch more than the first page
-            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, CreateFetchOptions);
+            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist)));
 
             // Log yt-dlp output
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -1800,14 +1858,14 @@ public class SubscriptionService : ISubscriptionService
 
             var entryList = entries.ToList();
             result.TotalEntriesFound = entryList.Count;
-            var totalToProcess = Math.Min(entryList.Count, MaxVideosToCheck);
+            var totalToProcess = Math.Min(entryList.Count, MaxEntries(playlist));
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Total entries found: {entryList.Count}");
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
             var files = new SubscriptionFileCheck();
-            foreach (var entry in entryList.Take(MaxVideosToCheck))
+            foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
                 processed++;
                 if (string.IsNullOrEmpty(entry.ID))
@@ -1824,6 +1882,8 @@ public class SubscriptionService : ISubscriptionService
 
                 Video video;
                 bool isNewVideo = !isDownloaded; // New = not yet downloaded
+                if (isNewVideo && ReachedMaxNew(PlaylistRange.For(playlist), result.NewVideos.Count, playlist.Name, result.ToolOutput.Add))
+                    break;
 
                 if (existingVideo == null)
                 {
@@ -1939,7 +1999,7 @@ public class SubscriptionService : ISubscriptionService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, CreateFetchOptions, cancellationToken);
+            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist)), cancellationToken);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
             {
@@ -1982,14 +2042,14 @@ public class SubscriptionService : ISubscriptionService
 
             var entryList = entries.ToList();
             result.TotalEntriesFound = entryList.Count;
-            var totalToProcess = Math.Min(entryList.Count, MaxVideosToCheck);
+            var totalToProcess = Math.Min(entryList.Count, MaxEntries(playlist));
             Log($"[{DateTime.Now:HH:mm:ss}] Total entries found: {entryList.Count}");
             Log($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
             var files = new SubscriptionFileCheck();
-            foreach (var entry in entryList.Take(MaxVideosToCheck))
+            foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 processed++;
@@ -2007,6 +2067,8 @@ public class SubscriptionService : ISubscriptionService
 
                 Video video;
                 bool isNewVideo = !isDownloaded;
+                if (isNewVideo && ReachedMaxNew(PlaylistRange.For(playlist), result.NewVideos.Count, playlist.Name, Log))
+                    break;
 
                 if (existingVideo == null)
                 {

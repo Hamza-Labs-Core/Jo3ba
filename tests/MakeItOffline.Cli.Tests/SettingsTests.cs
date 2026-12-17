@@ -555,6 +555,73 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DownloadWaitsAndStallRestart_ShouldBeSavedAndSentToYtDlp()
+    {
+        await PageAsync("Downloads");
+        await app.RunAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
+        var pause = (await app.RunAsync("get", "Pause between downloads")).Trim();
+        // A longest pause below the pause is refused until it is fixed
+        await app.RunAsync("set", "Pause between downloads", "2");
+        await app.RunAsync("set", "Longest pause between downloads", "1");
+        await app.RunAsync("wait", "text:The longest pause between downloads is shorter than the pause.");
+        await app.RunAsync("set", "Longest pause between downloads", "4");
+        await app.RunAsync("set", "Wait between requests", "1");
+        await app.RunAsync("set", "Wait before each download", "1");
+        await app.RunAsync("set", "Longest wait before each download", "2");
+        await app.RunAsync("set", "Stalled after", "7");
+        await app.RunAsync("set", "Restarts before failing", "2");
+        await SaveAsync();
+        try
+        {
+            var settings = app.ReadSettings();
+            settings.DelayBetweenDownloadsMs.Should().Be(2000);
+            settings.DelayBetweenDownloadsMaxMs.Should().Be(4000);
+            settings.Pacing.SleepRequestsSeconds.Should().Be(1);
+            settings.Pacing.SleepIntervalSeconds.Should().Be(1);
+            settings.Pacing.MaxSleepIntervalSeconds.Should().Be(2);
+            settings.Pacing.RestartStalledDownloads.Should().BeTrue();
+            settings.Pacing.StallMinutes.Should().Be(7);
+            settings.Pacing.MaxStallRestarts.Should().Be(2);
+
+            // Off hides its two rows
+            await app.RunAsync("set", "Restart stalled downloads", "off");
+            await app.RunAsync("wait", "Stalled after", "--gone");
+            await app.RunAsync("set", "Restart stalled downloads", "on");
+            await app.RunAsync("click", "button:Close");
+
+            const string id = "waitopts001";
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "#AddUrlButton");
+            await app.RunAsync("type", "textbox:URL", $"https://www.youtube.com/watch?v={id}");
+            await app.RunAsync("click", "button:Add");
+            await app.RunAsync("click", "Start queue");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.ReadYtDlpLogAsync()).Any(l =>
+                    l.Contains(id) &&
+                    Regex.IsMatch(l, @"(?<!\S)--sleep-requests ""?1""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(--sleep-interval|--min-sleep-interval) ""?1""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--max-sleep-interval ""?2""?(?!\S)")),
+                "yt-dlp is given the waits", 60);
+        }
+        finally
+        {
+            // Put back by hand: resetting the whole page would also reset the download folder
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Downloads");
+            await app.RunAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
+            await app.RunAsync("set", "Longest pause between downloads", "0");
+            await app.RunAsync("set", "Pause between downloads", pause);
+            await app.RunAsync("set", "Wait between requests", "0");
+            await app.RunAsync("set", "Longest wait before each download", "0");
+            await app.RunAsync("set", "Wait before each download", "0");
+            await app.RunAsync("set", "Stalled after", "5");
+            await app.RunAsync("set", "Restarts before failing", "3");
+            await SaveAsync();
+            app.ReadSettings().DelayBetweenDownloadsMaxMs.Should().Be(0);
+        }
+    }
+
+    [Fact]
     public async Task DownloadFolder_ShouldComeFromTheFolderDialog()
     {
         await PageAsync("Downloads");

@@ -116,6 +116,18 @@ public partial class AppSettings : ObservableObject
     private int _delayBetweenDownloadsMs = 1000;
 
     /// <summary>
+    /// The longest pause between starting downloads, in milliseconds. When it is above
+    /// <see cref="DelayBetweenDownloadsMs"/>, each pause is a random time between the two (like Tartube's random
+    /// delay between downloads); otherwise every pause is <see cref="DelayBetweenDownloadsMs"/>. Default: 0 (fixed).
+    /// </summary>
+    [ObservableProperty]
+    private int _delayBetweenDownloadsMaxMs;
+
+    /// <summary>The waits yt-dlp makes and restarting stalled downloads (Settings → Downloads).</summary>
+    [ObservableProperty]
+    private DownloadPacing _pacing = new DownloadPacing();
+
+    /// <summary>
     /// Maximum concurrent downloads per domain (e.g., youtube.com)
     /// Default: 2
     /// </summary>
