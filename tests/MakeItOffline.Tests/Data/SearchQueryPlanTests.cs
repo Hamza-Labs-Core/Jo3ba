@@ -132,7 +132,7 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
 
         var plan = await PlanOfLastQueryAsync();
 
-        plan.Should().Contain("USING INDEX", plan);
+        plan.Should().MatchRegex(@"USING (COVERING )?INDEX IX_Videos_(ChannelId_)?UploadDate", plan);
         plan.Should().NotContain("TEMP B-TREE", $"the order comes from an index:\n{plan}");
     }
 
