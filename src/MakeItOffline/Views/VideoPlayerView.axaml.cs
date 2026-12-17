@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
-using Avalonia.VisualTree;
 using LibVLCSharp.Avalonia;
 using LibVLCSharp.Shared;
 using MakeItOffline.Avalonia.ViewModels;
@@ -26,7 +25,7 @@ public partial class VideoPlayerView : UserControl
     {
         InitializeComponent();
 
-        // The keys are read from the window the player is in, not from this view: see OnAttachedToVisualTree
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         // Where each press lands, on the way down: shows whether a click on the native video reached the player
         AddHandler(PointerPressedEvent, (_, e) => Serilog.Log.Debug("Pointer pressed in the player on {Control} at {Point}",
             e.Source?.GetType().Name, e.GetPosition(this)), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -48,26 +47,26 @@ public partial class VideoPlayerView : UserControl
     private TopLevel? _keyWindow;
 
     /// <summary>
-    /// The player's keys are read on the way down from its window, so they work wherever the keyboard focus is in it.
-    /// Read from this view, they reached the player only while the focus was inside it: on macOS, Space after a click
-    /// on the video or Esc after going fullscreen now and then never reached it, while the app was in front and the
-    /// player window active (seen with the real keys in the video-clicks job of the pull request checks). The view is
-    /// always alone in its window (the player window, or the screen tour's host).
+    /// Logs every key that comes to the player's window, wherever the focus is in it, before anything handles it: shows
+    /// whether a key pressed in the player reached the app at all. The window has no text to type in.
     /// </summary>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _keyWindow?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _keyWindow?.RemoveHandler(KeyDownEvent, LogKey);
         _keyWindow = TopLevel.GetTopLevel(this);
-        _keyWindow?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _keyWindow?.AddHandler(KeyDownEvent, LogKey, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _keyWindow?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _keyWindow?.RemoveHandler(KeyDownEvent, LogKey);
         _keyWindow = null;
         base.OnDetachedFromVisualTree(e);
     }
+
+    private static void LogKey(object? sender, KeyEventArgs e) =>
+        Serilog.Log.Debug("Key {Key} came to the player window, focus on {Control}", e.Key, e.Source?.GetType().Name);
 
     private void OnLoaded(object? sender, LogicalTreeAttachmentEventArgs e)
     {
@@ -229,8 +228,6 @@ public partial class VideoPlayerView : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        // Every key that comes to the player window, before anything handles it: the window has no text to type in
-        Serilog.Log.Debug("Key {Key} came to the player window, focus on {Control}", e.Key, e.Source?.GetType().Name);
         if (DataContext is not VideoPlayerViewModel viewModel)
             return;
         if (_openMenu?.IsOpen == true)
@@ -238,10 +235,6 @@ public partial class VideoPlayerView : UserControl
         // Leave typing, drop-downs and shortcuts with modifiers (Alt+F, Ctrl+Left...) to the focused control
         if (e.KeyModifiers != KeyModifiers.None || e.Source is TextBox or ComboBox ||
             (e.Source is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down))
-            return;
-        // A focused control of the window outside the player, such as a title bar button, keeps its own keys
-        if (e.Source is InputElement { Focusable: true } outside && outside is not TopLevel && outside != this &&
-            !this.IsVisualAncestorOf(outside))
             return;
 
         var handled = true;
@@ -366,7 +359,6 @@ public partial class VideoPlayerView : UserControl
 
         if (handled)
         {
-            Serilog.Log.Debug("Player key {Key} on {Control}", e.Key, e.Source?.GetType().Name);
             e.Handled = true;
         }
     }
