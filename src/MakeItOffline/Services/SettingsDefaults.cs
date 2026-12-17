@@ -59,6 +59,7 @@ public static class SettingsDefaults
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
+                    download.FileNames = defaults.Download.FileNames.Clone();
                     download.UseDownloadArchive = defaults.Download.UseDownloadArchive;
                     download.DownloadArchivePath = defaults.Download.DownloadArchivePath;
                 });

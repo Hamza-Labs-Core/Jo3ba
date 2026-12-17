@@ -28,17 +28,12 @@ public static class ProfileValidator
         "--config-location", "--config-locations", "--batch-file", "-a", "--download-archive"
     ];
 
-    private static readonly char[] FolderSeparators = ['/', '\\'];
-
-    /// <summary>Characters Windows does not allow in a file name.</summary>
-    private static readonly char[] NotInFileNames = ['<', '>', ':', '"', '|', '?', '*'];
-
     /// <summary>The first problem of the profile, or null when it can be saved.</summary>
     public static string? Validate(DownloadProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         return ValidateName(profile.Name)
-            ?? ValidateOutputTemplate(profile.OutputTemplate)
+            ?? FileNameTemplate.ValidateRules(profile.GetFileNameRules())
             ?? ValidateCustomArguments(profile.CustomArguments)
             ?? ValidateRemoveChapters(profile.RemoveChapters)
             ?? ValidateExternalDownloader(profile.ExternalDownloader)
@@ -104,28 +99,10 @@ public static class ProfileValidator
     }
 
     /// <summary>
-    /// A file-name template only: videos already go into their channel's or playlist's folder.
+    /// A file-name template only: videos already go into their channel's or playlist's folder. See
+    /// <see cref="FileNameTemplate.Validate"/>.
     /// </summary>
-    public static string? ValidateOutputTemplate(string? template)
-    {
-        if (string.IsNullOrWhiteSpace(template))
-            return null;
-        if (template.Length > MaxTemplateLength)
-            return $"The file-name template must be {MaxTemplateLength} characters or less.";
-
-        if (template.IndexOfAny(FolderSeparators) >= 0)
-            return "The file-name template is a file name only: '/' and '\\' would put the file in another folder. Videos already go into their channel's or playlist's folder.";
-        if (template.Contains("..", StringComparison.Ordinal))
-            return "The file-name template cannot contain '..'.";
-        if (template.Contains("%(channel)s", StringComparison.Ordinal) || template.Contains("%(uploader)s", StringComparison.Ordinal))
-            return "The file-name template cannot use %(channel)s or %(uploader)s: videos already go into their channel's folder.";
-        if (!template.Contains("%(ext)s", StringComparison.Ordinal))
-            return "The file-name template must contain %(ext)s, so files keep their type (for example %(title)s.%(ext)s).";
-        var bad = template.Where(c => NotInFileNames.Contains(c)).Distinct().ToArray();
-        return bad.Length > 0
-            ? $"The file-name template contains {string.Join(" ", bad.Select(c => $"'{c}'"))}, which cannot be in a file name."
-            : null;
-    }
+    public static string? ValidateOutputTemplate(string? template) => FileNameTemplate.Validate(template);
 
     /// <summary>
     /// "Remove chapters matching": a regular expression for chapter titles, or a time range that starts with '*'

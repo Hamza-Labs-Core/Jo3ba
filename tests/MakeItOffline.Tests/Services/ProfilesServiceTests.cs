@@ -321,7 +321,6 @@ public class ProfilesServiceTests : IDisposable
 
     [Theory]
     [InlineData("%(uploader)s/%(title)s.%(ext)s")]
-    [InlineData("%(channel)s - %(title)s.%(ext)s")]
     [InlineData("..%(title)s.%(ext)s")]
     public async Task CreateProfileAsync_WithATemplateThatLeavesTheChannelFolder_ShouldBeRefused(string template)
     {

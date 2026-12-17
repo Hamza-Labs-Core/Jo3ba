@@ -135,6 +135,51 @@ public class DownloadProfile
     /// </summary>
     public string? OutputTemplate { get; set; }
 
+    /// <summary>File names of ASCII letters, digits, '-' and '_' only (--restrict-filenames).</summary>
+    public bool RestrictFileNames { get; set; }
+
+    /// <summary>File names Windows accepts, also on Linux and macOS (--windows-filenames).</summary>
+    public bool WindowsFileNames { get; set; }
+
+    /// <summary>The most characters a file name has before its extension (--trim-filenames); null has no limit.</summary>
+    public int? MaxFileNameLength { get; set; }
+
+    /// <summary>Characters replaced in the title and the other text fields of the file name.</summary>
+    public string? ReplaceCharacters { get; set; }
+
+    /// <summary>What <see cref="ReplaceCharacters"/> become; null is "_", empty removes them.</summary>
+    public string? ReplaceCharactersWith { get; set; }
+
+    /// <summary>
+    /// The profile's file-name rules, or null when it sets none (then the download follows Settings). See
+    /// <see cref="Services.FileNameTemplate.Resolve"/>.
+    /// </summary>
+    public FileNameRules? GetFileNameRules()
+    {
+        var rules = new FileNameRules
+        {
+            Template = string.IsNullOrWhiteSpace(OutputTemplate) ? null : OutputTemplate.Trim(),
+            RestrictToAscii = RestrictFileNames,
+            WindowsSafe = WindowsFileNames,
+            MaxLength = MaxFileNameLength is > 0 ? MaxFileNameLength : null,
+            ReplaceCharacters = string.IsNullOrEmpty(ReplaceCharacters) ? null : ReplaceCharacters,
+            ReplaceWith = ReplaceCharactersWith ?? "_"
+        };
+        return rules.HasAny ? rules : null;
+    }
+
+    /// <summary>Stores <paramref name="rules"/> in the profile's columns; null clears them.</summary>
+    public void SetFileNameRules(FileNameRules? rules)
+    {
+        var normalized = rules?.Normalized();
+        OutputTemplate = normalized?.Template;
+        RestrictFileNames = normalized?.RestrictToAscii ?? false;
+        WindowsFileNames = normalized?.WindowsSafe ?? false;
+        MaxFileNameLength = normalized?.MaxLength;
+        ReplaceCharacters = normalized?.ReplaceCharacters;
+        ReplaceCharactersWith = normalized?.ReplaceCharacters == null ? null : normalized.ReplaceWith;
+    }
+
     /// <summary>
     /// Extra yt-dlp options (advanced users). Options that would move files or run programs are refused.
     /// </summary>
@@ -248,6 +293,22 @@ public class DownloadProfile
         {
             options.Add("-o");
             options.Add(OutputTemplate);
+        }
+
+        if (RestrictFileNames)
+        {
+            options.Add("--restrict-filenames");
+        }
+
+        if (WindowsFileNames)
+        {
+            options.Add("--windows-filenames");
+        }
+
+        if (MaxFileNameLength is > 0)
+        {
+            options.Add("--trim-filenames");
+            options.Add(MaxFileNameLength.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         // Custom arguments
@@ -409,6 +470,11 @@ public class DownloadProfile
             IsBuiltIn = false,
             IsDefault = false,
             OutputTemplate = OutputTemplate,
+            RestrictFileNames = RestrictFileNames,
+            WindowsFileNames = WindowsFileNames,
+            MaxFileNameLength = MaxFileNameLength,
+            ReplaceCharacters = ReplaceCharacters,
+            ReplaceCharactersWith = ReplaceCharactersWith,
             ExternalDownloader = ExternalDownloader,
             ExternalDownloaderArgs = ExternalDownloaderArgs,
             Aria2Path = Aria2Path,

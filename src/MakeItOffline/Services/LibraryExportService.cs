@@ -812,6 +812,7 @@ public class LibraryExportService : ILibraryExportService
             DownloadFolder = channel.DownloadFolder,
             ExtraUrls = channel.ExtraUrls,
             VpnRoute = channel.VpnRoute,
+            FileNames = channel.FileNames,
             AutoDelete = channel.AutoDelete,
             AutoDeleteOlderThanDays = channel.AutoDeleteOlderThanDays
         };
@@ -844,6 +845,7 @@ public class LibraryExportService : ILibraryExportService
                 .ToList(),
             DownloadFolder = playlist.DownloadFolder,
             VpnRoute = playlist.VpnRoute,
+            FileNames = playlist.FileNames,
             AutoDelete = playlist.AutoDelete,
             AutoDeleteOlderThanDays = playlist.AutoDeleteOlderThanDays
         };
@@ -902,6 +904,11 @@ public class LibraryExportService : ILibraryExportService
             IsBuiltIn = profile.IsBuiltIn,
             IsDefault = profile.IsDefault,
             OutputTemplate = profile.OutputTemplate,
+            RestrictFileNames = profile.RestrictFileNames,
+            WindowsFileNames = profile.WindowsFileNames,
+            MaxFileNameLength = profile.MaxFileNameLength,
+            ReplaceCharacters = profile.ReplaceCharacters,
+            ReplaceCharactersWith = profile.ReplaceCharactersWith,
             CustomArguments = profile.CustomArguments,
             Description = profile.Description,
             CreatedAt = profile.CreatedAt,
@@ -1038,6 +1045,8 @@ public class LibraryExportService : ILibraryExportService
 
         if (!string.IsNullOrWhiteSpace(export.VpnRoute) && (replace || string.IsNullOrWhiteSpace(channel.VpnRoute)))
             channel.VpnRoute = export.VpnRoute;
+        if (FileNameRules.FromJson(export.FileNames) is { } channelNames && (replace || channel.FileNames == null))
+            channel.FileNames = channelNames.ToJson();
     }
 
     private void MergeChannelData(ExportChannel export, Channel existing)
@@ -1074,6 +1083,8 @@ public class LibraryExportService : ILibraryExportService
             playlist.DownloadFolder = export.DownloadFolder;
         if (!string.IsNullOrWhiteSpace(export.VpnRoute))
             playlist.VpnRoute = export.VpnRoute;
+        if (FileNameRules.FromJson(export.FileNames) is { } playlistNames)
+            playlist.FileNames = playlistNames.ToJson();
     }
 
     private void MergePlaylistData(ExportPlaylist export, Playlist existing)
@@ -1116,6 +1127,11 @@ public class LibraryExportService : ILibraryExportService
         profile.IsBuiltIn = export.IsBuiltIn;
         profile.IsDefault = export.IsDefault;
         profile.OutputTemplate = export.OutputTemplate;
+        profile.RestrictFileNames = export.RestrictFileNames;
+        profile.WindowsFileNames = export.WindowsFileNames;
+        profile.MaxFileNameLength = export.MaxFileNameLength;
+        profile.ReplaceCharacters = export.ReplaceCharacters;
+        profile.ReplaceCharactersWith = export.ReplaceCharactersWith;
         profile.CustomArguments = export.CustomArguments;
         profile.Description = export.Description;
         profile.CreatedAt = export.CreatedAt;

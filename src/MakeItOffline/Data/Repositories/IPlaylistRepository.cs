@@ -37,6 +37,12 @@ public interface IPlaylistRepository
     /// <exception cref="InvalidOperationException">The playlist does not exist.</exception>
     Task SetDownloadProfileAsync(int playlistId, int? profileId);
 
+    /// <summary>
+    /// Sets (or, with null or rules that set nothing, clears) the playlist's own file-name rules, changing nothing else.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The playlist does not exist.</exception>
+    Task SetFileNamesAsync(int playlistId, Models.FileNameRules? rules);
+
     /// <summary>Sets or clears a playlist's custom download folder; null follows the default library folder.</summary>
     Task SetDownloadFolderAsync(int playlistId, string? downloadFolder);
 

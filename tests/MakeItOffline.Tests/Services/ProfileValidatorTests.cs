@@ -16,6 +16,8 @@ public sealed class ProfileValidatorTests
     [InlineData("")]
     [InlineData("%(title)s.%(ext)s")]
     [InlineData("%(upload_date)s - %(title)s [%(id)s].%(ext)s")]
+    [InlineData("%(channel)s - %(title)s.%(ext)s")]
+    [InlineData("%(uploader)s - %(title)s.%(ext)s")]
     public void FileNameTemplate_ShouldAcceptFileNames(string? template)
     {
         ProfileValidator.ValidateOutputTemplate(template).Should().BeNull();
@@ -25,8 +27,6 @@ public sealed class ProfileValidatorTests
     [InlineData("%(uploader)s/%(title)s.%(ext)s", "folder")]
     [InlineData(@"Music\%(title)s.%(ext)s", "folder")]
     [InlineData("..%(title)s.%(ext)s", "..")]
-    [InlineData("%(channel)s - %(title)s.%(ext)s", "%(channel)s")]
-    [InlineData("%(uploader)s - %(title)s.%(ext)s", "%(uploader)s")]
     [InlineData("%(title)s", "%(ext)s")]
     [InlineData("%(title)s?.%(ext)s", "cannot be in a file name")]
     public void FileNameTemplate_ShouldRefuseWhatWouldLeaveTheChannelFolder(string template, string reason)

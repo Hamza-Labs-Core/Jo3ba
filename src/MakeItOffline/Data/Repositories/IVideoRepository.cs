@@ -65,6 +65,12 @@ public interface IVideoRepository
     Task<PlaylistProfile?> GetPlaylistProfileAsync(int videoId);
 
     /// <summary>
+    /// The playlist of the library that holds the video, for its file name: the first (alphabetical by name) with
+    /// its own file-name rules, else the first. Its index counts from 1 in the playlist's order. Null when none holds it.
+    /// </summary>
+    Task<Services.PlaylistPlace?> GetPlaylistPlaceAsync(int videoId);
+
+    /// <summary>
     /// A channel's download folder. A channel without one is given the folder holding most of its downloaded
     /// videos (outside the app's own download folder), else a folder named after it in the folder where the
     /// other channels' folders are (or <paramref name="fallbackLibraryFolder"/> when no channel has a folder);

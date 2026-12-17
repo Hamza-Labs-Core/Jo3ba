@@ -465,6 +465,26 @@ public partial class SubscriptionService : ISubscriptionService
             playlistId, profileId?.ToString() ?? "none (Settings)");
     }
 
+    public async Task SetChannelFileNamesAsync(int channelId, Models.FileNameRules? rules)
+    {
+        var problem = FileNameTemplate.ValidateRules(rules);
+        if (problem != null)
+            throw new ArgumentException(problem, nameof(rules));
+        await _channelRepository.SetFileNamesAsync(channelId, rules);
+        _logger.LogInformation("Channel file names set: ChannelId={ChannelId}, FileNames={FileNames}",
+            channelId, rules is { HasAny: true } ? rules.ToString() : "none (profile or Settings)");
+    }
+
+    public async Task SetPlaylistFileNamesAsync(int playlistId, Models.FileNameRules? rules)
+    {
+        var problem = FileNameTemplate.ValidateRules(rules);
+        if (problem != null)
+            throw new ArgumentException(problem, nameof(rules));
+        await _playlistRepository.SetFileNamesAsync(playlistId, rules);
+        _logger.LogInformation("Playlist file names set: PlaylistId={PlaylistId}, FileNames={FileNames}",
+            playlistId, rules is { HasAny: true } ? rules.ToString() : "none (profile or Settings)");
+    }
+
     public async Task SetChannelDownloadFolderAsync(int channelId, string? downloadFolder)
     {
         var normalized = ValidateDownloadFolder(downloadFolder);

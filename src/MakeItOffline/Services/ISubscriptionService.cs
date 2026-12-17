@@ -57,6 +57,18 @@ public interface ISubscriptionService
     Task SetPlaylistDownloadProfileAsync(int playlistId, int? profileId);
 
     /// <summary>
+    /// Sets a channel's own file-name rules; null (or rules that set nothing) follows its profile and Settings.
+    /// </summary>
+    /// <exception cref="ArgumentException">The rules are not allowed (the message says why).</exception>
+    Task SetChannelFileNamesAsync(int channelId, Models.FileNameRules? rules);
+
+    /// <summary>
+    /// Sets a playlist's own file-name rules; null (or rules that set nothing) follows its profile and Settings.
+    /// </summary>
+    /// <exception cref="ArgumentException">The rules are not allowed (the message says why).</exception>
+    Task SetPlaylistFileNamesAsync(int playlistId, Models.FileNameRules? rules);
+
+    /// <summary>
     /// Sets the custom download folder for a channel (may be shared with other channels); null or blank follows default.
     /// </summary>
     Task SetChannelDownloadFolderAsync(int channelId, string? downloadFolder);

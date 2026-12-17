@@ -42,6 +42,7 @@ public static class SettingsFields
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
     public const string ExternalPlayer = nameof(ExternalPlayer);
+    public const string FileNames = nameof(FileNames);
 }
 
 /// <summary>
@@ -73,7 +74,17 @@ public sealed partial class SettingsValidator
         CheckBandwidthSchedule(settings.Bandwidth, problems);
         CheckSplunk(settings.Splunk, problems);
         CheckExternalPlayer(settings, problems);
+        CheckFileNames(settings.Download?.FileNames, problems);
         return problems;
+    }
+
+    private static void CheckFileNames(FileNameRules? rules, List<SettingsProblem> problems)
+    {
+        var problem = FileNameTemplate.ValidateRules(rules);
+        if (problem != null)
+        {
+            problems.Add(Error(SettingsFields.FileNames, problem));
+        }
     }
 
     private void CheckDownloadFolder(string? folder, List<SettingsProblem> problems)

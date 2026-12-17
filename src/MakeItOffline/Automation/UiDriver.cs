@@ -358,7 +358,7 @@ public sealed class UiDriver
         await ElementActions.EnsureUsableAsync(owner, a.Has("force"));
         var path = a.Values.Skip(1).ToList();
 
-        var close = ElementActions.OpenMenu(owner);
+        var close = await ElementActions.OpenMenuAsync(owner);
         await SettleAsync();
 
         if (path.Count == 0)
@@ -389,7 +389,7 @@ public sealed class UiDriver
     {
         var owner = await _finder.FindAsync(a.Required(0, "selector"), a.Window);
         await ElementActions.EnsureUsableAsync(owner, a.Has("force"));
-        ElementActions.OpenMenu(owner);
+        await ElementActions.OpenMenuAsync(owner);
         await SettleAsync();
         return $"Opened the menu of {ElementFinder.Describe(owner)}";
     }

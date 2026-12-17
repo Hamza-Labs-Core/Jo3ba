@@ -836,6 +836,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Download profile…");
         await DoAsync("vm", "set", "Subscriptions.EditProfileError", "Example");
         await LookAsync();
+        // Its own file names: the editor opens under the switch, with a refused template showing why
+        await DoAsync("check", "Its own file names");
+        await DoAsync("type", "File-name template", "%(title)s");
+        await LookAsync();
         await DoAsync("click", "button:Cancel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Download folder…");
         await DoAsync("vm", "set", "Subscriptions.EditDownloadFolderError", "Example");
@@ -1198,6 +1202,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Play videos with", "Built-in player");
 
         await DoAsync("click", "item:Downloads");
+        await FileNamesAsync();
         await DoAsync("set", "expander:Advanced: unfinished files", "on");
         await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
         await DoAsync("set", "Use yt-dlp download archive", "on");
@@ -1337,6 +1342,25 @@ internal sealed class Tour(AppFixture app)
     /// <summary>
     /// The Download profiles section, and its editor for a new, cloned and own profile, with errors.
     /// </summary>
+    /// <summary>Settings → Downloads → File names: a refused template, a preset, the options, then back to the default.</summary>
+    private async Task FileNamesAsync()
+    {
+        await DoAsync("type", "File-name template", "%(nosuchfield)s.%(ext)s");
+        await LookAsync();
+        await DoAsync("click", "button:Channel - Title");
+        await DoAsync("check", "Only plain letters, digits, - and _ (no spaces or accents)");
+        await DoAsync("check", "Names that also work on Windows");
+        await DoAsync("set", "Maximum file-name length", "80");
+        await DoAsync("type", "Characters to replace", "#&");
+        await DoAsync("type", "Replace with", "-");
+        await LookAsync();
+        await DoAsync("clear", "Characters to replace");
+        await DoAsync("set", "Maximum file-name length", "0");
+        await DoAsync("uncheck", "Names that also work on Windows");
+        await DoAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
+        await DoAsync("clear", "File-name template");
+    }
+
     private async Task ProfilesAsync()
     {
         const string profiles = "#ProfilesList";
