@@ -1,12 +1,12 @@
 # Roadmap
 
-Where Jo3ba is and what comes next. Updated for **0.3.50-beta**. The release history is in [CHANGELOG.md](CHANGELOG.md).
+Where Jo3ba is and what comes next. Updated for **0.3.51-beta**. The release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Where things stand
 
 The desktop app for Windows, Linux and macOS (Apple Silicon) is in beta. The original plan's phases 1–3 have shipped: download queue and profiles, subscriptions with checks, schedules and rules, the library with search, folders, tags and collections, Tartube import, the built-in player, backups, tray and notifications, and in-app updates.
 
-[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 154 Tartube features, 93 are done, 32 partial and 29 missing.
+[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 154 Tartube features, 94 are done, 32 partial and 28 missing.
 
 ## Next: close the gaps Tartube users notice
 
@@ -17,11 +17,10 @@ Taken from the parity report, in order:
 3. Cut clips and remove slices from a video already downloaded, with a Video Clips folder.
 4. Add a Temporary folder emptied at shutdown.
 5. Show downloaded comments and video timestamps.
-6. Add a channel's playlists from the channel.
-7. Pick a format, and list subtitles, before downloading.
-8. Download the ticked channels ("Download Selected").
-9. Other limits at set hours: a second speed, another number of downloads, chosen days.
-10. Restart stalled downloads on any connection, not only on a VPN route.
+6. Pick a format, and list subtitles, before downloading.
+7. Download the ticked channels ("Download Selected").
+8. Other limits at set hours: a second speed, another number of downloads, chosen days.
+9. Restart stalled downloads on any connection, not only on a VPN route.
 
 ## Goals
 

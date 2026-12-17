@@ -425,6 +425,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         NewSubscriptionUrl = string.Empty;
         NewSubscriptionAutoDownload = false;
         NewSubscriptionProfile = ProfileChoice.UseSettings;
+        ClearNewChannelSourceChoices();
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
         AddResultSummary = string.Empty;
         AddResultDetails = string.Empty;
@@ -434,7 +435,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [RelayCommand]
     private void CloseAddSubscriptionDialog()
     {
-        if (IsAddingMany)
+        if (IsAddingMany || IsAddingChannelSources)
             return;
         IsAddSubscriptionDialogOpen = false;
         AddResultSummary = string.Empty;
@@ -467,7 +468,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
     public bool HasAddResult => !string.IsNullOrEmpty(AddResultSummary);
 
     /// <summary>The add buttons show until the addresses are added; then the result and Close.</summary>
-    public bool CanAddSubscription => !IsAddingMany && !HasAddResult;
+    public bool CanAddSubscription => !IsAddingMany && !IsAddingChannelSources && !HasAddResult;
 
     /// <summary>What "Copy result" copies: the summary and every line.</summary>
     public string AddResultText => string.IsNullOrEmpty(AddResultDetails)
@@ -492,6 +493,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         try
         {
             var url = urls[0];
+            var sourceKinds = NewChannelSourceKinds;
 
             // Determine if it's a channel or playlist
             if (SubscriptionUrls.IsPlaylistUrl(url))
@@ -515,6 +517,14 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
                     new { Type = "Channel", Id = channel.Id, Name = channel.Name, AutoDownload = NewSubscriptionAutoDownload });
                 await ApplyNewSubscriptionProfileAsync(channel.Id, null);
+                if (sourceKinds != ChannelSourceKinds.None)
+                {
+                    // The dialog stays open to show which tabs and playlists were added
+                    await AddNewChannelSourcesAsync(channel, sourceKinds);
+                    await LoadSubscriptionsAsync();
+                    await LoadStatsAsync();
+                    return;
+                }
             }
 
             IsAddSubscriptionDialogOpen = false;

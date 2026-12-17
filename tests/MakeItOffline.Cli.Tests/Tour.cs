@@ -891,8 +891,43 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Close");
         await app.ForgetChannelAsync("Tour misplaced");
 
+        await ChannelSourcesAsync();
         await AddManyAsync();
         await ImportSubscriptionsAsync();
+    }
+
+    /// <summary>
+    /// A channel's tabs and playlists: + Add with its four checkboxes, for a channel without a Shorts tab; then
+    /// "Add its playlists, Shorts and Streams…" of the seeded channel: listed, chosen, added and closed.
+    /// </summary>
+    private async Task ChannelSourcesAsync()
+    {
+        await DoAsync("click", "+ Add");
+        await DoAsync("type", "textbox:URL", "https://www.youtube.com/@tournoshorts");
+        await DoAsync("click", "checkbox:Videos tab");
+        await DoAsync("click", "checkbox:Shorts tab");
+        await DoAsync("click", "checkbox:Live tab");
+        await DoAsync("click", "checkbox:Its playlists");
+        await LookAsync();
+        await DoAsync("click", "button:Add Subscription");
+        await DoAsync("wait", "text:1 not available", "--timeout", "60");
+        await DoAsync("click", "expander:What happened to each URL");
+        await LookAsync();
+        await DoAsync("click", "button:Close");
+        await app.ForgetChannelsAtAsync("@tournoshorts");
+
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Add its playlists, Shorts and Streams…");
+        await DoAsync("wait", "checkbox:Fake playlist 1 of seeded", "--timeout", "60");
+        await LookAsync();
+        await DoAsync("click", "button:Choose all tabs and playlists");
+        await DoAsync("click", "button:Choose no tabs or playlists");
+        await DoAsync("click", "checkbox:Fake playlist 1 of seeded");
+        await DoAsync("click", "button:Add chosen");
+        await DoAsync("wait", "text:1 added", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "button:Close tabs and playlists");
+        await app.ForgetPlaylistsOfChannelAsync("Seeded channel");
+        await DoAsync("vm", "run", "Subscriptions.Refresh");
     }
 
     /// <summary>The download profile dialog of a channel or playlist, opened and closed without saving.</summary>

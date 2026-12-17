@@ -7,7 +7,8 @@ namespace FakeYtDlp;
 /// What it does depends on the URL: "fail" fails, "slow" takes its time, "list=", "/@" and "/channel/UC…" are
 /// playlists and channels. Video IDs starting with "upcoming", "livenow", "waslive" and "postlive" are livestreams
 /// (FAKE_YTDLP_LIVE_STATE_FILE moves them on), "/@livech…" channels list such streams, and "renamed…" videos get
-/// a new title each time they are asked for.
+/// a new title each time they are asked for. A channel's "/playlists" lists two playlists, and a "/@…noshorts…" channel
+/// has no Shorts tab.
 /// </summary>
 internal static class Program
 {
@@ -68,6 +69,12 @@ internal static class Program
                     "Use --cookies, --username and --password, or --netrc to provide account credentials";
         }
 
+        if (error == null && url.Contains("/@", StringComparison.Ordinal) && url.Contains("noshorts", StringComparison.Ordinal) &&
+            url.TrimEnd('/').EndsWith("/shorts", StringComparison.Ordinal))
+        {
+            error = "ERROR: [youtube:tab] This channel does not have a shorts tab";
+        }
+
         if (error != null)
         {
             await Console.Error.WriteLineAsync(error);
@@ -104,6 +111,11 @@ internal static class Program
 
         // Names of fake channels and playlists start their video IDs; a /channel/UC… channel uses the end of its ID
         var name = channelId ?? url.Split("/@").Last().Split("list=").Last().Split('/')[0].Split('&')[0];
+        if (url.TrimEnd('/').EndsWith("/playlists", StringComparison.Ordinal))
+        {
+            return JsonSerializer.Serialize(ChannelPlaylists(name));
+        }
+
         var prefix = channelId == null ? name : channelId[^9..];
         var entries = name.StartsWith("livech", StringComparison.Ordinal)
             ? LiveChannelEntries(name["livech".Length..])
@@ -118,6 +130,29 @@ internal static class Program
             ["webpage_url"] = url,
             ["entries"] = entries.ToArray()
         });
+    }
+
+    /// <summary>A channel's list of playlists, as --flat-playlist gives it: two playlists named after the channel.</summary>
+    private static Dictionary<string, object?> ChannelPlaylists(string name)
+    {
+        var tag = new string(name.Where(char.IsLetterOrDigit).Take(4).ToArray());
+        var entries = Enumerable.Range(1, 2).Select(i => new Dictionary<string, object?>
+        {
+            ["_type"] = "url",
+            ["ie_key"] = "YoutubeTab",
+            ["id"] = $"PL{tag}{i}",
+            ["title"] = $"Fake playlist {i} of {name}",
+            ["url"] = $"https://www.youtube.com/playlist?list=PL{tag}{i}"
+        });
+        return new Dictionary<string, object?>
+        {
+            ["_type"] = "playlist",
+            ["id"] = name,
+            ["title"] = $"Fake {name} - Playlists",
+            ["uploader"] = $"Fake {name}",
+            ["channel"] = $"Fake {name}",
+            ["entries"] = entries.ToArray()
+        };
     }
 
     /// <summary>The UC… ID of a /channel/ address, or null.</summary>
