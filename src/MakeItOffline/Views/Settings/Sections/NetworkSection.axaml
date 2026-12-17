@@ -128,6 +128,28 @@
                           IsChecked="{Binding SettingsScreen.ProxyEnabled}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding SettingsScreen.ProxyEnabled}">
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.ProxyMode}"
+                                 Description="{DynamicResource Loc.Settings.Network.ProxyModeDescription}"
+                                 Keywords="proxy list rotate rotation cycle several many">
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyMode}" Width="200"
+                          ItemsSource="{Binding SettingsScreen.ProxyModes}"
+                          SelectedItem="{Binding SettingsScreen.SelectedProxyMode}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Network.ProxyList}"
+                                 Description="{DynamicResource Loc.Settings.Network.ProxyListDescription}"
+                                 Keywords="proxy list rotate socks5 http https blocked rate limit"
+                                 IsVisible="{Binding SettingsScreen.UsesProxyList}"
+                                 Problem="{Binding SettingsScreen.Problems.ProxyList}">
+                <StackPanel Spacing="4">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyList}" AcceptsReturn="True" TextWrapping="NoWrap"
+                             MinHeight="90" MaxHeight="220"
+                             Watermark="{DynamicResource Loc.Settings.Network.ProxyListExample}"
+                             Text="{Binding SettingsScreen.ProxyListText}"/>
+                    <TextBlock Classes="Meta" Text="{Binding SettingsScreen.ProxyListSummary}"/>
+                </StackPanel>
+            </settings:SettingRow>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding SettingsScreen.UsesSingleProxy}">
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.Kind}" Keywords="proxy type socks5 http https">
                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyKind}" Width="200"
                           ItemsSource="{Binding SettingsScreen.ProxyTypes}"
@@ -154,6 +176,52 @@
                          Text="{Binding Settings.Proxy.Password}"/>
             </settings:SettingRow>
         </StackPanel>
+
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Network.AdvancedTimeoutsRetriesAndIp}">
+            <StackPanel>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.ConnectionTimeout}"
+                                     Description="{DynamicResource Loc.Settings.Network.ConnectionTimeoutDescription}"
+                                     Keywords="socket timeout seconds network slow"
+                                     Problem="{Binding SettingsScreen.Problems.NetworkLimits}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ConnectionTimeout}" Width="140"
+                                       Minimum="1" Maximum="600" Increment="5" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                       Value="{Binding Settings.Network.SocketTimeoutSeconds}"/>
+                        <TextBlock Classes="Meta" Text="{DynamicResource Loc.Settings.Network.Seconds}"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.Retries}"
+                                     Description="{DynamicResource Loc.Settings.Network.RetriesDescription}"
+                                     Keywords="retries retry attempts network">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.Retries}" Width="140"
+                                   Minimum="0" Maximum="100" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                   Value="{Binding Settings.Network.Retries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.PageRetries}"
+                                     Description="{DynamicResource Loc.Settings.Network.PageRetriesDescription}"
+                                     Keywords="extractor retries page retry">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.PageRetries}" Width="140"
+                                   Minimum="0" Maximum="100" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                   Value="{Binding Settings.Network.ExtractorRetries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.SourceAddress}"
+                                     Description="{DynamicResource Loc.Settings.Network.SourceAddressDescription}"
+                                     Keywords="source address ip bind interface network card"
+                                     Problem="{Binding SettingsScreen.Problems.SourceAddress}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.SourceAddress}" Width="240" Watermark="192.168.1.20"
+                             Text="{Binding Settings.Network.SourceAddress}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.IpVersion}"
+                                     Description="{DynamicResource Loc.Settings.Network.IpVersionDescription}"
+                                     Keywords="ipv4 ipv6 force ip version">
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.IpVersion}" Width="200"
+                              ItemsSource="{Binding SettingsScreen.IpVersions}"
+                              SelectedItem="{Binding SettingsScreen.SelectedIpVersion}"/>
+                </settings:SettingRow>
+                <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
+                           Text="{DynamicResource Loc.Settings.Network.NetworkOptionsNote}"/>
+            </StackPanel>
+        </Expander>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.ProtonVPN}"/>
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.ProtonVPNServers}"

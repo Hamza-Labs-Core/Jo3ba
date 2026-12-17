@@ -34,6 +34,18 @@ public sealed record ProxyTypeOption(ProxyType Type, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>How downloads use proxies, as the Settings list shows it: one proxy, or the list in turn.</summary>
+public sealed record ProxyModeOption(bool UseList, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>An IP version choice as the Settings list shows it.</summary>
+public sealed record IpVersionOption(IpVersion Version, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// The Settings panel: its pages, the search box, saving by itself, and resetting a page to its defaults.
 /// The fields of the pages bind to the application's one settings object, which this saves soon after every change.
@@ -132,6 +144,7 @@ public partial class SettingsViewModel : ViewModelBase
         foreach (var category in Categories)
             category.Title = localization["Settings." + category.Section];
         OnPropertyChanged(nameof(SelectedTitle));
+        OnPropertyChanged(nameof(ProxyListSummary));
     }
 
     public string SelectedTitle => SelectedCategory?.Title ?? string.Empty;
@@ -342,6 +355,8 @@ public partial class SettingsViewModel : ViewModelBase
         OnCookieBrowserChanged();
         OnPropertyChanged(nameof(SelectedProxyType));
         OnPropertyChanged(nameof(ProxyEnabled));
+        OnProxyModeChanged();
+        OnPropertyChanged(nameof(SelectedIpVersion));
         Mirrors.RefreshFromSettings();
         OnPropertyChanged(nameof(SelectedLogLevel));
         OnPropertyChanged(nameof(BandwidthLimitText));
@@ -703,6 +718,96 @@ public partial class SettingsViewModel : ViewModelBase
             }
 
             _logger.LogInformation("Proxy turned {State}", value ? "on" : "off");
+            OnPropertyChanged();
+            OnProxyModeChanged();
+        }
+    }
+
+    public IReadOnlyList<ProxyModeOption> ProxyModes { get; } =
+    [
+        new(false, Loc.T("Settings.Network.ProxyModeOne")),
+        new(true, Loc.T("Settings.Network.ProxyModeRotate"))
+    ];
+
+    /// <summary>One proxy, or each new download takes the next proxy of the list.</summary>
+    public ProxyModeOption SelectedProxyMode
+    {
+        get => ProxyModes.First(m => m.UseList == Settings.Proxy.UseList);
+        set
+        {
+            if (value == null || value.UseList == Settings.Proxy.UseList)
+            {
+                return;
+            }
+
+            Settings.Proxy.UseList = value.UseList;
+            _logger.LogInformation("Proxy mode changed to {Mode}", value.UseList ? "list" : "one proxy");
+            OnProxyModeChanged();
+        }
+    }
+
+    /// <summary>Whether the fields of the one proxy are shown.</summary>
+    public bool UsesSingleProxy => Settings.Proxy.UsesSingleProxy;
+
+    /// <summary>Whether the proxy list is shown.</summary>
+    public bool UsesProxyList => Settings.Proxy.RotatesList;
+
+    /// <summary>The proxy list, one address per line.</summary>
+    public string ProxyListText
+    {
+        get => Settings.Proxy.ProxyList;
+        set
+        {
+            if (value == Settings.Proxy.ProxyList)
+            {
+                return;
+            }
+
+            Settings.Proxy.ProxyList = value ?? string.Empty;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ProxyListSummary));
+        }
+    }
+
+    /// <summary>How many usable proxies the list has, e.g. "3 proxies".</summary>
+    public string ProxyListSummary
+    {
+        get
+        {
+            var count = ProxyList.Parse(Settings.Proxy.ProxyList).Count;
+            return count == 1 ? Loc.T("Settings.Network.ProxyCountOne") : Loc.F("Settings.Network.ProxyCountMany", count);
+        }
+    }
+
+    private void OnProxyModeChanged()
+    {
+        OnPropertyChanged(nameof(SelectedProxyMode));
+        OnPropertyChanged(nameof(UsesSingleProxy));
+        OnPropertyChanged(nameof(UsesProxyList));
+        OnPropertyChanged(nameof(ProxyListText));
+        OnPropertyChanged(nameof(ProxyListSummary));
+    }
+
+    public IReadOnlyList<IpVersionOption> IpVersions { get; } =
+    [
+        new(IpVersion.Any, Loc.T("Settings.Network.IpAutomatic")),
+        new(IpVersion.IPv4, Loc.T("Settings.Network.IpV4Only")),
+        new(IpVersion.IPv6, Loc.T("Settings.Network.IpV6Only"))
+    ];
+
+    /// <summary>IPv4 only, IPv6 only or either: one choice, so both can never be on.</summary>
+    public IpVersionOption SelectedIpVersion
+    {
+        get => IpVersions.First(v => v.Version == Settings.Network.IpVersion);
+        set
+        {
+            if (value == null || value.Version == Settings.Network.IpVersion)
+            {
+                return;
+            }
+
+            Settings.Network.IpVersion = value.Version;
+            _logger.LogInformation("IP version changed to {IpVersion}", value.Version);
             OnPropertyChanged();
         }
     }

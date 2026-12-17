@@ -89,9 +89,17 @@ public static class LoginConfigFiles
         return removed;
     }
 
-    /// <summary>Replaces every appearance of the secret with ***.</summary>
-    public static string Redact(string text, string? secret) =>
-        string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(text) ? text : text.Replace(secret, Mask, StringComparison.Ordinal);
+    /// <summary>
+    /// Replaces every appearance of the secret with ***, and the user name and password of any address in the text
+    /// (a proxy, like socks5://user:pass@host:1080) too.
+    /// </summary>
+    public static string Redact(string text, string? secret)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text;
+        var redacted = Models.ProxyList.RedactAll(text);
+        return string.IsNullOrEmpty(secret) ? redacted : redacted.Replace(secret, Mask, StringComparison.Ordinal);
+    }
 
     /// <summary>yt-dlp reads config files like a POSIX shell: single quotes keep everything as it is.</summary>
     internal static string Quote(string value) => "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";

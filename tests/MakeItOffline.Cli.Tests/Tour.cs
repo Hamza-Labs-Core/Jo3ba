@@ -1179,6 +1179,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Use a proxy", "on");
         await DoAsync("set", "Enable YouTube mirrors", "on");
         await LookAsync();
+        // Proxy list: the list shows in its mode, the one proxy's fields hide
+        await DoAsync("set", "Proxy mode", "Rotate through a list");
+        await DoAsync("wait", "Proxy server", "--gone");
+        await LookAsync();
+        await DoAsync("set", "Proxy mode", "One proxy");
         await DoAsync("set", "Enable YouTube mirrors", "off");
         await DoAsync("set", "Use a proxy", "off");
         await DoAsync("set", "Limit only between certain hours", "off");
@@ -1187,6 +1192,8 @@ internal sealed class Tour(AppFixture app)
         await SiteLoginsAsync();
         await ImportVpnForCoverageAsync();
         await DoAsync("click", "expander:Advanced: manual external gateways");
+        await LookAsync();
+        await DoAsync("click", "expander:Advanced: timeouts, retries and IP");
         await LookAsync();
 
         await DoAsync("click", "item:Library & storage");

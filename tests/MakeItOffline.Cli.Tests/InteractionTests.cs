@@ -19,6 +19,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await app.RunAsync("home");
+        await app.DismissNoticesAsync();
         await app.RunAsync("vm", "set", "Library.CurrentViewMode", "List");
         await app.RunAsync("set", "Show", "All Videos");
         await app.RunAsync("set", "Sort by", "Title");
@@ -144,7 +145,14 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         var row = string.Empty;
         await AppFixture.EventuallyAsync(async () =>
         {
-            await app.RunAsync("hover", $"{List} >> row:A seeded video 01 >> #ListThumbnailPanel");
+            // A row that is being redrawn is gone for a moment: try again rather than fail on the first look
+            var hover = await app.TryRunAsync("hover", $"{List} >> row:A seeded video 01 >> #ListThumbnailPanel");
+            if (hover.Code != 0)
+            {
+                row = hover.Error;
+                return false;
+            }
+
             row = await app.RunAsync("tree", $"{List} >> row:A seeded video 01", "--all");
             return row.Contains("\"Play video\"") && !row.Contains("on hover");
         }, "hovering the thumbnail shows its buttons", seconds: 10, explain: () => Task.FromResult(row));
@@ -469,6 +477,40 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         invocations.Should().Contain(line => line.Contains(routes[1].Endpoint));
         (await other.RunAsync("rows", "#QueueItemsControl")).Should().Contain($"VPN: {routes[1].Name}");
         File.Exists(Path.Combine(app.Downloads, "Fake video cycle0001.mp4")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ProxyList_ShouldMoveToTheNextProxyWhenTheFirstIsBlocked()
+    {
+        const string url = "https://www.youtube.com/watch?v=cycle0001";
+        const string first = "http://user:secret@one.invalid:8001";
+        const string second = "http://two.invalid:8002";
+        var blockedProxyFile = Path.Combine(app.Root, $"blocked-proxy-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(blockedProxyFile, first);
+        // Its own folder, so the file it downloads is not already there for the VPN route test
+        var downloads = Directory.CreateDirectory(Path.Combine(app.Root, $"proxy-list-downloads-{Guid.NewGuid():N}")).FullName;
+        await using var other = await app.StartOtherAsync(
+            settings =>
+            {
+                settings.Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = $"{first}\n{second}" };
+                settings.DownloadFolder = downloads;
+            },
+            new Dictionary<string, string?> { ["FAKE_YTDLP_BLOCK_PROXY_FILE"] = blockedProxyFile });
+        await other.RunAsync("open", "queue");
+        await other.RunAsync("click", "#AddUrlButton");
+        await other.RunAsync("type", "textbox:URL", url);
+        await other.RunAsync("click", "button:Add");
+        await other.RunAsync("click", "Start queue", "--no-wait");
+        await AppFixture.EventuallyAsync(async () =>
+        {
+            var rows = await other.RunAsync("rows", "#QueueItemsControl");
+            return rows.Split('\n').Any(row => row.Contains("cycle0001") && row.Contains("Complete"));
+        }, "the queued download completes through the second proxy");
+
+        var invocations = (await app.ReadYtDlpLogAsync()).Where(line => line.Contains("cycle0001") && line.Contains("--proxy")).ToList();
+        invocations.Should().Contain(line => line.Contains(first));
+        invocations.Should().Contain(line => line.Contains(second));
+        (await other.RunAsync("text")).Should().NotContain("secret", "proxy passwords are never shown");
     }
 
     [Fact]

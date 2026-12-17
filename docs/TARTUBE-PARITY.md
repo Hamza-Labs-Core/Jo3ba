@@ -4,11 +4,11 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 110 Done (77%), 22 Partial, 11 Missing.**
+**143 Tartube features checked: 112 Done (78%), 22 Partial, 9 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 43 | 35 | 6 | 2 | 81% |
+| [Downloading](#downloading) | 43 | 37 | 6 | 0 | 86% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 4 | 2 | 71% |
 | [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
 | [Search](#search) | 7 | 6 | 1 | 0 | 86% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **110** | **22** | **11** | **77%** |
+| **Total** | **143** | **112** | **22** | **9** | **78%** |
 
 ### Most important gaps
 
@@ -25,16 +25,15 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 2 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 3 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
-| 4 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
-| 5 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
-| 6 | A channel or folder can't be hidden. | SU16 |
-| 7 | Downloaded comments can't be viewed in the app. | LI26 |
-| 8 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
-| 9 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
-| 10 | No sound when downloads finish. | SY9 |
+| 1 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
+| 2 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
+| 3 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
+| 4 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
+| 5 | A channel or folder can't be hidden. | SU16 |
+| 6 | Downloaded comments can't be viewed in the app. | LI26 |
+| 7 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
+| 8 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
+| 9 | No sound when downloads finish. | SY9 |
 
 Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
 
@@ -55,7 +54,7 @@ Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font
   - Regex search: none.
   - Ctrl+K "command search": it only focuses the video search box.
   - Archived, Livestreams and Temporary views: not reachable, or not built.
-  - A proxy list: only VPN route rotation exists.
+  - A proxy list: there was none then. It was added later (DL20).
   - Playlist order: kept in the order the app found the videos, not yt-dlp's playlist index.
 
 Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/MakeItOffline.Tests/` and its subfolders.
@@ -85,8 +84,8 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | DL17 | Cookies from a browser or a cookies file | Done | `CookiesFromBrowser`; `Services/BrowserDetector.cs`; Settings → Network; `tests/.../CookiesFileFinderTests.cs` | A cookies file is set per site login. |
 | DL18 | Site logins (user name and password) | Done | `Services/CredentialService.cs` (OS secret store); passed in a temporary yt-dlp config file; `Views/Settings/SiteLoginsPanel.axaml`; `tests/.../DownloadServiceAuthTests.cs` | |
 | DL19 | Proxy (HTTP, HTTPS, SOCKS4/5) | Done | `Models/ProxySettings.cs`; Settings → Network; `tests/.../DownloadServiceProxyTests.cs` | |
-| DL20 | Proxy list, rotated when one is blocked | Missing | | One proxy only. VPN routes do rotate on blocks (see [Beyond Tartube](#beyond-tartube)). |
-| DL21 | Socket timeout, retries, source address, IPv4/IPv6 | Missing | | Only through profile extra arguments. |
+| DL20 | Proxy list, rotated when one is blocked | Done | `Models/ProxyList.cs`, `Services/ProxyRotator.cs`, `DownloadService.DownloadThroughProxyListAsync`; Settings → Network → Proxy mode; `tests/.../DownloadProxyListTests.cs`, `ProxyRotatorTests.cs` | Each new download takes the next proxy. A blocked, rate-limited or dead proxy rests (10 min, 30 min, 2 h) and the download moves to the next one without using up an attempt. Downloads on a VPN route don't use the list. Subscription checks don't use any proxy. |
+| DL21 | Socket timeout, retries, source address, IPv4/IPv6 | Done | `Models/NetworkOptions.cs`, `Services/NetworkArguments.cs`; Settings → Network → Advanced: timeouts, retries and IP; `tests/.../NetworkArgumentsTests.cs` | Global only: a profile sets its own through extra arguments, which win. Through a VPN route the route's short limits are used. |
 | DL22 | Update yt-dlp from the app | Done | `Services/UpdateService.cs`; Settings → Tools & updates; `tests/.../UpdateServiceTests.cs` | |
 | DL23 | Install or update FFmpeg | Done | `Services/FFmpegInstallerService.cs`; Settings → Tools & updates; `tests/.../FFmpegInstallerServiceTests.cs` | |
 | DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | Partial | Presets and custom path in Settings → Tools & updates | The command line always uses yt-dlp-only options, so youtube-dl and yt-dlc will likely fail. |

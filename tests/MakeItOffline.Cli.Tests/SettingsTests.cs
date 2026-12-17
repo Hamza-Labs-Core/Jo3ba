@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
@@ -504,6 +505,52 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("uncheck", "Use a proxy");
             await SaveAsync();
             app.ReadSettings().Proxy.IsEnabled.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task NetworkOptions_ShouldBeSentToYtDlp()
+    {
+        await PageAsync("Network");
+        // "set ... on" opens it whatever an earlier test left; "click" would close it if it is already open
+        await app.RunAsync("set", "expander:Advanced: timeouts, retries and IP", "on");
+        await app.RunAsync("type", "Source address", "not-an-ip");
+        await app.RunAsync("wait", "text:Use an IP address of this computer");
+        await app.RunAsync("clear", "Source address");
+        await app.RunAsync("set", "Connection timeout", "30");
+        await app.RunAsync("set", "Retries", "4");
+        await app.RunAsync("set", "IP version", "IPv4 only");
+        await SaveAsync();
+        try
+        {
+            var network = app.ReadSettings().Network;
+            network.SocketTimeoutSeconds.Should().Be(30);
+            network.Retries.Should().Be(4);
+            network.IpVersion.Should().Be(IpVersion.IPv4);
+            await app.RunAsync("click", "button:Close");
+
+            const string id = "netopts0001";
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "#AddUrlButton");
+            await app.RunAsync("type", "textbox:URL", $"https://www.youtube.com/watch?v={id}");
+            await app.RunAsync("click", "button:Add");
+            await app.RunAsync("click", "Start queue");
+            await AppFixture.EventuallyAsync(
+                // YoutubeDLSharp writes -R for --retries and -4 for --force-ipv4; either spelling is the same to yt-dlp
+                async () => (await app.ReadYtDlpLogAsync()).Any(l =>
+                    l.Contains(id) &&
+                    Regex.IsMatch(l, @"(?<!\S)--socket-timeout ""?30""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(-R|--retries) ""?4""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(-4|--force-ipv4)(?!\S)")),
+                "yt-dlp is given the network options");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Network");
+            await app.RunAsync("click", "button:Reset Network to defaults");
+            await SaveAsync();
+            app.ReadSettings().Network.SocketTimeoutSeconds.Should().BeNull();
         }
     }
 

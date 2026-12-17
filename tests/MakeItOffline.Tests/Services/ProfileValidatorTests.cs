@@ -86,6 +86,19 @@ public sealed class ProfileValidatorTests
     }
 
     [Fact]
+    public void ParseArguments_ShouldReadMinus4AndMinus6AsOptions_AndOtherNumbersAsValues()
+    {
+        var parsed = ProfileValidator.ParseArguments("-R 7 -4 --retries -1 -6");
+
+        parsed.Select(p => (p.Flag, p.Value)).Should().Equal(
+            ("-R", "7"),
+            ("-4", null),
+            ("--retries", "-1"),
+            ("-6", null));
+        ProfileValidator.ValidateCustomArguments("--no-mtime -4").Should().BeNull();
+    }
+
+    [Fact]
     public void Validate_ShouldReturnTheFirstProblemOfAProfile()
     {
         ProfileValidator.Validate(new DownloadProfile { Name = " " }).Should().Contain("name");

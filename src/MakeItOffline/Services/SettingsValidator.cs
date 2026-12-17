@@ -33,6 +33,9 @@ public static class SettingsFields
     public const string VpnGateways = nameof(VpnGateways);
     public const string VpnCountries = nameof(VpnCountries);
     public const string Proxy = nameof(Proxy);
+    public const string ProxyList = nameof(ProxyList);
+    public const string NetworkLimits = nameof(NetworkLimits);
+    public const string SourceAddress = nameof(SourceAddress);
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
     public const string ExternalPlayer = nameof(ExternalPlayer);
@@ -62,6 +65,7 @@ public sealed partial class SettingsValidator
         CheckGateways(settings.VpnGateways, problems);
         CheckCountries(settings.VpnCountries, problems);
         CheckProxy(settings.Proxy, problems);
+        CheckNetworkOptions(settings.Network, problems);
         CheckBandwidthSchedule(settings.Bandwidth, problems);
         CheckSplunk(settings.Splunk, problems);
         CheckExternalPlayer(settings, problems);
@@ -184,11 +188,42 @@ public sealed partial class SettingsValidator
             return;
         }
 
+        // In list mode the one proxy's fields are not used, so only the list is checked
+        if (proxy.UseList)
+        {
+            var listProblem = Models.ProxyList.Validate(proxy.ProxyList);
+            if (listProblem != null)
+                problems.Add(Error(SettingsFields.ProxyList, listProblem));
+            return;
+        }
+
         var result = proxy.Validate();
         if (!result.IsValid)
         {
             problems.Add(Error(SettingsFields.Proxy, string.Join(" ", result.Errors.Select(e => e.TrimEnd('.') + "."))));
         }
+    }
+
+    private static void CheckNetworkOptions(NetworkOptions? network, List<SettingsProblem> problems)
+    {
+        if (network == null)
+            return;
+
+        var limits = new List<string>();
+        if (network.SocketTimeoutSeconds is int timeout && !NetworkArguments.IsValidSocketTimeout(timeout))
+            limits.Add(Loc.F("SettingsValidator.ConnectionTimeoutRange", NetworkOptions.MinSocketTimeoutSeconds, NetworkOptions.MaxSocketTimeoutSeconds));
+        if (network.Retries is int retries && !NetworkArguments.IsValidRetries(retries))
+            limits.Add(Loc.F("SettingsValidator.RetriesRange", NetworkOptions.MaxRetries));
+        if (network.ExtractorRetries is int extractorRetries && !NetworkArguments.IsValidRetries(extractorRetries))
+            limits.Add(Loc.F("SettingsValidator.PageRetriesRange", NetworkOptions.MaxRetries));
+        if (limits.Count > 0)
+            problems.Add(Error(SettingsFields.NetworkLimits, string.Join(" ", limits)));
+
+        var address = NetworkArguments.DescribeSourceAddressProblem(network.SourceAddress);
+        if (address != null)
+            problems.Add(Error(SettingsFields.SourceAddress, address));
+        else if (NetworkArguments.DescribeMismatch(network) is { } mismatch)
+            problems.Add(Warning(SettingsFields.SourceAddress, mismatch));
     }
 
     private static void CheckBandwidthSchedule(BandwidthSettings? bandwidth, List<SettingsProblem> problems)

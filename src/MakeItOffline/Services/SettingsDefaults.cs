@@ -94,6 +94,7 @@ public static class SettingsDefaults
                 });
                 ResetBandwidth(settings.Bandwidth, defaults.Bandwidth);
                 settings.Proxy = defaults.Proxy;
+                settings.Network = defaults.Network;
                 settings.Mirror = defaults.Mirror;
                 settings.VpnCountries = defaults.VpnCountries;
                 settings.VpnGateways = defaults.VpnGateways;

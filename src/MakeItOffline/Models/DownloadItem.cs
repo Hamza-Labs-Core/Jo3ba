@@ -72,6 +72,13 @@ public partial class DownloadItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(VpnRouteDisplay))]
     private string? _activeVpnServer;
 
+    /// <summary>
+    /// The proxy of the Settings proxy list this download uses right now, with its password. Never shown or logged
+    /// as it is: use <see cref="ProxyList.Redact"/>. Null when the list is not used. Not kept across restarts.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ActiveProxy { get; set; }
+
     public string VpnRouteDisplay => ActiveVpnRoute switch
     {
         VpnRoutes.Direct => VpnRoutes.Direct,

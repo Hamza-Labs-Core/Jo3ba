@@ -233,6 +233,17 @@ public partial class DownloadService
                 throw new InvalidOperationException($"VPN route unavailable: '{route ?? VpnRoutes.Direct}'. {available.ErrorMessage}");
 
             var fetchOptions = BuildFetchOptions();
+            // Without a VPN route, the proxy list (when on) gives this fetch the next free proxy
+            if (route == null && ListProxies() is { } proxies)
+            {
+                var listProxy = ProxyRotator.Next(proxies)
+                    ?? throw new InvalidOperationException(proxies.Count == 0
+                        ? Loc.T("Download.ProxyListNoUsableProxy")
+                        : Loc.T("Download.EveryProxyRestingNoCount"));
+                fetchOptions.Proxy = listProxy;
+                _logger.LogInformation("Fetching video info through a proxy from the list: Url={Url}, Proxy={Proxy}",
+                    item.Url, ProxyList.Redact(listProxy));
+            }
             VpnRoutes.Apply(fetchOptions, _settings.VpnGateways, route);
             var result = await _ytdl.RunVideoDataFetchAsync(item.Url, overrideOptions: fetchOptions, ct: cancellationToken);
 
@@ -440,6 +451,11 @@ public partial class DownloadService
             if (automaticRoutes.Count == 0)
             {
                 var route = VpnRoutes.IsDirect(item.VpnRoute) ? null : item.VpnRoute;
+                // Without a VPN route, the proxy list (when on) gives this download its proxy. A download on a
+                // VPN route never uses the list: the route replaces every proxy, so there is no proxy over a route.
+                var proxies = route == null ? ListProxies() : null;
+                if (proxies != null)
+                    return await DownloadThroughProxyListAsync(item, profile, terminal, proxies, cancellationToken);
                 // A pinned connection is still one job at a time
                 using var pinnedLease = route == null ? null : await LeaseConnectionAsync(item, [route], cancellationToken);
                 item.ActiveVpnRoute = route ?? VpnRoutes.Direct;
@@ -537,6 +553,7 @@ public partial class DownloadService
         }
         finally
         {
+            item.ActiveProxy = null;
             terminal.Mirror = null;
             item.EndAttempt(run, item.Status);
             if (ownTerminal)
@@ -768,6 +785,7 @@ public partial class DownloadService
             output.Secret = login?.Secret;
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
             var vpnGateways = _settings.VpnGateways;
+            ApplyListProxy(options, item);
             VpnRoutes.ApplyToDownload(options, vpnGateways, activeRoute);
 
             // Videos of a channel or playlist go into its own folder (for Tartube imports, the folder Tartube used).
@@ -845,6 +863,7 @@ public partial class DownloadService
             // Fetch video metadata before download
             _logger.LogInformation("Fetching video metadata before download: DownloadId={DownloadId}", downloadId);
             var fetchOptions = BuildFetchOptions();
+            ApplyListProxy(fetchOptions, item);
             VpnRoutes.Apply(fetchOptions, vpnGateways, activeRoute);
             fetchOptions.Format = options.Format;
             login?.ApplyTo(fetchOptions);
@@ -1306,6 +1325,7 @@ public partial class DownloadService
 
                 // Never forward YouTube login credentials or cookies to a third-party mirror host.
                 var mirrorFetchOptions = BuildFetchOptions();
+                ApplyListProxy(mirrorFetchOptions, item);
                 VpnRoutes.Apply(mirrorFetchOptions, vpnGateways, activeRoute);
                 mirrorFetchOptions.Format = options.Format;
                 StripThirdPartyAuth(mirrorFetchOptions);
@@ -1315,6 +1335,7 @@ public partial class DownloadService
                 {
                     mirrorOptions = BuildOptionsFromProfile(profile, mirrorDownloadUrl);
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
+                    ApplyListProxy(mirrorOptions, item);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
@@ -1830,7 +1851,7 @@ public partial class DownloadService
 
         // Apply cookie authentication from settings (for YouTube bot detection bypass)
         ApplyCookieAuthenticationFromSettings(options);
-        ApplyNetworkSettings(options, limitSpeed: true);
+        ApplyNetworkSettings(options, limitSpeed: true, profile);
         ApplyJavaScriptRuntime(options);
 
         // YoutubeDLSharp asks for the name of the file, which makes yt-dlp silent, and for files without ".part"
@@ -2118,6 +2139,143 @@ public partial class DownloadService
                 });
             }
         }
+    }
+
+    /// <summary>
+    /// The proxies of Settings → Network → proxy list when downloads rotate through it, else null. Empty when the
+    /// list is on but has no usable proxy: the download then fails instead of going out without a proxy.
+    /// </summary>
+    private IReadOnlyList<string>? ListProxies()
+    {
+        var proxy = _settings.Proxy;
+        return proxy is { RotatesList: true } ? ProxyList.Parse(proxy.ProxyList) : null;
+    }
+
+    /// <summary>
+    /// One download through the proxy list: it takes the next proxy that is not resting. When that proxy is
+    /// blocked, rate-limited or cannot connect, the proxy rests (10 minutes, then 30, then 2 hours) and the download
+    /// moves to the next proxy and resumes from its part files. Moving does not use up one of the download's
+    /// attempts; each proxy is tried once per download. Other failures (a missing video, a format error) end it.
+    /// </summary>
+    private async Task<bool> DownloadThroughProxyListAsync(
+        DownloadItem item,
+        DownloadProfile? profile,
+        TerminalInstance terminal,
+        IReadOnlyList<string> proxies,
+        CancellationToken cancellationToken)
+    {
+        item.ActiveVpnRoute = VpnRoutes.Direct;
+        if (proxies.Count == 0)
+        {
+            var empty = Loc.T("Download.ProxyListEmpty");
+            _logger.LogWarning("The proxy list is on but has no usable proxy; not downloading without one: {Url}", item.Url);
+            item.ErrorMessage = empty;
+            item.ErrorType = YtDlpErrorType.NetworkError;
+            item.Status = Models.DownloadStatus.Failed;
+            item.ProgressInfo = "Failed";
+            terminal.AppendLine(empty);
+            return false;
+        }
+
+        var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? previous = null;
+        while (true)
+        {
+            var proxy = ProxyRotator.Next(proxies, tried);
+            if (proxy == null)
+            {
+                DescribeNoProxyLeft(item, terminal, proxies.Count, tried.Count);
+                return false;
+            }
+
+            tried.Add(proxy);
+            item.ActiveProxy = proxy;
+            var shown = ProxyList.Redact(proxy);
+            if (previous != null)
+            {
+                // The last proxy's error stays until another proxy is tried, for the "no proxy worked" message
+                item.ErrorMessage = string.Empty;
+                terminal.AppendLine($"Switching proxy: {ProxyList.Redact(previous)} -> {shown}");
+                item.ProgressInfo = Loc.T("Download.SwitchingToNextProxy");
+            }
+
+            AppendRoute(terminal, null, switching: false);
+            terminal.AppendLine($"Proxy from the list: {shown}");
+            _logger.LogInformation("Download uses a proxy from the list: Url={Url}, Proxy={Proxy}, Try={Try}, Proxies={Count}, Resting={Resting}",
+                item.Url, shown, tried.Count, proxies.Count, ProxyRotator.RestingCount(proxies));
+
+            var routeAttempt = new RouteAttempt();
+            if (await TryRouteAsync(item, profile, terminal, null, Array.Empty<string>(), routeAttempt, cancellationToken))
+                return true;
+            // A stopped (paused, cancelled) download ends here: its proxy is not blamed. A finished file that could
+            // not be checked is kept, and no other proxy starts the download again
+            if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+                return false;
+            if (!ShouldRotateProxy(item.ErrorType))
+            {
+                _logger.LogInformation("Download failed through proxy {Proxy} with {ErrorType}; another proxy would not help: {Url}",
+                    shown, item.ErrorType, item.Url);
+                return false;
+            }
+
+            var rest = ProxyRotator.Rest(proxy, item.ErrorType.ToString());
+            _logger.LogWarning("Proxy {Proxy} failed with {ErrorType}; it rests for {Minutes} minutes and the download moves to the next proxy: {Url}",
+                shown, item.ErrorType, rest.TotalMinutes, item.Url);
+            terminal.AppendLine($"Proxy {shown} failed ({DescribeProxyBlock(item.ErrorType)}). It rests for {FormatRest(rest)}.");
+            // Another proxy would start the recording again from nothing
+            if (HasStartedRecording(item))
+            {
+                _logger.LogWarning("Not switching proxy for a recording that has started: {Url}", item.Url);
+                return false;
+            }
+
+            previous = proxy;
+            item.Status = Models.DownloadStatus.Downloading;
+        }
+    }
+
+    /// <summary>Hands out the proxies of the proxy list in turn and keeps blocked ones resting.</summary>
+    internal ProxyRotator ProxyRotator { get; } = new();
+
+    /// <summary>Failures after which the download moves to the next proxy of the list, and the proxy rests.</summary>
+    internal static bool ShouldRotateProxy(YtDlpErrorType errorType) => errorType is
+        YtDlpErrorType.VpnRouteUnavailable or YtDlpErrorType.NetworkError or
+        YtDlpErrorType.AccessBlocked or YtDlpErrorType.BotDetection or YtDlpErrorType.RateLimited;
+
+    private static string DescribeProxyBlock(YtDlpErrorType errorType) => errorType switch
+    {
+        YtDlpErrorType.RateLimited => "too many requests",
+        YtDlpErrorType.BotDetection => "the site asked to confirm it is not a bot",
+        YtDlpErrorType.AccessBlocked => "the site blocked it",
+        _ => "could not connect"
+    };
+
+    internal static string FormatRest(TimeSpan rest) =>
+        rest.TotalHours >= 1 ? $"{rest.TotalHours:0.#} hour{(rest.TotalHours == 1 ? "" : "s")}" : $"{rest.TotalMinutes:0} minutes";
+
+    /// <summary>No proxy of the list is left for this download: all are resting, or all were tried.</summary>
+    private void DescribeNoProxyLeft(DownloadItem item, TerminalInstance terminal, int count, int tried)
+    {
+        var summary = tried == 0
+            ? Loc.F("Download.EveryProxyResting", count)
+            : tried == 1
+                ? Loc.T("Download.OnlyProxyFailed")
+                : Loc.F("Download.NoProxyWorked", tried);
+        var last = item.ErrorMessage;
+        item.ErrorMessage = string.IsNullOrWhiteSpace(last) || tried == 0 ? summary : Loc.F("Download.LastError", summary, last);
+        if (tried == 0)
+            item.ErrorType = YtDlpErrorType.NetworkError;
+        item.Status = Models.DownloadStatus.Failed;
+        item.ProgressInfo = "Failed";
+        terminal.AppendLine(summary);
+        _logger.LogWarning("No proxy from the list is left: Url={Url}, Proxies={Count}, Tried={Tried}", item.Url, count, tried);
+    }
+
+    /// <summary>The proxy of the proxy list this download uses, unless a VPN route replaces it later.</summary>
+    private static void ApplyListProxy(OptionSet options, DownloadItem item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.ActiveProxy))
+            options.Proxy = item.ActiveProxy;
     }
 
     /// <summary>Failed attempts (other than a failed route) before a download gives up on switching routes.</summary>
@@ -2953,9 +3111,11 @@ public partial class DownloadService
     }
 
     /// <summary>
-    /// The speed limit and proxy of Settings → Network. A VPN route chosen for the download replaces the proxy later.
+    /// The speed limit, proxy, timeouts, retries and IP choice of Settings → Network. A VPN route chosen for the
+    /// download replaces the proxy and the limits later. The proxy list is applied per download
+    /// (<see cref="ApplyListProxy"/>). Options a profile's extra arguments set are not added again.
     /// </summary>
-    private void ApplyNetworkSettings(OptionSet options, bool limitSpeed)
+    private void ApplyNetworkSettings(OptionSet options, bool limitSpeed, DownloadProfile? profile = null)
     {
         var bandwidthOptions = limitSpeed ? GetBandwidthOptionsFromSettings() : [];
         if (bandwidthOptions.Count == 2)
@@ -2970,6 +3130,10 @@ public partial class DownloadService
             options.Proxy = proxyOptions[1];
             _logger.LogDebug("Applying proxy settings: {ProxyDescription}", _settings.Proxy.GetDescription());
         }
+
+        var network = NetworkArguments.Apply(options, _settings.Network, profile?.CustomArguments);
+        if (network.Count > 0)
+            _logger.LogDebug("Applying network options from Settings: {NetworkOptions}", string.Join(" ", network));
     }
 
     /// <summary>
@@ -2978,6 +3142,12 @@ public partial class DownloadService
     private List<string> GetProxyOptionsFromSettings()
     {
         if (_settings.Proxy == null || !_settings.Proxy.IsEnabled)
+        {
+            return new List<string>();
+        }
+
+        // In list mode each download takes its own proxy (ApplyListProxy); the one proxy is not used
+        if (_settings.Proxy.UseList)
         {
             return new List<string>();
         }

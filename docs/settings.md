@@ -13,7 +13,7 @@ control moves under its text.
 | 3 | Quality & formats (`Quality`) | Video quality; *SponsorBlock*: mode and segments; *Download profiles* (built-in and own, editor with subtitles, SponsorBlock and *Chapters*: split into chapters, remove chapters matching) |
 | 4 | Subtitles (`Subtitles`) | `SubtitleSettingsPanel`, bound to `MainWindowViewModel.Subtitles`: save subtitles, all or chosen languages, languages to save, include auto-generated, include live chat, subtitle format, convert to this format, embed in video file |
 | 5 | Subscriptions (`Subscriptions`) | Check in the background (on or off, with the next check time); check for new videos every N minutes (applies at once); stop checking a channel after N known videos; *Stop each batch*: after N videos, N MB/GB, N minutes; *Livestreams*: watch upcoming and live streams, check interval, notify when a stream starts / ends, stop watching after N hours, record automatically, record from the beginning, recordings at once, when a stream ends |
-| 6 | Network (`Network`) | *Signing in*: cookies from a browser, browser profile; *Accounts*: site logins (user name and password or a cookies file); *Speed limit*: on/off, maximum KB/s with presets, only between certain hours; *Proxy*: on/off, kind, server, port, user name, password; *Proton VPN*: automatic setup (with a browser choice), import a folder of WireGuard files, clear blocked servers, server list, countries; *Advanced: manual external gateways*; *Mirrors (Invidious / Piped)*: on/off, use for Open in browser, use as download fallback, mirror instances (add, test, remove, choose the active one) |
+| 6 | Network (`Network`) | *Signing in*: cookies from a browser, browser profile; *Accounts*: site logins (user name and password or a cookies file); *Speed limit*: on/off, maximum KB/s with presets, only between certain hours; *Proxy*: on/off, proxy mode (one proxy or rotate through a list), kind, server, port, user name, password, proxy list; *Advanced: timeouts, retries and IP*: connection timeout, retries, page retries, source address, IP version (automatic, IPv4 only, IPv6 only); *Proton VPN*: automatic setup (with a browser choice), import a folder of WireGuard files, clear blocked servers, server list, countries; *Advanced: manual external gateways*; *Mirrors (Invidious / Piped)*: on/off, use for Open in browser, use as download fallback, mirror instances (add, test, remove, choose the active one) |
 | 7 | Library & storage (`Library`) | *Databases*: active database, rename, switch, open folder, remove from list, create a new database, add an existing .db file; *Your library*: export, import, data folder, rebuild the search index, database maintenance (check, tidy & compact); *Your settings*: export settings, import settings (shows the changes, asks first, backs up the old settings); *Backups*: mode, how many, back up now, open folder, restore; *Storage*: drives and free space, pause downloads below N GB free, library size (Analyze, largest videos, size per channel), auto-delete master switch (asks before it turns on) with its defaults (older than N days, only if watched, keep favourites), preview per item, Delete now (asks first) |
 | 8 | Tools & updates (`Tools`) | *yt-dlp*: program path with downloader presets (yt-dlp, yt-dlp_x86, youtube-dl, yt-dlc), installed version + update, check at start, install without asking; *FFmpeg*: program path, installed version, Check, Install / Update FFmpeg; *Jo3ba*: version, check for app updates, download update / restart and update, check at start, include beta versions |
 | 9 | Advanced (`Advanced`) | Log detail; SponsorBlock server; *Splunk logging* (see [splunk.md](splunk.md)); reset all settings |
@@ -74,6 +74,20 @@ A new setting is exported by itself. If it is a secret or belongs to one compute
 Some settings belong to one channel, playlist or library folder and are not on a Settings page: its download
 profile, VPN route, library folder and **Auto-delete…** (switch and own days) are in its menus in Subscriptions and
 the Library. Auto-delete there only works while the Settings switch is on.
+
+## Network options and the proxy list
+
+- **Who wins.** For timeouts, retries, source address and IP version (`AppSettings.Network`,
+  `Services/NetworkArguments.cs`): through a VPN route, the route's own short limits, with the source address and
+  IP version left out; then a download profile's extra arguments (an option they set is not added again); then
+  Settings; then yt-dlp's defaults for empty fields. Profiles have no network fields of their own: their extra
+  arguments are the per-profile override.
+- **Proxy mode.** **Use a proxy** stays the on/off switch. `ProxySettings.UseList` picks the list over the one
+  proxy, so settings saved before the list existed keep working. The list (`ProxySettings.ProxyList`, checked by
+  `Models/ProxyList.cs`) is used per download by `DownloadService`, with `Services/ProxyRotator.cs` handing out the
+  next proxy and keeping blocked ones resting. A download on a VPN route never uses the list.
+- **Passwords.** Proxy addresses are never logged with their user name and password: `ProxyList.Redact`, and
+  `LoginConfigFiles.Redact` for the download output and error messages.
 
 ## Where new settings go
 
