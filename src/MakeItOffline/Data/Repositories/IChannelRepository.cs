@@ -55,6 +55,13 @@ public interface IChannelRepository
     /// <summary>Sets or clears a channel's VPN route; null follows App default.</summary>
     Task SetVpnRouteAsync(int channelId, string? vpnRoute);
 
+    /// <summary>
+    /// Sets the channel's playlist range (<see cref="Models.PlaylistRange"/>); an empty range follows its profile.
+    /// Only these three columns change.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The channel does not exist.</exception>
+    Task SetPlaylistRangeAsync(int channelId, Models.PlaylistRange range);
+
     /// <summary>Sets its "Don't check" and "Don't download" switches. Throws when the channel is gone.</summary>
     Task SetSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
 

@@ -28,6 +28,8 @@ public class ChannelRepository : IChannelRepository
             .AsNoTracking()
             .Include(c => c.Videos)
             .Include(c => c.Playlists)
+            // A check reads the profile's playlist range when the channel has none
+            .Include(c => c.DownloadProfile)
             .FirstOrDefaultAsync(c => c.Id == id);
     }
 
@@ -142,6 +144,19 @@ public class ChannelRepository : IChannelRepository
             .ExecuteUpdateAsync(update => update
                 .SetProperty(item => item.DontCheck, dontCheck)
                 .SetProperty(item => item.DontDownload, dontDownload));
+        if (changed == 0)
+            throw new InvalidOperationException($"Channel not found: ID {channelId}");
+    }
+
+    public async Task SetPlaylistRangeAsync(int channelId, Models.PlaylistRange range)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Channels
+            .Where(item => item.Id == channelId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.PlaylistStart, range.Start)
+                .SetProperty(item => item.PlaylistEnd, range.End)
+                .SetProperty(item => item.MaxNewDownloads, range.MaxNew));
         if (changed == 0)
             throw new InvalidOperationException($"Channel not found: ID {channelId}");
     }
@@ -285,6 +300,10 @@ public class ChannelRepository : IChannelRepository
         // The profile is changed only by SetDownloadProfileAsync: a channel read before it was chosen (e.g. by the
         // background fetch of its name) must not put the old one back
         context.Entry(channel).Property(item => item.DownloadProfileId).IsModified = false;
+        // The playlist range too: only SetPlaylistRangeAsync changes it
+        context.Entry(channel).Property(item => item.PlaylistStart).IsModified = false;
+        context.Entry(channel).Property(item => item.PlaylistEnd).IsModified = false;
+        context.Entry(channel).Property(item => item.MaxNewDownloads).IsModified = false;
         await context.SaveChangesAsync();
         return channel;
     }

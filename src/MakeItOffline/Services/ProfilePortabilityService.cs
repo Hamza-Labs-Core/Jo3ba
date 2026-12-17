@@ -56,6 +56,9 @@ public static class ProfilePortabilityService
         public SponsorBlockMode? SponsorBlockMode { get; set; }
         public bool SplitChapters { get; set; }
         public string? RemoveChapters { get; set; }
+        public int? PlaylistStart { get; set; }
+        public int? PlaylistEnd { get; set; }
+        public int? MaxNewDownloads { get; set; }
         public bool EmbedThumbnail { get; set; }
         public bool EmbedMetadata { get; set; }
         public string? OutputTemplate { get; set; }
@@ -198,6 +201,9 @@ public static class ProfilePortabilityService
         SponsorBlockMode = p.SponsorBlockMode,
         SplitChapters = p.SplitChapters,
         RemoveChapters = p.RemoveChapters,
+        PlaylistStart = p.PlaylistStart,
+        PlaylistEnd = p.PlaylistEnd,
+        MaxNewDownloads = p.MaxNewDownloads,
         EmbedThumbnail = p.EmbedThumbnail,
         EmbedMetadata = p.EmbedMetadata,
         OutputTemplate = p.OutputTemplate,
@@ -227,6 +233,9 @@ public static class ProfilePortabilityService
         SponsorBlockMode = dto.SponsorBlockMode,
         SplitChapters = dto.SplitChapters,
         RemoveChapters = dto.RemoveChapters,
+        PlaylistStart = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).Start,
+        PlaylistEnd = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).End,
+        MaxNewDownloads = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).MaxNew,
         EmbedThumbnail = dto.EmbedThumbnail,
         EmbedMetadata = dto.EmbedMetadata,
         OutputTemplate = dto.OutputTemplate,

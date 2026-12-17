@@ -65,14 +65,46 @@
         </settings:SettingRow>
 
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloads}"
-                             Description="{DynamicResource Loc.Settings.Downloads.WaitsThisLongBeforeStarting}"
-                             Keywords="delay wait throttle seconds">
+                             Description="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloadsRandom}"
+                             Keywords="delay wait throttle seconds random sleep between"
+                             Problem="{Binding SettingsScreen.Problems.DownloadPause}">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloads}" Width="120"
                                Minimum="0" Maximum="600" Increment="0.5" FormatString="0.#"
                                Value="{Binding SettingsScreen.DelayBetweenDownloadsSeconds}"/>
-                <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta"/>
+                <TextBlock Text="{DynamicResource Loc.Settings.Downloads.UpTo}" Classes="Meta" VerticalAlignment="Center"/>
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.LongestPauseBetweenDownloads}" Width="120"
+                               Minimum="0" Maximum="3600" Increment="1" FormatString="0.#"
+                               Value="{Binding SettingsScreen.DelayBetweenDownloadsMaxSeconds}"/>
+                <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
             </StackPanel>
+        </settings:SettingRow>
+
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.RestartStalledDownloads}"
+                             Description="{DynamicResource Loc.Settings.Downloads.RestartStalledDownloadsDescription}"
+                             Keywords="stall stalled stuck hang frozen no progress restart resume auto"
+                             Problem="{Binding SettingsScreen.Problems.StalledDownloads}">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.RestartStalledDownloads}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Pacing.RestartStalledDownloads}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.StalledAfter}"
+                             Description="{DynamicResource Loc.Settings.Downloads.StalledAfterDescription}"
+                             Keywords="stall minutes no progress"
+                             IsVisible="{Binding Settings.Pacing.RestartStalledDownloads}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StalledAfter}" Width="120"
+                               Minimum="1" Maximum="120" Increment="1" FormatString="0"
+                               Value="{Binding Settings.Pacing.StallMinutes}"/>
+                <TextBlock Text="{DynamicResource Loc.Settings.Downloads.Minutes}" Classes="Meta" VerticalAlignment="Center"/>
+            </StackPanel>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.StallRestarts}"
+                             Description="{DynamicResource Loc.Settings.Downloads.StallRestartsDescription}"
+                             Keywords="stall restarts times attempts"
+                             IsVisible="{Binding Settings.Pacing.RestartStalledDownloads}">
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StallRestarts}" Width="120"
+                           Minimum="1" Maximum="20" Increment="1" FormatString="0"
+                           Value="{Binding Settings.Pacing.MaxStallRestarts}"/>
         </settings:SettingRow>
 
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.ResumeUnfinishedDownloadsWhenThe}"
@@ -122,6 +154,38 @@
         </settings:SettingRow>
         <TextBlock Classes="SettingsNote" Margin="0,6,0,0"
                    Text="{DynamicResource Loc.Settings.Downloads.SubtitlesHaveTheirOwnPage}"/>
+
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedYtDlpWaits}">
+            <StackPanel>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.WaitBetweenRequests}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.WaitBetweenRequestsDescription}"
+                                     Keywords="sleep-requests sleep requests wait rate limit 429"
+                                     Problem="{Binding SettingsScreen.Problems.YtDlpWaits}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.WaitBetweenRequests}" Width="120"
+                                       Minimum="0" Maximum="3600" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                       Value="{Binding Settings.Pacing.SleepRequestsSeconds}"/>
+                        <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.WaitBeforeEachDownload}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.WaitBeforeEachDownloadDescription}"
+                                     Keywords="sleep-interval max-sleep-interval sleep interval wait random">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.WaitBeforeEachDownload}" Width="120"
+                                       Minimum="0" Maximum="3600" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                       Value="{Binding Settings.Pacing.SleepIntervalSeconds}"/>
+                        <TextBlock Text="{DynamicResource Loc.Settings.Downloads.UpTo}" Classes="Meta" VerticalAlignment="Center"/>
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.LongestWaitBeforeEachDownload}" Width="120"
+                                       Minimum="0" Maximum="3600" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                       Value="{Binding Settings.Pacing.MaxSleepIntervalSeconds}"/>
+                        <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
+                           Text="{DynamicResource Loc.Settings.Downloads.YtDlpWaitsNote}"/>
+            </StackPanel>
+        </Expander>
 
         <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedUnfinishedFilesArchive}">
             <StackPanel>

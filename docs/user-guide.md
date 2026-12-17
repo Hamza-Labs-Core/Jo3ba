@@ -152,7 +152,7 @@ Download profiles**.
   **Audio Only (Best)**. **Clone** one to change it.
 - **New profile** opens the editor: name, audio only, video quality, container, audio format and quality, embed
   thumbnail and metadata, subtitles, SponsorBlock, chapters, file-name template, external downloader and extra
-  yt-dlp arguments. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+  yt-dlp arguments, and a playlist range (see [Playlist ranges](#playlist-ranges)). Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
 - **Chapters** (needs FFmpeg; without it the video downloads whole and a notice says why):
   - **Split into chapters** also saves one file per chapter, in a `<title> - chapters` folder next to the video,
     named `001 Chapter title.mp4` and so on. The video itself stays whole and is the item in the library. The
@@ -413,7 +413,7 @@ away; for many channels this takes a long time, so it is off by default.
 The **⋯** menu of a row has, among others: **Details…**, **Download folder…** (folders can be shared by several
 channels), **Edit URLs…** (extra addresses the channel's own checks read too), **Add its playlists, Shorts and
 Streams…** (see [A channel's tabs and playlists](#a-channels-tabs-and-playlists)), **Download profile…**, **VPN route…**,
-**Library folder…**, **Auto-delete…**, **Schedule checks…**, **Refresh metadata of all videos…**, **Convert to
+**Playlist range…**, **Library folder…**, **Auto-delete…**, **Schedule checks…**, **Refresh metadata of all videos…**, **Convert to
 playlist** or **Convert to channel**, **Open via mirror**, **Unsubscribe** and **Remove from library…**.
 
 Removing a channel removes it and its videos from the library. Downloaded files stay on disk.
@@ -475,6 +475,18 @@ In **Settings → Subscriptions**:
 - **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
   minutes.
 
+### Playlist ranges
+
+**Playlist range…** in the **⋯** menu of a channel or playlist limits what a check reads and takes:
+
+- **From item** and **To item**: read only items N to M of the list (yt-dlp's `--playlist-start` and
+  `--playlist-end`). Item 1 is the newest video of a channel. Leave **To item** empty for no end.
+- **At most this many new videos per check**: stop a check after this many new videos. The next checks take the rest, so a large
+  channel is added a few videos at a time.
+
+A download profile has the same three fields. A channel or playlist without a range of its own uses its profile's;
+**Use the profile's** clears its own range. **To item** may not be before **From item**.
+
 ### Livestreams
 
 Checks tell upcoming, live and finished streams apart. Upcoming and live streams are not downloaded by
@@ -521,7 +533,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Page | What is on it |
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams |
@@ -756,7 +768,13 @@ to **Debug** and restart the app to log more.
 
 ### A download seems stuck
 
-Right-click it and choose **Cancel**, then **Retry**. The queue is kept if you restart the app.
+With **Settings → Downloads → Restart stalled downloads** on (the default), a download that makes no progress for
+5 minutes (**Stalled after**) is stopped and started again from its part file, up to 3 times (**Restarts before
+failing**). Then it is Failed with "Download stalled" and its part file is kept, so **Retry** continues it. Waits you
+set under **Advanced: waits yt-dlp makes** are added to the time. A download on a VPN route moves to another route
+instead. Live recordings and external downloaders are not restarted.
+
+Otherwise right-click it and choose **Cancel**, then **Retry**. The queue is kept if you restart the app.
 
 ### Downloads paused by themselves
 

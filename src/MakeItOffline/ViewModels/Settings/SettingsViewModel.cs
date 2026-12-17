@@ -366,6 +366,7 @@ public partial class SettingsViewModel : ViewModelBase
     private void AfterReset(SettingsSection? section)
     {
         OnPropertyChanged(nameof(DelayBetweenDownloadsSeconds));
+        OnPropertyChanged(nameof(DelayBetweenDownloadsMaxSeconds));
         _editingCustomPath = false;
         RefreshDownloader();
         RefreshPlayer();
@@ -397,6 +398,27 @@ public partial class SettingsViewModel : ViewModelBase
             }
 
             Settings.DelayBetweenDownloadsMs = milliseconds;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// The longest pause between starting two downloads, in seconds (saved in milliseconds). Above the pause, each
+    /// pause is a random time between the two; 0 keeps every pause the same.
+    /// </summary>
+    public decimal DelayBetweenDownloadsMaxSeconds
+    {
+        get => Settings.DelayBetweenDownloadsMaxMs / 1000m;
+        set
+        {
+            var milliseconds = (int)Math.Round(Math.Clamp(value, 0m, 3600m) * 1000m);
+            if (milliseconds == Settings.DelayBetweenDownloadsMaxMs)
+            {
+                return;
+            }
+
+            Settings.DelayBetweenDownloadsMaxMs = milliseconds;
+            _logger.LogInformation("Longest pause between downloads changed to {Milliseconds}ms", milliseconds);
             OnPropertyChanged();
         }
     }

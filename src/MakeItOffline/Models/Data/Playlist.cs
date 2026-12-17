@@ -60,6 +60,19 @@ public partial class Playlist : ObservableObject
     /// <summary>Its own "older than" for auto-delete, in days; null uses the default in Settings.</summary>
     public int? AutoDeleteOlderThanDays { get; set; }
 
+    /// <summary>
+    /// The first item of the list a check reads (yt-dlp --playlist-start), 1 being the newest video of a channel.
+    /// Null starts at the first item. With <see cref="PlaylistEnd"/> and <see cref="MaxNewDownloads"/> it is the
+    /// subscription's playlist range (<see cref="Models.PlaylistRange"/>); when all three are empty, its profile's range applies.
+    /// </summary>
+    public int? PlaylistStart { get; set; }
+
+    /// <summary>The last item of the list a check reads (yt-dlp --playlist-end). Null reads the usual number of items.</summary>
+    public int? PlaylistEnd { get; set; }
+
+    /// <summary>At most this many new videos are taken by one check, the newest first (like yt-dlp --max-downloads).</summary>
+    public int? MaxNewDownloads { get; set; }
+
     // Subscription settings
     public bool IsSubscribed { get; set; }
 

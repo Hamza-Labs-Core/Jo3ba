@@ -43,6 +43,8 @@ public static class SettingsDefaults
                 settings.MaxConcurrentDownloads = defaults.MaxConcurrentDownloads;
                 settings.PerDomainConcurrentLimit = defaults.PerDomainConcurrentLimit;
                 settings.DelayBetweenDownloadsMs = defaults.DelayBetweenDownloadsMs;
+                settings.DelayBetweenDownloadsMaxMs = defaults.DelayBetweenDownloadsMaxMs;
+                settings.Pacing = defaults.Pacing;
                 settings.AutoResumeEnabled = defaults.AutoResumeEnabled;
                 settings.KeepPartialDownloads = defaults.KeepPartialDownloads;
                 settings.Download = Change(settings.Download, download =>

@@ -186,6 +186,18 @@ public class DownloadProfile
     public string? CustomArguments { get; set; }
 
     /// <summary>
+    /// The playlist range of the channels and playlists that use this profile and have no range of their own: the
+    /// first item a check reads (yt-dlp --playlist-start). See <see cref="Models.PlaylistRange"/>.
+    /// </summary>
+    public int? PlaylistStart { get; set; }
+
+    /// <summary>The last item a check reads (yt-dlp --playlist-end).</summary>
+    public int? PlaylistEnd { get; set; }
+
+    /// <summary>At most this many new videos are taken by one check (like yt-dlp --max-downloads).</summary>
+    public int? MaxNewDownloads { get; set; }
+
+    /// <summary>
     /// Profile description
     /// </summary>
     public string? Description { get; set; }
