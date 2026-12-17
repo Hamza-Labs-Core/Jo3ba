@@ -41,6 +41,25 @@ public class DownloadThrottleService : IDownloadThrottleService
 
     public int DelayBetweenDownloadsMs => Math.Max(0, _settings.DelayBetweenDownloadsMs);
 
+    /// <summary>The longest pause between starts; above <see cref="DelayBetweenDownloadsMs"/> each pause is random between the two.</summary>
+    public int DelayBetweenDownloadsMaxMs => Math.Max(0, _settings.DelayBetweenDownloadsMaxMs);
+
+    /// <summary>Picks the random pauses (tests give a seeded one).</summary>
+    internal Random Random { get; set; } = Random.Shared;
+
+    // The pause chosen when the last download started: the next one waits this long after it
+    private int _pauseMs;
+
+    /// <summary>
+    /// The pause after a download starts: <paramref name="minMs"/>, or a random time between it and
+    /// <paramref name="maxMs"/> when that is longer (Tartube's random delay between downloads).
+    /// </summary>
+    internal static int PickPauseMs(int minMs, int maxMs, Random random)
+    {
+        minMs = Math.Max(0, minMs);
+        return maxMs > minMs ? random.Next(minMs, maxMs + 1) : minMs;
+    }
+
     public DownloadThrottleService(AppSettings settings, ILoggerService logger)
     {
         if (settings == null)
@@ -70,9 +89,9 @@ public class DownloadThrottleService : IDownloadThrottleService
         {
             // Enforce delay between downloads
             var timeSinceLastDownload = DateTime.UtcNow - _lastDownloadStartTime;
-            if (timeSinceLastDownload.TotalMilliseconds < DelayBetweenDownloadsMs && _lastDownloadStartTime != DateTime.MinValue)
+            if (timeSinceLastDownload.TotalMilliseconds < _pauseMs && _lastDownloadStartTime != DateTime.MinValue)
             {
-                var remainingDelay = DelayBetweenDownloadsMs - (int)timeSinceLastDownload.TotalMilliseconds;
+                var remainingDelay = _pauseMs - (int)timeSinceLastDownload.TotalMilliseconds;
                 _logger.LogDebug(
                     "Delaying download start: Domain={Domain}, QueueId={QueueId}, Delay={Delay}ms",
                     domain,
@@ -98,6 +117,10 @@ public class DownloadThrottleService : IDownloadThrottleService
             var downloads = _activeDownloadsByDomain.GetOrAdd(domain, _ => new HashSet<Guid>());
             downloads.Add(queueId);
             _lastDownloadStartTime = DateTime.UtcNow;
+            _pauseMs = PickPauseMs(DelayBetweenDownloadsMs, DelayBetweenDownloadsMaxMs, Random);
+            if (DelayBetweenDownloadsMaxMs > DelayBetweenDownloadsMs)
+                _logger.LogInformation("Next download starts at least {Pause}ms after this one (random pause of {Min}-{Max}ms)",
+                    _pauseMs, DelayBetweenDownloadsMs, DelayBetweenDownloadsMaxMs);
 
             _logger.LogDebug(
                 "Slot acquired: Domain={Domain}, QueueId={QueueId}, ActiveCount={ActiveCount}",

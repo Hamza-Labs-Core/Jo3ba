@@ -51,7 +51,9 @@ public enum YtDlpErrorType
     /// <summary>yt-dlp does not know an option the app asks for ("no such option"): it needs an update</summary>
     OutdatedYtDlp,
     /// <summary>The drive the video goes to is (nearly) full: the queue pauses until the user resumes it</summary>
-    InsufficientDiskSpace
+    InsufficientDiskSpace,
+    /// <summary>The download made no progress and stalled again after every restart (Settings → Downloads)</summary>
+    Stalled
 }
 
 /// <summary>
@@ -976,6 +978,9 @@ public partial class DownloadService
             {
                 if (!routed || item.IsLiveRecording)
                 {
+                    // Not through a route: watched for a stall when Settings → Downloads restarts stalled downloads
+                    if (StalledAfter(item, external, downloadOptions) is { } stallLimit)
+                        return await RunStallWatchedAsync(url, downloadOptions, stallLimit);
                     return await _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
                         output: lineOutput, ct: cancellationToken, overrideOptions: downloadOptions);
                 }
@@ -1087,6 +1092,68 @@ public partial class DownloadService
                 }
             }
 
+            // One yt-dlp run that is stopped when it receives nothing for stallLimit, so RunAsync can restart it from its
+            // part file. Merging or converting afterwards needs no data and is never stopped.
+            async Task<RunResult<string>> RunStallWatchedAsync(string url, OptionSet downloadOptions, TimeSpan stallLimit)
+            {
+                using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                string? stallReason = null;
+                var dog = new RouteStallWatchdog(DateTime.UtcNow, stallLimit, checkAfter: TimeSpan.MaxValue, minimumProgressBytes: 1);
+                lock (watchdogLock)
+                    watchdog = dog;
+
+                var interval = StallCheckInterval < stallLimit ? StallCheckInterval : stallLimit;
+                using (var timer = new Timer(_ =>
+                {
+                    StallDecision decision;
+                    TimeSpan quiet;
+                    lock (watchdogLock)
+                    {
+                        decision = dog.Evaluate(DateTime.UtcNow);
+                        quiet = dog.SinceProgress(DateTime.UtcNow);
+                    }
+
+                    if (decision != StallDecision.SwitchRoute ||
+                        Interlocked.CompareExchange(ref stallReason, DescribeStall(quiet), null) != null)
+                        return;
+                    try
+                    {
+                        stalled.Cancel();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
+                }, null, interval, interval))
+                {
+                    try
+                    {
+                        var run = await _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
+                            output: lineOutput, ct: stalled.Token, overrideOptions: downloadOptions);
+                        if (Volatile.Read(ref stallReason) is not { } reason || cancellationToken.IsCancellationRequested)
+                            return run;
+                        return StalledDownloadRun(reason);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested &&
+                                                             Volatile.Read(ref stallReason) != null)
+                    {
+                        return StalledDownloadRun(Volatile.Read(ref stallReason)!);
+                    }
+                    finally
+                    {
+                        lock (watchdogLock)
+                            watchdog = null;
+                        await timer.DisposeAsync();
+                    }
+                }
+
+                RunResult<string> StalledDownloadRun(string reason)
+                {
+                    _logger.LogWarning("Event: {Event}, Url={Url}, Reason={Reason}", LogEvents.DownloadStalled, url, reason);
+                    terminal.AppendLine($"{reason} Stopping yt-dlp; the part file is kept.");
+                    return new RunResult<string>(false, [$"{StalledErrorPrefix} {reason}"], null!);
+                }
+            }
+
             // Each run's own record of its finished file (yt-dlp's after_move print), kept with that run's result
             var runRecords = new Dictionary<RunResult<string>, string?>(ReferenceEqualityComparer.Instance);
             // Failed runs whose file was proven complete: the file as it was checked, which is the one saved
@@ -1097,7 +1164,7 @@ public partial class DownloadService
 
             async Task<RunResult<string>> RunDownloadAsync(string url, OptionSet downloadOptions)
             {
-                async Task<RunResult<string>> RunAsync()
+                async Task<RunResult<string>> RunOnceAsync()
                 {
                     // Every run writes its own record, under a name no other run (or earlier attempt) used
                     var record = Path.Combine(Path.GetTempPath(), $"mio-final-path-{downloadId:N}-{Guid.NewGuid():N}.txt");
@@ -1107,6 +1174,42 @@ public partial class DownloadService
                     routeAttempt.TransferStarted = true;
                     var run = await RunWatchedAsync(url, downloadOptions);
                     runRecords[run] = ReadFinalPath(record, _logger);
+                    return run;
+                }
+
+                // A run that stalled is started again, and resumes from its part file, up to the restarts set in
+                // Settings → Downloads. Then the download fails with a message that says so; its part files are kept.
+                async Task<RunResult<string>> RunAsync()
+                {
+                    var run = await RunOnceAsync();
+                    var maxRestarts = Math.Max(0, _settings.Pacing?.MaxStallRestarts ?? 0);
+                    var restarts = 0;
+                    while (IsStalledRun(run) && !cancellationToken.IsCancellationRequested)
+                    {
+                        if (restarts >= maxRestarts || item.KeepUnprovenFiles)
+                        {
+                            var message = StalledFailureMessage(run, restarts, item.KeepUnprovenFiles);
+                            _logger.LogWarning("Stalled download failed: DownloadId={DownloadId}, Url={Url}, Restarts={Restarts}/{MaxRestarts}, KeepUnprovenFiles={KeepUnprovenFiles}",
+                                downloadId, item.Url, restarts, maxRestarts, item.KeepUnprovenFiles);
+                            var failed = new RunResult<string>(false, [message], null!);
+                            runRecords[failed] = runRecords.GetValueOrDefault(run);
+                            return failed;
+                        }
+
+                        restarts++;
+                        _logger.LogWarning("Event: {Event}, DownloadId={DownloadId}, Url={Url}, Restart={Restart}/{MaxRestarts}, Resume={Resume}",
+                            LogEvents.DownloadStallRestart, downloadId, item.Url, restarts, maxRestarts, _settings.AutoResumeEnabled);
+                        terminal.AppendLine(_settings.AutoResumeEnabled
+                            ? $"Restarting the stalled download ({restarts} of {maxRestarts}); it continues from its part file..."
+                            : $"Restarting the stalled download ({restarts} of {maxRestarts})...");
+                        item.ProgressInfo = $"Stalled: restarting ({restarts}/{maxRestarts})...";
+                        downloadStartUtc = DateTime.UtcNow;
+                        run = await RunOnceAsync();
+                    }
+
+                    if (restarts > 0 && run.Success)
+                        _logger.LogInformation("Stalled download finished after {Restarts} restart(s): DownloadId={DownloadId}, Url={Url}",
+                            restarts, downloadId, item.Url);
                     return run;
                 }
 
@@ -2927,6 +3030,47 @@ public partial class DownloadService
     /// <summary>No progress through a VPN route for this long moves the download to another route.</summary>
     internal TimeSpan StallLimit { get; set; } = RouteStallWatchdog.DefaultStallLimit;
 
+    /// <summary>Replaces Settings → Downloads → "Stalled after" (minutes) in unit tests.</summary>
+    internal TimeSpan? StalledAfterOverride { get; set; }
+
+    /// <summary>The first words of the error line of a run stopped because it stalled.</summary>
+    internal const string StalledErrorPrefix = "ERROR: Download stalled:";
+
+    /// <summary>
+    /// How long a run may receive nothing before it is stopped and restarted, or null when it is not watched: the
+    /// switch in Settings → Downloads is off, it records a livestream, or an external downloader prints a progress
+    /// yt-dlp does not pass on. yt-dlp's own waits before the download (Settings → Downloads) are added to it.
+    /// </summary>
+    private TimeSpan? StalledAfter(DownloadItem item, ExternalDownloader? external, OptionSet options)
+    {
+        var pacing = _settings.Pacing;
+        if (pacing == null || !pacing.RestartStalledDownloads || item.IsLiveRecording || external != null)
+            return null;
+        var limit = StalledAfterOverride ?? TimeSpan.FromMinutes(Math.Clamp(pacing.StallMinutes, DownloadPacing.MinStallMinutes, DownloadPacing.MaxStallMinutes));
+        var waits = (options.MaxSleepInterval ?? options.SleepInterval ?? 0) + 10 * (options.SleepRequests ?? 0);
+        return limit + TimeSpan.FromSeconds(Math.Max(0, waits));
+    }
+
+    /// <summary>"No progress for 5 minutes."</summary>
+    internal static string DescribeStall(TimeSpan quiet) => quiet.TotalSeconds >= 120
+        ? $"No progress for {(int)Math.Round(quiet.TotalMinutes)} minutes."
+        : $"No progress for {(int)Math.Round(quiet.TotalSeconds)} seconds.";
+
+    internal static bool IsStalledRun(RunResult<string> run) =>
+        !run.Success && run.ErrorOutput is { Length: > 0 } lines && lines[^1].StartsWith(StalledErrorPrefix, StringComparison.Ordinal);
+
+    /// <summary>The error a download gets when it stalled after its last restart, or when its files must not be touched.</summary>
+    internal static string StalledFailureMessage(RunResult<string> run, int restarts, bool keepsUnprovenFiles)
+    {
+        var reason = run.ErrorOutput?[^1][StalledErrorPrefix.Length..].Trim() ?? string.Empty;
+        var after = keepsUnprovenFiles
+            ? "It was not restarted because a file it finished could not be checked."
+            : restarts == 0
+                ? "Restarting stalled downloads is set to no restarts."
+                : restarts == 1 ? "It stalled again after 1 restart." : $"It stalled again after {restarts} restarts.";
+        return $"{StalledErrorPrefix} {reason} {after} Its part file is kept; retry the download to continue it.";
+    }
+
     /// <summary>No progress through a VPN route for this long checks the route.</summary>
     internal TimeSpan StallCheckAfter { get; set; } = RouteStallWatchdog.DefaultCheckAfter;
 
@@ -3134,6 +3278,10 @@ public partial class DownloadService
         var network = NetworkArguments.Apply(options, _settings.Network, profile?.CustomArguments);
         if (network.Count > 0)
             _logger.LogDebug("Applying network options from Settings: {NetworkOptions}", string.Join(" ", network));
+
+        var waits = PacingArguments.Apply(options, _settings.Pacing, profile?.CustomArguments);
+        if (waits.Count > 0)
+            _logger.LogDebug("Applying yt-dlp waits from Settings: {Waits}", string.Join(" ", waits));
     }
 
     /// <summary>
@@ -3303,6 +3451,10 @@ public partial class DownloadService
         var fatal = YtDlpDiagnostics.FatalLine(lines);
         var combined = (fatal ?? string.Join(" ", YtDlpDiagnostics.NonWarnings(lines))).ToLowerInvariant();
 
+        if (combined.StartsWith("download stalled:", StringComparison.Ordinal) ||
+            combined.StartsWith("error: download stalled:", StringComparison.Ordinal))
+            return YtDlpErrorType.Stalled;
+
         if (combined.StartsWith("vpn route unavailable:", StringComparison.Ordinal) ||
             combined.StartsWith("error: vpn route unavailable:", StringComparison.Ordinal))
             return YtDlpErrorType.VpnRouteUnavailable;
@@ -3468,6 +3620,7 @@ public partial class DownloadService
             YtDlpErrorType.ConversionFailed => false, // The same files fail the same way
             YtDlpErrorType.OutdatedYtDlp => false,   // Needs an update first
             YtDlpErrorType.InsufficientDiskSpace => false, // Needs free space; the queue pauses
+            YtDlpErrorType.Stalled => false,         // Already restarted as often as Settings allow
             _ => false
         };
     }

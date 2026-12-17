@@ -27,6 +27,8 @@ public class PlaylistRepository : IPlaylistRepository
         return await context.Playlists
             .AsNoTracking()
             .Include(p => p.Channel)
+            // A check reads the profile's playlist range when the playlist has none
+            .Include(p => p.DownloadProfile)
             .Include(p => p.PlaylistVideos)
             .ThenInclude(pv => pv.Video)
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -117,6 +119,19 @@ public class PlaylistRepository : IPlaylistRepository
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
 
+    public async Task SetPlaylistRangeAsync(int playlistId, Models.PlaylistRange range)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.PlaylistStart, range.Start)
+                .SetProperty(item => item.PlaylistEnd, range.End)
+                .SetProperty(item => item.MaxNewDownloads, range.MaxNew));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
     public async Task SetVpnRouteAsync(int playlistId, string? vpnRoute)
     {
         var normalized = string.IsNullOrWhiteSpace(vpnRoute) ? null : vpnRoute.Trim();
@@ -174,6 +189,10 @@ public class PlaylistRepository : IPlaylistRepository
         // The profile is changed only by SetDownloadProfileAsync: a playlist read before it was chosen (e.g. by the
         // background fetch of its name) must not put the old one back
         context.Entry(playlist).Property(item => item.DownloadProfileId).IsModified = false;
+        // The playlist range too: only SetPlaylistRangeAsync changes it
+        context.Entry(playlist).Property(item => item.PlaylistStart).IsModified = false;
+        context.Entry(playlist).Property(item => item.PlaylistEnd).IsModified = false;
+        context.Entry(playlist).Property(item => item.MaxNewDownloads).IsModified = false;
         await context.SaveChangesAsync();
         return playlist;
     }

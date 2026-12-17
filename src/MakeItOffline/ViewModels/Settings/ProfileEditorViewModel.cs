@@ -93,6 +93,24 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string? _removeChapters;
 
+    /// <summary>Playlist range: the first item a check of a channel or playlist with this profile reads.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _playlistStart;
+
+    /// <summary>Playlist range: the last item a check reads.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _playlistEnd;
+
+    /// <summary>Playlist range: at most this many new videos per check.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _maxNewDownloads;
+
     public bool IsCustomSubtitles => SubtitleMode == CustomSubtitles;
 
     public bool ShowSubtitleLanguages => !AllSubtitleLanguages;
@@ -167,7 +185,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ProfileValidator.ValidateName(Name) is { } nameProblem && !string.IsNullOrEmpty(Name)
             ? nameProblem
             : ProfileValidator.ValidateOutputTemplate(OutputTemplate) ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
-                ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters);
+                ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
+                ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads);
 
     public bool HasValidationError => ValidationError != null;
 
@@ -269,6 +288,10 @@ public partial class ProfileEditorViewModel : ViewModelBase
         };
         SplitChapters = profile.SplitChapters;
         RemoveChapters = profile.RemoveChapters;
+        var range = PlaylistRange.Of(profile);
+        PlaylistStart = range.Start;
+        PlaylistEnd = range.End;
+        MaxNewDownloads = range.MaxNew;
     }
 
     [RelayCommand]
@@ -323,22 +346,26 @@ public partial class ProfileEditorViewModel : ViewModelBase
             };
             profile.SplitChapters = SplitChapters;
             profile.RemoveChapters = string.IsNullOrWhiteSpace(RemoveChapters) ? null : RemoveChapters.Trim();
+            var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads);
+            profile.PlaylistStart = range.Start;
+            profile.PlaylistEnd = range.End;
+            profile.MaxNewDownloads = range.MaxNew;
 
             DownloadProfile saved;
             if (_editing == null)
             {
                 saved = await _profiles.CreateProfileAsync(profile);
-                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}",
+                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}",
                     saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
-                    saved.SplitChapters, saved.RemoveChapters ?? "(none)");
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe());
             }
             else
             {
                 profile.UpdatedAt = DateTime.UtcNow;
                 saved = await _profiles.UpdateProfileAsync(profile);
-                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}",
+                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}",
                     saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
-                    saved.SplitChapters, saved.RemoveChapters ?? "(none)");
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe());
             }
 
             IsOpen = false;

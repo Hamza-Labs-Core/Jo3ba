@@ -273,6 +273,44 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PlaylistRange_ShouldLimitWhatAChannelCheckReadsAndTakes()
+    {
+        await SubscribeAsync("https://www.youtube.com/@rangechan", "Fake rangechan");
+        try
+        {
+            await app.RunAsync("menu", "row:Fake rangechan >> More actions for Fake rangechan", "Playlist range…");
+            await app.RunAsync("set", "Playlist range from item", "2");
+            await app.RunAsync("set", "Playlist range to item", "3");
+            await app.RunAsync("set", "Playlist range most new videos per check", "1");
+            await app.RunAsync("click", "button:Save range");
+            await app.RunAsync("wait", "button:Save range", "--gone");
+
+            await using (var context = app.OpenDatabase())
+            {
+                var channel = await context.Channels.AsNoTracking().SingleAsync(c => c.Url.EndsWith("/@rangechan"));
+                channel.PlaylistStart.Should().Be(2);
+                channel.PlaylistEnd.Should().Be(3);
+                channel.MaxNewDownloads.Should().Be(1);
+            }
+
+            await app.RunAsync("click", "row:Fake rangechan >> Check for new videos");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.ReadYtDlpLogAsync()).Any(l => l.Contains("@rangechan") &&
+                    System.Text.RegularExpressions.Regex.IsMatch(l, @"(?<!\S)--playlist-start ""?2""?(?!\S)") &&
+                    System.Text.RegularExpressions.Regex.IsMatch(l, @"(?<!\S)--playlist-end ""?3""?(?!\S)")),
+                "the check asks yt-dlp for items 2 to 3", 30,
+                async () => string.Join(Environment.NewLine, (await app.ReadYtDlpLogAsync()).Where(l => l.Contains("@rangechan"))));
+            // The fake yt-dlp lists 3 videos whatever it is asked: the check still takes only 1 new one
+            await app.RunAsync("wait", "row:Fake rangechan", "--value", "1 video", "--timeout", "30");
+        }
+        finally
+        {
+            await app.RunAsync("open", "subscriptions");
+            await app.ForgetChannelAsync("Fake rangechan");
+        }
+    }
+
+    [Fact]
     public async Task Check_ShouldCountNewVideosOnce()
     {
         await SubscribeAsync("https://www.youtube.com/@counted", "Fake counted");

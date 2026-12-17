@@ -188,6 +188,12 @@ public static class LogEvents
     /// <summary>A download through a route made no progress and moved to another route</summary>
     public const string VpnRouteStalled = "VpnRouteStalled";
 
+    /// <summary>A download received nothing for the time set in Settings → Downloads and was stopped</summary>
+    public const string DownloadStalled = "DownloadStalled";
+
+    /// <summary>A stalled download was started again, resuming its part file</summary>
+    public const string DownloadStallRestart = "DownloadStallRestart";
+
     /// <summary>yt-dlp reported a failed run, but the file it recorded was checked and is complete.</summary>
     public const string DownloadVerifiedComplete = "DownloadVerifiedComplete";
 }

@@ -47,6 +47,7 @@ public sealed class FailureLabel : TextBlock
             YtDlpErrorType.VideoUnavailable => (Loc.T("FailureLabel.VideoUnavailable"), "Unavailable"),
             YtDlpErrorType.NetworkError => (Loc.T("FailureLabel.NetworkError"), "Network"),
             YtDlpErrorType.VpnRouteUnavailable => (Loc.T("FailureLabel.VPNRouteUnavailable"), "Network"),
+            YtDlpErrorType.Stalled => (Loc.T("FailureLabel.Stalled"), "Network"),
             YtDlpErrorType.BotDetection => (Loc.T("FailureLabel.VerificationRequired"), "Access"),
             YtDlpErrorType.AuthRequired => (Loc.T("FailureLabel.SignInRequired"), "Access"),
             YtDlpErrorType.GeoBlocked => (Loc.T("FailureLabel.RegionRestricted"), "Access"),
