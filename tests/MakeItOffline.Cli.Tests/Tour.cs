@@ -798,6 +798,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "tab:Playlists");
         await DoAsync("wait", "row:Fake tourplay", "--timeout", "30");
         await LookAsync();
+        // The card's right-click menu: its entries (Scan among them) are no longer words on the row's buttons
+        await DoAsync("contextmenu", "#PlaylistsListControl >> row:Fake tourplay");
+        await LookAsync();
+        await DoAsync("press", "Escape");
         await LookInMenuAsync("row:Fake tourplay >> More actions for Fake tourplay");
         await ProfileDialogAsync("Fake tourplay");
         await AutoDeleteDialogAsync("Fake tourplay");
