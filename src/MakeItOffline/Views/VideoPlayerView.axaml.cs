@@ -1,4 +1,5 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -42,6 +43,30 @@ public partial class VideoPlayerView : UserControl
         this.DataContextChanged += OnDataContextChanged;
         this.DetachedFromLogicalTree += OnDetached;
     }
+
+    private TopLevel? _keyWindow;
+
+    /// <summary>
+    /// Logs every key that comes to the player's window, wherever the focus is in it, before anything handles it: shows
+    /// whether a key pressed in the player reached the app at all. The window has no text to type in.
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _keyWindow?.RemoveHandler(KeyDownEvent, LogKey);
+        _keyWindow = TopLevel.GetTopLevel(this);
+        _keyWindow?.AddHandler(KeyDownEvent, LogKey, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _keyWindow?.RemoveHandler(KeyDownEvent, LogKey);
+        _keyWindow = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private static void LogKey(object? sender, KeyEventArgs e) =>
+        Serilog.Log.Debug("Key {Key} came to the player window, focus on {Control}", e.Key, e.Source?.GetType().Name);
 
     private void OnLoaded(object? sender, LogicalTreeAttachmentEventArgs e)
     {

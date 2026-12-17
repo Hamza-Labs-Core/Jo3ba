@@ -119,11 +119,38 @@ def main() -> int:
         timer.start()
         return timer
 
+    def keys_received() -> int:
+        """How many keys have come to the player window, from the app's full log (it logs each one at Debug)."""
+        return sum(found.read_text(encoding="utf-8", errors="replace").count("came to the player window")
+                   for found in data.rglob("jo3ba-*.log"))
+
     def press(key: str) -> None:
-        if tool == "xdotool":
-            subprocess.run(["xdotool", "key", {"space": "space", "f": "f", "esc": "Escape"}[key]], check=True)
-        else:
-            subprocess.run(["cliclick", {"space": "kp:space", "f": "t:f", "esc": "kp:esc"}[key]], check=True)
+        """
+        Presses a key, and again when it never reached Jo3ba. On the hosted macOS runner the system now and then drops
+        a key sent while Jo3ba is in front with the player window active: Jo3ba never gets it, and the same key pressed
+        again arrives at once (seen in the CI logs, with Space after a click on the video and Esc after F). A key that
+        reaches Jo3ba is never pressed again, so the checks after each press still fail when the player ignores it.
+        """
+        for attempt in range(1, 4):
+            received = keys_received()
+            log(f"Pressing {key}")
+            if tool == "xdotool":
+                subprocess.run(["xdotool", "key", {"space": "space", "f": "f", "esc": "Escape"}[key]], check=True)
+            else:
+                subprocess.run(["cliclick", {"space": "kp:space", "f": "t:f", "esc": "kp:esc"}[key]], check=True)
+            try:
+                wait_for(lambda: keys_received() > received, f"{key} reaches Jo3ba", 3)
+                return
+            except Failure:
+                log(f"{key} never reached Jo3ba (try {attempt} of 3); frontmost app: {frontmost_app()}")
+        raise Failure(f"{key} never reached Jo3ba in 3 tries")
+
+    def frontmost_app() -> str:
+        if sys.platform != "darwin":
+            return "unknown"
+        found = subprocess.run("lsappinfo info -only name -only pid $(lsappinfo front)", shell=True,
+                               capture_output=True, text=True).stdout
+        return " ".join(found.split()) + f" (Jo3ba's pid is {process.pid})"
 
     def show_x11_windows() -> None:
         """The windows under the player and who asks for which of their events, to see what could keep a click."""
@@ -261,6 +288,7 @@ def main() -> int:
     except Failure as error:
         failed = str(error)
         log(f"{failed}: player {state('PlayerState')}, fullscreen {state('IsFullscreen')}, at {state('PositionText')}")
+        log(f"Frontmost app: {frontmost_app()}")
         print(mio("windows"))
         print(mio("text", "--window", TITLE))
         if sys.platform == "darwin":
@@ -277,7 +305,8 @@ def main() -> int:
         for file in data.rglob("logs/*.log"):
             for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
                 if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower() \
-                        or "Pointer pressed" in line or "fullscreen" in line.lower():
+                        or "Pointer pressed" in line or "fullscreen" in line.lower() \
+                        or "came to the player window" in line:
                     print(line[:400])
         if failed:
             print((data / "output.log").read_text(errors="replace")[-3000:])
