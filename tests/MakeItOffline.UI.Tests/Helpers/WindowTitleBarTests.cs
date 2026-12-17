@@ -82,23 +82,22 @@ public class WindowTitleBarTests
     }
 
     [Theory]
-    [InlineData(0xA0, 9, false, WindowTitleBar.MaximizeButtonAction.Track)]
-    [InlineData(0xA0, 9, true, WindowTitleBar.MaximizeButtonAction.Track)]
-    [InlineData(0xA0, 2, true, WindowTitleBar.MaximizeButtonAction.Leave)]
-    [InlineData(0xA0, 12, true, WindowTitleBar.MaximizeButtonAction.Leave)]
-    [InlineData(0xA0, 2, false, WindowTitleBar.MaximizeButtonAction.None)]
-    [InlineData(0x2A2, 0, true, WindowTitleBar.MaximizeButtonAction.Leave)]
-    [InlineData(0x2A2, 0, false, WindowTitleBar.MaximizeButtonAction.None)]
-    [InlineData(0xA3, 9, false, WindowTitleBar.MaximizeButtonAction.Press)]
-    [InlineData(0xA3, 2, false, WindowTitleBar.MaximizeButtonAction.None)]
-    [InlineData(0xA1, 9, true, WindowTitleBar.MaximizeButtonAction.None)]
-    [InlineData(0xA2, 9, true, WindowTitleBar.MaximizeButtonAction.None)]
-    [InlineData(0x200, 1, true, WindowTitleBar.MaximizeButtonAction.None)]
-    public void MaximizeButton_NonClientMessages(int message, int hitTest, bool hovering,
-        WindowTitleBar.MaximizeButtonAction expected)
+    [InlineData(0xA0, 9, false, nameof(WindowTitleBar.MaximizeButtonAction.Track))]
+    [InlineData(0xA0, 9, true, nameof(WindowTitleBar.MaximizeButtonAction.Track))]
+    [InlineData(0xA0, 2, true, nameof(WindowTitleBar.MaximizeButtonAction.Leave))]
+    [InlineData(0xA0, 12, true, nameof(WindowTitleBar.MaximizeButtonAction.Leave))]
+    [InlineData(0xA0, 2, false, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0x2A2, 0, true, nameof(WindowTitleBar.MaximizeButtonAction.Leave))]
+    [InlineData(0x2A2, 0, false, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0xA3, 9, false, nameof(WindowTitleBar.MaximizeButtonAction.Press))]
+    [InlineData(0xA3, 2, false, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0xA1, 9, true, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0xA2, 9, true, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0x200, 1, true, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    public void MaximizeButton_NonClientMessages(int message, int hitTest, bool hovering, string expected)
     {
         // WM_NCLBUTTONDOWN/UP (0xA1/0xA2) are left to Avalonia, which forwards them to the button.
-        Assert.Equal(expected, WindowTitleBar.MaximizeButtonMessage((uint)message, hitTest, hovering));
+        Assert.Equal(expected, WindowTitleBar.MaximizeButtonMessage((uint)message, hitTest, hovering).ToString());
     }
 
     [AvaloniaFact]
