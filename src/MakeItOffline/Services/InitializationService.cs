@@ -291,6 +291,25 @@ public class InitializationService
             }
         }
 
+        // Videos without an upload date get one from their info file, so sort by upload date can place them
+        if (contextFactory != null)
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(8));
+                try
+                {
+                    using var activity = new LibraryActivity();
+                    await new Data.UploadDateBackfill(contextFactory).RunAsync();
+                }
+                catch (Exception ex)
+                {
+                    // Those videos sort last until their channel's next check gives them a date
+                    Log.Error(ex, "Could not fill in upload dates from info files");
+                }
+            });
+        }
+
         var credentialService = _serviceProvider.GetService<ICredentialService>();
         await Task.Run(() => PrepareSiteLoginsAsync(credentialService));
 

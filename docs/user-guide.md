@@ -227,8 +227,11 @@ checks each video, so it is slower than word search on a large library. Add a wo
 
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
-under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded or date
-created.
+under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
+created or upload date. The arrow next to it turns the order around: for upload date, newest or oldest first. The
+sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
+playlist's own order). Videos without an upload date come last either way. Jo3ba fills in missing upload dates from
+the videos' `.info.json` files shortly after start, and from the next check of their channel or playlist.
 
 **Settings → General → Continuous virtualized scroll** loads videos as you scroll instead of using pages.
 **Video hover preview** shows preview frames when you point at a downloaded video's thumbnail.
@@ -246,12 +249,30 @@ their metadata, mark them downloaded or not downloaded, **Remove…** them, or *
 Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**,
 **Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
-**Convert format…** (needs FFmpeg), **Refresh metadata**, **Mark as downloaded** or **Mark as not downloaded**,
-**Mark as missing**, **Record livestream**, **Download again** and **Remove from library…**.
+**Convert format…** (needs FFmpeg), **Refresh metadata**, **Comments…**, **Get comments**, **Mark as downloaded**
+or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
+**Remove from library…**.
 
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
 renamed or moved.
+
+### Comments
+
+**Comments…** in a video's menu shows the comments saved with it: author, date, likes and text, with replies
+indented under the comment they answer. Marks show the creator's own comments, a pinned comment and comments the
+creator hearted. Sort by **Top comments** (pinned first, then the most liked) or **Newest first**, and type in
+**Search comments** to find text or an author; a matching reply is shown with the comment it answers.
+
+Comments are saved in the video's `.info.json` file, next to the video, as Tartube and yt-dlp do. There are two ways
+to get them:
+
+- **Settings → Downloads → Video comments** saves them with every download. It is off by default, because it makes
+  downloads of popular videos slower.
+- **Get comments**, in a video's menu or in the comments window, fetches them for one downloaded video without
+  downloading it again. Fetching again replaces the saved comments with the current ones.
+
+**Settings → Downloads → Most comments per video** limits how many are fetched (500 by default; 0 fetches all).
 
 ### Removing videos
 

@@ -42,7 +42,10 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     [Fact]
     public async Task Play_ShouldAppearOnHoverInTheList()
     {
-        (await app.RunAsync("tree", List)).Should().Contain("\"Play video\" (on hover)");
+        // The search can redraw the rows once more after the setup saw them
+        await AppFixture.EventuallyAsync(
+            async () => (await app.RunAsync("tree", List)).Contains("\"Play video\" (on hover)"),
+            "each row offers Play video on hover");
 
         await app.RunAsync("click", $"{List} >> row:A seeded video 01 >> Play video");
         (await app.RunAsync("windows")).Should().Contain("A seeded video 01");

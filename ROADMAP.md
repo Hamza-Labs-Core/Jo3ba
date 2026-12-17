@@ -16,7 +16,7 @@ Taken from the parity report, in order:
 2. Quit the app when downloads or a scheduled download finish.
 3. Cut clips and remove slices from a video already downloaded, with a Video Clips folder.
 4. Add a Temporary folder emptied at shutdown.
-5. Show downloaded comments and video timestamps.
+5. Show video timestamps.
 6. Pick a format, and list subtitles, before downloading.
 7. Download the ticked channels ("Download Selected").
 8. Other limits at set hours: a second speed, another number of downloads, chosen days.

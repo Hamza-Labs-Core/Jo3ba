@@ -85,6 +85,12 @@ public class DownloadSettings
     public bool WriteComments { get; set; } = false;
 
     /// <summary>
+    /// The most comments to save for one video, with downloads and with "Get comments" (yt-dlp's
+    /// <c>--extractor-args youtube:max_comments=N</c>). 0 saves all of them. Default: 500.
+    /// </summary>
+    public int MaxComments { get; set; } = 500;
+
+    /// <summary>
     /// The old "Save subtitles (all creator-made languages)" switch. Downloads no longer read it: Settings → Subtitles
     /// (<see cref="AppSettings.Subtitle"/>) is the one choice. It is read once to move an old choice over
     /// (<see cref="AppSettings.MigrateSubtitleChoices"/>) and is written as a copy of "Save subtitles", so older
@@ -246,6 +252,7 @@ public class DownloadSettings
             WriteInfoJson = WriteInfoJson,
             WriteDescription = WriteDescription,
             WriteComments = WriteComments,
+            MaxComments = MaxComments,
             WriteSubtitles = WriteSubtitles,
             DownloadDubs = DownloadDubs,
             SponsorBlockMode = SponsorBlockMode,

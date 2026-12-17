@@ -29,14 +29,16 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
     private readonly string _path;
     private readonly CommandCapture _capture = new();
     private readonly VideoRepository _repository;
+    private readonly DbContextOptions<MakeItOfflineDbContext> _options;
 
     public SearchQueryPlanTests(Library library)
     {
         _path = library.Path;
-        _repository = new VideoRepository(new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>()
+        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
             .UseSqlite($"Data Source={_path}")
             .AddInterceptors(_capture)
-            .Options));
+            .Options;
+        _repository = new VideoRepository(new TestDbContextFactory(_options));
     }
 
     /// <summary>One library of 20,000 videos for all the tests.</summary>
@@ -108,6 +110,30 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
         // The last query loads the page; the one before it ranks the ids
         var plan = await PlanOfLastQueryAsync();
         plan.Should().NotMatchRegex(@"SCAN (v|Videos)\b", plan);
+    }
+
+    /// <summary>
+    /// Sort by upload date reads the videos in order from an index, in both directions and in a channel's view, so a
+    /// page of a large library stays fast: no sort of every video in a temporary B-tree.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task UploadDateOrder_ShouldUseAnIndex(bool descending, bool inChannel)
+    {
+        // The library's page query, as the repository orders it
+        await using (var context = new MakeItOfflineDbContext(_options))
+        {
+            var videos = inChannel ? context.Videos.Where(v => v.ChannelId == 1) : context.Videos;
+            await VideoRepository.ApplySorting(videos, VideoSortBy.UploadDate, descending).Take(25).Select(v => v.Id).ToListAsync();
+        }
+
+        var plan = await PlanOfLastQueryAsync();
+
+        plan.Should().MatchRegex(@"USING (COVERING )?INDEX IX_Videos_(ChannelId_)?UploadDate", plan);
+        plan.Should().NotContain("TEMP B-TREE", $"the order comes from an index:\n{plan}");
     }
 
     /// <summary>Keeps the text and parameters of the last command that read data.</summary>

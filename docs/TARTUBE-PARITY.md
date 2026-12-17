@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 96 Done (62%), 32 Partial, 26 Missing.**
+**154 Tartube features checked: 98 Done (64%), 31 Partial, 25 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 38 | 10 | 10 | 66% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 6 | 3 | 57% |
-| [Library and organisation](#library-and-organisation) | 30 | 17 | 5 | 8 | 57% |
-| [Search](#search) | 5 | 3 | 2 | 0 | 60% |
+| [Library and organisation](#library-and-organisation) | 30 | 18 | 5 | 7 | 60% |
+| [Search](#search) | 5 | 4 | 1 | 0 | 80% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 6 | 3 | 3 | 50% |
 | [Playback](#playback) | 4 | 3 | 0 | 1 | 75% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **96** | **32** | **26** | **62%** |
+| **Total** | **154** | **98** | **31** | **25** | **64%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -31,7 +31,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 2 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
 | 3 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
 | 4 | No Temporary folder emptied at shutdown. | LI25, LI5 |
-| 5 | Downloaded comments and video timestamps can't be viewed or edited. | LI26, LI30 |
+| 5 | Video timestamps can't be viewed or edited. | LI30 |
 | 6 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
 | 7 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
 | 8 | The other limits at set hours only turn the one speed limit on or off: no second speed, no other number of downloads, no choice of days. | DL13 |
@@ -87,7 +87,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | `mainapp.py`: `ytdl_fork`, `ytdl_path`, `ytdl_path_custom_flag` | Partial | Presets and custom path in Settings → Tools & updates | The command line always uses yt-dlp-only options, so youtube-dl and yt-dlc will likely fail. |
 | DL25 | Livestreams: detect, wait, record, notify | `mainapp.py`: `enable_livestreams_flag`, `livestream_max_days`, `livestream_auto_notify_flag`, `livestream_auto_dl_start_flag`, `livestream_auto_dl_stop_flag`, `livestream_dl_mode` | Done | `Services/LivestreamMonitorService.cs`, `Services/LiveRecording.cs`; Settings → Subscriptions; `tests/.../LivestreamMonitorServiceTests.cs` | Tartube can also open the stream in the browser when it starts (`livestream_auto_open_flag`); Jo3ba can't. |
 | DL26 | SponsorBlock (mark or remove) | `mainapp.py`: `sblock_fetch_flag`, `custom_sblock_mirror`; `media.Video.slice_list` | Done | `DownloadService.cs`; Settings → Quality & formats, per profile; `tests/.../DownloadSponsorBlockTests.cs` | Needs FFmpeg. |
-| DL27 | Download comments | `options.py`: `check_fetch_comments`, `dl_fetch_comments`, `store_comments_in_db` | Done | `--write-comments`; Settings → Downloads; `tests/.../CommentsAndExportTests.cs` | Saved in `.info.json`; there's no viewer (LI26). |
+| DL27 | Download comments | `options.py`: `check_fetch_comments`, `dl_fetch_comments`, `store_comments_in_db` | Done | `--write-comments` with `--extractor-args youtube:max_comments=N` (`Services/VideoComments.cs`); Settings → Downloads (Video comments, Most comments per video); **Get comments** in a video's menu; `tests/.../CommentsAndExportTests.cs`, `tests/.../VideoCommentsTests.cs` | Saved in the `.info.json` next to the video, like `dl_fetch_comments`; shown by LI26. Off by default; 500 per video by default (0 = all). Not stored in the database (`store_comments_in_db`): the file goes with the video. |
 | DL28 | Live chat as a subtitle track | `options.py`: `subs_lang_list` (`live_chat`) | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
 | DL29 | List formats and subtitles before downloading | Menus **Available formats**, **Available subtitles**; `mainwin.FormatsSubsDialogue` | Partial | `Services/FormatListingService.cs`; **List Formats** in Add Download; `tests/.../FormatListingServiceTests.cs` | Formats are read-only text you can't pick from. Nothing in the UI lists subtitles. |
 | DL30 | Refresh metadata without downloading again | Menu **Reload metadata** (`mainwin.py`) | Done | `Services/MetadataRefreshService.cs`; Library menus; `tests/.../MetadataRefreshServiceTests.cs` | |
@@ -172,7 +172,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | LI21 | Remove duplicate videos | `tidy.TidyManager.remove_duplicate` | Done | `Services/LibraryDuplicateFinder.cs`; Library → Tools; `tests/.../LibraryDuplicateFinderTests.cs` | |
 | LI24 | Tidy files: corrupted or missing videos, thumbnails, metadata and archive files | `tidy.py`; `mainwin.TidyDialogue` (`corrupt_flag`, `exist_flag`, `del_thumb_flag`, `convert_webp_flag`, `move_data_flag`, `del_archive_flag`) | Partial | ffprobe checks in Repair Split; Check missing files (LI19) | No general corrupted-file check, and no bulk delete or move of companion files. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
 | LI25 | Temporary folder emptied at shutdown | `mainapp.py`: `fixed_temp_folder`, `delete_on_shutdown_flag`; menu **Temporary download** | Missing | | |
-| LI26 | Show downloaded comments | `config.VideoEditWin.setup_comments_tab`; `mainapp.py`: `comment_show_formatted_flag` | Missing | | Comments can be downloaded (DL27) but not viewed. |
+| LI26 | Show downloaded comments | `config.VideoEditWin.setup_comments_tab`; `mainapp.py`: `comment_show_formatted_flag` | Done | **Comments…** in a video's menu opens `Views/VideoCommentsDialog.axaml` (`ViewModels/VideoCommentsViewModel.cs`, `Services/VideoComments.cs`); `tests/.../VideoCommentsTests.cs`, `tests/.../VideoCommentsViewModelTests.cs` | Like the Comments tab of Tartube's video window: author, date, likes, text, creator, pinned and hearted marks, replies indented under their comment. Sort by top comments or newest first, and search text and authors. **Get comments** fetches them (again) without downloading the video. |
 | LI27 | Thumbnail size | `mainapp.py`: `thumb_size_custom`, `thumb_size_list` | Missing | | Card size comes from the layout; there's no size setting. |
 | LI28 | Create clips from a downloaded video, Video Clips folder | Menu **Create video clips...**; `mainwin.PrepareClipDialogue`; `mainapp.py`: `split_video_name_mode`, `split_video_clips_dir_flag`, `fixed_clips_folder` | Missing | | Clips can only be cut while downloading (DL35). |
 | LI29 | Remove slices from a downloaded video | Menu **Remove video slices...**; `mainwin.PrepareSliceDialogue`; `media.Video.slice_list` | Missing | | SponsorBlock can only remove segments while downloading (DL26). |
@@ -188,7 +188,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SE1 | Search the video list | Video catalogue filter (`mainwin.py`) | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
 | SE3 | Regex search | `mainapp.py`: `catalogue_use_regex_flag` | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
 | SE4 | Choose which fields to search: name, description, author, comments | `mainapp.py`: `catalogue_filter_name_flag`, `catalogue_filter_descrip_flag`, `catalogue_filter_author_flag`, `catalogue_filter_comment_flag` | Partial | `title:`, `uploader:` operators (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs` | Comments aren't searched. |
-| SE6 | Sort by upload time, name, download time, database order | `mainapp.py`: `catalogue_sort_mode` (`default`, `alpha`, `receive`, `dbid`) | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, which is Tartube's default. |
+| SE6 | Sort by upload time, name, download time, database order | `mainapp.py`: `catalogue_sort_mode` (`default`, `alpha`, `receive`, `dbid`) | Done | Sort menu in `Views/LibraryView.axaml`; `VideoRepository.ApplySorting`; `tests/.../UploadDateSortTests.cs`, `tests/.../SearchQueryPlanTests.cs` | Upload date (Tartube's default), title, date downloaded and date added (database order), each either way, also in channel and playlist views. Videos without an upload date come last both ways; they get one from their `.info.json` after start or on the next check. Indexed for large libraries. |
 | SE7 | Find videos near a date | Menu **Find videos by date**; `mainwin.CalendarDialogue` | Done | Filters → Near date; `tests/.../LibraryNearDateFilterTests.cs` | |
 
 ## Scheduling and automation

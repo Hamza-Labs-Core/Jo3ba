@@ -722,6 +722,7 @@
                   MinWidth="148">
           <ComboBoxItem Content="{DynamicResource Loc.Library.DateDownloaded}" Tag="{x:Static repositories:VideoSortBy.DateDownloaded}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.DateCreated}" Tag="{x:Static repositories:VideoSortBy.DateCreated}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.UploadDate}" Tag="{x:Static repositories:VideoSortBy.UploadDate}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.Title}" Tag="{x:Static repositories:VideoSortBy.Title}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.FileSize}" Tag="{x:Static repositories:VideoSortBy.FileSize}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.Duration}" Tag="{x:Static repositories:VideoSortBy.Duration}" />
@@ -1307,6 +1308,15 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                               CommandParameter="{Binding}"
                               ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                    <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Comments.MenuCommentsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Comments.GetComments}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).GetCommentsCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
                     <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                               CommandParameter="{Binding}"
@@ -1788,6 +1798,15 @@
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                      <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Comments.MenuCommentsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Comments.GetComments}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).GetCommentsCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                                 CommandParameter="{Binding}"
