@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Advanced: waits yt-dlp makes** in Settings → Downloads: a wait between requests and a wait before each download (fixed or random). A download profile's extra arguments win over them.
 - Restart stalled downloads, in Settings → Downloads (on by default). A download that makes no progress for 5 minutes is stopped and started again, resuming its part file, up to 3 times; then it is Failed with a message that says so. A download on a VPN route still moves to another route instead. A download whose files are kept because a finished file could not be checked is not restarted, and its files are never deleted.
 
+### Fixed
+- On macOS, the player's keys (Space, F, Esc, the arrows and the rest) work after a click on the video. The click could leave the keys with the video itself, which ignored them.
+
 ## [0.3.51-beta] - 2026-12-17
 
 ### Added

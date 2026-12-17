@@ -8,6 +8,7 @@ using Avalonia.Styling;
 using LibVLCSharp.Avalonia;
 using LibVLCSharp.Shared;
 using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Avalonia.Views.Controls;
 using Microsoft.Extensions.Logging;
 
 namespace MakeItOffline.Avalonia.Views;
@@ -130,6 +131,7 @@ public partial class VideoPlayerView : UserControl
         // The keys are read on the way down to the focused control: keep the focus inside the player so Space,
         // arrows and F still work after a click on the video took it from a button or the window
         Focus(NavigationMethod.Pointer);
+        TakeKeysBackFromTheVideo();
 
         // The view model pairs the clicks itself, with the double-click time of the system, not with the click
         // count of the event: the count goes on rising for a third click, and the wait must match the pairing
@@ -143,6 +145,27 @@ public partial class VideoPlayerView : UserControl
         catch (Exception ex)
         {
             Serilog.Log.Warning(ex, "Could not handle a click on the video");
+        }
+    }
+
+    /// <summary>
+    /// On macOS a click on the video makes VLC's view the window's first responder, which gets every key after it and
+    /// drops them: give the keys back to the player window's own view (see <see cref="MacKeyboardResponder"/>).
+    /// </summary>
+    private void TakeKeysBackFromTheVideo()
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+        try
+        {
+            var holder = MacKeyboardResponder.TakeKeysBack(TopLevel.GetTopLevel(this)?.TryGetPlatformHandle(),
+                MacKeyboardResponder.ObjectiveC.Instance);
+            if (holder != null)
+                Serilog.Log.Debug("Took the keys back from {Responder} after a click on the video", holder);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Could not give the keys back to the player after a click on the video");
         }
     }
 
@@ -334,6 +357,7 @@ public partial class VideoPlayerView : UserControl
 
         if (handled)
         {
+            Serilog.Log.Debug("Player key {Key}", e.Key);
             e.Handled = true;
         }
     }
