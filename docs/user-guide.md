@@ -332,6 +332,24 @@ Click **+ Add**, paste one or more channel or playlist URLs (one per line), opti
 videos**, a **VPN route** and a **Download profile**, and click **Add Subscription**. The dialog then shows what
 happened to each URL. A URL of a channel you already have is added to that channel instead of making a second one.
 
+### A channel's tabs and playlists
+
+A YouTube channel has tabs: **Videos**, **Shorts** and **Live**, and often playlists too. When you paste one YouTube
+channel into **+ Add**, **Also add from this channel** offers **Videos tab**, **Shorts tab**, **Live tab** and **Its
+playlists**. For a channel you already have, choose **Add its playlists, Shorts and Streams…** in its **⋯** menu or
+right-click menu. Jo3ba lists what the channel has, ticks nothing, and greys out the ones you already subscribe to.
+Tick what you want (**Select All** and **Select None** help) and click **Add chosen**.
+
+- Each tab or playlist becomes its own subscription on the **Playlists** tab. It belongs to the channel and starts
+  with the channel's settings: auto-download, download folder, download profile, VPN route, library folder, and
+  **Don't check** and **Don't download**. Change them on its row afterwards.
+- A video in several of them, or in the channel too, is one item in the library. Checks find videos by their ID,
+  and a video found in a tab belongs to the channel.
+- What the channel doesn't have, such as no Shorts tab or no public playlists, is listed as **Not available**. The
+  rest is still added, and so is the channel itself.
+- Jo3ba lists tabs and playlists of YouTube channels only. For another site, add a tab or playlist by its URL with
+  **+ Add**, or add it to the channel with **Edit URLs…**.
+
 ### Import from YouTube or another app
 
 **Import…** reads Google Takeout's `subscriptions.csv`, OPML files from feed readers, and text files with one URL
@@ -374,7 +392,8 @@ away; for many channels this takes a long time, so it is off by default.
 ### A channel's menu
 
 The **⋯** menu of a row has, among others: **Details…**, **Download folder…** (folders can be shared by several
-channels), **Edit URLs…** (extra addresses such as its `/streams` tab), **Download profile…**, **VPN route…**,
+channels), **Edit URLs…** (extra addresses the channel's own checks read too), **Add its playlists, Shorts and
+Streams…** (see [A channel's tabs and playlists](#a-channels-tabs-and-playlists)), **Download profile…**, **VPN route…**,
 **Library folder…**, **Auto-delete…**, **Schedule checks…**, **Refresh metadata of all videos…**, **Convert to
 playlist** or **Convert to channel**, **Open via mirror**, **Unsubscribe** and **Remove from library…**.
 

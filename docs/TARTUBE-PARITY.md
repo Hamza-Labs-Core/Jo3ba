@@ -4,12 +4,12 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 112 Done (78%), 22 Partial, 9 Missing.**
+**143 Tartube features checked: 113 Done (79%), 22 Partial, 8 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 37 | 6 | 0 | 86% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 4 | 2 | 71% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 16 | 4 | 1 | 76% |
 | [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
 | [Search](#search) | 7 | 6 | 1 | 0 | 86% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 | [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **112** | **22** | **9** | **78%** |
+| **Total** | **143** | **113** | **22** | **8** | **79%** |
 
 ### Most important gaps
 
@@ -28,12 +28,11 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 1 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
 | 2 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
 | 3 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
-| 4 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
-| 5 | A channel or folder can't be hidden. | SU16 |
-| 6 | Downloaded comments can't be viewed in the app. | LI26 |
-| 7 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
-| 8 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
-| 9 | No sound when downloads finish. | SY9 |
+| 4 | A channel or folder can't be hidden. | SU16 |
+| 5 | Downloaded comments can't be viewed in the app. | LI26 |
+| 6 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
+| 7 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
+| 8 | No sound when downloads finish. | SY9 |
 
 Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
 
@@ -129,7 +128,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | SU14 | Rename a channel or playlist | Done | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Checks keep the name on the site, and folders on disk keep their names. |
 | SU15 | "Don't check" / "don't download" flags | Done | `Services/SubscriptionSwitches.cs`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | Its own Check still runs with "Don't check" on. Tartube's flags come in with the import. |
 | SU16 | Hide a channel or folder | Missing | | |
-| SU17 | Add a channel's playlists or tabs (shorts, streams) | Missing | | A `/shorts` or `/streams` URL can be added by hand with Edit URLs. |
+| SU17 | Add a channel's playlists or tabs (shorts, streams) | Done | `Services/ChannelTabs.cs`, `Services/SubscriptionService.ChannelSources.cs`; checkboxes in **+ Add**, **Add its playlists, Shorts and Streams…** in a channel's menu; `tests/.../SubscriptionServiceChannelSourcesTests.cs`, `SubscriptionsChannelSourcesTests.cs` | Like Tartube's scan of a channel for its playlists, and its tabs too. Each one is its own playlist subscription under the channel, with the channel's settings; a video in several is one library item. YouTube channels only. |
 | SU18 | Export subscriptions (OPML, URL list) | Done | `Services/Import/SubscriptionListExporter.cs`; Subscriptions **Export…**; `tests/.../SubscriptionListExporterTests.cs` | YouTube feeds in OPML. Both files read back through **Import…**. |
 | SU19 | Import subscriptions (Takeout CSV, OPML, URL list) | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | |
 | SU20 | Mark a channel's videos downloaded or not | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |

@@ -13,7 +13,7 @@ Use "Jo3ba" in all user-facing text, docs and links, and do not mention any earl
 - **Platforms**: Windows x64, Linux x64, macOS Apple Silicon (self-contained single-file builds on GitHub Releases, with in-app updates)
 - **Technology Stack**: Avalonia + C# .NET 9
 - **Shipped**: download queue and profiles, subscriptions (checks, auto-download, schedules, rules, livestreams), library (FTS5 search, filters, folders, tags, collections, system views), Tartube import, built-in LibVLC player, VPN routes, backups and several databases, tray and notifications, localization (partial), self-update
-- **Tartube parity**: 112 of 143 features done, 22 partial, 9 missing; see `docs/TARTUBE-PARITY.md` for the list and the top gaps
+- **Tartube parity**: 113 of 143 features done, 22 partial, 8 missing; see `docs/TARTUBE-PARITY.md` for the list and the top gaps
 - **Tests**: about 3,200 unit tests in `tests/MakeItOffline.Tests`, plus headless UI tests and CLI tests that drive the real app
 
 ## Project Goals

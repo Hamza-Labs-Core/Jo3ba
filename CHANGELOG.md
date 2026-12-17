@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Add a YouTube channel's Shorts, Live and Videos tabs and its playlists. When you paste one channel into **+ Add**, **Also add from this channel** has a checkbox for each. For a channel you already have, its menu has **Add its playlists, Shorts and Streams…**: Jo3ba lists what the channel has (with `yt-dlp --flat-playlist`), greys out what you already subscribe to, and adds what you tick. Each one becomes its own playlist subscription that belongs to the channel and starts with the channel's settings. A video in several of them is one item in the library. A tab the channel doesn't have, or a playlist list that can't be read, is shown as not available, and the rest is still added.
 - Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
 - Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
 - **Play** and **Open in built-in player** in a video's right-click menu in the Library.
