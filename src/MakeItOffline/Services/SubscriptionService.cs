@@ -20,7 +20,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// <summary>
 /// Service implementation for managing channel and playlist subscriptions
 /// </summary>
-public class SubscriptionService : ISubscriptionService
+public partial class SubscriptionService : ISubscriptionService
 {
     private readonly IChannelRepository _channelRepository;
     private readonly IPlaylistRepository _playlistRepository;
