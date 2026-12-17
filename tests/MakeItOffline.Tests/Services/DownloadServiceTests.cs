@@ -1441,6 +1441,80 @@ public class DownloadServiceTests : IDisposable
         options.Output.Should().Be(Path.Combine(channelFolder, "%(title)s.%(ext)s"));
     }
 
+    private Channel FolderChannel(int id, string name, DownloadProfile? profile = null, FileNameRules? fileNames = null) => new()
+    {
+        Id = id,
+        Name = name,
+        Url = $"https://www.youtube.com/@names{id}",
+        DownloadFolder = Path.Combine(_testDownloadFolder, "Library", name),
+        DownloadProfile = profile,
+        FileNames = fileNames?.ToJson()
+    };
+
+    [Fact]
+    public async Task Download_WithFileNamesInSettings_ShouldNameTheFileThatWay()
+    {
+        _testSettings.Download.FileNames = new FileNameRules { Template = "%(upload_date)s - %(title)s.%(ext)s", RestrictToAscii = true };
+        var channel = FolderChannel(30, "Settings names");
+
+        var options = await DownloadAsync(ExistingVideo(30, channel));
+
+        options.Output.Should().Be(Path.Combine(channel.DownloadFolder!, "%(upload_date)s - %(title)s.%(ext)s"));
+        YtDlpArgs.Count(options, "--restrict-filenames").Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Download_WithAProfileThatSetsFileNames_ShouldUseItsRulesInsteadOfSettings()
+    {
+        _testSettings.Download.FileNames = new FileNameRules { Template = "%(id)s.%(ext)s", WindowsSafe = true };
+        var profile = new DownloadProfile { Id = 63, Name = "Short names", MaxFileNameLength = 40 };
+        var channel = FolderChannel(31, "Profile names", profile);
+
+        var options = await DownloadAsync(ExistingVideo(31, channel));
+
+        options.Output.Should().Be(Path.Combine(channel.DownloadFolder!, FileNameTemplate.Default),
+            "the profile's rules are used as a whole: its template is the default one");
+        YtDlpArgs.Values(options, "--trim-filenames").Should().Equal("40");
+        YtDlpArgs.Count(options, "--windows-filenames").Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Download_WithAChannelThatSetsFileNames_ShouldUseThemBeforeTheProfile()
+    {
+        var profile = new DownloadProfile { Id = 64, Name = "Dated", OutputTemplate = "%(upload_date)s %(title)s.%(ext)s" };
+        var channel = FolderChannel(32, "Channel names", profile, new FileNameRules { Template = "%(channel)s - %(title)s.%(ext)s" });
+
+        var options = await DownloadAsync(ExistingVideo(32, channel));
+
+        options.Output.Should().Be(Path.Combine(channel.DownloadFolder!, "%(channel)s - %(title)s.%(ext)s"));
+    }
+
+    [Fact]
+    public async Task Download_WithAPlaylistThatSetsFileNames_ShouldUseThemAndGiveYtDlpTheIndex()
+    {
+        var video = ExistingVideo(33, FolderChannel(33, "No names"));
+        var repository = CreateDefaultVideoRepositoryMock(video);
+        repository.Setup(r => r.GetPlaylistPlaceAsync(33)).ReturnsAsync(new PlaylistPlace(5, "Lectures", 4,
+            new FileNameRules { Template = "%(playlist_index)03d - %(title)s.%(ext)s" }));
+
+        var options = await DownloadAsync(video, repository);
+
+        options.Output.Should().EndWith("%(playlist_index)03d - %(title)s.%(ext)s");
+        YtDlpArgs.Values(options, "--parse-metadata").Should().Contain("4:%(playlist_index)s");
+    }
+
+    [Fact]
+    public async Task Download_WithoutAnyFileNames_ShouldStillUseTheTitle()
+    {
+        var channel = FolderChannel(34, "Default names");
+
+        var options = await DownloadAsync(ExistingVideo(34, channel));
+
+        options.Output.Should().Be(Path.Combine(channel.DownloadFolder!, "%(title)s.%(ext)s"));
+        var arguments = options.ToString();
+        arguments.Should().NotContain("--restrict-filenames").And.NotContain("--trim-filenames").And.NotContain("--replace-in-metadata");
+    }
+
     [Theory]
     [InlineData("mp3", AudioConversionFormat.Mp3)]
     [InlineData("m4a", AudioConversionFormat.M4a)]

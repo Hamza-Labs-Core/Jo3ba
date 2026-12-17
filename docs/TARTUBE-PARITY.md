@@ -4,11 +4,11 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 96 Done (62%), 31 Partial, 27 Missing.**
+**154 Tartube features checked: 96 Done (62%), 32 Partial, 26 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 38 | 9 | 11 | 66% |
+| [Downloading](#downloading) | 58 | 38 | 10 | 10 | 66% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 6 | 3 | 57% |
 | [Library and organisation](#library-and-organisation) | 30 | 17 | 5 | 8 | 57% |
 | [Search](#search) | 5 | 3 | 2 | 0 | 60% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **96** | **31** | **27** | **62%** |
+| **Total** | **154** | **96** | **32** | **26** | **62%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -27,7 +27,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Many yt-dlp download options have no setting: reverse or random playlist order, geo-restriction bypass, user agent, file-name rules. | DL44, DL46–DL48 |
+| 1 | Many yt-dlp download options have no setting: reverse or random playlist order, geo-restriction bypass, user agent. | DL44, DL46, DL47 |
 | 2 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
 | 3 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
 | 4 | No Temporary folder emptied at shutdown. | LI25, LI5 |
@@ -106,7 +106,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL45 | Wait between downloads | `options.py`: `min_sleep_interval`, `max_sleep_interval`, `sleep_requests`, `sleep_subtitles`; `config.CustomDLEditWin.setup_delay_tab` | Done | `DownloadThrottleService` (fixed or random pause between downloads); `Services/PacingArguments.cs` (`--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`); Settings → Downloads; `tests/.../PacingArgumentsTests.cs` | Global settings; a profile's extra arguments win. The wait before subtitles (`--sleep-subtitles`) goes in extra arguments. |
 | DL46 | Geo-restriction bypass | `options.py`: `geo_bypass`, `geo_bypass_country`, `geo_bypass_ip_block`, `geo_verification_proxy` | Missing | | VPN routes are the alternative. |
 | DL47 | User agent, referer, skip certificate checks | `options.py`: `user_agent`, `referer`, `no_check_certificate`, `prefer_insecure`, `force_encoding` | Missing | | |
-| DL48 | File-name rules: ASCII only, Windows-safe, trimmed, no overwriting, no server time | `options.py`: `restrict_filenames`, `windows_filenames`, `trim_filenames`, `no_overwrites`, `nomtime` | Missing | | |
+| DL48 | File-name rules: ASCII only, Windows-safe, trimmed, no overwriting, no server time | `options.py`: `restrict_filenames`, `windows_filenames`, `trim_filenames`, `no_overwrites`, `nomtime` | Partial | `Models/FileNameRules.cs`, `Services/FileNameTemplate.cs`; Settings → Downloads → File names, profile editor, a channel's or playlist's **Download profile…**; `tests/.../FileNameTemplateTests.cs` | ASCII only, Windows-safe, a maximum length and characters to replace, globally, per profile and per channel or playlist (channel or playlist, then profile, then Settings). No setting for no overwriting or for the server's file time. |
 | DL49 | Metadata files in sub-folders, or deleted after the download | `options.py`: `move_description`, `move_info`, `move_thumbnail`, `keep_description`, `keep_info`, `keep_thumbnail` | Missing | | Companion files are always saved next to the video. |
 | DL50 | Internet shortcut files (`.url`, `.webloc`, `.desktop`) | `options.py`: `write_link`, `write_url_link`, `write_webloc_link`, `write_desktop_link` | Missing | | |
 | DL51 | Other logins: two-factor code, video password, Adobe Pass, `.netrc`, yt-dlp's own config file | `options.py`: `two_factor`, `video_password`, `ap_mso`, `ap_username`, `net_rc`; `config.py`: `setup_advanced_configuration_tab` | Missing | | Jo3ba ignores yt-dlp's own config file. |
@@ -234,7 +234,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | ST1 | Download folder, yt-dlp and FFmpeg paths | `mainapp.py`: `data_dir`, `ytdl_path`, `ffmpeg_path` | Done | Settings → Downloads, Tools & updates | |
 | ST2 | Download option sets (built-in and own) | `options.OptionsManager`; `config.OptionsEditWin`; `config.py`: `setup_options_dl_list_tab` | Done | `Services/ProfilesService.cs`; profile editor; `tests/.../ProfilesServiceTests.cs` | |
 | ST3 | FFmpeg conversion of downloaded files | Menu **Process with FFmpeg...**; `ffmpeg_tartube.py` | Done | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs` | |
-| ST4 | File-name templates | `options.py`: `output_format`, `output_template`, `output_format_list` | Done | `Services/OutputTemplatePresets.cs`, presets and preview in the profile editor; `tests/.../OutputTemplatePresetsTests.cs` | Tartube also has a template per file type (`output_path_list`). |
+| ST4 | File-name templates | `options.py`: `output_format`, `output_template`, `output_format_list` | Done | `Services/OutputTemplatePresets.cs`, `Services/FileNameTemplate.cs`; presets, a sample name and checks in Settings → Downloads, the profile editor and a channel's or playlist's **Download profile…**; `tests/.../FileNameTemplateTests.cs` | Tartube also has a template per file type (`output_path_list`). |
 | ST5 | Themes | Menu **Change theme...** (`mainwin.ChangeThemeDialogue`, MS Windows) | Done | 7 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
 | ST6 | Interface languages | `mainapp.py`: `override_locale`; `po/` | Done | `Services/LocalizationService.cs`, `Services/Loc.cs`, `Localization/*.json`; English, Arabic (right to left), Spanish, French, German; `tests/.../LocalizationCoverageTests.cs` | Every screen, menu, dialog, tooltip, message and notification is translated. Output and error details from yt-dlp stay in English. |
 | ST7 | First-run setup | `wizwin.SetupWizWin` | Partial | `Views/WelcomeWindow.axaml` | Get started, Import Tartube library or open download settings. No guided yt-dlp or FFmpeg setup. |

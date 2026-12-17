@@ -2,11 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
+             xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.DownloadsSection"
              x:DataType="vm:MainWindowViewModel">
 
-    <!-- Downloads: where files go, how many at once, and what is saved next to each video.
-         File naming belongs here too. -->
+    <!-- Downloads: where files go, how many at once, how files are named and what is saved next to each video -->
     <StackPanel>
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Common.DownloadFolder}"
                              Description="{DynamicResource Loc.Settings.Downloads.WhereVideosAreSavedEach}"
@@ -112,6 +112,13 @@
                              Keywords="auto resume startup restart continue">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ResumeUnfinishedDownloadsWhenThe}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.AutoResumeEnabled}"/>
+        </settings:SettingRow>
+
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.FileNames.Title}"/>
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.FileNames.SettingTitle}"
+                             Description="{DynamicResource Loc.FileNames.SettingDescription}"
+                             Keywords="file name filename template output -o restrict ascii windows trim length replace characters">
+            <controls:FileNameRulesEditor DataContext="{Binding SettingsScreen.FileNames}"/>
         </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Downloads.SavedWithEachVideo}"/>

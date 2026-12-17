@@ -225,6 +225,16 @@ public partial class Channel : ObservableObject
         ? "VPN: Automatic"
         : VpnRoute == "Direct" ? "Direct" : $"VPN: {VpnRoute}";
 
+    /// <summary>
+    /// Its own file-name rules (<see cref="Models.FileNameRules"/> as JSON), used before the profile's and Settings';
+    /// null follows them. Set only by SetFileNamesAsync of its repository.
+    /// </summary>
+    public string? FileNames { get; set; }
+
+    /// <summary>Its own file-name rules, or null.</summary>
+    [NotMapped]
+    public FileNameRules? FileNameRules => Models.FileNameRules.FromJson(FileNames);
+
     // Download profile
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }

@@ -48,8 +48,8 @@ public sealed class OutputTemplatePresetsTests
 
         vm.OutputTemplatePreview.Should().Be("How To Build Offline Archives.mp4");
 
-        var datePreset = OutputTemplatePresets.All[2];
-        vm.ApplyOutputTemplatePresetCommand.Execute(datePreset);
+        var datePreset = OutputTemplatePresets.All[1];
+        vm.FileNames.ApplyPresetCommand.Execute(datePreset);
 
         vm.OutputTemplate.Should().Be("%(upload_date)s - %(title)s.%(ext)s");
         vm.OutputTemplatePreview.Should().Be("20261210 - How To Build Offline Archives.mp4");

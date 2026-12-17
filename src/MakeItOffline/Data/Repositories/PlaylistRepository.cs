@@ -96,6 +96,18 @@ public class PlaylistRepository : IPlaylistRepository
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
 
+    public async Task SetFileNamesAsync(int playlistId, Models.FileNameRules? rules)
+    {
+        var json = rules?.ToJson();
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        // Only this column
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.FileNames, json));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
     public async Task SetDownloadFolderAsync(int playlistId, string? downloadFolder)
     {
         var normalized = string.IsNullOrWhiteSpace(downloadFolder) ? null : downloadFolder.Trim();

@@ -31,7 +31,36 @@ public partial class ProfileEditorViewModel : ViewModelBase
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _logger = logger ?? LoggerService.ForContext<ProfileEditorViewModel>();
+        FileNames = new FileNameRulesEditorViewModel(_ => OnFileNamesChanged(), _logger);
     }
+
+    /// <summary>The profile's file names: template, presets, sample name and the character and length options.</summary>
+    public FileNameRulesEditorViewModel FileNames { get; }
+
+    /// <summary>The profile's file-name template (empty follows Settings when no other file-name option is set).</summary>
+    public string? OutputTemplate
+    {
+        get => FileNames.Template;
+        set => FileNames.Template = value;
+    }
+
+    private void OnFileNamesChanged()
+    {
+        OnPropertyChanged(nameof(OutputTemplate));
+        OnPropertyChanged(nameof(OutputTemplatePreview));
+        OnPropertyChanged(nameof(ValidationError));
+        OnPropertyChanged(nameof(HasValidationError));
+        OnPropertyChanged(nameof(CanSave));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? AudioFormat : Container;
+
+    partial void OnContainerChanged(string value) => UpdatePreviewExtension();
+
+    partial void OnAudioOnlyChanged(bool value) => UpdatePreviewExtension();
+
+    partial void OnAudioFormatChanged(string value) => UpdatePreviewExtension();
 
     /// <summary>Run, and awaited, after a profile is saved.</summary>
     public Func<DownloadProfile, Task>? OnSavedAsync { get; set; }
@@ -55,9 +84,6 @@ public partial class ProfileEditorViewModel : ViewModelBase
     public const string SponsorBlockFromSettings = "App setting";
 
     public IReadOnlyList<string> SponsorBlockChoices { get; } = [SponsorBlockFromSettings, .. SponsorBlockOptions.Modes];
-
-    /// <summary>Built-in yt-dlp file-name template presets for quick insertion.</summary>
-    public IReadOnlyList<OutputTemplatePreset> TemplatePresets { get; } = OutputTemplatePresets.All;
 
     /// <summary>The profile's own subtitle languages (Custom only).</summary>
     public SubtitleLanguageListViewModel SubtitleLanguages { get; } = new(["en"], "Profile");
@@ -154,11 +180,6 @@ public partial class ProfileEditorViewModel : ViewModelBase
     private bool _embedMetadata;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave), nameof(OutputTemplatePreview))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
-    private string? _outputTemplate;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string? _customArguments;
@@ -184,7 +205,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
     public string? ValidationError =>
         ProfileValidator.ValidateName(Name) is { } nameProblem && !string.IsNullOrEmpty(Name)
             ? nameProblem
-            : ProfileValidator.ValidateOutputTemplate(OutputTemplate) ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
+            : FileNames.Error ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
                 ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads);
 
@@ -192,19 +213,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
 
     public bool CanSave => !IsSaving && ProfileValidator.ValidateName(Name) == null && ValidationError == null;
 
-    /// <summary>Live sample filename rendered from <see cref="OutputTemplate"/> and the chosen format/container.</summary>
-    public string OutputTemplatePreview => OutputTemplatePresets.RenderPreview(
-        OutputTemplate,
-        AudioOnly ? AudioFormat : Container);
-
-    [RelayCommand]
-    private void ApplyOutputTemplatePreset(OutputTemplatePreset? preset)
-    {
-        if (preset == null)
-            return;
-        OutputTemplate = preset.Template;
-        _logger.LogInformation("Applied file-name template preset '{Label}': {Template}", preset.Label, preset.Template);
-    }
+    /// <summary>The sample file name, with the chosen container or audio format.</summary>
+    public string OutputTemplatePreview => FileNames.Preview;
 
     /// <summary>An empty profile.</summary>
     public void OpenNew()
@@ -263,7 +273,9 @@ public partial class ProfileEditorViewModel : ViewModelBase
         AudioQuality = string.IsNullOrWhiteSpace(profile.AudioQuality) ? "best" : profile.AudioQuality;
         EmbedThumbnail = profile.EmbedThumbnail;
         EmbedMetadata = profile.EmbedMetadata;
-        OutputTemplate = profile.OutputTemplate;
+        FileNames.Load(profile.GetFileNameRules());
+        UpdatePreviewExtension();
+        OnFileNamesChanged();
         ExternalDownloader = profile.ExternalDownloader;
         ExternalDownloaderArgs = profile.ExternalDownloaderArgs;
         CustomArguments = profile.CustomArguments;
@@ -321,7 +333,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.AudioQuality = AudioQuality;
             profile.EmbedThumbnail = EmbedThumbnail;
             profile.EmbedMetadata = EmbedMetadata;
-            profile.OutputTemplate = string.IsNullOrWhiteSpace(OutputTemplate) ? null : OutputTemplate.Trim();
+            profile.SetFileNameRules(FileNames.ToRules());
             profile.ExternalDownloader = string.IsNullOrWhiteSpace(ExternalDownloader) ? null : ExternalDownloader.Trim();
             profile.ExternalDownloaderArgs = string.IsNullOrWhiteSpace(ExternalDownloaderArgs) ? null : ExternalDownloaderArgs.Trim();
             profile.CustomArguments = string.IsNullOrWhiteSpace(CustomArguments) ? null : CustomArguments.Trim();

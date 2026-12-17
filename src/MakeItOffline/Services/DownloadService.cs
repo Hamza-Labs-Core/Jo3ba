@@ -782,7 +782,14 @@ public partial class DownloadService
             SyncRunnerSettings();
             _logger.LogDebug("Building download options: Profile={ProfileName}, IsResuming={IsResuming}", profile?.Name ?? "Default", isResuming);
             var external = ExternalDownloaderDetector.Resolve(_settings, profile, _logger);
-            var options = BuildDownloadOptions(profile, item.SkipLibrary, external);
+            // File names: the channel's own rules, else those of a playlist that holds the video (its place there
+            // also fills the playlist fields of the name)
+            var playlistPlace = !item.SkipLibrary && videoEntity.Id > 0
+                ? await _videoRepository.GetPlaylistPlaceAsync(videoEntity.Id)
+                : null;
+            var subscriptionFileNames = item.SkipLibrary ? null : videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
+            var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
+            var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
             login = await ApplyAuthenticationOptions(item.Url, options);
             output.Secret = login?.Secret;
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
@@ -929,10 +936,9 @@ public partial class DownloadService
                 // Track expected partial file path for resume capability
                 if (!item.SkipLibrary && !isResuming)
                 {
-                    // Predict the partial file path based on yt-dlp's naming convention
-                    var sanitizedTitle = videoData.Title ?? item.Title ?? "video";
+                    // Predict the partial file path from the file-name rules, as yt-dlp will name it
                     var extension = videoData.Extension ?? "mp4";
-                    var expectedFileName = $"{sanitizedTitle}.{extension}";
+                    var expectedFileName = FileNameTemplate.PredictFileName(fileNames, videoData, extension, playlistPlace);
                     var expectedPartialPath = Path.Combine(Path.GetDirectoryName(organizedOutput)!, $"{expectedFileName}.part");
 
                     videoEntity.PartialFilePath = expectedPartialPath;
@@ -1902,7 +1908,12 @@ public partial class DownloadService
     internal OptionSet BuildOptionsFromProfile(DownloadProfile? profile, string? url)
         => BuildDownloadOptions(profile, false, ExternalDownloaderDetector.Resolve(_settings, profile, _logger));
 
-    private OptionSet BuildDownloadOptions(DownloadProfile? profile, bool skipLibrary, ExternalDownloader? external)
+    private OptionSet BuildDownloadOptions(
+        DownloadProfile? profile,
+        bool skipLibrary,
+        ExternalDownloader? external,
+        FileNameRules? subscriptionFileNames = null,
+        PlaylistPlace? playlist = null)
     {
         var options = new OptionSet
         {
@@ -1951,6 +1962,8 @@ public partial class DownloadService
         {
             ApplyProfileSettings(profile, options);
         }
+
+        ApplyFileNames(options, profile, subscriptionFileNames, playlist);
 
         // Apply cookie authentication from settings (for YouTube bot detection bypass)
         ApplyCookieAuthenticationFromSettings(options);
@@ -2761,20 +2774,7 @@ public partial class DownloadService
             options.EmbedMetadata = true;
         }
 
-        // A file name only: the folder still comes from the channel or playlist (OrganizeOutputPath)
-        if (!string.IsNullOrWhiteSpace(profile.OutputTemplate))
-        {
-            var problem = ProfileValidator.ValidateOutputTemplate(profile.OutputTemplate);
-            if (problem == null)
-            {
-                options.Output = Path.Combine(DownloadFolder, profile.OutputTemplate);
-            }
-            else
-            {
-                _logger.LogWarning("Profile '{ProfileName}' ({ProfileId}) has a file-name template that is not used: {Problem}",
-                    profile.Name, profile.Id, problem);
-            }
-        }
+        // The profile's file names are applied with the channel's and Settings' (ApplyFileNames)
 
         ApplyCustomArguments(profile, options);
 
@@ -2784,6 +2784,18 @@ public partial class DownloadService
         {
             _logger.LogDebug("Applying cookie authentication: {CookieOptions}", string.Join(" ", cookieOptions));
         }
+    }
+
+    /// <summary>
+    /// How the file is named: the channel's or playlist's file-name rules, else the profile's, else Settings'.
+    /// A template is a file name only: the folder still comes from the channel or playlist (OrganizeOutputPath).
+    /// </summary>
+    private void ApplyFileNames(OptionSet options, DownloadProfile? profile, FileNameRules? subscriptionFileNames, PlaylistPlace? playlist)
+    {
+        var (rules, source) = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames);
+        var template = FileNameTemplate.Apply(options, rules, DownloadFolder, _logger, playlist);
+        _logger.LogInformation("File names from {Source}{Profile}: Template={Template}, {Rules}",
+            source, source == FileNameSource.Profile ? $" '{profile!.Name}'" : string.Empty, template, rules);
     }
 
     /// <summary>

@@ -329,6 +329,35 @@ public static class ElementActions
     }
 
     /// <summary>
+    /// Opens the menu of a control and waits until its entries are in the window. A row that was just scrolled
+    /// into view can refuse to open its menu for a moment, and the entries of a menu that is not open have no
+    /// text yet (their text comes from the window's resources), so the menu is opened again until it shows.
+    /// </summary>
+    public static async Task<Action> OpenMenuAsync(Control owner)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        var close = OpenMenu(owner);
+        while (!IsMenuShown(owner) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(100);
+            if (IsMenuShown(owner))
+                break;
+            close();
+            owner.BringIntoView();
+            (owner.GetVisualRoot() as Control)?.UpdateLayout();
+            close = OpenMenu(owner);
+        }
+
+        return close;
+    }
+
+    private static bool IsMenuShown(Control owner)
+    {
+        var entries = GetMenuItems(owner).ToList();
+        return entries.Count == 0 || entries.Any(entry => entry.GetVisualRoot() != null);
+    }
+
+    /// <summary>
     /// Clicks a menu entry once it can be used. A menu that has just opened binds its entries' commands as it
     /// joins the window, so an entry can be disabled for a moment: wait for it as a click waits for a button.
     /// </summary>

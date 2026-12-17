@@ -82,11 +82,27 @@ public partial class SettingsViewModel : ViewModelBase
         _startTimer = startTimer ?? StartDispatcherTimer;
         _selectedCategory = Categories[0];
         Mirrors = new MirrorSettingsViewModel(getSettings, mirrorService, _logger, onChanged: () => _ = CheckForChangesAsync());
+        FileNames = new FileNameRulesEditorViewModel(OnFileNamesEdited, _logger);
+        RefreshFileNames();
         Problems.Update(_saver.Accept());
     }
 
     /// <summary>The Mirrors (Invidious / Piped) panel under Settings → Network.</summary>
     public MirrorSettingsViewModel Mirrors { get; }
+
+    /// <summary>How downloaded files are named, under Settings → Downloads (when the channel and profile set none).</summary>
+    public FileNameRulesEditorViewModel FileNames { get; }
+
+    private void OnFileNamesEdited(FileNameRules rules)
+    {
+        Settings.Download ??= new DownloadSettings();
+        Settings.Download.FileNames = rules;
+        _logger.LogInformation("Settings file names changed: {Rules}", rules);
+        _ = CheckForChangesAsync();
+    }
+
+    /// <summary>Shows the saved file names again (after Settings opens, a reset or an import).</summary>
+    private void RefreshFileNames() => FileNames.Load(Settings.Download?.FileNames);
 
     public IReadOnlyList<SettingsCategory> Categories { get; } =
     [
@@ -232,6 +248,7 @@ public partial class SettingsViewModel : ViewModelBase
     /// </remarks>
     public void Open()
     {
+        RefreshFileNames();
         RefreshDownloader();
         RefreshPlayer();
         ShowState(SettingsSaveState.Idle, null);
@@ -359,6 +376,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnProxyModeChanged();
         OnPropertyChanged(nameof(SelectedIpVersion));
         Mirrors.RefreshFromSettings();
+        RefreshFileNames();
         OnPropertyChanged(nameof(SelectedLogLevel));
         OnPropertyChanged(nameof(BandwidthLimitText));
         WasReset?.Invoke(section);

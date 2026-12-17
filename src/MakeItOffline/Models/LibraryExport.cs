@@ -204,6 +204,9 @@ public class ExportChannel
     /// <summary>The VPN route its checks and downloads use. Since 2.0.</summary>
     public string? VpnRoute { get; set; }
 
+    /// <summary>Its own file-name rules as JSON (<see cref="FileNameRules"/>); null follows its profile and Settings.</summary>
+    public string? FileNames { get; set; }
+
     /// <summary>The library folder it is in, as "Parent/Child" (<see cref="ExportFolder.Path"/>). Since 2.0.</summary>
     public string? LibraryFolderPath { get; set; }
 
@@ -243,6 +246,9 @@ public class ExportPlaylist
 
     /// <summary>The VPN route its checks and downloads use. Since 2.0.</summary>
     public string? VpnRoute { get; set; }
+
+    /// <summary>Its own file-name rules as JSON (<see cref="FileNameRules"/>); null follows its profile and Settings.</summary>
+    public string? FileNames { get; set; }
 
     /// <summary>The library folder it is in, as "Parent/Child" (<see cref="ExportFolder.Path"/>). Since 2.0.</summary>
     public string? LibraryFolderPath { get; set; }
@@ -371,6 +377,11 @@ public class ExportDownloadProfile
     public bool IsBuiltIn { get; set; }
     public bool IsDefault { get; set; }
     public string? OutputTemplate { get; set; }
+    public bool RestrictFileNames { get; set; }
+    public bool WindowsFileNames { get; set; }
+    public int? MaxFileNameLength { get; set; }
+    public string? ReplaceCharacters { get; set; }
+    public string? ReplaceCharactersWith { get; set; }
     public string? CustomArguments { get; set; }
     public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }

@@ -99,6 +99,12 @@ public class DownloadSettings
     public bool DownloadDubs { get; set; } = true;
 
     /// <summary>
+    /// How downloaded files are named when neither the channel or playlist nor the profile sets file names.
+    /// The default names files after the title, as before this setting existed.
+    /// </summary>
+    public FileNameRules FileNames { get; set; } = new();
+
+    /// <summary>
     /// Mark SponsorBlock segments as chapters, or remove them, when downloading. Both need FFmpeg. Default: off.
     /// </summary>
     public SponsorBlockMode SponsorBlockMode { get; set; } = SponsorBlockMode.Off;

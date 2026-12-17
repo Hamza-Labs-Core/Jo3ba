@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+             xmlns:services="using:MakeItOffline.Avalonia.Services"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.FileNameRulesEditor"
+             x:DataType="vm:FileNameRulesEditorViewModel">
+
+    <!-- How downloaded files are named: Settings → Downloads, the profile editor and a channel's or playlist's
+         Download profile dialog. A template with presets and a live sample, then the character and length options. -->
+    <StackPanel Spacing="6">
+        <TextBox AutomationProperties.Name="{DynamicResource Loc.FileNames.TemplateName}" Text="{Binding Template}"
+                 Watermark="{DynamicResource Loc.FileNames.TemplateWatermark}"/>
+        <ItemsControl ItemsSource="{Binding Presets}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="services:OutputTemplatePreset">
+                    <Button Content="{Binding Label}"
+                            Classes="ChipButton"
+                            Margin="0,0,6,6"
+                            Padding="8,3"
+                            FontSize="11"
+                            ToolTip.Tip="{Binding Description}"
+                            Command="{Binding $parent[ItemsControl].((vm:FileNameRulesEditorViewModel)DataContext).ApplyPresetCommand}"
+                            CommandParameter="{Binding}"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                   AutomationProperties.Name="{DynamicResource Loc.FileNames.PreviewName}"
+                   ToolTip.Tip="{Binding Preview}">
+            <Run Text="{DynamicResource Loc.FileNames.Preview}"/>
+            <Run Text="{Binding Preview}" FontWeight="SemiBold"/>
+        </TextBlock>
+        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                   IsVisible="{Binding HasError}"/>
+
+        <CheckBox Content="{DynamicResource Loc.FileNames.RestrictToAscii}" IsChecked="{Binding RestrictToAscii}"
+                  ToolTip.Tip="{DynamicResource Loc.FileNames.RestrictToAsciiHint}"/>
+        <CheckBox Content="{DynamicResource Loc.FileNames.WindowsSafe}" IsChecked="{Binding WindowsSafe}"
+                  ToolTip.Tip="{DynamicResource Loc.FileNames.WindowsSafeHint}"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{DynamicResource Loc.FileNames.MaxLength}" VerticalAlignment="Center"/>
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.FileNames.MaxLengthName}" Width="130"
+                           Minimum="0" Maximum="{Binding MaxLengthLimit}" Increment="10" FormatString="0"
+                           Watermark="{DynamicResource Loc.FileNames.NoLimit}"
+                           Value="{Binding MaxLength}"/>
+            <TextBlock Text="{DynamicResource Loc.FileNames.Characters}" Classes="Meta" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto,90" ColumnSpacing="8">
+            <TextBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.FileNames.ReplaceCharactersName}"
+                     Text="{Binding ReplaceCharacters}" Watermark="{DynamicResource Loc.FileNames.ReplaceCharactersWatermark}"/>
+            <TextBlock Grid.Column="1" Text="{DynamicResource Loc.FileNames.With}" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="2" AutomationProperties.Name="{DynamicResource Loc.FileNames.ReplaceWithName}"
+                     Text="{Binding ReplaceWith}" Watermark="{DynamicResource Loc.FileNames.ReplaceWithWatermark}"/>
+        </Grid>
+        <TextBlock Text="{DynamicResource Loc.FileNames.Hint}" Classes="Meta" TextWrapping="Wrap"/>
+    </StackPanel>
+</UserControl>

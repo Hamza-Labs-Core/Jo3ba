@@ -58,6 +58,66 @@ public class SubscriptionsProfileTests
     }
 
     [Fact]
+    public async Task OwnFileNames_ShouldOpenWithTheChannelsRulesThenSaveThem()
+    {
+        var channel = new Channel
+        {
+            Id = 7,
+            Url = "https://www.youtube.com/@music",
+            Name = "Music",
+            FileNames = new FileNameRules { Template = "%(channel)s - %(title)s.%(ext)s" }.ToJson()
+        };
+
+        await _viewModel.EditProfileCommand.ExecuteAsync(channel);
+
+        _viewModel.EditingUsesOwnFileNames.Should().BeTrue();
+        _viewModel.EditingFileNames.Template.Should().Be("%(channel)s - %(title)s.%(ext)s");
+        _viewModel.EditingFileNames.Preview.Should().Be("Tech Archive - How To Build Offline Archives.mp4");
+
+        _viewModel.EditingFileNames.RestrictToAscii = true;
+        await _viewModel.SaveProfileCommand.ExecuteAsync(null);
+
+        _service.Verify(s => s.SetChannelFileNamesAsync(7, It.Is<FileNameRules?>(r =>
+            r != null && r.Template == "%(channel)s - %(title)s.%(ext)s" && r.RestrictToAscii)), Times.Once);
+        _viewModel.IsEditProfileOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task OwnFileNames_TurnedOff_ShouldClearThePlaylistsRules()
+    {
+        var playlist = new Playlist
+        {
+            Id = 9,
+            Url = "https://www.youtube.com/playlist?list=mix",
+            Name = "Mix",
+            FileNames = new FileNameRules { MaxLength = 50 }.ToJson()
+        };
+
+        await _viewModel.EditProfileCommand.ExecuteAsync(playlist);
+        _viewModel.EditingUsesOwnFileNames = false;
+        await _viewModel.SaveProfileCommand.ExecuteAsync(null);
+
+        _service.Verify(s => s.SetPlaylistFileNamesAsync(9, null), Times.Once);
+    }
+
+    [Fact]
+    public async Task OwnFileNames_ThatAreNotAllowed_ShouldKeepTheDialogOpenAndSaveNothing()
+    {
+        await _viewModel.EditProfileCommand.ExecuteAsync(new Channel { Id = 7, Url = "u", Name = "Music" });
+        _viewModel.EditingUsesOwnFileNames.Should().BeFalse();
+
+        _viewModel.EditingUsesOwnFileNames = true;
+        _viewModel.EditingFileNames.Template = "%(nosuchfield)s.%(ext)s";
+        _viewModel.EditingFileNames.HasError.Should().BeTrue();
+        await _viewModel.SaveProfileCommand.ExecuteAsync(null);
+
+        _viewModel.IsEditProfileOpen.Should().BeTrue();
+        _viewModel.EditProfileError.Should().Contain("nosuchfield");
+        _service.Verify(s => s.SetChannelFileNamesAsync(It.IsAny<int>(), It.IsAny<FileNameRules?>()), Times.Never);
+        _service.Verify(s => s.SetChannelDownloadProfileAsync(It.IsAny<int>(), It.IsAny<int?>()), Times.Never);
+    }
+
+    [Fact]
     public async Task UseSettings_ShouldClearThePlaylistsProfile()
     {
         var playlist = new Playlist { Id = 9, Url = "https://www.youtube.com/playlist?list=mix", Name = "Mix", DownloadProfileId = Mp3.Id };

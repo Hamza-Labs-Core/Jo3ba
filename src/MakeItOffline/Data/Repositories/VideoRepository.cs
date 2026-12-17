@@ -89,6 +89,32 @@ public partial class VideoRepository : IVideoRepository
         return found?.DownloadProfile == null ? null : new PlaylistProfile(found.Name, found.DownloadProfile);
     }
 
+    public async Task<Services.PlaylistPlace?> GetPlaylistPlaceAsync(int videoId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var playlists = await context.PlaylistVideos
+            .AsNoTracking()
+            .Where(pv => pv.VideoId == videoId)
+            .Select(pv => new { pv.PlaylistId, pv.Playlist.Name, pv.Playlist.FileNames })
+            .ToListAsync();
+        var chosen = playlists
+            .OrderBy(p => Models.FileNameRules.FromJson(p.FileNames) == null)
+            .ThenBy(p => p.Name, StringComparer.CurrentCulture)
+            .FirstOrDefault();
+        if (chosen == null)
+            return null;
+
+        // Its place in the playlist's order (positions may start at 0 or 1, and have gaps)
+        var order = await context.PlaylistVideos
+            .AsNoTracking()
+            .Where(pv => pv.PlaylistId == chosen.PlaylistId)
+            .OrderBy(pv => pv.Position).ThenBy(pv => pv.AddedAt).ThenBy(pv => pv.VideoId)
+            .Select(pv => pv.VideoId)
+            .ToListAsync();
+        return new Services.PlaylistPlace(chosen.PlaylistId, chosen.Name, order.IndexOf(videoId) + 1,
+            Models.FileNameRules.FromJson(chosen.FileNames));
+    }
+
     public async Task<string?> GetChannelFolderAsync(int channelId, string? appDownloadFolder, string? fallbackLibraryFolder = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
