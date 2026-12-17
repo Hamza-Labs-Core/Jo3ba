@@ -2813,5 +2813,14 @@
   "FileNames.MaxLengthRange": "The maximum length must be between {0} and {1} characters, or empty for no limit.",
   "FileNames.ReplaceTooMany": "List at most {0} characters to replace.",
   "FileNames.ReplaceControlCharacters": "The characters to replace cannot include line breaks or other control characters.",
-  "FileNames.ReplaceWithNotAllowed": "The replacement must be {0} characters or less, without / \\ : * ? \" < > | or %."
+  "FileNames.ReplaceWithNotAllowed": "The replacement must be {0} characters or less, without / \\ : * ? \" < > | or %.",
+  "Subscriptions.EnableAutoDownload": "Enable Auto-download",
+  "Subscriptions.DisableAutoDownload": "Disable Auto-download",
+  "Subscriptions.ToggleAutoDownload": "Toggle Auto-download",
+  "Subscriptions.EnableAutoDownloadTip": "Turn on auto-download: new videos are downloaded as soon as a check finds them.",
+  "Subscriptions.DisableAutoDownloadTip": "Auto-download is on. Click to turn it off: new videos are only added to the library.",
+  "Subscriptions.DontCheckButtonTip": "Turn on Don't check: Check All, ticked checks, background checks and schedules skip it. Its own Check still works.",
+  "Subscriptions.AllowChecksTip": "Don't check is on. Click to allow checks again: Check All, background checks and schedules include it.",
+  "Subscriptions.DontDownloadButtonTip": "Turn on Don't download: checks still add its new videos to the library, but nothing downloads them by itself.",
+  "Subscriptions.AllowDownloadsTip": "Don't download is on. Click to allow downloads again: auto-download, rules and schedules can download its videos."
 }

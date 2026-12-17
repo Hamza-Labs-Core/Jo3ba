@@ -25,15 +25,31 @@
     </Design.DataContext>
 
     <UserControl.Styles>
-        <!-- A row's main actions: icon and word -->
-        <Style Selector="Button.RowCommand">
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="FontSize" Value="12"/>
+        <!-- A row's switches (auto-download, don't check, don't download): an icon, lit while the switch is on -->
+        <Style Selector="ToggleButton.RowToggle">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="Button.RowCommand PathIcon">
-            <Setter Property="Width" Value="13"/>
-            <Setter Property="Height" Value="13"/>
+        <Style Selector="ToggleButton.RowToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.RowToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.RowToggle.Warn:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
         </Style>
         <!-- The picture of a channel or playlist -->
         <Style Selector="Border.Avatar">
@@ -370,26 +386,36 @@
 
                                             <!-- Actions: the everyday ones, then the rest in a menu -->
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}"
+                                                <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Common.CheckForNewVideos}" AutomationProperties.Name="{DynamicResource Loc.Common.CheckForNewVideos}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <PathIcon Data="{StaticResource IconRefresh}" />
-                                                        <TextBlock Text="{DynamicResource Loc.Common.Check}" />
-                                                    </StackPanel>
+                                                    <PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16"/>
                                                 </Button>
-                                                <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}"
+                                                <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindItsVideosThatAre}"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
                                                         AutomationProperties.Name="{Binding DisplayName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
-                                                        <TextBlock Text="{DynamicResource Loc.Common.Scan}" />
-                                                    </StackPanel>
+                                                    <PathIcon Data="{StaticResource IconSearch}" Width="16" Height="16"/>
                                                 </Button>
-                                                <Button Classes="RowCommand" Content="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
-                                                        Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}"
-                                                        CommandParameter="{Binding}" />
+                                                <!-- Its switches: lit when on; the tip and name say what a click does -->
+                                                <ToggleButton Classes="RowToggle" IsChecked="{Binding AutoDownload, Mode=OneWay}"
+                                                              Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{Binding AutoDownload, Converter={x:Static converters:BoolLocConverter.Instance}, ConverterParameter=Subscriptions.DisableAutoDownloadTip;Subscriptions.EnableAutoDownloadTip}"
+                                                              AutomationProperties.Name="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}">
+                                                    <PathIcon Data="{StaticResource IconAutoDownload}" Width="16" Height="16"/>
+                                                </ToggleButton>
+                                                <ToggleButton Classes="RowToggle Warn" IsChecked="{Binding DontCheck, Mode=OneWay}"
+                                                              Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontCheckCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{Binding DontCheck, Converter={x:Static converters:BoolLocConverter.Instance}, ConverterParameter=Subscriptions.AllowChecksTip;Subscriptions.DontCheckButtonTip}"
+                                                              AutomationProperties.Name="{Binding DontCheckMenuHeader}">
+                                                    <PathIcon Data="{StaticResource IconDontCheck}" Width="16" Height="16"/>
+                                                </ToggleButton>
+                                                <ToggleButton Classes="RowToggle Warn" IsChecked="{Binding DontDownload, Mode=OneWay}"
+                                                              Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelDontDownloadCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{Binding DontDownload, Converter={x:Static converters:BoolLocConverter.Instance}, ConverterParameter=Subscriptions.AllowDownloadsTip;Subscriptions.DontDownloadButtonTip}"
+                                                              AutomationProperties.Name="{Binding DontDownloadMenuHeader}">
+                                                    <PathIcon Data="{StaticResource IconDontDownload}" Width="16" Height="16"/>
+                                                </ToggleButton>
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
                                                         AutomationProperties.Name="{Binding DisplayName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreActionsForFormat}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
@@ -557,11 +583,11 @@
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
                                                         AutomationProperties.Name="{Binding DisplayName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
-                                                    <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" Width="15" Height="15"/>
+                                                    <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ViewVideos}">
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ViewVideos}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ViewVideos}">
                                                     <PathIcon Data="{StaticResource IconVideos}" Width="16" Height="16"/>
                                                 </Button>
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
@@ -717,26 +743,36 @@
                                             </StackPanel>
 
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}"
+                                                <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Common.CheckForNewVideos}" AutomationProperties.Name="{DynamicResource Loc.Common.CheckForNewVideos}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <PathIcon Data="{StaticResource IconRefresh}" />
-                                                        <TextBlock Text="{DynamicResource Loc.Common.Check}" />
-                                                    </StackPanel>
+                                                    <PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16"/>
                                                 </Button>
-                                                <Button Classes="RowCommand" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}"
+                                                <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.FindItsVideosThatAre}"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
                                                         AutomationProperties.Name="{Binding DisplayName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
-                                                        <TextBlock Text="{DynamicResource Loc.Common.Scan}" />
-                                                    </StackPanel>
+                                                    <PathIcon Data="{StaticResource IconSearch}" Width="16" Height="16"/>
                                                 </Button>
-                                                <Button Classes="RowCommand" Content="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
-                                                        Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}"
-                                                        CommandParameter="{Binding}" />
+                                                <!-- Its switches: lit when on; the tip and name say what a click does -->
+                                                <ToggleButton Classes="RowToggle" IsChecked="{Binding AutoDownload, Mode=OneWay}"
+                                                              Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{Binding AutoDownload, Converter={x:Static converters:BoolLocConverter.Instance}, ConverterParameter=Subscriptions.DisableAutoDownloadTip;Subscriptions.EnableAutoDownloadTip}"
+                                                              AutomationProperties.Name="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}">
+                                                    <PathIcon Data="{StaticResource IconAutoDownload}" Width="16" Height="16"/>
+                                                </ToggleButton>
+                                                <ToggleButton Classes="RowToggle Warn" IsChecked="{Binding DontCheck, Mode=OneWay}"
+                                                              Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontCheckCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{Binding DontCheck, Converter={x:Static converters:BoolLocConverter.Instance}, ConverterParameter=Subscriptions.AllowChecksTip;Subscriptions.DontCheckButtonTip}"
+                                                              AutomationProperties.Name="{Binding DontCheckMenuHeader}">
+                                                    <PathIcon Data="{StaticResource IconDontCheck}" Width="16" Height="16"/>
+                                                </ToggleButton>
+                                                <ToggleButton Classes="RowToggle Warn" IsChecked="{Binding DontDownload, Mode=OneWay}"
+                                                              Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{Binding DontDownload, Converter={x:Static converters:BoolLocConverter.Instance}, ConverterParameter=Subscriptions.AllowDownloadsTip;Subscriptions.DontDownloadButtonTip}"
+                                                              AutomationProperties.Name="{Binding DontDownloadMenuHeader}">
+                                                    <PathIcon Data="{StaticResource IconDontDownload}" Width="16" Height="16"/>
+                                                </ToggleButton>
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"
                                                         AutomationProperties.Name="{Binding DisplayName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.MoreActionsForFormat}">
                                                     <PathIcon Data="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" Width="16" Height="16"/>
@@ -881,11 +917,11 @@
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource Loc.Subscriptions.ScanFindItsVideosAlready}"
                                                         AutomationProperties.Name="{Binding DisplayName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ScanFilesOfFormat}">
-                                                    <PathIcon Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" Width="15" Height="15"/>
+                                                    <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15"/>
                                                 </Button>
                                                 <Button Classes="RowAction" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ViewVideos}">
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.ViewVideos}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ViewVideos}">
                                                     <PathIcon Data="{StaticResource IconVideos}" Width="16" Height="16"/>
                                                 </Button>
                                                 <Button Classes="RowAction" ToolTip.Tip="{DynamicResource Loc.Subscriptions.More}"

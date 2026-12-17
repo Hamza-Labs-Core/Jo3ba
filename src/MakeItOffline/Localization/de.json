@@ -2813,5 +2813,14 @@
   "FileNames.MaxLengthRange": "Die Höchstlänge muss zwischen {0} und {1} Zeichen liegen, oder leer sein für keine Grenze.",
   "FileNames.ReplaceTooMany": "Gib höchstens {0} zu ersetzende Zeichen an.",
   "FileNames.ReplaceControlCharacters": "Die zu ersetzenden Zeichen dürfen keine Zeilenumbrüche oder anderen Steuerzeichen enthalten.",
-  "FileNames.ReplaceWithNotAllowed": "Die Ersetzung darf höchstens {0} Zeichen lang sein, ohne / \\ : * ? \" < > | oder %."
+  "FileNames.ReplaceWithNotAllowed": "Die Ersetzung darf höchstens {0} Zeichen lang sein, ohne / \\ : * ? \" < > | oder %.",
+  "Subscriptions.EnableAutoDownload": "Auto-Download aktivieren",
+  "Subscriptions.DisableAutoDownload": "Auto-Download deaktivieren",
+  "Subscriptions.ToggleAutoDownload": "Auto-Download umschalten",
+  "Subscriptions.EnableAutoDownloadTip": "Auto-Download einschalten: Neue Videos werden heruntergeladen, sobald eine Prüfung sie findet.",
+  "Subscriptions.DisableAutoDownloadTip": "Auto-Download ist an. Klicken, um ihn auszuschalten: Neue Videos werden nur zur Bibliothek hinzugefügt.",
+  "Subscriptions.DontCheckButtonTip": "„Nicht prüfen“ einschalten: Alle prüfen, markierte Prüfungen, Hintergrundprüfungen und Zeitpläne überspringen es. Die eigene Prüfung funktioniert weiterhin.",
+  "Subscriptions.AllowChecksTip": "„Nicht prüfen“ ist an. Klicken, um Prüfungen wieder zu erlauben: Alle prüfen, Hintergrundprüfungen und Zeitpläne schließen es ein.",
+  "Subscriptions.DontDownloadButtonTip": "„Nicht herunterladen“ einschalten: Prüfungen fügen neue Videos weiter zur Bibliothek hinzu, aber nichts lädt sie von selbst herunter.",
+  "Subscriptions.AllowDownloadsTip": "„Nicht herunterladen“ ist an. Klicken, um Downloads wieder zu erlauben: Auto-Download, Regeln und Zeitpläne können seine Videos herunterladen."
 }

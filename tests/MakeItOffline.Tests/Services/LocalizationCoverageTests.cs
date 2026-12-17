@@ -112,7 +112,7 @@ public class LocalizationCoverageTests
     public void LocFormatConverterKeysExistInEnglishCatalog()
     {
         var english = LocalizationService.LoadCatalog("en");
-        var regex = new Regex(@"LocFormatConverter\.Instance\}\s*,\s*ConverterParameter=([^,}\s]+)", RegexOptions.Compiled);
+        var regex = new Regex(@"(?:LocFormatConverter|BoolLocConverter)\.Instance\}\s*,\s*ConverterParameter=([^,}\s]+)", RegexOptions.Compiled);
         var missing = new List<string>();
         foreach (var file in Directory.EnumerateFiles(SourceDir(), "*.axaml", SearchOption.AllDirectories))
         {
@@ -197,6 +197,31 @@ public class LocalizationCoverageTests
             converter.Convert("", typeof(string), "DownloadRules.CouldNotSave;Nav.Library", CultureInfo.InvariantCulture));
         Assert.Throws<NotSupportedException>(() =>
             converter.ConvertBack("x", typeof(string), "DownloadRules.CouldNotSave", CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void BoolLocConverterShowsTheTextForTheSwitchState()
+    {
+        var converter = BoolLocConverter.Instance;
+
+        Assert.Equal("Allow checks", converter.Convert(true, typeof(string), "Subscriptions.AllowChecks;Subscriptions.DontCheck", CultureInfo.InvariantCulture));
+        Assert.Equal("Don't check", converter.Convert(false, typeof(string), "Subscriptions.AllowChecks;Subscriptions.DontCheck", CultureInfo.InvariantCulture));
+        Assert.Equal("Don't check", converter.Convert(null, typeof(string), "Subscriptions.AllowChecks;Subscriptions.DontCheck", CultureInfo.InvariantCulture));
+        Assert.Equal("Library", converter.Convert(true, typeof(string), "Nav.Library", CultureInfo.InvariantCulture));
+        Assert.Null(converter.Convert(false, typeof(string), "Nav.Library", CultureInfo.InvariantCulture));
+        Assert.Null(converter.Convert(true, typeof(string), null, CultureInfo.InvariantCulture));
+        Assert.Throws<NotSupportedException>(() =>
+            converter.ConvertBack("x", typeof(string), "Nav.Library", CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AutoDownloadButtonConverterSaysWhatAClickDoes()
+    {
+        var converter = new AutoDownloadButtonConverter();
+
+        Assert.Equal("Disable Auto-download", converter.Convert(true, typeof(string), null, CultureInfo.InvariantCulture));
+        Assert.Equal("Enable Auto-download", converter.Convert(false, typeof(string), null, CultureInfo.InvariantCulture));
+        Assert.Equal("Toggle Auto-download", converter.Convert(null, typeof(string), null, CultureInfo.InvariantCulture));
     }
 
     private static HashSet<string> Placeholders(string text) =>
