@@ -229,6 +229,8 @@ public partial class VideoPlayerView : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        // Every key that comes to the player window, before anything handles it: the window has no text to type in
+        Serilog.Log.Debug("Key {Key} came to the player window, focus on {Control}", e.Key, e.Source?.GetType().Name);
         if (DataContext is not VideoPlayerViewModel viewModel)
             return;
         if (_openMenu?.IsOpen == true)

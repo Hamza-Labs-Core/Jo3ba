@@ -119,7 +119,12 @@ def main() -> int:
         timer.start()
         return timer
 
+    last_key = None
+
     def press(key: str) -> None:
+        nonlocal last_key
+        last_key = key
+        log(f"Pressing {key}")
         if tool == "xdotool":
             subprocess.run(["xdotool", "key", {"space": "space", "f": "f", "esc": "Escape"}[key]], check=True)
         else:
@@ -261,6 +266,16 @@ def main() -> int:
     except Failure as error:
         failed = str(error)
         log(f"{failed}: player {state('PlayerState')}, fullscreen {state('IsFullscreen')}, at {state('PositionText')}")
+        if sys.platform == "darwin":
+            # Which app macOS sends the keys to, and whether a second press of the same key gets through
+            front = subprocess.run("lsappinfo info -only name -only pid $(lsappinfo front)", shell=True,
+                                   capture_output=True, text=True).stdout.strip()
+            log(f"Frontmost app: {front}; Jo3ba's pid {process.pid}")
+            if last_key:
+                press(last_key)
+                time.sleep(2)
+                log(f"After pressing {last_key} again: player {state('PlayerState')}, "
+                    f"fullscreen {state('IsFullscreen')}")
         print(mio("windows"))
         print(mio("text", "--window", TITLE))
         if sys.platform == "darwin":
@@ -277,7 +292,8 @@ def main() -> int:
         for file in data.rglob("logs/*.log"):
             for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
                 if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower() \
-                        or "Pointer pressed" in line or "fullscreen" in line.lower() or "Player key" in line:
+                        or "Pointer pressed" in line or "fullscreen" in line.lower() or "Player key" in line \
+                        or "came to the player window" in line:
                     print(line[:400])
         if failed:
             print((data / "output.log").read_text(errors="replace")[-3000:])
