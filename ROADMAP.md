@@ -1,22 +1,26 @@
 # Roadmap
 
-Where Jo3ba is and what comes next. Updated for **0.3.49-beta**. The release history is in [CHANGELOG.md](CHANGELOG.md).
+Where Jo3ba is and what comes next. Updated for **0.3.50-beta**. The release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Where things stand
 
 The desktop app for Windows, Linux and macOS (Apple Silicon) is in beta. The original plan's phases 1–3 have shipped: download queue and profiles, subscriptions with checks, schedules and rules, the library with search, folders, tags and collections, Tartube import, the built-in player, backups, tray and notifications, and in-app updates.
 
-[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status. Of 146 Tartube features checked, 115 are done, 22 partial and 9 missing.
+[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 154 Tartube features, 95 are done, 31 partial and 28 missing.
 
 ## Next: close the gaps Tartube users notice
 
 Taken from the parity report, in order:
 
-1. Confirm and fix importing `tartube.db` directly (the converter writes a folder; the import expects a file).
-2. Shut down or quit when downloads or a scheduled run finish.
-3. Add a Temporary folder.
-4. Auto-delete that keeps the newest N videos.
-5. Add a channel's playlists, shorts and streams tabs.
+1. Settings for more yt-dlp options: reverse or random playlist order, geo-restriction bypass, user agent, file-name rules.
+2. Quit the app when downloads or a scheduled download finish.
+3. Cut clips and remove slices from a video already downloaded, with a Video Clips folder.
+4. Add a Temporary folder emptied at shutdown.
+5. Show downloaded comments and video timestamps.
+6. Add a channel's playlists from the channel.
+7. Pick a format, and list subtitles, before downloading.
+8. Download the ticked channels ("Download Selected").
+9. Other limits at set hours: a second speed, another number of downloads, chosen days.
 
 ## Goals
 
