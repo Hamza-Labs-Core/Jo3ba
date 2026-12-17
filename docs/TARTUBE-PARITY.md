@@ -1,23 +1,25 @@
 # Tartube feature parity
 
-What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), checked against the code of **0.3.49-beta**.
+What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3ba was checked at the code of `main` at `865457c` (after 0.3.50-beta). Every row was checked against Tartube's source code at commit [`4e7830e`](https://github.com/axcore/tartube/tree/4e7830e5788687010501540348d34f786772b983).
 
 ## Summary
 
-**143 Tartube features checked: 113 Done (79%), 22 Partial, 8 Missing.**
+**154 Tartube features checked: 94 Done (61%), 31 Partial, 29 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 43 | 37 | 6 | 0 | 86% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 16 | 4 | 1 | 76% |
-| [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
-| [Search](#search) | 7 | 6 | 1 | 0 | 86% |
-| [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
-| [Playback](#playback) | 6 | 6 | 0 | 0 | 100% |
-| [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
+| [Downloading](#downloading) | 58 | 36 | 9 | 13 | 62% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 6 | 3 | 57% |
+| [Library and organisation](#library-and-organisation) | 30 | 17 | 5 | 8 | 57% |
+| [Search](#search) | 5 | 3 | 2 | 0 | 60% |
+| [Scheduling and automation](#scheduling-and-automation) | 12 | 6 | 3 | 3 | 50% |
+| [Playback](#playback) | 4 | 3 | 0 | 1 | 75% |
+| [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
-| [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **113** | **22** | **8** | **79%** |
+| [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
+| **Total** | **154** | **94** | **31** | **29** | **61%** |
+
+This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
 ### Most important gaps
 
@@ -25,228 +27,264 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | No option to shut down the computer or quit the app when downloads or a scheduled run finish. | SC10 |
-| 2 | There's no Temporary folder for videos to watch once and then remove. | LI25 |
-| 3 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
-| 4 | A channel or folder can't be hidden. | SU16 |
-| 5 | Downloaded comments can't be viewed in the app. | LI26 |
+| 1 | Many yt-dlp download options have no setting: playlist range and order, waits between downloads, geo-restriction bypass, user agent, file-name rules. | DL44–DL48 |
+| 2 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
+| 3 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
+| 4 | No Temporary folder emptied at shutdown. | LI25, LI5 |
+| 5 | Downloaded comments and video timestamps can't be viewed or edited. | LI26, LI30 |
 | 6 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
 | 7 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
-| 8 | No sound when downloads finish. | SY9 |
+| 8 | The other limits at set hours only turn the one speed limit on or off: no second speed, no other number of downloads, no choice of days. | DL13 |
+| 9 | Stalled downloads restart only on a VPN route. | DL55 |
 
-Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
-
-### Needs confirming
-
-**Importing `tartube.db` directly may fail.** The import runs `tools/convert_tartube_db.py` with Python 3 and passes it the path of a JSON file (`TartubeImportCoordinator.ConvertTartubeDbToJsonAsync`). The script treats that argument as an output folder and writes one JSON file per channel into it. The import then checks for a single file at that path, finds a folder, and stops with "Conversion completed but output file not found". No test covers this. Run a real import to confirm it. If confirmed, it's the biggest gap for a Tartube user, because the import is how they move over.
+Also notable: renaming a channel doesn't rename its folder on disk (SU14); library folders can't be exported on their own (SU18); there are no download history graphs (LI31); and there's no livestream alarm sound (SY9).
 
 ### How this was checked
 
-- **Source of truth.** Each feature was checked in `src/MakeItOffline`: the service that does the work, the view or menu that reaches it, and a test in `tests/MakeItOffline.Tests` where there is one. `CHANGELOG.md` was used only to find where to look.
+- **Tartube side.** Each row was checked in Tartube's source at commit `4e7830e5788687010501540348d34f786772b983` (22 November 2026). The Tartube column names the file and identifier: download options are keys in `options.py`, app settings are attributes of `TartubeApp` in `mainapp.py`, settings windows are tabs in `config.py` (`setup_<name>_tab`), and menus and dialogues are in `mainwin.py`.
+- **Jo3ba side.** Each feature was checked in `src/MakeItOffline`: the service that does the work, the view or menu that reaches it, and a test in `tests/MakeItOffline.Tests` where there is one. `CHANGELOG.md` was used only to find where to look.
 - **Statuses.**
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Feature list.** Built from the earlier Tartube analysis in this repo (formerly `FEATURES.md`), plus features of Tartube 2.5 that analysis left out, such as chapter splitting, renaming, hide and "don't check" flags, the Temporary folder, shut down when finished, and the completion sound.
-- **Differences from the earlier `docs/feature-parity-report.md`.** That report, now replaced by this page, claimed 132 of 132 Done. It counted several features that aren't there or work differently:
-  - "Download Selected" for ticked subscriptions: no such command.
-  - Regex search: none.
-  - Ctrl+K "command search": it only focuses the video search box.
-  - Archived, Livestreams and Temporary views: not reachable, or not built.
-  - A proxy list: there was none then. It was added later (DL20).
-  - Playlist order: kept in the order the app found the videos, not yt-dlp's playlist index.
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), and the full interface translation (ST6, #190).
+- **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
+  - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
+  - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
+  - Several rows were reworded to match what Tartube really does. For example, Tartube's "shut down" quits Tartube, not the computer (SC10), and its only sound is the livestream alarm (SY9).
+  - The `tartube.db` import was fixed in PR #166, so IE1 is now Done.
 
-Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/MakeItOffline.Tests/` and its subfolders.
+Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` means `tests/MakeItOffline.Tests/` and its subfolders.
 
 ---
 
 ## Downloading
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| DL1 | Single video from YouTube and other yt-dlp sites | Done | `Services/DownloadService.cs`; Add Download dialog in `Views/MainWindow.axaml` | |
-| DL2 | Whole playlist | Done | `Services/PlaylistInfoService.cs`; `DownloadPlaylistCommand` in `Views/QueueView.axaml`; `tests/.../QueueViewModelTests.cs` | |
-| DL3 | Whole channel | Done | Check, then **Download All** in Subscriptions (`ViewModels/SubscriptionsViewModel.cs`) | |
-| DL4 | Quality and resolution choice | Done | `DownloadService.GetFormatForQuality`; Settings → Quality & formats; profile editor | |
-| DL5 | Container, audio-only and audio format | Done | `DownloadService.cs` (extract audio, merge format); `Views/Settings/ProfileEditorDialog.axaml`; `tests/.../DownloadProfileTests.cs` | Only through a download profile. Containers: mp4, mkv, webm. |
-| DL6 | Custom format string and extra yt-dlp arguments | Partial | `ApplyCustomArguments`; profile editor; `tests/.../ProfileValidatorTests.cs` | Extra arguments work. There's no field for a free-form format string, so `-f` must go in the extra arguments. |
-| DL7 | Queue with priorities and reordering | Done | `Services/DownloadQueueManager.cs`; priority, Move Up/Down/Top/Bottom in `Views/QueueView.axaml`; `tests/.../QueueContextMenuTests.cs` | |
-| DL8 | Queue survives restarts, auto-resume | Done | `DownloadQueueManager.LoadPersistedQueueAsync`; `tests/.../DownloadQueueManagerTests.cs` | |
-| DL9 | Pause, resume, cancel, retry (one or all) | Done | Queue buttons and context menu; `tests/.../QueueViewModelTests.cs` | "Cancel all" is Stop queue or Clear. |
-| DL10 | Resume partial files | Done | `--continue`, one fresh retry after HTTP 416 (`DownloadService.cs`); `tests/.../DownloadServiceTests.cs` | |
-| DL11 | Concurrent and per-site limits | Done | `Services/DownloadThrottleService.cs`; Settings → Downloads; `tests/.../DownloadThrottleServiceTests.cs` | |
-| DL12 | Speed limit | Done | `Models/BandwidthSettings.cs` (`--limit-rate`); Settings → Network; `tests/.../BandwidthSettingsTests.cs` | |
-| DL13 | Alternative limits at certain hours | Partial | `BandwidthSettings.ScheduleStart/End`; Settings → Network | The window turns the one limit on or off; there's no second speed. It's checked only when a download starts. |
-| DL14 | Save thumbnail, `.info.json`, `.description` | Done | `DownloadService.cs`; Settings → Downloads; `tests/.../DownloadCompanionFilesTests.cs` | |
-| DL15 | Subtitles: languages, auto-generated, format, embed | Done | `ApplySubtitleArgs`; Settings → Subtitles; profile override; `tests/.../SubtitleSettingsTests.cs` | |
-| DL16 | Embed thumbnail and metadata | Partial | Profile editor (`EmbedThumbnail`, `EmbedMetadata`) | Profile only; there's no global setting. |
-| DL17 | Cookies from a browser or a cookies file | Done | `CookiesFromBrowser`; `Services/BrowserDetector.cs`; Settings → Network; `tests/.../CookiesFileFinderTests.cs` | A cookies file is set per site login. |
-| DL18 | Site logins (user name and password) | Done | `Services/CredentialService.cs` (OS secret store); passed in a temporary yt-dlp config file; `Views/Settings/SiteLoginsPanel.axaml`; `tests/.../DownloadServiceAuthTests.cs` | |
-| DL19 | Proxy (HTTP, HTTPS, SOCKS4/5) | Done | `Models/ProxySettings.cs`; Settings → Network; `tests/.../DownloadServiceProxyTests.cs` | |
-| DL20 | Proxy list, rotated when one is blocked | Done | `Models/ProxyList.cs`, `Services/ProxyRotator.cs`, `DownloadService.DownloadThroughProxyListAsync`; Settings → Network → Proxy mode; `tests/.../DownloadProxyListTests.cs`, `ProxyRotatorTests.cs` | Each new download takes the next proxy. A blocked, rate-limited or dead proxy rests (10 min, 30 min, 2 h) and the download moves to the next one without using up an attempt. Downloads on a VPN route don't use the list. Subscription checks don't use any proxy. |
-| DL21 | Socket timeout, retries, source address, IPv4/IPv6 | Done | `Models/NetworkOptions.cs`, `Services/NetworkArguments.cs`; Settings → Network → Advanced: timeouts, retries and IP; `tests/.../NetworkArgumentsTests.cs` | Global only: a profile sets its own through extra arguments, which win. Through a VPN route the route's short limits are used. |
-| DL22 | Update yt-dlp from the app | Done | `Services/UpdateService.cs`; Settings → Tools & updates; `tests/.../UpdateServiceTests.cs` | |
-| DL23 | Install or update FFmpeg | Done | `Services/FFmpegInstallerService.cs`; Settings → Tools & updates; `tests/.../FFmpegInstallerServiceTests.cs` | |
-| DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | Partial | Presets and custom path in Settings → Tools & updates | The command line always uses yt-dlp-only options, so youtube-dl and yt-dlc will likely fail. |
-| DL25 | Livestreams: detect, wait, record, notify | Done | `Services/LivestreamMonitorService.cs`, `Services/LiveRecording.cs`; Settings → Subscriptions; `tests/.../LivestreamMonitorServiceTests.cs` | |
-| DL26 | SponsorBlock (mark or remove) | Done | `DownloadService.cs`; Settings → Quality & formats, per profile; `tests/.../DownloadSponsorBlockTests.cs` | Needs FFmpeg. |
-| DL27 | Download comments | Done | `--write-comments`; Settings → Downloads; `tests/.../CommentsAndExportTests.cs` | Saved in `.info.json`; there's no viewer (LI26). |
-| DL28 | Live chat as a subtitle track | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
-| DL29 | List formats and subtitles before downloading | Partial | `Services/FormatListingService.cs`; **List Formats** in Add Download; `tests/.../FormatListingServiceTests.cs` | Formats are read-only text you can't pick from. Nothing in the UI lists subtitles. |
-| DL30 | Refresh metadata without downloading again | Done | `Services/MetadataRefreshService.cs`; Library menus; `tests/.../MetadataRefreshServiceTests.cs` | |
-| DL31 | Stop a check after N known videos | Partial | `Services/KnownVideoLimit.cs`; Settings → Subscriptions; `tests/.../KnownVideoLimitTests.cs` | Channels only, not playlists. |
-| DL32 | yt-dlp download archive | Done | `--download-archive`; Settings → Downloads; `tests/.../DownloadArchiveTests.cs` | |
-| DL33 | External downloaders (aria2c, streamlink) | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
-| DL34 | Classic mode (save to a folder, not the library) | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
-| DL35 | Clips and time ranges | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. |
-| DL36 | Split by chapters, remove chapters or slices | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. Split into chapters saves one file per chapter in a `<title> - chapters` folder next to the video; the video stays whole and is the library item. Remove chapters matching cuts chapters by title or time range. SponsorBlock "Remove segments" cuts slices (DL26). Needs FFmpeg. |
-| DL37 | Dubbed and extra audio tracks | Done | `DownloadService.DownloadDubsAsync`; Settings → Downloads; `tests/.../DownloadServiceTests.cs` | |
-| DL38 | Clipboard URL monitoring | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
-| DL39 | Many URLs at once, URL list from a file | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |
-| DL40 | Duplicate download warning | Done | `Services/DuplicateDetectionService.cs`; Download anyway / Skip; `tests/.../DuplicateWarningTests.cs` | |
-| DL41 | Download a video again | Done | `ReDownloadSelectedCommand` in Library; `tests/.../LibraryViewModelBatchTests.cs` | |
-| DL42 | Progress, per-job output, errors list | Done | Queue → Downloads, Operations, Terminal, Errors; `Services/SpeedMeter.cs`; `tests/.../QueueErrorsTabTests.cs` | |
-| DL43 | Merge or repair split video and audio downloads | Done | Automatic MKV re-merge in `DownloadService.cs`; Library → Tools → Repair Split (`Services/SplitDownloadRepairService.cs`); `tests/.../SplitDownloadRepairServiceTests.cs` | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| DL1 | Single video from YouTube and other yt-dlp sites | `mainwin.AddVideoDialogue` | Done | `Services/DownloadService.cs`; Add Download dialog in `Views/MainWindow.axaml` | |
+| DL2 | Whole playlist | `media.Playlist` | Done | `Services/PlaylistInfoService.cs`; `DownloadPlaylistCommand` in `Views/QueueView.axaml`; `tests/.../QueueViewModelTests.cs` | |
+| DL3 | Whole channel | `media.Channel` | Done | Check, then **Download All** in Subscriptions (`ViewModels/SubscriptionsViewModel.cs`) | |
+| DL4 | Quality and resolution choice | `options.py`: `video_format_list`; `mainapp.py`: `video_res_default` | Done | `DownloadService.GetFormatForQuality`; Settings → Quality & formats; profile editor | |
+| DL5 | Container, audio-only and audio format | `options.py`: `merge_output_format`, `extract_audio`, `audio_format`, `audio_quality` | Done | `DownloadService.cs` (extract audio, merge format); `Views/Settings/ProfileEditorDialog.axaml`; `tests/.../DownloadProfileTests.cs` | Only through a download profile. Containers: mp4, mkv, webm. |
+| DL6 | Custom format string and extra yt-dlp arguments | `options.py`: `extra_cmd_string`; `mainwin.ExtractorCodeDialogue` | Partial | `ApplyCustomArguments`; profile editor; `tests/.../ProfileValidatorTests.cs` | Extra arguments work. There's no field for a free-form format string, so `-f` must go in the extra arguments. |
+| DL7 | Queue with priorities and reordering | Progress list menu **Download next**, **Download last** (`mainwin.py`) | Done | `Services/DownloadQueueManager.cs`; priority, Move Up/Down/Top/Bottom in `Views/QueueView.axaml`; `tests/.../QueueContextMenuTests.cs` | |
+| DL8 | Queue survives restarts | `mainapp.py`: `classic_pending_flag` (Classic Mode only) | Done | `DownloadQueueManager.LoadPersistedQueueAsync`; `tests/.../DownloadQueueManagerTests.cs` | |
+| DL9 | Stop now, stop after current videos, retry | Menus **Stop now**, **Stop after current videos**, **Re-download** (`mainwin.py`) | Done | Queue buttons and context menu; `tests/.../QueueViewModelTests.cs` | Jo3ba can also pause and resume. |
+| DL10 | Resume partial files | yt-dlp default; `options.py`: `force_overwrites` | Done | `--continue`, one fresh retry after HTTP 416 (`DownloadService.cs`); `tests/.../DownloadServiceTests.cs` | |
+| DL11 | Number of simultaneous downloads | `mainapp.py`: `num_worker_default`, `num_worker_apply_flag` | Done | `Services/DownloadThrottleService.cs`; Settings → Downloads; `tests/.../DownloadThrottleServiceTests.cs` | Jo3ba also has per-site limits. |
+| DL12 | Speed limit | `mainapp.py`: `bandwidth_default`, `bandwidth_apply_flag` | Done | `Models/BandwidthSettings.cs` (`--limit-rate`); Settings → Network; `tests/.../BandwidthSettingsTests.cs` | |
+| DL13 | Alternative limits at certain hours and days | `mainapp.py`: `alt_bandwidth`, `alt_num_worker`, `alt_start_time`, `alt_stop_time`, `alt_day_string` | Partial | `BandwidthSettings.ScheduleStart/End`; Settings → Network | The window turns the one speed limit on or off. There's no second speed, no other number of downloads and no choice of days. It's checked only when a download starts. |
+| DL14 | Save thumbnail, `.info.json`, `.description` | `options.py`: `write_thumbnail`, `write_info`, `write_description` | Done | `DownloadService.cs`; Settings → Downloads; `tests/.../DownloadCompanionFilesTests.cs` | |
+| DL15 | Subtitles: languages, auto-generated, format, embed | `options.py`: `write_subs`, `write_auto_subs`, `subs_lang_list`, `subs_format`, `embed_subs` | Done | `ApplySubtitleArgs`; Settings → Subtitles; profile override; `tests/.../SubtitleSettingsTests.cs` | |
+| DL16 | Embed thumbnail and metadata | `options.py`: `embed_thumbnail`, `embed_metadata`, `add_metadata` | Partial | Profile editor (`EmbedThumbnail`, `EmbedMetadata`) | Profile only; there's no global setting. |
+| DL17 | Cookies from a browser or a cookies file | `options.py`: `cookies_from_browser`, `cookies_path`, `no_cookies` | Done | `CookiesFromBrowser`; `Services/BrowserDetector.cs`; Settings → Network; `tests/.../CookiesFileFinderTests.cs` | A cookies file is set per site login. |
+| DL18 | Site logins (user name and password) | `options.py`: `username`, `password` | Done | `Services/CredentialService.cs` (OS secret store); passed in a temporary yt-dlp config file; `Views/Settings/SiteLoginsPanel.axaml`; `tests/.../DownloadServiceAuthTests.cs` | Other login types: DL51. |
+| DL19 | Proxy (HTTP, HTTPS, SOCKS4/5) | `options.py`: `proxy` | Done | `Models/ProxySettings.cs`; Settings → Network; `tests/.../DownloadServiceProxyTests.cs` | |
+| DL20 | Proxy list, rotated when one is blocked | `mainapp.py`: `dl_proxy_list`, `dl_proxy_cycle_list`; `config.py`: `setup_operations_proxies_tab` | Done | `Models/ProxyList.cs`, `Services/ProxyRotator.cs`, `DownloadService.DownloadThroughProxyListAsync`; Settings → Network → Proxy mode; `tests/.../DownloadProxyListTests.cs`, `ProxyRotatorTests.cs` | Each new download takes the next proxy. A blocked, rate-limited or dead proxy rests (10 min, 30 min, 2 h) and the download moves to the next one. Downloads on a VPN route don't use the list, and subscription checks don't use any proxy. |
+| DL21 | Socket timeout, retries, source address, IPv4/IPv6 | `options.py`: `socket_timeout`, `retries`, `extractor_retries`, `source_address`, `force_ipv4`, `force_ipv6` | Done | `Models/NetworkOptions.cs`, `Services/NetworkArguments.cs`; Settings → Network → Advanced: timeouts, retries and IP; `tests/.../NetworkArgumentsTests.cs` | Socket timeout, retries, extractor retries, source address, IPv4 or IPv6. Global only: a profile sets its own through extra arguments, which win. Through a VPN route the route's short limits are used. |
+| DL22 | Update yt-dlp from the app | `updates.py`; `mainapp.py`: `ytdl_update_dict` | Done | `Services/UpdateService.cs`; Settings → Tools & updates; `tests/.../UpdateServiceTests.cs` | |
+| DL23 | Install or update FFmpeg | Menu **Install FFmpeg...** (`mainwin.py`, MS Windows) | Done | `Services/FFmpegInstallerService.cs`; Settings → Tools & updates; `tests/.../FFmpegInstallerServiceTests.cs` | |
+| DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | `mainapp.py`: `ytdl_fork`, `ytdl_path`, `ytdl_path_custom_flag` | Partial | Presets and custom path in Settings → Tools & updates | The command line always uses yt-dlp-only options, so youtube-dl and yt-dlc will likely fail. |
+| DL25 | Livestreams: detect, wait, record, notify | `mainapp.py`: `enable_livestreams_flag`, `livestream_max_days`, `livestream_auto_notify_flag`, `livestream_auto_dl_start_flag`, `livestream_auto_dl_stop_flag`, `livestream_dl_mode` | Done | `Services/LivestreamMonitorService.cs`, `Services/LiveRecording.cs`; Settings → Subscriptions; `tests/.../LivestreamMonitorServiceTests.cs` | Tartube can also open the stream in the browser when it starts (`livestream_auto_open_flag`); Jo3ba can't. |
+| DL26 | SponsorBlock (mark or remove) | `mainapp.py`: `sblock_fetch_flag`, `custom_sblock_mirror`; `media.Video.slice_list` | Done | `DownloadService.cs`; Settings → Quality & formats, per profile; `tests/.../DownloadSponsorBlockTests.cs` | Needs FFmpeg. |
+| DL27 | Download comments | `options.py`: `check_fetch_comments`, `dl_fetch_comments`, `store_comments_in_db` | Done | `--write-comments`; Settings → Downloads; `tests/.../CommentsAndExportTests.cs` | Saved in `.info.json`; there's no viewer (LI26). |
+| DL28 | Live chat as a subtitle track | `options.py`: `subs_lang_list` (`live_chat`) | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
+| DL29 | List formats and subtitles before downloading | Menus **Available formats**, **Available subtitles**; `mainwin.FormatsSubsDialogue` | Partial | `Services/FormatListingService.cs`; **List Formats** in Add Download; `tests/.../FormatListingServiceTests.cs` | Formats are read-only text you can't pick from. Nothing in the UI lists subtitles. |
+| DL30 | Refresh metadata without downloading again | Menu **Reload metadata** (`mainwin.py`) | Done | `Services/MetadataRefreshService.cs`; Library menus; `tests/.../MetadataRefreshServiceTests.cs` | |
+| DL31 | Stop a check after N known videos | `mainapp.py`: `operation_check_limit`, `operation_download_limit`, `operation_limit_flag` | Partial | `Services/KnownVideoLimit.cs`; Settings → Subscriptions; `tests/.../KnownVideoLimitTests.cs` | Channels only, not playlists. Checks only, not downloads. |
+| DL32 | yt-dlp download archive | `mainapp.py`: `allow_ytdl_archive_flag`; `options.py`: `force_write_archive` | Done | `--download-archive`; Settings → Downloads; `tests/.../DownloadArchiveTests.cs` | |
+| DL33 | External downloaders (aria2c, streamlink) | `options.py`: `external_downloader`, `external_arg_string`; `mainapp.py`: `streamlink_path` | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
+| DL34 | Classic mode (save to a folder, not the library) | `mainapp.py`: `classic_dir_list`, `classic_pending_list`; menu **Classic Mode** | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
+| DL35 | Clips and time ranges | `config.CustomDLEditWin.setup_clips_tab`; `mainapp.py`: `video_timestamps_clip_mode` | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. Clips from a downloaded video: LI28. |
+| DL36 | Split by chapters, remove chapters or slices | `options.py`: `split_chapters`; `config.CustomDLEditWin.setup_slices_tab` | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. **Split into chapters** saves one file per chapter in a `<title> - chapters` folder and keeps the whole video. **Remove chapters matching** cuts chapters by title or time range, while downloading. Needs FFmpeg. Cutting a video already downloaded: LI28, LI29. |
+| DL38 | Clipboard URL monitoring | Menu **Enable automatic copy/paste** (`mainwin.py`) | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
+| DL39 | Many URLs at once | `mainwin.AddBulkDialogue`, menu **Add many channels/playlists...** | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |
+| DL40 | Duplicate download warning | `mainwin.DuplicateVideoDialogue`; `mainapp.py`: `classic_duplicate_remove_flag` | Done | `Services/DuplicateDetectionService.cs`; Download anyway / Skip; `tests/.../DuplicateWarningTests.cs` | |
+| DL41 | Download a video again | Menu **Re-download this video** (`mainwin.py`) | Done | `ReDownloadSelectedCommand` in Library; `tests/.../LibraryViewModelBatchTests.cs` | |
+| DL42 | Progress, per-job output, errors list | Progress, Output and Errors/Warnings tabs (`mainwin.py`) | Done | Queue → Downloads, Operations, Terminal, Errors; `Services/SpeedMeter.cs`; `tests/.../QueueErrorsTabTests.cs` | |
+| DL44 | Playlist range, reverse or random order | `options.py`: `playlist_start`, `playlist_end`, `playlist_items`, `playlist_reverse`, `playlist_random` | Missing | | Only through profile extra arguments. |
+| DL45 | Wait between downloads | `options.py`: `min_sleep_interval`, `max_sleep_interval`, `sleep_requests`, `sleep_subtitles`; `config.CustomDLEditWin.setup_delay_tab` | Missing | | |
+| DL46 | Geo-restriction bypass | `options.py`: `geo_bypass`, `geo_bypass_country`, `geo_bypass_ip_block`, `geo_verification_proxy` | Missing | | VPN routes are the alternative. |
+| DL47 | User agent, referer, skip certificate checks | `options.py`: `user_agent`, `referer`, `no_check_certificate`, `prefer_insecure`, `force_encoding` | Missing | | |
+| DL48 | File-name rules: ASCII only, Windows-safe, trimmed, no overwriting, no server time | `options.py`: `restrict_filenames`, `windows_filenames`, `trim_filenames`, `no_overwrites`, `nomtime` | Missing | | |
+| DL49 | Metadata files in sub-folders, or deleted after the download | `options.py`: `move_description`, `move_info`, `move_thumbnail`, `keep_description`, `keep_info`, `keep_thumbnail` | Missing | | Companion files are always saved next to the video. |
+| DL50 | Internet shortcut files (`.url`, `.webloc`, `.desktop`) | `options.py`: `write_link`, `write_url_link`, `write_webloc_link`, `write_desktop_link` | Missing | | |
+| DL51 | Other logins: two-factor code, video password, Adobe Pass, `.netrc`, yt-dlp's own config file | `options.py`: `two_factor`, `video_password`, `ap_mso`, `ap_username`, `net_rc`; `config.py`: `setup_advanced_configuration_tab` | Missing | | Jo3ba ignores yt-dlp's own config file. |
+| DL52 | Remux or recode while downloading, convert thumbnails | `options.py`: `remux_video`, `recode_video`, `convert_thumbnails`, `pp_args`, `keep_video`, `fixup_policy` | Partial | `ConvertThumbnails` for embedding in `DownloadService.cs`; **Convert format…** after the download (ST3) | No remux or recode option on a download. |
+| DL53 | Download fragments in parallel | `options.py`: `concurrent_fragments` | Missing | | |
+| DL54 | Ignore known errors and warnings | `mainapp.py`: `ignore_http_404_error_flag`, `ignore_yt_copyright_flag`, `ignore_yt_age_restrict_flag`, `ignore_custom_msg_list`, `ignore_custom_regex_flag` | Missing | | |
+| DL55 | Restart stalled downloads | `mainapp.py`: `operation_auto_restart_flag`, `operation_auto_restart_time`, `operation_auto_restart_max` | Partial | Stall watchdog in `DownloadService.cs` | Only for downloads through a VPN route. |
+| DL56 | Update yt-dlp automatically | `mainapp.py`: `operation_auto_update_flag` | Done | `Settings.Update.AutoUpdateYtDlp`, `Services/InitializationService.cs`; Settings → Tools & updates | Jo3ba updates at startup; Tartube before a download. |
+| DL57 | Choose the JavaScript runtime yt-dlp uses (deno, node, bun, QuickJS) | `mainapp.py`: `js_runtime_flag`, `js_runtime_choice`, `js_runtime_path`; `config.py`: `setup_downloader_js_runtime_tab` | Partial | `DownloadService.ApplyJavaScriptRuntime` | Node.js is passed when yt-dlp supports it, and yt-dlp finds Deno itself. There's no choice or path. |
+| DL58 | Custom downloads: each video on its own, from an Invidious or other mirror, with delays, only with subtitles, livestream filters | `config.CustomDLEditWin`; `mainapp.py`: `custom_dl_reg_dict` | Missing | | Download profiles cover yt-dlp options, not these modes. |
+| DL59 | Drop zones in Classic Mode, each with its own download options | `mainwin.DropZoneBox`, `mainwin.AddDropZoneDialogue`; `mainapp.py`: `classic_dropzone_list` | Missing | | URLs can be dropped on the window (SY5), with one profile. |
+| DL60 | Download a video with a chosen file name | Menus **Download with name...**, **Re-download with name...**; `mainwin.OutputOverrideDialogue` | Missing | | |
 
 ## Subscriptions, channels and playlists
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| SU1 | Subscribe by URL, several at once | Done | `Services/SubscriptionService.cs`; **+ Add**; `tests/.../SubscriptionServiceAddManyTests.cs` | |
-| SU2 | Check for new videos (one, all, ticked) without downloading | Done | Check, Check All, Check Selected; `tests/.../CheckAllParallelAndCancelTests.cs` | |
-| SU3 | Auto-download new videos | Done | `Services/AutoDownloadService.cs`; per-row toggle; `tests/.../RuleApplyTests.cs` | |
-| SU4 | Unsubscribe or remove from the library (files kept) | Done | `Data/LibraryRemoval.cs`; row menu; `tests/.../LibraryRemovalTests.cs` | |
-| SU5 | Several URLs per channel | Done | `Channel.ExtraUrls`; **Edit URLs…** | Channels only. |
-| SU6 | Own or shared download folder, open folder | Done | **Download folder…**, **Open folder**; `tests/.../SubscriptionDownloadFolderTests.cs` | |
-| SU7 | Move misplaced videos into their channel folder | Done | `Data/MisplacedVideoMover.cs`; `tests/.../MisplacedVideoMoverTests.cs` | |
-| SU8 | Download options per channel or playlist | Done | Download profile and VPN route per row; `tests/.../SubscriptionsProfileTests.cs` | |
-| SU9 | Favourite channels | Partial | `Channel.IsFavorite`; `tests/.../FavouriteChannelTests.cs` | Channels only, not playlists or folders. |
-| SU10 | Tick channels for a run, save the set | Partial | Row checkboxes, Check Selected, saved check profiles | Ticks drive checks only; there's no "Download Selected". |
-| SU11 | Convert a channel to a playlist and back | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
-| SU12 | Channel details, avatar, banner, statistics | Done | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Playlists have no Details dialog. |
-| SU13 | Playlist order kept | Partial | `PlaylistVideo.Position` in `Data/Repositories/PlaylistRepository.cs` | Kept in the order videos were found, not yt-dlp's playlist index, so later reordering on the site isn't followed. |
-| SU14 | Rename a channel or playlist | Done | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Checks keep the name on the site, and folders on disk keep their names. |
-| SU15 | "Don't check" / "don't download" flags | Done | `Services/SubscriptionSwitches.cs`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | Its own Check still runs with "Don't check" on. Tartube's flags come in with the import. |
-| SU16 | Hide a channel or folder | Missing | | |
-| SU17 | Add a channel's playlists or tabs (shorts, streams) | Done | `Services/ChannelTabs.cs`, `Services/SubscriptionService.ChannelSources.cs`; checkboxes in **+ Add**, **Add its playlists, Shorts and Streams…** in a channel's menu; `tests/.../SubscriptionServiceChannelSourcesTests.cs`, `SubscriptionsChannelSourcesTests.cs` | Like Tartube's scan of a channel for its playlists, and its tabs too. Each one is its own playlist subscription under the channel, with the channel's settings; a video in several is one library item. YouTube channels only. |
-| SU18 | Export subscriptions (OPML, URL list) | Done | `Services/Import/SubscriptionListExporter.cs`; Subscriptions **Export…**; `tests/.../SubscriptionListExporterTests.cs` | YouTube feeds in OPML. Both files read back through **Import…**. |
-| SU19 | Import subscriptions (Takeout CSV, OPML, URL list) | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | |
-| SU20 | Mark a channel's videos downloaded or not | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |
-| SU21 | Find a channel's files already on disk | Done | Scan, Scan All (`ViewModels/SubscriptionsViewModel.FileScan.cs`) | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| SU1 | Subscribe by URL, several at once | `mainwin.AddChannelDialogue`, `AddPlaylistDialogue`, `AddBulkDialogue` | Done | `Services/SubscriptionService.cs`; **+ Add**; `tests/.../SubscriptionServiceAddManyTests.cs` | |
+| SU2 | Check for new videos (one, all, ticked) without downloading | Menus **Check**, **Check all** (`mainwin.py`) | Done | Check, Check All, Check Selected; `tests/.../CheckAllParallelAndCancelTests.cs` | |
+| SU3 | Download new videos | Menus **Download**, **Download all**; scheduled downloads | Done | `Services/AutoDownloadService.cs`; per-row toggle; `tests/.../RuleApplyTests.cs` | |
+| SU4 | Remove a channel or playlist, files kept | `mainwin.DeleteContainerDialogue`; `mainapp.py`: `delete_container_files_flag` | Done | `Data/LibraryRemoval.cs`; row menu; `tests/.../LibraryRemovalTests.cs` | Tartube can also delete the files. |
+| SU6 | Own or shared download folder, open folder | `mainwin.SetDestinationDialogue`; `media.GenericContainer.external_dir` | Done | **Download folder…**, **Open folder**; `tests/.../SubscriptionDownloadFolderTests.cs` | |
+| SU8 | Download options per channel or playlist | Menu **Apply download options...** (`mainwin.ApplyOptionsDialogue`) | Done | Download profile and VPN route per row; `tests/.../SubscriptionsProfileTests.cs` | |
+| SU9 | Favourite channels, playlists and folders | `media.GenericContainer.fav_flag` | Partial | `Channel.IsFavorite`; `tests/.../FavouriteChannelTests.cs` | Channels only, not playlists or folders. |
+| SU10 | Tick channels for a run, save the set | `mainapp.py`: `profile_dict`; menus **Mark for checking/downloading**, **Create profile** | Partial | Row checkboxes, Check Selected, saved check profiles | Ticks drive checks only; there's no "Download Selected". |
+| SU11 | Convert a channel to a playlist and back | `mainapp.TartubeApp.convert_remote_container` | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
+| SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Partial | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Channels have a Details dialog with avatar, banner and counts. Playlists have none. No download history (LI31) and no errors list. |
+| SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Partial | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; library folders in the folder tree; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Tartube also renames the folder on disk; Jo3ba keeps it. |
+| SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Done | `Services/SubscriptionSwitches.cs`, `Channel.DontCheck`/`DontDownload`, `Playlist.DontCheck`/`DontDownload`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | **Don't check** skips the channel in Check All, schedules and background checks; its own Check still runs. **Don't download** checks but never downloads, like "Always simulate". Tartube's flags come in with the import. |
+| SU16 | Hide a folder | `media.Folder.hidden_flag`; menu **Hide folder** | Missing | | Tartube hides folders only, not channels. |
+| SU17 | Add a channel's playlists | `config.ChannelPlaylistEditWin.setup_assoc_playlist_tab` | Done | `Services/ChannelTabs.cs`, `Services/SubscriptionService.ChannelSources.cs`; checkboxes in **+ Add**, **Add its playlists, Shorts and Streams…** in a channel's menu; `tests/.../SubscriptionServiceChannelSourcesTests.cs`, `SubscriptionsChannelSourcesTests.cs` | Lists the channel's playlists like Tartube, and its Videos, Shorts and Live tabs too. Each one is its own playlist subscription under the channel, with the channel's settings; a video in several is one library item. YouTube channels only. |
+| SU18 | Export channels, playlists and folders, with or without videos (JSON, CSV, text) | `mainapp.TartubeApp.export_from_db`; `mainwin.ExportDialogue` | Partial | `Services/Import/SubscriptionListExporter.cs` (Subscriptions **Export…**, OPML or URL list); `Services/LibraryExportService.cs` (IE2); `tests/.../SubscriptionListExporterTests.cs` | All channels and playlists without videos, or the full library with videos. Library folders and a chosen set of channels can't be exported on their own. |
+| SU19 | Import subscriptions (YouTube Takeout CSV) | `wizwin.py`: Import YouTube subscriptions; menu **Import YouTube subscriptions...** | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | Jo3ba also reads OPML and URL lists. |
+| SU20 | Mark a channel's videos downloaded or not | Menus **Mark video** / **Mark videos** (`mainwin.py`) | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |
+| SU21 | Find a channel's files already on disk | `refresh.py`; menu **Refresh database...** | Done | Scan, Scan All (`ViewModels/SubscriptionsViewModel.FileScan.cs`) | |
+| SU22 | Nicknames: a display name apart from the folder name | `media.GenericMedia.nickname`; `mainwin.SetNicknameDialogue`; `mainapp.py`: `catalogue_show_nickname_flag` | Done | `Channel.CustomName`, `Playlist.CustomName`, `Video.OriginalTitle` (`Data/LibraryRename.cs`); **Rename…**, `F2`; `tests/.../LibraryRenameTests.cs` | The new name is shown everywhere in the app; checks keep the name on the site, and folders on disk keep theirs. |
+| SU23 | Reset channel and playlist names from video metadata | `mainwin.ResetContainerDialogue`; menu **Reset channel/playlist names...** | Missing | | |
+| SU24 | Search and replace in channel and playlist URLs | `config.SystemPrefWin.setup_files_urls_tab`; `mainapp.py`: `url_change_confirm_flag`, `url_change_regex_flag` | Missing | | URLs can be edited one channel at a time. |
 
 ## Library and organisation
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| LI1 | Database of videos, channels, playlists with metadata | Done | EF Core + SQLite, `Data/MakeItOfflineDbContext.cs`, `Models/Data/Video.cs`; `tests/.../VideoRepositoryTests.cs` | |
-| LI2 | List and thumbnail grid, details panel | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
-| LI3 | Large libraries | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
-| LI4 | Nested folders, drag videos into them | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. |
-| LI5 | System folders (New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Archived) | Done | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Livestreams lists upcoming and live streams, like Tartube. The Temporary folder is LI25. |
-| LI6 | Mark new, watched, unwatched; mark all not new | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
-| LI7 | Favourites, bookmarks, watch later | Done | Library menus and heart toggle; `tests/.../VideoMarksTests.cs` | |
-| LI8 | Archive a video (keep from auto-delete) | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
-| LI9 | Tags and collections | Done | Organize drawer, video menus; `tests/.../LibraryViewModelTagsAndCollectionsTests.cs` | |
-| LI10 | Mark videos downloaded or not downloaded | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
-| LI11 | Video properties | Done | `Views/VideoInfoDialog.axaml` | Read-only; no test. |
-| LI12 | Open folder, open in browser, copy URL | Done | Library menus; Copy URL in the info dialog | |
-| LI13 | Delete videos, with or without the file | Done | `Services/LibraryVideoRemover.cs`, `Services/FileTrash.cs`; row button, video menu, Delete key and **Remove…** in select mode; `tests/.../LibraryVideoRemoverTests.cs`, `tests/.../LibraryViewModelBatchTests.cs` | The question offers **Remove from library** or **Remove and delete files**, with the file count and size. Files go to the Recycle Bin or Trash where the system allows. |
-| LI14 | Actions on a selection (re-download, mark, move, export) | Done | Library batch bar; `tests/.../LibraryViewModelBatchTests.cs` | |
-| LI15 | Add already-downloaded files from disk | Done | **Scan Files** (`Services/FileScannerService.cs`); `tests/.../FileScannerServiceTests.cs` | |
-| LI16 | Check and tidy the database | Done | `Services/DatabaseMaintenanceService.cs`; Settings → Library & storage; `tests/.../DatabaseMaintenanceServiceTests.cs` | |
-| LI17 | Database backups and restore | Done | `Services/BackupService.cs`; Settings → Library & storage; `tests/.../BackupServiceTests.cs` | |
-| LI18 | Several databases, switch between them | Done | `Services/DatabaseProfileService.cs`; Settings → Library & storage; `tests/.../DatabaseProfileServiceTests.cs` | |
-| LI19 | Missing videos (file gone, removed by uploader) | Done | `Services/MissingVideoDetector.cs`; **Check missing files**, Missing view; `tests/.../MissingVideoTests.cs` | |
-| LI20 | Disk space and storage statistics | Done | `Services/StorageOverview.cs`; Settings → Library & storage; `tests/.../StorageOverviewTests.cs` | |
-| LI21 | Find duplicates | Done | `Services/LibraryDuplicateFinder.cs`; Library → Tools; `tests/.../LibraryDuplicateFinderTests.cs` | |
-| LI22 | Rename a video or its file | Done | `Data/LibraryRename.cs`, `Video.OriginalTitle`; **Rename…** in a video's menu, `F2`; `tests/.../LibraryRenameTests.cs` | **Also rename the file on disk** renames the thumbnail, info file and subtitles with it, and never replaces a file. |
-| LI23 | Copy (not move) a video into another folder | Missing | | A video is in one library folder. Collections can hold any video. |
-| LI24 | Check for corrupted files, tidy leftover files | Partial | ffprobe checks in Repair Split | No general corrupted-file check. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
-| LI25 | Temporary folder emptied at shutdown | Missing | | |
-| LI26 | Show downloaded comments | Missing | | Comments can be downloaded (DL27) but not viewed. |
-| LI27 | Thumbnail and font size | Missing | | Card size comes from the layout; there's no size setting. |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| LI1 | Database of videos, channels, playlists with metadata | `media.py`; `mainapp.TartubeApp.save_db` | Done | EF Core + SQLite, `Data/MakeItOfflineDbContext.cs`, `Models/Data/Video.cs`; `tests/.../VideoRepositoryTests.cs` | |
+| LI2 | List and thumbnail grid, details | `mainwin.SimpleCatalogueItem`, `ComplexCatalogueItem`, `GridCatalogueItem`; `mainapp.py`: `catalogue_mode_list` | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
+| LI3 | Large libraries | `mainapp.py`: `catalogue_page_size` (pages) | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
+| LI4 | Nested folders, move videos into them | `media.Folder`; `mainwin.MoveVideoDialogue`, `MoveContainerDialogue` | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. Tartube moves the files. |
+| LI5 | System folders (All, New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Video Clips, Temporary) | `mainapp.py`: `fixed_all_folder`, `fixed_new_folder`, `fixed_recent_folder`, `fixed_waiting_folder`, `fixed_bookmark_folder`, `fixed_fav_folder`, `fixed_misc_folder`, `fixed_missing_folder`, `fixed_live_folder`, `fixed_clips_folder`, `fixed_temp_folder` | Partial | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | No Video Clips or Temporary folder (LI25, LI28). Tartube's Recent folder has a days setting (`fixed_recent_folder_days`). |
+| LI6 | Mark new, watched, unwatched; mark all not new | `media.Video.new_flag`; menus **Mark as new**, **Mark as not new** | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
+| LI7 | Favourites, bookmarks, waiting list | `media.Video.fav_flag`, `bookmark_flag`, `waiting_flag` | Done | Library menus and heart toggle (waiting list = Watch later); `tests/.../VideoMarksTests.cs` | |
+| LI8 | Archive a video (keep from auto-delete) | `media.Video.archive_flag`; menu **Mark as archived** | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
+| LI10 | Mark videos downloaded or not downloaded | Menus **Mark as downloaded**, **Mark as not downloaded** | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
+| LI11 | Video properties, editable | `config.VideoEditWin` (`general`, `descrip`, `timestamps`, `slices`, `comments`, `errors_warnings` tabs) | Partial | `Views/VideoInfoDialog.axaml` | Read-only. Tartube can set the video's file, change its marks and edit its description, timestamps and slices. No test. |
+| LI12 | Open folder, open in browser, copy URL | Menus **Open destination(s)**, **Watch on website**, **Copy** | Done | Library menus; Copy URL in the info dialog | |
+| LI13 | Delete videos, with or without the file | `mainwin.DeleteVideoDialogue`; `mainapp.py`: `delete_video_files_flag`, `show_delete_video_dialogue_flag` | Done | `Services/LibraryVideoRemover.cs`, `Services/FileTrash.cs`; row button, video menu, Delete key and **Remove…** in select mode; `tests/.../LibraryVideoRemoverTests.cs`, `tests/.../LibraryViewModelBatchTests.cs` | The question offers **Remove from library** or **Remove and delete files**, with the file count and size. Files go to the Recycle Bin or Trash where the system allows. |
+| LI14 | Actions on a selection (re-download, mark, move, export) | Video catalogue menus on several videos (`mainwin.py`) | Done | Library batch bar; `tests/.../LibraryViewModelBatchTests.cs` | |
+| LI15 | Add already-downloaded files from disk | `refresh.py`; `mainapp.py`: `match_method`, `match_first_chars` | Done | **Scan Files** (`Services/FileScannerService.cs`); `tests/.../FileScannerServiceTests.cs` | Tartube can match names only by their first N characters. |
+| LI16 | Check and repair the database | Menu **Check database integrity**; `config.SystemPrefWin.setup_files_database_tab` | Done | `Services/DatabaseMaintenanceService.cs`; Settings → Library & storage; `tests/.../DatabaseMaintenanceServiceTests.cs` | |
+| LI17 | Database backups | `mainapp.py`: `db_backup_mode`; `config.py`: `setup_files_backups_tab` | Done | `Services/BackupService.cs`; Settings → Library & storage; `tests/.../BackupServiceTests.cs` | Jo3ba can also restore one. |
+| LI18 | Several databases, switch between them | `mainapp.py`: `data_dir_alt_list`, `data_dir_use_list_flag` | Done | `Services/DatabaseProfileService.cs`; Settings → Library & storage; `tests/.../DatabaseProfileServiceTests.cs` | |
+| LI19 | Missing videos (file gone, removed by uploader) | `mainapp.py`: `track_missing_videos_flag`, `track_missing_time_days`; `fixed_missing_folder` | Done | `Services/MissingVideoDetector.cs`; **Check missing files**, Missing view; `tests/.../MissingVideoTests.cs` | |
+| LI20 | Disk space and library statistics | `mainapp.py`: `show_free_space_flag`, `disk_space_warn_flag`; `config.py`: `setup_files_statistics_tab`, `FolderEditWin.setup_statistics_tab` | Done | `Services/StorageOverview.cs`; Settings → Library & storage; `tests/.../StorageOverviewTests.cs` | |
+| LI21 | Remove duplicate videos | `tidy.TidyManager.remove_duplicate` | Done | `Services/LibraryDuplicateFinder.cs`; Library → Tools; `tests/.../LibraryDuplicateFinderTests.cs` | |
+| LI24 | Tidy files: corrupted or missing videos, thumbnails, metadata and archive files | `tidy.py`; `mainwin.TidyDialogue` (`corrupt_flag`, `exist_flag`, `del_thumb_flag`, `convert_webp_flag`, `move_data_flag`, `del_archive_flag`) | Partial | ffprobe checks in Repair Split; Check missing files (LI19) | No general corrupted-file check, and no bulk delete or move of companion files. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
+| LI25 | Temporary folder emptied at shutdown | `mainapp.py`: `fixed_temp_folder`, `delete_on_shutdown_flag`; menu **Temporary download** | Missing | | |
+| LI26 | Show downloaded comments | `config.VideoEditWin.setup_comments_tab`; `mainapp.py`: `comment_show_formatted_flag` | Missing | | Comments can be downloaded (DL27) but not viewed. |
+| LI27 | Thumbnail size | `mainapp.py`: `thumb_size_custom`, `thumb_size_list` | Missing | | Card size comes from the layout; there's no size setting. |
+| LI28 | Create clips from a downloaded video, Video Clips folder | Menu **Create video clips...**; `mainwin.PrepareClipDialogue`; `mainapp.py`: `split_video_name_mode`, `split_video_clips_dir_flag`, `fixed_clips_folder` | Missing | | Clips can only be cut while downloading (DL35). |
+| LI29 | Remove slices from a downloaded video | Menu **Remove video slices...**; `mainwin.PrepareSliceDialogue`; `media.Video.slice_list` | Missing | | SponsorBlock can only remove segments while downloading (DL26). |
+| LI30 | Video timestamps: read from the description, edit | `config.VideoEditWin.setup_timestamps_tab`; `mainapp.py`: `video_timestamps_extract_descrip_flag`; `media.Video.stamp_list` | Missing | | |
+| LI31 | Download history graphs | `config.py`: `setup_history_tab` (channel, folder, all); `mainapp.py`: `graph_data_type`, `graph_plot_type` | Missing | | |
+| LI32 | Errors and warnings kept on each video and channel | `config.VideoEditWin.setup_errors_warnings_tab`; `media.GenericMedia.error_list`, `warning_list` | Partial | Queue → Errors (`tests/.../QueueErrorsTabTests.cs`) | Errors are listed in the queue, not on the video or channel. |
+| LI33 | Drag videos into other apps (file path, URL or name) | `config.SystemPrefWin.setup_windows_drag_tab`; `mainapp.py`: `drag_video_path_flag`, `drag_video_source_flag` | Missing | | |
 
 ## Search
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| SE1 | Search title, description, uploader | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
-| SE2 | Ranked full-text search with operators | Done | SQLite FTS5 + bm25 (`Data/Repositories/VideoRepository.Search.cs`); `"phrase"`, `-word`, `OR`, `title:`, `uploader:`, `tag:`, `re:`; `tests/.../LibrarySearchQueryTests.cs` | Chinese and Japanese fall back to a slower plain match. |
-| SE3 | Regex search | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
-| SE4 | Filters: uploader, length, size, dates, quality, format, tags | Done | `Models/LibraryFilter.cs`, `Views/Controls/LibraryFiltersPanel.axaml`; `tests/.../VideoRepositoryFilterTests.cs` | |
-| SE5 | Saved searches | Done | `Services/SavedSearchService.cs`; `tests/.../SavedSearchServiceTests.cs` | |
-| SE6 | Sort options | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, views or likes. |
-| SE7 | Find videos near a date | Done | Filters → Near date; `tests/.../LibraryNearDateFilterTests.cs` | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| SE1 | Search the video list | Video catalogue filter (`mainwin.py`) | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
+| SE3 | Regex search | `mainapp.py`: `catalogue_use_regex_flag` | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
+| SE4 | Choose which fields to search: name, description, author, comments | `mainapp.py`: `catalogue_filter_name_flag`, `catalogue_filter_descrip_flag`, `catalogue_filter_author_flag`, `catalogue_filter_comment_flag` | Partial | `title:`, `uploader:` operators (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs` | Comments aren't searched. |
+| SE6 | Sort by upload time, name, download time, database order | `mainapp.py`: `catalogue_sort_mode` (`default`, `alpha`, `receive`, `dbid`) | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, which is Tartube's default. |
+| SE7 | Find videos near a date | Menu **Find videos by date**; `mainwin.CalendarDialogue` | Done | Filters → Near date; `tests/.../LibraryNearDateFilterTests.cs` | |
 
 ## Scheduling and automation
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| SC1 | Periodic background check | Done | `Services/BackgroundPollingService.cs`; Settings → Subscriptions (Check in the background, Check for new videos every); `tests/.../BackgroundPollingServiceTests.cs` | A new interval applies at once, counted from now. Can be turned off; manual checks and schedules still run. The next check time shows under the setting. |
-| SC2 | Scheduled runs: once, at startup, every N, daily, weekly | Done | `Services/SchedulerService.cs`; Subscriptions → Schedules; `tests/.../SchedulerServiceTests.cs` | |
-| SC3 | Choose what a schedule runs on | Partial | Chosen channels and playlists, all, or a URL; `tests/.../ScheduleTargetsTests.cs` | Library folders can't be targets. "Schedule checks…" is in channel menus only. |
-| SC4 | Per-schedule limits and check-only mode | Done | Videos, MB and minutes limits; `tests/.../SchedulerServiceTests.cs` | |
-| SC5 | Download rules (text or regex, duration, dates, views) with a test | Done | `Services/DownloadRuleService.cs`, `Services/RuleEvaluator.cs`; Subscriptions → Rules; `tests/.../DownloadRulesViewModelTests.cs` | |
-| SC6 | Livestream alerts and recording | Done | `Services/LivestreamMonitorService.cs`; `tests/.../LivestreamMonitorServiceTests.cs` | |
-| SC7 | Run a schedule missed while the app was closed | Done | `SchedulerService.cs`; `tests/.../SchedulerServiceTests.cs` | |
-| SC8 | Auto-delete old downloads, archived kept | Partial | `Services/AutoDeleteService.cs`; per channel, playlist, folder; `tests/.../AutoDeleteServiceTests.cs` | By age only; there's no "keep the newest N". |
-| SC9 | Pause downloads when disk space is low | Done | `DownloadQueueManager.cs`; Settings → Library & storage; `tests/.../DriveSpaceTests.cs` | |
-| SC10 | Shut down or quit when downloads or a run finish | Missing | | |
-| SC11 | Start downloads when the app starts | Done | "At startup" schedules; the queue resumes on start | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| SC2 | Scheduled downloads: at intervals, at startup, at set times | `media.Scheduled.start_mode`; `config.ScheduledEditWin.setup_start_tab` | Done | `Services/SchedulerService.cs`; Subscriptions → Schedules; `tests/.../SchedulerServiceTests.cs` | |
+| SC3 | Choose what a schedule runs on | `media.Scheduled.media_list`; `config.ScheduledEditWin.setup_media_tab` | Partial | Chosen channels and playlists, all, or a URL; `tests/.../ScheduleTargetsTests.cs` | Library folders can't be targets. "Schedule checks…" is in channel menus only. |
+| SC4 | Per-schedule stop limits and check-only mode | `media.Scheduled.autostop_time_flag`, `autostop_videos_flag`, `autostop_size_flag`, `dl_mode` | Done | Videos, MB and minutes limits; `tests/.../SchedulerServiceTests.cs` | |
+| SC5 | Download filters: title text or regex, dates, views, file size, age limit | `options.py`: `match_title_list`, `reject_title_list`, `date_after`, `date_before`, `min_views`, `max_views`, `min_filesize`, `max_filesize`, `age_limit`, `match_filter` | Partial | `Services/DownloadRuleService.cs`, `Services/RuleEvaluator.cs`; Subscriptions → Rules; `tests/.../DownloadRulesViewModelTests.cs` | Rules cover title, uploader, duration, dates, views, resolution and subtitles. No file size or age limit. |
+| SC6 | Livestream alerts and recording | `mainapp.py`: `livestream_auto_notify_flag`, `livestream_auto_dl_start_flag`, `scheduled_livestream_flag` | Done | `Services/LivestreamMonitorService.cs`; `tests/.../LivestreamMonitorServiceTests.cs` | |
+| SC8 | Auto-delete or remove old downloads | `mainapp.py`: `auto_delete_flag`, `auto_delete_days`, `auto_delete_watched_flag`, `auto_delete_type_flag`, `auto_remove_flag`, `auto_remove_days` | Partial | `Services/AutoDeleteService.cs`; per channel, playlist, folder; `tests/.../AutoDeleteServiceTests.cs` | By days since download, with "only watched" and "keep favourites". No count from the upload date and no "remove from the database only". |
+| SC9 | Stop downloads when disk space is low | `mainapp.py`: `disk_space_stop_flag`, `disk_space_stop_limit` | Done | `DownloadQueueManager.cs`; Settings → Library & storage; `tests/.../DriveSpaceTests.cs` | |
+| SC10 | Quit the app when downloads or a scheduled download finish | `mainapp.py`: `halt_after_operation_flag`; `media.Scheduled.shutdown_flag` | Missing | | Tartube quits itself; it doesn't shut down the computer. |
+| SC11 | Start downloads when the app starts | `media.Scheduled.start_mode` (`start`) | Done | "At startup" schedules; the queue resumes on start | |
+| SC12 | Stop all downloads after a time, a number of videos or an amount of data | `mainapp.py`: `autostop_time_flag`, `autostop_videos_flag`, `autostop_size_flag` | Done | `AppSettings.BatchStopAfterVideos`, `BatchStopAfterSize`, `BatchStopAfterMinutes`; Settings → Subscriptions | Applies to each batch from Download All, a schedule or a rule. |
+| SC13 | Per-schedule speed and download limits, priority when schedules overlap | `config.ScheduledEditWin.setup_limits_tab`, `setup_conflicts_tab`; `media.Scheduled.exclusive_flag`, `join_mode` | Missing | | |
+| SC14 | Start a schedule some time after the app starts | `media.Scheduled.start_mode` (`start_after`) | Missing | | "At startup" runs at once. |
 
 ## Playback
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| PL1 | Play in the system's default player | Done | **Play videos with** → System default app (Settings → General → Playback); **Open with default app** in Library menus | Doesn't record watch progress. |
-| PL2 | Choose an external player program | Done | `Services/ExternalPlayer.cs`, `Services/VideoLauncher.cs`, `Views/VideoPlayback.cs`; Settings → General → Playback (program, arguments with `{file}`, players found); `tests/.../ExternalPlayerTests.cs` | Doesn't mark videos watched or save where you stopped. **Open in built-in player** stays in Library menus. |
-| PL3 | Player with seek, speed, fullscreen, audio and subtitle tracks | Done | LibVLC, `ViewModels/VideoPlayerViewModel.cs`, `Views/PlayerWindow.cs`; `tests/.../PlayerSeekTests.cs` | Tartube has no built-in player. |
-| PL4 | Watched state, resume position | Done | Marks watched at 90%; resumes; Continue watching view; `tests/.../WatchHistoryRepositoryTests.cs` | Built-in player only. |
-| PL5 | Continuous, playlist, shuffle, repeat | Done | Play All, Shuffle; `tests/.../PlaybackQueueTests.cs` | |
-| PL6 | Watch online, Invidious and other mirrors | Done | `Services/MirrorService.cs`; Settings → Network; `tests/.../MirrorServiceTests.cs` | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| PL1 | Play in the system's default player | `mainapp.TartubeApp.watch_video_in_player` | Done | **Play videos with** → System default app (Settings → General → Playback); **Open with default app** in Library menus | Doesn't record watch progress. Another program: see PL2 in [Not in Tartube](#not-in-tartube). |
+| PL4 | Watching a video marks it as watched | `mainwin.py`: **Play video** calls `mark_video_new(video, False)` | Done | Marks watched at 90%; resumes; Continue watching view; `tests/.../WatchHistoryRepositoryTests.cs` | Built-in player only. |
+| PL6 | Watch online, on Invidious, HookTube or another front-end | Menus **Watch on website**, **Watch on Invidious**, **Watch on HookTube**; `mainapp.py`: `custom_invidious_mirror` | Done | `Services/MirrorService.cs`; Settings → Network; `tests/.../MirrorServiceTests.cs` | |
+| PL7 | Download and watch | Menu **Download and watch**; `mainapp.py`: `watch_after_dl_list` | Missing | | |
 
 ## Import and export
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| IE1 | Import a Tartube database | Partial | `Services/Import/TartubeImportCoordinator.cs`, `TartubeImportService.cs`, `TartubeDataMapper.cs`; welcome screen and menu; `tests/.../Services/Import/` | Maps channels, playlists, videos, folders, marks and alternative destinations. Reading `tartube.db` needs Python 3 and looks broken (see [Needs confirming](#needs-confirming)). |
-| IE2 | Export the library to JSON and import it back | Done | `Services/LibraryExportService.cs`; Settings → Library & storage (skip, update or replace); `tests/.../LibraryExportServiceTests.cs` | Site logins are never exported. |
-| IE3 | Export to CSV or a URL list | Done | `Services/LibraryTextExportFormatter.cs`; `tests/.../LibraryTextExportTests.cs` | Format chosen by file extension. |
-| IE4 | Export selected videos | Partial | Library batch bar **Export…** | JSON only. |
-| IE5 | Export and import download profiles | Done | `Services/ProfilePortabilityService.cs`; `tests/.../ProfilePortabilityTests.cs` | |
-| IE6 | Export and import app settings | Done | `Services/SettingsPortabilityService.cs`; Settings → Library & storage → *Your settings*; `tests/.../SettingsPortabilityServiceTests.cs` | Passwords, keys, tokens and VPN servers stay out. Import shows the changes, asks first and backs up the old settings. |
-| IE7 | RSS feeds | Missing | | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| IE1 | Import a Tartube database | (Jo3ba feature that reads `tartube.db`) | Done | `Services/Import/TartubeImportCoordinator.cs`, `TartubeImportService.cs`, `TartubeDataMapper.cs`; welcome screen and menu; `tests/.../Services/Import/` | Maps channels, playlists, videos, folders, marks and alternative destinations. Reading `tartube.db` needs Python 3. Fixed in PR #166. |
+| IE2 | Export the library to JSON and import it back | `mainapp.TartubeApp.export_from_db`, `import_into_db` | Done | `Services/LibraryExportService.cs`; Settings → Library & storage (skip, update or replace); `tests/.../LibraryExportServiceTests.cs` | Site logins are never exported. |
+| IE3 | Export to CSV or plain text | `mainwin.ExportDialogue`; `mainapp.py`: `export_csv_separator` | Done | `Services/LibraryTextExportFormatter.cs`; `tests/.../LibraryTextExportTests.cs` | Format chosen by file extension. |
+| IE4 | Export part of the library | `mainapp.TartubeApp.export_from_db(media_list)` | Partial | Library batch bar **Export…** | Selected videos only, JSON only. Tartube exports chosen channels, playlists and folders. |
+| IE5 | Export and import download options | `mainapp.TartubeApp.export_download_options`, `import_download_options` | Done | `Services/ProfilePortabilityService.cs`; `tests/.../ProfilePortabilityTests.cs` | Tartube also exports FFmpeg option sets and custom downloads (`export_custom_dl_manager`). |
 
 ## Settings
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| ST1 | Download folder, yt-dlp and FFmpeg paths | Done | Settings → Downloads, Tools & updates | |
-| ST2 | Download profiles (built-in and own) | Done | `Services/ProfilesService.cs`; profile editor; `tests/.../ProfilesServiceTests.cs` | |
-| ST3 | FFmpeg conversion of downloaded files | Done | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs` | |
-| ST4 | File-name templates | Done | `Services/OutputTemplatePresets.cs`, presets and preview in the profile editor; `tests/.../OutputTemplatePresetsTests.cs` | |
-| ST5 | Themes | Done | 7 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
-| ST6 | Interface languages | Done | `Services/LocalizationService.cs`, `Services/Loc.cs`, `Localization/*.json`; English, Arabic (right to left), Spanish, French, German; `tests/.../LocalizationCoverageTests.cs` | Every screen, menu, dialog, tooltip, message and notification is translated. Tool output, logs and error details that come from yt-dlp stay in English. |
-| ST7 | First-run setup | Partial | `Views/WelcomeWindow.axaml` | Get started, Import Tartube library or open download settings. No guided yt-dlp or FFmpeg setup. |
-| ST8 | Help | Partial | F1 shortcut and tips overlay, About | No help pages in the app. |
-| ST9 | Reset to defaults | Done | Reset per page and Reset all; `tests/.../SettingsLogicTests.cs` | |
-| ST10 | Log level and log viewer | Partial | Settings → Advanced; Copy log, Open log folder | No viewer in the app. |
-| ST11 | Turn confirmations off | Partial | Settings → General | Three switches: delete video, remove channel, clear queue. |
-| ST12 | Search settings | Done | `Services/SettingsSearch.cs`; `tests/.../SettingsLogicTests.cs` | |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| ST1 | Download folder, yt-dlp and FFmpeg paths | `mainapp.py`: `data_dir`, `ytdl_path`, `ffmpeg_path` | Done | Settings → Downloads, Tools & updates | |
+| ST2 | Download option sets (built-in and own) | `options.OptionsManager`; `config.OptionsEditWin`; `config.py`: `setup_options_dl_list_tab` | Done | `Services/ProfilesService.cs`; profile editor; `tests/.../ProfilesServiceTests.cs` | |
+| ST3 | FFmpeg conversion of downloaded files | Menu **Process with FFmpeg...**; `ffmpeg_tartube.py` | Done | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs` | |
+| ST4 | File-name templates | `options.py`: `output_format`, `output_template`, `output_format_list` | Done | `Services/OutputTemplatePresets.cs`, presets and preview in the profile editor; `tests/.../OutputTemplatePresetsTests.cs` | Tartube also has a template per file type (`output_path_list`). |
+| ST5 | Themes | Menu **Change theme...** (`mainwin.ChangeThemeDialogue`, MS Windows) | Done | 7 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
+| ST6 | Interface languages | `mainapp.py`: `override_locale`; `po/` | Done | `Services/LocalizationService.cs`, `Services/Loc.cs`, `Localization/*.json`; English, Arabic (right to left), Spanish, French, German; `tests/.../LocalizationCoverageTests.cs` | Every screen, menu, dialog, tooltip, message and notification is translated. Output and error details from yt-dlp stay in English. |
+| ST7 | First-run setup | `wizwin.SetupWizWin` | Partial | `Views/WelcomeWindow.axaml` | Get started, Import Tartube library or open download settings. No guided yt-dlp or FFmpeg setup. |
+| ST8 | Help | Menus **Show tutorial...**, **About...**; `mainapp.py`: `show_newbie_dialogue_flag` | Partial | F1 shortcut and tips overlay, About | No help pages in the app. |
+| ST9 | Reset to defaults | Download options **Completely reset all download options** (`config.OptionsEditWin.setup_name_tab`) | Done | Reset per page and Reset all; `tests/.../SettingsLogicTests.cs` | |
+| ST10 | Downloader output: Output tab, terminal and log file | `config.SystemPrefWin.setup_output_outputtab_tab`, `setup_output_terminal_tab`, `setup_output_log_tab` | Done | Queue → Terminal, Show terminal; Settings → Advanced (log level, Copy log, Open log folder) | No log viewer in the app. |
+| ST11 | Turn confirmations off | `mainapp.py`: `show_delete_video_dialogue_flag`, `show_delete_container_dialogue_flag`, `dialogue_move_video_flag` | Partial | Settings → General | Three switches: delete video, remove channel, clear queue. |
+| ST13 | FFmpeg option sets: file-name changes, optimisation presets, saved and shared | `config.FFmpegOptionsEditWin`; `mainapp.py`: `ffmpeg_reg_dict` | Partial | **Convert format…** (`Services/ConversionService.cs`) | No saved FFmpeg option sets. |
 
 ## System integration
 
-| ID | Feature | Status | Evidence | Missing / notes |
-|---|---|---|---|---|
-| SY1 | Tray icon, minimise and close to tray | Done | `Services/Tray/`; `tests/.../TrayViewModelTests.cs` | Close to tray is on by default. |
-| SY2 | Desktop notifications | Done | `Services/DesktopNotifications/`; a switch per event; `tests/.../DesktopNotificationTests.cs` | |
-| SY3 | Start with the system | Done | `Services/StartupRegistrationService.cs` (Windows, macOS, Linux); `tests/.../StartupRegistrationTests.cs` | |
-| SY4 | Check for and install app updates | Done | `Services/AppUpdateService.cs`, `AppUpdateApplier.cs`; `tests/.../AppUpdateApplierTests.cs` | Checksums verified; rollback on failure. |
-| SY5 | Drag and drop URLs | Done | `Services/UrlDropParser.cs`; `tests/.../UrlDropAndShortcutTests.cs` | Also `.url`, `.webloc`, `.desktop` and `.txt` lists. |
-| SY6 | Keyboard shortcuts | Done | `Services/AppShortcutRouter.cs`; player keys; `tests/.../UrlDropAndShortcutTests.cs` | |
-| SY7 | Context menus | Done | Library, Queue, Subscriptions; `tests/.../QueueContextMenuTests.cs` | |
-| SY8 | System information (tool versions, copy logs) | Partial | About (yt-dlp, .NET, Avalonia), FFmpeg version in Settings, Copy log | No single system-info panel; About doesn't show FFmpeg or the OS. |
-| SY9 | Sound when downloads finish | Missing | | Notifications only. |
+| ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
+|---|---|---|---|---|---|
+| SY1 | Tray icon, start in and close to tray | `mainapp.py`: `show_status_icon_flag`, `open_in_tray_flag`, `close_to_tray_flag` | Done | `Services/Tray/`; `tests/.../TrayViewModelTests.cs` | Close to tray is on by default. |
+| SY2 | Desktop notifications | `mainwin.MainWin.notify_desktop`; `mainapp.py`: `operation_dialogue_mode` | Done | `Services/DesktopNotifications/`; a switch per event; `tests/.../DesktopNotificationTests.cs` | |
+| SY4 | Check for app updates | Menu **Check for updates**; `mainapp.TartubeApp.on_menu_check_version` | Done | `Services/AppUpdateService.cs`, `AppUpdateApplier.cs`; `tests/.../AppUpdateApplierTests.cs` | Jo3ba also installs them, with checksums and rollback. |
+| SY5 | Drag and drop URLs | `mainwin.DropZoneBox`; Videos tab drop target | Done | `Services/UrlDropParser.cs`; `tests/.../UrlDropAndShortcutTests.cs` | Also `.url`, `.webloc`, `.desktop` and `.txt` lists. |
+| SY7 | Context menus | `mainwin.py` popup menus | Done | Library, Queue, Subscriptions; `tests/.../QueueContextMenuTests.cs` | |
+| SY8 | System information (tool versions, folders, test a command) | Menus **Show Tartube install folder**, **Test system command**; `config.SystemPrefWin.setup_general_application_tab` | Partial | About (yt-dlp, .NET, Avalonia), FFmpeg version in Settings, Copy log | No single system-info panel; About doesn't show FFmpeg or the OS. |
+| SY9 | Sound an alarm when a livestream starts | `mainapp.TartubeApp.play_sound`; `mainapp.py`: `sound_custom`, `livestream_auto_alarm_flag` | Missing | | Notifications only. |
+
+---
+
+## Not in Tartube
+
+These rows were in the earlier list, but Tartube's code doesn't have the feature. They aren't counted above. The ones Jo3ba has are in [Beyond Tartube](#beyond-tartube).
+
+| Old ID | Feature | What Tartube has instead | Jo3ba |
+|---|---|---|---|
+| DL37 | Dubbed and extra audio tracks | Only `audio_multistreams` in `options.py` | Done |
+| DL43 | Merge or repair split video and audio downloads | Nothing | Done (Repair Split) |
+| SU5 | Several URLs per channel | One `source` URL per channel | Done |
+| SU7 | Move misplaced videos into their channel folder | Moving a video moves its file | Done |
+| SU13 | Playlist order kept | Videos are sorted by upload time, name, download time or database order | Partial |
+| LI9 | Tags and collections | Folders only | Done |
+| LI22 | Rename a video or its file | Download with a chosen name (DL60) | Done |
+| LI23 | Copy (not move) a video into another folder | A video is in one container | Missing |
+| SE2 | Ranked full-text search with operators | A plain text or regex filter | Done |
+| SE5 | Saved searches | Nothing | Done |
+| SC1 | Periodic background check | Scheduled downloads at regular intervals (SC2) | Done |
+| SC7 | Run a schedule missed while the app was closed | Nothing | Done |
+| PL2 | Choose an external player program | The system's default player only | Done |
+| PL3 | Built-in player | Nothing | Done |
+| PL5 | Continuous play, shuffle, repeat | Nothing | Done |
+| IE6 | Export and import app settings | Nothing (only download options, FFmpeg options and custom downloads) | Done |
+| IE7 | RSS feeds | Only a stored RSS URL per channel, used to spot livestreams | Missing |
+| ST12 | Search settings | Nothing | Done |
+| SY3 | Start with the system | Nothing | Done |
+| SY6 | Keyboard shortcuts | Menu mnemonics only | Done |
 
 ---
 
@@ -259,10 +297,13 @@ Things Jo3ba does that Tartube doesn't:
 - **In-app updates** from GitHub Releases with SHA-256 checks and rollback. See [features/self-update.md](features/self-update.md).
 - **Dubbed audio downloads:** each dub saved as its own file next to the video.
 - **Repair Split:** finds downloads left as separate video and audio files, merges them losslessly and checks the result with ffprobe.
-- **Ranked full-text search** (SQLite FTS5) with search operators, filters and saved searches.
+- **Ranked full-text search** (SQLite FTS5) with search operators, filters by length, size, quality and format, and saved searches.
 - **Tags and collections** on top of folders.
+- **Subscriptions:** several URLs per channel, moving misplaced videos into their channel folder, background checks, and running schedules missed while the app was closed.
 - **Site logins in the system's password store**, never written to the log or the yt-dlp command line.
-- **Library tools:** Find duplicates, Missing files check, database check and compact, several databases.
-- **Interface:** three layouts, seven themes, hover preview of downloaded videos (four still frames, needs FFmpeg), Settings search.
+- **Library tools:** Find duplicates, Missing files check, database check and compact, several databases, backup restore.
+- **Playback with another program:** any player, with its own arguments (PL2).
+- **Settings export and import**, without passwords or keys (IE6).
+- **Interface:** three layouts, seven themes, hover preview of downloaded videos (four still frames, needs FFmpeg), Settings search, keyboard shortcuts, start with the system.
 - **Privacy-safe log:** `app-*.log` hides URLs, titles, names and paths, so it can be shared.
 - **`mio` command line** that drives the app's windows, plus a `--headless` mode, used for automated tests. See [../CLI.md](../CLI.md).
