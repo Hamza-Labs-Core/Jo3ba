@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:MakeItOffline.Avalonia.ViewModels"
              xmlns:data="using:MakeItOffline.Avalonia.Models.Data"
+             xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:converters="using:MakeItOffline.Avalonia.Converters"
              xmlns:behaviors="using:MakeItOffline.Avalonia.Behaviors"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
@@ -292,6 +293,7 @@
                                                           IsVisible="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.RefreshMetadataOfAllVideos}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveItsVideosIntoIts}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToPlaylist}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}" />
@@ -403,6 +405,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenameChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
@@ -486,6 +489,7 @@
                                                           IsVisible="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.RefreshMetadataOfAllVideos}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RefreshChannelMetadataCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveItsVideosIntoIts}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).FindMisplacedChannelVideosCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToPlaylist}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertChannelToPlaylistCommand}" CommandParameter="{Binding}" />
@@ -575,6 +579,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.EditURLs}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditChannelUrlsCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenameChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
@@ -967,6 +972,18 @@
 
                     <CheckBox Content="{DynamicResource Loc.Subscriptions.AutoDownloadNewVideos}" IsChecked="{Binding NewSubscriptionAutoDownload}"
                               IsEnabled="{Binding CanAddSubscription}" />
+
+                    <!-- One YouTube channel: also add its tabs and playlists, each as its own subscription -->
+                    <StackPanel Spacing="4" IsVisible="{Binding ShowNewChannelSourceChoices}" IsEnabled="{Binding CanAddSubscription}">
+                        <TextBlock Text="{DynamicResource Loc.ChannelSources.AlsoAdd}" Classes="SectionHeader"/>
+                        <WrapPanel>
+                            <CheckBox Content="{DynamicResource Loc.ChannelSources.AddVideosTab}" IsChecked="{Binding NewSubscriptionAddVideos}" Margin="0,0,16,4" />
+                            <CheckBox Content="{DynamicResource Loc.ChannelSources.AddShortsTab}" IsChecked="{Binding NewSubscriptionAddShorts}" Margin="0,0,16,4" />
+                            <CheckBox Content="{DynamicResource Loc.ChannelSources.AddStreamsTab}" IsChecked="{Binding NewSubscriptionAddStreams}" Margin="0,0,16,4" />
+                            <CheckBox Content="{DynamicResource Loc.ChannelSources.AddPlaylists}" IsChecked="{Binding NewSubscriptionAddPlaylists}" Margin="0,0,16,4" />
+                        </WrapPanel>
+                        <TextBlock Text="{DynamicResource Loc.ChannelSources.AlsoAddHint}" Classes="Meta" TextWrapping="Wrap"/>
+                    </StackPanel>
                     <StackPanel Spacing="4" IsEnabled="{Binding CanAddSubscription}">
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
@@ -978,6 +995,11 @@
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Profile}"
                                   ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding NewSubscriptionProfile}"/>
                         <TextBlock Text="{DynamicResource Loc.Subscriptions.ItsVideosAreDownloadedWith}" Classes="Meta" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4" IsVisible="{Binding IsAddingChannelSources}">
+                        <TextBlock Text="{DynamicResource Loc.ChannelSources.Listing}" FontSize="12" />
+                        <ProgressBar IsIndeterminate="True" Height="6" />
                     </StackPanel>
 
                     <!-- Several addresses: how far it got, then what happened to each -->
@@ -1287,6 +1309,68 @@
                         <Button Content="{DynamicResource Loc.Subscriptions.SaveURLs}" Classes="PrimaryButton" Command="{Binding SaveChannelUrlsCommand}" />
                     </StackPanel>
                 </StackPanel>
+            </Border>
+        </Panel>
+
+        <!-- A channel's tabs and playlists: listed, chosen, then added as subscriptions under the channel -->
+        <Panel Grid.RowSpan="6" IsVisible="{Binding IsChannelSourcesOpen}" x:Name="ChannelSourcesDialog"
+               Background="{DynamicResource OverlayBackgroundBrush}">
+            <Border Classes="Dialog" Width="600" MaxHeight="640" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowSpacing="10">
+                    <TextBlock Grid.Row="0" Text="{Binding ChannelSourcesTitle}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Text="{DynamicResource Loc.ChannelSources.Explain}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <StackPanel Grid.Row="2" Spacing="4" IsVisible="{Binding IsLoadingChannelSources}">
+                        <TextBlock Text="{DynamicResource Loc.ChannelSources.Listing}" FontSize="12" />
+                        <ProgressBar IsIndeterminate="True" Height="6" />
+                    </StackPanel>
+                    <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6" IsVisible="{Binding !IsLoadingChannelSources}">
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !HasNoChannelSourceChoices}">
+                            <Button Content="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding ChooseAllChannelSourcesCommand}" Padding="10,4"
+                                    AutomationProperties.Name="{DynamicResource Loc.ChannelSources.ChooseAll}" />
+                            <Button Content="{DynamicResource Loc.Subscriptions.SelectNone}" Command="{Binding ChooseNoChannelSourcesCommand}" Padding="10,4"
+                                    AutomationProperties.Name="{DynamicResource Loc.ChannelSources.ChooseNone}" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource Loc.ChannelSources.NothingFound}" TextWrapping="Wrap"
+                                   IsVisible="{Binding HasNoChannelSourceChoices}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <ListBox Grid.Row="1" x:Name="ChannelSourcesList" ItemsSource="{Binding ChannelSourceChoices}" MinHeight="80" MaxHeight="300"
+                                 IsVisible="{Binding !HasNoChannelSourceChoices}"
+                                 AutomationProperties.Name="{DynamicResource Loc.ChannelSources.ListName}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ChannelSource">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsChosen}" IsEnabled="{Binding CanChoose}"
+                                                  AutomationProperties.Name="{Binding Label}" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Url}" Classes="Meta" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                    <!-- What the channel does not have (no Shorts tab, no playlists) or what could not be read -->
+                    <ItemsControl Grid.Row="4" ItemsSource="{Binding ChannelSourceProblems}" IsVisible="{Binding HasChannelSourceProblems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Grid.Row="5" Spacing="6" IsVisible="{Binding HasChannelSourcesResult}">
+                        <SelectableTextBlock Text="{Binding ChannelSourcesResult}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                             Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <SelectableTextBlock Text="{Binding ChannelSourcesResultDetails}" TextWrapping="Wrap" FontSize="12"
+                                             Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="6" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseChannelSourcesCommand}"
+                                AutomationProperties.Name="{DynamicResource Loc.ChannelSources.CloseName}" />
+                        <Button Content="{DynamicResource Loc.ChannelSources.AddChosen}" Classes="PrimaryButton" Command="{Binding AddChosenChannelSourcesCommand}"
+                                IsEnabled="{Binding CanAddChosenChannelSources}" />
+                    </StackPanel>
+                </Grid>
             </Border>
         </Panel>
 

@@ -399,7 +399,8 @@ public sealed class AppFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Removes the channels whose address or channel ID contains the text, and their videos.
+    /// Removes the channels whose address or channel ID contains the text, their videos, and the tabs and playlists
+    /// added under them.
     /// </summary>
     public async Task ForgetChannelsAtAsync(string text)
     {
@@ -408,8 +409,16 @@ public sealed class AppFixture : IAsyncLifetime
             .Where(c => c.Url.Contains(text) || (c.ChannelId != null && c.ChannelId.Contains(text)))
             .Select(c => c.Id)
             .ToListAsync();
+        await context.Playlists.Where(p => p.ChannelId != null && ids.Contains(p.ChannelId.Value)).ExecuteDeleteAsync();
         await context.Videos.Where(v => v.ChannelId != null && ids.Contains(v.ChannelId.Value)).ExecuteDeleteAsync();
         await context.Channels.Where(c => ids.Contains(c.Id)).ExecuteDeleteAsync();
+    }
+
+    /// <summary>Removes the tabs and playlists added under a channel, keeping the channel and its videos.</summary>
+    public async Task ForgetPlaylistsOfChannelAsync(string channelName)
+    {
+        await using var context = OpenDatabase();
+        await context.Playlists.Where(p => p.Channel != null && p.Channel.Name == channelName).ExecuteDeleteAsync();
     }
 
     private async Task SeedAsync()
