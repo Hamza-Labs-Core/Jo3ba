@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Services;
@@ -62,7 +63,7 @@ public class PlayerWindowTests
     /// then after a click on the video or a change of fullscreen, and F, Esc or Space did nothing.
     /// </summary>
     [AvaloniaFact]
-    public void PlayerKeys_WorkWhenTheWindowItselfHasTheFocus()
+    public void PlayerKeys_WorkWhenNothingInThePlayerHasTheFocus()
     {
         using var vm = new VideoPlayerViewModel(Substitute.For<IVideoPlayerService>(),
             Substitute.For<IWatchHistoryRepository>(), NullLogger<VideoPlayerViewModel>.Instance);
@@ -70,8 +71,8 @@ public class PlayerWindowTests
         window.Show();
         try
         {
-            window.Focus();
-            window.FocusManager!.GetFocusedElement().Should().Be(window);
+            window.FocusManager!.GetFocusedElement().Should().Match(focused => focused == null || focused == window,
+                "the keys must come to the window itself, outside the player");
 
             window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, "f");
             vm.IsFullscreen.Should().BeTrue();
@@ -85,7 +86,7 @@ public class PlayerWindowTests
     }
 
     [AvaloniaFact]
-    public void PlayerKeys_LeaveAFocusedButtonOutsideThePlayerAlone()
+    public void PlayerKeys_WorkWhenThePlayerHasTheFocus_AndLeaveAButtonOutsideItAlone()
     {
         using var vm = new VideoPlayerViewModel(Substitute.For<IVideoPlayerService>(),
             Substitute.For<IWatchHistoryRepository>(), NullLogger<VideoPlayerViewModel>.Instance);
@@ -99,9 +100,13 @@ public class PlayerWindowTests
         try
         {
             outside.Focus().Should().BeTrue();
-
             window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, "f");
             vm.IsFullscreen.Should().BeFalse();
+
+            // The player itself has the focus after a click on the video
+            window.FindDescendantOfType<VideoPlayerView>()!.Focus().Should().BeTrue();
+            window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, "f");
+            vm.IsFullscreen.Should().BeTrue();
         }
         finally
         {

@@ -261,7 +261,8 @@ public partial class VideoPlayerView : UserControl
             (e.Source is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down))
             return;
         // A focused control of the window outside the player, such as a title bar button, keeps its own keys
-        if (e.Source is InputElement { Focusable: true } outside && outside is not TopLevel && !this.IsVisualAncestorOf(outside))
+        if (e.Source is InputElement { Focusable: true } outside && outside is not TopLevel && outside != this &&
+            !this.IsVisualAncestorOf(outside))
             return;
 
         var handled = true;
