@@ -42,8 +42,8 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 - Import from a YouTube Takeout CSV, OPML or a list of URLs.
 
 **Library**
-- Gallery and list views with a details panel, plus views for New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing and Not downloaded.
-- Ranked full-text search with `"phrases"`, `-word`, `OR`, `title:`, `uploader:` and `tag:`; filters and saved searches.
+- Gallery and list views with a details panel, plus views for New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Not downloaded, Livestreams and Archived.
+- Ranked full-text search with `"phrases"`, `-word`, `OR`, `title:`, `uploader:`, `tag:` and `re:/regex/`; filters and saved searches.
 - Library folders, tags and collections.
 - Tools: scan disk for files you already have, find duplicates, repair downloads left as separate video and audio files, check for missing files, convert formats.
 - Database backups and restore, several databases, and export to JSON, CSV or a URL list.
@@ -82,7 +82,7 @@ You also need:
 ## First run
 
 1. A welcome screen offers two things: open the download settings to pick your download folder and quality, or import a Tartube library.
-2. **Importing from Tartube:** pick your `tartube.db` (the wizard looks in Tartube's usual data folders). The import brings over channels, playlists, videos, folders, marks (favourite, bookmark, watch later, archive, new) and each channel's download folder, and it sets your download folder to Tartube's. Reading `tartube.db` needs Python 3 on your PATH. A direct `tartube.db` import may currently fail; see [Needs confirming](docs/TARTUBE-PARITY.md#needs-confirming) in the parity report. You can import again later with the **Import from Tartube** button at the top of the window.
+2. **Importing from Tartube:** pick your `tartube.db` (the wizard looks in Tartube's usual data folders). The import brings over channels, playlists, videos, folders, marks (favourite, bookmark, watch later, archive, new) and each channel's download folder, and it sets your download folder to Tartube's. Reading `tartube.db` needs Python 3 on your PATH. You can import again later with the **Import from Tartube** button at the top of the window.
 3. Add a download with **Add Download** (Ctrl+N), drop a link on the window, or subscribe to a channel in Subscriptions.
 
 The [user guide](docs/user-guide.md) covers the rest.
