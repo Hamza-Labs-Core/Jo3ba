@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - A channel's or playlist's row in Subscriptions shows its actions as icons with tooltips: **Check**, **Scan**, and switches for **Auto-download**, **Don't check** and **Don't download**. A switch is lit while it is on, and its tooltip says what a click does.
 
+### Fixed
+- On Windows 11, hovering the Maximize button of the library and video player title bars shows Snap Layouts again, like other windows. The button still lights up, maximizes and restores, and its highlight clears when the pointer leaves through the frame or the caption.
+
 ## [0.3.51-beta] - 2026-12-17
 
 ### Added

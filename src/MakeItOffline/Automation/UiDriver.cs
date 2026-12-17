@@ -82,7 +82,7 @@ public sealed class UiDriver
             new("tree", "tree [selector] [--all] [--window <title>]", "List the controls that can be used, with references e1, e2, ...", TreeAsync),
             new("text", "text [selector] [--window <title>]", "Show the visible text", TextAsync),
             new("rows", "rows [selector]", "List the rows of the visible lists", RowsAsync),
-            new("get", "get <selector> [property]", "Show the value of a control (or enabled, label, kind, tooltip, bounds, selectable)", GetValueAsync),
+            new("get", "get <selector> [property]", "Show the value of a control (or enabled, label, kind, tooltip, bounds, selectable, hover)", GetValueAsync),
             new("options", "options <selector>", "List the choices of a drop-down or list", OptionsAsync),
             new("click", "click <selector> [--force] [--no-wait]", "Click a control", ClickAsync),
             new("doubleclick", "doubleclick <selector>", "Double-click a control", DoubleClickAsync),
@@ -225,7 +225,8 @@ public sealed class UiDriver
             "kind" => ElementFinder.GetKind(control),
             "tooltip" => ToolTip.GetTip(control)?.ToString() ?? string.Empty,
             "selectable" => control is SelectableTextBlock or TextBox ? "yes" : "no",
-            var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind, tooltip, bounds or selectable.")
+            "hover" => control.IsPointerOver ? "yes" : "no",
+            var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind, tooltip, bounds, selectable or hover.")
         };
     }
 
