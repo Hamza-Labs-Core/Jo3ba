@@ -29,11 +29,9 @@ namespace MakeItOffline.Avalonia.Views.Controls;
 /// the player window at the same point.
 /// </para>
 /// <para>
-/// On macOS VLC's video view handles a click and then passes it up the responder chain, through Avalonia's holder
-/// views, to the player window's own view. The click also makes VLC's view the window's first responder, which takes
-/// the keys: the player gives them back after each click (<see cref="MacKeyboardResponder"/>). Linux and macOS are
-/// both checked with the real mouse and keys in the video-clicks job of the pull request checks
-/// (tests/playback/check_video_clicks.py).
+/// macOS needs nothing of its own: VLC's video view handles a click and then passes it up the responder chain,
+/// through Avalonia's holder views, to the player window's own view. Linux and macOS are both checked with the real
+/// mouse in the video-clicks job of the pull request checks (tests/playback/check_video_clicks.py).
 /// </para>
 /// <para>
 /// LibVLCSharp's own way, content drawn in a see-through window floated over the video, adds a second window that

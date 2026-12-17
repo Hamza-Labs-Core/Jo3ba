@@ -277,8 +277,7 @@ def main() -> int:
         for file in data.rglob("logs/*.log"):
             for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
                 if "LibVLC" in line or "[ERR]" in line or "[WRN]" in line or "click" in line.lower() \
-                        or "Pointer pressed" in line or "fullscreen" in line.lower() or "Player key" in line \
-                        or "keys back" in line:
+                        or "Pointer pressed" in line or "fullscreen" in line.lower() or "Player key" in line:
                     print(line[:400])
         if failed:
             print((data / "output.log").read_text(errors="replace")[-3000:])

@@ -59,8 +59,7 @@ public class PlayerWindowTests
     }
 
     /// <summary>
-    /// The player's keys work wherever the focus is in its window: on macOS it went back to the window itself now and
-    /// then after a click on the video or a change of fullscreen, and F, Esc or Space did nothing.
+    /// The player's keys work wherever the focus is in its window, not only while it is inside the player.
     /// </summary>
     [AvaloniaFact]
     public void PlayerKeys_WorkWhenNothingInThePlayerHasTheFocus()
