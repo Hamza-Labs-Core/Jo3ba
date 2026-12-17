@@ -118,7 +118,15 @@ public sealed class WindowsTitleBarInputTests(ITestOutputHelper output)
                 Assert.True(SetCursorPos(point.X, point.Y));
                 var answer = expected ? "yes" : "no";
                 await AppFixture.EventuallyAsync(async () =>
-                    (await app.RunAsync("get", "#MaximizeButton", "hover")) == answer, description, 10);
+                    (await app.RunAsync("get", "#MaximizeButton", "hover")) == answer, description, 10, Explain);
+
+                Task<string> Explain()
+                {
+                    GetCursorPos(out var cursor);
+                    var hit = (int)SendMessage(hwnd, 0x84, 0, (cursor.Y << 16) | (cursor.X & 0xffff));
+                    return Task.FromResult($"cursor ({cursor.X},{cursor.Y}), window under it {WindowFromPoint(cursor)} "
+                        + $"(ours {hwnd}), hit test {hit}");
+                }
                 output.WriteLine($"{description} ({point.X},{point.Y}): hover {answer}");
             }
 

@@ -67,6 +67,15 @@ public partial class WindowTitleBar : UserControl
                 return (IntPtr)edge;
             }
 
+            if (message == WmMouseLeave && CursorHit(hwnd, out var cursor) == Hit.MaxButton)
+            {
+                // Entering the button from the client area ends Avalonia's client tracking: the
+                // WM_MOUSELEAVE comes after the first non-client move and would clear the hover.
+                // Repeat that move once Avalonia has handled the leave.
+                PostMessage(hwnd, WmNcMouseMove, (IntPtr)Hit.MaxButton, cursor);
+                return IntPtr.Zero;
+            }
+
             switch (MaximizeButtonMessage(message, wParam, hovering))
             {
                 case MaximizeButtonAction.Track:
@@ -85,7 +94,7 @@ public partial class WindowTitleBar : UserControl
                     // Avalonia only learns about non-client moves over the buttons, so it would
                     // keep the button hovered after the pointer left through the frame or caption.
                     hovering = false;
-                    if (!CursorOverClient(hwnd))
+                    if (CursorHit(hwnd, out _) != Hit.Client)
                         SendMessage(hwnd, WmMouseLeave, IntPtr.Zero, IntPtr.Zero);
                     break;
                 case MaximizeButtonAction.Press:
@@ -125,12 +134,14 @@ public partial class WindowTitleBar : UserControl
         };
     }
 
-    private static bool CursorOverClient(IntPtr hwnd)
+    /// <summary>The window's hit-test code under the cursor, or Nowhere when another window is there.</summary>
+    private static Hit CursorHit(IntPtr hwnd, out IntPtr lParam)
     {
+        lParam = IntPtr.Zero;
         if (!GetCursorPos(out var cursor) || WindowFromPoint(cursor) != hwnd)
-            return false;
-        var lParam = (IntPtr)((cursor.Y << 16) | (cursor.X & 0xffff));
-        return SendMessage(hwnd, WmNcHitTest, IntPtr.Zero, lParam) == (IntPtr)Hit.Client;
+            return Hit.Nowhere;
+        lParam = (IntPtr)((cursor.Y << 16) | (cursor.X & 0xffff));
+        return (Hit)(int)SendMessage(hwnd, WmNcHitTest, IntPtr.Zero, lParam);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -152,6 +163,8 @@ public partial class WindowTitleBar : UserControl
     [DllImport("user32.dll")] private static extern bool TrackMouseEvent(ref TrackMouseEventInfo info);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out NativePoint point);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(NativePoint point);
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
