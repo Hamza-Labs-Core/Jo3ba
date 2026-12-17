@@ -106,6 +106,25 @@ public interface ISubscriptionService
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
 
+    // A channel's tabs and playlists
+
+    /// <summary>
+    /// Lists what the channel has, with <c>yt-dlp --flat-playlist</c> on its tabs (<c>/videos</c>, <c>/shorts</c>,
+    /// <c>/streams</c>) and its <c>/playlists</c>, through the channel's route. Ones already subscribed are marked. A tab
+    /// the channel does not have, or a list that can't be read, is a problem line, not an error. YouTube only: for
+    /// another site the listing has one problem that says so.
+    /// </summary>
+    /// <exception cref="ArgumentException">The channel does not exist.</exception>
+    Task<ChannelSourceListing> ListChannelSourcesAsync(int channelId, ChannelSourceKinds kinds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds each tab or playlist as its own playlist subscription under the channel (<see cref="Playlist.ChannelId"/>),
+    /// with the channel's settings. Ones already subscribed are skipped, unsubscribed ones are subscribed again. A
+    /// failure is reported in the result and the others are still added.
+    /// </summary>
+    /// <exception cref="ArgumentException">The channel does not exist.</exception>
+    Task<ChannelSourcesAddResult> AddChannelSourcesAsync(int channelId, IReadOnlyList<ChannelSource> sources, CancellationToken cancellationToken = default);
+
     // Metadata fetching
     Task<Channel> FetchChannelMetadataAsync(Channel channel);
     Task<Playlist> FetchPlaylistMetadataAsync(Playlist playlist);
