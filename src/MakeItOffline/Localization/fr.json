@@ -2813,5 +2813,14 @@
   "FileNames.MaxLengthRange": "La longueur maximale doit être entre {0} et {1} caractères, ou vide pour aucune limite.",
   "FileNames.ReplaceTooMany": "Indiquez au plus {0} caractères à remplacer.",
   "FileNames.ReplaceControlCharacters": "Les caractères à remplacer ne peuvent pas inclure de sauts de ligne ni d'autres caractères de contrôle.",
-  "FileNames.ReplaceWithNotAllowed": "Le remplacement doit faire {0} caractères ou moins, sans / \\ : * ? \" < > | ni %."
+  "FileNames.ReplaceWithNotAllowed": "Le remplacement doit faire {0} caractères ou moins, sans / \\ : * ? \" < > | ni %.",
+  "Subscriptions.EnableAutoDownload": "Activer le téléchargement auto",
+  "Subscriptions.DisableAutoDownload": "Désactiver le téléchargement auto",
+  "Subscriptions.ToggleAutoDownload": "Basculer le téléchargement auto",
+  "Subscriptions.EnableAutoDownloadTip": "Activer le téléchargement automatique : les nouvelles vidéos sont téléchargées dès qu’une vérification les trouve.",
+  "Subscriptions.DisableAutoDownloadTip": "Le téléchargement automatique est activé. Cliquez pour le désactiver : les nouvelles vidéos sont seulement ajoutées à la bibliothèque.",
+  "Subscriptions.DontCheckButtonTip": "Activer « Ne pas vérifier » : Tout vérifier, les vérifications cochées, en arrière-plan et planifiées l’ignorent. Sa propre vérification fonctionne toujours.",
+  "Subscriptions.AllowChecksTip": "« Ne pas vérifier » est activé. Cliquez pour autoriser de nouveau les vérifications : Tout vérifier, l’arrière-plan et les planifications l’incluent.",
+  "Subscriptions.DontDownloadButtonTip": "Activer « Ne pas télécharger » : les vérifications ajoutent toujours ses nouvelles vidéos à la bibliothèque, mais rien ne les télécharge de lui-même.",
+  "Subscriptions.AllowDownloadsTip": "« Ne pas télécharger » est activé. Cliquez pour autoriser de nouveau les téléchargements : le téléchargement auto, les règles et les planifications peuvent télécharger ses vidéos."
 }

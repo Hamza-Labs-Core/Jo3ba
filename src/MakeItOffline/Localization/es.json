@@ -2813,5 +2813,14 @@
   "FileNames.MaxLengthRange": "La longitud máxima debe estar entre {0} y {1} caracteres, o vacía para no tener límite.",
   "FileNames.ReplaceTooMany": "Indica como mucho {0} caracteres que reemplazar.",
   "FileNames.ReplaceControlCharacters": "Los caracteres que reemplazar no pueden incluir saltos de línea ni otros caracteres de control.",
-  "FileNames.ReplaceWithNotAllowed": "El reemplazo debe tener {0} caracteres o menos, sin / \\ : * ? \" < > | ni %."
+  "FileNames.ReplaceWithNotAllowed": "El reemplazo debe tener {0} caracteres o menos, sin / \\ : * ? \" < > | ni %.",
+  "Subscriptions.EnableAutoDownload": "Activar descarga automática",
+  "Subscriptions.DisableAutoDownload": "Desactivar descarga automática",
+  "Subscriptions.ToggleAutoDownload": "Cambiar descarga automática",
+  "Subscriptions.EnableAutoDownloadTip": "Activar la descarga automática: los vídeos nuevos se descargan en cuanto una comprobación los encuentra.",
+  "Subscriptions.DisableAutoDownloadTip": "La descarga automática está activada. Haz clic para desactivarla: los vídeos nuevos solo se añaden a la biblioteca.",
+  "Subscriptions.DontCheckButtonTip": "Activar «No comprobar»: Comprobar todo, las comprobaciones marcadas, las de segundo plano y las programadas lo omiten. Su propia comprobación sigue funcionando.",
+  "Subscriptions.AllowChecksTip": "«No comprobar» está activado. Haz clic para volver a permitir comprobaciones: Comprobar todo, las de segundo plano y las programadas lo incluyen.",
+  "Subscriptions.DontDownloadButtonTip": "Activar «No descargar»: las comprobaciones siguen añadiendo sus vídeos nuevos a la biblioteca, pero nada los descarga por sí solo.",
+  "Subscriptions.AllowDownloadsTip": "«No descargar» está activado. Haz clic para volver a permitir descargas: la descarga automática, las reglas y las programaciones pueden descargar sus vídeos."
 }

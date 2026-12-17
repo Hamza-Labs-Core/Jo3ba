@@ -2813,5 +2813,14 @@
   "FileNames.MaxLengthRange": "يجب أن يكون الطول الأقصى بين {0} و{1} حرفًا، أو فارغًا بلا حد.",
   "FileNames.ReplaceTooMany": "اذكر {0} حرفًا على الأكثر للاستبدال.",
   "FileNames.ReplaceControlCharacters": "لا يمكن أن تشمل الأحرف المراد استبدالها فواصل أسطر أو أحرف تحكم أخرى.",
-  "FileNames.ReplaceWithNotAllowed": "يجب ألا يزيد البديل عن {0} أحرف، ومن دون / \\ : * ? \" < > | أو %."
+  "FileNames.ReplaceWithNotAllowed": "يجب ألا يزيد البديل عن {0} أحرف، ومن دون / \\ : * ? \" < > | أو %.",
+  "Subscriptions.EnableAutoDownload": "تفعيل التنزيل التلقائي",
+  "Subscriptions.DisableAutoDownload": "إيقاف التنزيل التلقائي",
+  "Subscriptions.ToggleAutoDownload": "تبديل التنزيل التلقائي",
+  "Subscriptions.EnableAutoDownloadTip": "تفعيل التنزيل التلقائي: تُنزَّل الفيديوهات الجديدة فور أن يجدها الفحص.",
+  "Subscriptions.DisableAutoDownloadTip": "التنزيل التلقائي مفعّل. انقر لإيقافه: تُضاف الفيديوهات الجديدة إلى المكتبة فقط.",
+  "Subscriptions.DontCheckButtonTip": "تفعيل «عدم الفحص»: يتخطاه «فحص الكل» والفحص المحدد والفحص في الخلفية والجداول. يبقى فحصه الخاص متاحًا.",
+  "Subscriptions.AllowChecksTip": "«عدم الفحص» مفعّل. انقر للسماح بالفحص من جديد: يشمله «فحص الكل» والفحص في الخلفية والجداول.",
+  "Subscriptions.DontDownloadButtonTip": "تفعيل «عدم التنزيل»: يضيف الفحص فيديوهاته الجديدة إلى المكتبة، لكن لا شيء ينزّلها تلقائيًا.",
+  "Subscriptions.AllowDownloadsTip": "«عدم التنزيل» مفعّل. انقر للسماح بالتنزيل من جديد: يمكن للتنزيل التلقائي والقواعد والجداول تنزيل فيديوهاته."
 }

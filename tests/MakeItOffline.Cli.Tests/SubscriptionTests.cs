@@ -354,6 +354,21 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Switches_ShouldToggleFromTheRow()
+    {
+        await app.RunAsync("click", "row:Seeded channel >> Don't check");
+        await app.RunAsync("wait", "row:Seeded channel >> Allow checks");
+        (await app.RunAsync("get", "row:Seeded channel >> Allow checks")).Should().Be("on");
+        await app.RunAsync("click", "row:Seeded channel >> Allow checks");
+        await app.RunAsync("wait", "row:Seeded channel >> Don't check");
+
+        await app.RunAsync("click", "row:Seeded channel >> Don't download");
+        await app.RunAsync("wait", "row:Seeded channel >> Allow downloads");
+        await app.RunAsync("click", "row:Seeded channel >> Allow downloads");
+        await app.RunAsync("wait", "row:Seeded channel >> Don't download");
+    }
+
+    [Fact]
     public async Task Search_ShouldFilterChannels()
     {
         await app.RunAsync("type", "textbox:Search channels and playlists...", "no such channel");
