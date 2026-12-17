@@ -1827,10 +1827,7 @@ public partial class DownloadService
         }
 
         if (_settings.Download?.WriteComments == true)
-        {
-            options.WriteInfoJson = true;
-            options.AddCustomOption("--write-comments", true);
-        }
+            VideoComments.AddCommentOptions(options, _settings.Download.MaxComments);
 
         if (!skipLibrary)
             ApplyDownloadArchive(options, _settings.Download);

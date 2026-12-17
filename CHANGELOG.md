@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sort the Library by **Upload Date**, newest or oldest first with the arrow next to the sort list, like Tartube's catalogue. It works in channel and playlist views too. Videos without an upload date come last either way. Missing upload dates are filled in from the videos' `.info.json` files after start, and from the next check of their channel or playlist. New indexes keep the sort fast on large libraries.
+- A comments window for each video: **Comments…** in a video's right-click menu. It shows the author, date, likes and text of each comment, with replies indented under their comment, and marks the creator's comments, pinned comments and comments the creator hearted. Sort by top comments or newest first, and search text and authors.
+- **Get comments** in a video's menu and in the comments window fetches the comments of a downloaded video with yt-dlp, without downloading the video again. They are saved in the `.info.json` next to the video, where **Settings → Downloads → Video comments** also saves them.
+- **Settings → Downloads → Most comments per video** limits how many comments are saved for one video (500 by default, 0 for all).
 - Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
 - Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
 - **Play** and **Open in built-in player** in a video's right-click menu in the Library.

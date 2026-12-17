@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube), chec
 
 ## Summary
 
-**143 Tartube features checked: 112 Done (78%), 22 Partial, 9 Missing.**
+**143 Tartube features checked: 114 Done (80%), 21 Partial, 8 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 43 | 37 | 6 | 0 | 86% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 4 | 2 | 71% |
-| [Library and organisation](#library-and-organisation) | 27 | 21 | 2 | 4 | 78% |
-| [Search](#search) | 7 | 6 | 1 | 0 | 86% |
+| [Library and organisation](#library-and-organisation) | 27 | 22 | 2 | 3 | 81% |
+| [Search](#search) | 7 | 7 | 0 | 0 | 100% |
 | [Scheduling and automation](#scheduling-and-automation) | 11 | 8 | 2 | 1 | 73% |
 | [Playback](#playback) | 6 | 6 | 0 | 0 | 100% |
 | [Import and export](#import-and-export) | 7 | 4 | 2 | 1 | 57% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 9 | 7 | 1 | 1 | 78% |
-| **Total** | **143** | **112** | **22** | **9** | **78%** |
+| **Total** | **143** | **114** | **21** | **8** | **80%** |
 
 ### Most important gaps
 
@@ -30,10 +30,9 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 3 | Auto-delete works by age only; there's no "keep the newest N". | SC8 |
 | 4 | A channel's playlists, shorts and streams tabs can't be added automatically. | SU17 |
 | 5 | A channel or folder can't be hidden. | SU16 |
-| 6 | Downloaded comments can't be viewed in the app. | LI26 |
-| 7 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
-| 8 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
-| 9 | No sound when downloads finish. | SY9 |
+| 6 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
+| 7 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
+| 8 | No sound when downloads finish. | SY9 |
 
 Also notable: there's no RSS feed export (IE7); and there's no thumbnail or font size setting (LI27).
 
@@ -91,7 +90,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | Partial | Presets and custom path in Settings → Tools & updates | The command line always uses yt-dlp-only options, so youtube-dl and yt-dlc will likely fail. |
 | DL25 | Livestreams: detect, wait, record, notify | Done | `Services/LivestreamMonitorService.cs`, `Services/LiveRecording.cs`; Settings → Subscriptions; `tests/.../LivestreamMonitorServiceTests.cs` | |
 | DL26 | SponsorBlock (mark or remove) | Done | `DownloadService.cs`; Settings → Quality & formats, per profile; `tests/.../DownloadSponsorBlockTests.cs` | Needs FFmpeg. |
-| DL27 | Download comments | Done | `--write-comments`; Settings → Downloads; `tests/.../CommentsAndExportTests.cs` | Saved in `.info.json`; there's no viewer (LI26). |
+| DL27 | Download comments | Done | `--write-comments` with `--extractor-args youtube:max_comments=N` (`Services/VideoComments.cs`); Settings → Downloads (Video comments, Most comments per video); **Get comments** in a video's menu; `tests/.../CommentsAndExportTests.cs`, `tests/.../VideoCommentsTests.cs` | Saved in the `.info.json` next to the video, like Tartube's `dl_fetch_comments`. Off by default; 500 per video by default (0 = all). Shown by LI26. Not stored in the database (Tartube's `store_comments_in_db`): the file goes with the video. |
 | DL28 | Live chat as a subtitle track | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
 | DL29 | List formats and subtitles before downloading | Partial | `Services/FormatListingService.cs`; **List Formats** in Add Download; `tests/.../FormatListingServiceTests.cs` | Formats are read-only text you can't pick from. Nothing in the UI lists subtitles. |
 | DL30 | Refresh metadata without downloading again | Done | `Services/MetadataRefreshService.cs`; Library menus; `tests/.../MetadataRefreshServiceTests.cs` | |
@@ -164,7 +163,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | LI23 | Copy (not move) a video into another folder | Missing | | A video is in one library folder. Collections can hold any video. |
 | LI24 | Check for corrupted files, tidy leftover files | Partial | ffprobe checks in Repair Split | No general corrupted-file check. `StorageService.CleanupOrphanedFilesAsync` exists, but nothing in the UI calls it. |
 | LI25 | Temporary folder emptied at shutdown | Missing | | |
-| LI26 | Show downloaded comments | Missing | | Comments can be downloaded (DL27) but not viewed. |
+| LI26 | Show downloaded comments | Done | **Comments…** in a video's menu opens `Views/VideoCommentsDialog.axaml` (`ViewModels/VideoCommentsViewModel.cs`, `Services/VideoComments.cs`); `tests/.../VideoCommentsTests.cs`, `tests/.../VideoCommentsViewModelTests.cs` | Like the Comments tab of Tartube's video window: author, date, likes, text, creator, pinned and hearted marks, replies indented under their comment. Sort by top comments or newest first, and search text and authors. **Get comments** fetches them (again) without downloading the video. |
 | LI27 | Thumbnail and font size | Missing | | Card size comes from the layout; there's no size setting. |
 
 ## Search
@@ -176,7 +175,7 @@ Paths below are relative to `src/MakeItOffline/`. `tests/.../` means `tests/Make
 | SE3 | Regex search | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
 | SE4 | Filters: uploader, length, size, dates, quality, format, tags | Done | `Models/LibraryFilter.cs`, `Views/Controls/LibraryFiltersPanel.axaml`; `tests/.../VideoRepositoryFilterTests.cs` | |
 | SE5 | Saved searches | Done | `Services/SavedSearchService.cs`; `tests/.../SavedSearchServiceTests.cs` | |
-| SE6 | Sort options | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, views or likes. |
+| SE6 | Sort options | Done | Sort menu in `Views/LibraryView.axaml`; `VideoRepository.ApplySorting`; `tests/.../UploadDateSortTests.cs`, `tests/.../SearchQueryPlanTests.cs` | Upload date (Tartube's default catalogue order), date downloaded, date added, title, size, length, uploader, thumbnail and relevance, each either way. Videos without an upload date come last both ways; they get one from their `.info.json` after start or on their channel's next check. Indexed for large libraries. No sort by views or likes (Tartube has none either). |
 | SE7 | Find videos near a date | Done | Filters → Near date; `tests/.../LibraryNearDateFilterTests.cs` | |
 
 ## Scheduling and automation

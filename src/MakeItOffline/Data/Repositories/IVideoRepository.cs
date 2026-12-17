@@ -22,7 +22,13 @@ public enum VideoSortBy
     HasThumbnail,
 
     /// <summary>Best search matches first; without a search, the same as <see cref="DateDownloaded"/>.</summary>
-    Relevance
+    Relevance,
+
+    /// <summary>
+    /// When the site published the video (newest first when descending). Videos without an upload date come last in
+    /// both directions; also in a playlist, which otherwise keeps its own order.
+    /// </summary>
+    UploadDate
 }
 
 /// <summary>
@@ -147,6 +153,12 @@ public interface IVideoRepository
     /// </summary>
     /// <returns>Whether the status changed.</returns>
     Task<bool> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt);
+
+    /// <summary>
+    /// Stores the upload date of a video that has none yet (a check or an info file found it). Returns false when the
+    /// video already has one or is gone; a stored date is never replaced here.
+    /// </summary>
+    Task<bool> SetUploadDateIfMissingAsync(int videoId, DateTime uploadDate);
 
     /// <summary>Saves what became of recording a video's stream.</summary>
     Task SetLiveRecordingAsync(int videoId, LiveRecordingState state);

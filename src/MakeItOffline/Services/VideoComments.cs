@@ -1,0 +1,439 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Models.Data;
+using YoutubeDLSharp.Options;
+
+namespace MakeItOffline.Avalonia.Services;
+
+/// <summary>One comment on a video, as yt-dlp's <c>--write-comments</c> saves it in the .info.json file.</summary>
+/// <param name="Id">yt-dlp's id of the comment.</param>
+/// <param name="ParentId">The comment this one answers, or null for a comment on the video (yt-dlp's "root").</param>
+/// <param name="PostedAt">When it was posted (UTC), when the site tells.</param>
+/// <param name="IsFavorited">Hearted by the creator.</param>
+/// <param name="ByUploader">Written by the video's uploader.</param>
+public sealed record VideoComment(
+    string Id,
+    string? ParentId,
+    string Author,
+    string Text,
+    long? LikeCount,
+    DateTime? PostedAt,
+    bool IsPinned,
+    bool IsFavorited,
+    bool ByUploader);
+
+/// <summary>A comment in the list, indented by <see cref="Depth"/> (0 for a comment on the video, 1 for a reply).</summary>
+public sealed record CommentLine(VideoComment Comment, int Depth);
+
+/// <summary>The order of the comments on the video; replies always follow their comment, oldest first.</summary>
+public enum CommentSort
+{
+    /// <summary>Pinned first, then the most liked, like the site's "Top comments".</summary>
+    Top,
+
+    /// <summary>The latest first.</summary>
+    Newest
+}
+
+/// <summary>
+/// Reads comments and the upload date from a video's .info.json file, threads and sorts the comments, and builds the
+/// yt-dlp options that save them. Comments live in the .info.json next to the video, where yt-dlp and Tartube put
+/// them, so there is nothing extra to store, move or remove with the video.
+/// </summary>
+public static class VideoComments
+{
+    /// <summary>A larger info file is not read (a video with very many comments).</summary>
+    internal const long MaxInfoFileBytes = 256L * 1024 * 1024;
+
+    /// <summary>
+    /// Adds <c>--write-comments</c> (which needs the .info.json) and, unless <paramref name="maxComments"/> is 0,
+    /// the most comments to fetch, <c>--extractor-args youtube:max_comments=N</c>.
+    /// </summary>
+    public static void AddCommentOptions(OptionSet options, int maxComments)
+    {
+        options.WriteInfoJson = true;
+        options.AddCustomOption("--write-comments", true);
+        if (maxComments > 0)
+            options.AddCustomOption("--extractor-args", $"youtube:max_comments={maxComments.ToString(CultureInfo.InvariantCulture)}");
+    }
+
+    /// <summary>
+    /// yt-dlp options for "Get comments": only the .info.json with comments, next to <paramref name="videoFile"/> and
+    /// under its name, replacing the old one. The video itself is not downloaded again.
+    /// </summary>
+    public static OptionSet BuildFetchOptions(string videoFile, int maxComments)
+    {
+        var folder = Path.GetDirectoryName(videoFile) ?? string.Empty;
+        var name = Path.GetFileNameWithoutExtension(videoFile);
+        var options = new OptionSet
+        {
+            SkipDownload = true,
+            Output = Path.Combine(folder, MetadataRefreshService.EscapeTemplate(name) + ".%(ext)s")
+        };
+        AddCommentOptions(options, maxComments);
+        options.AddCustomOption("--force-overwrites", true);
+        options.AddCustomOption("--encoding", "utf-8");
+        options.AddCustomOption("--no-quiet", true);
+        return options;
+    }
+
+    /// <summary>The .info.json written by <see cref="BuildFetchOptions"/> for <paramref name="videoFile"/>.</summary>
+    public static string InfoFileNextTo(string videoFile) =>
+        Path.Combine(Path.GetDirectoryName(videoFile) ?? string.Empty, Path.GetFileNameWithoutExtension(videoFile) + ".info.json");
+
+    /// <summary>
+    /// The video's .info.json: the recorded one, or else the one next to its file. Null when there is none on disk.
+    /// </summary>
+    public static string? FindInfoFile(Video video) => FindInfoFile(video.InfoJsonPath, video.FilePath);
+
+    internal static string? FindInfoFile(string? infoJsonPath, string? filePath)
+    {
+        if (!string.IsNullOrEmpty(infoJsonPath) && File.Exists(infoJsonPath))
+            return infoJsonPath;
+        if (!string.IsNullOrEmpty(filePath))
+        {
+            var nextTo = InfoFileNextTo(filePath);
+            if (File.Exists(nextTo))
+                return nextTo;
+        }
+
+        return null;
+    }
+
+    /// <summary>Reads an info file whole, or null when it is missing, too large or cannot be read.</summary>
+    internal static async Task<byte[]?> ReadInfoFileAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > MaxInfoFileBytes)
+                return null;
+            return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The comments in an info file: null when it holds none (they were never fetched) or is not JSON, empty when
+    /// the video has no comments.
+    /// </summary>
+    public static IReadOnlyList<VideoComment>? Read(ReadOnlySpan<byte> json)
+    {
+        try
+        {
+            var reader = new Utf8JsonReader(json, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+                return null;
+
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                if (!reader.ValueTextEquals("comments"u8))
+                {
+                    reader.Read();
+                    reader.Skip();
+                    continue;
+                }
+
+                reader.Read();
+                if (reader.TokenType != JsonTokenType.StartArray)
+                    return null;
+
+                var comments = new List<VideoComment>();
+                while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                {
+                    if (reader.TokenType != JsonTokenType.StartObject)
+                    {
+                        reader.Skip();
+                        continue;
+                    }
+
+                    using var document = JsonDocument.ParseValue(ref reader);
+                    if (ToComment(document.RootElement, comments.Count) is { } comment)
+                        comments.Add(comment);
+                }
+
+                return comments;
+            }
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static VideoComment? ToComment(JsonElement element, int index)
+    {
+        var text = String(element, "text");
+        if (text == null)
+            return null;
+
+        var parent = String(element, "parent");
+        return new VideoComment(
+            String(element, "id") ?? $"#{index}",
+            string.IsNullOrEmpty(parent) || parent == "root" ? null : parent,
+            String(element, "author") ?? string.Empty,
+            text,
+            Number(element, "like_count"),
+            Number(element, "timestamp") is { } seconds ? FromUnix(seconds) : null,
+            Flag(element, "is_pinned"),
+            Flag(element, "is_favorited"),
+            Flag(element, "author_is_uploader"));
+    }
+
+    private static string? String(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static long? Number(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+            return null;
+        if (value.TryGetInt64(out var number))
+            return number;
+        return value.TryGetDouble(out var real) ? (long)real : null;
+    }
+
+    private static bool Flag(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    private static DateTime? FromUnix(long seconds)
+    {
+        try
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The video's upload date in an info file: <c>upload_date</c> (YYYYMMDD), else the date of <c>timestamp</c> (UTC),
+    /// else <c>release_date</c> or <c>release_timestamp</c>. Only the video's own fields count, not a comment's.
+    /// </summary>
+    public static DateTime? ReadUploadDate(ReadOnlySpan<byte> json)
+    {
+        string? uploadDate = null, releaseDate = null;
+        long? timestamp = null, releaseTimestamp = null;
+        try
+        {
+            var reader = new Utf8JsonReader(json, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+                return null;
+
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var name = reader.GetString();
+                reader.Read();
+                switch (name)
+                {
+                    case "upload_date" when reader.TokenType == JsonTokenType.String:
+                        uploadDate = reader.GetString();
+                        break;
+                    case "release_date" when reader.TokenType == JsonTokenType.String:
+                        releaseDate = reader.GetString();
+                        break;
+                    case "timestamp" when reader.TokenType == JsonTokenType.Number:
+                        timestamp = reader.TryGetInt64(out var t) ? t : (long)reader.GetDouble();
+                        break;
+                    case "release_timestamp" when reader.TokenType == JsonTokenType.Number:
+                        releaseTimestamp = reader.TryGetInt64(out var r) ? r : (long)reader.GetDouble();
+                        break;
+                    default:
+                        reader.Skip();
+                        break;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // What was read before the broken part still counts
+        }
+
+        return ParseDate(uploadDate)
+               ?? FromUnix(timestamp)?.Date
+               ?? ParseDate(releaseDate)
+               ?? FromUnix(releaseTimestamp)?.Date;
+    }
+
+    private static DateTime? FromUnix(long? seconds) => seconds is { } s ? FromUnix(s) : null;
+
+    private static DateTime? ParseDate(string? text) =>
+        DateTime.TryParseExact(text, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
+    /// <summary>
+    /// The comments as a list: each comment on the video in <paramref name="sort"/> order, its replies under it, oldest
+    /// first and one level in. With <paramref name="search"/>, only comments whose text or author holds it (ignoring
+    /// case), each with the comment it answers. A reply to a comment that is not in the file is shown as a comment.
+    /// </summary>
+    public static IReadOnlyList<CommentLine> Arrange(IReadOnlyList<VideoComment> comments, CommentSort sort, string? search)
+    {
+        var index = new Dictionary<VideoComment, int>();
+        for (var i = 0; i < comments.Count; i++)
+            index[comments[i]] = i;
+
+        var ids = comments.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var replies = comments
+            .Where(c => c.ParentId != null && ids.Contains(c.ParentId) && c.ParentId != c.Id)
+            .GroupBy(c => c.ParentId!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.PostedAt ?? DateTime.MaxValue).ThenBy(c => index[c]).ToList(), StringComparer.Ordinal);
+        var roots = comments.Where(c => c.ParentId == null || !ids.Contains(c.ParentId) || c.ParentId == c.Id);
+
+        roots = sort == CommentSort.Newest
+            ? roots.OrderByDescending(c => c.PostedAt.HasValue).ThenByDescending(c => c.PostedAt).ThenBy(c => index[c])
+            : roots.OrderByDescending(c => c.IsPinned).ThenByDescending(c => c.LikeCount ?? 0).ThenBy(c => index[c]);
+
+        var term = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        bool Matches(VideoComment c) => term == null
+            || c.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+            || c.Author.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+
+        var lines = new List<CommentLine>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+
+        // Whether the comment or one of its replies matches; adds the lines that do (with the comments they answer)
+        bool Add(VideoComment comment, int depth, List<CommentLine> into)
+        {
+            if (!visited.Add(comment.Id))
+                return false;
+
+            var own = Matches(comment);
+            var below = new List<CommentLine>();
+            var anyBelow = false;
+            if (replies.TryGetValue(comment.Id, out var children))
+            {
+                foreach (var child in children)
+                    anyBelow |= Add(child, depth + 1, below);
+            }
+
+            if (!own && !anyBelow)
+                return false;
+
+            into.Add(new CommentLine(comment, depth));
+            into.AddRange(below);
+            return true;
+        }
+
+        foreach (var root in roots)
+            Add(root, 0, lines);
+        return lines;
+    }
+}
+
+/// <summary>What "Get comments" did.</summary>
+public sealed record CommentFetchResult(bool Success, IReadOnlyList<VideoComment> Comments, string? Error);
+
+/// <summary>
+/// Shows and fetches the comments of a downloaded video. They are kept in the video's .info.json (next to the video;
+/// its recorded path goes through the library's path mapping like every other side file).
+/// </summary>
+public interface IVideoCommentsService
+{
+    /// <summary>The saved comments, or null when none were saved for the video.</summary>
+    Task<IReadOnlyList<VideoComment>?> LoadAsync(Video video, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetches the comments again with yt-dlp (up to Settings → Downloads → most comments) into the .info.json next to
+    /// the video, records that file and fills a missing upload date from it. Only for a video whose file is on disk.
+    /// </summary>
+    Task<CommentFetchResult> FetchAsync(Video video, CancellationToken cancellationToken = default);
+}
+
+public sealed class VideoCommentsService : IVideoCommentsService
+{
+    private readonly Data.Repositories.IVideoRepository _videos;
+    private readonly Models.AppSettings _settings;
+    private readonly IYtDlpRunner _runner;
+    private readonly Action<OptionSet> _siteAccess;
+    private readonly ILoggerService _logger = LoggerService.ForContext<VideoCommentsService>();
+
+    public VideoCommentsService(Data.Repositories.IVideoRepository videos, DownloadService downloads, Models.AppSettings settings)
+        : this(videos, settings, null, downloads.ApplySiteAccessOptions)
+    {
+    }
+
+    internal VideoCommentsService(Data.Repositories.IVideoRepository videos, Models.AppSettings settings, IYtDlpRunner? runner, Action<OptionSet>? siteAccess)
+    {
+        _videos = videos;
+        _settings = settings;
+        _runner = runner ?? new YoutubeDlRunner();
+        _siteAccess = siteAccess ?? (_ => { });
+    }
+
+    public async Task<IReadOnlyList<VideoComment>?> LoadAsync(Video video, CancellationToken cancellationToken = default)
+    {
+        var path = await Task.Run(() => VideoComments.FindInfoFile(video), cancellationToken).ConfigureAwait(false);
+        if (path == null)
+        {
+            _logger.LogDebug("No info file for the comments of video {VideoId}", video.Id);
+            return null;
+        }
+
+        var bytes = await VideoComments.ReadInfoFileAsync(path, cancellationToken).ConfigureAwait(false);
+        var comments = bytes == null ? null : await Task.Run(() => VideoComments.Read(bytes), cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("Comments loaded: VideoId={VideoId}, Count={Count}, File={File}",
+            video.Id, comments?.Count.ToString(CultureInfo.InvariantCulture) ?? "(none saved)", path);
+        return comments;
+    }
+
+    public async Task<CommentFetchResult> FetchAsync(Video video, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath))
+        {
+            _logger.LogWarning("Get comments: video {VideoId} ({Url}) has no file on disk", video.Id, video.Url);
+            return new CommentFetchResult(false, [], Loc.T("Comments.DownloadFirst"));
+        }
+
+        var maxComments = Math.Max(0, _settings.Download?.MaxComments ?? 500);
+        var route = video.Channel?.VpnRoute;
+        var options = VideoComments.BuildFetchOptions(video.FilePath, maxComments);
+        VpnRoutes.Apply(options, _settings.VpnGateways, route);
+        _siteAccess(options);
+        _runner.YoutubeDLPath = _settings.YtDlpPath;
+        _runner.FFmpegPath = _settings.FFmpegPath;
+
+        _logger.LogInformation("Get comments started: VideoId={VideoId}, Url={Url}, Max={Max}, Route={Route}, Output={Output}",
+            video.Id, video.Url, maxComments, route ?? "(app default)", options.Output);
+        var result = await _runner.RunVideoDownloadAsync(video.Url, ct: cancellationToken, overrideOptions: options).ConfigureAwait(false);
+        if (!result.Success)
+        {
+            var error = string.Join(" ", YtDlpOutput.GetErrors(result.ErrorOutput)).Trim();
+            if (error.Length == 0)
+                error = string.Join(" ", result.ErrorOutput ?? []).Trim();
+            _logger.LogWarning("Get comments failed: VideoId={VideoId}, Url={Url}, Error={Error}", video.Id, video.Url, error);
+            return new CommentFetchResult(false, [], error);
+        }
+
+        var path = VideoComments.InfoFileNextTo(video.FilePath);
+        var bytes = await VideoComments.ReadInfoFileAsync(path, cancellationToken).ConfigureAwait(false);
+        if (bytes == null)
+        {
+            _logger.LogWarning("Get comments: yt-dlp wrote no info file at {Path}", path);
+            return new CommentFetchResult(false, [], Loc.T("Comments.NoInfoFile"));
+        }
+
+        var comments = VideoComments.Read(bytes) ?? [];
+        var uploadDate = VideoComments.ReadUploadDate(bytes);
+        await _videos.UpdateMetadataAsync(video.Id, new Data.Repositories.VideoMetadataUpdate { CompanionFiles = [path] }).ConfigureAwait(false);
+        video.InfoJsonPath = path;
+        if (video.UploadDate == null && uploadDate is { } date && await _videos.SetUploadDateIfMissingAsync(video.Id, date).ConfigureAwait(false))
+        {
+            video.UploadDate = date;
+            _logger.LogInformation("Upload date filled from the comments' info file: VideoId={VideoId}, UploadDate={UploadDate:yyyy-MM-dd}", video.Id, date);
+        }
+
+        _logger.LogInformation("Get comments finished: VideoId={VideoId}, Count={Count}, File={File}", video.Id, comments.Count, path);
+        return new CommentFetchResult(true, comments, null);
+    }
+}

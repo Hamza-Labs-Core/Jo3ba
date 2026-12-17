@@ -365,6 +365,7 @@ public partial class App : Application
         services.AddSingleton<ILivestreamRecorder, LivestreamRecorder>();
         services.AddSingleton<ILivestreamMonitorService, LivestreamMonitorService>();
         services.AddSingleton<IMetadataRefreshService, MetadataRefreshService>();
+        services.AddSingleton<IVideoCommentsService, VideoCommentsService>();
         services.AddSingleton<IDownloadRuleService, DownloadRuleService>();
         services.AddSingleton<IChannelCheckRunner>(sp => new ChannelCheckRunner(sp.GetRequiredService<ISubscriptionService>(),
             sp.GetService<IDownloadRuleService>(), sp.GetService<IDownloadQueueManager>(), sp.GetService<Models.AppSettings>()));

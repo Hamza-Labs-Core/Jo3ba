@@ -2206,6 +2206,7 @@ public class SubscriptionService : ISubscriptionService
     /// </summary>
     private async Task<Video> ApplyLiveStatusAsync(Video video, VideoData entry)
     {
+        await FillUploadDateAsync(video, entry);
         var status = LiveStatusText.FromVideoData(entry);
         var startsAt = LiveStatusText.StartsAt(entry, status);
         // A stream the check no longer reports as one keeps what the watcher knows; only real statuses are written
@@ -2219,6 +2220,21 @@ public class SubscriptionService : ISubscriptionService
         video.LiveStatus = status;
         video.LiveStartsAt = startsAt ?? video.LiveStartsAt;
         return video;
+    }
+
+    /// <summary>
+    /// Gives a known video without an upload date the one the check found, so sort by upload date can place it.
+    /// A stored date is never replaced.
+    /// </summary>
+    private async Task FillUploadDateAsync(Video video, VideoData entry)
+    {
+        if (video.UploadDate != null || entry.UploadDate is not { } date)
+            return;
+
+        if (await _videoRepository.SetUploadDateIfMissingAsync(video.Id, date))
+            _logger.LogInformation("Upload date filled by a check: VideoId={VideoId}, Url={Url}, UploadDate={UploadDate:yyyy-MM-dd}",
+                video.Id, video.Url, date);
+        video.UploadDate = date;
     }
 
     /// <summary>

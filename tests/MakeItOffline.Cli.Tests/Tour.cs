@@ -48,6 +48,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Show", "All Videos");
         await DoAsync("clear", "Search videos...");
         await LookAsync();
+        // Sort by upload date, then back to the default
+        await DoAsync("set", "Sort by", "Upload Date");
+        await LookAsync();
+        await DoAsync("set", "Sort by", "Date Downloaded");
         await DoAsync("click", "More options");
         await LookAsync();
         await DoAsync("click", "menuitem:Keyboard Shortcuts");
@@ -113,6 +117,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "#VideoListBox >> row:1 >> Video info");
         await LookAsync();
         await DoAsync("click", "button:Close");
+
+        // A video's comments: the window with its sort, search and Get comments, then closed
+        await DoAsync("menu", "#VideoListBox >> row:1", "Comments…");
+        await DoAsync("wait", "button:Close comments");
+        await LookAsync();
+        await DoAsync("set", "Sort comments", "Newest first");
+        await DoAsync("type", "textbox:Search comments", "tour");
+        await LookAsync();
+        await DoAsync("click", "button:Close comments");
 
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
         await LookAsync();

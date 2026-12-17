@@ -107,6 +107,13 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveVideoComments}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.WriteComments}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.MostComments}"
+                             Description="{DynamicResource Loc.Settings.Downloads.MostCommentsDescription}"
+                             Keywords="comments limit max_comments extractor-args get comments">
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.MostCommentsPerVideo}" Width="120"
+                           Minimum="0" Maximum="100000" Increment="100" FormatString="0"
+                           Value="{Binding Settings.Download.MaxComments}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DubbedAudioTracks}"
                              Description="{DynamicResource Loc.Settings.Downloads.OtherLanguageSoundtracksTheCreator}"
                              Keywords="dub language audio track">

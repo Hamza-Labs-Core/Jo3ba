@@ -85,7 +85,14 @@ public sealed partial class LibraryIndexSetup
         new("IX_Videos_CreatedAt", "CREATE INDEX IF NOT EXISTS \"IX_Videos_CreatedAt\" ON \"Videos\" (\"CreatedAt\")"),
 
         // Large libraries (100k+): channel filter with default DateDownloaded sort
-        new("IX_Videos_ChannelId_DownloadedAt", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_DownloadedAt\" ON \"Videos\" (\"ChannelId\", \"DownloadedAt\")")
+        new("IX_Videos_ChannelId_DownloadedAt", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_DownloadedAt\" ON \"Videos\" (\"ChannelId\", \"DownloadedAt\")"),
+
+        // Sort by upload date. Newest first uses IX_Videos_UploadDate (NULLs sort last in DESC); oldest first keeps
+        // the videos without a date last with ORDER BY "UploadDate" IS NULL, "UploadDate", which these expression
+        // indexes match. The channel ones serve a channel's view.
+        new("IX_Videos_UploadDate_NullsLast", "CREATE INDEX IF NOT EXISTS \"IX_Videos_UploadDate_NullsLast\" ON \"Videos\" (\"UploadDate\" IS NULL, \"UploadDate\")"),
+        new("IX_Videos_ChannelId_UploadDate", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_UploadDate\" ON \"Videos\" (\"ChannelId\", \"UploadDate\")"),
+        new("IX_Videos_ChannelId_UploadDate_NullsLast", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_UploadDate_NullsLast\" ON \"Videos\" (\"ChannelId\", \"UploadDate\" IS NULL, \"UploadDate\")")
     ];
 
     /// <summary>

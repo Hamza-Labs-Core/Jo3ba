@@ -249,6 +249,7 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
     [InlineData("File Size", null)]
     [InlineData("Date Downloaded", null)]
     [InlineData("Has Thumbnail", null)]
+    [InlineData("Upload Date", null)]
     public async Task Sort_ShouldReorder(string sort, string? first)
     {
         await app.RunAsync("set", "Sort by", sort);

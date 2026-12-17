@@ -447,7 +447,7 @@ public partial class VideoRepository : IVideoRepository
         var (query, relevance) = await BuildQueryAsync(context, filter, useSearchIndex);
 
         IQueryable<Video> ordered;
-        if (filter.PlaylistId is { } playlistId)
+        if (filter.PlaylistId is { } playlistId && sortBy != VideoSortBy.UploadDate)
         {
             // A playlist has an order of its own
             ordered = query
@@ -955,6 +955,17 @@ public partial class VideoRepository : IVideoRepository
         return changed;
     }
 
+    public async Task<bool> SetUploadDateIfMissingAsync(int videoId, DateTime uploadDate)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Videos
+            .Where(v => v.Id == videoId && v.UploadDate == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)uploadDate));
+        if (changed > 0)
+            _cacheService?.InvalidateGroup("videos");
+        return changed > 0;
+    }
+
     public async Task SetLiveRecordingAsync(int videoId, LiveRecordingState state)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -1056,6 +1067,12 @@ public partial class VideoRepository : IVideoRepository
             VideoSortBy.Uploader => descending
                 ? query.OrderByDescending(v => v.Uploader).ThenByDescending(v => v.Id)
                 : query.OrderBy(v => v.Uploader).ThenBy(v => v.Id),
+
+            // Newest first: SQLite puts NULLs last in DESC, so IX_Videos_UploadDate serves it. Oldest first: undated
+            // videos still last, served by the expression index IX_Videos_UploadDate_NullsLast.
+            VideoSortBy.UploadDate => descending
+                ? query.OrderByDescending(v => v.UploadDate).ThenByDescending(v => v.Id)
+                : query.OrderBy(v => v.UploadDate == null).ThenBy(v => v.UploadDate).ThenBy(v => v.Id),
 
             VideoSortBy.HasThumbnail => descending
                 ? query.OrderByDescending(v => v.ThumbnailUrl != null && v.ThumbnailUrl != "")

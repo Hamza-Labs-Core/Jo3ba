@@ -1,0 +1,112 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="640" d:DesignHeight="720"
+        x:Class="MakeItOffline.Avalonia.Views.VideoCommentsDialog"
+        x:DataType="vm:VideoCommentsViewModel"
+        Title="{Binding WindowTitle}"
+        Icon="/Assets/Brand/jo3ba.ico"
+        Width="640" Height="720"
+        MinWidth="460" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource SecondaryBackgroundBrush}">
+
+    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <!-- The video and how many comments -->
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+            <TextBlock Text="{Binding Video.Title}"
+                       FontSize="16" FontWeight="SemiBold"
+                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock x:Name="CommentsSummary"
+                       Text="{Binding Summary}"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+        </StackPanel>
+
+        <!-- Sort, search and Get comments -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+            <ComboBox Grid.Column="0"
+                      x:Name="CommentSortComboBox"
+                      AutomationProperties.Name="{DynamicResource Loc.Comments.SortBy}"
+                      ToolTip.Tip="{DynamicResource Loc.Comments.SortBy}"
+                      SelectedIndex="{Binding SortIndex}"
+                      MinWidth="150" Height="30" VerticalAlignment="Center">
+                <ComboBoxItem Content="{DynamicResource Loc.Comments.TopComments}" />
+                <ComboBoxItem Content="{DynamicResource Loc.Comments.NewestFirst}" />
+            </ComboBox>
+            <TextBox Grid.Column="1"
+                     x:Name="CommentSearchBox"
+                     AutomationProperties.Name="{DynamicResource Loc.Comments.SearchComments}"
+                     Watermark="{DynamicResource Loc.Comments.SearchComments}"
+                     Text="{Binding SearchText}"
+                     Margin="8,0" Height="30" VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    AutomationProperties.Name="{DynamicResource Loc.Comments.GetComments}"
+                    Content="{DynamicResource Loc.Comments.GetComments}"
+                    ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}"
+                    Command="{Binding GetCommentsCommand}"
+                    Classes="SecondaryButton"
+                    Height="30" Padding="12,4" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Why fetching failed -->
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ErrorMessage}"
+                   IsVisible="{Binding HasError}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource ErrorBrush}"
+                   Margin="0,0,0,8" />
+
+        <!-- The comments, replies indented under the comment they answer -->
+        <ListBox Grid.Row="3"
+                 x:Name="CommentList"
+                 AutomationProperties.Name="{DynamicResource Loc.Comments.Comments}"
+                 ItemsSource="{Binding Lines}"
+                 Background="Transparent">
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:CommentLineViewModel">
+                    <Border Margin="{Binding Indent}"
+                            Padding="10,8"
+                            CornerRadius="6"
+                            BorderThickness="2,0,0,0"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            Background="{DynamicResource SurfaceBrush}">
+                        <StackPanel Spacing="4">
+                            <WrapPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Author}" FontWeight="SemiBold" FontSize="13" Margin="0,0,8,0" />
+                                <TextBlock Text="{DynamicResource Loc.Comments.Creator}" IsVisible="{Binding ByUploader}"
+                                           FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,1,8,0" />
+                                <TextBlock Text="{DynamicResource Loc.Comments.Pinned}" IsVisible="{Binding IsPinned}"
+                                           FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,1,8,0" />
+                                <TextBlock Text="{Binding DateText}" FontSize="11"
+                                           Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,1,8,0" />
+                                <TextBlock Text="{Binding LikesText}" IsVisible="{Binding HasLikes}" FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,1,8,0" />
+                                <TextBlock Text="{DynamicResource Loc.Comments.HeartedByCreator}" IsVisible="{Binding IsFavorited}"
+                                           FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,1,0,0" />
+                            </WrapPanel>
+                            <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"
+                                                 Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="4"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,16,0,0">
+            <Button AutomationProperties.Name="{DynamicResource Loc.Comments.CloseComments}"
+                    Content="{DynamicResource Loc.Action.Close}"
+                    Command="{Binding CloseCommand}"
+                    Classes="PrimaryButton"
+                    IsCancel="True"
+                    Height="32"
+                    Padding="24,4" />
+        </StackPanel>
+    </Grid>
+</Window>
