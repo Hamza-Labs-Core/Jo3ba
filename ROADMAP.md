@@ -1,6 +1,6 @@
 # Roadmap
 
-Where Jo3ba is and what comes next. Updated for **0.3.50-beta**. The release history is in [CHANGELOG.md](CHANGELOG.md).
+Where Jo3ba is and what comes next. Updated for **0.3.51-beta**. The release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Where things stand
 

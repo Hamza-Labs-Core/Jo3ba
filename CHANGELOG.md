@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.51-beta] - 2026-12-17
+
 ### Added
 - Choose how videos play in Settings → General → Playback: the built-in player (the default), the system's default app, or another program such as mpv, VLC, MPC-HC or IINA. Jo3ba lists the players it finds on your computer, and you can browse for any other. Arguments can use `{file}` for the video.
 - Play, Play All, Shuffle and the Play buttons in the Queue and Find Duplicates use the chosen player. A player program gets the whole list for Play All and Shuffle. A notice says what went wrong when a video can't be played.
