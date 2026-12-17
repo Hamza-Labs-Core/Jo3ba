@@ -1,10 +1,12 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using LibVLCSharp.Avalonia;
 using LibVLCSharp.Shared;
 using MakeItOffline.Avalonia.ViewModels;
@@ -25,7 +27,7 @@ public partial class VideoPlayerView : UserControl
     {
         InitializeComponent();
 
-        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        // The keys are read from the window the player is in, not from this view: see OnAttachedToVisualTree
         // Where each press lands, on the way down: shows whether a click on the native video reached the player
         AddHandler(PointerPressedEvent, (_, e) => Serilog.Log.Debug("Pointer pressed in the player on {Control} at {Point}",
             e.Source?.GetType().Name, e.GetPosition(this)), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -42,6 +44,30 @@ public partial class VideoPlayerView : UserControl
         this.AttachedToLogicalTree += OnLoaded;
         this.DataContextChanged += OnDataContextChanged;
         this.DetachedFromLogicalTree += OnDetached;
+    }
+
+    private TopLevel? _keyWindow;
+
+    /// <summary>
+    /// The player's keys are read on the way down from its window, so they work wherever the keyboard focus is in it.
+    /// Read from this view, they reached the player only while the focus was inside it, and on macOS the focus went
+    /// back to the window itself now and then after a click on the video or a change of fullscreen: Space, F or Esc
+    /// then did nothing (seen with the real keys in the video-clicks job of the pull request checks). The view is
+    /// always alone in its window (the player window, or the screen tour's host).
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _keyWindow?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _keyWindow = TopLevel.GetTopLevel(this);
+        _keyWindow?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _keyWindow?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _keyWindow = null;
+        base.OnDetachedFromVisualTree(e);
     }
 
     private void OnLoaded(object? sender, LogicalTreeAttachmentEventArgs e)
@@ -234,6 +260,9 @@ public partial class VideoPlayerView : UserControl
         if (e.KeyModifiers != KeyModifiers.None || e.Source is TextBox or ComboBox ||
             (e.Source is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down))
             return;
+        // A focused control of the window outside the player, such as a title bar button, keeps its own keys
+        if (e.Source is InputElement { Focusable: true } outside && outside is not TopLevel && !this.IsVisualAncestorOf(outside))
+            return;
 
         var handled = true;
 
@@ -357,7 +386,7 @@ public partial class VideoPlayerView : UserControl
 
         if (handled)
         {
-            Serilog.Log.Debug("Player key {Key}", e.Key);
+            Serilog.Log.Debug("Player key {Key} on {Control}", e.Key, e.Source?.GetType().Name);
             e.Handled = true;
         }
     }

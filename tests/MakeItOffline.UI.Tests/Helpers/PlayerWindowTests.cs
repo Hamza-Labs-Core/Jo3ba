@@ -4,7 +4,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using FluentAssertions;
+using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Avalonia.Views;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace MakeItOffline.UI.Tests.Helpers;
 
@@ -50,5 +55,57 @@ public class PlayerWindowTests
         library.Close();
         await closed.WaitAsync(TimeSpan.FromSeconds(2));
         player.IsVisible.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The player's keys work wherever the focus is in its window: on macOS it went back to the window itself now and
+    /// then after a click on the video or a change of fullscreen, and F, Esc or Space did nothing.
+    /// </summary>
+    [AvaloniaFact]
+    public void PlayerKeys_WorkWhenTheWindowItselfHasTheFocus()
+    {
+        using var vm = new VideoPlayerViewModel(Substitute.For<IVideoPlayerService>(),
+            Substitute.For<IWatchHistoryRepository>(), NullLogger<VideoPlayerViewModel>.Instance);
+        var window = new Window { Width = 1000, Height = 700, Content = new VideoPlayerView { DataContext = vm } };
+        window.Show();
+        try
+        {
+            window.Focus();
+            window.FocusManager!.GetFocusedElement().Should().Be(window);
+
+            window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, "f");
+            vm.IsFullscreen.Should().BeTrue();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            vm.IsFullscreen.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void PlayerKeys_LeaveAFocusedButtonOutsideThePlayerAlone()
+    {
+        using var vm = new VideoPlayerViewModel(Substitute.For<IVideoPlayerService>(),
+            Substitute.For<IWatchHistoryRepository>(), NullLogger<VideoPlayerViewModel>.Instance);
+        var outside = new Button { Content = "Title bar" };
+        var layout = new DockPanel();
+        DockPanel.SetDock(outside, Dock.Top);
+        layout.Children.Add(outside);
+        layout.Children.Add(new VideoPlayerView { DataContext = vm });
+        var window = new Window { Width = 1000, Height = 700, Content = layout };
+        window.Show();
+        try
+        {
+            outside.Focus().Should().BeTrue();
+
+            window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, "f");
+            vm.IsFullscreen.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }
