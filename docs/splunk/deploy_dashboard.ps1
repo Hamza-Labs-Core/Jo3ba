@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Deploys the Make-It-Offline Dashboard Studio dashboard to Splunk through its REST API.
+    Deploys the Jo3ba Dashboard Studio dashboard to Splunk through its REST API.
 
 .DESCRIPTION
     Posts makeitoffline_dashboard.json as the "makeitoffline_monitoring" view. The REST API is on Splunk's

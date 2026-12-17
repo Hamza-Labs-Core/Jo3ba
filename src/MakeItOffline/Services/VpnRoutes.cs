@@ -71,6 +71,8 @@ internal static class VpnRoutes
         // A user or system yt-dlp config could specify a different proxy or an external downloader.
         options.IgnoreConfig = true;
         ApplyFailFast(options);
+        // Settings → Network's source address or IP version could not reach the gateway on this computer
+        NetworkArguments.ClearForLocalGateway(options);
     }
 
     /// <summary>Seconds a proxied socket may stay silent before yt-dlp gives up on it (yt-dlp's default is 20).</summary>

@@ -27,7 +27,7 @@ public partial class WindowSettings : ObservableObject
     [ObservableProperty]
     private bool _trayNoticeShown;
 
-    /// <summary>Launch Make-It-Offline automatically when signing in to the operating system.</summary>
+    /// <summary>Launch Jo3ba automatically when signing in to the operating system.</summary>
     [ObservableProperty]
     private bool _startWithSystem;
 }

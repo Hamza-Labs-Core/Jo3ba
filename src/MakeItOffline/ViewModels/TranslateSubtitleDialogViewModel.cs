@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.Services.Translation;
 using MakeItOffline.Models.Translation;
 using MakeItOffline.Services.Translation;
 using Microsoft.Extensions.Logging;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -153,7 +154,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
     /// </summary>
     public string SelectedFilesText =>
         SelectedSubtitles.Count == 1
-            ? "1 subtitle file selected"
+            ? Loc.T("TranslateSubtitleDialog.T1SubtitleFileSelected")
             : $"{SelectedSubtitles.Count} subtitle files selected";
 
     /// <summary>
@@ -236,7 +237,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Failed to load translation languages");
-            ErrorMessage = $"Failed to load languages: {ex.Message}";
+            ErrorMessage = Loc.F("TranslateSubtitleDialog.FailedToLoadLanguages", ex.Message);
         }
     }
 
@@ -294,7 +295,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Failed to estimate translation cost");
-            ErrorMessage = $"Failed to estimate cost: {ex.Message}";
+            ErrorMessage = Loc.F("TranslateSubtitleDialog.FailedToEstimateCost", ex.Message);
         }
         finally
         {
@@ -318,7 +319,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         ErrorMessage = null;
         SuccessMessage = null;
         ProgressPercentage = 0;
-        ProgressMessage = "Starting translation...";
+        ProgressMessage = Loc.T("TranslateSubtitleDialog.StartingTranslation");
 
         _cancellationTokenSource = new CancellationTokenSource();
 
@@ -363,11 +364,11 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
             });
 
             ProgressPercentage = 100;
-            ProgressMessage = "Translation complete!";
+            ProgressMessage = Loc.T("TranslateSubtitleDialog.TranslationComplete");
             IsComplete = true;
 
-            SuccessMessage = $"Successfully translated {result.SuccessCount} of {result.Results.Count} files. " +
-                           $"Total cost: ${result.TotalEstimatedCost:F2}";
+            SuccessMessage = Loc.F("TranslateSubtitleDialog.SuccessfullyTranslatedOfFiles", result.SuccessCount, result.Results.Count) +
+                           Loc.F("TranslateSubtitleDialog.TotalCost", result.TotalEstimatedCost);
 
             _logger?.LogInformation(
                 "Translation complete: {Success}/{Total} successful, ${Cost:F2}",
@@ -376,8 +377,8 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         catch (OperationCanceledException)
         {
             _logger?.LogInformation("Translation cancelled by user");
-            ProgressMessage = "Translation cancelled";
-            ErrorMessage = "Translation was cancelled";
+            ProgressMessage = Loc.T("TranslateSubtitleDialog.TranslationCancelled");
+            ErrorMessage = Loc.T("TranslateSubtitleDialog.TranslationWasCancelled");
 
             // Update all to cancelled
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -391,8 +392,8 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Translation failed");
-            ErrorMessage = $"Translation failed: {ex.Message}";
-            ProgressMessage = "Translation failed";
+            ErrorMessage = Loc.F("TranslateSubtitleDialog.TranslationFailed2", ex.Message);
+            ProgressMessage = Loc.T("TranslateSubtitleDialog.TranslationFailed");
         }
         finally
         {

@@ -151,12 +151,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(NewDownloadUrl))
         {
-            FormatListStatus = "Enter a video URL first.";
+            FormatListStatus = Loc.T("MainWindow.EnterAVideoURLFirst");
             return;
         }
 
         IsListingFormats = true;
-        FormatListStatus = "Fetching available formats…";
+        FormatListStatus = Loc.T("MainWindow.FetchingAvailableFormats");
         AvailableVideoFormats.Clear();
         try
         {
@@ -198,7 +198,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isVpnImportBusy;
 
     [ObservableProperty]
-    private string _vpnImportStatus = "Select a folder to import all its Proton WireGuard configs.";
+    private string _vpnImportStatus = Loc.T("MainWindow.SelectAFolderToImport");
 
     [ObservableProperty]
     private string _protonServerSummary = string.Empty;
@@ -332,6 +332,9 @@ public partial class MainWindowViewModel : ViewModelBase
             else
                 Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(Livestreams)));
         }
+
+        if (e.PropertyName is nameof(AppSettings.SubscriptionBackgroundChecks) or null)
+            PostBackgroundCheckStatus();
     }
 
     /// <summary>
@@ -343,7 +346,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             if (Settings?.Bandwidth == null || !Settings.Bandwidth.LimitEnabled)
             {
-                return "Unlimited";
+                return Loc.T("MainWindow.Unlimited");
             }
 
             var kbps = Settings.Bandwidth.LimitKbps;
@@ -368,17 +371,17 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             if (Settings?.Subtitle == null || !Settings.Subtitle.AutoDownload)
             {
-                return "Disabled";
+                return Loc.T("MainWindow.Disabled");
             }
 
             if (Settings.Subtitle.DownloadAllLanguages)
             {
-                return "All available languages";
+                return Loc.T("MainWindow.AllAvailableLanguages");
             }
 
             if (Settings.Subtitle.PreferredLanguages.Count == 0)
             {
-                return "No languages selected";
+                return Loc.T("MainWindow.NoLanguagesSelected");
             }
 
             var languageNames = new System.Collections.Generic.List<string>();
@@ -455,7 +458,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RestartAndApplyAppUpdateCommand))]
     private bool _isRestartingForUpdate;
 
-    public string RestartForUpdateButtonText => IsRestartingForUpdate ? "Restarting…" : "Restart & Update";
+    public string RestartForUpdateButtonText => IsRestartingForUpdate ? Loc.T("MainWindow.Restarting") : Loc.T("Settings.Tools.RestartUpdate");
 
     private bool CanRestartForUpdate => !IsRestartingForUpdate;
 
@@ -488,7 +491,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(UpdateYtDlpCommand))]
     private bool _isUpdatingYtDlp;
 
-    public string YtDlpUpdateButtonText => IsUpdatingYtDlp ? "Updating…" : "Update yt-dlp";
+    public string YtDlpUpdateButtonText => IsUpdatingYtDlp ? Loc.T("MainWindow.Updating") : "Update yt-dlp";
 
     public bool IsYtDlpUpdateNotBusy => !IsUpdatingYtDlp;
 
@@ -537,6 +540,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ApplyLanguage(ILocalizationService localization)
     {
         OnPropertyChanged(nameof(SelectedLanguage));
+        UpdateBackgroundCheckStatus();
         SettingsScreen.ApplyLanguage(localization);
         _libraryViewModel.Filters.FiltersLabel = localization["Action.Filters"];
     }
@@ -738,7 +742,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _notificationService?.ShowEvent(Services.DesktopNotifications.AppEvent.LowDiskSpace, new AppNotification
             {
                 Type = NotificationType.Warning,
-                Title = "Downloads paused: low disk space",
+                Title = Loc.T("MainWindow.DownloadsPausedLowDiskSpace"),
                 Message = message,
                 AutoDismissSeconds = 20
             }, screen: "Queue");
@@ -761,8 +765,11 @@ public partial class MainWindowViewModel : ViewModelBase
         var subscriptionService = App.ServiceProvider?.GetService<ISubscriptionService>()
             ?? new Services.SubscriptionService(channelRepository, playlistRepository, _videoRepository, Settings,
                 App.ServiceProvider?.GetService<IVpnGatewayManager>(), avatarService);
-        var pollingService = new Services.BackgroundPollingService(subscriptionService, Settings);
+        // The running service, so the next check time shown in Settings is the real one
+        var pollingService = App.ServiceProvider?.GetService<BackgroundPollingService>()
+            ?? new Services.BackgroundPollingService(subscriptionService, Settings);
         _pollingService = pollingService;
+        HookBackgroundCheckStatus();
         _scheduledDownloadViewModel = schedules;
         // Checks from the Subscriptions screen judge the download rules too
         var checkRunner = new ChannelCheckRunner(subscriptionService, App.ServiceProvider?.GetService<IDownloadRuleService>(), downloadQueueManager, Settings);
@@ -775,6 +782,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settingsService: _settingsService,
             mirrorService: _mirrorService);
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
+        _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
         HookAutoDelete();
 
         // Wire up navigation events
@@ -928,9 +936,11 @@ public partial class MainWindowViewModel : ViewModelBase
         var subscriptionService = new Services.SubscriptionService(channelRepo, playlistRepo, _videoRepository, Settings);
         var pollingService = new Services.BackgroundPollingService(subscriptionService, Settings);
         _pollingService = pollingService;
+        HookBackgroundCheckStatus();
         _subscriptionsViewModel = new SubscriptionsViewModel(subscriptionService, pollingService,
             folderRepository: App.ServiceProvider?.GetService<IFolderRepository>());
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
+        _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
 
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
@@ -1351,7 +1361,7 @@ public partial class MainWindowViewModel : ViewModelBase
             SaveFolder = SaveFolder,
             Title = "Fetching video info...",
             Status = DownloadStatus.Queued,
-            ProgressInfo = "Fetching info..."
+            ProgressInfo = Loc.T("MainWindow.FetchingInfo")
         };
 
         DownloadItems.Add(downloadItem);
@@ -1545,7 +1555,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_protonVpnExportService == null)
         {
-            VpnImportStatus = "Automatic Proton setup is unavailable. Use folder import instead.";
+            VpnImportStatus = Loc.T("MainWindow.AutomaticProtonSetupIsUnavailable");
             return;
         }
         if (IsVpnImportBusy)
@@ -1553,8 +1563,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         IsVpnImportBusy = true;
         VpnImportStatus = browser == null
-            ? "Preparing automatic Proton setup..."
-            : $"Preparing Proton setup in {browser.Name}...";
+            ? Loc.T("MainWindow.PreparingAutomaticProtonSetup")
+            : Loc.F("MainWindow.PreparingProtonSetupIn", browser.Name);
         _logger.LogInformation("Proton setup requested: Browser={Browser}", browser?.Name ?? "automatic");
         try
         {
@@ -1562,7 +1572,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var result = await _protonVpnExportService.RunSetupAsync(browser?.Path, progress);
             VpnImportStatus = result.Success
                 ? result.Message
-                : $"Automatic setup failed: {result.Message} You can still use folder import.";
+                : Loc.F("MainWindow.AutomaticSetupFailedYouCan", result.Message);
             OnPropertyChanged(nameof(ManagedVpnRoutes));
             OnPropertyChanged(nameof(HasManagedVpnRoutes));
             OnPropertyChanged(nameof(AvailableVpnRoutes));
@@ -1571,7 +1581,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unexpected failure during automatic Proton setup");
-            VpnImportStatus = $"Automatic setup failed: {ex.Message}. Use folder import instead.";
+            VpnImportStatus = Loc.F("MainWindow.AutomaticSetupFailedUseFolder", ex.Message);
         }
         finally
         {
@@ -1608,14 +1618,14 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var count = await _vpnGatewayManager.UnblockProtonServersAsync();
             VpnImportStatus = count == 0
-                ? "No Proton servers were blocked."
+                ? Loc.T("MainWindow.NoProtonServersWereBlocked")
                 : $"Cleared {count} blocked Proton {(count == 1 ? "server" : "servers")}.";
             await RefreshProtonServerSummaryAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to clear blocked VPN servers");
-            VpnImportStatus = $"Could not clear blocked servers: {ex.Message}";
+            VpnImportStatus = Loc.F("MainWindow.CouldNotClearBlockedServers", ex.Message);
         }
     }
 
@@ -1623,12 +1633,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_vpnGatewayManager == null)
         {
-            VpnImportStatus = "The VPN gateway manager is unavailable.";
+            VpnImportStatus = Loc.T("MainWindow.TheVPNGatewayManagerIs");
             return;
         }
 
         IsVpnImportBusy = true;
-        VpnImportStatus = "Importing all WireGuard configs...";
+        VpnImportStatus = Loc.T("MainWindow.ImportingAllWireGuardConfigs");
         try
         {
             var result = await _vpnGatewayManager.ImportWireGuardConfigsFromFolderAsync(folder);
@@ -1642,7 +1652,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to bulk import WireGuard configs");
-            VpnImportStatus = $"Import failed: {ex.Message}";
+            VpnImportStatus = Loc.F("ImportWizard.ImportFailed2", ex.Message);
         }
         finally
         {
@@ -1659,7 +1669,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             if (await _vpnGatewayManager.RemoveRouteAsync(route.Name))
             {
-                VpnImportStatus = $"Removed {route.Name}.";
+                VpnImportStatus = Loc.F("MainWindow.Removed", route.Name);
                 OnPropertyChanged(nameof(ManagedVpnRoutes));
                 OnPropertyChanged(nameof(HasManagedVpnRoutes));
                 OnPropertyChanged(nameof(AvailableVpnRoutes));
@@ -1668,7 +1678,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to remove managed VPN route");
-            VpnImportStatus = $"Remove failed: {ex.Message}";
+            VpnImportStatus = Loc.F("MainWindow.RemoveFailed", ex.Message);
         }
     }
 
@@ -1689,7 +1699,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (item != null)
         {
             item.Status = DownloadStatus.Cancelled;
-            item.ProgressInfo = "Cancelled";
+            item.ProgressInfo = Loc.T("MainWindow.Cancelled");
         }
     }
 
@@ -1832,7 +1842,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             IsAppUpdateAvailable = false;
             IsAppUpdateReadyToRestart = true;
-            AppUpdateStatusText = $"Ready to install v{staged.Version}. Restart to apply.";
+            AppUpdateStatusText = Loc.F("MainWindow.ReadyToInstallVRestart", staged.Version);
         }
     }
 
@@ -1842,22 +1852,22 @@ public partial class MainWindowViewModel : ViewModelBase
         var updater = _appUpdateService ?? App.ServiceProvider?.GetService(typeof(IAppUpdateService)) as IAppUpdateService;
         if (updater == null)
         {
-            AppUpdateStatusText = "Update service is unavailable.";
+            AppUpdateStatusText = Loc.T("MainWindow.UpdateServiceIsUnavailable");
             return;
         }
 
         try
         {
             IsCheckingAppUpdate = true;
-            AppUpdateStatusText = "Checking for Jo3ba updates...";
+            AppUpdateStatusText = Loc.T("MainWindow.CheckingForJo3baUpdates");
 
             var result = await updater.CheckForUpdatesAsync();
             _latestAppUpdateCheck = result;
 
             if (!result.Success)
             {
-                AppUpdateStatusText = result.ErrorMessage ?? "Failed to check for app updates.";
-                _notificationService?.ShowWarning("App Update Check Failed", AppUpdateStatusText);
+                AppUpdateStatusText = result.ErrorMessage ?? Loc.T("MainWindow.FailedToCheckForApp");
+                _notificationService?.ShowWarning(Loc.T("MainWindow.AppUpdateCheckFailed"), AppUpdateStatusText);
                 return;
             }
 
@@ -1875,20 +1885,20 @@ public partial class MainWindowViewModel : ViewModelBase
                 IsAppUpdateAvailable = result.CanDownloadInApp;
                 IsAppUpdateReadyToRestart = false;
                 AppUpdateStatusText = result.CanDownloadInApp
-                    ? $"Update available: v{result.LatestVersion}"
-                    : $"Update v{result.LatestVersion} is available on GitHub.";
+                    ? Loc.F("MainWindow.UpdateAvailableV", result.LatestVersion)
+                    : Loc.F("MainWindow.UpdateVIsAvailableOn", result.LatestVersion);
             }
             else
             {
                 IsAppUpdateAvailable = false;
                 IsAppUpdateReadyToRestart = false;
-                AppUpdateStatusText = $"You're up to date (v{result.CurrentVersion}).";
+                AppUpdateStatusText = Loc.F("MainWindow.YouReUpToDate", result.CurrentVersion);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking for app updates");
-            AppUpdateStatusText = $"Error checking for updates: {ex.Message}";
+            AppUpdateStatusText = Loc.F("MainWindow.ErrorCheckingForUpdates", ex.Message);
         }
         finally
         {
@@ -1905,7 +1915,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var updater = YtDlpUpdater ?? App.ServiceProvider?.GetService(typeof(IUpdateService)) as IUpdateService;
         if (updater == null)
         {
-            YtDlpUpdateStatusText = "Update service is unavailable.";
+            YtDlpUpdateStatusText = Loc.T("MainWindow.UpdateServiceIsUnavailable");
             YtDlpUpdateSucceeded = false;
             return;
         }
@@ -1915,7 +1925,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             IsUpdatingYtDlp = true;
             YtDlpUpdateSucceeded = null;
-            YtDlpUpdateStatusText = "Updating yt-dlp…";
+            YtDlpUpdateStatusText = Loc.T("MainWindow.UpdatingYtDlp");
             _logger.LogInformation("User started a yt-dlp update from Settings: Installed={Version}", before);
 
             var success = await updater.UpdateYtDlpAsync();
@@ -1940,11 +1950,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var updated = !string.IsNullOrEmpty(before) && !string.Equals(before, version, StringComparison.OrdinalIgnoreCase);
             YtDlpUpdateStatusText = updated
-                ? $"Updated yt-dlp from {before} to {version}."
+                ? Loc.F("MainWindow.UpdatedYtDlpFromTo", before, version)
                 : $"yt-dlp {version} is the latest version.";
             YtDlpUpdateSucceeded = true;
             // A toast too, since the result line can be out of view and a check that finds nothing new is quick
-            _notificationService?.ShowSuccess(updated ? "yt-dlp updated" : "yt-dlp is up to date", YtDlpUpdateStatusText);
+            _notificationService?.ShowSuccess(updated ? Loc.T("MainWindow.YtDlpUpdated") : Loc.T("MainWindow.YtDlpIsUpToDate"), YtDlpUpdateStatusText);
             _logger.LogInformation("yt-dlp update from Settings finished: {Before} -> {After}", before, version);
         }
         catch (Exception ex)
@@ -1977,7 +1987,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             IsDownloadingAppUpdate = true;
             AppUpdateProgress = 0;
-            AppUpdateStatusText = $"Downloading v{_latestAppUpdateCheck.LatestVersion}...";
+            AppUpdateStatusText = Loc.F("MainWindow.DownloadingV", _latestAppUpdateCheck.LatestVersion);
 
             using var progress = new Common.OperationProgress<AppUpdateDownloadProgress>(p =>
             {
@@ -1990,21 +2000,21 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 IsAppUpdateAvailable = false;
                 IsAppUpdateReadyToRestart = true;
-                AppUpdateStatusText = $"Update v{staged.Version} verified and ready. Restart to apply.";
+                AppUpdateStatusText = Loc.F("MainWindow.UpdateVVerifiedAndReady", staged.Version);
                 _notificationService?.ShowSuccess(
-                    "Update Ready",
-                    $"Jo3ba v{staged.Version} is staged. Click Restart & Update to install.");
+                    Loc.T("MainWindow.UpdateReady"),
+                    Loc.F("MainWindow.Jo3baVIsStagedClick", staged.Version));
             }
             else
             {
-                AppUpdateStatusText = updater.LastErrorMessage ?? "Update failed. See Queue → Terminal for output.";
+                AppUpdateStatusText = updater.LastErrorMessage ?? Loc.T("MainWindow.UpdateFailedSeeQueueTerminal");
                 AppUpdateService.ShowAppUpdateFailure(_notificationService, updater);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error downloading app update");
-            AppUpdateStatusText = $"Update failed: {ex.Message}";
+            AppUpdateStatusText = Loc.F("MainWindow.UpdateFailed", ex.Message);
             AppUpdateService.ShowAppUpdateFailure(_notificationService, updater, ex.Message);
         }
         finally
@@ -2023,7 +2033,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var updater = AppUpdater ?? _appUpdateService ?? App.ServiceProvider?.GetService(typeof(IAppUpdateService)) as IAppUpdateService;
         if (updater?.StagedUpdate is not { } staged)
         {
-            AppUpdateStatusText = "No downloaded update is ready to install.";
+            AppUpdateStatusText = Loc.T("MainWindow.NoDownloadedUpdateIsReady");
             IsAppUpdateReadyToRestart = false;
             return;
         }
@@ -2037,21 +2047,21 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (shutdown == null)
         {
-            AppUpdateStatusText = "Could not close the app to install the update. Close it and open it again.";
+            AppUpdateStatusText = Loc.T("MainWindow.CouldNotCloseTheApp");
             return;
         }
 
         _logger.LogInformation("User pressed Restart & Update: Version={Version}", staged.Version);
         IsRestartingForUpdate = true;
-        AppUpdateStatusText = $"Closing to install v{staged.Version}. The app opens again by itself in a few seconds.";
+        AppUpdateStatusText = Loc.F("MainWindow.ClosingToInstallVThe", staged.Version);
         // A toast as well: Restart & Update is also on the "Update ready" toast, away from Settings
-        _notificationService?.ShowInfo("Installing the update", AppUpdateStatusText);
+        _notificationService?.ShowInfo(Loc.T("MainWindow.InstallingTheUpdate"), AppUpdateStatusText);
         await Task.Delay(RestartPaintDelay);
 
         if (!updater.LaunchUpdateAndShutdown(staged, shutdown, out var error))
         {
             IsRestartingForUpdate = false;
-            AppUpdateStatusText = error ?? "Could not start the updater.";
+            AppUpdateStatusText = error ?? Loc.T("MainWindow.CouldNotStartTheUpdater");
             _logger.LogWarning("Restart & Update could not start the updater: {Error}", AppUpdateStatusText);
             AppUpdateService.ShowAppUpdateFailure(_notificationService, updater, AppUpdateStatusText);
         }

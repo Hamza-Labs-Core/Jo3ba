@@ -22,7 +22,7 @@ public sealed class SplunkEnvironmentSettingsTests
         splunk!.Enabled.Should().BeTrue();
         splunk.Host.Should().Be("https://127.0.0.1:8088");
         splunk.Index.Should().Be("main");
-        splunk.Source.Should().Be("makeitoffline");
+        splunk.Source.Should().Be("jo3ba");
         splunk.SourceType.Should().Be("_json");
         splunk.SkipCertificateValidation.Should().BeFalse();
     }

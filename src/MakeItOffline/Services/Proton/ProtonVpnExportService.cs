@@ -12,7 +12,7 @@ public interface IProtonVpnExportService
 {
     /// <summary>
     /// Signs in to Proton in a browser, stores every server on the account's plan, creates the
-    /// Make-It-Offline WireGuard key on first run, and sets up the pool connections.
+    /// Jo3ba WireGuard key on first run, and sets up the pool connections.
     /// </summary>
     /// <param name="browserPath">Browser to sign in with; null tries installed browsers in automatic order (Brave first).</param>
     Task<ProtonSetupResult> RunSetupAsync(

@@ -16,7 +16,7 @@ public enum LogKind
     /// <summary>The app log (app-*.log): addresses, titles, names and paths are hidden, so it can be shared.</summary>
     Shareable,
 
-    /// <summary>The full log (makeitoffline-*.log): every detail, including addresses, titles and paths.</summary>
+    /// <summary>The full log (jo3ba-*.log): every detail, including addresses, titles and paths.</summary>
     Full
 }
 
@@ -33,10 +33,10 @@ public static class AppLog
     public const string ShareableFilePattern = "app-*.log";
 
     /// <summary>Files of the full log.</summary>
-    public const string FullFilePattern = "makeitoffline-*.log";
+    public const string FullFilePattern = "jo3ba-*.log";
 
     /// <summary>The folder the app writes its log files to.</summary>
-    public static string Folder => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "logs");
+    public static string Folder => Path.Combine(AppPaths.LocalDataFolder, "logs");
 
     /// <summary>The newest file of the log, or null when there is none.</summary>
     public static string? LatestFile(LogKind kind = LogKind.Shareable, string? folder = null)

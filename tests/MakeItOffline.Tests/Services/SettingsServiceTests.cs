@@ -19,7 +19,7 @@ public class SettingsServiceTests : IDisposable
         Directory.CreateDirectory(tempDir);
 
         // Every test uses its own settings file; the real user settings are never touched
-        _testSettingsPath = Path.Combine(tempDir, "Make-It-Offline", "settings.json");
+        _testSettingsPath = Path.Combine(tempDir, AppPaths.FolderName, "settings.json");
 
         // Create the test directory structure
         Directory.CreateDirectory(Path.GetDirectoryName(_testSettingsPath)!);
@@ -202,7 +202,7 @@ public class SettingsServiceTests : IDisposable
         // Assert
         path.Should().NotBeNullOrEmpty();
         path.Should().EndWith("settings.json");
-        path.Should().Contain("Make-It-Offline");
+        path.Should().Contain(AppPaths.FolderName);
     }
 
     [Fact]

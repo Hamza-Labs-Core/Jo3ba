@@ -92,17 +92,17 @@ public sealed class TrayIconController : IDisposable
     {
         var menu = new NativeMenu();
         void Add(string header, System.Windows.Input.ICommand command) => menu.Items.Add(new NativeMenuItem(header) { Command = command });
-        Add("Show/Hide window", _viewModel.ShowHideWindowCommand);
-        Add("Add download…", _viewModel.AddDownloadCommand);
+        Add(Loc.T("TrayIconController.ShowHideWindow"), _viewModel.ShowHideWindowCommand);
+        Add(Loc.T("TrayIconController.AddDownload"), _viewModel.AddDownloadCommand);
         menu.Items.Add(new NativeMenuItemSeparator());
-        Add("Pause all", _viewModel.PauseAllCommand);
-        Add("Resume all", _viewModel.ResumeAllCommand);
-        Add("Check all subscriptions", _viewModel.CheckAllSubscriptionsCommand);
-        Add("Open downloads folder", _viewModel.OpenDownloadsFolderCommand);
+        Add(Loc.T("Queue.PauseAll"), _viewModel.PauseAllCommand);
+        Add(Loc.T("Queue.ResumeAll"), _viewModel.ResumeAllCommand);
+        Add(Loc.T("TrayIconController.CheckAllSubscriptions"), _viewModel.CheckAllSubscriptionsCommand);
+        Add(Loc.T("TrayIconController.OpenDownloadsFolder"), _viewModel.OpenDownloadsFolderCommand);
         menu.Items.Add(new NativeMenuItemSeparator());
         Add("Quit", _viewModel.QuitCommand);
 
-        using var stream = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
+        using var stream = AssetLoader.Open(new Uri("avares://Jo3ba/Assets/Brand/jo3ba.ico"));
         return new TrayIcon
         {
             Icon = new WindowIcon(stream),

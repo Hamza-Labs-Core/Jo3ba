@@ -44,17 +44,17 @@ public partial class SiteLoginRow : ObservableObject
     /// <summary>The saved password cannot be read on this computer (restored from another one): enter it again.</summary>
     public bool NeedsReentry { get; }
 
-    public string Method => UsesCookies ? "Cookies file" : "Password";
+    public string Method => UsesCookies ? Loc.T("Settings.SiteLogins.CookiesFile") : Loc.T("Common.Password");
 
     public string Summary => UsesCookies
-        ? $"Cookies file: {CookiesFile}"
-        : string.IsNullOrWhiteSpace(Username) ? "Password" : $"Password for {Username}";
+        ? Loc.F("SiteLogins.CookiesFile", CookiesFile)
+        : string.IsNullOrWhiteSpace(Username) ? Loc.T("Common.Password") : Loc.F("SiteLogins.PasswordFor", Username);
 
-    public string EditTip => $"Edit the login for {Site}";
+    public string EditTip => Loc.F("SiteLogins.EditTheLoginFor", Site);
 
-    public string RemoveTip => $"Remove the login for {Site}";
+    public string RemoveTip => Loc.F("SiteLogins.RemoveTheLoginFor", Site);
 
-    public string EnabledLabel => $"Use the login for {Site}";
+    public string EnabledLabel => Loc.F("SiteLogins.UseTheLoginFor", Site);
 
     [ObservableProperty]
     private bool _isEnabled;
@@ -143,11 +143,11 @@ public partial class SiteLoginsViewModel : ViewModelBase
 
     public char PasswordChar => IsPasswordRevealed ? '\0' : '•';
 
-    public string FormTitle => EditingId == null ? "New site login" : "Edit site login";
+    public string FormTitle => EditingId == null ? Loc.T("SiteLogins.NewSiteLogin") : Loc.T("SiteLogins.EditSiteLogin");
 
     public string PasswordHint => EditingId == null
-        ? "Kept in your system's secret store, never shown again."
-        : "Leave empty to keep the saved password.";
+        ? Loc.T("SiteLogins.KeptInYourSystemS")
+        : Loc.T("SiteLogins.LeaveEmptyToKeepThe");
 
     public async Task LoadAsync()
     {
@@ -165,7 +165,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not load the site logins");
-            StatusText = $"Could not load the site logins: {ex.Message}";
+            StatusText = Loc.F("SiteLogins.CouldNotLoadTheSite", ex.Message);
         }
     }
 
@@ -202,7 +202,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
         FormCookiesFile = row.CookiesFile ?? string.Empty;
         CookiesFileHint = null;
         IsPasswordRevealed = false;
-        FormError = row.NeedsReentry ? "The saved password cannot be read on this computer. Enter it again." : null;
+        FormError = row.NeedsReentry ? Loc.T("SiteLogins.TheSavedPasswordCannotBe") : null;
         IsFormOpen = true;
     }
 
@@ -235,13 +235,13 @@ public partial class SiteLoginsViewModel : ViewModelBase
                     plainPassword: UseCookiesFile ? string.Empty : FormPassword.Length > 0 ? FormPassword : null,
                     useCookies: UseCookiesFile,
                     cookiesFilePath: UseCookiesFile ? FormCookiesFile.Trim() : string.Empty);
-                StatusText = $"Login for {domain} saved.";
+                StatusText = Loc.F("SiteLogins.LoginForSaved", domain);
             }
             else
             {
                 await _credentials.AddCredentialAsync(domain, FormUsername.Trim(), UseCookiesFile ? string.Empty : FormPassword,
                     UseCookiesFile, UseCookiesFile ? FormCookiesFile.Trim() : null);
-                StatusText = $"Login for {domain} added. Downloads from {domain} use it from now on.";
+                StatusText = Loc.F("SiteLogins.LoginForAddedDownloadsFrom", domain, domain);
             }
 
             _logger.LogInformation("Site login saved: {Domain}, Cookies={Cookies}", domain, UseCookiesFile);
@@ -252,7 +252,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
         {
             // The type and message of a store error; never the password
             _logger.LogError("Could not save the login for {Domain}: {ErrorType}: {Message}", domain, ex.GetType().Name, ex.Message);
-            StatusText = $"Could not save the login for {domain}: {ex.Message}";
+            StatusText = Loc.F("SiteLogins.CouldNotSaveTheLogin", domain, ex.Message);
         }
         finally
         {
@@ -265,18 +265,18 @@ public partial class SiteLoginsViewModel : ViewModelBase
     private string? Validate(string domain)
     {
         if (string.IsNullOrWhiteSpace(FormSite))
-            return "Enter the site, e.g. vimeo.com or a video's address.";
+            return Loc.T("SiteLogins.EnterTheSiteEG");
         if (string.IsNullOrEmpty(domain))
             return $"'{FormSite.Trim()}' is not a site address.";
         if (EditingId == null && Logins.Any(l => string.Equals(l.Site, domain, StringComparison.OrdinalIgnoreCase)))
             return $"There is already a login for {domain}. Edit it instead.";
         if (UseCookiesFile)
-            return string.IsNullOrWhiteSpace(FormCookiesFile) ? "Choose the cookies file (cookies.txt, Netscape format)." : null;
+            return string.IsNullOrWhiteSpace(FormCookiesFile) ? Loc.T("SiteLogins.ChooseTheCookiesFileCookies") : null;
         if (string.IsNullOrWhiteSpace(FormUsername))
-            return "Enter the username or email.";
+            return Loc.T("SiteLogins.EnterTheUsernameOrEmail");
         var needsPassword = EditingId == null
                             || Logins.FirstOrDefault(l => l.Id == EditingId) is { UsesCookies: true } or { NeedsReentry: true };
-        return needsPassword && string.IsNullOrEmpty(FormPassword) ? "Enter the password." : null;
+        return needsPassword && string.IsNullOrEmpty(FormPassword) ? Loc.T("SiteLogins.EnterThePassword") : null;
     }
 
     [RelayCommand]
@@ -288,12 +288,12 @@ public partial class SiteLoginsViewModel : ViewModelBase
         try
         {
             await _credentials.DeleteCredentialAsync(row.Id);
-            StatusText = $"Login for {row.Site} removed.";
+            StatusText = Loc.F("SiteLogins.LoginForRemoved", row.Site);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not remove the login for {Domain}", row.Site);
-            StatusText = $"Could not remove the login for {row.Site}: {ex.Message}";
+            StatusText = Loc.F("SiteLogins.CouldNotRemoveTheLogin", row.Site, ex.Message);
         }
 
         await LoadAsync();
@@ -311,9 +311,9 @@ public partial class SiteLoginsViewModel : ViewModelBase
         {
             file = await FilePickers.PickFileAsync(owner, new FilePickerOpenOptions
             {
-                Title = "Cookies file for this site (cookies.txt, Netscape format)",
+                Title = Loc.T("SiteLogins.CookiesFileForThisSite"),
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("Cookies files") { Patterns = ["*.txt"] }, FilePickerFileTypes.All]
+                FileTypeFilter = [new FilePickerFileType(Loc.T("SiteLogins.CookiesFiles")) { Patterns = ["*.txt"] }, FilePickerFileTypes.All]
             });
         }
         else
@@ -353,7 +353,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not look for cookies files");
-            CookiesFileHint = $"Could not look for cookies files: {ex.Message}";
+            CookiesFileHint = Loc.F("SiteLogins.CouldNotLookForCookies", ex.Message);
             return;
         }
 
@@ -361,21 +361,21 @@ public partial class SiteLoginsViewModel : ViewModelBase
         var best = found.FirstOrDefault();
         if (best == null)
         {
-            CookiesFileHint = $"No cookies file found in {places}. Export one from your browser with a cookies.txt extension while signed in, then choose it with Browse.";
+            CookiesFileHint = Loc.F("SiteLogins.NoCookiesFileFoundIn", places);
             return;
         }
 
         if (!string.IsNullOrEmpty(domain) && !best.HasSite)
         {
-            CookiesFileHint = $"Found {found.Count} cookies file(s) in {places}, but none has cookies for {domain}. Export one while signed in to {domain}.";
+            CookiesFileHint = Loc.F("SiteLogins.FoundCookiesFileSIn", found.Count, places, domain, domain);
             return;
         }
 
         FormCookiesFile = best.Path;
         var others = found.Count(f => f.HasSite == best.HasSite) - 1;
-        CookiesFileHint = $"Found {Path.GetFileName(best.Path)} in {best.FolderName}" +
+        CookiesFileHint = Loc.F("SiteLogins.FoundIn", Path.GetFileName(best.Path), best.FolderName) +
                           (best.HasSite ? $", with cookies for {domain}." : ".") +
-                          (others > 0 ? $" It's the newest of {others + 1}; choose another with Browse." : string.Empty);
+                          (others > 0 ? Loc.F("SiteLogins.ItSTheNewestOf", others + 1) : string.Empty);
     }
 
     private async void OnRowEnabledChanged(SiteLoginRow row)
@@ -383,13 +383,13 @@ public partial class SiteLoginsViewModel : ViewModelBase
         try
         {
             await _credentials.UpdateCredentialAsync(row.Id, isEnabled: row.IsEnabled);
-            StatusText = row.IsEnabled ? $"Login for {row.Site} turned on." : $"Login for {row.Site} turned off.";
+            StatusText = row.IsEnabled ? Loc.F("SiteLogins.LoginForTurnedOn", row.Site) : Loc.F("SiteLogins.LoginForTurnedOff", row.Site);
             _logger.LogInformation("Site login {Domain} enabled: {Enabled}", row.Site, row.IsEnabled);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not change the login for {Domain}", row.Site);
-            StatusText = $"Could not change the login for {row.Site}: {ex.Message}";
+            StatusText = Loc.F("SiteLogins.CouldNotChangeTheLogin", row.Site, ex.Message);
         }
     }
 }

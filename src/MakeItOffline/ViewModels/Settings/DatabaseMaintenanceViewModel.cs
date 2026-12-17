@@ -51,7 +51,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
     {
         IsBusy = true;
         IsError = false;
-        StatusText = "Checking database integrity…";
+        StatusText = Loc.T("DatabaseMaintenance.CheckingDatabaseIntegrity");
         _logger.LogInformation("Check database chosen in Settings");
         try
         {
@@ -59,9 +59,9 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
             if (report.IsHealthy)
             {
                 var reclaimHint = report.ReclaimableBytes >= 1024 * 1024
-                    ? $" ({FormatBytes(report.ReclaimableBytes)} reclaimable via Tidy & compact)"
+                    ? Loc.F("DatabaseMaintenance.ReclaimableViaTidyCompact", FormatBytes(report.ReclaimableBytes))
                     : string.Empty;
-                StatusText = $"Database is healthy ({FormatBytes(report.DatabaseBytes)}){reclaimHint} — checked in {report.ElapsedMilliseconds} ms.";
+                StatusText = Loc.F("DatabaseMaintenance.DatabaseIsHealthyCheckedIn", FormatBytes(report.DatabaseBytes), reclaimHint, report.ElapsedMilliseconds);
             }
             else
             {
@@ -70,7 +70,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
                                       string.Equals(report.IntegrityMessages[0], "ok", StringComparison.OrdinalIgnoreCase)
                     ? "SQLite pages OK"
                     : string.Join("; ", report.IntegrityMessages.Take(3));
-                StatusText = $"Issues found: {integrityDetail}; {report.ForeignKeyIssues} foreign-key issue(s), {report.OrphanedLinks} orphaned link(s). Run Tidy & compact or restore a backup.";
+                StatusText = Loc.F("DatabaseMaintenance.IssuesFoundForeignKeyIssue", integrityDetail, report.ForeignKeyIssues, report.OrphanedLinks);
             }
 
             _logger.LogInformation(
@@ -80,7 +80,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
         catch (Exception ex)
         {
             IsError = true;
-            StatusText = $"Could not check the database: {ex.Message}";
+            StatusText = Loc.F("DatabaseMaintenance.CouldNotCheckTheDatabase", ex.Message);
             _logger.LogError(ex, "Could not check the database");
         }
         finally
@@ -94,7 +94,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
     {
         IsBusy = true;
         IsError = false;
-        StatusText = "Tidying and compacting the database…";
+        StatusText = Loc.T("DatabaseMaintenance.TidyingAndCompactingTheDatabase");
         _logger.LogInformation("Tidy & compact database chosen in Settings");
         try
         {
@@ -105,7 +105,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
             var spaceText = result.BytesReclaimed > 0
                 ? $"{FormatBytes(result.BytesReclaimed)} reclaimed (now {FormatBytes(result.BytesAfter)})"
                 : $"size {FormatBytes(result.BytesAfter)}";
-            StatusText = $"Database tidied and compacted: {orphanText}, {spaceText} in {result.ElapsedMilliseconds} ms.";
+            StatusText = Loc.F("DatabaseMaintenance.DatabaseTidiedAndCompactedIn", orphanText, spaceText, result.ElapsedMilliseconds);
             _logger.LogInformation(
                 "Database tidy completed from Settings: OrphanedRowsRemoved={Removed}, BytesReclaimed={Reclaimed}, ElapsedMs={ElapsedMs}",
                 result.OrphanedRowsRemoved, result.BytesReclaimed, result.ElapsedMilliseconds);
@@ -113,7 +113,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
         catch (Exception ex)
         {
             IsError = true;
-            StatusText = $"Could not tidy the database: {ex.Message}";
+            StatusText = Loc.F("DatabaseMaintenance.CouldNotTidyTheDatabase", ex.Message);
             _logger.LogError(ex, "Could not tidy the database");
         }
         finally

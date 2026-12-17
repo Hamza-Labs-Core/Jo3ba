@@ -4,19 +4,19 @@
     <!-- Copy what is shown, copy the app's log, open the log folder: wherever the app shows what happened -->
     <StackPanel Orientation="Horizontal" Spacing="6">
         <Button x:Name="CopyTextButton" Click="CopyText_Click" Padding="10,4"
-                ToolTip.Tip="Copy this to the clipboard" />
+                ToolTip.Tip="{DynamicResource Loc.LogActions.CopyThisToTheClipboard}" />
         <!-- Copy log copies the shareable log; the full log, with addresses, titles and paths, is in its menu -->
-        <Button x:Name="CopyLogButton" Content="Copy log" Click="CopyLog_Click" Padding="10,4"
-                AutomationProperties.Name="Copy log">
+        <Button x:Name="CopyLogButton" Content="{DynamicResource Loc.LogActions.CopyLog}" Click="CopyLog_Click" Padding="10,4"
+                AutomationProperties.Name="{DynamicResource Loc.LogActions.CopyLog}">
             <Button.ContextMenu>
                 <ContextMenu>
-                    <MenuItem x:Name="CopyFullLogItem" Header="Copy full log (shows addresses, titles and paths)"
+                    <MenuItem x:Name="CopyFullLogItem" Header="{DynamicResource Loc.LogActions.CopyFullLogShowsAddresses}"
                               Click="CopyFullLog_Click"
-                              AutomationProperties.Name="Copy full log" />
+                              AutomationProperties.Name="{DynamicResource Loc.LogActions.CopyFullLog}" />
                 </ContextMenu>
             </Button.ContextMenu>
         </Button>
-        <Button x:Name="OpenLogFolderButton" Content="Open log folder" Click="OpenLogFolder_Click" Padding="10,4"
-                AutomationProperties.Name="Open log folder" />
+        <Button x:Name="OpenLogFolderButton" Content="{DynamicResource Loc.LogActions.OpenLogFolder}" Click="OpenLogFolder_Click" Padding="10,4"
+                AutomationProperties.Name="{DynamicResource Loc.LogActions.OpenLogFolder}" />
     </StackPanel>
 </UserControl>

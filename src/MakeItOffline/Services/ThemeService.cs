@@ -81,7 +81,7 @@ public class ThemeService : IThemeService
             }
 
             // Create resource include for the new theme
-            var themeUri = new Uri($"avares://MakeItOffline.Avalonia/Themes/{themeName}Theme.axaml");
+            var themeUri = new Uri($"avares://Jo3ba/Themes/{themeName}Theme.axaml");
             var theme = new ResourceInclude(themeUri)
             {
                 Source = themeUri

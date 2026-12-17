@@ -98,7 +98,7 @@ public static class PlayerWindow
 
     internal static Window CreateWindow(string title, out ContentControl surface)
     {
-        using var icon = AssetLoader.Open(new Uri("avares://MakeItOffline.Avalonia/Assets/Brand/jo3ba.ico"));
+        using var icon = AssetLoader.Open(new Uri("avares://Jo3ba/Assets/Brand/jo3ba.ico"));
         var window = new Window
         {
             Title = title,
@@ -114,7 +114,7 @@ public static class PlayerWindow
             VerticalContentAlignment = global::Avalonia.Layout.VerticalAlignment.Stretch,
             Content = new TextBlock
             {
-                Text = "Loading video player…",
+                Text = Loc.T("Player.LoadingVideoPlayer"),
                 HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
                 VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
             }

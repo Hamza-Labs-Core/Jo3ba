@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
@@ -11,7 +12,7 @@ using MakeItOffline.Avalonia.Models.Search;
 namespace MakeItOffline.Avalonia.Data;
 
 /// <summary>
-/// Entity Framework DbContext for Make-It-Offline database
+/// Entity Framework DbContext for Jo3ba database
 /// </summary>
 public class MakeItOfflineDbContext : DbContext
 {
@@ -157,6 +158,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasKey(v => v.Id);
             entity.Property(v => v.Url).IsRequired().HasMaxLength(2000);
             entity.Property(v => v.Title).IsRequired().HasMaxLength(500);
+            entity.Property(v => v.OriginalTitle).HasMaxLength(500);
             entity.Property(v => v.Description).HasMaxLength(5000);
             entity.Property(v => v.ThumbnailUrl).HasMaxLength(2000);
             entity.Property(v => v.FilePath).HasMaxLength(1000);
@@ -221,6 +223,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasKey(c => c.Id);
             entity.Property(c => c.Url).IsRequired().HasMaxLength(2000);
             entity.Property(c => c.Name).IsRequired().HasMaxLength(200);
+            entity.Property(c => c.CustomName).HasMaxLength(200);
             entity.Property(c => c.ChannelId).HasMaxLength(200);
             entity.Property(c => c.Description).HasMaxLength(5000);
             entity.Property(c => c.DownloadFolder).HasMaxLength(1000);
@@ -248,6 +251,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasKey(p => p.Id);
             entity.Property(p => p.Url).IsRequired().HasMaxLength(2000);
             entity.Property(p => p.Name).IsRequired().HasMaxLength(200);
+            entity.Property(p => p.CustomName).HasMaxLength(200);
             entity.Property(p => p.PlaylistId).HasMaxLength(200);
             entity.Property(p => p.Description).HasMaxLength(5000);
             entity.Property(p => p.DownloadFolder).HasMaxLength(1000);
@@ -387,6 +391,8 @@ public class MakeItOfflineDbContext : DbContext
             // SchemaRepair adds these to older databases as 0 (Settings) and null (Settings): downloads stay as they were
             entity.Property(p => p.SubtitleFormat).HasConversion<string>().HasMaxLength(20);
             entity.Property(p => p.SponsorBlockMode).HasConversion<string>().HasMaxLength(20);
+            // Added to older databases as 0 (off) and null (nothing removed)
+            entity.Property(p => p.RemoveChapters).HasMaxLength(500);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);
@@ -652,6 +658,58 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasIndex(c => new { c.SiteDomain, c.IsEnabled }); // For fast credential lookups
             entity.HasIndex(c => c.CreatedAt);
         });
+
+        MapLegacyPaths(modelBuilder);
+    }
+
+    /// <summary>
+    /// Paths stored before the data folders were renamed still name the Make-It-Offline folder (in a library from
+    /// then, or a backup from then that was restored). They are read as the same place in the Jo3ba folder
+    /// (<see cref="Services.AppPaths.MapLegacy"/>) and written as they are given, so the file is never rewritten for
+    /// the rename. Some of the web addresses can hold a local file too (a thumbnail saved by the app).
+    /// </summary>
+    private static void MapLegacyPaths(ModelBuilder modelBuilder)
+    {
+        var converter = new ValueConverter<string?, string?>(v => v, v => Services.AppPaths.MapLegacy(v));
+        var requiredConverter = new ValueConverter<string, string>(v => v, v => Services.AppPaths.MapLegacy(v));
+
+        modelBuilder.Entity<Video>(e =>
+        {
+            e.Property(v => v.FilePath).HasConversion(converter);
+            e.Property(v => v.PartialFilePath).HasConversion(converter);
+            e.Property(v => v.ThumbnailFilePath).HasConversion(converter);
+            e.Property(v => v.ThumbnailUrl).HasConversion(converter);
+            e.Property(v => v.InfoJsonPath).HasConversion(converter);
+            e.Property(v => v.ArchivePath).HasConversion(converter);
+        });
+        modelBuilder.Entity<Channel>(e =>
+        {
+            e.Property(c => c.ThumbnailFilePath).HasConversion(converter);
+            e.Property(c => c.BannerFilePath).HasConversion(converter);
+            e.Property(c => c.ThumbnailUrl).HasConversion(converter);
+            e.Property(c => c.BannerUrl).HasConversion(converter);
+            e.Property(c => c.DownloadFolder).HasConversion(converter);
+        });
+        modelBuilder.Entity<Playlist>(e =>
+        {
+            e.Property(p => p.ThumbnailUrl).HasConversion(converter);
+            e.Property(p => p.DownloadFolder).HasConversion(converter);
+        });
+        modelBuilder.Entity<DownloadQueueItem>(e =>
+        {
+            e.Property(q => q.SaveFolder).HasConversion(converter);
+            e.Property(q => q.OutputFilePath).HasConversion(converter);
+            e.Property(q => q.ThumbnailUrl).HasConversion(converter);
+        });
+        modelBuilder.Entity<DownloadProfile>(e =>
+        {
+            e.Property(p => p.ExternalDownloader).HasConversion(converter);
+            e.Property(p => p.Aria2Path).HasConversion(converter);
+            e.Property(p => p.StreamlinkPath).HasConversion(converter);
+        });
+        modelBuilder.Entity<SiteCredential>(e => e.Property(c => c.CookiesFilePath).HasConversion(converter));
+        modelBuilder.Entity<SubtitleFile>(e => e.Property(f => f.FilePath).HasConversion(requiredConverter));
+        modelBuilder.Entity<TranslationHistory>(e => e.Property(t => t.ResultFilePath).HasConversion(converter));
     }
 
     public static string GetDatabasePath()

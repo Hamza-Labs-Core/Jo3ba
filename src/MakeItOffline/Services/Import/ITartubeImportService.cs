@@ -32,7 +32,7 @@ public interface ITartubeImportService
     Task<ImportStatistics> GetStatisticsAsync(TartubeExportData data, ImportOptions options);
 
     /// <summary>
-    /// Import Tartube data into Make-It-Offline database
+    /// Import Tartube data into Jo3ba database
     /// </summary>
     /// <param name="data">Export data to import</param>
     /// <param name="options">Import options</param>
@@ -127,7 +127,7 @@ public class ImportOptions
 }
 
 /// <summary>
-/// Tartube marks that a video carries into Make-It-Offline.
+/// Tartube marks that a video carries into Jo3ba.
 /// </summary>
 [Flags]
 public enum ImportedMarks

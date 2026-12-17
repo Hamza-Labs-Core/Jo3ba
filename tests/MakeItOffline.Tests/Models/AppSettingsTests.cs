@@ -23,7 +23,7 @@ public class AppSettingsTests
         settings.YtDlpPath.Should().Be("yt-dlp");
         settings.FFmpegPath.Should().Be("ffmpeg");
         settings.DownloadFolder.Should().NotBeNullOrEmpty();
-        settings.DownloadFolder.Should().Contain("Make-It-Offline");
+        settings.DownloadFolder.Should().Contain("Jo3ba");
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public class AppSettingsTests
     {
         // Act
         var settings = new AppSettings();
-        var expectedPath = Path.Combine(AppPaths.VideosRoot, "Make-It-Offline");
+        var expectedPath = Path.Combine(AppPaths.VideosRoot, "Jo3ba");
 
         // Assert
         settings.DownloadFolder.Should().Be(expectedPath);

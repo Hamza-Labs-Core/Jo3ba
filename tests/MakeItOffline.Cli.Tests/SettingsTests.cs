@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
@@ -381,6 +382,25 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BackgroundChecks_ShouldTurnOffAndShowTheNextCheck()
+    {
+        await PageAsync("Subscriptions");
+        (await app.RunAsync("text")).Should().Contain("Next check at");
+
+        await app.RunAsync("set", "Check in the background", "off");
+        await app.RunAsync("wait", "text:Background checks are off");
+        (await app.RunAsync("get", "Subscription Check", "enabled")).Should().Be("no");
+        await AppFixture.EventuallyAsync(
+            () => Task.FromResult(!app.ReadSettings().SubscriptionBackgroundChecks), "off is saved");
+
+        await app.RunAsync("set", "Check in the background", "on");
+        await app.RunAsync("wait", "text:Next check at");
+        await app.RunAsync("click", "button:Close");
+        await AppFixture.EventuallyAsync(
+            () => Task.FromResult(app.ReadSettings().SubscriptionBackgroundChecks), "on is saved");
+    }
+
+    [Fact]
     public async Task AWrongValue_ShouldBeExplainedAndNotSaved()
     {
         var before = app.ReadSettings().DownloadFolder;
@@ -489,6 +509,52 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NetworkOptions_ShouldBeSentToYtDlp()
+    {
+        await PageAsync("Network");
+        // "set ... on" opens it whatever an earlier test left; "click" would close it if it is already open
+        await app.RunAsync("set", "expander:Advanced: timeouts, retries and IP", "on");
+        await app.RunAsync("type", "Source address", "not-an-ip");
+        await app.RunAsync("wait", "text:Use an IP address of this computer");
+        await app.RunAsync("clear", "Source address");
+        await app.RunAsync("set", "Connection timeout", "30");
+        await app.RunAsync("set", "Retries", "4");
+        await app.RunAsync("set", "IP version", "IPv4 only");
+        await SaveAsync();
+        try
+        {
+            var network = app.ReadSettings().Network;
+            network.SocketTimeoutSeconds.Should().Be(30);
+            network.Retries.Should().Be(4);
+            network.IpVersion.Should().Be(IpVersion.IPv4);
+            await app.RunAsync("click", "button:Close");
+
+            const string id = "netopts0001";
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "#AddUrlButton");
+            await app.RunAsync("type", "textbox:URL", $"https://www.youtube.com/watch?v={id}");
+            await app.RunAsync("click", "button:Add");
+            await app.RunAsync("click", "Start queue");
+            await AppFixture.EventuallyAsync(
+                // YoutubeDLSharp writes -R for --retries and -4 for --force-ipv4; either spelling is the same to yt-dlp
+                async () => (await app.ReadYtDlpLogAsync()).Any(l =>
+                    l.Contains(id) &&
+                    Regex.IsMatch(l, @"(?<!\S)--socket-timeout ""?30""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(-R|--retries) ""?4""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)(-4|--force-ipv4)(?!\S)")),
+                "yt-dlp is given the network options");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Network");
+            await app.RunAsync("click", "button:Reset Network to defaults");
+            await SaveAsync();
+            app.ReadSettings().Network.SocketTimeoutSeconds.Should().BeNull();
+        }
+    }
+
+    [Fact]
     public async Task DownloadFolder_ShouldComeFromTheFolderDialog()
     {
         await PageAsync("Downloads");
@@ -508,7 +574,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     public async Task VpnConfigs_ShouldBeImportedFromOneFolderDialog()
     {
         await PageAsync("Network");
-        var tools = Path.Combine(app.Root, "Local", "Make-It-Offline", "vpn", "tools");
+        var tools = Path.Combine(app.Root, "Local", "Jo3ba", "vpn", "tools");
         Directory.CreateDirectory(tools);
         var executable = OperatingSystem.IsWindows() ? "wireproxy.exe" : "wireproxy";
         File.Copy(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-yt-dlp.exe" : "fake-yt-dlp"),
@@ -582,7 +648,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     {
         await PageAsync("Library & storage");
         await app.RunAsync("click", "button:Open data folder");
-        (await app.RunAsync("opened")).Should().Contain(Path.Combine("Local", "Make-It-Offline"));
+        (await app.RunAsync("opened")).Should().Contain(Path.Combine("Local", "Jo3ba"));
     }
 
     [Fact]

@@ -77,21 +77,21 @@ public partial class MirrorInstanceRow : ObservableObject
 
     public bool IsNotTesting => !IsTesting;
 
-    public string TestButtonText => IsTesting ? "Testing…" : "Test";
+    public string TestButtonText => IsTesting ? Loc.T("MirrorSettings.Testing2") : Loc.T("RulesTab.Test");
 
-    public string ActiveToolTip => IsActive ? $"{Name} is the active mirror" : $"Set {Name} as the active mirror";
+    public string ActiveToolTip => IsActive ? $"{Name} is the active mirror" : Loc.F("MirrorSettings.SetAsTheActiveMirror", Name);
 
-    public string TestToolTip => $"Test reachability and latency of {Name}";
+    public string TestToolTip => Loc.F("MirrorSettings.TestReachabilityAndLatencyOf", Name);
 
-    public string RemoveToolTip => $"Remove {Name}";
+    public string RemoveToolTip => Loc.F("SubtitleLanguagePicker.RemoveFormat", Name);
 
     public string StatusBadgeText => IsTesting
-        ? "Testing…"
+        ? Loc.T("MirrorSettings.Testing2")
         : LastHealthy == true
-            ? (LastLatencyMs.HasValue ? $"Online · {LastLatencyMs.Value} ms" : "Online")
+            ? (LastLatencyMs.HasValue ? Loc.F("MirrorSettings.OnlineMs", LastLatencyMs.Value) : Loc.T("StatusBar.Online"))
             : LastHealthy == false
-                ? "Offline"
-                : "Not tested";
+                ? Loc.T("StatusBar.Offline")
+                : Loc.T("MirrorSettings.NotTested");
 
     public bool IsHealthyBadge => !IsTesting && LastHealthy == true;
 
@@ -104,23 +104,23 @@ public partial class MirrorInstanceRow : ObservableObject
         get
         {
             if (IsTesting)
-                return "Checking mirror reachability…";
+                return Loc.T("MirrorSettings.CheckingMirrorReachability");
             if (LastHealthy == true)
             {
                 var checkedText = Model.LastHealthCheckUtc.HasValue
                     ? $" (checked {Model.LastHealthCheckUtc.Value.ToLocalTime():HH:mm:ss})"
                     : string.Empty;
                 return LastLatencyMs.HasValue
-                    ? $"Healthy · {LastLatencyMs.Value} ms{checkedText}"
-                    : $"Healthy{checkedText}";
+                    ? Loc.F("MirrorSettings.HealthyMs", LastLatencyMs.Value, checkedText)
+                    : Loc.F("MirrorSettings.Healthy", checkedText);
             }
 
             if (LastHealthy == false)
             {
-                return string.IsNullOrWhiteSpace(LastError) ? "Last health check failed" : $"Health check failed: {LastError}";
+                return string.IsNullOrWhiteSpace(LastError) ? Loc.T("MirrorSettings.LastHealthCheckFailed") : Loc.F("MirrorSettings.HealthCheckFailed", LastError);
             }
 
-            return "Not tested yet. Click Test to check reachability.";
+            return Loc.T("MirrorSettings.NotTestedYetClickTest");
         }
     }
 
@@ -284,7 +284,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
                 _mirrorService.IsValidBaseUrl(i.BaseUrl, out var existingNormalized, out _)
                 && string.Equals(existingNormalized, normalizedBaseUrl, StringComparison.OrdinalIgnoreCase)))
         {
-            FormError = "A mirror with this base URL is already configured.";
+            FormError = Loc.T("MirrorSettings.AMirrorWithThisBase");
             return;
         }
 
@@ -315,7 +315,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
         NewName = string.Empty;
         NewBaseUrl = string.Empty;
         FormError = null;
-        StatusMessage = $"Added mirror \"{instance.Name}\" ({instance.BaseUrl}).";
+        StatusMessage = Loc.F("MirrorSettings.AddedMirror", instance.Name, instance.BaseUrl);
 
         _logger.LogInformation("Added mirror instance: Id={Id}, Name={Name}, Kind={Kind}, BaseUrl={BaseUrl}",
             instance.Id, instance.Name, instance.Kind, instance.BaseUrl);
@@ -340,7 +340,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
             item.IsActive = string.Equals(item.Id, mirror.ActiveMirrorId, StringComparison.Ordinal);
         }
 
-        StatusMessage = $"Active mirror set to \"{row.Name}\".";
+        StatusMessage = Loc.F("MirrorSettings.ActiveMirrorSetTo", row.Name);
         _logger.LogInformation("Active mirror changed: Id={Id}, Name={Name}, BaseUrl={BaseUrl}",
             row.Id, row.Name, row.BaseUrl);
         _onChanged?.Invoke();
@@ -363,7 +363,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
             mirror.ActiveMirrorId = mirror.Instances.FirstOrDefault(i => i.IsEnabled)?.Id;
         }
 
-        StatusMessage = $"Removed mirror \"{row.Name}\".";
+        StatusMessage = Loc.F("MirrorSettings.RemovedMirror", row.Name);
         _logger.LogInformation("Removed mirror instance: Id={Id}, Name={Name}, BaseUrl={BaseUrl}",
             row.Id, row.Name, row.BaseUrl);
 
@@ -388,7 +388,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
         RunOnUiThread(() =>
         {
             row.IsTesting = true;
-            StatusMessage = $"Testing \"{targetName}\"…";
+            StatusMessage = Loc.F("MirrorSettings.Testing", targetName);
         });
 
         try

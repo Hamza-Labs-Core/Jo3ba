@@ -49,7 +49,7 @@ public partial class LibraryViewModel
             : $"\"{LivestreamToQueue.Title}\" is live now. A download now would save it unfinished. Record it instead?";
 
     /// <summary>"Record now" for a live stream, "Record when it starts" for an upcoming one.</summary>
-    public string RecordChoiceLabel => LivestreamToQueue?.LiveStatus == VideoLiveStatus.Upcoming ? "Record when it starts" : "Record now";
+    public string RecordChoiceLabel => LivestreamToQueue?.LiveStatus == VideoLiveStatus.Upcoming ? Loc.T("Library.RecordWhenItStarts") : Loc.T("Library.RecordNow");
 
     /// <summary>Whether a metadata refresh is running.</summary>
     [ObservableProperty]
@@ -128,12 +128,12 @@ public partial class LibraryViewModel
             await recorder.RecordAsync(video);
             ShowResult(video.LiveStatus == VideoLiveStatus.Upcoming
                 ? $"\"{video.Title}\" will be recorded when it starts. See Queue → Downloads."
-                : $"Recording \"{video.Title}\". See Queue → Downloads.");
+                : Loc.F("Library.RecordingSeeQueueDownloads", video.Title));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not record {Url}", video.Url);
-            ShowResult($"Could not record \"{video.Title}\": {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotRecord", video.Title, ex.Message), isError: true);
         }
     }
 
@@ -154,8 +154,8 @@ public partial class LibraryViewModel
 
         IsRefreshingMetadata = true;
         ShowResult(ids.Count == 1 && video != null
-            ? $"Refreshing the metadata of \"{video.Title}\"..."
-            : $"Refreshing the metadata of {ids.Count} videos...");
+            ? Loc.F("Library.RefreshingTheMetadataOf", video.Title)
+            : Loc.F("Library.RefreshingTheMetadataOfVideos", ids.Count));
         try
         {
             var title = ids.Count == 1 && video != null ? video.Title : $"{ids.Count} videos";
@@ -167,7 +167,7 @@ public partial class LibraryViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Metadata refresh of {Count} videos failed", ids.Count);
-            ShowResult($"Could not refresh the metadata: {ex.Message}", isError: true);
+            ShowResult(Loc.F("Library.CouldNotRefreshTheMetadata", ex.Message), isError: true);
         }
         finally
         {

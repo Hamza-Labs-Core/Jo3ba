@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
@@ -9,12 +10,12 @@
 
     <!-- Network: how the app reaches sites: signing in, site logins, speed, proxy and VPN. -->
     <StackPanel>
-        <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="Signing in"/>
-        <settings:SettingRow Title="Use cookies from a browser"
-                             Description="Downloads as you, so age-restricted and members-only videos work and YouTube's bot check is passed. Sign in to the site in that browser first. Browsers found on this computer are listed first."
+        <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="{DynamicResource Loc.Settings.Network.SigningIn}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.UseCookiesFromABrowser}"
+                             Description="{DynamicResource Loc.Settings.Network.DownloadsAsYouSoAge}"
                              Keywords="cookies login sign in browser chrome firefox edge brave safari bot age restricted members detect found">
             <StackPanel Orientation="Horizontal" Spacing="6">
-                <ComboBox AutomationProperties.Name="Browser Cookies" Width="220"
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserCookies}" Width="220"
                           ItemsSource="{Binding SettingsScreen.CookieBrowsers}"
                           SelectedItem="{Binding SettingsScreen.SelectedCookieBrowser}">
                     <ComboBox.ItemTemplate>
@@ -27,155 +28,223 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Content="Look again" AutomationProperties.Name="Look for browsers again"
-                        ToolTip.Tip="Look for installed browsers again"
+                <Button Content="{DynamicResource Loc.Settings.Network.LookAgain}" AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LookForBrowsersAgain}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Network.LookForInstalledBrowsersAgain}"
                         Command="{Binding SettingsScreen.DetectBrowsersCommand}"/>
             </StackPanel>
         </settings:SettingRow>
         <TextBlock Classes="Meta" Margin="0,0,0,8" TextWrapping="Wrap"
-                   AutomationProperties.Name="Browser cookies note"
+                   AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserCookiesNote}"
                    Text="{Binding SettingsScreen.CookieBrowserNote}"
                    IsVisible="{Binding SettingsScreen.HasCookieBrowserNote}"/>
-        <settings:SettingRow Classes="Nested" Title="Browser profile"
-                             Description="The profile you're signed in with. Default uses the one the browser opens."
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.BrowserProfile}"
+                             Description="{DynamicResource Loc.Settings.Network.TheProfileYouReSigned}"
                              Keywords="cookies profile"
                              IsVisible="{Binding SettingsScreen.HasFoundProfiles}">
-            <ComboBox AutomationProperties.Name="Browser profile list" Width="220"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserProfileList}" Width="220"
                       ItemsSource="{Binding SettingsScreen.BrowserProfiles}"
                       SelectedItem="{Binding SettingsScreen.SelectedBrowserProfile}"/>
         </settings:SettingRow>
-        <settings:SettingRow Classes="Nested" Title="Browser profile"
-                             Description="Only when the browser has several profiles, like &quot;Profile 1&quot;. Empty uses the default one."
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.BrowserProfile}"
+                             Description="{DynamicResource Loc.Settings.Network.OnlyWhenTheBrowserHas}"
                              Keywords="cookies profile"
                              IsVisible="{Binding SettingsScreen.TypesBrowserProfile}">
-            <TextBox AutomationProperties.Name="Browser profile" Width="220" Watermark="Default profile"
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserProfile}" Width="220" Watermark="{DynamicResource Loc.Settings.Network.DefaultProfile}"
                      Text="{Binding Settings.Download.BrowserProfile}"/>
         </settings:SettingRow>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Accounts"/>
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.Accounts}"/>
         <settings:SiteLoginsPanel DataContext="{Binding SiteLogins}"/>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Speed limit"/>
-        <settings:SettingRow Title="Limit download speed"
-                             Description="Leaves room for other things on your connection. The limit is for each download."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.SpeedLimit}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.LimitDownloadSpeed}"
+                             Description="{DynamicResource Loc.Settings.Network.LeavesRoomForOtherThings}"
                              Keywords="bandwidth throttle rate speed limit">
-            <ToggleSwitch AutomationProperties.Name="Limit download speed" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitDownloadSpeed}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Bandwidth.LimitEnabled}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding Settings.Bandwidth.LimitEnabled}">
-            <settings:SettingRow Classes="Nested Stacked" Title="Maximum speed"
+            <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Network.MaximumSpeed}"
                                  Keywords="bandwidth kbps mbps speed">
                 <StackPanel Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <NumericUpDown AutomationProperties.Name="Maximum speed" Width="140"
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.MaximumSpeed}" Width="140"
                                        Minimum="64" Maximum="102400" Increment="128" FormatString="0"
                                        Value="{Binding Settings.Bandwidth.LimitKbps}"/>
-                        <TextBlock Classes="Meta" Text="KB/s"/>
+                        <TextBlock Classes="Meta" Text="{DynamicResource Loc.Settings.Network.KBS}"/>
                         <TextBlock Classes="Meta" Text="{Binding SettingsScreen.BandwidthLimitText}"/>
                     </StackPanel>
                     <WrapPanel Orientation="Horizontal">
-                        <Button Content="512 KB/s" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
+                        <Button Content="{DynamicResource Loc.Settings.Network.T512KBS}" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
                                 Command="{Binding SettingsScreen.SetBandwidthLimitCommand}">
                             <Button.CommandParameter><x:Int32>512</x:Int32></Button.CommandParameter>
                         </Button>
-                        <Button Content="1 MB/s" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
+                        <Button Content="{DynamicResource Loc.Settings.Network.T1MBS}" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
                                 Command="{Binding SettingsScreen.SetBandwidthLimitCommand}">
                             <Button.CommandParameter><x:Int32>1024</x:Int32></Button.CommandParameter>
                         </Button>
-                        <Button Content="2 MB/s" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
+                        <Button Content="{DynamicResource Loc.Settings.Network.T2MBS}" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
                                 Command="{Binding SettingsScreen.SetBandwidthLimitCommand}">
                             <Button.CommandParameter><x:Int32>2048</x:Int32></Button.CommandParameter>
                         </Button>
-                        <Button Content="5 MB/s" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
+                        <Button Content="{DynamicResource Loc.Settings.Network.T5MBS}" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
                                 Command="{Binding SettingsScreen.SetBandwidthLimitCommand}">
                             <Button.CommandParameter><x:Int32>5120</x:Int32></Button.CommandParameter>
                         </Button>
-                        <Button Content="10 MB/s" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
+                        <Button Content="{DynamicResource Loc.Settings.Network.T10MBS}" Classes="SecondaryButton" Margin="0,0,6,6" Padding="10,2"
                                 Command="{Binding SettingsScreen.SetBandwidthLimitCommand}">
                             <Button.CommandParameter><x:Int32>10240</x:Int32></Button.CommandParameter>
                         </Button>
                     </WrapPanel>
                 </StackPanel>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Only between certain hours"
-                                 Description="Outside these hours downloads run at full speed. Can cross midnight, like 23:00 to 07:00."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.OnlyBetweenCertainHours}"
+                                 Description="{DynamicResource Loc.Settings.Network.OutsideTheseHoursDownloadsRun}"
                                  Keywords="schedule time hours night bandwidth">
-                <ToggleSwitch AutomationProperties.Name="Limit only between certain hours" OnContent="" OffContent=""
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitOnlyBetweenCertainHours}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Bandwidth.ScheduleEnabled}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Hours"
-                                 Description="When a download starts inside these hours, it is limited."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.Hours}"
+                                 Description="{DynamicResource Loc.Settings.Network.WhenADownloadStartsInside}"
                                  Keywords="schedule start end time"
                                  IsVisible="{Binding Settings.Bandwidth.ScheduleEnabled}"
                                  Problem="{Binding SettingsScreen.Problems.BandwidthSchedule}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TimePicker AutomationProperties.Name="Limit from" ClockIdentifier="24HourClock" MinuteIncrement="15"
+                    <TimePicker AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitFrom}" ClockIdentifier="24HourClock" MinuteIncrement="15"
                                 SelectedTime="{Binding Settings.Bandwidth.ScheduleStart}"/>
-                    <TextBlock Classes="Meta" Text="to"/>
-                    <TimePicker AutomationProperties.Name="Limit until" ClockIdentifier="24HourClock" MinuteIncrement="15"
+                    <TextBlock Classes="Meta" Text="{DynamicResource Loc.Common.To}"/>
+                    <TimePicker AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitUntil}" ClockIdentifier="24HourClock" MinuteIncrement="15"
                                 SelectedTime="{Binding Settings.Bandwidth.ScheduleEnd}"/>
                 </StackPanel>
             </settings:SettingRow>
         </StackPanel>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Proxy"/>
-        <settings:SettingRow Title="Use a proxy"
-                             Description="Sends downloads through another server. Downloads that use a Proton VPN server go through that instead."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.Proxy}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.UseAProxy}"
+                             Description="{DynamicResource Loc.Settings.Network.SendsDownloadsThroughAnotherServer}"
                              Keywords="proxy socks http server network"
                              Problem="{Binding SettingsScreen.Problems.Proxy}">
-            <ToggleSwitch AutomationProperties.Name="Use a proxy" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.UseAProxy}" OnContent="" OffContent=""
                           IsChecked="{Binding SettingsScreen.ProxyEnabled}"/>
         </settings:SettingRow>
         <StackPanel IsVisible="{Binding SettingsScreen.ProxyEnabled}">
-            <settings:SettingRow Classes="Nested" Title="Kind" Keywords="proxy type socks5 http https">
-                <ComboBox AutomationProperties.Name="Proxy kind" Width="200"
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.ProxyMode}"
+                                 Description="{DynamicResource Loc.Settings.Network.ProxyModeDescription}"
+                                 Keywords="proxy list rotate rotation cycle several many">
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyMode}" Width="200"
+                          ItemsSource="{Binding SettingsScreen.ProxyModes}"
+                          SelectedItem="{Binding SettingsScreen.SelectedProxyMode}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Network.ProxyList}"
+                                 Description="{DynamicResource Loc.Settings.Network.ProxyListDescription}"
+                                 Keywords="proxy list rotate socks5 http https blocked rate limit"
+                                 IsVisible="{Binding SettingsScreen.UsesProxyList}"
+                                 Problem="{Binding SettingsScreen.Problems.ProxyList}">
+                <StackPanel Spacing="4">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyList}" AcceptsReturn="True" TextWrapping="NoWrap"
+                             MinHeight="90" MaxHeight="220"
+                             Watermark="{DynamicResource Loc.Settings.Network.ProxyListExample}"
+                             Text="{Binding SettingsScreen.ProxyListText}"/>
+                    <TextBlock Classes="Meta" Text="{Binding SettingsScreen.ProxyListSummary}"/>
+                </StackPanel>
+            </settings:SettingRow>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding SettingsScreen.UsesSingleProxy}">
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.Kind}" Keywords="proxy type socks5 http https">
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyKind}" Width="200"
                           ItemsSource="{Binding SettingsScreen.ProxyTypes}"
                           SelectedItem="{Binding SettingsScreen.SelectedProxyType}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Server" Description="Its name or address, without http://."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.Server}" Description="{DynamicResource Loc.Settings.Network.ItsNameOrAddressWithout}"
                                  Keywords="proxy host address">
-                <TextBox AutomationProperties.Name="Proxy server" Width="240" Watermark="proxy.example.com"
+                <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyServer}" Width="240" Watermark="{DynamicResource Loc.Settings.Network.ProxyExampleCom}"
                          Text="{Binding Settings.Proxy.Host}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Port" Keywords="proxy port">
-                <NumericUpDown AutomationProperties.Name="Proxy port" Width="140"
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.Port}" Keywords="proxy port">
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyPort}" Width="140"
                                Minimum="0" Maximum="65535" Increment="1" FormatString="0"
                                Value="{Binding Settings.Proxy.Port}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="User name" Description="Only if the proxy asks for one."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.UserName}" Description="{DynamicResource Loc.Settings.Network.OnlyIfTheProxyAsks}"
                                  Keywords="proxy login username">
-                <TextBox AutomationProperties.Name="Proxy user name" Width="240"
+                <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyUserName}" Width="240"
                          Text="{Binding Settings.Proxy.Username}"/>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="Password" Description="Saved on this computer in the settings file."
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Common.Password}" Description="{DynamicResource Loc.Settings.Network.SavedOnThisComputerIn}"
                                  Keywords="proxy password">
-                <TextBox AutomationProperties.Name="Proxy password" Width="240" PasswordChar="•"
+                <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ProxyPassword}" Width="240" PasswordChar="•"
                          Text="{Binding Settings.Proxy.Password}"/>
             </settings:SettingRow>
         </StackPanel>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Proton VPN"/>
-        <settings:SettingRow Classes="Stacked" Title="Proton VPN servers"
-                             Description="Automatic setup opens Proton sign-in in a separate browser, then saves every server on your plan and one WireGuard key. Downloads use up to 9 connections at once; a server YouTube blocks is never used again. This uses Proton's internal account API and is experimental. Only Jo3ba uses the tunnels; your system VPN is unchanged."
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Network.AdvancedTimeoutsRetriesAndIp}">
+            <StackPanel>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.ConnectionTimeout}"
+                                     Description="{DynamicResource Loc.Settings.Network.ConnectionTimeoutDescription}"
+                                     Keywords="socket timeout seconds network slow"
+                                     Problem="{Binding SettingsScreen.Problems.NetworkLimits}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.ConnectionTimeout}" Width="140"
+                                       Minimum="1" Maximum="600" Increment="5" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                       Value="{Binding Settings.Network.SocketTimeoutSeconds}"/>
+                        <TextBlock Classes="Meta" Text="{DynamicResource Loc.Settings.Network.Seconds}"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.Retries}"
+                                     Description="{DynamicResource Loc.Settings.Network.RetriesDescription}"
+                                     Keywords="retries retry attempts network">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.Retries}" Width="140"
+                                   Minimum="0" Maximum="100" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                   Value="{Binding Settings.Network.Retries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.PageRetries}"
+                                     Description="{DynamicResource Loc.Settings.Network.PageRetriesDescription}"
+                                     Keywords="extractor retries page retry">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.PageRetries}" Width="140"
+                                   Minimum="0" Maximum="100" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                   Value="{Binding Settings.Network.ExtractorRetries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.SourceAddress}"
+                                     Description="{DynamicResource Loc.Settings.Network.SourceAddressDescription}"
+                                     Keywords="source address ip bind interface network card"
+                                     Problem="{Binding SettingsScreen.Problems.SourceAddress}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.SourceAddress}" Width="240" Watermark="192.168.1.20"
+                             Text="{Binding Settings.Network.SourceAddress}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.IpVersion}"
+                                     Description="{DynamicResource Loc.Settings.Network.IpVersionDescription}"
+                                     Keywords="ipv4 ipv6 force ip version">
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.IpVersion}" Width="200"
+                              ItemsSource="{Binding SettingsScreen.IpVersions}"
+                              SelectedItem="{Binding SettingsScreen.SelectedIpVersion}"/>
+                </settings:SettingRow>
+                <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
+                           Text="{DynamicResource Loc.Settings.Network.NetworkOptionsNote}"/>
+            </StackPanel>
+        </Expander>
+
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.ProtonVPN}"/>
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.ProtonVPNServers}"
+                             Description="{DynamicResource Loc.Settings.Network.AutomaticSetupOpensProtonSign}"
                              Keywords="vpn proton wireguard tunnel servers blocked">
             <StackPanel Spacing="8">
                 <WrapPanel Orientation="Horizontal">
-                    <Button Content="Automatic Proton setup" Classes="PrimaryButton" Padding="12,4" Margin="0,0,8,6"
-                            ToolTip.Tip="Signs in with the first installed browser that works, trying Brave first"
+                    <Button Content="{DynamicResource Loc.Settings.Network.AutomaticProtonSetup}" Classes="PrimaryButton" Padding="12,4" Margin="0,0,8,6"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.Network.SignsInWithTheFirst}"
                             Command="{Binding RunProtonAutomaticSetupCommand}" IsEnabled="{Binding !IsVpnImportBusy}"/>
-                    <Button Content="Open in ▾" Classes="SecondaryButton" Padding="12,4" Margin="0,0,8,6"
-                            AutomationProperties.Name="Open Proton setup in"
-                            ToolTip.Tip="Choose which installed browser to sign in to Proton with"
+                    <Button Content="{DynamicResource Loc.Settings.Network.OpenIn}" Classes="SecondaryButton" Padding="12,4" Margin="0,0,8,6"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.Network.OpenProtonSetupIn}"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.Network.ChooseWhichInstalledBrowserTo}"
                             IsEnabled="{Binding !IsVpnImportBusy}">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OpenInMenu_Opening"/>
                         </Button.Flyout>
                     </Button>
-                    <Button Content="Import folder" Classes="SecondaryButton" Padding="12,4" Margin="0,0,8,6"
-                            ToolTip.Tip="Import every WireGuard .conf file in a folder"
+                    <Button Content="{DynamicResource Loc.Settings.Network.ImportFolder}" Classes="SecondaryButton" Padding="12,4" Margin="0,0,8,6"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.Network.ImportEveryWireGuardConfFile}"
                             IsEnabled="{Binding !IsVpnImportBusy}" Click="ImportVpnFolder_Click"/>
-                    <Button Content="Clear blocked servers" Classes="SecondaryButton" Padding="12,4" Margin="0,0,8,6"
-                            ToolTip.Tip="Let downloads try servers again that YouTube blocked"
+                    <Button Content="{DynamicResource Loc.Settings.Network.ClearBlockedServers}" Classes="SecondaryButton" Padding="12,4" Margin="0,0,8,6"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.Network.LetDownloadsTryServersAgain}"
                             Command="{Binding ClearBlockedVpnServersCommand}" IsEnabled="{Binding !IsVpnImportBusy}"/>
                 </WrapPanel>
                 <TextBlock Text="{Binding VpnImportStatus}" Classes="SettingsNote"
@@ -190,8 +259,8 @@
                                     <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8" Margin="0,3">
                                         <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Grid.Column="1" Text="{Binding StatusDisplayText}" Classes="Meta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        <Button Grid.Column="2" Content="Remove" Classes="RowAction TextAction Danger"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} VPN server'}"
+                                        <Button Grid.Column="2" Content="{DynamicResource Loc.Common.Remove}" Classes="RowAction TextAction Danger"
+                                                AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.Network.RemoveVPNServerFormat}"
                                                 Command="{Binding $parent[ItemsControl].DataContext.RemoveVpnRouteCommand}"
                                                 CommandParameter="{Binding}"/>
                                     </Grid>
@@ -202,24 +271,24 @@
                 </Border>
             </StackPanel>
         </settings:SettingRow>
-        <settings:SettingRow Title="Countries"
-                             Description="Only use servers in these countries: two-letter codes, separated by commas. Empty uses every country."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.Countries}"
+                             Description="{DynamicResource Loc.Settings.Network.OnlyUseServersInThese}"
                              Keywords="vpn country location us ca de gb"
                              Problem="{Binding SettingsScreen.Problems.VpnCountries}">
-            <TextBox AutomationProperties.Name="VPN countries" Width="240" Watermark="All countries"
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.VPNCountries}" Width="240" Watermark="{DynamicResource Loc.Settings.Network.AllCountries}"
                      Text="{Binding Settings.VpnCountries}"/>
         </settings:SettingRow>
-        <Expander Classes="SettingsAdvanced" Header="Advanced: manual external gateways">
-            <settings:SettingRow Classes="Stacked" Title="External gateways"
-                                 Description="SOCKS gateways you run yourself, one per line as Name=socks5h://127.0.0.1:port. Imported servers do not need this."
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Network.AdvancedManualExternalGateways}">
+            <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.ExternalGateways}"
+                                 Description="{DynamicResource Loc.Settings.Network.SOCKSGatewaysYouRunYourself}"
                                  Keywords="vpn gateway socks socks5h wireproxy manual"
                                  Problem="{Binding SettingsScreen.Problems.VpnGateways}">
-                <TextBox AutomationProperties.Name="VPN gateways" Text="{Binding Settings.VpnGateways}"
-                         AcceptsReturn="True" MinHeight="60" Watermark="Switzerland=socks5h://127.0.0.1:1081"/>
+                <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.VPNGateways}" Text="{Binding Settings.VpnGateways}"
+                         AcceptsReturn="True" MinHeight="60" Watermark="{DynamicResource Loc.Settings.Network.SwitzerlandSocks5h12700}"/>
             </settings:SettingRow>
         </Expander>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Mirrors (Invidious / Piped)"/>
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.MirrorsInvidiousPiped}"/>
         <settings:MirrorsPanel DataContext="{Binding SettingsScreen.Mirrors}"/>
     </StackPanel>
 </UserControl>

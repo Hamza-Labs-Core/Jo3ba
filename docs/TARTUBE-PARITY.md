@@ -1,44 +1,44 @@
 # Tartube feature parity
 
-What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3ba was checked at the code of **0.3.50-beta** (`main` at `dc0060d`). Every row was checked against Tartube's source code at commit [`4e7830e`](https://github.com/axcore/tartube/tree/4e7830e5788687010501540348d34f786772b983).
+What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3ba was checked at the code of `main` at `865457c` (after 0.3.50-beta). Every row was checked against Tartube's source code at commit [`4e7830e`](https://github.com/axcore/tartube/tree/4e7830e5788687010501540348d34f786772b983).
 
 ## Summary
 
-**154 Tartube features checked: 85 Done (55%), 32 Partial, 37 Missing.**
+**154 Tartube features checked: 93 Done (60%), 31 Partial, 30 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 33 | 9 | 16 | 57% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 9 | 5 | 7 | 43% |
-| [Library and organisation](#library-and-organisation) | 30 | 16 | 6 | 8 | 53% |
-| [Search](#search) | 5 | 2 | 2 | 1 | 40% |
+| [Downloading](#downloading) | 58 | 36 | 9 | 13 | 62% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 11 | 6 | 4 | 52% |
+| [Library and organisation](#library-and-organisation) | 30 | 17 | 5 | 8 | 57% |
+| [Search](#search) | 5 | 3 | 2 | 0 | 60% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 6 | 3 | 3 | 50% |
 | [Playback](#playback) | 4 | 3 | 0 | 1 | 75% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
-| [Settings](#settings) | 12 | 7 | 5 | 0 | 58% |
+| [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **85** | **32** | **37** | **55%** |
+| **Total** | **154** | **93** | **31** | **30** | **60%** |
 
-The Done share fell from 69% to 55%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
+This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
 ### Most important gaps
 
-Ranked by how much someone who uses Tartube every day would miss each one. Open pull requests are named; nothing in them is counted as done yet.
+Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Removing a video from the library never deletes its file. Files can only be deleted from Find Duplicates or by auto-delete. (PR #178) | LI13 |
-| 2 | A channel or playlist can't be set to "don't check" or "don't download" while staying subscribed. (PR #180) | SU15 |
-| 3 | Channels, playlists and folders can't be renamed, and there are no nicknames. | SU14, SU22 |
-| 4 | No network options (socket timeout, retries, source address, IPv4/IPv6) and no proxy list to rotate through. The only workaround is extra yt-dlp arguments in a profile. | DL21, DL20 |
-| 5 | No splitting a video into chapters or clips, and no removing slices, either while downloading or afterwards. | DL36, LI28, LI29 |
-| 6 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
-| 7 | No Livestreams, Video Clips or Temporary system folders. (Livestreams view: PR #177) | LI5, LI25 |
-| 8 | Channels, playlists and folders can't be exported on their own. (PR #181) | SU18 |
-| 9 | Many yt-dlp download options have no setting: playlist range and order, waits between downloads, geo-restriction bypass, user agent, file-name rules. | DL44–DL48 |
-| 10 | Downloaded comments and video timestamps can't be viewed or edited. | LI26, LI30 |
+| 1 | Many yt-dlp download options have no setting: playlist range and order, waits between downloads, geo-restriction bypass, user agent, file-name rules. | DL44–DL48 |
+| 2 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
+| 3 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
+| 4 | No Temporary folder emptied at shutdown. | LI25, LI5 |
+| 5 | Downloaded comments and video timestamps can't be viewed or edited. | LI26, LI30 |
+| 6 | A channel's playlists can't be added from the channel. | SU17 |
+| 7 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
+| 8 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
+| 9 | The other limits at set hours only turn the one speed limit on or off: no second speed, no other number of downloads, no choice of days. | DL13 |
+| 10 | Stalled downloads restart only on a VPN route. | DL55 |
 
-Also notable: the interface is only partly translated (about 15% of the text, ST6); there's no regex search (SE3, PR #177); a channel's playlists can't be added from the channel (SU17); and there are no download history graphs (LI31).
+Also notable: renaming a channel doesn't rename its folder on disk (SU14); library folders can't be exported on their own (SU18); there are no download history graphs (LI31); and there's no livestream alarm sound (SY9).
 
 ### How this was checked
 
@@ -48,7 +48,7 @@ Also notable: the interface is only partly translated (about 15% of the text, ST
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Open pull requests.** Statuses are as on `main`. Work in open pull requests is named in the notes but not counted.
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), and the full interface translation (ST6, #190).
 - **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
   - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
   - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
@@ -82,8 +82,8 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL17 | Cookies from a browser or a cookies file | `options.py`: `cookies_from_browser`, `cookies_path`, `no_cookies` | Done | `CookiesFromBrowser`; `Services/BrowserDetector.cs`; Settings → Network; `tests/.../CookiesFileFinderTests.cs` | A cookies file is set per site login. |
 | DL18 | Site logins (user name and password) | `options.py`: `username`, `password` | Done | `Services/CredentialService.cs` (OS secret store); passed in a temporary yt-dlp config file; `Views/Settings/SiteLoginsPanel.axaml`; `tests/.../DownloadServiceAuthTests.cs` | Other login types: DL51. |
 | DL19 | Proxy (HTTP, HTTPS, SOCKS4/5) | `options.py`: `proxy` | Done | `Models/ProxySettings.cs`; Settings → Network; `tests/.../DownloadServiceProxyTests.cs` | |
-| DL20 | Proxy list, rotated when one is blocked | `mainapp.py`: `dl_proxy_list`, `dl_proxy_cycle_list`; `config.py`: `setup_operations_proxies_tab` | Missing | | One proxy only. VPN routes do rotate on blocks (see [Beyond Tartube](#beyond-tartube)). |
-| DL21 | Socket timeout, retries, source address, IPv4/IPv6 | `options.py`: `socket_timeout`, `retries`, `extractor_retries`, `source_address`, `force_ipv4`, `force_ipv6` | Missing | | Only through profile extra arguments. VPN routes set their own timeout and retries. |
+| DL20 | Proxy list, rotated when one is blocked | `mainapp.py`: `dl_proxy_list`, `dl_proxy_cycle_list`; `config.py`: `setup_operations_proxies_tab` | Done | `Models/ProxyList.cs`, `Services/ProxyRotator.cs`, `DownloadService.DownloadThroughProxyListAsync`; Settings → Network → Proxy mode; `tests/.../DownloadProxyListTests.cs`, `ProxyRotatorTests.cs` | Each new download takes the next proxy. A blocked, rate-limited or dead proxy rests (10 min, 30 min, 2 h) and the download moves to the next one. Downloads on a VPN route don't use the list, and subscription checks don't use any proxy. |
+| DL21 | Socket timeout, retries, source address, IPv4/IPv6 | `options.py`: `socket_timeout`, `retries`, `extractor_retries`, `source_address`, `force_ipv4`, `force_ipv6` | Done | `Models/NetworkOptions.cs`, `Services/NetworkArguments.cs`; Settings → Network → Advanced: timeouts, retries and IP; `tests/.../NetworkArgumentsTests.cs` | Socket timeout, retries, extractor retries, source address, IPv4 or IPv6. Global only: a profile sets its own through extra arguments, which win. Through a VPN route the route's short limits are used. |
 | DL22 | Update yt-dlp from the app | `updates.py`; `mainapp.py`: `ytdl_update_dict` | Done | `Services/UpdateService.cs`; Settings → Tools & updates; `tests/.../UpdateServiceTests.cs` | |
 | DL23 | Install or update FFmpeg | Menu **Install FFmpeg...** (`mainwin.py`, MS Windows) | Done | `Services/FFmpegInstallerService.cs`; Settings → Tools & updates; `tests/.../FFmpegInstallerServiceTests.cs` | |
 | DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | `mainapp.py`: `ytdl_fork`, `ytdl_path`, `ytdl_path_custom_flag` | Partial | Presets and custom path in Settings → Tools & updates | The command line always uses yt-dlp-only options, so youtube-dl and yt-dlc will likely fail. |
@@ -98,7 +98,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL33 | External downloaders (aria2c, streamlink) | `options.py`: `external_downloader`, `external_arg_string`; `mainapp.py`: `streamlink_path` | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
 | DL34 | Classic mode (save to a folder, not the library) | `mainapp.py`: `classic_dir_list`, `classic_pending_list`; menu **Classic Mode** | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
 | DL35 | Clips and time ranges | `config.CustomDLEditWin.setup_clips_tab`; `mainapp.py`: `video_timestamps_clip_mode` | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. Clips from a downloaded video: LI28. |
-| DL36 | Split by chapters, remove chapters or slices | `options.py`: `split_chapters`; `config.CustomDLEditWin.setup_slices_tab` | Missing | | No `--split-chapters` or `--remove-chapters`. |
+| DL36 | Split by chapters, remove chapters or slices | `options.py`: `split_chapters`; `config.CustomDLEditWin.setup_slices_tab` | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. **Split into chapters** saves one file per chapter in a `<title> - chapters` folder and keeps the whole video. **Remove chapters matching** cuts chapters by title or time range, while downloading. Needs FFmpeg. Cutting a video already downloaded: LI28, LI29. |
 | DL38 | Clipboard URL monitoring | Menu **Enable automatic copy/paste** (`mainwin.py`) | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
 | DL39 | Many URLs at once | `mainwin.AddBulkDialogue`, menu **Add many channels/playlists...** | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |
 | DL40 | Duplicate download warning | `mainwin.DuplicateVideoDialogue`; `mainapp.py`: `classic_duplicate_remove_flag` | Done | `Services/DuplicateDetectionService.cs`; Download anyway / Skip; `tests/.../DuplicateWarningTests.cs` | |
@@ -136,15 +136,15 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU10 | Tick channels for a run, save the set | `mainapp.py`: `profile_dict`; menus **Mark for checking/downloading**, **Create profile** | Partial | Row checkboxes, Check Selected, saved check profiles | Ticks drive checks only; there's no "Download Selected". |
 | SU11 | Convert a channel to a playlist and back | `mainapp.TartubeApp.convert_remote_container` | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Partial | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Channels have a Details dialog with avatar, banner and counts. Playlists have none. No download history (LI31) and no errors list. |
-| SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Missing | | Tartube also renames the folder on disk. |
-| SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Missing | | Only unsubscribe, or turning auto-download off. PR #180 is open. |
+| SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Partial | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; library folders in the folder tree; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Tartube also renames the folder on disk; Jo3ba keeps it. |
+| SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Done | `Services/SubscriptionSwitches.cs`, `Channel.DontCheck`/`DontDownload`, `Playlist.DontCheck`/`DontDownload`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | **Don't check** skips the channel in Check All, schedules and background checks; its own Check still runs. **Don't download** checks but never downloads, like "Always simulate". Tartube's flags come in with the import. |
 | SU16 | Hide a folder | `media.Folder.hidden_flag`; menu **Hide folder** | Missing | | Tartube hides folders only, not channels. |
 | SU17 | Add a channel's playlists | `config.ChannelPlaylistEditWin.setup_assoc_playlist_tab` | Missing | | A `/playlists`, `/shorts` or `/streams` URL can be added by hand with Edit URLs. |
-| SU18 | Export channels, playlists and folders, with or without videos (JSON, CSV, text) | `mainapp.TartubeApp.export_from_db`; `mainwin.ExportDialogue` | Partial | `Services/LibraryExportService.cs` (IE2) | Only the full library export, which always includes videos. PR #181 (OPML and URL list) is open. |
+| SU18 | Export channels, playlists and folders, with or without videos (JSON, CSV, text) | `mainapp.TartubeApp.export_from_db`; `mainwin.ExportDialogue` | Partial | `Services/Import/SubscriptionListExporter.cs` (Subscriptions **Export…**, OPML or URL list); `Services/LibraryExportService.cs` (IE2); `tests/.../SubscriptionListExporterTests.cs` | All channels and playlists without videos, or the full library with videos. Library folders and a chosen set of channels can't be exported on their own. |
 | SU19 | Import subscriptions (YouTube Takeout CSV) | `wizwin.py`: Import YouTube subscriptions; menu **Import YouTube subscriptions...** | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | Jo3ba also reads OPML and URL lists. |
 | SU20 | Mark a channel's videos downloaded or not | Menus **Mark video** / **Mark videos** (`mainwin.py`) | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |
 | SU21 | Find a channel's files already on disk | `refresh.py`; menu **Refresh database...** | Done | Scan, Scan All (`ViewModels/SubscriptionsViewModel.FileScan.cs`) | |
-| SU22 | Nicknames: a display name apart from the folder name | `media.GenericMedia.nickname`; `mainwin.SetNicknameDialogue`; `mainapp.py`: `catalogue_show_nickname_flag` | Missing | | |
+| SU22 | Nicknames: a display name apart from the folder name | `media.GenericMedia.nickname`; `mainwin.SetNicknameDialogue`; `mainapp.py`: `catalogue_show_nickname_flag` | Done | `Channel.CustomName`, `Playlist.CustomName`, `Video.OriginalTitle` (`Data/LibraryRename.cs`); **Rename…**, `F2`; `tests/.../LibraryRenameTests.cs` | The new name is shown everywhere in the app; checks keep the name on the site, and folders on disk keep theirs. |
 | SU23 | Reset channel and playlist names from video metadata | `mainwin.ResetContainerDialogue`; menu **Reset channel/playlist names...** | Missing | | |
 | SU24 | Search and replace in channel and playlist URLs | `config.SystemPrefWin.setup_files_urls_tab`; `mainapp.py`: `url_change_confirm_flag`, `url_change_regex_flag` | Missing | | URLs can be edited one channel at a time. |
 
@@ -156,14 +156,14 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | LI2 | List and thumbnail grid, details | `mainwin.SimpleCatalogueItem`, `ComplexCatalogueItem`, `GridCatalogueItem`; `mainapp.py`: `catalogue_mode_list` | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
 | LI3 | Large libraries | `mainapp.py`: `catalogue_page_size` (pages) | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
 | LI4 | Nested folders, move videos into them | `media.Folder`; `mainwin.MoveVideoDialogue`, `MoveContainerDialogue` | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. Tartube moves the files. |
-| LI5 | System folders (All, New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Video Clips, Temporary) | `mainapp.py`: `fixed_all_folder`, `fixed_new_folder`, `fixed_recent_folder`, `fixed_waiting_folder`, `fixed_bookmark_folder`, `fixed_fav_folder`, `fixed_misc_folder`, `fixed_missing_folder`, `fixed_live_folder`, `fixed_clips_folder`, `fixed_temp_folder` | Partial | `ViewModels/SystemViewItem.cs`: All, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Not downloaded | No Livestreams view (a filter exists in `Models/LibraryShow.cs`, but nothing opens it; PR #177 is open). No Video Clips or Temporary folder. Tartube's Recent folder has a days setting (`fixed_recent_folder_days`). |
+| LI5 | System folders (All, New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Video Clips, Temporary) | `mainapp.py`: `fixed_all_folder`, `fixed_new_folder`, `fixed_recent_folder`, `fixed_waiting_folder`, `fixed_bookmark_folder`, `fixed_fav_folder`, `fixed_misc_folder`, `fixed_missing_folder`, `fixed_live_folder`, `fixed_clips_folder`, `fixed_temp_folder` | Partial | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | No Video Clips or Temporary folder (LI25, LI28). Tartube's Recent folder has a days setting (`fixed_recent_folder_days`). |
 | LI6 | Mark new, watched, unwatched; mark all not new | `media.Video.new_flag`; menus **Mark as new**, **Mark as not new** | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
 | LI7 | Favourites, bookmarks, waiting list | `media.Video.fav_flag`, `bookmark_flag`, `waiting_flag` | Done | Library menus and heart toggle (waiting list = Watch later); `tests/.../VideoMarksTests.cs` | |
-| LI8 | Archive a video (keep from auto-delete) | `media.Video.archive_flag`; menu **Mark as archived** | Done | `ArchiveCommand`; `tests/.../VideoRepositoryArchiveTests.cs` | No view lists archived videos (PR #177 is open). |
+| LI8 | Archive a video (keep from auto-delete) | `media.Video.archive_flag`; menu **Mark as archived** | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
 | LI10 | Mark videos downloaded or not downloaded | Menus **Mark as downloaded**, **Mark as not downloaded** | Done | Library menus and batch bar; `tests/.../MarkDownloadedTests.cs` | |
 | LI11 | Video properties, editable | `config.VideoEditWin` (`general`, `descrip`, `timestamps`, `slices`, `comments`, `errors_warnings` tabs) | Partial | `Views/VideoInfoDialog.axaml` | Read-only. Tartube can set the video's file, change its marks and edit its description, timestamps and slices. No test. |
 | LI12 | Open folder, open in browser, copy URL | Menus **Open destination(s)**, **Watch on website**, **Copy** | Done | Library menus; Copy URL in the info dialog | |
-| LI13 | Delete videos, with or without the file | `mainwin.DeleteVideoDialogue`; `mainapp.py`: `delete_video_files_flag`, `show_delete_video_dialogue_flag` | Partial | `Services/BatchOperationService.cs`; `tests/.../LibraryViewModelBatchTests.cs` | Removing from the library keeps the file. Deleting the file is only possible from Find Duplicates and auto-delete. PR #178 is open. |
+| LI13 | Delete videos, with or without the file | `mainwin.DeleteVideoDialogue`; `mainapp.py`: `delete_video_files_flag`, `show_delete_video_dialogue_flag` | Done | `Services/LibraryVideoRemover.cs`, `Services/FileTrash.cs`; row button, video menu, Delete key and **Remove…** in select mode; `tests/.../LibraryVideoRemoverTests.cs`, `tests/.../LibraryViewModelBatchTests.cs` | The question offers **Remove from library** or **Remove and delete files**, with the file count and size. Files go to the Recycle Bin or Trash where the system allows. |
 | LI14 | Actions on a selection (re-download, mark, move, export) | Video catalogue menus on several videos (`mainwin.py`) | Done | Library batch bar; `tests/.../LibraryViewModelBatchTests.cs` | |
 | LI15 | Add already-downloaded files from disk | `refresh.py`; `mainapp.py`: `match_method`, `match_first_chars` | Done | **Scan Files** (`Services/FileScannerService.cs`); `tests/.../FileScannerServiceTests.cs` | Tartube can match names only by their first N characters. |
 | LI16 | Check and repair the database | Menu **Check database integrity**; `config.SystemPrefWin.setup_files_database_tab` | Done | `Services/DatabaseMaintenanceService.cs`; Settings → Library & storage; `tests/.../DatabaseMaintenanceServiceTests.cs` | |
@@ -188,7 +188,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
 |---|---|---|---|---|---|
 | SE1 | Search the video list | Video catalogue filter (`mainwin.py`) | Done | `Data/LibraryIndexSetup.cs`; `tests/.../VideoRepositorySearchTests.cs` | |
-| SE3 | Regex search | `mainapp.py`: `catalogue_use_regex_flag` | Missing | | PR #177 is open. |
+| SE3 | Regex search | `mainapp.py`: `catalogue_use_regex_flag` | Done | `re:/pattern/` in the search box (`Services/Search/LibrarySearchQuery.cs`), checked on each video after the index search (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs`, `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Ignores case. Each match has a time limit. |
 | SE4 | Choose which fields to search: name, description, author, comments | `mainapp.py`: `catalogue_filter_name_flag`, `catalogue_filter_descrip_flag`, `catalogue_filter_author_flag`, `catalogue_filter_comment_flag` | Partial | `title:`, `uploader:` operators (`Data/Repositories/VideoRepository.Search.cs`); `tests/.../LibrarySearchQueryTests.cs` | Comments aren't searched. |
 | SE6 | Sort by upload time, name, download time, database order | `mainapp.py`: `catalogue_sort_mode` (`default`, `alpha`, `receive`, `dbid`) | Partial | Sort menu in `Views/LibraryView.axaml` | No sort by upload date, which is Tartube's default. |
 | SE7 | Find videos near a date | Menu **Find videos by date**; `mainwin.CalendarDialogue` | Done | Filters → Near date; `tests/.../LibraryNearDateFilterTests.cs` | |
@@ -214,7 +214,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 
 | ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
 |---|---|---|---|---|---|
-| PL1 | Play in the system's default player | `mainapp.TartubeApp.watch_video_in_player` | Done | **Open in default player** in Library menus | Doesn't record watch progress. |
+| PL1 | Play in the system's default player | `mainapp.TartubeApp.watch_video_in_player` | Done | **Play videos with** → System default app (Settings → General → Playback); **Open with default app** in Library menus | Doesn't record watch progress. Another program: see PL2 in [Not in Tartube](#not-in-tartube). |
 | PL4 | Watching a video marks it as watched | `mainwin.py`: **Play video** calls `mark_video_new(video, False)` | Done | Marks watched at 90%; resumes; Continue watching view; `tests/.../WatchHistoryRepositoryTests.cs` | Built-in player only. |
 | PL6 | Watch online, on Invidious, HookTube or another front-end | Menus **Watch on website**, **Watch on Invidious**, **Watch on HookTube**; `mainapp.py`: `custom_invidious_mirror` | Done | `Services/MirrorService.cs`; Settings → Network; `tests/.../MirrorServiceTests.cs` | |
 | PL7 | Download and watch | Menu **Download and watch**; `mainapp.py`: `watch_after_dl_list` | Missing | | |
@@ -238,7 +238,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | ST3 | FFmpeg conversion of downloaded files | Menu **Process with FFmpeg...**; `ffmpeg_tartube.py` | Done | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs` | |
 | ST4 | File-name templates | `options.py`: `output_format`, `output_template`, `output_format_list` | Done | `Services/OutputTemplatePresets.cs`, presets and preview in the profile editor; `tests/.../OutputTemplatePresetsTests.cs` | Tartube also has a template per file type (`output_path_list`). |
 | ST5 | Themes | Menu **Change theme...** (`mainwin.ChangeThemeDialogue`, MS Windows) | Done | 7 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
-| ST6 | Interface languages | `mainapp.py`: `override_locale`; `po/` | Partial | `Services/LocalizationService.cs`; English, Arabic (right to left), Spanish, French, German | About 15% of the interface text is translated; most settings pages and messages are English. |
+| ST6 | Interface languages | `mainapp.py`: `override_locale`; `po/` | Done | `Services/LocalizationService.cs`, `Services/Loc.cs`, `Localization/*.json`; English, Arabic (right to left), Spanish, French, German; `tests/.../LocalizationCoverageTests.cs` | Every screen, menu, dialog, tooltip, message and notification is translated. Output and error details from yt-dlp stay in English. |
 | ST7 | First-run setup | `wizwin.SetupWizWin` | Partial | `Views/WelcomeWindow.axaml` | Get started, Import Tartube library or open download settings. No guided yt-dlp or FFmpeg setup. |
 | ST8 | Help | Menus **Show tutorial...**, **About...**; `mainapp.py`: `show_newbie_dialogue_flag` | Partial | F1 shortcut and tips overlay, About | No help pages in the app. |
 | ST9 | Reset to defaults | Download options **Completely reset all download options** (`config.OptionsEditWin.setup_name_tab`) | Done | Reset per page and Reset all; `tests/.../SettingsLogicTests.cs` | |
@@ -272,16 +272,16 @@ These rows were in the earlier list, but Tartube's code doesn't have the feature
 | SU7 | Move misplaced videos into their channel folder | Moving a video moves its file | Done |
 | SU13 | Playlist order kept | Videos are sorted by upload time, name, download time or database order | Partial |
 | LI9 | Tags and collections | Folders only | Done |
-| LI22 | Rename a video or its file | Download with a chosen name (DL60) | Missing |
+| LI22 | Rename a video or its file | Download with a chosen name (DL60) | Done |
 | LI23 | Copy (not move) a video into another folder | A video is in one container | Missing |
 | SE2 | Ranked full-text search with operators | A plain text or regex filter | Done |
 | SE5 | Saved searches | Nothing | Done |
-| SC1 | Periodic background check | Scheduled downloads at regular intervals (SC2) | Partial (PR #176 is open) |
+| SC1 | Periodic background check | Scheduled downloads at regular intervals (SC2) | Done |
 | SC7 | Run a schedule missed while the app was closed | Nothing | Done |
-| PL2 | Choose an external player program | The system's default player only | Missing (PR #179 is open) |
+| PL2 | Choose an external player program | The system's default player only | Done |
 | PL3 | Built-in player | Nothing | Done |
 | PL5 | Continuous play, shuffle, repeat | Nothing | Done |
-| IE6 | Export and import app settings | Nothing (only download options, FFmpeg options and custom downloads) | Missing (PR #181 is open) |
+| IE6 | Export and import app settings | Nothing (only download options, FFmpeg options and custom downloads) | Done |
 | IE7 | RSS feeds | Only a stored RSS URL per channel, used to spot livestreams | Missing |
 | ST12 | Search settings | Nothing | Done |
 | SY3 | Start with the system | Nothing | Done |
@@ -303,6 +303,8 @@ Things Jo3ba does that Tartube doesn't:
 - **Subscriptions:** several URLs per channel, moving misplaced videos into their channel folder, background checks, and running schedules missed while the app was closed.
 - **Site logins in the system's password store**, never written to the log or the yt-dlp command line.
 - **Library tools:** Find duplicates, Missing files check, database check and compact, several databases, backup restore.
+- **Playback with another program:** any player, with its own arguments (PL2).
+- **Settings export and import**, without passwords or keys (IE6).
 - **Interface:** three layouts, seven themes, hover preview of downloaded videos (four still frames, needs FFmpeg), Settings search, keyboard shortcuts, start with the system.
 - **Privacy-safe log:** `app-*.log` hides URLs, titles, names and paths, so it can be shared.
 - **`mio` command line** that drives the app's windows, plus a `--headless` mode, used for automated tests. See [../CLI.md](../CLI.md).

@@ -151,8 +151,17 @@ Download profiles**.
 - Built-in profiles: **Best Quality**, **1080p**, **720p**, **480p**, **Audio Only (MP3)** and
   **Audio Only (Best)**. **Clone** one to change it.
 - **New profile** opens the editor: name, audio only, video quality, container, audio format and quality, embed
-  thumbnail and metadata, subtitles, SponsorBlock, file-name template, external downloader and extra yt-dlp
-  arguments. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+  thumbnail and metadata, subtitles, SponsorBlock, chapters, file-name template, external downloader and extra
+  yt-dlp arguments. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+- **Chapters** (needs FFmpeg; without it the video downloads whole and a notice says why):
+  - **Split into chapters** also saves one file per chapter, in a `<title> - chapters` folder next to the video,
+    named `001 Chapter title.mp4` and so on. The video itself stays whole and is the item in the library. The
+    chapter files are not library items: they are not moved or deleted with the video.
+  - **Remove chapters matching** cuts chapters out of the file. Enter a regular expression for chapter titles, for
+    example `(?i)intro|outro`, or a time range that starts with `*`, for example `*10:15-15:00`. The editor
+    refuses a pattern that is not valid.
+  - To cut sponsor reads and other SponsorBlock segments, choose **Remove segments** under SponsorBlock. Removing
+    chapters or segments changes the file itself.
 - The file-name template sets the file name only, for example `%(title)s - %(id)s.%(ext)s`. The folder is always
   the channel's or playlist's folder. The editor shows a preview.
 - **Export…** and **Import…** save profiles to a JSON file and read them back.
@@ -167,17 +176,21 @@ menu.
 
 The Library lists the videos in your library. The left sidebar lists your channels and playlists, with
 **Filter libraries…** and **All Videos** at the top. Right-click a channel or playlist there for its actions,
-such as **Check for new videos**, **Download pending videos**, **Scan**, **Repair split downloads…** and
-**Auto-delete…**.
+such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**
+and **Auto-delete…**.
 
 ### Views
 
 The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
-**Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted** and **Missing**.
+**Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted**, **Missing**,
+**Livestreams** and **Archived**. Each view shows how many videos it has.
 
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
   files** checks every downloaded video again.
+- **Livestreams** lists streams that have not started yet or are live now.
+- **Archived** lists the videos you archived with **Archive (keep)** in a video's menu. Auto-delete keeps them.
+  **Unarchive** takes a video out.
 
 ### Search and filters
 
@@ -186,6 +199,12 @@ Type in the search box. The search understands:
 - `"exact phrase"`
 - `-word` or `NOT word` to leave out a word, `a OR b` for either word
 - `title:word`, `uploader:word`, `description:word`, `tag:name`
+- `re:/pattern/` for a regular expression. It ignores case and looks in the title, uploader and description. For
+  example, `re:/episode \d+/` finds "Episode 12". Spaces are allowed between the slashes.
+- `title:re:/pattern/` to look in one field, and `-re:/pattern/` to leave out videos that match
+
+A pattern that is not valid shows a message under the search box. The rest of the search still runs. Regex search
+checks each video, so it is slower than word search on a large library. Add a word or a filter to make it faster.
 
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
@@ -201,20 +220,53 @@ created.
 folders and collections group videos inside the app. Files on disk are not moved.
 
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
-their metadata, mark them downloaded or not downloaded, or **Export…** their details to JSON.
+their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
 
 ### A video's menu
 
-Right-click a video for, among others: **Open in default player**, **Open in browser**, **Open via mirror**,
+Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**,
+**Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
 **Convert format…** (needs FFmpeg), **Refresh metadata**, **Mark as downloaded** or **Mark as not downloaded**,
-**Mark as missing**, **Record livestream** and **Download again**.
+**Mark as missing**, **Record livestream**, **Download again** and **Remove from library…**.
 
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
 renamed or moved.
 
-**Remove** takes a video out of the library. The file stays on disk.
+### Removing videos
+
+Remove a video with its row's bin button, **Remove from library…** in its menu, or the `Delete` key in the video
+list. In **Select** mode, **Remove…** and the `Delete` key remove all ticked videos.
+
+Jo3ba asks first. The question names the videos, and how many of their files are on disk and their size. Choose:
+
+- **Remove from library**: the videos leave the library. Their files stay on disk.
+- **Remove and delete files**: the videos leave the library and their files are deleted. This is the video file
+  and the side files Jo3ba wrote for it: the thumbnail, the `.info.json` file, subtitles, the description and an
+  unfinished download. Other files in the folder are not touched. The button is off when no file is on disk.
+
+Deleted files go to the Recycle Bin on Windows and to the Trash on macOS and Linux. A file on another drive than
+your home folder on macOS or Linux is deleted for good, and so is a file on a network drive on Windows. A file that another video in the library also uses is
+kept. If a video's file can't be deleted (it is open, or its drive is not connected), that video stays in the
+library and Jo3ba says why. Every deleted file is written to the log.
+
+To skip the question, turn off **Settings → General → Confirm before removing a video**. Videos are then removed
+from the library and their files are kept.
+
+### Rename a video
+
+Right-click a video and choose **Rename…**, or select it and press `F2`. Type the new title and choose **Rename**.
+
+- The new title shows in the library and search finds it. **Refresh metadata** keeps it.
+- The title on the site stays in the video's details and in the tooltip of its title.
+- Leave the box empty to go back to the title on the site.
+- Tick **Also rename the file on disk** to give the video's file the new title as its name. Its thumbnail, info file
+  and subtitles are renamed with it, so `Talk.en.vtt` becomes `New title.en.vtt`. The folder stays the same.
+- A file name can't have `\ / : * ? " < > |`, can't end with a dot or a space, and can't be a name Windows keeps for
+  itself, such as `CON`. These rules apply on every system, so a library can move between them.
+- If a file with the new name is already there, nothing is renamed and the dialog says so. A file is never
+  replaced. If one file can't be renamed, the files already renamed are put back.
 
 ### Tools
 
@@ -243,9 +295,29 @@ one after another.
 - **Speed**, **Audio** and **CC** menus choose the speed, the audio track (including dubbed tracks) and subtitles.
   Subtitles start off. Click **CC** or press `C` to turn them on.
 - Playback progress is saved. At 90% the video is marked watched and taken off Watch later.
-- To use another player, choose **Open in default player** in the video's menu.
 
 See [Keyboard shortcuts](#keyboard-shortcuts) for the player keys.
+
+### Use another player
+
+**Settings → General → Playback → Play videos with** chooses what plays videos:
+
+- **Built-in player**, the default. It saves where you stopped and marks videos watched.
+- **System default app**: the app your system opens video files with. It gets one video at a time.
+- **Another program**: a player such as mpv, VLC, MPC-HC or IINA. Pick one from **Players found on this computer**,
+  or type its path or use **Browse…**. **Player arguments** are passed to it. `{file}` stands for the video; on
+  its own it stands for every video of **Play All** or **Shuffle**. Without `{file}` the videos come last. For
+  example, `--fs {file}` starts mpv in fullscreen.
+
+The play buttons, **Play** in a video's menu, **Play All**, **Shuffle**, and **Play** in the Queue and Find
+Duplicates all use this choice. A video's menu still has **Open in built-in player** and **Open with default app**.
+
+Another player doesn't tell Jo3ba how far you watched. So Jo3ba doesn't mark the video watched, doesn't save where
+you stopped, and it doesn't show in **Continue watching**. Mark it watched from its menu. The built-in player still
+resumes from where it last stopped.
+
+Jo3ba starts the player directly, never through a command shell, so file names can't run commands. If the player
+can't start, a notice says why. The log notes which player started and how many files it got.
 
 ---
 
@@ -272,13 +344,28 @@ The preview marks each channel **New**, **Will merge into ‹name›**, **Alread
 Untick what you don't want and click **Import**. **Check imported channels now** checks each new channel right
 away; for many channels this takes a long time, so it is off by default.
 
+### Export your subscriptions
+
+**Export…**, next to **Import…**, saves every channel and playlist you subscribe to:
+
+- **Export as OPML…** writes an OPML file with each channel's YouTube feed, as YouTube itself used to. Feed readers
+  and other apps read it. A channel from another site, or one known only by its @handle, is written by its address.
+- **Export as a URL list…** writes a text file with one address per line.
+
+**Import…** reads both files back, here or on another computer.
+
 ### Check for new videos
 
 - **Check** on a row checks that channel or playlist. **Check All** checks all of them. **Cancel** stops.
 - Tick rows, then **Check Selected (N)**. To reuse a selection, type a name and click **Save Check Profile**. Later,
   pick it from **Check profiles** and click **Check Profile**.
 - While the app runs, all subscriptions are checked every **Settings → Subscriptions → Check for new videos
-  every** minutes (30 by default).
+  every** minutes (30 by default). The first check runs when the app starts. A new interval applies at once: the
+  next check is counted from the moment you change it. The time of the next check shows under the setting, for
+  example "Next check at 14:05".
+- To stop these checks, turn off **Settings → Subscriptions → Check in the background**. The setting then shows
+  "Background checks are off". **Check**, **Check All** and schedules still work. Turning it on again plans the next
+  check one interval from then.
 - New videos found by a check stay listed as pending until downloaded. **Download Pending (N)** downloads all of
   them. A channel with **Auto-download** on downloads new videos by itself.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
@@ -293,7 +380,29 @@ playlist** or **Convert to channel**, **Open via mirror**, **Unsubscribe** and *
 
 Removing a channel removes it and its videos from the library. Downloaded files stay on disk.
 
+**Rename…** gives a channel or playlist a name of its own in Jo3ba. It is in the **⋯** menu and the right-click
+menu here, and in the right-click menu of the Library sidebar, where `F2` renames the selected one. The new name
+shows everywhere in the app. Checks keep the name on the site, which shows in the tooltip of the name and in
+**Details…**. Its folder on disk keeps its name, so downloads go where they did before. Leave the name empty to go
+back to the name on the site.
+
 Mark a channel **★ Favourite** to mark its new videos as favourites.
+
+### Don't check, don't download
+
+A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have two switches,
+and a channel's **Details** has them as check boxes. A row with a switch on shows a **Don't check** or **Don't
+download** label.
+
+- **Don't check**: **Check All**, **Check Selected**, background checks and schedules skip it. Its own **Check**
+  still works.
+- **Don't download**: checks still add its new videos to the library, but nothing downloads them by itself.
+  Auto-download, rules, schedules, livestream recording and **Download Pending** leave it out. Its own
+  **Download (N)** button asks you to turn the switch off first.
+
+To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
+the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
+downloading".
 
 ### Schedules
 
@@ -373,7 +482,7 @@ save by themselves. Each page has **Reset to defaults**.
 
 | Page | What is on it |
 |---|---|
-| General | Interface language, theme, layout style; library scrolling and hover preview; start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
+| General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
 | Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
@@ -394,8 +503,9 @@ download profile can follow these settings, save no subtitles, or choose its own
 ### SponsorBlock
 
 **Settings → Quality & formats → Sponsor segments**: off, mark segments as chapters, or remove them from the video.
-Choose the segment kinds under **Segments to mark or remove**. Removing re-encodes around the cuts. Both need
-FFmpeg. A download profile can set its own mode.
+Choose the segment kinds under **Segments to mark or remove**. Removing cuts the segments out of the file and
+re-encodes around the cuts. Both need FFmpeg. A download profile can set its own mode, and can also remove
+chapters by title or split a video into chapter files (see [Download profiles](#download-profiles)).
 
 ### External downloaders
 
@@ -432,9 +542,30 @@ All in **Settings → Network**.
 - **Site logins** (under **Accounts**): a username and password, or a cookies file, per site. Passwords are kept in
   the system's secret store and never shown again, and never appear on a command line or in the log.
 - **Speed limit**: a maximum per download, optionally only between certain hours.
-- **Proxy**: **Use a proxy**, then **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`),
-  **Port**, and **User name** and **Password** if the proxy needs them. The proxy password is saved in the settings
-  file. Downloads that use a Proton VPN server go through that server instead of the proxy.
+- **Proxy**: **Use a proxy**, then a **Proxy mode**:
+  - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`), **Port**, and
+    **User name** and **Password** if the proxy needs them.
+  - **Rotate through a list**: one proxy per line, like `socks5://user:password@host:1080` or `http://host:8080`.
+    Lines starting with `#` are skipped. Each new download takes the next proxy. When a site blocks a proxy,
+    rate-limits it ("429 Too Many Requests", "confirm you're not a bot", "403 Forbidden") or the proxy cannot
+    connect, the download moves to the next proxy and resumes. This does not use up one of its attempts. The
+    blocked proxy rests for 10 minutes, then 30, then 2 hours, until the app restarts. When every proxy rests, a
+    download fails with "Try again later". If the list has no usable proxy, downloads stop instead of going out
+    without one.
+
+  Proxy passwords are saved in the settings file. They show as `***` in the download output, error messages and
+  the log. A download on a VPN route goes through the route only, never through a proxy as well. Subscription
+  checks don't use the proxy.
+- **Advanced: timeouts, retries and IP**: leave a field empty to keep yt-dlp's default.
+  - **Connection timeout**: seconds a silent connection is kept (yt-dlp's default is 20).
+  - **Retries**: how often a failed request for the video is tried again (default 10).
+  - **Page retries**: the same for the video page (default 3).
+  - **Source address**: the IP address of this computer to connect from, when it has several.
+  - **IP version**: **Automatic**, **IPv4 only** or **IPv6 only**.
+
+  A download profile's **extra arguments** win: if they set `--retries`, for example, the setting is not added.
+  Through a VPN route, the route's own short timeout and retries are used, and the source address and IP version
+  are left out, because they would stop yt-dlp from reaching the route.
 - **Proton VPN**: route downloads through Proton VPN servers without changing your system VPN. See
   [VPN routes](features/vpn-routes.md). This is experimental.
 - **Mirrors (Invidious / Piped)**: use a YouTube mirror for **Open in browser** and, optionally, as a fallback when
@@ -452,6 +583,19 @@ All in **Settings → Library & storage**.
   schedules, never site logins), a CSV spreadsheet or a plain list of URLs.
 - **Import Data…** reads a JSON export. Choose **Skip existing**, **Update existing** or **Replace** for what is
   already in the library. The library is backed up first.
+
+### Your settings
+
+- **Export settings…** saves every setting to a JSON file. Proxy and site passwords, API keys, tokens and VPN
+  servers are left out. So are records of this computer, such as whether Jo3ba starts with the system. Paths to
+  folders and programs are written, and marked as from this computer.
+- **Import settings…** reads such a file and lists each setting it changes, with the old and the new value. Nothing
+  changes until you click **Apply these settings**; **Keep current settings** leaves everything as it is.
+- Before applying, Jo3ba saves your current settings in the `settings-backups` folder next to `settings.json`. It
+  keeps the newest ten.
+- A file from a newer Jo3ba is refused. Settings this version does not know are ignored. A path to a folder or
+  program that is not on this computer is kept as it is here. Restart Jo3ba after an import so every screen uses
+  the new settings.
 
 ### Backups
 
@@ -517,7 +661,9 @@ app. On macOS, use `Cmd` instead of `Ctrl`.
 | `Ctrl+K` or `Ctrl+F` | Focus the search box |
 | `F5` or `Ctrl+R` | Refresh the current view |
 | `Escape` | Close the open dialog or overlay |
+| `Delete` | In the video list: remove the selected or ticked videos (asks first) |
 | `F1` or `?` | Show or hide the shortcuts |
+| `F2` | In the Library, rename the selected video, channel or playlist |
 
 In the player window:
 
@@ -538,12 +684,10 @@ In the player window:
 
 ## Known limits
 
-- **Removing a video or channel from the library keeps its files on disk.** Delete them yourself, or use Find
-  Duplicates with **Also delete files**, or auto-delete.
-- **A new subscription check interval applies after a restart.** The running checker keeps the old interval until
-  the app starts again.
-- **The interface is only partly translated.** **Settings → General → Interface language** offers English, Arabic,
-  Spanish, French and German, but most screens are still in English.
+- **Removing a channel from the library keeps its files on disk.** Delete them yourself, or remove its videos with
+  **Remove and delete files** first, or use auto-delete.
+- **Some text stays in English in every language:** the output of yt-dlp and FFmpeg in the Terminal tab, the logs, and
+  error details that come from the download tools.
 - **Log detail** and the Splunk settings take effect when the app starts again.
 - There is no subtitle translation in the app, and the proxy has no connection test or bypass list.
 
@@ -565,7 +709,10 @@ to **Debug** and restart the app to log more.
 - Press **Update yt-dlp** in **Settings → Tools & updates**. A "no such option" error also means yt-dlp is too old.
 - "Sign in to confirm", age-restricted or members-only videos: use **Use cookies from a browser** or add a site
   login.
-- "403 Forbidden" or a region lock: try a proxy or a VPN route.
+- "403 Forbidden" or a region lock: try a proxy or a VPN route. "429 Too Many Requests": a proxy list or VPN
+  routes move downloads to another address by themselves.
+- Slow or unreliable connection: raise **Connection timeout** or **Retries** in **Settings → Network → Advanced:
+  timeouts, retries and IP**. If a site fails only over IPv6, choose **IPv4 only**.
 - The video may be private or removed. Check it in a browser.
 - Look at the **Errors** and **Terminal** tabs in the Queue for the full message.
 
@@ -577,17 +724,35 @@ Right-click it and choose **Cancel**, then **Retry**. The queue is kept if you r
 
 A drive is below the **Pause downloads below** limit. Free space or lower the limit, then **Resume All**.
 
-### Videos and audio are separate files, or SponsorBlock and subtitles are missing
+### Videos and audio are separate files, or SponsorBlock, chapters and subtitles are missing
 
 FFmpeg is missing. Install it (see [Updates](#updates)). Use **Library → Tools → Repair Split** for downloads that
 are already split.
+
+### A download is Failed, but the video is on disk
+
+yt-dlp sometimes ends with an error after the file is finished. Jo3ba checks such a file with ffprobe and saves it
+as downloaded when it is complete; the error stays in the download's warnings. The check needs ffprobe (installed with
+FFmpeg) and the video's length, and it only accepts a file whose embedded tags name the video. Keep **Embed metadata**
+on in your profile (it is on in the built-in profiles), so new downloads carry them.
+
+The file is always checked against the video you asked for. If a mirror or the fallback client describes another
+video (another ID or another length), a file it left is not accepted.
+
+When the file cannot be checked either way, the download stays Failed and nothing of it is deleted, even with **Keep
+partial downloads** off: not when it fails, is paused or cancelled, or when a later retry finishes. It is not retried
+on its own or moved to another VPN route once a transfer has started, so the file is not replaced while you look at it.
+A route that fails before anything is downloaded still hands the download to the next route. Its error says how much
+is kept; files on a drive that stopped answering are not counted. Play the file to see whether it is whole, then
+**Retry** the download or remove it.
 
 ### Videos do not play
 
 - On Linux, install VLC.
 - Check that the file is complete. **Library → Tools → Scan Files** and the **Missing** view help find moved or
   deleted files.
-- Try **Open in default player** from the video's menu.
+- Try **Open with default app** or **Open in built-in player** from the video's menu.
+- If you chose another player, check its path in **Settings → General → Playback**.
 
 ### Library search misses videos
 
@@ -625,18 +790,64 @@ version (**More options → About**), your system, the steps, the error message 
 
 | What | Where |
 |---|---|
-| Settings (`settings.json`) | The app's folder in your user settings folder: `%APPDATA%` on Windows, `~/.config` on Linux and macOS |
-| Library database | The data folder |
+| Settings (`settings.json`) | The `Jo3ba` folder in your user settings folder: `%APPDATA%\Jo3ba` on Windows, `~/.config/Jo3ba` on Linux and macOS |
+| Library database | The data folder: `%LOCALAPPDATA%\Jo3ba` on Windows, usually `~/.local/share/Jo3ba` on Linux. A new library is `jo3ba.db`; one made before 0.3.51 keeps the name `makeitoffline.db`. |
 | Logs | The `logs` folder in the data folder |
 | Backups | The `backups` folder in the data folder. **Settings → Library & storage → Backups → Open backups folder** opens it. |
-| Downloads | A folder in your Videos folder (Movies on macOS) unless you change it. **Settings → Downloads → Download folder → Open** opens it. |
+| Downloads | `Jo3ba` in your Videos folder (Movies on macOS) unless you change it. **Settings → Downloads → Download folder → Open** opens it. |
 
 **Settings → Library & storage → Data folder → Open Folder** opens the data folder.
+
+### Your data moves to the Jo3ba folder
+
+Versions up to 0.3.50-beta kept their data in folders named `Make-It-Offline`. A newer version moves them on its
+first ordinary start: not on the start that finishes an update in the app, so the update can still be undone, but on
+the next one:
+
+- `%LOCALAPPDATA%\Make-It-Offline` to `%LOCALAPPDATA%\Jo3ba` (library, logs, thumbnails, backups, VPN files)
+- `%APPDATA%\Make-It-Offline` to `%APPDATA%\Jo3ba` (settings and the list of databases)
+- On Linux and macOS, the same folders under `~/.local/share` and `~/.config`
+
+The folders are only renamed, before anything opens a file in them. Nothing is copied or deleted, and no file inside
+is changed. Your settings, library and backups may still name the old folders; the app reads those paths as the same
+place in the `Jo3ba` folder, and saves new paths there.
+
+Both folders are renamed, or neither, so the app never uses one old and one new folder:
+
+- If one folder cannot be renamed (a file in it is open in another program), the app renames the other one back,
+  uses the `Make-It-Offline` folders this time and tries again at the next start.
+- If a `Jo3ba` folder with files in it is there already, nothing is renamed: the app keeps using the
+  `Make-It-Offline` folders and says so in the log. Move or rename the `Jo3ba` folder to let it rename yours at the
+  next start. An empty `Jo3ba` folder is removed first. When only the `Jo3ba` folder holds a library or settings
+  (the `Make-It-Offline` one holds just something left over, such as settings backups), the app keeps using the
+  `Jo3ba` folder and leaves the other one alone.
+- If the old app is still open, Jo3ba does not start and says so in a window: close the old app (also from the tray)
+  and start Jo3ba again.
+- While another Jo3ba window is open, a second one uses the folders as they are and renames nothing. The folders are
+  renamed only when no other Jo3ba is running.
+- While an update is being finished, nothing is renamed: if the update is undone, the previous version finds its
+  folders as it left them.
+
+Each step is in the full log (`jo3ba-*.log`), in lines that start with `Data folders:`. The `Jo3ba` folder keeps a
+small file `.moved-to-jo3ba`: it tells the app that the move is done, so a `Make-It-Offline` folder made again later
+(by an old copy of the app) is never taken for your library.
+
+Your download folder does not move. If your settings named no download folder, downloads keep going to
+`Videos\Make-It-Offline`, where your files are. The FFmpeg the app installed and the download archive stay in
+`%LOCALAPPDATA%\MakeItOffline` (`~/.local/share/MakeItOffline`) if they are there, and the app keeps using them.
+
+The program is now `Jo3ba.exe` (`Jo3ba` on Linux and macOS). The update counts as done once Jo3ba has started; if
+it closes before its window is up, the previous version is put back and started. If not every file of the previous
+version can be put back, nothing is started and the app says to install Jo3ba again. As soon as the update is done,
+in that same session, Jo3ba writes and checks its own login entry (if **Start with the system** is on), removes the
+old entry, and removes `MakeItOffline.Avalonia.exe` (`MakeItOffline.Avalonia` on Linux and macOS), so the next login
+starts Jo3ba, and that start moves your data. If the old program is still in use, Jo3ba tries again a few times, and
+again at the next start. Pin `Jo3ba.exe` to the taskbar or Start menu again.
 
 The logs folder has two logs per day:
 
 - `app-YYYYMMDD.log`: steps, timings and errors, with addresses, titles, names and paths hidden. Share this one.
-- The other daily log is the full log, including download details.
+- `jo3ba-YYYYMMDD.log`: the full log, including download details. Logs from before 0.3.51 are named `makeitoffline-YYYYMMDD.log`.
 
 Extra databases made under **Databases** can be anywhere you chose; the list of them is `databases.json` in the
 settings folder.

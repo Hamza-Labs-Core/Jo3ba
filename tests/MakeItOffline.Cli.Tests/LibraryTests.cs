@@ -430,15 +430,67 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         var row = $"{List} >> row:A seeded video 06 >> Remove from library";
 
         await app.RunAsync("click", row);
-        (await app.RunAsync("text", "#DeleteConfirmDialog")).Should().Contain("A seeded video 06").And.Contain("cannot be undone");
+        await app.RunAsync("wait", "#DeleteFilesSummary", "--value", "1 file on disk");
+        (await app.RunAsync("text", "#DeleteConfirmDialog")).Should().Contain("A seeded video 06").And.Contain("can't be undone")
+            .And.Contain("1 file on disk");
         (await app.FailAsync("click", "Refresh library")).Should().Contain("covered by");
         await app.RunAsync("click", "button:Cancel");
         (await CountAsync()).Should().Be(before);
 
         await app.RunAsync("click", row);
-        await app.RunAsync("click", "button:Remove");
+        await app.RunAsync("click", "button:Remove from library only");
         await AppFixture.EventuallyAsync(async () => await CountAsync() == before - 1, "the video is gone");
         File.Exists(Path.Combine(app.Downloads, "A seeded video 06.mp4")).Should().BeTrue("only the entry is removed");
+    }
+
+    [Fact]
+    public async Task RemoveAndDeleteFiles_ShouldDeleteOnlyThatVideosFiles()
+    {
+        const string title = "Zz remove with files";
+        var folder = Path.Combine(app.Downloads, "RemoveWithFiles");
+        Directory.CreateDirectory(folder);
+        string Write(string name)
+        {
+            var path = Path.Combine(folder, name);
+            File.WriteAllBytes(path, new byte[1024]);
+            return path;
+        }
+
+        var video = Write($"{title}.mp4");
+        var own = new[] { video, Write($"{title}.info.json"), Write($"{title}.en.vtt"), Write($"{title}.jpg") };
+        // Another video's files that start with the same name, and a file of the user's
+        var others = new[] { Write($"{title} part 2.mp4"), Write($"{title} part 2.jpg"), Write("notes.txt") };
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new MakeItOffline.Avalonia.Models.Data.Video
+            {
+                Url = "https://www.youtube.com/watch?v=removefiles1",
+                Title = title,
+                FilePath = video,
+                FileSizeBytes = 1024,
+                Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete,
+                DownloadedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await app.RunAsync("click", "Refresh library");
+        await app.RunAsync("type", "Search videos...", title);
+        await WaitForFirstAsync(title);
+
+        await app.RunAsync("click", $"{List} >> row:1 >> Remove from library");
+        await app.RunAsync("wait", "#DeleteFilesSummary", "--value", "4 files on disk");
+        await app.RunAsync("click", "button:Remove and delete files");
+
+        await AppFixture.EventuallyAsync(async () =>
+        {
+            await using var context = app.OpenDatabase();
+            return !context.Videos.Any(v => v.Title == title);
+        }, "the video is gone from the library");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(own.All(f => !File.Exists(f))), "its files are deleted");
+        others.Should().OnlyContain(f => File.Exists(f), "files of other videos and of the user stay");
+        (await app.RunAsync("text", "#LibraryActionResult")).Should().Contain("4 files");
     }
 
     [Fact]
@@ -453,13 +505,15 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         (await app.RunAsync("text")).Should().Contain("1 selected");
         await app.RunAsync("click", "button:Clear");
         (await app.RunAsync("text")).Should().Contain("0 selected");
-        (await app.RunAsync("get", "button:Delete", "enabled")).Should().Be("no");
+        (await app.RunAsync("get", "button:Remove selected videos", "enabled")).Should().Be("no");
 
         await app.RunAsync("click", $"{List} >> row:1 >> checkbox:*");
         (await app.RunAsync("text")).Should().Contain("1 selected");
         await app.RunAsync("click", "button:Re-Download");
         await app.RunAsync("click", "button:Select All");
-        await app.RunAsync("click", "button:Delete");
+        await app.RunAsync("click", "button:Remove selected videos");
+        (await app.RunAsync("text", "#DeleteConfirmDialog")).Should().Contain("A seeded video 09");
+        await app.RunAsync("click", "button:Remove from library only");
         await AppFixture.EventuallyAsync(async () => await CountAsync() == before - 1, "the selected video is gone");
 
         await app.RunAsync("click", "toggle:Cancel");

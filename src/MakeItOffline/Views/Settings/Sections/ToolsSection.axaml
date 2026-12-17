@@ -8,16 +8,16 @@
     <!-- Tools & updates: the programs downloads run, and keeping them and the app up to date -->
     <StackPanel>
         <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="yt-dlp"/>
-        <settings:SettingRow Classes="Stacked" Title="yt-dlp program"
-                             Description="The downloader. &quot;yt-dlp&quot; uses the one the app installed or the one on the system path."
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Tools.YtDlpProgram}"
+                             Description="{DynamicResource Loc.Settings.Tools.TheDownloaderYtDlpUses}"
                              Keywords="ytdlp youtube-dl path executable exe program fork"
                              Problem="{Binding SettingsScreen.Problems.YtDlpPath}">
             <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Grid.Column="0" AutomationProperties.Name="yt-dlp Path" Text="{Binding Settings.YtDlpPath}"/>
-                    <Button Grid.Column="1" Content="Browse…" Classes="SecondaryButton"
-                            AutomationProperties.Name="Browse for yt-dlp"
-                            ToolTip.Tip="Choose the yt-dlp program"
+                    <TextBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.YtDlpPath}" Text="{Binding Settings.YtDlpPath}"/>
+                    <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Browse2}" Classes="SecondaryButton"
+                            AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.BrowseForYtDlp}"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.Tools.ChooseTheYtDlpProgram}"
                             Tag="yt-dlp" Click="BrowseTool_Click"/>
                 </Grid>
                 <ItemsControl ItemsSource="{Binding DownloaderPresets}">
@@ -33,7 +33,7 @@
                                     Margin="0,0,6,0"
                                     Padding="8,3"
                                     FontSize="11"
-                                    ToolTip.Tip="Switch downloader binary to this preset"
+                                    ToolTip.Tip="{DynamicResource Loc.Settings.Tools.SwitchDownloaderBinaryToThis}"
                                     Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectDownloaderPresetCommand}"
                                     CommandParameter="{Binding}"/>
                         </DataTemplate>
@@ -41,77 +41,77 @@
                 </ItemsControl>
             </StackPanel>
         </settings:SettingRow>
-        <settings:SettingRow Title="Installed version"
-                             Description="Sites change often; a new yt-dlp usually fixes downloads that stopped working."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.InstalledVersion}"
+                             Description="{DynamicResource Loc.Settings.Tools.SitesChangeOftenANew}"
                              Keywords="ytdlp version update upgrade">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock VerticalAlignment="Center" FontWeight="SemiBold"
                            Text="{Binding Settings.Update.InstalledYtDlpVersion, FallbackValue='Unknown', TargetNullValue='Unknown'}"/>
                 <Button Content="{Binding YtDlpUpdateButtonText}" Classes="SecondaryButton"
-                        AutomationProperties.Name="Update yt-dlp"
-                        ToolTip.Tip="Update yt-dlp to its latest release"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.UpdateYtDlp}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Tools.UpdateYtDlpToIts}"
                         Command="{Binding UpdateYtDlpCommand}"/>
             </StackPanel>
         </settings:SettingRow>
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsUpdatingYtDlp}" Height="4" Margin="0,4,0,0"/>
         <TextBlock Classes="SettingsStatus" Classes.Worked="{Binding YtDlpUpdateWorked}" Classes.Failed="{Binding YtDlpUpdateFailed}"
                    Margin="0,6,0,0" Text="{Binding YtDlpUpdateStatusText}"
-                   AutomationProperties.Name="yt-dlp update result"
+                   AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.YtDlpUpdateResult}"
                    IsVisible="{Binding YtDlpUpdateStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        <settings:SettingRow Title="Check for a new yt-dlp when the app starts"
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.CheckForANewYt}"
                              Keywords="ytdlp update startup check">
-            <ToggleSwitch AutomationProperties.Name="Check for yt-dlp updates on startup" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.CheckForYtDlpUpdates}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Update.CheckForUpdatesOnStartup}"/>
         </settings:SettingRow>
-        <settings:SettingRow Classes="Nested" Title="Install it without asking"
-                             Description="Updates yt-dlp quietly when a new one is found."
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Tools.InstallItWithoutAsking}"
+                             Description="{DynamicResource Loc.Settings.Tools.UpdatesYtDlpQuietlyWhen}"
                              Keywords="ytdlp auto update automatic"
                              IsVisible="{Binding Settings.Update.CheckForUpdatesOnStartup}">
-            <ToggleSwitch AutomationProperties.Name="Auto-update yt-dlp" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.AutoUpdateYtDlp}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Update.AutoUpdateYtDlp}"/>
         </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="FFmpeg"/>
-        <settings:SettingRow Classes="Stacked" Title="FFmpeg program"
-                             Description="Joins video and audio, embeds subtitles and cuts SponsorBlock segments. &quot;ffmpeg&quot; uses the one on the system path."
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Tools.FFmpegProgram}"
+                             Description="{DynamicResource Loc.Settings.Tools.JoinsVideoAndAudioEmbeds}"
                              Keywords="ffmpeg path executable exe program merge"
                              Problem="{Binding SettingsScreen.Problems.FFmpegPath}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Grid.Column="0" AutomationProperties.Name="FFmpeg Path" Text="{Binding Settings.FFmpegPath}"/>
-                <Button Grid.Column="1" Content="Browse…" Classes="SecondaryButton"
-                        AutomationProperties.Name="Browse for FFmpeg"
-                        ToolTip.Tip="Choose the FFmpeg program"
+                <TextBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.FFmpegPath}" Text="{Binding Settings.FFmpegPath}"/>
+                <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Browse2}" Classes="SecondaryButton"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.BrowseForFFmpeg}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Tools.ChooseTheFFmpegProgram}"
                         Tag="ffmpeg" Click="BrowseTool_Click"/>
             </Grid>
         </settings:SettingRow>
-        <settings:SettingRow Title="Installed FFmpeg"
-                             Description="Check your current FFmpeg version or install the latest static build automatically."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.InstalledFFmpeg}"
+                             Description="{DynamicResource Loc.Settings.Tools.CheckYourCurrentFFmpegVersion}"
                              Keywords="ffmpeg version install update download">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock VerticalAlignment="Center" FontWeight="SemiBold"
                            Text="{Binding InstalledFFmpegVersion}"/>
-                <Button Content="Check" Classes="SecondaryButton"
-                        AutomationProperties.Name="Check FFmpeg version"
-                        ToolTip.Tip="Check the configured FFmpeg binary"
+                <Button Content="{DynamicResource Loc.Common.Check}" Classes="SecondaryButton"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.CheckFFmpegVersion}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Tools.CheckTheConfiguredFFmpegBinary}"
                         Command="{Binding CheckFFmpegVersionCommand}"/>
                 <Button Content="{Binding FFmpegInstallButtonText}" Classes="SecondaryButton"
-                        AutomationProperties.Name="Install or update FFmpeg"
-                        ToolTip.Tip="Download and install the latest static FFmpeg build into Jo3ba"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.InstallOrUpdateFFmpeg}"
+                        ToolTip.Tip="{DynamicResource Loc.Settings.Tools.DownloadAndInstallTheLatest}"
                         Command="{Binding InstallFFmpegCommand}"/>
             </StackPanel>
         </settings:SettingRow>
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsInstallingFFmpeg}" Height="4" Margin="0,4,0,0"/>
         <TextBlock Classes="SettingsStatus" Classes.Worked="{Binding FFmpegActionWorked}" Classes.Failed="{Binding FFmpegActionFailed}"
                    Margin="0,6,0,0" Text="{Binding FfmpegStatusText}"
-                   AutomationProperties.Name="FFmpeg status"
+                   AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.FFmpegStatus}"
                    IsVisible="{Binding FfmpegStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
         <TextBlock Classes="SettingsGroupTitle" Text="Jo3ba"/>
-        <settings:SettingRow Title="Version"
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.Version}"
                              Keywords="app update version upgrade release">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding AppVersion}"/>
-                <Button Content="Check for App Updates" Classes="SecondaryButton"
+                <Button Content="{DynamicResource Loc.Settings.Tools.CheckForAppUpdates}" Classes="SecondaryButton"
                         Command="{Binding CheckForAppUpdatesCommand}"
                         IsEnabled="{Binding IsAppUpdateNotBusy}"/>
             </StackPanel>
@@ -120,27 +120,27 @@
                      IsVisible="{Binding IsDownloadingAppUpdate}" Height="4" Margin="0,4,0,0"/>
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsRestartingForUpdate}" Height="4" Margin="0,4,0,0"/>
         <TextBlock Classes="SettingsStatus" Margin="0,6,0,0" Text="{Binding AppUpdateStatusText}"
-                   AutomationProperties.Name="App update status"
+                   AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.AppUpdateStatus}"
                    IsVisible="{Binding AppUpdateStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
-            <Button Content="Download Update" Classes="PrimaryButton"
+            <Button Content="{DynamicResource Loc.Settings.Tools.DownloadUpdate}" Classes="PrimaryButton"
                     Command="{Binding DownloadAppUpdateCommand}"
                     IsVisible="{Binding IsAppUpdateAvailable}"
                     IsEnabled="{Binding IsAppUpdateNotBusy}"/>
             <Button Content="{Binding RestartForUpdateButtonText}" Classes="PrimaryButton"
-                    AutomationProperties.Name="Restart &amp; Update"
+                    AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.RestartUpdate}"
                     Command="{Binding RestartAndApplyAppUpdateCommand}"
                     IsVisible="{Binding IsAppUpdateReadyToRestart}"/>
         </StackPanel>
-        <settings:SettingRow Title="Check for a new version when the app starts"
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.CheckForANewVersion}"
                              Keywords="app update startup check">
-            <ToggleSwitch AutomationProperties.Name="Check for app updates on startup" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.CheckForAppUpdatesOn}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Update.CheckForAppUpdatesOnStartup}"/>
         </settings:SettingRow>
-        <settings:SettingRow Title="Include beta versions"
-                             Description="Get new features sooner. Betas can have more bugs."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.IncludeBetaVersions}"
+                             Description="{DynamicResource Loc.Settings.Tools.GetNewFeaturesSoonerBetas}"
                              Keywords="prerelease beta preview">
-            <ToggleSwitch AutomationProperties.Name="Include beta releases" OnContent="" OffContent=""
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.IncludeBetaReleases}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Update.IncludePrereleases}"/>
         </settings:SettingRow>
     </StackPanel>

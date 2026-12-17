@@ -45,4 +45,6 @@ Queue items show their active server or Direct status. The job's terminal record
 
 For subscriptions, a named route is used for subscription checks and jobs queued by that subscription. Jobs queued with **App default** join the automatic pool when they run. A check on the pool tries up to three connections. To change an existing channel's or playlist's route, use **VPN route…** in its menu in Subscriptions.
 
+A routed download never goes through a proxy as well: the route replaces the proxy of **Settings → Network**, and the proxy list is used only by downloads without a route (Direct, or App default when no route is set up). The route's short timeout and retries replace the ones in **Advanced: timeouts, retries and IP**, and that section's source address and IP version are left out, because they could not reach the route's gateway on this computer.
+
 Routed downloads use yt-dlp's native HTTP and DASH support. Live streams and media that require a separate network downloader are outside this mode. [WireProxy documentation](https://github.com/windtf/wireproxy)

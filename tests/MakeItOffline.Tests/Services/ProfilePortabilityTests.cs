@@ -67,6 +67,8 @@ public class ProfilePortabilityTests : IDisposable
             SubtitleFormat = SubtitleFormat.VTT,
             SubtitleLanguages = "en,ar",
             SponsorBlockMode = SponsorBlockMode.Mark,
+            SplitChapters = true,
+            RemoveChapters = "(?i)sponsor",
             EmbedThumbnail = true,
             EmbedMetadata = true,
             OutputTemplate = "%(upload_date)s %(title)s.%(ext)s"
@@ -98,6 +100,8 @@ public class ProfilePortabilityTests : IDisposable
         imported.SubtitleFormat.Should().Be(SubtitleFormat.VTT);
         imported.SubtitleLanguages.Should().Be("en,ar");
         imported.SponsorBlockMode.Should().Be(SponsorBlockMode.Mark);
+        imported.SplitChapters.Should().BeTrue();
+        imported.RemoveChapters.Should().Be("(?i)sponsor");
         imported.EmbedThumbnail.Should().BeTrue();
         imported.EmbedMetadata.Should().BeTrue();
         imported.OutputTemplate.Should().Be("%(upload_date)s %(title)s.%(ext)s");

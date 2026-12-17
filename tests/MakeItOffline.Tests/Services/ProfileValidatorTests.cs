@@ -86,6 +86,19 @@ public sealed class ProfileValidatorTests
     }
 
     [Fact]
+    public void ParseArguments_ShouldReadMinus4AndMinus6AsOptions_AndOtherNumbersAsValues()
+    {
+        var parsed = ProfileValidator.ParseArguments("-R 7 -4 --retries -1 -6");
+
+        parsed.Select(p => (p.Flag, p.Value)).Should().Equal(
+            ("-R", "7"),
+            ("-4", null),
+            ("--retries", "-1"),
+            ("-6", null));
+        ProfileValidator.ValidateCustomArguments("--no-mtime -4").Should().BeNull();
+    }
+
+    [Fact]
     public void Validate_ShouldReturnTheFirstProblemOfAProfile()
     {
         ProfileValidator.Validate(new DownloadProfile { Name = " " }).Should().Contain("name");
@@ -93,5 +106,33 @@ public sealed class ProfileValidatorTests
         ProfileValidator.Validate(new DownloadProfile { Name = "Fine", OutputTemplate = "a/b.%(ext)s" }).Should().NotBeNull();
         ProfileValidator.Validate(new DownloadProfile { Name = "Fine", CustomArguments = "--exec x" }).Should().NotBeNull();
         ProfileValidator.Validate(new DownloadProfile { Name = "Fine", CustomArguments = "--no-mtime" }).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("(?i)intro|outro")]
+    [InlineData("^Sponsor")]
+    [InlineData("*10:15-15:00")]
+    public void RemoveChapters_ShouldAcceptRegularExpressionsAndTimeRanges(string? pattern)
+    {
+        ProfileValidator.ValidateRemoveChapters(pattern).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("(", "regular expression")]
+    [InlineData("[intro", "regular expression")]
+    [InlineData("say \"hi\"", "double quotes")]
+    [InlineData("intro\noutro", "line breaks")]
+    public void RemoveChapters_ShouldRefuseWhatYtDlpCannotTake(string pattern, string problem)
+    {
+        ProfileValidator.ValidateRemoveChapters(pattern).Should().Contain(problem);
+        ProfileValidator.Validate(new DownloadProfile { Name = "Fine", RemoveChapters = pattern }).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void RemoveChapters_ShouldRefuseTooLongPatterns()
+    {
+        ProfileValidator.ValidateRemoveChapters(new string('a', 501)).Should().Contain("500");
     }
 }

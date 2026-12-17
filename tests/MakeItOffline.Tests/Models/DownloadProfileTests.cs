@@ -359,4 +359,45 @@ public class DownloadProfileTests
         Assert.Contains("SponsorBlock: remove", custom.GetDescription());
         Assert.Equal("Audio only (mp3 @ 192 kbps), no subtitles", none.GetDescription());
     }
+
+    [Fact]
+    public void Chapters_ShouldBeOffForANewProfile()
+    {
+        var profile = new DownloadProfile { Name = "Plain" };
+
+        Assert.False(profile.SplitChapters);
+        Assert.Null(profile.RemoveChapters);
+        Assert.DoesNotContain("chapters", profile.ToYtDlpOptions());
+    }
+
+    [Fact]
+    public void ToYtDlpOptions_ShouldSplitAndRemoveChapters()
+    {
+        var profile = new DownloadProfile { Name = "Lectures", SplitChapters = true, RemoveChapters = " (?i)intro " };
+
+        var options = profile.ToYtDlpOptions();
+
+        Assert.Contains("--split-chapters", options);
+        Assert.Contains("--remove-chapters (?i)intro", options);
+    }
+
+    [Fact]
+    public void Clone_ShouldCopyTheChapterChoices()
+    {
+        var profile = new DownloadProfile { Name = "Lectures", SplitChapters = true, RemoveChapters = "outro" };
+
+        var clone = profile.Clone("Lectures copy");
+
+        Assert.True(clone.SplitChapters);
+        Assert.Equal("outro", clone.RemoveChapters);
+    }
+
+    [Fact]
+    public void GetDescription_ShouldNameTheChapterChoices()
+    {
+        var profile = new DownloadProfile { Name = "Lectures", SplitChapters = true, RemoveChapters = "outro" };
+
+        Assert.Contains("split into chapters", profile.GetDescription());
+        Assert.Contains("removes chapters", profile.GetDescription());
+    }
 }

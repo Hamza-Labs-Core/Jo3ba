@@ -84,7 +84,7 @@ public partial class TagManagerViewModel : ViewModelBase
     public bool IsDeleteConfirmOpen => TagPendingDelete != null;
 
     public string DeleteQuestion => TagPendingDelete is { } tag
-        ? $"Delete the tag \"{tag.Name}\"? It is taken off {tag.VideoCount} videos; the videos stay in the library."
+        ? Loc.F("TagManager.DeleteTheTagItIs", tag.Name, tag.VideoCount)
         : string.Empty;
 
     /// <summary>Raised after a tag was renamed, recoloured or deleted.</summary>
@@ -196,14 +196,14 @@ public partial class TagManagerViewModel : ViewModelBase
                 var tag = await _tagRepository.GetByIdAsync(EditingTagId.Value);
                 if (tag == null)
                 {
-                    ValidationMessage = "Tag not found";
+                    ValidationMessage = Loc.T("TagManager.TagNotFound");
                     HasValidationError = true;
                     return false;
                 }
 
                 if (await _tagRepository.NameExistsAsync(TagName.Trim(), tag.Id))
                 {
-                    ValidationMessage = "A tag with this name already exists";
+                    ValidationMessage = Loc.T("TagManager.ATagWithThisName");
                     HasValidationError = true;
                     return false;
                 }
@@ -214,7 +214,7 @@ public partial class TagManagerViewModel : ViewModelBase
 
                 await _tagRepository.UpdateAsync(tag);
                 _logger.LogInformation("Updated tag {TagId}: {OldName} -> {Name}, colour {Color}", tag.Id, oldName, tag.Name, tag.Color);
-                StatusMessage = $"Saved the tag \"{tag.Name}\".";
+                StatusMessage = Loc.F("TagManager.SavedTheTag", tag.Name);
             }
             else
             {
@@ -222,7 +222,7 @@ public partial class TagManagerViewModel : ViewModelBase
 
                 if (nameExists)
                 {
-                    ValidationMessage = "A tag with this name already exists";
+                    ValidationMessage = Loc.T("TagManager.ATagWithThisName");
                     HasValidationError = true;
                     return false;
                 }
@@ -236,7 +236,7 @@ public partial class TagManagerViewModel : ViewModelBase
 
                 await _tagRepository.AddAsync(newTag);
                 _logger.LogInformation("Created new tag: {Name}", newTag.Name);
-                StatusMessage = $"Made the tag \"{newTag.Name}\".";
+                StatusMessage = Loc.F("TagManager.MadeTheTag", newTag.Name);
             }
 
             await LoadTagsAsync();
@@ -248,7 +248,7 @@ public partial class TagManagerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving tag");
-            ValidationMessage = $"Error saving tag: {ex.Message}";
+            ValidationMessage = Loc.F("TagManager.ErrorSavingTag", ex.Message);
             HasValidationError = true;
             return false;
         }
@@ -272,7 +272,7 @@ public partial class TagManagerViewModel : ViewModelBase
 
             await LoadTagsAsync();
             InitializeForCreate();
-            StatusMessage = $"Deleted the tag \"{name}\". Its videos stay in the library.";
+            StatusMessage = Loc.F("TagManager.DeletedTheTagItsVideos", name);
             TagsChanged?.Invoke(this, EventArgs.Empty);
 
             return true;
@@ -280,7 +280,7 @@ public partial class TagManagerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting tag: {TagId}", EditingTagId.Value);
-            ValidationMessage = $"Error deleting tag: {ex.Message}";
+            ValidationMessage = Loc.F("TagManager.ErrorDeletingTag", ex.Message);
             HasValidationError = true;
             return false;
         }
@@ -330,14 +330,14 @@ public partial class TagManagerViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(TagName))
         {
-            ValidationMessage = "Tag name is required";
+            ValidationMessage = Loc.T("TagManager.TagNameIsRequired");
             HasValidationError = true;
             return false;
         }
 
         if (TagName.Length > 100)
         {
-            ValidationMessage = "Tag name must be 100 characters or less";
+            ValidationMessage = Loc.T("TagManager.TagNameMustBe100");
             HasValidationError = true;
             return false;
         }

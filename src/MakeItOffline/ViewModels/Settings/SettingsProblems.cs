@@ -32,10 +32,22 @@ public partial class SettingsProblems : ObservableObject
     private SettingsProblem? _proxy;
 
     [ObservableProperty]
+    private SettingsProblem? _proxyList;
+
+    [ObservableProperty]
+    private SettingsProblem? _networkLimits;
+
+    [ObservableProperty]
+    private SettingsProblem? _sourceAddress;
+
+    [ObservableProperty]
     private SettingsProblem? _bandwidthSchedule;
 
     [ObservableProperty]
     private SettingsProblem? _splunk;
+
+    [ObservableProperty]
+    private SettingsProblem? _externalPlayer;
 
     /// <summary>How many fields have an error that stops saving.</summary>
     [ObservableProperty]
@@ -52,8 +64,12 @@ public partial class SettingsProblems : ObservableObject
         VpnGateways = Find(SettingsFields.VpnGateways);
         VpnCountries = Find(SettingsFields.VpnCountries);
         Proxy = Find(SettingsFields.Proxy);
+        ProxyList = Find(SettingsFields.ProxyList);
+        NetworkLimits = Find(SettingsFields.NetworkLimits);
+        SourceAddress = Find(SettingsFields.SourceAddress);
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
+        ExternalPlayer = Find(SettingsFields.ExternalPlayer);
         ErrorCount = problems.Count(p => p.IsError);
     }
 }

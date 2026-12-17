@@ -8,30 +8,30 @@
 
     <!-- Quality & formats: what the downloaded file is. A profile per channel belongs here too. -->
     <StackPanel>
-        <settings:SettingRow Title="Video quality"
-                             Description="The highest quality to download when no profile is chosen. Lower saves space."
+        <settings:SettingRow Title="{DynamicResource Loc.Common.VideoQuality}"
+                             Description="{DynamicResource Loc.Settings.Quality.TheHighestQualityToDownload}"
                              Keywords="resolution 4k 1080p 720p format default">
-            <ComboBox AutomationProperties.Name="Video Quality" Width="200"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Quality.VideoQuality}" Width="200"
                       SelectedValue="{Binding Settings.PreferredQuality}"
                       SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
-                <ComboBoxItem Content="Best available" Tag="best"/>
-                <ComboBoxItem Content="2160p (4K)" Tag="2160p"/>
-                <ComboBoxItem Content="1440p" Tag="1440p"/>
-                <ComboBoxItem Content="1080p" Tag="1080p"/>
-                <ComboBoxItem Content="720p" Tag="720p"/>
-                <ComboBoxItem Content="480p" Tag="480p"/>
-                <ComboBoxItem Content="360p" Tag="360p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.BestAvailable}" Tag="best"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T2160p4K}" Tag="2160p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1440p}" Tag="1440p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1080p}" Tag="1080p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T720p}" Tag="720p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T480p}" Tag="480p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T360p}" Tag="360p"/>
             </ComboBox>
         </settings:SettingRow>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="SponsorBlock"/>
-        <settings:SettingRow Title="Sponsor segments"
-                             Description="Uses the SponsorBlock community database. Marking adds chapters you can skip; removing cuts them out, which re-encodes and takes longer. Needs FFmpeg."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Common.SponsorBlock}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Quality.SponsorSegments}"
+                             Description="{DynamicResource Loc.Settings.Quality.UsesTheSponsorBlockCommunityDatabase}"
                              Keywords="sponsorblock sponsor ads skip intro outro chapters cut">
-            <ComboBox AutomationProperties.Name="SponsorBlock" Width="240"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Common.SponsorBlock}" Width="240"
                       ItemsSource="{Binding SponsorBlock.Modes}" SelectedItem="{Binding SponsorBlock.SelectedMode}"/>
         </settings:SettingRow>
-        <settings:SettingRow Classes="Stacked Nested" Title="Segments to mark or remove"
+        <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.Settings.Quality.SegmentsToMarkOrRemove}"
                              Keywords="sponsorblock categories intro outro self promotion interaction reminder"
                              IsVisible="{Binding SponsorBlock.IsEnabled}">
             <ItemsControl ItemsSource="{Binding SponsorBlock.Categories}">
@@ -49,7 +49,7 @@
             </ItemsControl>
         </settings:SettingRow>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Download profiles"/>
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Common.DownloadProfiles}"/>
         <settings:SettingRow Classes="Stacked"
                              Keywords="profile profiles preset format container mkv mp4 mp3 audio only quality arguments">
             <settings:DownloadProfilesPanel DataContext="{Binding DownloadProfiles}"/>

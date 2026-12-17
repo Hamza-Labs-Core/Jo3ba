@@ -19,6 +19,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await app.RunAsync("home");
+        await app.DismissNoticesAsync();
         await app.RunAsync("vm", "set", "Library.CurrentViewMode", "List");
         await app.RunAsync("set", "Show", "All Videos");
         await app.RunAsync("set", "Sort by", "Title");
@@ -46,8 +47,62 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", $"{List} >> row:A seeded video 01 >> Play video");
         (await app.RunAsync("windows")).Should().Contain("A seeded video 01");
         await app.RunAsync("close", "A seeded video 01");
-        await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open in default player");
+        await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open with default app");
         (await app.RunAsync("opened")).Should().EndWith("A seeded video 01.mp4");
+    }
+
+    [Fact]
+    public async Task Play_ShouldUseThePlayerChosenInSettings()
+    {
+        // Any program that exists will do: the tests never start other programs, they only note what would run
+        var program = Environment.ProcessPath!;
+        await app.RunAsync("open", "settings", "General");
+        try
+        {
+            await app.RunAsync("set", "Play videos with", "Another program");
+            await app.RunAsync("type", "textbox:Player program", program);
+            await app.RunAsync("type", "textbox:Player arguments", "--fs {file}");
+            await AppFixture.EventuallyAsync(
+                async () =>
+                {
+                    await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+                    var saved = app.ReadSettings();
+                    return saved.VideoPlayer == VideoPlayerChoice.External && saved.ExternalPlayerPath == program &&
+                           saved.ExternalPlayerArguments == "--fs {file}";
+                },
+                "the player program is saved");
+
+            await ShowSeededVideosAsync();
+            await app.RunAsync("click", $"{List} >> row:A seeded video 01 >> Play video");
+            var opened = await app.RunAsync("opened");
+            opened.Should().StartWith($"{program} --fs ").And.EndWith("A seeded video 01.mp4");
+            (await app.RunAsync("windows")).Should().NotContain("A seeded video 01", "the built-in player stays closed");
+
+            // The built-in player is still in the video's menu
+            await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open in built-in player");
+            (await app.RunAsync("windows")).Should().Contain("A seeded video 01");
+            await app.RunAsync("close", "A seeded video 01");
+
+            await app.RunAsync("open", "settings", "General");
+            await app.RunAsync("set", "Play videos with", "System default app");
+            await ShowSeededVideosAsync();
+            await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Play");
+            (await app.RunAsync("opened")).Should().NotStartWith(program).And.EndWith("A seeded video 01.mp4");
+        }
+        finally
+        {
+            await app.RunAsync("open", "settings", "General");
+            await app.RunAsync("set", "Play videos with", "Built-in player");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            await app.RunAsync("home");
+        }
+    }
+
+    private async Task ShowSeededVideosAsync()
+    {
+        await app.RunAsync("home");
+        await app.RunAsync("type", "Search videos...", "A seeded video 0");
+        await app.RunAsync("wait", $"{List} >> row:A seeded video 01");
     }
 
     [Fact]
@@ -59,7 +114,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", $"{Gallery} >> row:A seeded video 02 >> Play video");
             (await app.RunAsync("windows")).Should().Contain("A seeded video 02");
             await app.RunAsync("close", "A seeded video 02");
-            await app.RunAsync("menu", $"{Gallery} >> row:A seeded video 02", "Open in default player");
+            await app.RunAsync("menu", $"{Gallery} >> row:A seeded video 02", "Open with default app");
             (await app.RunAsync("opened")).Should().EndWith("A seeded video 02.mp4");
             await app.RunAsync("click", $"{Gallery} >> row:A seeded video 02 >> Open in browser");
             (await app.RunAsync("opened")).Should().Contain("seed0000002");
@@ -90,7 +145,14 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         var row = string.Empty;
         await AppFixture.EventuallyAsync(async () =>
         {
-            await app.RunAsync("hover", $"{List} >> row:A seeded video 01 >> #ListThumbnailPanel");
+            // A row that is being redrawn is gone for a moment: try again rather than fail on the first look
+            var hover = await app.TryRunAsync("hover", $"{List} >> row:A seeded video 01 >> #ListThumbnailPanel");
+            if (hover.Code != 0)
+            {
+                row = hover.Error;
+                return false;
+            }
+
             row = await app.RunAsync("tree", $"{List} >> row:A seeded video 01", "--all");
             return row.Contains("\"Play video\"") && !row.Contains("on hover");
         }, "hovering the thumbnail shows its buttons", seconds: 10, explain: () => Task.FromResult(row));
@@ -415,6 +477,40 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         invocations.Should().Contain(line => line.Contains(routes[1].Endpoint));
         (await other.RunAsync("rows", "#QueueItemsControl")).Should().Contain($"VPN: {routes[1].Name}");
         File.Exists(Path.Combine(app.Downloads, "Fake video cycle0001.mp4")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ProxyList_ShouldMoveToTheNextProxyWhenTheFirstIsBlocked()
+    {
+        const string url = "https://www.youtube.com/watch?v=cycle0001";
+        const string first = "http://user:secret@one.invalid:8001";
+        const string second = "http://two.invalid:8002";
+        var blockedProxyFile = Path.Combine(app.Root, $"blocked-proxy-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(blockedProxyFile, first);
+        // Its own folder, so the file it downloads is not already there for the VPN route test
+        var downloads = Directory.CreateDirectory(Path.Combine(app.Root, $"proxy-list-downloads-{Guid.NewGuid():N}")).FullName;
+        await using var other = await app.StartOtherAsync(
+            settings =>
+            {
+                settings.Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = $"{first}\n{second}" };
+                settings.DownloadFolder = downloads;
+            },
+            new Dictionary<string, string?> { ["FAKE_YTDLP_BLOCK_PROXY_FILE"] = blockedProxyFile });
+        await other.RunAsync("open", "queue");
+        await other.RunAsync("click", "#AddUrlButton");
+        await other.RunAsync("type", "textbox:URL", url);
+        await other.RunAsync("click", "button:Add");
+        await other.RunAsync("click", "Start queue", "--no-wait");
+        await AppFixture.EventuallyAsync(async () =>
+        {
+            var rows = await other.RunAsync("rows", "#QueueItemsControl");
+            return rows.Split('\n').Any(row => row.Contains("cycle0001") && row.Contains("Complete"));
+        }, "the queued download completes through the second proxy");
+
+        var invocations = (await app.ReadYtDlpLogAsync()).Where(line => line.Contains("cycle0001") && line.Contains("--proxy")).ToList();
+        invocations.Should().Contain(line => line.Contains(first));
+        invocations.Should().Contain(line => line.Contains(second));
+        (await other.RunAsync("text")).Should().NotContain("secret", "proxy passwords are never shown");
     }
 
     [Fact]

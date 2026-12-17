@@ -284,6 +284,92 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Switches_ShouldBeSavedAndKeepTheSubscription()
+    {
+        var channel = await _channelRepository.AddAsync(new Channel { Url = "https://www.youtube.com/@switch", Name = "Switch", IsSubscribed = true, AutoDownload = true });
+        var playlist = await _playlistRepository.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=switch", Name = "Switch list", IsSubscribed = true });
+
+        await _service.SetChannelSwitchesAsync(channel.Id, dontCheck: true, dontDownload: false);
+        await _service.SetPlaylistSwitchesAsync(playlist.Id, dontCheck: false, dontDownload: true);
+
+        (await _channelRepository.GetByIdAsync(channel.Id)).Should()
+            .BeEquivalentTo(new { IsSubscribed = true, AutoDownload = true, DontCheck = true, DontDownload = false });
+        (await _playlistRepository.GetByIdAsync(playlist.Id)).Should()
+            .BeEquivalentTo(new { IsSubscribed = true, DontCheck = false, DontDownload = true });
+        await _service.Invoking(s => s.SetChannelSwitchesAsync(9999, true, true)).Should().ThrowAsync<InvalidOperationException>();
+        await _service.Invoking(s => s.SetPlaylistSwitchesAsync(9999, true, true)).Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task CheckAllSubscriptions_ShouldSkipDontCheckSubscriptions()
+    {
+        // Only "Don't check" subscriptions: nothing is fetched, so nothing is marked as checked
+        var channel = await _channelRepository.AddAsync(new Channel { Url = "https://www.youtube.com/@quiet", Name = "Quiet", IsSubscribed = true, DontCheck = true });
+        var playlist = await _playlistRepository.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=quiet", Name = "Quiet list", IsSubscribed = true, DontCheck = true });
+
+        var found = await _service.CheckAllSubscriptionsForNewVideosAsync();
+
+        found.Should().BeEmpty();
+        (await _channelRepository.GetByIdAsync(channel.Id))!.LastChecked.Should().BeNull();
+        (await _playlistRepository.GetByIdAsync(playlist.Id))!.LastChecked.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PendingDownloads_OfAllSubscriptions_ShouldLeaveOutDontDownload()
+    {
+        var off = new Channel { Name = "Off", Url = "off", IsSubscribed = true, DontDownload = true };
+        var on = new Channel { Name = "On", Url = "on", IsSubscribed = true };
+        var offList = new Playlist { Name = "Off list", Url = "off-list", IsSubscribed = true, DontDownload = true };
+        _context.Videos.Add(new Video { Channel = off, Title = "a", Url = "a" });
+        _context.Videos.Add(new Video { Channel = on, Title = "b", Url = "b" });
+        var listed = new Video { Title = "c", Url = "c" };
+        listed.PlaylistVideos.Add(new PlaylistVideo { Playlist = offList, Video = listed });
+        _context.Videos.Add(listed);
+        await _context.SaveChangesAsync();
+
+        (await _service.GetPendingDownloadsAsync(null, null)).Select(v => v.Url).Should().Equal("b");
+        // Its own row still lists them; the Subscriptions screen refuses to queue them
+        (await _service.GetPendingDownloadsAsync(off.Id, null)).Select(v => v.Url).Should().Equal("a");
+        (await _service.GetPendingDownloadsAsync(null, offList.Id)).Select(v => v.Url).Should().Equal("c");
+    }
+
+    [Fact]
+    public async Task AutoDownloadPlaylist_WithDontDownload_ShouldNotBeFound()
+    {
+        var playlist = new Playlist { Name = "Auto", Url = "auto", IsSubscribed = true, AutoDownload = true, DontDownload = true };
+        var video = new Video { Title = "v", Url = "v" };
+        video.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = video });
+        _context.Videos.Add(video);
+        await _context.SaveChangesAsync();
+
+        (await _playlistRepository.GetAutoDownloadPlaylistForVideoAsync(video.Id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AutoDownload_WithDontDownloadOnTheChannel_ShouldQueueNothing()
+    {
+        var subscriptions = new Mock<ISubscriptionService>();
+        var queue = new Mock<IDownloadQueueManager>();
+        var playlists = new Mock<IPlaylistRepository>();
+        const string url = "https://www.youtube.com/watch?v=held";
+        subscriptions.Setup(service => service.GetChannelByIdAsync(2)).ReturnsAsync(new Channel
+        {
+            Url = "https://www.youtube.com/@held",
+            Name = "Held",
+            IsSubscribed = true,
+            AutoDownload = true,
+            DontDownload = true
+        });
+        var service = new AutoDownloadService(subscriptions.Object, queue.Object, playlists.Object);
+
+        var count = await service.QueueVideosForAutoDownloadAsync([new Video { Id = 2, Url = url, Title = "Held", ChannelId = 2 }]);
+
+        count.Should().Be(0);
+        queue.VerifyNoOtherCalls();
+        playlists.Verify(p => p.GetAutoDownloadPlaylistForVideoAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
     public async Task SubscribeToChannelAsync_NewChannel_ShouldCreateSubscription()
     {
         // Arrange

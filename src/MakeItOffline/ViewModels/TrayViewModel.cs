@@ -74,7 +74,7 @@ public partial class TrayViewModel : ViewModelBase
     private string _toolTipText = "Jo3ba";
 
     /// <summary>The last OS notification (with external programs suppressed, the one that would have been shown).</summary>
-    public string LastNotification => _desktop?.LastNotified is { } last ? $"{last.Title}: {last.Body}" : "(none)";
+    public string LastNotification => _desktop?.LastNotified is { } last ? $"{last.Title}: {last.Body}" : Loc.T("Tray.None");
 
     /// <summary>How many OS notifications have been shown since the app started.</summary>
     public int NotificationCount => _desktop?.SentCount ?? 0;
@@ -89,8 +89,8 @@ public partial class TrayViewModel : ViewModelBase
     public static string DescribeQueue(int downloading, int queued)
     {
         if (downloading == 0 && queued == 0)
-            return "Jo3ba — no downloads";
-        return $"Jo3ba — {downloading} downloading, {queued} queued";
+            return Loc.T("Tray.Jo3baNoDownloads");
+        return Loc.F("Tray.Jo3baDownloadingQueued", downloading, queued);
     }
 
     private void UpdateToolTip()

@@ -144,7 +144,7 @@ internal sealed class AppClient
 
     private static void StartProcess(bool headless)
     {
-        var name = Path.Combine(AppContext.BaseDirectory, "MakeItOffline.Avalonia");
+        var name = Path.Combine(AppContext.BaseDirectory, "Jo3ba");
         var executable = OperatingSystem.IsWindows() ? name + ".exe" : name;
         var arguments = headless ? "--headless" : string.Empty;
 

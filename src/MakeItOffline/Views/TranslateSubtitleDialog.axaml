@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="650" d:DesignHeight="700"
         x:Class="MakeItOffline.Avalonia.Views.TranslateSubtitleDialog"
         x:DataType="vm:TranslateSubtitleDialogViewModel"
-        Title="Translate Subtitles - Jo3ba"
+        Title="{DynamicResource Loc.TranslateSubtitle.TranslateSubtitlesJo3ba}"
         Icon="/Assets/Brand/jo3ba.ico"
         Width="650" Height="700"
         MinWidth="600" MinHeight="600"
@@ -51,7 +51,7 @@
 
                 <!-- Source Language -->
                 <StackPanel Grid.Row="0" Grid.Column="0">
-                    <TextBlock Text="Source Language:"
+                    <TextBlock Text="{DynamicResource Loc.TranslateSubtitle.SourceLanguage}"
                                FontWeight="SemiBold"
                                Margin="0,0,0,5" />
                     <ComboBox ItemsSource="{Binding SourceLanguages}"
@@ -76,7 +76,7 @@
 
                 <!-- Target Language -->
                 <StackPanel Grid.Row="0" Grid.Column="2">
-                    <TextBlock Text="Target Language:"
+                    <TextBlock Text="{DynamicResource Loc.TranslateSubtitle.TargetLanguage}"
                                FontWeight="SemiBold"
                                Margin="0,0,0,5" />
                     <ComboBox ItemsSource="{Binding TargetLanguages}"
@@ -99,15 +99,15 @@
                 Padding="15"
                 Margin="0,0,0,15">
             <StackPanel Spacing="10">
-                <TextBlock Text="Translation Options"
+                <TextBlock Text="{DynamicResource Loc.TranslateSubtitle.TranslationOptions}"
                            FontWeight="SemiBold"
                            Margin="0,0,0,5" />
-                <CheckBox Content="Use translation cache (recommended)"
+                <CheckBox Content="{DynamicResource Loc.TranslateSubtitle.UseTranslationCacheRecommended}"
                           IsChecked="{Binding UseCache}"
-                          ToolTip.Tip="Reuse previously translated text to reduce costs" />
-                <CheckBox Content="Skip non-dialogue text ([MUSIC], [APPLAUSE], etc.)"
+                          ToolTip.Tip="{DynamicResource Loc.TranslateSubtitle.ReusePreviouslyTranslatedTextTo}" />
+                <CheckBox Content="{DynamicResource Loc.TranslateSubtitle.SkipNonDialogueTextMUSIC}"
                           IsChecked="{Binding SkipNonDialogue}"
-                          ToolTip.Tip="Don't translate sound effect annotations" />
+                          ToolTip.Tip="{DynamicResource Loc.TranslateSubtitle.DonTTranslateSoundEffect}" />
             </StackPanel>
         </Border>
 
@@ -208,7 +208,7 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0"
-                           Text="Cost Estimate"
+                           Text="{DynamicResource Loc.TranslateSubtitle.CostEstimate}"
                            FontWeight="SemiBold"
                            FontSize="16" />
 
@@ -227,14 +227,14 @@
 
                     <!-- Left Column -->
                     <TextBlock Grid.Row="0" Grid.Column="0" Foreground="{DynamicResource TextSecondaryBrush}">
-                        <Run Text="Total characters:" />
+                        <Run Text="{DynamicResource Loc.TranslateSubtitle.TotalCharacters}" />
                         <Run Text="{Binding CostEstimate.TotalCharacters, StringFormat='{}{0:N0}'}"
                              FontWeight="SemiBold"
                              Foreground="{DynamicResource TextPrimaryBrush}" />
                     </TextBlock>
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Foreground="{DynamicResource TextSecondaryBrush}">
-                        <Run Text="Cached:" />
+                        <Run Text="{DynamicResource Loc.TranslateSubtitle.Cached}" />
                         <Run Text="{Binding CostEstimate.CachedCharacters, StringFormat='{}{0:N0}'}"
                              FontWeight="SemiBold"
                              Foreground="{DynamicResource SuccessBrush}" />
@@ -243,7 +243,7 @@
                     </TextBlock>
 
                     <TextBlock Grid.Row="4" Grid.Column="0" Foreground="{DynamicResource TextSecondaryBrush}">
-                        <Run Text="Billable:" />
+                        <Run Text="{DynamicResource Loc.TranslateSubtitle.Billable}" />
                         <Run Text="{Binding CostEstimate.BillableCharacters, StringFormat='{}{0:N0}'}"
                              FontWeight="SemiBold"
                              Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -254,7 +254,7 @@
                                HorizontalAlignment="Right"
                                FontSize="18"
                                FontWeight="Bold">
-                        <Run Text="Cost: "
+                        <Run Text="{DynamicResource Loc.TranslateSubtitle.Cost}"
                              Foreground="{DynamicResource TextSecondaryBrush}"
                              FontSize="14"
                              FontWeight="Normal" />
@@ -265,7 +265,7 @@
                     <TextBlock Grid.Row="2" Grid.Column="1"
                                HorizontalAlignment="Right"
                                Foreground="{DynamicResource SuccessBrush}">
-                        <Run Text="Saved: " />
+                        <Run Text="{DynamicResource Loc.TranslateSubtitle.Saved}" />
                         <Run Text="{Binding CostEstimate.CacheSavings, Converter={StaticResource CostConverter}}"
                              FontWeight="SemiBold" />
                     </TextBlock>
@@ -333,11 +333,11 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="10">
-            <Button Content="Estimate Cost"
+            <Button Content="{DynamicResource Loc.TranslateSubtitle.EstimateCost}"
                     Command="{Binding EstimateCostCommand}"
                     Classes="SecondaryButton"
                     IsVisible="{Binding !IsTranslating}" />
-            <Button Content="Translate"
+            <Button Content="{DynamicResource Loc.TranslateSubtitle.Translate}"
                     Command="{Binding TranslateCommand}"
                     Classes="PrimaryButton"
                     IsVisible="{Binding !IsComplete}" />

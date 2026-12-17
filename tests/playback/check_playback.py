@@ -62,7 +62,7 @@ def build_software_opengl(folder: Path) -> str:
 def main() -> int:
     application, mio_dll, data = (Path(a).resolve() for a in sys.argv[1:4])
     data.mkdir(parents=True, exist_ok=True)
-    roaming = data / "Roaming" / "Make-It-Offline"
+    roaming = data / "Roaming" / "Jo3ba"
     roaming.mkdir(parents=True, exist_ok=True)
     (roaming / "settings.json").write_text('{ "HasShownWelcomeScreen": true, "ClipboardMonitor": { "Enabled": false } }')
 
@@ -115,14 +115,14 @@ def main() -> int:
         # and can take minutes on slow runners (Intel macOS under Rosetta). Playback is tested after that.
         deadline = time.monotonic() + 240
         while time.monotonic() < deadline:
-            logs = "".join(log.read_text(errors="replace") for log in data.rglob("makeitoffline-*.log"))
+            logs = "".join(log.read_text(errors="replace") for log in data.rglob("jo3ba-*.log"))
             if "LibVLC warm-up finished" in logs:
                 break
             time.sleep(2)
         else:
             print("The video player engine did not finish loading within 4 minutes")
 
-        database = next(data.rglob("makeitoffline.db"))
+        database = next(data.rglob("jo3ba.db"))
         with sqlite3.connect(database, timeout=30) as connection:
             for clip in CLIPS:
                 connection.execute(
@@ -140,7 +140,7 @@ def main() -> int:
                 if clip.name in mio("text"):
                     break
                 time.sleep(0.2)
-            print(use_play_button("menu", "Open in default player"))
+            print(use_play_button("menu", "Open with default app"))
             if str(clip).casefold() not in mio("opened").casefold():
                 failed.append(f"default player menu for {clip.name}")
             print(use_play_button("click"))
@@ -181,4 +181,5 @@ def main() -> int:
     return 1 if failed else 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

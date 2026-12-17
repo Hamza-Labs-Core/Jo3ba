@@ -421,7 +421,7 @@ public enum ConflictResolution
 }
 
 /// <summary>
-/// Mapping between Tartube DBIDs and Make-It-Offline IDs
+/// Mapping between Tartube DBIDs and Jo3ba IDs
 /// Used to preserve relationships during import
 /// </summary>
 public class TartubeIdMapping

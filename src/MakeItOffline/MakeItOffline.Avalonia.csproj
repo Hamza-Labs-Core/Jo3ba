@@ -17,7 +17,10 @@
     <InformationalVersion>0.3.50-beta+$(SourceRevisionId)</InformationalVersion>
 
     <!-- Application Metadata -->
-    <!-- The product is called Jo3ba; the assembly, executable and data folder keep the old name for existing installs -->
+    <!-- The program is Jo3ba(.exe). The namespaces keep the old name; RootNamespace also names the embedded
+         interface text (LocalizationService). avares:// addresses use the assembly name, Jo3ba -->
+    <AssemblyName>Jo3ba</AssemblyName>
+    <RootNamespace>MakeItOffline.Avalonia</RootNamespace>
     <Product>Jo3ba</Product>
     <Title>Jo3ba</Title>
     <AssemblyTitle>Jo3ba</AssemblyTitle>

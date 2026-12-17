@@ -87,7 +87,7 @@ public partial class FolderTreeViewModel : ViewModelBase
 
     public bool IsFolderEditorOpen => FolderEditor != null;
 
-    public string FolderEditorTitle => FolderEditor?.IsEditMode == true ? "Rename library folder" : "New library folder";
+    public string FolderEditorTitle => FolderEditor?.IsEditMode == true ? Loc.T("FolderTree.RenameLibraryFolder") : Loc.T("FolderTree.NewLibraryFolder");
 
     /// <summary>The library folder the user asked to delete, while the question is open.</summary>
     [ObservableProperty]
@@ -102,7 +102,7 @@ public partial class FolderTreeViewModel : ViewModelBase
     public bool CanMoveVideosToParent => FolderPendingDelete?.Parent != null;
 
     public string MoveVideosToParentLabel => FolderPendingDelete?.Parent is { } parent
-        ? $"Put its videos in \"{parent.Name}\""
+        ? Loc.F("FolderTree.PutItsVideosIn", parent.Name)
         : string.Empty;
 
     /// <summary>When deleting a subfolder: put its videos in the parent folder, else leave them in no library folder.</summary>
@@ -345,7 +345,7 @@ public partial class FolderTreeViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting folder: {FolderId}", folder.Id);
-            DeleteError = $"Could not delete the library folder \"{folder.Name}\": {ex.Message}";
+            DeleteError = Loc.F("FolderTree.CouldNotDeleteTheLibrary", folder.Name, ex.Message);
         }
     }
 
@@ -503,7 +503,7 @@ public partial class FolderTreeViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error moving library folder {FolderId} into {TargetId}", folder.Id, target?.Id.ToString() ?? "top");
-            return ($"Could not move \"{folder.Name}\": {ex.Message}", true);
+            return (Loc.F("FolderTree.CouldNotMove", folder.Name, ex.Message), true);
         }
 
         await LoadFoldersAsync();
@@ -511,8 +511,8 @@ public partial class FolderTreeViewModel : ViewModelBase
             newParent.ExpandToRoot();
         ContentChanged?.Invoke(this, EventArgs.Empty);
         return (target == null
-            ? $"Moved library folder \"{folder.Name}\" to the top. Files on disk were not moved."
-            : $"Moved library folder \"{folder.Name}\" into \"{target.Name}\". Files on disk were not moved.", false);
+            ? Loc.F("FolderTree.MovedLibraryFolderToThe", folder.Name)
+            : Loc.F("FolderTree.MovedLibraryFolderIntoFiles", folder.Name, target.Name), false);
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -61,6 +62,23 @@ public class ProxySettings
     /// Examples: "localhost", "127.0.0.1", "*.local", "192.168.1.0/24"
     /// </summary>
     public List<string> NoProxyHosts { get; set; } = new List<string>();
+
+    /// <summary>
+    /// Rotate through <see cref="ProxyList"/> instead of using the one proxy above. Only while
+    /// <see cref="IsEnabled"/> is on. Each new download takes the next proxy; a blocked proxy rests for a while.
+    /// </summary>
+    public bool UseList { get; set; }
+
+    /// <summary>Proxy addresses, one per line, like socks5://user:pass@host:1080 (see <see cref="Models.ProxyList"/>).</summary>
+    public string ProxyList { get; set; } = string.Empty;
+
+    /// <summary>Whether downloads rotate through the proxy list.</summary>
+    [JsonIgnore]
+    public bool RotatesList => IsEnabled && UseList;
+
+    /// <summary>Whether downloads use the one proxy of <see cref="Host"/> and <see cref="Port"/>.</summary>
+    [JsonIgnore]
+    public bool UsesSingleProxy => IsEnabled && !UseList;
 
     /// <summary>
     /// Validate proxy settings
@@ -196,7 +214,9 @@ public class ProxySettings
             Password = Password,
             IsEnabled = IsEnabled,
             BypassLocal = BypassLocal,
-            NoProxyHosts = new List<string>(NoProxyHosts)
+            NoProxyHosts = new List<string>(NoProxyHosts),
+            UseList = UseList,
+            ProxyList = ProxyList
         };
     }
 

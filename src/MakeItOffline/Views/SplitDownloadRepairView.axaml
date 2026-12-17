@@ -15,11 +15,11 @@
                 Padding="16,10">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Content="← Videos"
+                    <Button Content="{DynamicResource Loc.SplitDownloadRepair.Videos}"
                             Classes="ChipButton"
                             Command="{Binding CloseCommand}"
-                            AutomationProperties.Name="Back to library videos"
-                            ToolTip.Tip="Return to your library videos"
+                            AutomationProperties.Name="{DynamicResource Loc.SplitDownloadRepair.BackToLibraryVideos}"
+                            ToolTip.Tip="{DynamicResource Loc.SplitDownloadRepair.ReturnToYourLibraryVideos}"
                             Padding="10,4"/>
                     <Border Background="{DynamicResource CardBrush}"
                             BorderBrush="{DynamicResource AccentBrush}"
@@ -27,7 +27,7 @@
                             CornerRadius="4,4,0,0"
                             Padding="12,5"
                             VerticalAlignment="Center">
-                        <TextBlock Text="Repair split downloads"
+                        <TextBlock Text="{DynamicResource Loc.SplitDownloadRepair.RepairSplitDownloads}"
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -35,11 +35,11 @@
                 </StackPanel>
 
                 <TextBlock Grid.Column="1"
-                           Text="Find downloads left as separate video and audio files (such as .f137.mp4 + .f140.m4a) and merge them losslessly with FFmpeg."
+                           Text="{DynamicResource Loc.SplitDownloadRepair.FindDownloadsLeftAsSeparate2}"
                            FontSize="12"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"
-                           ToolTip.Tip="Find downloads left as separate video and audio files (such as .f137.mp4 + .f140.m4a or .f313.webm + .f251.webm) and merge them losslessly with FFmpeg."
+                           ToolTip.Tip="{DynamicResource Loc.SplitDownloadRepair.FindDownloadsLeftAsSeparate}"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
 
                 <Button Grid.Column="2"
@@ -60,7 +60,7 @@
                         BorderThickness="1"
                         CornerRadius="6"
                         Padding="10,8">
-                    <TextBlock Text="FFmpeg was not found. You can still scan folders, but merging requires FFmpeg (configure its path in Settings → Tools &amp; updates)."
+                    <TextBlock Text="{DynamicResource Loc.SplitDownloadRepair.FFmpegWasNotFoundYou}"
                                FontSize="12"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource WarningBrush}"/>
@@ -69,40 +69,40 @@
                 <!-- Folder scope -->
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <CheckBox Grid.Column="0"
-                              Content="Scan a specific folder:"
+                              Content="{DynamicResource Loc.SplitDownloadRepair.ScanASpecificFolder}"
                               IsChecked="{Binding UseCustomFolder}"
                               IsEnabled="{Binding IsNotBusy}"
                               VerticalAlignment="Center"/>
                     <TextBox Grid.Column="1"
                              Text="{Binding CustomFolderPath}"
-                             Watermark="Leave unchecked to scan your download folder and all channel/playlist folders"
+                             Watermark="{DynamicResource Loc.SplitDownloadRepair.LeaveUncheckedToScanYour}"
                              IsEnabled="{Binding UseCustomFolder}"
-                             AutomationProperties.Name="Custom folder path"/>
+                             AutomationProperties.Name="{DynamicResource Loc.SplitDownloadRepair.CustomFolderPath}"/>
                     <Button Grid.Column="2"
-                            Content="Browse..."
+                            Content="{DynamicResource Loc.Common.Browse}"
                             Click="BrowseFolder_Click"
                             IsEnabled="{Binding UseCustomFolder}"
-                            AutomationProperties.Name="Browse folder to scan for split downloads"
+                            AutomationProperties.Name="{DynamicResource Loc.SplitDownloadRepair.BrowseFolderToScanFor}"
                             Padding="10,4"/>
                 </Grid>
 
                 <!-- Options -->
                 <WrapPanel Orientation="Horizontal">
-                    <CheckBox Content="Inspect streams with ffprobe (detects codecs and same-stem pairs)"
+                    <CheckBox Content="{DynamicResource Loc.SplitDownloadRepair.InspectStreamsWithFfprobeDetects}"
                               Margin="0,0,16,4"
                               IsChecked="{Binding ProbeStreams}"
                               IsEnabled="{Binding IsNotBusy}"
-                              ToolTip.Tip="Probes media files with ffprobe to identify codecs, resolution, and same-stem video-only + audio-only pairs"/>
-                    <CheckBox Content="Delete original split files after verified merge"
+                              ToolTip.Tip="{DynamicResource Loc.SplitDownloadRepair.ProbesMediaFilesWithFfprobe}"/>
+                    <CheckBox Content="{DynamicResource Loc.SplitDownloadRepair.DeleteOriginalSplitFilesAfter}"
                               Margin="0,0,16,4"
                               IsChecked="{Binding DeleteOriginals}"
                               IsEnabled="{Binding IsNotBusy}"
-                              ToolTip.Tip="Removes the separate video and audio source files only after the merged output is created and verified"/>
-                    <CheckBox Content="Link merged files to library database"
+                              ToolTip.Tip="{DynamicResource Loc.SplitDownloadRepair.RemovesTheSeparateVideoAnd}"/>
+                    <CheckBox Content="{DynamicResource Loc.SplitDownloadRepair.LinkMergedFilesToLibrary}"
                               Margin="0,0,16,4"
                               IsChecked="{Binding UpdateDatabase}"
                               IsEnabled="{Binding IsNotBusy}"
-                              ToolTip.Tip="Updates matching videos in the library database to point to the merged file"/>
+                              ToolTip.Tip="{DynamicResource Loc.SplitDownloadRepair.UpdatesMatchingVideosInThe}"/>
                 </WrapPanel>
 
                 <!-- Clear originals hint banner -->
@@ -119,7 +119,7 @@
 
                 <!-- Action toolbar -->
                 <WrapPanel Orientation="Horizontal">
-                    <Button Content="Scan Folders"
+                    <Button Content="{DynamicResource Loc.SplitDownloadRepair.ScanFolders}"
                             Command="{Binding ScanCommand}"
                             Classes="PrimaryButton"
                             Margin="0,0,8,4"
@@ -132,16 +132,16 @@
                     <Button Content="{Binding CleanupAllLabel}"
                             Command="{Binding VerifyAndDeleteAllOriginalsCommand}"
                             Classes="SecondaryButton"
-                            ToolTip.Tip="Check each selected merged file with ffprobe (video + audio + duration) and delete leftover split source files only when healthy"
-                            AutomationProperties.Name="Verify and delete selected leftover split files"
+                            ToolTip.Tip="{DynamicResource Loc.SplitDownloadRepair.CheckEachSelectedMergedFile}"
+                            AutomationProperties.Name="{DynamicResource Loc.SplitDownloadRepair.VerifyAndDeleteSelectedLeftover}"
                             Margin="0,0,8,4"
                             Padding="12,5"/>
-                    <Button Content="Select All"
+                    <Button Content="{DynamicResource Loc.Common.SelectAll}"
                             Command="{Binding SelectAllCommand}"
                             IsEnabled="{Binding IsNotBusy}"
                             Margin="0,0,6,4"
                             Padding="10,5"/>
-                    <Button Content="Select None"
+                    <Button Content="{DynamicResource Loc.SplitDownloadRepair.SelectNone}"
                             Command="{Binding SelectNoneCommand}"
                             IsEnabled="{Binding IsNotBusy}"
                             Margin="0,0,8,4"
@@ -149,7 +149,7 @@
                     <Button Content="{DynamicResource Loc.Queue.Stop}"
                             Command="{Binding CancelWorkCommand}"
                             IsVisible="{Binding IsBusy}"
-                            AutomationProperties.Name="Stop split download repair"
+                            AutomationProperties.Name="{DynamicResource Loc.SplitDownloadRepair.StopSplitDownloadRepair}"
                             Margin="0,0,8,4"
                             Padding="12,5"/>
                     <TextBlock Text="{Binding ProgressText}"
@@ -273,7 +273,7 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <Button Content="Merge"
+                                    <Button Content="{DynamicResource Loc.SplitDownloadRepair.Merge}"
                                             Classes="ChipButton"
                                             Padding="10,4"
                                             IsVisible="{Binding CanMerge}"
@@ -281,7 +281,7 @@
                                             AutomationProperties.Name="{Binding MergeTip}"
                                             Command="{Binding $parent[UserControl].((vm:SplitDownloadRepairViewModel)DataContext).RepairRowCommand}"
                                             CommandParameter="{Binding}"/>
-                                    <Button Content="Check &amp; Delete Splits"
+                                    <Button Content="{DynamicResource Loc.SplitDownloadRepair.CheckDeleteSplits}"
                                             Classes="ChipButton"
                                             Padding="10,4"
                                             IsVisible="{Binding CanDeleteOriginals}"
@@ -289,7 +289,7 @@
                                             AutomationProperties.Name="{Binding DeleteOriginalsTip}"
                                             Command="{Binding $parent[UserControl].((vm:SplitDownloadRepairViewModel)DataContext).VerifyAndDeleteOriginalsCommand}"
                                             CommandParameter="{Binding}"/>
-                                    <Button Content="Delete Splits"
+                                    <Button Content="{DynamicResource Loc.SplitDownloadRepair.DeleteSplits}"
                                             Classes="DangerButton"
                                             Padding="10,4"
                                             IsVisible="{Binding CanDeleteSplitFiles}"
@@ -304,14 +304,14 @@
                                             ToolTip.Tip="{Binding PlayTip}"
                                             AutomationProperties.Name="{Binding PlayTip}"
                                             Click="PlayRepaired_Click"/>
-                                    <Button Content="Show in folder"
+                                    <Button Content="{DynamicResource Loc.Common.ShowInFolder}"
                                             Classes="ChipButton"
                                             Padding="10,4"
                                             ToolTip.Tip="{Binding ShowInFolderTip}"
                                             AutomationProperties.Name="{Binding ShowInFolderTip}"
                                             Command="{Binding $parent[UserControl].((vm:SplitDownloadRepairViewModel)DataContext).ShowInFolderCommand}"
                                             CommandParameter="{Binding}"/>
-                                    <Button Content="Remove"
+                                    <Button Content="{DynamicResource Loc.Common.Remove}"
                                             Classes="ChipButton"
                                             Padding="10,4"
                                             IsEnabled="{Binding CanRemove}"

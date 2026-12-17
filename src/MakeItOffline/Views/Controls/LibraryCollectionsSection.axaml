@@ -8,18 +8,18 @@
   <StackPanel x:Name="CollectionsSection" Spacing="6">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
       <TextBlock Grid.Column="0"
-                 Text="Hand-picked lists of videos from any channel; a video can be in many."
+                 Text="{DynamicResource Loc.LibraryCollectionsSection.HandPickedListsOfVideos}"
                  FontSize="11"
                  VerticalAlignment="Center"
                  TextWrapping="Wrap"
                  Foreground="{DynamicResource TextTertiaryBrush}" />
       <Button Grid.Column="1"
               Classes="ChipButton"
-              Content="New collection…"
+              Content="{DynamicResource Loc.Common.NewCollection}"
               Command="{Binding NewCollectionCommand}"
-              ToolTip.Tip="Make a hand-picked list of videos" />
+              ToolTip.Tip="{DynamicResource Loc.LibraryCollectionsSection.MakeAHandPickedList}" />
     </Grid>
-    <TextBlock Text="No collections yet. Click New collection… or add videos from their menu."
+    <TextBlock Text="{DynamicResource Loc.LibraryCollectionsSection.NoCollectionsYetClickNew}"
                FontSize="12"
                TextWrapping="Wrap"
                Foreground="{DynamicResource TextTertiaryBrush}"
@@ -42,10 +42,10 @@
           <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,2" Background="Transparent" ToolTip.Tip="{Binding Description}">
             <Grid.ContextMenu>
               <ContextMenu>
-                <MenuItem Header="Rename collection…"
+                <MenuItem Header="{DynamicResource Loc.LibraryCollectionsSection.RenameCollection}"
                           Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameCollectionCommand}"
                           CommandParameter="{Binding}" />
-                <MenuItem Header="Delete collection…"
+                <MenuItem Header="{DynamicResource Loc.LibraryCollectionsSection.DeleteCollection}"
                           Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestDeleteCollectionCommand}"
                           CommandParameter="{Binding}" />
               </ContextMenu>

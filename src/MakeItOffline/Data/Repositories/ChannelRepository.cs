@@ -122,6 +122,18 @@ public class ChannelRepository : IChannelRepository
             throw new InvalidOperationException($"Channel not found: ID {channelId}");
     }
 
+    public async Task SetSwitchesAsync(int channelId, bool dontCheck, bool dontDownload)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Channels
+            .Where(item => item.Id == channelId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.DontCheck, dontCheck)
+                .SetProperty(item => item.DontDownload, dontDownload));
+        if (changed == 0)
+            throw new InvalidOperationException($"Channel not found: ID {channelId}");
+    }
+
     public async Task SetVpnRouteAsync(int channelId, string? vpnRoute)
     {
         var normalized = string.IsNullOrWhiteSpace(vpnRoute) ? null : vpnRoute.Trim();

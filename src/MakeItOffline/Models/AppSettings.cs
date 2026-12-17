@@ -75,6 +75,36 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private string _downloadFolder = Services.AppPaths.DefaultDownloadFolder;
 
+    /// <summary>
+    /// Changes the paths that name a data folder from before the rename to the same place in the Jo3ba folder
+    /// (<paramref name="map"/> is <see cref="Services.AppPaths.MapLegacy"/>), in memory only. Returns whether any changed.
+    /// </summary>
+    public bool MapLegacyPaths(Func<string?, string?> map)
+    {
+        var changed = false;
+        string? Map(string? value)
+        {
+            var mapped = map(value);
+            changed |= !string.Equals(mapped, value, StringComparison.Ordinal);
+            return mapped;
+        }
+
+        DownloadFolder = Map(DownloadFolder) ?? DownloadFolder;
+        YtDlpPath = Map(YtDlpPath) ?? YtDlpPath;
+        FFmpegPath = Map(FFmpegPath) ?? FFmpegPath;
+        ExternalPlayerPath = Map(ExternalPlayerPath) ?? ExternalPlayerPath;
+        if (Download is { } download)
+        {
+            // A program's name (aria2c) stays as it is; a path in the data folder is mapped
+            download.ExternalDownloader = Map(download.ExternalDownloader);
+            download.Aria2Path = Map(download.Aria2Path);
+            download.StreamlinkPath = Map(download.StreamlinkPath);
+            download.DownloadArchivePath = Map(download.DownloadArchivePath);
+        }
+
+        return changed;
+    }
+
     [ObservableProperty]
     private int _maxConcurrentDownloads = 3;
 
@@ -157,6 +187,13 @@ public partial class AppSettings : ObservableObject
     private int _subscriptionPollingIntervalMinutes = 30;
 
     /// <summary>
+    /// Check all subscriptions in the background every <see cref="SubscriptionPollingIntervalMinutes"/> minutes.
+    /// Off: subscriptions are checked only by hand and by schedules. Default: on.
+    /// </summary>
+    [ObservableProperty]
+    private bool _subscriptionBackgroundChecks = true;
+
+    /// <summary>
     /// Stop checking a channel address after this many videos already in the library in a row (newest come first).
     /// 0 checks every entry.
     /// </summary>
@@ -216,6 +253,12 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private ProxySettings _proxy = new ProxySettings();
+
+    /// <summary>
+    /// Timeouts, retries, source address and IP version for yt-dlp (Settings → Network). Empty fields keep yt-dlp's defaults.
+    /// </summary>
+    [ObservableProperty]
+    private NetworkOptions _network = new NetworkOptions();
 
     /// <summary>
     /// Invidious, Piped, and custom YouTube mirror settings
@@ -335,4 +378,19 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _enableHoverPreview = true;
+
+    /// <summary>What plays a video from Play, Play All and Shuffle. The built-in player by default.</summary>
+    [ObservableProperty]
+    private VideoPlayerChoice _videoPlayer = VideoPlayerChoice.BuiltIn;
+
+    /// <summary>The player program used when <see cref="VideoPlayer"/> is <see cref="VideoPlayerChoice.External"/>.</summary>
+    [ObservableProperty]
+    private string _externalPlayerPath = string.Empty;
+
+    /// <summary>
+    /// Arguments for the external player. <c>{file}</c> stands for the video file; on its own it stands for every
+    /// file of Play All or Shuffle. Without it the files come last.
+    /// </summary>
+    [ObservableProperty]
+    private string _externalPlayerArguments = Services.ExternalPlayer.FilePlaceholder;
 }

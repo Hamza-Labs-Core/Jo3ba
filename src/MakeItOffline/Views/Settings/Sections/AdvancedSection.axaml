@@ -7,76 +7,76 @@
 
     <!-- Advanced: for troubleshooting and unusual setups. Extra yt-dlp arguments belong here. -->
     <StackPanel>
-        <settings:SettingRow Title="Log detail"
-                             Description="How much the log records. Use Debug when reporting a problem. Takes effect when the app starts again."
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Advanced.LogDetail}"
+                             Description="{DynamicResource Loc.Settings.Advanced.HowMuchTheLogRecords}"
                              Keywords="logging log level debug verbose troubleshooting">
-            <ComboBox AutomationProperties.Name="Log detail" Width="200"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.LogDetail}" Width="200"
                       ItemsSource="{Binding SettingsScreen.LogLevels}"
                       SelectedItem="{Binding SettingsScreen.SelectedLogLevel}"/>
         </settings:SettingRow>
 
-        <settings:SettingRow Classes="Stacked" Title="SponsorBlock server"
-                             Description="Another SponsorBlock server. Leave empty for the official one."
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Advanced.SponsorBlockServer}"
+                             Description="{DynamicResource Loc.Settings.Advanced.AnotherSponsorBlockServerLeaveEmpty}"
                              Keywords="sponsorblock api url server"
                              Problem="{Binding SettingsScreen.Problems.SponsorBlockApiUrl}">
-            <TextBox AutomationProperties.Name="SponsorBlock API URL" Watermark="https://sponsor.ajay.app"
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SponsorBlockAPIURL}" Watermark="{DynamicResource Loc.Settings.Advanced.HttpsSponsorAjayApp}"
                      Text="{Binding Settings.Download.SponsorBlockApiUrl}"/>
         </settings:SettingRow>
 
-        <Expander Classes="SettingsAdvanced" Header="Splunk logging">
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Advanced.SplunkLogging}">
             <StackPanel>
-                <settings:SettingRow Title="Send the log to Splunk"
-                                     Description="For people who collect logs in Splunk. Takes effect when the app starts again."
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Advanced.SendTheLogToSplunk}"
+                                     Description="{DynamicResource Loc.Settings.Advanced.ForPeopleWhoCollectLogs}"
                                      Keywords="splunk hec logging remote"
                                      Problem="{Binding SettingsScreen.Problems.Splunk}">
-                    <ToggleSwitch AutomationProperties.Name="Enable Splunk logging" OnContent="" OffContent=""
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.EnableSplunkLogging}" OnContent="" OffContent=""
                                   IsChecked="{Binding Settings.Splunk.Enabled}"/>
                 </settings:SettingRow>
                 <StackPanel IsVisible="{Binding Settings.Splunk.Enabled}">
-                    <settings:SettingRow Classes="Nested Stacked" Title="HTTP Event Collector address"
+                    <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Advanced.HTTPEventCollectorAddress}"
                                          Keywords="splunk hec url host">
-                        <TextBox AutomationProperties.Name="Splunk HEC URL" Watermark="https://splunk.example.com:8088"
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SplunkHECURL}" Watermark="{DynamicResource Loc.Settings.Advanced.HttpsSplunkExampleCom8088}"
                                  Text="{Binding Settings.Splunk.Host}"/>
                     </settings:SettingRow>
-                    <settings:SettingRow Classes="Nested Stacked" Title="Token" Keywords="splunk hec token">
-                        <TextBox AutomationProperties.Name="Splunk token" PasswordChar="•"
+                    <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Advanced.Token}" Keywords="splunk hec token">
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SplunkToken}" PasswordChar="•"
                                  Text="{Binding Settings.Splunk.Token}"/>
                     </settings:SettingRow>
-                    <settings:SettingRow Classes="Nested" Title="Index" Keywords="splunk index">
-                        <TextBox AutomationProperties.Name="Splunk index" Width="200" Text="{Binding Settings.Splunk.Index}"/>
+                    <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Advanced.Index}" Keywords="splunk index">
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SplunkIndex}" Width="200" Text="{Binding Settings.Splunk.Index}"/>
                     </settings:SettingRow>
-                    <settings:SettingRow Classes="Nested" Title="Source" Keywords="splunk source">
-                        <TextBox AutomationProperties.Name="Splunk source" Width="200" Text="{Binding Settings.Splunk.Source}"/>
+                    <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Advanced.Source}" Keywords="splunk source">
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SplunkSource}" Width="200" Text="{Binding Settings.Splunk.Source}"/>
                     </settings:SettingRow>
-                    <settings:SettingRow Classes="Nested" Title="Least important entries to send" Keywords="splunk level">
-                        <ComboBox AutomationProperties.Name="Splunk log level" Width="200"
+                    <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Advanced.LeastImportantEntriesToSend}" Keywords="splunk level">
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SplunkLogLevel}" Width="200"
                                   ItemsSource="{Binding SettingsScreen.LogLevels}"
                                   SelectedItem="{Binding Settings.Splunk.MinimumLevel}"/>
                     </settings:SettingRow>
-                    <settings:SettingRow Classes="Nested" Title="Skip certificate checks"
-                                         Description="Only for testing with a server that has its own certificate."
+                    <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Advanced.SkipCertificateChecks}"
+                                         Description="{DynamicResource Loc.Settings.Advanced.OnlyForTestingWithA}"
                                          Keywords="splunk ssl tls certificate">
-                        <ToggleSwitch AutomationProperties.Name="Skip Splunk certificate checks" OnContent="" OffContent=""
+                        <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SkipSplunkCertificateChecks}" OnContent="" OffContent=""
                                       IsChecked="{Binding Settings.Splunk.SkipCertificateValidation}"/>
                     </settings:SettingRow>
                 </StackPanel>
             </StackPanel>
         </Expander>
 
-        <TextBlock Classes="SettingsGroupTitle" Text="Start over"/>
-        <settings:SettingRow Title="Reset all settings"
-                             Description="Every page back to how a new installation has it. Your library, profiles, VPN servers and backups stay."
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Advanced.StartOver}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Advanced.ResetAllSettings2}"
+                             Description="{DynamicResource Loc.Settings.Advanced.EveryPageBackToHow}"
                              Keywords="reset defaults factory restore all">
-            <Button Content="Reset all settings…" Classes="SecondaryButton"
+            <Button Content="{DynamicResource Loc.Settings.Advanced.ResetAllSettings}" Classes="SecondaryButton"
                     Command="{Binding SettingsScreen.AskToResetAllCommand}"
                     IsVisible="{Binding !SettingsScreen.IsConfirmingResetAll}"/>
         </settings:SettingRow>
         <Border Classes="Card" Padding="12" Margin="0,8,0,0" IsVisible="{Binding SettingsScreen.IsConfirmingResetAll}">
             <StackPanel Spacing="8">
-                <TextBlock TextWrapping="Wrap" Text="Reset every setting to its default? This cannot be undone."/>
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Settings.Advanced.ResetEverySettingToIts}"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Reset everything" Classes="PrimaryButton" Command="{Binding SettingsScreen.ResetAllCommand}"/>
-                    <Button Content="Keep my settings" Classes="SecondaryButton" Command="{Binding SettingsScreen.CancelResetAllCommand}"/>
+                    <Button Content="{DynamicResource Loc.Settings.Advanced.ResetEverything}" Classes="PrimaryButton" Command="{Binding SettingsScreen.ResetAllCommand}"/>
+                    <Button Content="{DynamicResource Loc.Settings.Advanced.KeepMySettings}" Classes="SecondaryButton" Command="{Binding SettingsScreen.CancelResetAllCommand}"/>
                 </StackPanel>
             </StackPanel>
         </Border>

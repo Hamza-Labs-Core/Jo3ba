@@ -78,7 +78,7 @@ public class AppUpdateService : IAppUpdateService
         _assetNameProvider = assetNameProvider ?? GetPlatformAssetName;
         _executableNameProvider = executableNameProvider ?? GetExecutableName;
         _installDirectoryProvider = installDirectoryProvider ?? (() => AppContext.BaseDirectory);
-        _updatesRootProvider = updatesRootProvider ?? (() => Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "updates"));
+        _updatesRootProvider = updatesRootProvider ?? (() => Path.Combine(AppPaths.LocalDataFolder, "updates"));
         _releasesApiUrlProvider = releasesApiUrlProvider ?? GetReleasesApiUrl;
         _processStarter = processStarter ?? (psi => Process.Start(psi));
         _allowCustomTestUrls = allowCustomTestUrls ?? (httpClient != null);
@@ -115,23 +115,68 @@ public class AppUpdateService : IAppUpdateService
         }
     }
 
+    /// <summary>The start of the release archive names, as in Jo3ba-Windows-x64.zip.</summary>
+    public const string AssetPrefix = "Jo3ba-";
+
+    /// <summary>
+    /// The start of the archive names before the rename (MakeItOffline-Windows-x64.zip). Releases publish both
+    /// names for a while, so versions from before the rename can still update; this version uses them only when a
+    /// release has no Jo3ba archive.
+    /// </summary>
+    public const string LegacyAssetPrefix = "MakeItOffline-";
+
+    /// <summary>The program's name before the rename, without .exe.</summary>
+    public const string LegacyExecutableBaseName = "MakeItOffline.Avalonia";
+
     public static string? GetPlatformAssetName()
     {
         if (OperatingSystem.IsWindows())
-            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "MakeItOffline-Windows-x64.zip" : null;
+            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? AssetPrefix + "Windows-x64.zip" : null;
 
         if (OperatingSystem.IsLinux())
-            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "MakeItOffline-Linux-x64.tar.gz" : null;
+            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? AssetPrefix + "Linux-x64.tar.gz" : null;
 
         // Macs with Apple Silicon only: Intel Macs are no longer built
         if (OperatingSystem.IsMacOS())
-            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "MakeItOffline-macOS-arm64.tar.gz" : null;
+            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? AssetPrefix + "macOS-arm64.tar.gz" : null;
 
         return null;
     }
 
+    /// <summary>The archive name before the rename for an archive name, or null when it has no other name.</summary>
+    internal static string? LegacyAssetName(string? assetName) =>
+        assetName != null && assetName.StartsWith(AssetPrefix, StringComparison.Ordinal)
+            ? LegacyAssetPrefix + assetName[AssetPrefix.Length..]
+            : null;
+
     public static string GetExecutableName() =>
-        OperatingSystem.IsWindows() ? "MakeItOffline.Avalonia.exe" : "MakeItOffline.Avalonia";
+        OperatingSystem.IsWindows() ? "Jo3ba.exe" : "Jo3ba";
+
+    /// <summary>The program's file name before the rename: MakeItOffline.Avalonia(.exe).</summary>
+    public static string GetLegacyExecutableName() =>
+        OperatingSystem.IsWindows() ? LegacyExecutableBaseName + ".exe" : LegacyExecutableBaseName;
+
+    /// <summary>
+    /// Is <paramref name="path"/> (a file name or a full path) the program from before the rename:
+    /// <c>MakeItOffline.Avalonia</c> (Linux, macOS) or <c>MakeItOffline.Avalonia.exe</c> (Windows)? The whole file name
+    /// is compared and only a real <c>.exe</c> is taken off: <see cref="Path.GetFileNameWithoutExtension(string)"/>
+    /// would take <c>.Avalonia</c> off the Linux and macOS name.
+    /// </summary>
+    public static bool IsLegacyExecutable(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        var name = Path.GetFileName(path);
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            name = name[..^".exe".Length];
+        return name.Equals(LegacyExecutableBaseName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The program's file name before the rename for a program name, keeping its .exe or not.</summary>
+    internal static string LegacyExecutableNameFor(string executableName) =>
+        executableName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? LegacyExecutableBaseName + ".exe"
+            : LegacyExecutableBaseName;
 
     /// <summary>
     /// Validates that a URL is safe to open in the user's browser (strictly HTTPS, or loopback when explicitly overridden).
@@ -286,22 +331,22 @@ public class AppUpdateService : IAppUpdateService
         catch (OperationCanceledException)
         {
             Log.Information("Event: {Event}, Reason: Cancelled", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed("Update check was cancelled.", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.T("AppUpdate.UpdateCheckWasCancelled"), currentVersionStr);
         }
         catch (HttpRequestException ex)
         {
             Log.Warning(ex, "Event: {Event}, Reason: NetworkError", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed("Network error: Could not connect to GitHub Releases.", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.T("AppUpdate.NetworkErrorCouldNotConnect"), currentVersionStr);
         }
         catch (JsonException ex)
         {
             Log.Warning(ex, "Event: {Event}, Reason: JsonParseError", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed("Error parsing release information from GitHub.", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.T("AppUpdate.ErrorParsingReleaseInformationFrom"), currentVersionStr);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Event: {Event}, Reason: UnexpectedError", LogEvents.AppUpdateCheckFailed);
-            return AppUpdateCheckResult.Failed($"Error checking for app updates: {ex.Message}", currentVersionStr);
+            return AppUpdateCheckResult.Failed(Loc.F("AppUpdate.ErrorCheckingForAppUpdates", ex.Message), currentVersionStr);
         }
     }
 
@@ -314,7 +359,7 @@ public class AppUpdateService : IAppUpdateService
 
         if (!await _downloadGate.WaitAsync(0, cancellationToken))
         {
-            LastErrorMessage = "An application update download is already in progress.";
+            LastErrorMessage = Loc.T("AppUpdate.AnApplicationUpdateDownloadIs");
             Log.Warning("Concurrent DownloadAndStageUpdateAsync call rejected.");
             return null;
         }
@@ -329,7 +374,7 @@ public class AppUpdateService : IAppUpdateService
         {
             if (!checkResult.CanDownloadInApp || string.IsNullOrWhiteSpace(checkResult.DownloadUrl) || string.IsNullOrWhiteSpace(checkResult.AssetName))
             {
-                return Fail("This release does not include an automatic download package for your platform.", terminal);
+                return Fail(Loc.T("AppUpdate.ThisReleaseDoesNotInclude"), terminal);
             }
 
             if (!IsTrustedDownloadUrl(checkResult.DownloadUrl, _allowCustomTestUrls))
@@ -355,7 +400,7 @@ public class AppUpdateService : IAppUpdateService
             Log.Information("Event: {Event}, Data: {@Data}", LogEvents.AppUpdateDownloadStarted,
                 new { From = GetCurrentVersion(), To = targetVersion, Asset = safeAssetName, Url = checkResult.DownloadUrl });
 
-            progress?.Report(new AppUpdateDownloadProgress(0, 0, checkResult.AssetSizeBytes, "Preparing download..."));
+            progress?.Report(new AppUpdateDownloadProgress(0, 0, checkResult.AssetSizeBytes, Loc.T("AppUpdate.PreparingDownload")));
 
             // Step 1: Resolve expected SHA-256 checksum (fail closed when missing)
             string? expectedSha256 = NormalizeSha256(checkResult.ExpectedSha256);
@@ -426,7 +471,7 @@ public class AppUpdateService : IAppUpdateService
                     if (pct - lastReportedPercent >= 1.0 || received == totalBytes)
                     {
                         lastReportedPercent = pct;
-                        progress?.Report(new AppUpdateDownloadProgress(pct, received, totalBytes, "Downloading update..."));
+                        progress?.Report(new AppUpdateDownloadProgress(pct, received, totalBytes, Loc.T("AppUpdate.DownloadingUpdate")));
                     }
                 }
 
@@ -436,7 +481,7 @@ public class AppUpdateService : IAppUpdateService
             }
 
             // Step 3: Verify SHA-256 integrity (80% -> 85%)
-            progress?.Report(new AppUpdateDownloadProgress(82, 0, null, "Verifying integrity..."));
+            progress?.Report(new AppUpdateDownloadProgress(82, 0, null, Loc.T("AppUpdate.VerifyingIntegrity")));
             var actualSha256 = await ComputeFileSha256Async(archivePath, cancellationToken);
             terminal.AppendLine($"Computed SHA-256: {actualSha256}");
 
@@ -452,7 +497,7 @@ public class AppUpdateService : IAppUpdateService
                 new { Version = targetVersion, Sha256 = actualSha256 });
 
             // Step 4: Extract archive safely (85% -> 98%)
-            progress?.Report(new AppUpdateDownloadProgress(88, 0, null, "Extracting update..."));
+            progress?.Report(new AppUpdateDownloadProgress(88, 0, null, Loc.T("AppUpdate.ExtractingUpdate")));
             terminal.AppendLine($"Extracting archive to {extractedDir}...");
             await Task.Run(() => UpdateArchiveExtractor.Extract(archivePath, extractedDir), cancellationToken);
 
@@ -460,7 +505,18 @@ public class AppUpdateService : IAppUpdateService
             var stagedExePath = Path.Combine(extractedDir, exeName);
             if (!File.Exists(stagedExePath))
             {
-                return Fail($"Extracted release archive did not contain expected executable '{exeName}'.", terminal);
+                // A release from before the rename holds only the old program name
+                var legacyName = LegacyExecutableNameFor(exeName);
+                if (File.Exists(Path.Combine(extractedDir, legacyName)))
+                {
+                    terminal.AppendLine($"The archive has the program under its old name, {legacyName}.");
+                    exeName = legacyName;
+                    stagedExePath = Path.Combine(extractedDir, exeName);
+                }
+                else
+                {
+                    return Fail($"Extracted release archive did not contain expected executable '{exeName}'.", terminal);
+                }
             }
 
             UpdateArchiveExtractor.EnsureExecutablePermissions(stagedExePath);
@@ -478,8 +534,8 @@ public class AppUpdateService : IAppUpdateService
             };
 
             StagedUpdate = staged;
-            progress?.Report(new AppUpdateDownloadProgress(100, 0, null, "Ready to restart and update"));
-            terminal.AppendLine($"Update {targetVersion} verified and staged. Click 'Restart & Update' to install.");
+            progress?.Report(new AppUpdateDownloadProgress(100, 0, null, Loc.T("AppUpdate.ReadyToRestartAndUpdate")));
+            terminal.AppendLine(Loc.F("AppUpdate.UpdateVerifiedAndStagedClick", targetVersion));
             Log.Information("Event: {Event}, Data: {@Data}", LogEvents.AppUpdateStaged,
                 new { Version = targetVersion, StagedExecutable = stagedExePath });
 
@@ -488,19 +544,19 @@ public class AppUpdateService : IAppUpdateService
         }
         catch (OperationCanceledException)
         {
-            return Fail("Update download was cancelled.", terminal);
+            return Fail(Loc.T("AppUpdate.UpdateDownloadWasCancelled"), terminal);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Event: {Event}", LogEvents.AppUpdateDownloadFailed);
-            return Fail($"Update failed: {ex.Message}", terminal);
+            return Fail(Loc.F("MainWindow.UpdateFailed", ex.Message), terminal);
         }
         finally
         {
             if (!success)
                 TryDeleteDirectory(stagingDir);
 
-            terminal.AppendLine(success ? "Staging completed." : "Update failed.");
+            terminal.AppendLine(success ? "Staging completed." : Loc.T("AppUpdate.UpdateFailed"));
             terminal.Complete(success);
             _downloadGate.Release();
         }
@@ -513,7 +569,7 @@ public class AppUpdateService : IAppUpdateService
         {
             if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
             {
-                reason = "Installation directory could not be determined.";
+                reason = Loc.T("AppUpdate.InstallationDirectoryCouldNotBe");
                 return false;
             }
 
@@ -525,7 +581,7 @@ public class AppUpdateService : IAppUpdateService
         }
         catch (Exception ex)
         {
-            reason = $"Cannot update in place because '{installDir}' is not writable ({ex.Message}). Download the update from GitHub instead.";
+            reason = Loc.F("AppUpdate.CannotUpdateInPlaceBecause", installDir, ex.Message);
             return false;
         }
     }
@@ -537,7 +593,7 @@ public class AppUpdateService : IAppUpdateService
 
         if (Interlocked.CompareExchange(ref _applyLaunched, 1, 0) != 0)
         {
-            errorMessage = "Update installation is already in progress.";
+            errorMessage = Loc.T("AppUpdate.UpdateInstallationIsAlreadyIn");
             return false;
         }
 
@@ -545,7 +601,7 @@ public class AppUpdateService : IAppUpdateService
         {
             if (!File.Exists(stagedUpdate.StagedExecutablePath))
             {
-                errorMessage = "Staged update executable is no longer present. Please download the update again.";
+                errorMessage = Loc.T("AppUpdate.StagedUpdateExecutableIsNo");
                 LastErrorMessage = errorMessage;
                 Log.Error("Event: {Event}, Error: {Error}", LogEvents.AppUpdateApplyFailed, errorMessage);
                 Interlocked.Exchange(ref _applyLaunched, 0);
@@ -563,7 +619,7 @@ public class AppUpdateService : IAppUpdateService
 
             var installDir = _installDirectoryProvider();
             var updatesRoot = _updatesRootProvider();
-            var logsDir = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "logs");
+            var logsDir = AppLog.Folder;
             var resultFile = Path.Combine(updatesRoot, ResultMarkerFileName);
             var updaterLogFile = Path.Combine(logsDir, "updater.log");
 
@@ -597,7 +653,7 @@ public class AppUpdateService : IAppUpdateService
             var process = _processStarter(psi);
             if (process == null)
             {
-                errorMessage = "Could not start the staged updater process.";
+                errorMessage = Loc.T("AppUpdate.CouldNotStartTheStaged");
                 LastErrorMessage = errorMessage;
                 Log.Error("Event: {Event}, Error: {Error}", LogEvents.AppUpdateApplyFailed, errorMessage);
                 Interlocked.Exchange(ref _applyLaunched, 0);
@@ -610,7 +666,7 @@ public class AppUpdateService : IAppUpdateService
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to launch updater: {ex.Message}";
+            errorMessage = Loc.F("AppUpdate.FailedToLaunchUpdater", ex.Message);
             LastErrorMessage = errorMessage;
             Log.Error(ex, "Event: {Event}", LogEvents.AppUpdateApplyFailed);
             Interlocked.Exchange(ref _applyLaunched, 0);
@@ -618,7 +674,14 @@ public class AppUpdateService : IAppUpdateService
         }
     }
 
-    public AppUpdateApplyResult? ConsumePendingUpdateResult()
+    public AppUpdateApplyResult? ConsumePendingUpdateResult() => ConsumePendingUpdateResult(UpdateHealth.UpdatePending);
+
+    /// <summary>
+    /// Reads and removes the updater's result, and removes the staging folders. With <paramref name="updatePending"/>
+    /// (this Jo3ba was started by the updater, or an updater still runs) the staging folders stay: the updater runs
+    /// from one and keeps the previous version's files there for a rollback until the update is finished.
+    /// </summary>
+    internal AppUpdateApplyResult? ConsumePendingUpdateResult(bool updatePending)
     {
         var updatesRoot = _updatesRootProvider();
         var markerPath = Path.Combine(updatesRoot, ResultMarkerFileName);
@@ -651,7 +714,10 @@ public class AppUpdateService : IAppUpdateService
             Log.Warning(ex, "Failed to parse update result marker at {MarkerPath}; marker was removed.", markerPath);
         }
 
-        CleanupOldStagingDirectories(updatesRoot);
+        if (updatePending)
+            Log.Information("An update is being finished: its staging folders stay until a later start");
+        else
+            CleanupOldStagingDirectories(updatesRoot);
         return result;
     }
 
@@ -659,21 +725,21 @@ public class AppUpdateService : IAppUpdateService
     {
         var terminal = updater.LastUpdateTerminal;
         var detail = string.IsNullOrWhiteSpace(message)
-            ? updater.LastErrorMessage ?? "Open the update output to see what went wrong."
+            ? updater.LastErrorMessage ?? Loc.T("AppUpdate.OpenTheUpdateOutputTo")
             : message;
 
         if (terminal == null)
         {
-            notifications?.ShowError("App update failed", detail);
+            notifications?.ShowError(Loc.T("AppUpdate.AppUpdateFailed"), detail);
             return;
         }
 
         notifications?.Show(new AppNotification
         {
             Type = NotificationType.Error,
-            Title = "App update failed",
+            Title = Loc.T("AppUpdate.AppUpdateFailed"),
             Message = detail,
-            ActionText = "View update output",
+            ActionText = Loc.T("AppUpdate.ViewUpdateOutput"),
             OnAction = () => Dispatcher.UIThread.Post(() =>
             {
                 if (App.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
@@ -776,6 +842,8 @@ public class AppUpdateService : IAppUpdateService
             string? assetDigest = null;
             long? assetSize = null;
             string? checksumUrl = null;
+            var legacyAssetName = LegacyAssetName(targetAssetName);
+            var foundTarget = false;
 
             if (release.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
             {
@@ -794,11 +862,17 @@ public class AppUpdateService : IAppUpdateService
                         checksumUrl = url;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(targetAssetName) &&
-                        string.Equals(name, targetAssetName, StringComparison.OrdinalIgnoreCase))
+                    // The Jo3ba archive wins; the archive with the name from before the rename is taken when it is the only one
+                    var isTarget = !string.IsNullOrWhiteSpace(targetAssetName) &&
+                                   string.Equals(name, targetAssetName, StringComparison.OrdinalIgnoreCase);
+                    var isLegacy = legacyAssetName != null &&
+                                   string.Equals(name, legacyAssetName, StringComparison.OrdinalIgnoreCase);
+                    if (isTarget || (isLegacy && !foundTarget))
                     {
+                        foundTarget |= isTarget;
                         assetName = name;
                         downloadUrl = url;
+                        assetSize = null;
                         if (asset.TryGetProperty("size", out var sizeProp) && sizeProp.ValueKind == JsonValueKind.Number && sizeProp.TryGetInt64(out var parsedSize))
                             assetSize = parsedSize;
                         assetDigest = NormalizeSha256(TryGetString(asset, "digest"));

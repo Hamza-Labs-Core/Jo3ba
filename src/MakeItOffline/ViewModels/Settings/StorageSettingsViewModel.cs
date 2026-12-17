@@ -91,7 +91,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
         {
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "AskToTurnOnAutoDelete" });
             var items = await _autoDelete.GetItemsAsync();
-            var question = new AutoDeleteConfirmViewModel("Turn on auto-delete?", AutoDeleteText.ForSettings(Settings, items.Count));
+            var question = new AutoDeleteConfirmViewModel(Loc.T("StorageSettings.TurnOnAutoDelete"), AutoDeleteText.ForSettings(Settings, items.Count));
             var counting = question.CountAsync(() => _autoDelete.PreviewAsync());
             var yes = await AutoDeleteConfirmViewModel.Ask(question);
             await counting;
@@ -112,7 +112,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Asking to turn on auto-delete failed");
-            StatusText = $"Auto-delete was not turned on: {ex.Message}";
+            StatusText = Loc.F("StorageSettings.AutoDeleteWasNotTurned", ex.Message);
             ShowSwitchAgain();
             return false;
         }
@@ -156,7 +156,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
     public ObservableCollection<DriveUsage> Drives { get; } = new();
 
     [ObservableProperty]
-    private string _drivesText = "Drives are read when this page opens.";
+    private string _drivesText = Loc.T("StorageSettings.DrivesAreReadWhenThis");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTotals))]
@@ -201,7 +201,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
         var wasLoaded = _drivesLoaded;
         _drivesLoaded = false;
         Drives.Clear();
-        DrivesText = "Drives are read when this page opens.";
+        DrivesText = Loc.T("StorageSettings.DrivesAreReadWhenThis");
         return wasLoaded ? RefreshDrivesAsync() : Task.CompletedTask;
     }
 
@@ -209,20 +209,20 @@ public partial class StorageSettingsViewModel : ViewModelBase
     private async Task RefreshDrivesAsync()
     {
         _drivesLoaded = true;
-        DrivesText = "Reading drives…";
+        DrivesText = Loc.T("StorageSettings.ReadingDrives");
         try
         {
             var drives = await _overview.GetDrivesAsync(Settings.DownloadFolder);
             Drives.Clear();
             foreach (var drive in drives)
                 Drives.Add(drive);
-            DrivesText = drives.Count == 0 ? "No download folders found." : $"{drives.Count} drive{(drives.Count == 1 ? "" : "s")} used by the library";
+            DrivesText = drives.Count == 0 ? Loc.T("StorageSettings.NoDownloadFoldersFound") : $"{drives.Count} drive{(drives.Count == 1 ? "" : "s")} used by the library";
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Reading the drives failed");
-            DrivesText = "Could not read the drives.";
-            StatusText = $"Could not read the drives: {ex.Message}";
+            DrivesText = Loc.T("StorageSettings.CouldNotReadTheDrives2");
+            StatusText = Loc.F("StorageSettings.CouldNotReadTheDrives", ex.Message);
         }
     }
 
@@ -238,7 +238,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Storage analysis failed");
-            StatusText = $"Analyze failed: {ex.Message}";
+            StatusText = Loc.F("StorageSettings.AnalyzeFailed", ex.Message);
         }
         finally
         {
@@ -263,15 +263,15 @@ public partial class StorageSettingsViewModel : ViewModelBase
             var items = candidates.Count == 0 ? await _autoDelete.GetItemsAsync() : [];
             PreviewText = candidates.Count > 0
                 ? $"{candidates.Count} video{(candidates.Count == 1 ? "" : "s")} would be deleted, freeing {DiskSpace.Format(candidates.Sum(c => c.Bytes))}."
-                  + (Settings.AutoDeleteEnabled ? "" : " Auto-delete is off, so nothing is deleted until you turn it on.")
+                  + (Settings.AutoDeleteEnabled ? "" : Loc.T("StorageSettings.AutoDeleteIsOffSo"))
                 : items.Count == 0
-                    ? "Nothing to delete: no channel, playlist or library folder has auto-delete on. Turn it on in their menus (Auto-delete…)."
-                    : "Nothing to delete with these settings.";
+                    ? Loc.T("StorageSettings.NothingToDeleteNoChannel")
+                    : Loc.T("StorageSettings.NothingToDeleteWithThese");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Auto-delete preview failed");
-            StatusText = $"Preview failed: {ex.Message}";
+            StatusText = Loc.F("StorageSettings.PreviewFailed", ex.Message);
         }
         finally
         {
@@ -285,7 +285,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "DeleteNow" });
         if (!Settings.AutoDeleteEnabled)
         {
-            StatusText = "Auto-delete is off. Turn it on first; nothing is deleted while it is off.";
+            StatusText = Loc.T("StorageSettings.AutoDeleteIsOffTurn");
             _logger.LogInformation("Delete now refused: auto-delete is off");
             return;
         }
@@ -318,7 +318,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Delete now failed");
-            StatusText = $"Delete now failed: {ex.Message}";
+            StatusText = Loc.F("StorageSettings.DeleteNowFailed", ex.Message);
         }
         finally
         {

@@ -46,7 +46,7 @@
     <TextBox Grid.Row="1"
              x:Name="SearchTextBox"
              Text="{Binding SearchQuery}"
-             Watermark="Add tag..."
+             Watermark="{DynamicResource Loc.TagInput.AddTag}"
              Margin="0,8,0,0"
              VerticalAlignment="Center">
       <TextBox.InnerLeftContent>
@@ -141,7 +141,7 @@
                   Height="16"
                   Foreground="{DynamicResource AccentBrush}" />
         <TextBlock VerticalAlignment="Center">
-          <Run Text="Create new tag:" />
+          <Run Text="{DynamicResource Loc.TagInput.CreateNewTag}" />
           <Run Text="{Binding SearchQuery}" FontWeight="SemiBold" />
         </TextBlock>
       </StackPanel>

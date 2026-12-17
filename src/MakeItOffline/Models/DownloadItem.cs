@@ -72,6 +72,13 @@ public partial class DownloadItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(VpnRouteDisplay))]
     private string? _activeVpnServer;
 
+    /// <summary>
+    /// The proxy of the Settings proxy list this download uses right now, with its password. Never shown or logged
+    /// as it is: use <see cref="ProxyList.Redact"/>. Null when the list is not used. Not kept across restarts.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ActiveProxy { get; set; }
+
     public string VpnRouteDisplay => ActiveVpnRoute switch
     {
         VpnRoutes.Direct => VpnRoutes.Direct,
@@ -278,6 +285,13 @@ public partial class DownloadItem : ObservableObject
 
     [ObservableProperty]
     private int _retryCount = 0;
+
+    /// <summary>
+    /// A failed run left a finished file that could not be checked either way. From then on, for as long as this queue
+    /// item lives, no attempt deletes its files (whatever Keep partial downloads says), and no automatic retry, route
+    /// change, fallback client, merge retry or mirror starts the download again. A retry the user asks for still runs.
+    /// </summary>
+    public bool KeepUnprovenFiles { get; set; }
 
     [ObservableProperty]
     private long _fileSizeBytes = 0;

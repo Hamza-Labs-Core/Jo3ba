@@ -47,7 +47,7 @@ public partial class FileScannerView : Window
     {
         var folder = await FilePickers.PickFolderAsync(this, new FolderPickerOpenOptions
         {
-            Title = "Choose the folder to scan",
+            Title = Loc.T("FileScanner.ChooseTheFolderToScan"),
             AllowMultiple = false
         });
 
