@@ -1123,8 +1123,9 @@
         <!-- Download profile of a channel or playlist -->
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsEditProfileOpen}"
                Background="{DynamicResource OverlayBackgroundBrush}">
-            <Border Classes="Dialog" Width="480" VerticalAlignment="Center" HorizontalAlignment="Center">
-                <StackPanel Spacing="12">
+            <Border Classes="Dialog" Width="560" MaxHeight="720" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12" Margin="0,0,14,0">
                     <TextBlock Text="{DynamicResource Loc.Download.Profile}" FontSize="20" FontWeight="Bold" />
                     <TextBlock Text="{Binding EditingProfileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -1132,6 +1133,12 @@
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding EditingProfileChoice}"/>
+                    <!-- Its own file names, used before the profile's and Settings' -->
+                    <CheckBox Content="{DynamicResource Loc.FileNames.OwnFileNames}" IsChecked="{Binding EditingUsesOwnFileNames}"
+                              ToolTip.Tip="{DynamicResource Loc.FileNames.OwnFileNamesHint}"/>
+                    <Panel IsVisible="{Binding EditingUsesOwnFileNames}" Margin="20,0,0,0">
+                        <controls:FileNameRulesEditor DataContext="{Binding EditingFileNames}"/>
+                    </Panel>
                     <TextBlock Text="{Binding EditProfileError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditProfileError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
@@ -1139,6 +1146,7 @@
                         <Button Content="{DynamicResource Loc.Common.SaveProfile}" Classes="PrimaryButton" Command="{Binding SaveProfileCommand}" />
                     </StackPanel>
                 </StackPanel>
+                </ScrollViewer>
             </Border>
         </Panel>
         <!-- Library folder of a channel or playlist -->

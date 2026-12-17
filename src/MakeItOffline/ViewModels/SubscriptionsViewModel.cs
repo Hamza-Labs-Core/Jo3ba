@@ -1089,6 +1089,13 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [ObservableProperty]
     private string _editProfileError = string.Empty;
 
+    /// <summary>Whether the channel or playlist in the profile dialog names files its own way.</summary>
+    [ObservableProperty]
+    private bool _editingUsesOwnFileNames;
+
+    /// <summary>Its own file names, used before its profile's and Settings' when <see cref="EditingUsesOwnFileNames"/> is on.</summary>
+    public FileNameRulesEditorViewModel EditingFileNames { get; } = new();
+
     public bool IsEditProfileOpen => EditingProfileOf != null;
 
     public string EditingProfileName => EditingProfileOf switch
@@ -1108,11 +1115,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [RelayCommand]
     private async Task EditProfileAsync(object? subscription)
     {
-        var (id, name, profileId) = subscription switch
+        var (id, name, profileId, fileNames) = subscription switch
         {
-            Channel channel => (channel.Id, channel.Name, channel.DownloadProfileId),
-            Playlist playlist => (playlist.Id, playlist.Name, playlist.DownloadProfileId),
-            _ => (0, null, null)
+            Channel channel => (channel.Id, channel.Name, channel.DownloadProfileId, channel.FileNameRules),
+            Playlist playlist => (playlist.Id, playlist.Name, playlist.DownloadProfileId, playlist.FileNameRules),
+            _ => (0, null, null, null)
         };
         if (id == 0)
             return;
@@ -1121,6 +1128,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             new { Action = "EditDownloadProfile", Type = subscription!.GetType().Name, Id = id, Name = name, ProfileId = profileId });
         await (ProfileChoicesLoaded = LoadProfileChoicesAsync());
         EditingProfileChoice = AvailableProfiles.FirstOrDefault(c => c.Id == profileId) ?? ProfileChoice.UseSettings;
+        EditingUsesOwnFileNames = fileNames != null;
+        EditingFileNames.Load(fileNames);
         EditProfileError = profileId != null && EditingProfileChoice.Id == null
             ? Loc.T("Subscriptions.ItsProfileNoLongerExists")
             : string.Empty;
@@ -1147,12 +1156,26 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
 
         var choice = EditingProfileChoice ?? ProfileChoice.UseSettings;
+        var fileNames = EditingUsesOwnFileNames ? EditingFileNames.ToRules() : null;
+        if (fileNames != null && FileNameTemplate.ValidateRules(fileNames) is { } fileNamesProblem)
+        {
+            EditProfileError = fileNamesProblem;
+            _logger.LogWarning("Download profile not saved for {Name}: {Error}", EditingProfileName, fileNamesProblem);
+            return;
+        }
+
         try
         {
             if (subscription is Channel channel)
+            {
                 await _subscriptionService.SetChannelDownloadProfileAsync(channel.Id, choice.Id);
+                await _subscriptionService.SetChannelFileNamesAsync(channel.Id, fileNames);
+            }
             else if (subscription is Playlist playlist)
+            {
                 await _subscriptionService.SetPlaylistDownloadProfileAsync(playlist.Id, choice.Id);
+                await _subscriptionService.SetPlaylistFileNamesAsync(playlist.Id, fileNames);
+            }
 
             var name = EditingProfileName;
             EditingProfileOf = null;

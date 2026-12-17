@@ -59,6 +59,11 @@ public static class ProfilePortabilityService
         public bool EmbedThumbnail { get; set; }
         public bool EmbedMetadata { get; set; }
         public string? OutputTemplate { get; set; }
+        public bool RestrictFileNames { get; set; }
+        public bool WindowsFileNames { get; set; }
+        public int? MaxFileNameLength { get; set; }
+        public string? ReplaceCharacters { get; set; }
+        public string? ReplaceCharactersWith { get; set; }
         public string? CustomArguments { get; set; }
     }
 
@@ -196,6 +201,11 @@ public static class ProfilePortabilityService
         EmbedThumbnail = p.EmbedThumbnail,
         EmbedMetadata = p.EmbedMetadata,
         OutputTemplate = p.OutputTemplate,
+        RestrictFileNames = p.RestrictFileNames,
+        WindowsFileNames = p.WindowsFileNames,
+        MaxFileNameLength = p.MaxFileNameLength,
+        ReplaceCharacters = p.ReplaceCharacters,
+        ReplaceCharactersWith = p.ReplaceCharactersWith,
         CustomArguments = p.CustomArguments
     };
 
@@ -220,6 +230,11 @@ public static class ProfilePortabilityService
         EmbedThumbnail = dto.EmbedThumbnail,
         EmbedMetadata = dto.EmbedMetadata,
         OutputTemplate = dto.OutputTemplate,
+        RestrictFileNames = dto.RestrictFileNames,
+        WindowsFileNames = dto.WindowsFileNames,
+        MaxFileNameLength = dto.MaxFileNameLength,
+        ReplaceCharacters = dto.ReplaceCharacters,
+        ReplaceCharactersWith = dto.ReplaceCharactersWith,
         CustomArguments = dto.CustomArguments,
         IsBuiltIn = false,
         IsDefault = false,

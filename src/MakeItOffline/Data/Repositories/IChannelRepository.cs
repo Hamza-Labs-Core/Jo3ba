@@ -43,6 +43,12 @@ public interface IChannelRepository
     /// <exception cref="InvalidOperationException">The channel does not exist.</exception>
     Task SetDownloadProfileAsync(int channelId, int? profileId);
 
+    /// <summary>
+    /// Sets (or, with null or rules that set nothing, clears) the channel's own file-name rules, changing nothing else.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The channel does not exist.</exception>
+    Task SetFileNamesAsync(int channelId, Models.FileNameRules? rules);
+
     /// <summary>Sets or clears a channel's custom download folder; null follows the default library folder.</summary>
     Task SetDownloadFolderAsync(int channelId, string? downloadFolder);
 

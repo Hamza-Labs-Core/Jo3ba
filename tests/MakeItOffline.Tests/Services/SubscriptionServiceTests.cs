@@ -155,6 +155,64 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ChannelFileNames_SetAndClear_ShouldChangeOnlyThem()
+    {
+        var channel = await _channelRepository.AddAsync(new Channel
+        {
+            Url = "https://www.youtube.com/@names",
+            Name = "Names",
+            DownloadFolder = "/library/Names",
+            IsSubscribed = true,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _service.SetChannelFileNamesAsync(channel.Id, new FileNameRules { Template = "%(channel)s - %(title)s.%(ext)s", MaxLength = 80 });
+
+        var saved = (await _channelRepository.GetByIdAsync(channel.Id))!;
+        saved.FileNameRules!.Template.Should().Be("%(channel)s - %(title)s.%(ext)s");
+        saved.FileNameRules.MaxLength.Should().Be(80);
+        saved.DownloadFolder.Should().Be("/library/Names");
+
+        await _service.SetChannelFileNamesAsync(channel.Id, new FileNameRules());
+
+        (await _channelRepository.GetByIdAsync(channel.Id))!.FileNames.Should().BeNull("rules that set nothing follow the profile and Settings");
+    }
+
+    [Fact]
+    public async Task FileNames_ThatAreNotAllowed_ShouldBeRefused()
+    {
+        var playlist = await _playlistRepository.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=names", Name = "Names" });
+
+        var act = () => _service.SetPlaylistFileNamesAsync(playlist.Id, new FileNameRules { Template = "%(title)s/%(id)s.%(ext)s" });
+
+        (await act.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain("file name only");
+        (await _playlistRepository.GetByIdAsync(playlist.Id))!.FileNames.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PlaylistPlace_ShouldCountFromOneInThePlaylistsOrderAndPreferAPlaylistWithFileNames()
+    {
+        var videos = new List<Video>();
+        for (var i = 0; i < 3; i++)
+            videos.Add(await _videoRepository.AddAsync(new Video { Url = $"https://www.youtube.com/watch?v=place{i}", Title = $"Place {i}", CreatedAt = DateTime.UtcNow }));
+        var plain = await _playlistRepository.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=a", Name = "A plain" });
+        var named = await _playlistRepository.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=b", Name = "B named" });
+        await _playlistRepository.AddVideosAsync(plain.Id, videos.Select(v => v.Id));
+        await _playlistRepository.AddVideosAsync(named.Id, [videos[2].Id, videos[1].Id]);
+        await _service.SetPlaylistFileNamesAsync(named.Id, new FileNameRules { Template = "%(playlist_index)03d - %(title)s.%(ext)s" });
+
+        var place = (await _videoRepository.GetPlaylistPlaceAsync(videos[1].Id))!;
+        place.PlaylistName.Should().Be("B named");
+        place.Index.Should().Be(2);
+        place.Rules!.Template.Should().Be("%(playlist_index)03d - %(title)s.%(ext)s");
+
+        var first = (await _videoRepository.GetPlaylistPlaceAsync(videos[0].Id))!;
+        first.PlaylistName.Should().Be("A plain");
+        first.Index.Should().Be(1);
+        first.Rules.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ChannelProfile_ShouldSurviveASaveOfTheChannelReadBeforeIt()
     {
         var profile = await AddProfileAsync("Chosen while loading");

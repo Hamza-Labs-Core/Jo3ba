@@ -111,6 +111,18 @@ public class ChannelRepository : IChannelRepository
             throw new InvalidOperationException($"Channel not found: ID {channelId}");
     }
 
+    public async Task SetFileNamesAsync(int channelId, Models.FileNameRules? rules)
+    {
+        var json = rules?.ToJson();
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        // Only this column
+        var changed = await context.Channels
+            .Where(item => item.Id == channelId)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.FileNames, json));
+        if (changed == 0)
+            throw new InvalidOperationException($"Channel not found: ID {channelId}");
+    }
+
     public async Task SetDownloadFolderAsync(int channelId, string? downloadFolder)
     {
         var normalized = string.IsNullOrWhiteSpace(downloadFolder) ? null : downloadFolder.Trim();

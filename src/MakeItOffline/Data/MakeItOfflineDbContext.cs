@@ -386,6 +386,9 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(p => p.AudioQuality).HasMaxLength(50);
             entity.Property(p => p.AudioFormat).HasMaxLength(50);
             entity.Property(p => p.OutputTemplate).HasMaxLength(500);
+            // File-name options: added to older databases as 0 (off) and null (none), so profiles name files as before
+            entity.Property(p => p.ReplaceCharacters).HasMaxLength(200);
+            entity.Property(p => p.ReplaceCharactersWith).HasMaxLength(20);
             entity.Property(p => p.CustomArguments).HasMaxLength(1000);
             entity.Property(p => p.Description).HasMaxLength(500);
             // SchemaRepair adds these to older databases as 0 (Settings) and null (Settings): downloads stay as they were

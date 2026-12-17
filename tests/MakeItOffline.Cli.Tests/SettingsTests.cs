@@ -222,6 +222,51 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FileNames_ShouldNameTheNextDownloadAndTheLibraryShouldFindIt()
+    {
+        try
+        {
+            await PageAsync("Downloads");
+            await app.RunAsync("type", "File-name template", "%(nosuchfield)s.%(ext)s");
+            (await app.RunAsync("text")).Should().Contain("nosuchfield");
+            await app.RunAsync("click", "button:Title [ID]");
+            await app.RunAsync("check", "Only plain letters, digits, - and _ (no spaces or accents)");
+            await app.RunAsync("set", "Maximum file-name length", "60");
+            (await app.RunAsync("text")).Should().Contain("How_To_Build_Offline_Archives [dQw4w9WgXcQ].mp4");
+            await SaveAsync();
+
+            var names = app.ReadSettings().Download.FileNames;
+            names.Template.Should().Be("%(title)s [%(id)s].%(ext)s");
+            names.RestrictToAscii.Should().BeTrue();
+            names.MaxLength.Should().Be(60);
+
+            const string id = "filenames01";
+            await DownloadAsync(id);
+            var line = await WaitForYtDlpAsync(id, "%(title)s [%(id)s].%(ext)s");
+            line.Should().Contain("--restrict-filenames").And.Contain("--trim-filenames 60");
+
+            // The library keeps the path yt-dlp reports, so a file named by the template is found
+            await AppFixture.EventuallyAsync(() =>
+            {
+                using var context = app.OpenDatabase();
+                var video = context.Videos.AsNoTracking().FirstOrDefault(v => v.Url.Contains(id));
+                return Task.FromResult(video?.Status == MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete &&
+                    video.FilePath?.EndsWith($"Fake video {id} [{id}].mp4", StringComparison.Ordinal) == true);
+            }, "the download is complete under its template name", 60);
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Downloads");
+            await app.RunAsync("clear", "File-name template");
+            await app.RunAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
+            await app.RunAsync("set", "Maximum file-name length", "0");
+            await SaveAsync();
+            app.ReadSettings().Download.FileNames.HasAny.Should().BeFalse();
+        }
+    }
+
+    [Fact]
     public async Task Subtitles_ChosenLanguagesAndFormat_ShouldBeUsedForTheNextDownload()
     {
         try
@@ -739,11 +784,11 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await PageAsync("Quality & formats");
         await app.RunAsync("click", "button:New profile");
         await app.RunAsync("type", "Profile name", "Sorted by uploader");
-        await app.RunAsync("type", "Profile file-name template", "%(uploader)s/%(title)s.%(ext)s");
+        await app.RunAsync("type", "File-name template", "%(uploader)s/%(title)s.%(ext)s");
         (await app.RunAsync("get", "button:Save profile", "enabled")).Should().Be("no");
         (await app.RunAsync("text")).Should().Contain("file name only");
 
-        await app.RunAsync("clear", "Profile file-name template");
+        await app.RunAsync("clear", "File-name template");
         await app.RunAsync("type", "Profile extra arguments", "--exec \"rm x\"");
         (await app.RunAsync("get", "button:Save profile", "enabled")).Should().Be("no");
         (await app.RunAsync("text")).Should().Contain("cannot be used in a profile");

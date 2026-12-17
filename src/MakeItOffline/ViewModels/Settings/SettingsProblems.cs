@@ -48,7 +48,6 @@ public partial class SettingsProblems : ObservableObject
 
     [ObservableProperty]
     private SettingsProblem? _externalPlayer;
-
     /// <summary>How many fields have an error that stops saving.</summary>
     [ObservableProperty]
     private int _errorCount;
