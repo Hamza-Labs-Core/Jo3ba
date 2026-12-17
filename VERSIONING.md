@@ -47,5 +47,5 @@ remove the `legacy-name` and `legacy-exe` lines and the "Lay out the archive wit
 ---
 
 **Last Updated**: 2026-12-17
-**Current Version**: 0.3.51-beta
-**Next Release**: 0.3.52-beta
+**Current Version**: 0.3.52-beta
+**Next Release**: 0.3.53-beta
