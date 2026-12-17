@@ -4,11 +4,11 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 96 Done (62%), 30 Partial, 28 Missing.**
+**154 Tartube features checked: 98 Done (64%), 30 Partial, 26 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 36 | 9 | 13 | 62% |
+| [Downloading](#downloading) | 58 | 38 | 9 | 11 | 66% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 6 | 3 | 57% |
 | [Library and organisation](#library-and-organisation) | 30 | 18 | 5 | 7 | 60% |
 | [Search](#search) | 5 | 4 | 1 | 0 | 80% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **96** | **30** | **28** | **62%** |
+| **Total** | **154** | **98** | **30** | **26** | **64%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -27,7 +27,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Many yt-dlp download options have no setting: playlist range and order, waits between downloads, geo-restriction bypass, user agent, file-name rules. | DL44–DL48 |
+| 1 | Many yt-dlp download options have no setting: reverse or random playlist order, geo-restriction bypass, user agent, file-name rules. | DL44, DL46–DL48 |
 | 2 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
 | 3 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
 | 4 | No Temporary folder emptied at shutdown. | LI25, LI5 |
@@ -35,7 +35,6 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 | 6 | Formats are listed as read-only text you can't pick from, and nothing lists subtitles before downloading. | DL29 |
 | 7 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
 | 8 | The other limits at set hours only turn the one speed limit on or off: no second speed, no other number of downloads, no choice of days. | DL13 |
-| 9 | Stalled downloads restart only on a VPN route. | DL55 |
 
 Also notable: renaming a channel doesn't rename its folder on disk (SU14); library folders can't be exported on their own (SU18); there are no download history graphs (LI31); and there's no livestream alarm sound (SY9).
 
@@ -47,7 +46,7 @@ Also notable: renaming a channel doesn't rename its folder on disk (SU14); libra
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), and the full interface translation (ST6, #190).
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196).
 - **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
   - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
   - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
@@ -103,8 +102,8 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL40 | Duplicate download warning | `mainwin.DuplicateVideoDialogue`; `mainapp.py`: `classic_duplicate_remove_flag` | Done | `Services/DuplicateDetectionService.cs`; Download anyway / Skip; `tests/.../DuplicateWarningTests.cs` | |
 | DL41 | Download a video again | Menu **Re-download this video** (`mainwin.py`) | Done | `ReDownloadSelectedCommand` in Library; `tests/.../LibraryViewModelBatchTests.cs` | |
 | DL42 | Progress, per-job output, errors list | Progress, Output and Errors/Warnings tabs (`mainwin.py`) | Done | Queue → Downloads, Operations, Terminal, Errors; `Services/SpeedMeter.cs`; `tests/.../QueueErrorsTabTests.cs` | |
-| DL44 | Playlist range, reverse or random order | `options.py`: `playlist_start`, `playlist_end`, `playlist_items`, `playlist_reverse`, `playlist_random` | Missing | | Only through profile extra arguments. |
-| DL45 | Wait between downloads | `options.py`: `min_sleep_interval`, `max_sleep_interval`, `sleep_requests`, `sleep_subtitles`; `config.CustomDLEditWin.setup_delay_tab` | Missing | | |
+| DL44 | Playlist range, reverse or random order | `options.py`: `playlist_start`, `playlist_end`, `playlist_items`, `playlist_reverse`, `playlist_random`, `max_downloads` | Partial | `Models/PlaylistRange.cs`; `SubscriptionService` (`--playlist-start`, `--playlist-end`); **Playlist range…** in a channel's or playlist's menu; profile editor → Playlist range; `tests/.../PlaylistRangeTests.cs`, `SubscriptionPlaylistRangeTests.cs` | From item, to item and at most N new videos per check, per channel or playlist, else from its download profile. No reverse or random order, and no item list such as `1,3,5-7` (profile extra arguments). |
+| DL45 | Wait between downloads | `options.py`: `min_sleep_interval`, `max_sleep_interval`, `sleep_requests`, `sleep_subtitles`; `config.CustomDLEditWin.setup_delay_tab` | Done | `DownloadThrottleService` (fixed or random pause between downloads); `Services/PacingArguments.cs` (`--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`); Settings → Downloads; `tests/.../PacingArgumentsTests.cs` | Global settings; a profile's extra arguments win. The wait before subtitles (`--sleep-subtitles`) goes in extra arguments. |
 | DL46 | Geo-restriction bypass | `options.py`: `geo_bypass`, `geo_bypass_country`, `geo_bypass_ip_block`, `geo_verification_proxy` | Missing | | VPN routes are the alternative. |
 | DL47 | User agent, referer, skip certificate checks | `options.py`: `user_agent`, `referer`, `no_check_certificate`, `prefer_insecure`, `force_encoding` | Missing | | |
 | DL48 | File-name rules: ASCII only, Windows-safe, trimmed, no overwriting, no server time | `options.py`: `restrict_filenames`, `windows_filenames`, `trim_filenames`, `no_overwrites`, `nomtime` | Missing | | |
@@ -114,7 +113,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL52 | Remux or recode while downloading, convert thumbnails | `options.py`: `remux_video`, `recode_video`, `convert_thumbnails`, `pp_args`, `keep_video`, `fixup_policy` | Partial | `ConvertThumbnails` for embedding in `DownloadService.cs`; **Convert format…** after the download (ST3) | No remux or recode option on a download. |
 | DL53 | Download fragments in parallel | `options.py`: `concurrent_fragments` | Missing | | |
 | DL54 | Ignore known errors and warnings | `mainapp.py`: `ignore_http_404_error_flag`, `ignore_yt_copyright_flag`, `ignore_yt_age_restrict_flag`, `ignore_custom_msg_list`, `ignore_custom_regex_flag` | Missing | | |
-| DL55 | Restart stalled downloads | `mainapp.py`: `operation_auto_restart_flag`, `operation_auto_restart_time`, `operation_auto_restart_max` | Partial | Stall watchdog in `DownloadService.cs` | Only for downloads through a VPN route. |
+| DL55 | Restart stalled downloads | `mainapp.py`: `operation_auto_restart_flag`, `operation_auto_restart_time`, `operation_auto_restart_max` | Done | `DownloadService.RunStallWatchedAsync`; Settings → Downloads → Restart stalled downloads; `tests/.../DownloadStallRestartTests.cs` | On by default (Tartube: off): 5 minutes without progress, at most 3 restarts, then Failed with the part file kept. A download on a VPN route moves to another route instead. Live recordings and external downloaders aren't watched. |
 | DL56 | Update yt-dlp automatically | `mainapp.py`: `operation_auto_update_flag` | Done | `Settings.Update.AutoUpdateYtDlp`, `Services/InitializationService.cs`; Settings → Tools & updates | Jo3ba updates at startup; Tartube before a download. |
 | DL57 | Choose the JavaScript runtime yt-dlp uses (deno, node, bun, QuickJS) | `mainapp.py`: `js_runtime_flag`, `js_runtime_choice`, `js_runtime_path`; `config.py`: `setup_downloader_js_runtime_tab` | Partial | `DownloadService.ApplyJavaScriptRuntime` | Node.js is passed when yt-dlp supports it, and yt-dlp finds Deno itself. There's no choice or path. |
 | DL58 | Custom downloads: each video on its own, from an Invidious or other mirror, with delays, only with subtitles, livestream filters | `config.CustomDLEditWin`; `mainapp.py`: `custom_dl_reg_dict` | Missing | | Download profiles cover yt-dlp options, not these modes. |

@@ -894,6 +894,9 @@ public class LibraryExportService : ILibraryExportService
             SponsorBlockMode = profile.SponsorBlockMode,
             SplitChapters = profile.SplitChapters,
             RemoveChapters = profile.RemoveChapters,
+            PlaylistStart = profile.PlaylistStart,
+            PlaylistEnd = profile.PlaylistEnd,
+            MaxNewDownloads = profile.MaxNewDownloads,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
             IsBuiltIn = profile.IsBuiltIn,
@@ -1105,6 +1108,9 @@ public class LibraryExportService : ILibraryExportService
         profile.SponsorBlockMode = export.SponsorBlockMode;
         profile.SplitChapters = export.SplitChapters;
         profile.RemoveChapters = export.RemoveChapters;
+        profile.PlaylistStart = export.PlaylistStart;
+        profile.PlaylistEnd = export.PlaylistEnd;
+        profile.MaxNewDownloads = export.MaxNewDownloads;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
         profile.IsBuiltIn = export.IsBuiltIn;

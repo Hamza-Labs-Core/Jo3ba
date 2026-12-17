@@ -846,6 +846,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "menuitem:VPN route…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        // Playlist range: an end before the start is refused, the profile's range is put back, nothing is saved
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Playlist range…");
+        await DoAsync("set", "Playlist range from item", "10");
+        await DoAsync("set", "Playlist range to item", "5");
+        await DoAsync("set", "Playlist range most new videos per check", "3");
+        await DoAsync("wait", "text:The last item comes before the first one.");
+        await LookAsync();
+        await DoAsync("click", "button:Use the profile's");
+        await DoAsync("click", "button:Cancel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
         await LookAsync();
         await DoAsync("click", "button:Close");
@@ -1190,6 +1199,7 @@ internal sealed class Tour(AppFixture app)
 
         await DoAsync("click", "item:Downloads");
         await DoAsync("set", "expander:Advanced: unfinished files", "on");
+        await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
         await DoAsync("set", "Use yt-dlp download archive", "on");
         await DoAsync("click", "button:aria2c (8 connections)");
         await LookAsync();
@@ -1340,6 +1350,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile SponsorBlock", "Remove segments");
         await LookAsync();
         await DoAsync("check", "Profile split into chapters");
+        await DoAsync("set", "Profile playlist range from item", "20");
+        await DoAsync("set", "Profile playlist range to item", "2");
+        await DoAsync("set", "Profile most new videos per check", "5");
+        await LookAsync();
+        await DoAsync("set", "Profile playlist range to item", "40");
         await DoAsync("type", "Profile remove chapters matching", "(");
         await LookAsync();
         await DoAsync("type", "Profile remove chapters matching", "(?i)intro|outro");
