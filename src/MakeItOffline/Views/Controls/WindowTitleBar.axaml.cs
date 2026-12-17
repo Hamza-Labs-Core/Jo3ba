@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -48,20 +49,124 @@ public partial class WindowTitleBar : UserControl
 
         // An extended frame has no hit target outside the window. Reserve eight physical
         // pixels inside it, including the top corners over the caption and Close button.
-        Win32Properties.AddWndProcHookCallback(window, HitTest);
+        // Everything else falls through to Avalonia, which answers HTMAXBUTTON over the
+        // Maximize button (NonClientHitTestResult) so Windows 11 shows Snap Layouts.
+        var hovering = false;
+        Win32Properties.AddWndProcHookCallback(window, WndProc);
 
-        IntPtr HitTest(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        IntPtr WndProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            const uint wmNcHitTest = 0x84;
-            if (message != wmNcHitTest || !window.CanResize || window.WindowState != WindowState.Normal)
-                return IntPtr.Zero;
+            if (message == WmNcHitTest)
+            {
+                if (!window.CanResize || window.WindowState != WindowState.Normal)
+                    return IntPtr.Zero;
 
-            var point = window.PointToClient(new PixelPoint((short)lParam, (short)(lParam >> 16)));
-            var edge = ResizeEdge(point, window.ClientSize, 8 / window.RenderScaling);
-            handled = edge != Hit.Nowhere;
-            return (IntPtr)edge;
+                var point = window.PointToClient(new PixelPoint((short)lParam, (short)(lParam >> 16)));
+                var edge = ResizeEdge(point, window.ClientSize, 8 / window.RenderScaling);
+                handled = edge != Hit.Nowhere;
+                return (IntPtr)edge;
+            }
+
+            if (message == WmMouseLeave && CursorHit(hwnd, out var cursor) == Hit.MaxButton)
+            {
+                // Entering the button from the client area ends Avalonia's client tracking: the
+                // WM_MOUSELEAVE comes after the first non-client move and would clear the hover.
+                // Repeat that move once Avalonia has handled the leave.
+                PostMessage(hwnd, WmNcMouseMove, (IntPtr)Hit.MaxButton, cursor);
+                return IntPtr.Zero;
+            }
+
+            switch (MaximizeButtonMessage(message, wParam, hovering))
+            {
+                case MaximizeButtonAction.Track:
+                    // Avalonia turns the move into a client pointer move (hover). Ask for
+                    // WM_NCMOUSELEAVE so the hover can be cleared when the pointer leaves.
+                    hovering = true;
+                    var track = new TrackMouseEventInfo
+                    {
+                        Size = (uint)Marshal.SizeOf<TrackMouseEventInfo>(),
+                        Flags = TmeLeave | TmeNonClient,
+                        Window = hwnd
+                    };
+                    TrackMouseEvent(ref track);
+                    break;
+                case MaximizeButtonAction.Leave:
+                    // Avalonia only learns about non-client moves over the buttons, so it would
+                    // keep the button hovered after the pointer left through the frame or caption.
+                    hovering = false;
+                    if (CursorHit(hwnd, out _) != Hit.Client)
+                        SendMessage(hwnd, WmMouseLeave, IntPtr.Zero, IntPtr.Zero);
+                    break;
+                case MaximizeButtonAction.Press:
+                    // A quick second click arrives as a double-click, which Avalonia does not
+                    // forward. Treat it as a press so the default handler never draws the
+                    // classic caption button.
+                    handled = true;
+                    return SendMessage(hwnd, WmNcLButtonDown, wParam, lParam);
+            }
+            return IntPtr.Zero;
         }
+
+        Serilog.Log.Debug("Custom title bar enabled with Snap Layouts on the Maximize button");
     }
+
+    private const uint WmNcHitTest = 0x84;
+    private const uint WmNcMouseMove = 0xA0;
+    private const uint WmNcLButtonDown = 0xA1;
+    private const uint WmNcLButtonDblClk = 0xA3;
+    private const uint WmNcMouseLeave = 0x2A2;
+    private const uint WmMouseLeave = 0x2A3;
+    private const uint TmeLeave = 0x2;
+    private const uint TmeNonClient = 0x10;
+
+    internal enum MaximizeButtonAction { None, Track, Leave, Press }
+
+    /// <summary>What the title bar does with a non-client mouse message, given the hit-test code in wParam.</summary>
+    internal static MaximizeButtonAction MaximizeButtonMessage(uint message, IntPtr hitTest, bool hovering)
+    {
+        var overButton = hitTest == (IntPtr)Hit.MaxButton;
+        return message switch
+        {
+            WmNcMouseMove when overButton => MaximizeButtonAction.Track,
+            WmNcMouseMove or WmNcMouseLeave when hovering => MaximizeButtonAction.Leave,
+            WmNcLButtonDblClk when overButton => MaximizeButtonAction.Press,
+            _ => MaximizeButtonAction.None
+        };
+    }
+
+    /// <summary>The window's hit-test code under the cursor, or Nowhere when another window is there.</summary>
+    private static Hit CursorHit(IntPtr hwnd, out IntPtr lParam)
+    {
+        lParam = IntPtr.Zero;
+        if (!GetCursorPos(out var cursor) || WindowFromPoint(cursor) != hwnd)
+            return Hit.Nowhere;
+        lParam = (IntPtr)((cursor.Y << 16) | (cursor.X & 0xffff));
+        return (Hit)(int)SendMessage(hwnd, WmNcHitTest, IntPtr.Zero, lParam);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TrackMouseEventInfo
+    {
+        public uint Size;
+        public uint Flags;
+        public IntPtr Window;
+        public uint HoverTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")] private static extern bool TrackMouseEvent(ref TrackMouseEventInfo info);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out NativePoint point);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(NativePoint point);
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
     private static void UpdatePadding(Window window)
     {

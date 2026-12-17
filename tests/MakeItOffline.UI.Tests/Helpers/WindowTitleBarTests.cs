@@ -81,6 +81,25 @@ public class WindowTitleBarTests
         Assert.Equal(new Thickness(actual / scale), padding);
     }
 
+    [Theory]
+    [InlineData(0xA0, 9, false, nameof(WindowTitleBar.MaximizeButtonAction.Track))]
+    [InlineData(0xA0, 9, true, nameof(WindowTitleBar.MaximizeButtonAction.Track))]
+    [InlineData(0xA0, 2, true, nameof(WindowTitleBar.MaximizeButtonAction.Leave))]
+    [InlineData(0xA0, 12, true, nameof(WindowTitleBar.MaximizeButtonAction.Leave))]
+    [InlineData(0xA0, 2, false, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0x2A2, 0, true, nameof(WindowTitleBar.MaximizeButtonAction.Leave))]
+    [InlineData(0x2A2, 0, false, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0xA3, 9, false, nameof(WindowTitleBar.MaximizeButtonAction.Press))]
+    [InlineData(0xA3, 2, false, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0xA1, 9, true, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0xA2, 9, true, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    [InlineData(0x200, 1, true, nameof(WindowTitleBar.MaximizeButtonAction.None))]
+    public void MaximizeButton_NonClientMessages(int message, int hitTest, bool hovering, string expected)
+    {
+        // WM_NCLBUTTONDOWN/UP (0xA1/0xA2) are left to Avalonia, which forwards them to the button.
+        Assert.Equal(expected, WindowTitleBar.MaximizeButtonMessage((uint)message, hitTest, hovering).ToString());
+    }
+
     [AvaloniaFact]
     public void RightToLeft_PutsCloseAtTheLeftEdge()
     {
@@ -95,6 +114,9 @@ public class WindowTitleBarTests
             var minimize = Center(window, Button(bar, "Minimize window"));
             Assert.InRange(close.X, 0, 46);
             Assert.True(close.X < maximize.X && maximize.X < minimize.X);
+            // Snap Layouts follows the button wherever the flipped bar puts it.
+            Assert.Equal(Win32Properties.Win32HitTestValue.MaxButton, HitTest(window, maximize));
+            Assert.Equal(Win32Properties.Win32HitTestValue.Client, HitTest(window, minimize));
         }
         finally
         {
@@ -171,7 +193,7 @@ public class WindowTitleBarTests
             var bar = window.GetVisualDescendants().OfType<WindowTitleBar>().Single();
             using var frame = window.CaptureRenderedFrame();
             Assert.Equal(Win32Properties.Win32HitTestValue.Caption, HitTest(window, new Point(50, 25)));
-            Assert.Equal(Win32Properties.Win32HitTestValue.Client, HitTest(window, Center(window, Button(bar, "Maximize window"))));
+            Assert.Equal(Win32Properties.Win32HitTestValue.MaxButton, HitTest(window, Center(window, Button(bar, "Maximize window"))));
             Assert.Equal(Win32Properties.Win32HitTestValue.Client, HitTest(window, Center(window, surface)));
             window.Title = "Second";
             Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Second");
@@ -224,6 +246,9 @@ public class WindowTitleBarTests
             if (OperatingSystem.IsWindows())
             {
                 AssertHit(window, Button(bar, "Close window"));
+                AssertHit(window, Button(bar, "Minimize window"));
+                Assert.Equal(Win32Properties.Win32HitTestValue.MaxButton,
+                    HitTest(window, Center(window, Button(bar, "Maximize window"))));
                 Assert.Equal(Win32Properties.Win32HitTestValue.Caption, HitTest(window, new Point(50, 25)));
             }
             else

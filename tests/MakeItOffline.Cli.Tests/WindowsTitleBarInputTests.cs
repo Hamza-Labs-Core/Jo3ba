@@ -65,12 +65,25 @@ public sealed class WindowsTitleBarInputTests(ITestOutputHelper output)
 
             var caption = new Point(normal.Left + 60, normal.Top + 25);
             CheckHit(hwnd, caption, 2, "caption");
-            foreach (var selector in new[] { "button:Minimize window", "#MaximizeButton", "button:Close window",
+            foreach (var selector in new[] { "button:Minimize window", "button:Close window",
                          "#GlobalSearchBox", "button:Add Download", "button:Import from Tartube", "button:Settings", "button:More options" })
                 CheckHit(hwnd, (await BoundsAsync(app, selector)).Center, 1, selector);
+            // HTMAXBUTTON is what makes Windows 11 show Snap Layouts on hover.
+            var maximize = (await BoundsAsync(app, "#MaximizeButton")).Center;
+            CheckHit(hwnd, maximize, 9, "Maximize button");
 
-            Click(hwnd, (await BoundsAsync(app, "#MaximizeButton")).Center);
+            // Non-client hover still lights the button, and leaving through the caption,
+            // through the frame or off the window clears it again.
+            await HoverAsync(maximize, true, "hover over Maximize");
+            await HoverAsync(caption, false, "leave Maximize for the caption");
+            await HoverAsync(maximize, true, "hover over Maximize again");
+            await HoverAsync(new(maximize.X, normal.Top - 15), false, "leave Maximize off the window");
+            await HoverAsync(maximize, true, "hover over Maximize a third time");
+            await HoverAsync((await BoundsAsync(app, "button:Minimize window")).Center, false, "leave Maximize for Minimize");
+
+            Click(hwnd, maximize);
             await CheckMaximizedAsync("Maximize");
+            CheckHit(hwnd, (await BoundsAsync(app, "#MaximizeButton")).Center, 9, "Restore button");
             Click(hwnd, (await BoundsAsync(app, "#MaximizeButton")).Center);
             await WaitForAsync(() => !IsZoomed(hwnd) && Rect(hwnd) == normal, "Restore");
             output.WriteLine($"Restore {Rect(hwnd)}");
@@ -99,6 +112,23 @@ public sealed class WindowsTitleBarInputTests(ITestOutputHelper output)
             Assert.Equal("starting", await app.RunAsync("status"));
             Assert.False(process.HasExited);
             output.WriteLine("Close hid the window, process alive and responding in the tray.");
+
+            async Task HoverAsync(Point point, bool expected, string description)
+            {
+                Assert.True(SetCursorPos(point.X, point.Y));
+                var answer = expected ? "yes" : "no";
+                await AppFixture.EventuallyAsync(async () =>
+                    (await app.RunAsync("get", "#MaximizeButton", "hover")) == answer, description, 10, Explain);
+
+                Task<string> Explain()
+                {
+                    GetCursorPos(out var cursor);
+                    var hit = (int)SendMessage(hwnd, 0x84, 0, (cursor.Y << 16) | (cursor.X & 0xffff));
+                    return Task.FromResult($"cursor ({cursor.X},{cursor.Y}), window under it {WindowFromPoint(cursor)} "
+                        + $"(ours {hwnd}), hit test {hit}");
+                }
+                output.WriteLine($"{description} ({point.X},{point.Y}): hover {answer}");
+            }
 
             async Task CheckMaximizedAsync(string action)
             {
