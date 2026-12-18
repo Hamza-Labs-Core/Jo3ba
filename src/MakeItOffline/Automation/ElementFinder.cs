@@ -301,6 +301,57 @@ public sealed class ElementFinder
     }
 
     /// <summary>
+    /// The text a menu entry shows, or an empty text when it shows none yet. A header that comes from the
+    /// window's resources or from a binding is empty until the menu has joined the window, so the shown header,
+    /// then the entry's automation name, are read before a header that is data.
+    /// </summary>
+    public static string GetMenuItemLabel(MenuItem item)
+    {
+        var label = item.Header switch
+        {
+            null => string.Empty,
+            string text => text,
+            Visual visual => GetContentText(visual),
+            _ => string.Empty
+        };
+
+        if (label.Length == 0)
+        {
+            label = item.GetVisualDescendants().OfType<ContentPresenter>()
+                .Where(p => p.Name == "PART_HeaderPresenter")
+                .Select(p => string.Join(" ", p.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(t => t.IsVisible).Select(GetText).Where(t => t.Length > 0)))
+                .FirstOrDefault(t => t.Length > 0) ?? string.Empty;
+        }
+
+        if (label.Length == 0)
+        {
+            label = AutomationProperties.GetName(item) ?? string.Empty;
+        }
+
+        if (label.Length == 0 && item.Header is { } data and not Visual and not string)
+        {
+            label = GetItemText(data);
+        }
+
+        return label.Trim();
+    }
+
+    /// <summary>
+    /// Whether a menu entry's text is the name asked for. The entry's access key mark ("_Open") is not part of it.
+    /// </summary>
+    public static bool IsMenuItemLabel(string label, string name)
+    {
+        return string.Equals(label, name, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(WithoutAccessKey(label), name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string WithoutAccessKey(string text)
+    {
+        return Regex.Replace(text, "_(_?)", "$1");
+    }
+
+    /// <summary>
     /// All visible text inside a control, in reading order.
     /// </summary>
     public static IEnumerable<string> GetVisibleTexts(Visual root)
