@@ -206,12 +206,19 @@ public partial class LibraryView : UserControl
         }
     }
 
-    /// <summary>Play in a video's menu: the player chosen in Settings, like the Play button.</summary>
     /// <summary>
     /// A video's menu opens: its Tag with entry lists the tags, each ticked when the video has it; a click ticks or
     /// unticks it (<see cref="LibraryViewModel.ToggleVideoTagCommand"/>).
     /// </summary>
-    private void VideoContextMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    private void VideoContextMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e) => FillQuickTags(sender);
+
+    /// <summary>
+    /// The same when the menu is opened without a right-click (as commands open it): Opening is raised only for a
+    /// right-click.
+    /// </summary>
+    private void VideoContextMenu_Opened(object? sender, RoutedEventArgs e) => FillQuickTags(sender);
+
+    private void FillQuickTags(object? sender)
     {
         if (sender is not ContextMenu { DataContext: Video video } menu || DataContext is not LibraryViewModel library)
             return;
@@ -230,6 +237,7 @@ public partial class LibraryView : UserControl
             .ToList();
     }
 
+    /// <summary>Play in a video's menu: the player chosen in Settings, like the Play button.</summary>
     private async void PlayFromMenu(object? sender, RoutedEventArgs e)
     {
         await PlayFromMenuAsync(sender, builtIn: false);

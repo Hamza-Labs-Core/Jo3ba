@@ -1315,7 +1315,7 @@
                       Height="94"
                       RenderOptions.BitmapInterpolationMode="LowQuality">
                 <Border.ContextMenu>
-                  <ContextMenu Opening="VideoContextMenu_Opening">
+                  <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
                     <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
                               AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
                               CommandParameter="{Binding}"
@@ -1858,7 +1858,7 @@
                         PointerPressed="GalleryCard_PointerPressed"
                         ClipToBounds="True">
                   <Border.ContextMenu>
-                    <ContextMenu Opening="VideoContextMenu_Opening">
+                    <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
                       <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
                                 AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
                                 CommandParameter="{Binding}"
