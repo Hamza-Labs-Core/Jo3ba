@@ -648,6 +648,11 @@ public partial class VideoRepository : IVideoRepository
             query = query.Where(v => v.IsMissing);
         }
 
+        if (filter.ClipsOnly)
+        {
+            query = query.Where(v => v.ClipOfVideoId != null);
+        }
+
         if (filter.TemporaryOnly)
         {
             query = query.Where(v => v.IsTemporary);
@@ -690,6 +695,7 @@ public partial class VideoRepository : IVideoRepository
             COALESCE(SUM(v."IsMissing"), 0) AS "Missing",
             COALESCE(SUM(v."IsArchived"), 0) AS "Archived",
             COALESCE(SUM(CASE WHEN v."LiveStatus" IN (@upcoming, @live) THEN 1 ELSE 0 END), 0) AS "Livestreams",
+            COALESCE(SUM(CASE WHEN v."ClipOfVideoId" IS NOT NULL THEN 1 ELSE 0 END), 0) AS "VideoClips",
             COALESCE(SUM(v."IsTemporary"), 0) AS "Temporary"
         FROM "Videos" AS v
         LEFT JOIN (
@@ -723,6 +729,7 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)),
                 g.Count(v => v.IsArchived),
                 g.Count(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live),
+                g.Count(v => v.ClipOfVideoId != null),
                 g.Count(v => v.IsTemporary)
             )).SingleOrDefaultAsync() ?? Models.SystemViewCounts.Empty;
         }
@@ -736,7 +743,8 @@ public partial class VideoRepository : IVideoRepository
             .ToListAsync();
         var row = rows.Single();
         return new Models.SystemViewCounts(row.All, row.New, row.ContinueWatching, row.WatchLater, row.Bookmarks,
-            row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing, row.NotDownloaded, row.Archived, row.Livestreams, row.Temporary);
+            row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing, row.NotDownloaded, row.Archived, row.Livestreams,
+            row.VideoClips, row.Temporary);
     }
 
     /// <summary>One row of <see cref="SystemViewCountsSql"/>.</summary>
@@ -755,6 +763,7 @@ public partial class VideoRepository : IVideoRepository
         public int Missing { get; set; }
         public int Archived { get; set; }
         public int Livestreams { get; set; }
+        public int VideoClips { get; set; }
         public int Temporary { get; set; }
     }
 

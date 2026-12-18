@@ -84,6 +84,8 @@ public sealed record LibraryFilter
     /// <summary>Only videos marked missing (removed online or local file missing on disk).</summary>
     public bool MissingOnly { get; init; }
 
+    /// <summary>Only clips cut from other videos (the Video clips view, Tartube's Video Clips folder).</summary>
+    public bool ClipsOnly { get; init; }
     /// <summary>Only videos in the Temporary folder, emptied when the app closes.</summary>
     public bool TemporaryOnly { get; init; }
 
@@ -130,6 +132,6 @@ public sealed record LibraryFilter
     public bool IsEmpty => ChannelId == null && PlaylistId == null && !FavoritesOnly && !LivestreamsOnly && !ArchivedOnly && Downloaded == null && Status == null
                            && string.IsNullOrWhiteSpace(SearchText) && LibraryFolderId == null && TagId == null
                            && CollectionId == null && WatchState == WatchStateFilter.Any
-                           && !NewOnly && !WatchLaterOnly && !BookmarksOnly && DownloadedSince == null && !UnsortedOnly && !MissingOnly && !TemporaryOnly
+                           && !NewOnly && !WatchLaterOnly && !BookmarksOnly && DownloadedSince == null && !UnsortedOnly && !MissingOnly && !ClipsOnly && !TemporaryOnly
                            && !HasAdvancedFilters;
 }

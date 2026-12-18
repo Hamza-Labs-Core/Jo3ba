@@ -374,6 +374,8 @@ public partial class App : Application
         services.AddSingleton<ILivestreamMonitorService, LivestreamMonitorService>();
         services.AddSingleton<IMetadataRefreshService, MetadataRefreshService>();
         services.AddSingleton<IVideoCommentsService, VideoCommentsService>();
+        services.AddSingleton<IVideoCutService>(sp => new VideoCutService(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
+            sp.GetRequiredService<Models.AppSettings>(), sp.GetRequiredService<ISplitMediaTool>()));
         services.AddSingleton<IDownloadRuleService, DownloadRuleService>();
         services.AddSingleton<IChannelCheckRunner>(sp => new ChannelCheckRunner(sp.GetRequiredService<ISubscriptionService>(),
             sp.GetService<IDownloadRuleService>(), sp.GetService<IDownloadQueueManager>(), sp.GetService<Models.AppSettings>()));

@@ -50,6 +50,7 @@ public partial class SystemViewItem : ObservableObject
         new(LibraryShow.Missing, Loc.T("Common.Missing"), Loc.T("SystemViewItem.VideosRemovedOnlineOrWhose")),
         new(LibraryShow.Livestreams, Loc.T("Common.Livestreams"), Loc.T("SystemViewItem.StreamsNotStartedOrLive")),
         new(LibraryShow.Archived, Loc.T("Library.Archived"), Loc.T("SystemViewItem.VideosYouArchived")),
+        new(LibraryShow.VideoClips, Loc.T("Clips.VideoClips"), Loc.T("Clips.VideoClipsViewTip")),
         new(LibraryShow.Temporary, Loc.T("Library.Temporary"), Loc.T("SystemViewItem.TemporaryVideosEmptiedOnExit"))
     ];
 }

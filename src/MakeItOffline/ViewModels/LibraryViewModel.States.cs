@@ -138,6 +138,7 @@ public partial class LibraryViewModel
             DownloadedSince = shown.DownloadedSince,
             UnsortedOnly = shown.UnsortedOnly,
             MissingOnly = shown.MissingOnly,
+            ClipsOnly = shown.ClipsOnly,
             TemporaryOnly = shown.TemporaryOnly
         };
     }

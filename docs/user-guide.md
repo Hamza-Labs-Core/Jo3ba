@@ -214,7 +214,7 @@ and **Auto-delete…**.
 
 The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
 **Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted**, **Missing**,
-**Livestreams**, **Archived** and **Temporary**. Each view shows how many videos it has.
+**Livestreams**, **Archived**, **Video clips** and **Temporary**. Each view shows how many videos it has.
 
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
@@ -222,6 +222,8 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 - **Livestreams** lists streams that have not started yet or are live now.
 - **Archived** lists the videos you archived with **Archive (keep)** in a video's menu. Auto-delete keeps them.
   **Unarchive** takes a video out.
+- **Video clips** lists the clips you cut from downloaded videos with **Create clips…** (see
+  [Timestamps, clips and slices](#timestamps-clips-and-slices)), like Tartube's Video Clips folder.
 - **Temporary** lists the videos in the Temporary folder. See [Temporary folder](#temporary-folder).
 
 ### Temporary folder
@@ -278,7 +280,8 @@ their metadata, mark them downloaded or not downloaded, **Remove…** them, or *
 Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**,
 **Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
-**Convert format…** (needs FFmpeg), **Refresh metadata**, **Comments…**, **Get comments**, **Mark as downloaded**
+**Convert format…** (needs FFmpeg), **Refresh metadata**, **Comments…**, **Get comments**, **Timestamps…**,
+**Create clips…** and **Remove slices…** (both need FFmpeg), **Mark as downloaded**
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
 **Remove from library…**.
 
@@ -302,6 +305,31 @@ to get them:
   downloading it again. Fetching again replaces the saved comments with the current ones.
 
 **Settings → Downloads → Most comments per video** limits how many are fetched (500 by default; 0 fetches all).
+
+### Timestamps, clips and slices
+
+**Timestamps…** in a video's menu shows its timestamps (chapters), one a line: a time and a title, such as
+`1:30 Intro`, or with an end, `1:30-2:45 Intro`. Times can be `90`, `1:30` or `1:02:03`. The first time, they come
+from the chapters in the video's `.info.json` file, or else from a list of times in its description. **Read
+chapters** and **Read description** read them again, and **Save** keeps your list with the video. A list saved empty
+stays empty.
+
+**Create clips…** cuts parts of a downloaded video into new files. It starts with one clip for each timestamp; edit
+the lines, one clip a line. A clip without an end runs to the next clip, or to the end of the video. The clips are
+saved in a `<video file name> - clips` folder next to the video, named with their number and title, and added to
+the library: they are in the **Video clips** view, and in the video's channel and library folder. The video itself
+is not changed.
+
+**Remove slices…** cuts parts out of a downloaded video, such as an advert or an intro: write one slice a line,
+with a start and an end, such as `0:00-0:15 Intro`. **Insert timestamps** fills in the video's timestamps to pick
+from. Jo3ba writes a new file next to the video first, and only then puts it in the video's place. If anything
+fails, or you close the window while it works, the video stays as it was. The video's length and timestamps are
+updated afterwards.
+
+Both copy the video and audio as they are by default: quick and without loss, but each part starts at the key
+frame just before its time, which can be a few seconds early. Tick **Exact cuts (re-encode, slower)** to cut at the
+exact time; the parts are then encoded again. Both need FFmpeg (Settings → Tools & updates). To cut only part of a
+video while downloading it, use **Clip / Time Range** in Add Download instead.
 
 ### Removing videos
 
