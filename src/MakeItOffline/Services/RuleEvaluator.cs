@@ -64,6 +64,8 @@ public static class RuleEvaluator
         RuleConditionType.HasSubtitles => "subtitles",
         RuleConditionType.ResolutionMatches => "resolution",
         RuleConditionType.ViewCountRange => "view count",
+        RuleConditionType.FileSizeRange => "file size",
+        RuleConditionType.AgeLimitAbove => "age limit",
         _ => "title"
     };
 
@@ -143,6 +145,10 @@ public static class RuleEvaluator
                     var viewRange = JsonSerializer.Deserialize<ViewCountRange>(value);
                     return viewRange != null && (viewRange.MinViews is not long minViews || views >= minViews) &&
                            (viewRange.MaxViews is not long maxViews || views <= maxViews);
+                case RuleConditionType.FileSizeRange:
+                    return MatchesFileSize(value, video);
+                case RuleConditionType.AgeLimitAbove:
+                    return AgeLimitIsAbove(value, video);
                 default:
                     return false;
             }
@@ -152,4 +158,32 @@ public static class RuleEvaluator
             return false;
         }
     }
+
+    /// <summary>
+    /// Whether the video's size is in the range of a <see cref="RuleConditionType.FileSizeRange"/> value: its file
+    /// once downloaded, else the size yt-dlp expects. Null when neither is known.
+    /// </summary>
+    public static bool? MatchesFileSize(string value, Video video)
+    {
+        if ((video.FileSizeBytes is > 0 ? video.FileSizeBytes : video.ExpectedFileSizeBytes) is not long bytes)
+            return null;
+        try
+        {
+            var range = JsonSerializer.Deserialize<FileSizeRange>(value);
+            var megabytes = bytes / 1048576d;
+            return range != null && (range.MinMegabytes is not double min || megabytes >= min) &&
+                   (range.MaxMegabytes is not double max || megabytes <= max);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the video's age limit is above the age of a <see cref="RuleConditionType.AgeLimitAbove"/> value, so
+    /// it is not suitable for that age. Null when the site gave no age limit.
+    /// </summary>
+    public static bool? AgeLimitIsAbove(string value, Video video) =>
+        video.AgeLimit is not int limit ? null : int.TryParse(value, out var age) && limit > age;
 }

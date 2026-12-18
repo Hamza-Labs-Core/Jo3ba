@@ -75,7 +75,19 @@ public enum RuleConditionType
     /// <summary>
     /// Uploaded in the last N days (the value is N)
     /// </summary>
-    UploadedWithinDays
+    UploadedWithinDays,
+
+    /// <summary>
+    /// File size is within a range in MB (JSON with MinMegabytes and MaxMegabytes): the downloaded file, or the size
+    /// yt-dlp expects from the formats a check listed.
+    /// </summary>
+    FileSizeRange,
+
+    /// <summary>
+    /// The site's age limit is above this age (the value is the age). A Skip rule with it downloads only videos
+    /// suitable for that age, like yt-dlp's <c>--age-limit</c>.
+    /// </summary>
+    AgeLimitAbove
 }
 
 /// <summary>What a rule does with the videos it matches.</summary>
@@ -116,6 +128,8 @@ public class RuleCondition
     /// - HasSubtitles: "true" or "false"
     /// - ResolutionMatches: resolution string (e.g., "1080p", "720p")
     /// - ViewCountRange: JSON with MinViews and MaxViews
+    /// - FileSizeRange: JSON with MinMegabytes and MaxMegabytes
+    /// - AgeLimitAbove: the age, 0 or more
     /// </summary>
     public string Value { get; set; } = string.Empty;
 
@@ -179,6 +193,20 @@ public class RuleCondition
                     return false;
                 }
 
+            case RuleConditionType.FileSizeRange:
+                try
+                {
+                    var range = JsonSerializer.Deserialize<FileSizeRange>(Value);
+                    return range != null && (range.MinMegabytes != null || range.MaxMegabytes != null);
+                }
+                catch
+                {
+                    return false;
+                }
+
+            case RuleConditionType.AgeLimitAbove:
+                return int.TryParse(Value, out var age) && age >= 0;
+
             case RuleConditionType.HasSubtitles:
                 return Value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
                        Value.Equals("false", StringComparison.OrdinalIgnoreCase);
@@ -228,6 +256,13 @@ public class ViewCountRange
 {
     public long? MinViews { get; set; }
     public long? MaxViews { get; set; }
+}
+
+/// <summary>File size range for rule conditions, in MB (1 MB = 1,048,576 bytes, as yt-dlp counts MiB).</summary>
+public class FileSizeRange
+{
+    public double? MinMegabytes { get; set; }
+    public double? MaxMegabytes { get; set; }
 }
 
 /// <summary>

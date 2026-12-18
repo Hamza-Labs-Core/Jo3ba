@@ -949,6 +949,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download history shows", "Size");
         await DoAsync("click", "button:Refresh download history");
         await LookAsync();
+        // The error and warnings of its last check
+        await DoAsync("click", "tab:Errors and warnings");
+        await LookAsync();
         await DoAsync("click", "tab:Recent videos in the library");
         await DoAsync("click", "button:Close");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");
@@ -1144,7 +1147,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "+ Add rule");
         await DoAsync("type", "Rule name", "Tour rule");
         await LookAsync();
-        foreach (var type in new[] { "Duration", "Upload date between", "Uploaded in the last N days", "Views", "Has subtitles" })
+        foreach (var type in new[] { "Duration", "Upload date between", "Uploaded in the last N days", "Views", "Has subtitles", "File size", "Age limit above" })
         {
             await DoAsync("set", "combobox:Condition", type);
             await LookAsync();

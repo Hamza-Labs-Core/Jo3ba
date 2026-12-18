@@ -99,6 +99,8 @@ public sealed class DownloadRulesViewModelTests : IDisposable
     [InlineData(RuleConditionType.UploadedWithinDays)]
     [InlineData(RuleConditionType.ViewCountRange)]
     [InlineData(RuleConditionType.HasSubtitles)]
+    [InlineData(RuleConditionType.FileSizeRange)]
+    [InlineData(RuleConditionType.AgeLimitAbove)]
     public void EachConditionEditor_ShouldMakeAValidConditionAndOpenItAgain(RuleConditionType type)
     {
         var editor = new ConditionEditor
@@ -111,7 +113,9 @@ public sealed class DownloadRulesViewModelTests : IDisposable
             EndDate = new DateTimeOffset(new DateTime(2026, 6, 30)),
             Days = 30,
             MinViews = 1000,
-            HasSubtitles = false
+            HasSubtitles = false,
+            MaxMegabytes = 2048,
+            Age = 17
         };
 
         var (condition, problem) = editor.ToCondition();

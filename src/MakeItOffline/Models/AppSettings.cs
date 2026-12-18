@@ -182,6 +182,14 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _emptyTemporaryOnExit = true;
 
+    /// <summary>Auto-delete counts the days from the upload date (the download date when it is unknown), not the download.</summary>
+    [ObservableProperty]
+    private bool _autoDeleteCountFromUploadDate;
+
+    /// <summary>Auto-delete removes the videos from the library and keeps their files, instead of deleting the files.</summary>
+    [ObservableProperty]
+    private bool _autoDeleteRemoveFromLibraryOnly;
+
     /// <summary>When auto-delete last ran by itself (UTC), so it runs once a day.</summary>
     [ObservableProperty]
     private DateTime? _autoDeleteLastRunUtc;

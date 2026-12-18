@@ -74,6 +74,7 @@ public sealed class SubscriptionConversionService
                 AutoDownload = channel.AutoDownload,
                 LastChecked = channel.LastChecked,
                 LastCheckError = channel.LastCheckError,
+                LastCheckWarnings = channel.LastCheckWarnings,
                 VpnRoute = channel.VpnRoute,
                 DownloadProfileId = channel.DownloadProfileId,
                 CreatedAt = channel.CreatedAt
@@ -172,6 +173,7 @@ public sealed class SubscriptionConversionService
                 AutoDownload = playlist.AutoDownload,
                 LastChecked = playlist.LastChecked,
                 LastCheckError = playlist.LastCheckError,
+                LastCheckWarnings = playlist.LastCheckWarnings,
                 VpnRoute = playlist.VpnRoute,
                 DownloadProfileId = playlist.DownloadProfileId,
                 CreatedAt = playlist.CreatedAt

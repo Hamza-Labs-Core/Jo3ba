@@ -310,12 +310,13 @@ public class ChannelRepository : IChannelRepository
         return channel;
     }
 
-    public async Task RecordCheckAsync(int id, DateTime checkedAt, string? error)
+    public async Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         await context.Channels.Where(channel => channel.Id == id).ExecuteUpdateAsync(update => update
             .SetProperty(channel => channel.LastChecked, checkedAt)
-            .SetProperty(channel => channel.LastCheckError, error));
+            .SetProperty(channel => channel.LastCheckError, error)
+            .SetProperty(channel => channel.LastCheckWarnings, warnings));
     }
 
     public async Task DeleteAsync(int id)

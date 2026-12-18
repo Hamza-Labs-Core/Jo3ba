@@ -1311,6 +1311,7 @@ public partial class SubscriptionService : ISubscriptionService
         var addedCount = 0;
 
         string? error = null;
+        string? warnings = null;
         try
         {
             // Fetch latest videos from channel using yt-dlp data fetch
@@ -1320,6 +1321,7 @@ public partial class SubscriptionService : ISubscriptionService
                 channelId, result.Success);
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(channel.VpnRoute, GetCheckError(result.ErrorOutput));
+            warnings = GetCheckWarnings(result.ErrorOutput);
 
             if (result.Success && result.Data != null)
             {
@@ -1395,7 +1397,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error);
+            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error, warnings);
         }
 
         return newVideos;
@@ -1429,6 +1431,7 @@ public partial class SubscriptionService : ISubscriptionService
             // Fetch latest videos from channel using yt-dlp data fetch
             // Use options to fetch more than the first page
             var (fetchResult, starts) = await FetchChannelForCheckAsync(channel);
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -1554,7 +1557,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage);
+            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage, result.Warnings);
         }
 
         return result;
@@ -1593,6 +1596,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (fetchResult, starts) = await FetchChannelForCheckAsync(channel, cancellationToken);
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
             {
@@ -1720,7 +1724,7 @@ public partial class SubscriptionService : ISubscriptionService
         finally
         {
             if (!wasCancelled)
-                await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage);
+                await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage, result.Warnings);
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
         }
 
@@ -1740,6 +1744,7 @@ public partial class SubscriptionService : ISubscriptionService
         var playlistVideoIds = new List<int>();
 
         string? error = null;
+        string? warnings = null;
         try
         {
             // Fetch latest videos from playlist using yt-dlp data fetch
@@ -1747,6 +1752,7 @@ public partial class SubscriptionService : ISubscriptionService
             var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(playlist.VpnRoute, GetCheckError(result.ErrorOutput));
+            warnings = GetCheckWarnings(result.ErrorOutput);
 
             if (result.Success && result.Data != null)
             {
@@ -1790,6 +1796,8 @@ public partial class SubscriptionService : ISubscriptionService
                                 UploadDate = entry.UploadDate,
                                 Uploader = entry.Uploader,
                                 ViewCount = entry.ViewCount,
+                                AgeLimit = entry.AgeLimit,
+                                ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
                                 LikeCount = entry.LikeCount,
                                 LiveStatus = LiveStatusText.FromVideoData(entry),
                                 LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -1798,7 +1806,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 CreatedAt = DateTime.UtcNow
                             };
 
-                            video = await _videoRepository.AddAsync(video);
+                            video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
                         }
                         else
                         {
@@ -1826,7 +1834,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error);
+            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error, warnings);
         }
 
         return newVideos;
@@ -1861,6 +1869,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             // Use options to fetch more than the first page
             var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -1950,6 +1959,8 @@ public partial class SubscriptionService : ISubscriptionService
                         UploadDate = entry.UploadDate,
                         Uploader = entry.Uploader,
                         ViewCount = entry.ViewCount,
+                        AgeLimit = entry.AgeLimit,
+                        ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
                         LikeCount = entry.LikeCount,
                         LiveStatus = LiveStatusText.FromVideoData(entry),
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -1958,7 +1969,7 @@ public partial class SubscriptionService : ISubscriptionService
                         CreatedAt = DateTime.UtcNow
                     };
 
-                    video = await _videoRepository.AddAsync(video);
+                    video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
                     var thumbStatus = thumbnailPath != null ? "📷" : "";
                     result.ToolOutput.Add($"  [{processed}/{totalToProcess}] NEW{thumbStatus} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
                 }
@@ -2006,7 +2017,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage);
+            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage, result.Warnings);
         }
 
         return result;
@@ -2047,6 +2058,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), cancellationToken);
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
             {
@@ -2135,6 +2147,8 @@ public partial class SubscriptionService : ISubscriptionService
                         UploadDate = entry.UploadDate,
                         Uploader = entry.Uploader,
                         ViewCount = entry.ViewCount,
+                        AgeLimit = entry.AgeLimit,
+                        ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
                         LikeCount = entry.LikeCount,
                         LiveStatus = LiveStatusText.FromVideoData(entry),
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -2143,7 +2157,7 @@ public partial class SubscriptionService : ISubscriptionService
                         CreatedAt = DateTime.UtcNow
                     };
 
-                    video = await _videoRepository.AddAsync(video);
+                    video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
                     var thumbStatus = thumbnailPath != null ? "📷" : "";
                     Log($"  [{processed}/{totalToProcess}] {LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? "NEW"}{thumbStatus} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
                 }
@@ -2197,23 +2211,38 @@ public partial class SubscriptionService : ISubscriptionService
         finally
         {
             if (!wasCancelled)
-                await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage);
+                await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage, result.Warnings);
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
         }
 
         return result;
     }
 
-    private async Task RecordCheckAsync(Func<int, DateTime, string?, Task> record, int id, string? error)
+    private async Task RecordCheckAsync(Func<int, DateTime, string?, string?, Task> record, int id, string? error, string? warnings)
     {
         try
         {
-            await record(id, DateTime.UtcNow, error);
+            await record(id, DateTime.UtcNow, error, warnings);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save subscription check result for ID {SubscriptionId}", id);
         }
+    }
+
+    /// <summary>
+    /// The <c>WARNING:</c> lines yt-dlp printed during a check, kept on the channel or playlist; null when none.
+    /// </summary>
+    internal static string? GetCheckWarnings(string[]? output)
+    {
+        var warnings = YtDlpDiagnostics.Warnings(output)
+            .Where(line => line.StartsWith("WARNING", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (warnings.Count == 0)
+            return null;
+        const int MaxLines = 20;
+        return string.Join("\n", warnings.Take(MaxLines)) +
+               (warnings.Count > MaxLines ? $"\n... and {warnings.Count - MaxLines} more" : string.Empty);
     }
 
     private static string GetCheckError(string[]? output)
@@ -2410,6 +2439,8 @@ public partial class SubscriptionService : ISubscriptionService
             UploadDate = entry.UploadDate,
             Uploader = entry.Uploader ?? channel.Name,
             ViewCount = entry.ViewCount,
+            AgeLimit = entry.AgeLimit,
+            ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
             LikeCount = entry.LikeCount,
             LiveStatus = LiveStatusText.FromVideoData(entry),
             LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -2418,7 +2449,7 @@ public partial class SubscriptionService : ISubscriptionService
             CreatedAt = DateTime.UtcNow
         }, channel);
 
-        var added = await _videoRepository.AddAsync(newVideo);
+        var added = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(newVideo, channel.IsFavorite, channel.LibraryFolderId));
 
         return (added, true);
     }
@@ -2427,6 +2458,24 @@ public partial class SubscriptionService : ISubscriptionService
     /// Applies favourite-channel defaults to a newly discovered video so videos from favourite channels
     /// automatically appear in Favourites.
     /// </summary>
+    /// <summary>
+    /// Marks a newly found video as a favourite when what it was found in is a favourite: the channel or playlist,
+    /// or the library folder it is in (or a folder around that one).
+    /// </summary>
+    private async Task<Video> ApplyFavoriteSourceAsync(Video video, bool favoriteSource, int? libraryFolderId)
+    {
+        if (video.IsFavorite)
+            return video;
+        if (favoriteSource || await _videoRepository.IsInFavoriteFolderAsync(libraryFolderId))
+        {
+            video.IsFavorite = true;
+            video.FavoriteChangedAt ??= DateTime.UtcNow;
+            _logger.LogDebug("New video {Url} marked favourite: found in a favourite channel, playlist or library folder", video.Url);
+        }
+
+        return video;
+    }
+
     internal static Video ApplyChannelFavoriteDefaults(Video video, Channel channel)
     {
         if (channel.IsFavorite)

@@ -92,6 +92,13 @@
                             <ComboBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.EveryUnit}" ItemsSource="{x:Static vm:ScheduledDownloadViewModel.IntervalUnits}"
                                       SelectedItem="{Binding IntervalUnit}" MinWidth="100" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,4" IsVisible="{Binding IsAtStartup}">
+                            <TextBlock Text="{DynamicResource Loc.SchedulesTab.StartAfter}" VerticalAlignment="Center" />
+                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.StartDelay}" Value="{Binding StartDelayMinutes}"
+                                           Minimum="0" Maximum="1440" Increment="5" FormatString="0" Width="110"
+                                           ToolTip.Tip="{DynamicResource Loc.SchedulesTab.StartDelayTip}" />
+                            <TextBlock Text="{DynamicResource Loc.SchedulesTab.MinutesAfterTheAppStarts}" VerticalAlignment="Center" Classes="Meta" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4" IsVisible="{Binding HasTime}">
                             <DatePicker AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.Date}" SelectedDate="{Binding NewScheduleDate}" />
                             <TimePicker AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.Time}" SelectedTime="{Binding NewScheduleTime}" ClockIdentifier="24HourClock" />

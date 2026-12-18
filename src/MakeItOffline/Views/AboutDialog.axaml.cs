@@ -14,5 +14,10 @@ public partial class AboutDialog : Window
     {
         DataContext = viewModel;
         viewModel.CloseRequested += (_, _) => Close();
+        viewModel.CopyText = async text =>
+        {
+            if (Clipboard is { } clipboard)
+                await clipboard.SetTextAsync(text);
+        };
     }
 }

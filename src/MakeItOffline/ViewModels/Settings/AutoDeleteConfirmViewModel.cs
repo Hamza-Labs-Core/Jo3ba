@@ -128,9 +128,13 @@ public static class AutoDeleteText
         if (settings.AutoDeleteOnlyWatched)
             which.Add("only watched ones");
         which.Add(settings.AutoDeleteKeepFavorites ? "favourites are kept" : "favourites are deleted too");
+        var counted = settings.AutoDeleteCountFromUploadDate ? " " + Loc.T("AutoDeleteConfirm.DaysCountFromTheUploadDate") : "";
+        if (settings.AutoDeleteRemoveFromLibraryOnly)
+            return Loc.F("AutoDeleteConfirm.DownloadedVideosRemovedFromLibrary", whose, days) +
+                   $"{string.Join(", and ", which)}. Archived videos are never removed." + counted;
         return Loc.F("AutoDeleteConfirm.DownloadedVideoFilesOlderThan", whose, days) +
                $"{string.Join(", and ", which)}. Archived videos are never deleted, nor files on a drive that is not connected. " +
-               Loc.T("AutoDeleteConfirm.TheVideosStayInThe");
+               Loc.T("AutoDeleteConfirm.TheVideosStayInThe") + counted;
     }
 
     /// <summary>The explanation before the switch in Settings is turned on.</summary>

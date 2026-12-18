@@ -287,6 +287,10 @@
                                   ToolTip.Tip="{DynamicResource Loc.Library.MarkAllUndownloadedVideosOf}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkChannelDownloadedCommand}"
                                   CommandParameter="{Binding Channel}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.MarkAllAsNotDownloaded}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.MarkAllAsNotDownloadedTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkChannelNotDownloadedCommand}"
+                                  CommandParameter="{Binding Channel}" />
                         <Separator />
                         <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestRemoveChannelCommand}"
@@ -317,6 +321,12 @@
 
                     <!-- Channel Name + Badges -->
                     <DockPanel Grid.Column="1">
+                      <TextBlock DockPanel.Dock="Right" Text="⚠" FontSize="11" Margin="4,0,0,0"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding Channel.HasCheckProblems, FallbackValue=False}"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{Binding Channel.CheckProblemsText, FallbackValue={x:Null}}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckErrorsAndWarnings}" />
                       <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Channel.IsFavorite}"
@@ -415,6 +425,19 @@
                                   ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RepairSplitForSidebarItemCommand}"
                                   CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="{Binding Playlist.FavoriteMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).TogglePlaylistFavoriteCommand}"
+                                  CommandParameter="{Binding Playlist}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.MarkAllAsDownloaded}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.MarkAllPlaylistVideosDownloadedTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkPlaylistDownloadedCommand}"
+                                  CommandParameter="{Binding Playlist}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.MarkAllAsNotDownloaded}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.MarkAllAsNotDownloadedTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkPlaylistNotDownloadedCommand}"
+                                  CommandParameter="{Binding Playlist}" />
                       </ContextMenu>
                     </Grid.ContextMenu>
                     <Border Grid.Column="0"
@@ -431,12 +454,25 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Playlist.DisplayName, FallbackValue=''}"
-                               ToolTip.Tip="{Binding Playlist.NameOnSiteText, FallbackValue={x:Null}}"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"
-                               FontSize="12.5" />
+                    <DockPanel Grid.Column="1">
+                      <TextBlock DockPanel.Dock="Right" Text="⚠" FontSize="11" Margin="4,0,0,0"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding Playlist.HasCheckProblems, FallbackValue=False}"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{Binding Playlist.CheckProblemsText, FallbackValue={x:Null}}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckErrorsAndWarnings}" />
+                      <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding Playlist.IsFavorite, FallbackValue=False}"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.FavouritePlaylist}" />
+                      <TextBlock Text="{Binding Playlist.DisplayName, FallbackValue=''}"
+                                 ToolTip.Tip="{Binding Playlist.NameOnSiteText, FallbackValue={x:Null}}"
+                                 VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis"
+                                 FontSize="12.5" />
+                    </DockPanel>
                     <Border Grid.Column="2"
                             Background="{DynamicResource ControlBrush}"
                             CornerRadius="8"
@@ -1582,6 +1618,15 @@
                                    Foreground="{DynamicResource ErrorBrush}" />
                       </Border>
 
+                      <TextBlock Text="⚠"
+                                 FontSize="12"
+                                 Margin="0,0,8,2"
+                                 VerticalAlignment="Center"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                 IsVisible="{Binding HasErrorsOrWarnings}" />
+
                       <TextBlock FontSize="12"
                                  Margin="0,0,10,2"
                                  VerticalAlignment="Center"
@@ -2037,6 +2082,18 @@
                             <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"
                                        Foreground="{DynamicResource ErrorBrush}" />
+                          </Border>
+
+                          <Border Background="{DynamicResource OverlayBackgroundBrush}"
+                                  VerticalAlignment="Top"
+                                  HorizontalAlignment="Right"
+                                  Margin="4"
+                                  Padding="4,1"
+                                  CornerRadius="3"
+                                  ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                  AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                  IsVisible="{Binding HasErrorsOrWarnings}">
+                            <TextBlock Text="⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
                           </Border>
 
                           <!-- Duration badge -->

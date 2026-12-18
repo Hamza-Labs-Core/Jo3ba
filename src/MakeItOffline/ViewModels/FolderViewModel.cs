@@ -85,6 +85,29 @@ public partial class FolderViewModel : ViewModelBase
     /// <summary>Whether auto-delete is on for this library folder (the tree shows an icon).</summary>
     public bool AutoDelete => _folder.AutoDelete;
 
+    /// <summary>Favourite library folder: new videos a check finds in its channels and playlists are marked as favourites.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavoriteMenuHeader))]
+    private bool _isFavorite;
+
+    /// <summary>"Mark as favourite", or "Remove from favourites" when it is one.</summary>
+    public string FavoriteMenuHeader => Loc.T(IsFavorite ? "Common.RemoveFromFavourites" : "Common.MarkAsFavourite");
+
+    /// <summary>Saves the folder in the database; tests give their own.</summary>
+    internal Func<FavoriteContainers> Favorites { get; set; } = () => FavoriteContainers.Default;
+
+    /// <summary>"Mark as favourite" of the folder menu.</summary>
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync()
+    {
+        var next = !IsFavorite;
+        if (await Favorites().SetAsync(FavoriteContainerKind.Folder, Id, next))
+        {
+            IsFavorite = next;
+            _folder.IsFavorite = next;
+        }
+    }
+
     /// <summary>"Auto-delete…" of the folder menu.</summary>
     [RelayCommand]
     private Task AutoDeleteAsync() => AutoDeleteItemViewModel.OpenAsync(AutoDeleteItemKind.Folder, Id, Name);
@@ -102,6 +125,7 @@ public partial class FolderViewModel : ViewModelBase
         _color = folder.Color;
         _icon = folder.Icon;
         _isExpanded = folder.IsExpanded;
+        _isFavorite = folder.IsFavorite;
         Children.CollectionChanged += (_, _) => RefreshItems();
         Sources.CollectionChanged += (_, _) => RefreshItems();
 
