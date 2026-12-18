@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.55-beta] - 2026-12-18
+
 ### Fixed
 - In the Library's channel list and the library folder tree, the scrollbar covered the new-video counts and the ⚠ check warnings at the right of each row. The lists now leave room for it.
 
