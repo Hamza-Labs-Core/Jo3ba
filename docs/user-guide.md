@@ -459,6 +459,10 @@ The **Tools** menu in the Library header has:
   would change; nothing changes until you choose **Apply the chosen changes** and answer the question. Untick a
   change to leave it out. Only files inside the library's folders (the download folder and the folders of your
   channels and playlists) are touched, and deleted files go to the Recycle Bin or Trash.
+  The check for files that cannot be played needs FFmpeg's ffprobe. When it is not found, the option is turned off
+  and the window says so, with **Open FFmpeg settings**, which opens Settings → Tools & updates to install FFmpeg or
+  choose where it is. Back in Tidy files, the option turns on by itself. If ffprobe goes missing before a scan, the
+  result says the check was skipped.
 - **Repair Split**: finds downloads left as separate video and audio files (such as `.f137.mp4` and `.f140.m4a`)
   and merges them with FFmpeg without re-encoding. Choose a folder and options, then **Scan Folders**. Per row:
   **Merge**, **Check & Delete Splits** (deletes the pieces only after the merged file is checked with ffprobe),

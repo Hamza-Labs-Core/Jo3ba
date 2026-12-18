@@ -15,5 +15,7 @@ public partial class TidyView : Window
     {
         DataContext = viewModel;
         viewModel.CloseRequested += Close;
+        // Back from Settings, FFmpeg may be there now
+        Activated += (_, _) => viewModel.RefreshPlayableCheck();
     }
 }

@@ -995,6 +995,7 @@ public partial class LibraryViewModel : ViewModelBase
         var dialog = new TidyViewModel(App.ServiceProvider?.GetService<LibraryTidyService>()
                                        ?? new LibraryTidyService(_contextFactory, settings));
         dialog.LibraryChanged += () => _ = RefreshAsync();
+        dialog.OpenFFmpegSettingsRequested += OpenFFmpegSettings;
         if (ShowTidyOverride != null)
         {
             await ShowTidyOverride(dialog);
@@ -1003,6 +1004,23 @@ public partial class LibraryViewModel : ViewModelBase
 
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
             new TidyView(dialog).Show(owner);
+    }
+
+    /// <summary>Settings → Tools & updates in the main window, where FFmpeg can be installed or located.</summary>
+    private void OpenFFmpegSettings()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
+            {
+                MainWindow: { DataContext: MainWindowViewModel main } window
+            })
+        {
+            _logger.LogWarning("Tidy files: the main window is not there, so Settings cannot be opened for FFmpeg");
+            return;
+        }
+
+        _logger.LogInformation("Tidy files: opening Settings → Tools & updates for FFmpeg");
+        main.OpenSettingsAt(SettingsSection.Tools);
+        window.Activate();
     }
 
     /// <summary>Inline Repair Split Downloads tab ViewModel (replaces the old popup window).</summary>
