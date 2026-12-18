@@ -57,6 +57,12 @@ public partial class DownloadItem : ObservableObject
 
     /// <summary>Whether one of <see cref="SubtitleLanguages"/> is only auto-generated.</summary>
     public bool AutoSubtitles { get; init; }
+
+    /// <summary>
+    /// Its own speed limit in KB/s, from the schedule that queued it, used instead of the one in Settings → Network;
+    /// null follows Settings. Kept across restarts.
+    /// </summary>
+    public int? SpeedLimitKbps { get; init; }
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>

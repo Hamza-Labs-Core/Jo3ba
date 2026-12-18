@@ -636,6 +636,56 @@ public class VideoPlayerService : IVideoPlayerService
         }, TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Loads a web address to play while the video is still downloading ("Download and watch"): LibVLC reads the
+    /// stream itself. No companion subtitles or dubbed audio are looked for.
+    /// </summary>
+    public void LoadStream(Uri streamUrl)
+    {
+        if (_isDisposed)
+            throw new ObjectDisposedException(nameof(VideoPlayerService));
+        ArgumentNullException.ThrowIfNull(streamUrl);
+
+        if (!_libVLCAvailable || _libVLC == null)
+        {
+            var error = "Cannot load the stream - LibVLC is not available. " + (_initializationError ?? "");
+            _logger?.LogError(error);
+            throw new InvalidOperationException(error);
+        }
+
+        // The address can carry a signature: the log keeps the host only
+        _currentPath = streamUrl.Host;
+        _logger?.LogInformation("Loading stream from {Host}", streamUrl.Host);
+        try
+        {
+            _pendingSeekSeconds = null;
+            _lastReportedTimeMs = -1;
+            Interlocked.Exchange(ref _eventLengthMs, 0);
+            State = PlayerState.Stopped;
+
+            var previous = _currentMedia;
+            _currentMedia = new Media(_libVLC, streamUrl.AbsoluteUri, FromType.FromLocation);
+            // Some sites refuse a stream without a browser-like client name
+            _currentMedia.AddOption(":http-user-agent=Mozilla/5.0");
+            _audioMenu = new PlayerAudioMenu(new(null, []), []);
+
+            if (_mediaPlayer != null)
+                _mediaPlayer.Media = _currentMedia;
+            previous?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to load the stream from {Host}", streamUrl.Host);
+            State = PlayerState.Error;
+            ErrorOccurred?.Invoke(this, new PlayerErrorEventArgs
+            {
+                Message = $"Failed to load the stream from {streamUrl.Host}",
+                Exception = ex
+            });
+            throw;
+        }
+    }
+
     public void LoadMedia(string filePath)
     {
         if (_isDisposed)

@@ -30,6 +30,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
 {
     private readonly IDownloadHistoryService _history;
     private readonly int? _channelId;
+    private readonly VideoScope? _scope;
     private readonly ILoggerService _logger;
     private CancellationTokenSource? _loading;
     private bool _loaded;
@@ -54,8 +55,15 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         SelectedMeasure = Measures[0];
     }
 
+    /// <summary>The download history of a playlist or a library folder (their Details).</summary>
+    public DownloadHistoryViewModel(IDownloadHistoryService history, VideoScope scope)
+        : this(history, channelId: null)
+    {
+        _scope = scope;
+    }
+
     /// <summary>Which history this is, for the log.</summary>
-    private string Scope => _channelId?.ToString(CultureInfo.InvariantCulture) ?? "all";
+    private string Scope => _scope?.Label ?? _channelId?.ToString(CultureInfo.InvariantCulture) ?? "all";
 
     public IReadOnlyList<HistoryPeriodOption> Periods { get; }
 
@@ -122,7 +130,9 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            var buckets = await _history.GetAsync(_channelId, SelectedPeriod.Period, loading.Token);
+            var buckets = _scope != null
+                ? await _history.GetAsync(_scope, SelectedPeriod.Period, loading.Token)
+                : await _history.GetAsync(_channelId, SelectedPeriod.Period, loading.Token);
             if (!loading.IsCancellationRequested)
                 Buckets = buckets;
         }

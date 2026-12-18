@@ -26,16 +26,33 @@ public static class PlayerWindow
     /// <summary>Shows the player for a continuous/shuffled playback queue and waits until closed.</summary>
     public static async Task ShowQueueAsync(Window owner, IReadOnlyList<Video> videos, int startIndex = 0, bool shuffle = false)
     {
-        if (_isOpen || videos.Count == 0 || App.ServiceProvider is not { } services)
+        if (videos.Count == 0)
             return;
 
         var clampedStart = Math.Clamp(startIndex, 0, videos.Count - 1);
+        await ShowPlayerAsync(owner, videos[clampedStart].Title, player => videos.Count > 1 || shuffle
+            ? player.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true)
+            : player.LoadVideoAsync(videos[clampedStart], autoplay: true));
+    }
+
+    /// <summary>"Download and watch": plays the video from the web while it downloads.</summary>
+    public static Task ShowStreamAsync(Window owner, Video video, Uri stream) =>
+        ShowPlayerAsync(owner, video.Title, player => player.LoadStreamAsync(video, stream, autoplay: true));
+
+    /// <summary>Whether the player window is open (one at a time).</summary>
+    public static bool IsOpen => _isOpen;
+
+    private static async Task ShowPlayerAsync(Window owner, string title, Func<VideoPlayerViewModel, Task> start)
+    {
+        if (_isOpen || App.ServiceProvider is not { } services)
+            return;
+
         _isOpen = true;
         try
         {
             // Open the window at once; the player engine's first load can take a minute (no plugin cache yet,
             // or Rosetta on Intel Macs), and the window should not wait for it
-            var window = CreateWindow(videos[clampedStart].Title, out var surface);
+            var window = CreateWindow(title, out var surface);
             var startup = Task.CompletedTask;
             var stop = Task.CompletedTask;
             VideoPlayerViewModel? player = null;
@@ -70,9 +87,7 @@ public static class PlayerWindow
                 view = new VideoPlayerView { DataContext = player };
                 var loading = player;
                 // Play only once the video surface is in the window; otherwise LibVLC opens its own window
-                view.Loaded += (_, _) => startup = videos.Count > 1 || shuffle
-                    ? loading.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true)
-                    : loading.LoadVideoAsync(videos[clampedStart], autoplay: true);
+                view.Loaded += (_, _) => startup = start(loading);
                 surface.Content = view;
                 await closed;
             }

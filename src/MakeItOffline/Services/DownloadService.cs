@@ -811,6 +811,7 @@ public partial class DownloadService
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
+            ApplyOwnSpeedLimit(options, item, _logger);
             login = await ApplyAuthenticationOptions(item.Url, options);
             output.Secret = login?.Secret;
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
@@ -2091,6 +2092,20 @@ public partial class DownloadService
             logger?.LogInformation("Subtitles picked for this download: {Languages}, Auto={Auto}",
                 item.SubtitleLanguages, item.AutoSubtitles);
         }
+    }
+
+    /// <summary>
+    /// The download's own speed limit (from the schedule that queued it) replaces the one of Settings → Network.
+    /// None leaves the options as they are.
+    /// </summary>
+    internal static void ApplyOwnSpeedLimit(OptionSet options, DownloadItem item, ILoggerService? logger = null)
+    {
+        if (item.SpeedLimitKbps is not int kbps || kbps <= 0)
+            return;
+
+        options.DeleteCustomOption("--limit-rate");
+        options.AddCustomOption("--limit-rate", $"{kbps}K");
+        logger?.LogInformation("Speed limit of this download (its schedule's): {Kbps} KB/s, Url={Url}", kbps, item.Url);
     }
 
     /// <summary>

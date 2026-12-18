@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Details…** for playlists and library folders, as for channels: counts, size and length, newest videos, a download history graph and the errors and warnings of their last checks (a folder counts its subfolders, channels and playlists).
+- **Hide folder** in a library folder's menu, and **Show hidden folders** under the tree. Hidden folders' videos stay in the library.
+- **Reset names from metadata…** in Subscriptions → More: channels and playlists get the names their videos' info files give, after a preview with a tick and an editable name per row.
+- **Search and replace in URLs…** in Subscriptions → More: plain text or a regular expression over every channel's and playlist's addresses, with a preview, a tick per row and **Undo**.
+- Library folders as schedule targets, and **Schedule checks…** in playlist and library folder menus.
+- A schedule's own speed limit, downloads at once and priority, **Skip when downloads are running** and **Run alone**, under its **Limits**.
+- **Download and watch** in a video's menu: it downloads and plays in the built-in player at the same time.
 - A format string (`-f`) in download profiles and in Add Download, next to the extra arguments. It is checked before it is used and wins over the quality; in Add Download it also wins over a format picked from the list.
 - **Remux video**, **Re-encode video** and the thumbnail format in download profiles (`--remux-video`, `--recode-video`, `--convert-thumbnails`).
 - **Fragments at the same time** (`-N`) in Settings → Downloads, with a per-profile override.

@@ -87,6 +87,12 @@ public class Folder
     public bool IsFavorite { get; set; }
 
     /// <summary>
+    /// Hidden library folder: the folder tree leaves it out, with its subfolders, until "Show hidden folders" shows
+    /// them all again (Tartube's Hide folder). Its videos stay in the library. Added by SchemaRepair.
+    /// </summary>
+    public bool IsHidden { get; set; }
+
+    /// <summary>
     /// Gets the full path of the folder (e.g., "Music/Rock/Classic Rock")
     /// </summary>
     public string GetFullPath()

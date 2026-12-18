@@ -28,16 +28,19 @@ public sealed class LibrarySubscriptionActions
     public IAsyncRelayCommand Unsubscribe { get; }
     public bool HasSchedules { get; }
 
+    private readonly Action _openSubscriptions;
+
     internal LibrarySubscriptionActions(SubscriptionsViewModel vm, Action openSubscriptions,
         Func<Task> reloadSidebar, Func<Task> refreshPage)
     {
         Subscriptions = vm;
+        _openSubscriptions = openSubscriptions;
         HasSchedules = vm.HasSchedules;
         Check = Route(vm.CheckChannelForVideosCommand, vm.CheckPlaylistForVideosCommand, reload: true, refresh: true);
         DownloadPending = Route(vm.DownloadPendingCommand, show: true);
         Scan = Route(vm.ScanChannelFilesCommand, vm.ScanPlaylistFilesCommand, show: true, refresh: true);
         // The Library hosts the same details panel, so Details stays here and closing it returns here
-        Details = Route(vm.ShowChannelDetailsCommand);
+        Details = Route(vm.ShowChannelDetailsCommand, vm.ShowPlaylistDetailsCommand);
         OpenBrowser = Route(vm.OpenChannelInBrowserCommand, vm.OpenPlaylistInBrowserCommand);
         CopyUrl = Route(vm.CopySubscriptionUrlCommand);
         ToggleAutoDownload = Route(vm.ToggleChannelAutoDownloadCommand, vm.TogglePlaylistAutoDownloadCommand, reload: true);
@@ -45,7 +48,7 @@ public sealed class LibrarySubscriptionActions
         EditFolder = Route(vm.EditDownloadFolderCommand, show: true);
         EditRoute = Route(vm.EditVpnRouteCommand, show: true);
         EditUrls = Route(vm.EditChannelUrlsCommand, show: true);
-        Schedule = Route(vm.ScheduleChannelCommand, show: true);
+        Schedule = Route(vm.ScheduleChannelCommand, vm.SchedulePlaylistCommand, show: true);
         Subscribe = Route(vm.SubscribeLibraryItemCommand, show: true, reload: true);
         Unsubscribe = Route(vm.UnsubscribeChannelCommand, vm.UnsubscribePlaylistCommand, reload: true);
 
@@ -80,5 +83,12 @@ public sealed class LibrarySubscriptionActions
                 if (refresh)
                     await refreshPage();
             });
+    }
+
+    /// <summary>"Schedule checks…" of a library folder: a new schedule for it, in the Schedules tab.</summary>
+    public async Task ScheduleFolderAsync(int folderId, string folderName)
+    {
+        _openSubscriptions();
+        await Subscriptions.ScheduleFolderAsync(folderId, folderName);
     }
 }

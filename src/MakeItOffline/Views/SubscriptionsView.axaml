@@ -146,6 +146,10 @@
                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.OpenTheLibraryFolderWhere}" />
                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.MoveMisplacedVideos}" Command="{Binding FindMisplacedVideosCommand}"
                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.MoveVideosDownloadedIntoThe}" />
+                                <MenuItem Header="{DynamicResource Loc.NameReset.MenuItem}" Command="{Binding OpenNameResetCommand}"
+                                          ToolTip.Tip="{DynamicResource Loc.NameReset.MenuTip}" />
+                                <MenuItem Header="{DynamicResource Loc.UrlReplace.MenuItem}" Command="{Binding OpenUrlReplaceCommand}"
+                                          ToolTip.Tip="{DynamicResource Loc.UrlReplace.MenuTip}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -682,6 +686,7 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
@@ -699,6 +704,8 @@
                                                 <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).SchedulePlaylistCommand}" CommandParameter="{Binding}"
+                                                          IsVisible="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
@@ -810,6 +817,7 @@
                                                                       ToolTip.Tip="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.OpenFolderFormat;Common.OpenFolder2}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
@@ -832,6 +840,8 @@
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DeleteOldDownloadedFilesOf}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).SchedulePlaylistCommand}" CommandParameter="{Binding}"
+                                                                      IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisPlaylistSubscriptionInto}" />
                                                             <Separator />
@@ -870,6 +880,7 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
@@ -887,6 +898,8 @@
                                                 <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).SchedulePlaylistCommand}" CommandParameter="{Binding}"
+                                                          IsVisible="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
@@ -972,6 +985,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.CopyURL}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).CopySubscriptionUrlCommand}" CommandParameter="{Binding}" />
                                                             <Separator />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
@@ -989,6 +1003,8 @@
                                                             <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).SchedulePlaylistCommand}" CommandParameter="{Binding}"
+                                                                      IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasSchedules}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisPlaylistSubscriptionInto}" />
                                                             <Separator />
@@ -1402,6 +1418,109 @@
             </Border>
         </Panel>
 
+        <!-- Reset names from metadata: what each channel's and playlist's videos call it, ticked ones renamed (nothing on disk) -->
+        <Panel Grid.RowSpan="6" IsVisible="{Binding IsNameResetOpen}" x:Name="NameResetDialog"
+               Background="{DynamicResource OverlayBackgroundBrush}">
+            <Border Classes="Dialog" Width="680" MaxHeight="640" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+                    <TextBlock Grid.Row="0" Text="{DynamicResource Loc.NameReset.Title}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Grid.Row="1" Text="{DynamicResource Loc.NameReset.Explain}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <StackPanel Grid.Row="2" Spacing="6">
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsNameResetLoading}" />
+                        <TextBlock Text="{Binding NameResetMessage}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   IsVisible="{Binding NameResetMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding NameResetRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NameResetRow">
+                                    <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="10" Margin="0,4">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsChosen}" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="{DynamicResource Loc.NameReset.RenameThis}" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CurrentName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}">
+                                                <Run Text="{Binding KindText}" />
+                                                <Run Text="·" />
+                                                <Run Text="{Binding SourceText}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
+                                                 AutomationProperties.Name="{DynamicResource Loc.NameReset.NewName}"
+                                                 ToolTip.Tip="{DynamicResource Loc.NameReset.NewNameTip}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10">
+                        <Button Grid.Column="0" Content="{DynamicResource Loc.NameReset.TickAll}" Command="{Binding TickAllNameResetsCommand}" />
+                        <Button Grid.Column="1" Content="{DynamicResource Loc.NameReset.TickNone}" Command="{Binding TickNoNameResetsCommand}" />
+                        <Button Grid.Column="3" Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CloseNameResetCommand}"
+                                AutomationProperties.Name="{DynamicResource Loc.NameReset.Cancel}" />
+                        <Button Grid.Column="4" Content="{DynamicResource Loc.NameReset.Apply}" Classes="PrimaryButton" Command="{Binding ApplyNameResetCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Panel>
+
+        <!-- Search and replace in the addresses of every channel and playlist: a preview, ticked ones saved, then undo -->
+        <Panel Grid.RowSpan="6" IsVisible="{Binding IsUrlReplaceOpen}" x:Name="UrlReplaceDialog"
+               Background="{DynamicResource OverlayBackgroundBrush}">
+            <Border Classes="Dialog" Width="720" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="10">
+                    <TextBlock Grid.Row="0" Text="{DynamicResource Loc.UrlReplace.Title}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Grid.Row="1" Text="{DynamicResource Loc.UrlReplace.Explain}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <TextBox Grid.Column="0" Text="{Binding UrlFind}" Watermark="{DynamicResource Loc.UrlReplace.Find}"
+                                 AutomationProperties.Name="{DynamicResource Loc.UrlReplace.Find}" />
+                        <TextBox Grid.Column="1" Text="{Binding UrlReplaceWith}" Watermark="{DynamicResource Loc.UrlReplace.ReplaceWith}"
+                                 AutomationProperties.Name="{DynamicResource Loc.UrlReplace.ReplaceWith}" />
+                    </Grid>
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="16">
+                        <CheckBox Content="{DynamicResource Loc.UrlReplace.Regex}" IsChecked="{Binding UrlReplaceRegex}"
+                                  ToolTip.Tip="{DynamicResource Loc.UrlReplace.RegexTip}" />
+                        <CheckBox Content="{DynamicResource Loc.UrlReplace.MatchCase}" IsChecked="{Binding UrlReplaceMatchCase}" />
+                        <Button Content="{DynamicResource Loc.UrlReplace.Preview}" Command="{Binding PreviewUrlReplaceCommand}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="4" Text="{Binding UrlReplaceMessage}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                               IsVisible="{Binding UrlReplaceMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding UrlReplaceRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UrlReplaceRow">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,4">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsChosen}" IsEnabled="{Binding CanApply}" VerticalAlignment="Top"
+                                                  AutomationProperties.Name="{DynamicResource Loc.UrlReplace.ChangeThis}" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Name}" />
+                                                <Run Text="{Binding KindText}" FontWeight="Normal" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                            </TextBlock>
+                                            <SelectableTextBlock Text="{Binding BeforeText}" FontSize="12" TextWrapping="Wrap"
+                                                                 Foreground="{DynamicResource TextTertiaryBrush}" TextDecorations="Strikethrough" />
+                                            <SelectableTextBlock Text="{Binding AfterText}" FontSize="12" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                                                       IsVisible="{Binding HasProblem}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Grid Grid.Row="6" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                        <Button Grid.Column="0" Content="{DynamicResource Loc.UrlReplace.Undo}" Command="{Binding UndoUrlReplaceCommand}"
+                                ToolTip.Tip="{DynamicResource Loc.UrlReplace.UndoTip}" />
+                        <Button Grid.Column="2" Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseUrlReplaceCommand}"
+                                AutomationProperties.Name="{DynamicResource Loc.UrlReplace.Close}" />
+                        <Button Grid.Column="3" Content="{DynamicResource Loc.UrlReplace.Apply}" Classes="PrimaryButton" Command="{Binding ApplyUrlReplaceCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Panel>
+
         <!-- A channel's tabs and playlists: listed, chosen, then added as subscriptions under the channel -->
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsChannelSourcesOpen}" x:Name="ChannelSourcesDialog"
                Background="{DynamicResource OverlayBackgroundBrush}">
@@ -1510,5 +1629,7 @@
         </Panel>
         <!-- Channel details: shared with the Library, which shows the same panel in place -->
         <controls:ChannelDetailsPanel Grid.RowSpan="6" />
+        <!-- A playlist's details: shared with the Library, which shows the same panel in place -->
+        <controls:ContainerDetailsPanel Grid.RowSpan="6" DataContext="{Binding PlaylistDetails}" />
     </Grid>
 </UserControl>

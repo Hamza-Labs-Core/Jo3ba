@@ -129,6 +129,18 @@
                         <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
                       </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem Header="{DynamicResource Loc.Common.Details}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.DetailsTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ShowFolderDetailsCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.ScheduleChecksTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ScheduleFolderCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.FolderTree.HideFolder}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.HideFolderTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).HideFolderCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.ExportFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ExportFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ExportFolderCommand}"
@@ -227,8 +239,14 @@
       <Button Content="{DynamicResource Loc.FolderTree.CollapseAll}"
               Command="{Binding CollapseAllCommand}"
               ToolTip.Tip="{DynamicResource Loc.FolderTree.CollapseAllLibraryFolders}"
-              Margin="0,0,0,4"
+              Margin="0,0,6,4"
               IsVisible="{Binding HasFolders}" />
+      <Button Content="{Binding ShowHiddenFoldersLabel}"
+              Command="{Binding ShowHiddenFoldersCommand}"
+              ToolTip.Tip="{DynamicResource Loc.FolderTree.ShowHiddenFoldersTip}"
+              AutomationProperties.Name="{DynamicResource Loc.FolderTree.ShowHiddenFoldersName}"
+              Margin="0,0,0,4"
+              IsVisible="{Binding HasHiddenFolders}" />
     </WrapPanel>
   </Grid>
 </UserControl>

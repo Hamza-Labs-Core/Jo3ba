@@ -123,6 +123,12 @@ public interface IFolderRepository
     /// <summary>Remembers whether a folder is open in the tree, without changing anything else of it.</summary>
     Task SetExpandedAsync(int folderId, bool isExpanded);
 
+    /// <summary>Hides a library folder from the tree (with its subfolders), or shows it again. Its videos stay in the library.</summary>
+    Task SetHiddenAsync(int folderId, bool isHidden);
+
+    /// <summary>Shows every hidden library folder again, as Tartube's "Show hidden folders"; returns how many were hidden.</summary>
+    Task<int> ShowAllHiddenAsync();
+
     /// <summary>
     /// The videos each library folder holds itself (not counting its subfolders), by folder id: videos put in it, and
     /// every video of the channels and playlists in it. Folders without videos are left out.

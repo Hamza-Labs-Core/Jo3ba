@@ -109,11 +109,15 @@ public static class DownloadHistoryBuckets
     }
 }
 
-/// <summary>The download history of the whole library or of one channel.</summary>
+/// <summary>The download history of the whole library, of one channel, playlist or library folder.</summary>
 public interface IDownloadHistoryService
 {
     /// <param name="channelId">One channel's videos; null for the whole library.</param>
     Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default);
+
+    /// <summary>The download history of the videos in <paramref name="scope"/>: a playlist's or a library folder's.</summary>
+    Task<IReadOnlyList<HistoryBucket>> GetAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This download history reads channels only");
 }
 
 /// <summary>
@@ -164,7 +168,10 @@ public sealed class DownloadHistoryService : IDownloadHistoryService
         public long Bytes { get; set; }
     }
 
-    public async Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default) =>
+        GetAsync(channelId is int id ? VideoScope.Channel(id) : VideoScope.All, period, cancellationToken);
+
+    public async Task<IReadOnlyList<HistoryBucket>> GetAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
         var zone = _zone ?? TimeZoneInfo.Local;
@@ -173,19 +180,12 @@ public sealed class DownloadHistoryService : IDownloadHistoryService
         var since = DownloadHistoryBuckets.SinceUtc(now, period, zone, firstDay);
 
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-        var parameters = new List<object> { new SqliteParameter("@since", since) };
-        var sql = SlotsSql;
-        if (channelId != null)
-        {
-            sql += "\n  AND v.\"ChannelId\" = @channelId";
-            parameters.Add(new SqliteParameter("@channelId", channelId.Value));
-        }
-
-        var rows = await context.Database.SqlQueryRaw<SlotRow>(sql + GroupSql, parameters.ToArray()).ToListAsync(cancellationToken);
+        var sql = SlotsSql + "\n  AND " + scope.WhereSql;
+        var rows = await context.Database.SqlQueryRaw<SlotRow>(sql + GroupSql, new SqliteParameter("@since", since)).ToListAsync(cancellationToken);
         var slots = rows.Select(ToSlot).OfType<HistorySlot>().ToList();
         var buckets = DownloadHistoryBuckets.Build(slots, period, now, zone, firstDay);
-        _logger.LogInformation("Download history read: Channel={ChannelId}, Period={Period}, Slots={Slots}, Videos={Videos} in {Duration}ms",
-            channelId?.ToString(CultureInfo.InvariantCulture) ?? "all", period, rows.Count, buckets.Sum(b => b.Videos), stopwatch.ElapsedMilliseconds);
+        _logger.LogInformation("Download history read: Scope={Scope}, Period={Period}, Slots={Slots}, Videos={Videos} in {Duration}ms",
+            scope.Label, period, rows.Count, buckets.Sum(b => b.Videos), stopwatch.ElapsedMilliseconds);
         return buckets;
     }
 

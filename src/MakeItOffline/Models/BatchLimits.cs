@@ -6,8 +6,11 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// When a batch of downloads stops: after this many videos, this many bytes or this many minutes. A batch is the
 /// videos queued together from one operation (Download All, a schedule run, a rule's downloads). 0 is no limit.
+/// A schedule's batch can also run its own way: at most <see cref="MaxAtOnce"/> of its downloads at once, each at
+/// most <see cref="SpeedLimitKbps"/> fast, queued at <see cref="Priority"/>.
 /// </summary>
-public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMinutes = 0)
+public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMinutes = 0, int MaxAtOnce = 0, int SpeedLimitKbps = 0,
+    DownloadPriority Priority = DownloadPriority.Normal)
 {
     private const long Megabyte = 1024L * 1024;
 
@@ -17,8 +20,11 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
     /// <summary>The units offered for the size limit in Settings.</summary>
     public static IReadOnlyList<string> SizeUnits { get; } = ["MB", "GB"];
 
-    /// <summary>Whether nothing limits the batch.</summary>
-    public bool IsOff => MaxVideos <= 0 && MaxBytes <= 0 && MaxMinutes <= 0;
+    /// <summary>Whether a limit can stop the batch.</summary>
+    public bool HasStopLimits => MaxVideos > 0 || MaxBytes > 0 || MaxMinutes > 0;
+
+    /// <summary>Whether nothing limits the batch, and it runs as any download does.</summary>
+    public bool IsOff => !HasStopLimits && MaxAtOnce <= 0 && SpeedLimitKbps <= 0 && Priority == DownloadPriority.Normal;
 
     /// <summary>The limits set in Settings > Download Behavior.</summary>
     public static BatchLimits FromSettings(AppSettings settings) => new(
@@ -35,10 +41,36 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
     /// These limits with some replaced, e.g. a schedule's own limits over the Settings default. Null keeps the
     /// default; 0 means no limit.
     /// </summary>
-    public BatchLimits With(int? videos, int? megabytes, int? minutes) => new(
-        videos is int v ? Math.Max(0, v) : MaxVideos,
-        megabytes is int mb ? ToBytes(mb, "MB") : MaxBytes,
-        minutes is int m ? Math.Max(0, m) : MaxMinutes);
+    public BatchLimits With(int? videos, int? megabytes, int? minutes) => this with
+    {
+        MaxVideos = videos is int v ? Math.Max(0, v) : MaxVideos,
+        MaxBytes = megabytes is int mb ? ToBytes(mb, "MB") : MaxBytes,
+        MaxMinutes = minutes is int m ? Math.Max(0, m) : MaxMinutes
+    };
+
+    /// <summary>
+    /// These limits with how the batch runs: at most <paramref name="atOnce"/> downloads at once and
+    /// <paramref name="speedKbps"/> KB/s each (null or 0 for none), at <paramref name="priority"/>.
+    /// </summary>
+    public BatchLimits Running(int? atOnce, int? speedKbps, DownloadPriority priority) => this with
+    {
+        MaxAtOnce = Math.Max(0, atOnce ?? 0),
+        SpeedLimitKbps = Math.Max(0, speedKbps ?? 0),
+        Priority = priority
+    };
+
+    /// <summary>How the batch runs, e.g. "2 at once, 500 KB/s, high priority", or "as usual".</summary>
+    public string DescribeRunning()
+    {
+        var parts = new List<string>();
+        if (MaxAtOnce > 0)
+            parts.Add($"{MaxAtOnce} at once");
+        if (SpeedLimitKbps > 0)
+            parts.Add($"{SpeedLimitKbps} KB/s");
+        if (Priority != DownloadPriority.Normal)
+            parts.Add($"{Priority.ToString().ToLowerInvariant()} priority");
+        return parts.Count == 0 ? "as usual" : string.Join(", ", parts);
+    }
 
     /// <summary>What the limits are, e.g. "2 videos, 500 MB, 30 minutes", or "no limit".</summary>
     public string Describe()

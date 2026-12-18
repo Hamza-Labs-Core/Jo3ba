@@ -289,12 +289,17 @@ channel brings its videos and its playlists; a playlist brings its videos. The c
 collections and download profiles they use, come too. Library folders, rules, schedules, settings and site logins
 do not. Importing the file twice adds nothing twice.
 
+A library folder's menu also has **Details…** (its counts, size and length, newest videos, download history and the
+errors and warnings of the last checks of its channels and playlists, its subfolders included), **Schedule checks…**
+(a new schedule for the channels and playlists in it) and **Hide folder**. A hidden folder and its subfolders leave
+the tree; their videos stay in the library. **Show hidden folders** under the tree shows them all again.
+
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
 their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
 
 ### A video's menu
 
-Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**,
+Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**, **Download and watch**,
 **Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
 **Convert format…** (needs FFmpeg), **Refresh metadata**, **Comments…**, **Get comments**, **Timestamps…**,
@@ -306,6 +311,10 @@ or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Dow
 watch later, bookmarked, watched) and press **Save properties**, or use **Change file…** to pick the file on disk that
 is this video (nothing is moved; the video becomes downloaded with that file). **Errors and warnings** shows what went
 wrong in its last download, also marked ⚠ on its row; a successful download or **Clear errors and warnings** clears it.
+
+**Download and watch** queues the video to download first, then plays it in the built-in player while it
+downloads, from the address yt-dlp gives for a single file with picture and sound. When there is no such address, the
+video plays once its download ends. A video already downloaded just plays.
 
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
@@ -535,6 +544,13 @@ Mark a channel or playlist **★ Favourite**, or a library folder with **Mark as
 videos as favourites (a folder's subfolders count too). In the Library, a channel's or playlist's menu has **Mark all as
 downloaded** and **Mark all as not downloaded**; files are not touched.
 
+A playlist's menus have **Details…** and **Schedule checks…** too. **More** (the **⋯** button next to **Import**) has
+**Reset names from metadata…**, which lists the channels and playlists whose downloaded videos' info files (or, for a
+channel, the uploader of most of its videos) give another name; ticked ones get that name, or the one you type over
+it, and nothing on disk is renamed. **Search and replace in URLs…** changes the addresses of many channels and
+playlists at once: type what to find and what to put instead (plain text or a regular expression), press
+**Preview**, untick what should stay, then **Save ticked**. **Undo** puts the addresses back.
+
 **Details…** has a **Download history** tab: a bar chart of the channel's videos downloaded, or their size, per day,
 week or month. Point at a bar to see its date and numbers. **Settings → Library & storage → Download history** shows
 the same for the whole library. Days start at midnight in your time zone. Its **Errors and warnings** tab shows what
@@ -560,12 +576,17 @@ downloading".
 
 **Schedules → + Add schedule** runs checks at set times, in your computer's local time.
 
-- **What it checks**: chosen channels and playlists, all of them, or a URL to download.
+- **What it checks**: chosen channels, playlists and library folders (a folder checks the channels and playlists in
+  it and its subfolders), all of them, or a URL to download.
 - **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
   **Download All**).
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
   can use a cron expression instead, such as `0 2 * * 1-5`. **At startup** can wait some minutes after the app starts.
-- **Limits** stops each batch after a number of videos, megabytes or minutes.
+- **Limits** stops each batch after a number of videos, megabytes or minutes. It also sets how its downloads run: a
+  speed limit (instead of the one in Settings → Network), how many run at once, and a **Priority**. Schedules due
+  together run highest priority first, and their downloads go ahead in the queue. **Skip when downloads are running**
+  skips a run while downloads still run or wait; **Run alone** lets only one such schedule run when several are due
+  at once. A skipped run says why in the schedule's last result.
 - **Advanced → Quit Jo3ba when this run finishes** closes Jo3ba once the run is over and nothing else is
   downloading. A notice gives you 30 seconds to click **Stay open**. Jo3ba never shuts down the computer.
 

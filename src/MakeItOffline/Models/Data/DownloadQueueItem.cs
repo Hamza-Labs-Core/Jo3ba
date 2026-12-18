@@ -34,6 +34,9 @@ public class DownloadQueueItem
 
     /// <summary>Whether a picked subtitle language is auto-generated, so auto subtitles are asked for. Added by SchemaRepair.</summary>
     public bool AutoSubtitles { get; set; }
+
+    /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
+    public int? SpeedLimitKbps { get; set; }
     public string? OutputFilePath { get; set; }
     public string? Title { get; set; }
     public string? ThumbnailUrl { get; set; }

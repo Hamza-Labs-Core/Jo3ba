@@ -218,7 +218,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     /// <returns>Whether it was added; false when it is already queued.</returns>
     private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId, string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null,
-        Models.DownloadChoices? choices = null)
+        Models.DownloadChoices? choices = null, int? speedLimitKbps = null)
     {
         choices ??= Models.DownloadChoices.None;
         var stopwatch = Stopwatch.StartNew();
@@ -248,6 +248,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 AutoSubtitles = choices.AutoSubtitles,
                 FileName = ChosenFileName.Normalize(choices.FileName),
                 BatchId = batchId,
+                SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
                 Status = Models.DownloadStatus.Queued,
                 Priority = priority,
@@ -320,15 +321,16 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     {
         var batch = new DownloadBatch(limits, UtcNow());
         _batches[batch.Id] = batch;
-        _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}",
-            items.Count, batch.Id, limits.Describe());
+        _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}, Running={Running}",
+            items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
 
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)
         {
             try
             {
-                if (await AddOneAsync(item.Url, Models.DownloadPriority.Normal, item.VpnRoute, item.ProfileId, batch.Id))
+                if (await AddOneAsync(item.Url, limits.Priority, item.VpnRoute, item.ProfileId, batch.Id,
+                        speedLimitKbps: limits.SpeedLimitKbps))
                     batch.Queued++;
             }
             catch (Exception ex)
@@ -1405,6 +1407,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             FormatSelector = item.FormatSelector,
             SubtitleLanguages = item.SubtitleLanguages,
             AutoSubtitles = item.AutoSubtitles,
+            SpeedLimitKbps = item.SpeedLimitKbps,
             Title = item.Title,
             ThumbnailUrl = item.ThumbnailUrl,
             Status = MapToDbStatus(item.Status),
@@ -1476,6 +1479,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             FormatSelector = dbItem.FormatSelector,
             SubtitleLanguages = dbItem.SubtitleLanguages,
             AutoSubtitles = dbItem.AutoSubtitles,
+            SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
             ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",

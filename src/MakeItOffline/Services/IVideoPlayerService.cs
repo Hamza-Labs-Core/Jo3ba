@@ -109,6 +109,9 @@ public interface IVideoPlayerService : IDisposable
     /// <param name="filePath">Path to the video file</param>
     void LoadMedia(string filePath);
 
+    /// <summary>Load a web stream to play while its video downloads ("Download and watch").</summary>
+    void LoadStream(System.Uri streamUrl) => throw new System.NotSupportedException("This player cannot play streams.");
+
     /// <summary>
     /// Start or resume playback
     /// </summary>

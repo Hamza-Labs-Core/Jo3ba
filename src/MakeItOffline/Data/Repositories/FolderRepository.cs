@@ -370,6 +370,22 @@ public class FolderRepository : IFolderRepository
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.IsExpanded, isExpanded));
     }
 
+    public async Task SetHiddenAsync(int folderId, bool isHidden)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Folders
+            .Where(f => f.Id == folderId)
+            .ExecuteUpdateAsync(s => s.SetProperty(f => f.IsHidden, isHidden));
+    }
+
+    public async Task<int> ShowAllHiddenAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Folders
+            .Where(f => f.IsHidden)
+            .ExecuteUpdateAsync(s => s.SetProperty(f => f.IsHidden, false));
+    }
+
     public async Task<Dictionary<int, HashSet<int>>> GetDirectVideoIdsAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

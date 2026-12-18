@@ -396,4 +396,88 @@ public sealed class ScheduleTargetsTests : IDisposable
         await TestWait.UntilAsync(async () => (await _repository.GetByIdAsync(schedule.Id))!.LastResult!.Contains("stopped"), "the stop is saved");
         (await _repository.GetByIdAsync(schedule.Id))!.LastResult.Should().Be("Checked 2 of 2: queued 6 of 6 videos; stopped at limit (2 videos)");
     }
+
+    // ===== Library folders, and how it runs when others are due or downloads run (SC3, SC13) =====
+
+    [Fact]
+    public async Task LibraryFolder_ShouldCheckTheChannelsAndPlaylistsInItAndItsSubfolders()
+    {
+        GivenChecksFind(0);
+        var music = new Folder { Name = "Music", CreatedAt = DateTime.UtcNow };
+        _context.Folders.Add(music);
+        await _context.SaveChangesAsync();
+        var rock = new Folder { Name = "Rock", ParentFolderId = music.Id, CreatedAt = DateTime.UtcNow };
+        var talks = new Folder { Name = "Talks", CreatedAt = DateTime.UtcNow };
+        _context.Folders.AddRange(rock, talks);
+        await _context.SaveChangesAsync();
+        _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync([
+            new Channel { Id = 1, Name = "In music", Url = "u1", LibraryFolderId = music.Id },
+            new Channel { Id = 2, Name = "In rock", Url = "u2", LibraryFolderId = rock.Id },
+            new Channel { Id = 3, Name = "In talks", Url = "u3", LibraryFolderId = talks.Id },
+            new Channel { Id = 4, Name = "In none", Url = "u4" }
+        ]);
+        _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([
+            new Playlist { Id = 9, Name = "Rock list", Url = "p9", LibraryFolderId = rock.Id }
+        ]);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Targets = [new ScheduledDownloadTarget { FolderId = music.Id }];
+            s.Mode = ScheduleMode.CheckOnly;
+        });
+        var folders = new FolderRepository(new TestDbContextFactory(
+            new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options));
+        var scheduler = new SchedulerService(_repository, _queue.Object, _runner.Object, () => false, () => _now, action =>
+        {
+            action();
+            return Task.CompletedTask;
+        }, _subscriptions.Object, _settings, folders: folders);
+
+        await scheduler.ExecuteScheduleAsync(schedule.Id, runNow: true);
+
+        _checked.Should().Equal("channel1", "channel2", "playlist9");
+        (await _repository.GetByIdAsync(schedule.Id))!.Targets.Single().FolderName.Should().Be("Music");
+    }
+
+    [Fact]
+    public async Task SkipWhenBusy_ShouldSkipTheRunWhileDownloadsRun_ButNotWhenRunNow()
+    {
+        GivenChecksFind(0);
+        var channel = await AddChannelAsync("Busy");
+        _queue.SetupGet(q => q.QueueItems).Returns(new System.Collections.ObjectModel.ObservableCollection<DownloadItem>
+        {
+            new() { Url = "https://www.youtube.com/watch?v=running", Status = MakeItOffline.Avalonia.Models.DownloadStatus.Downloading }
+        });
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+            s.SkipWhenBusy = true;
+        });
+
+        var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        result.Should().Be(Loc.T("Schedule.SkippedBusy"));
+        _checked.Should().BeEmpty();
+        var saved = await _repository.GetByIdAsync(schedule.Id);
+        saved!.LastResult.Should().Be(result);
+        saved.NextRunTime.Should().BeAfter(_now, "it waits for its next run");
+
+        await Scheduler().ExecuteScheduleAsync(schedule.Id, runNow: true);
+        _checked.Should().Equal($"channel{channel.Id}");
+    }
+
+    [Fact]
+    public void LimitsFor_ShouldCarryItsOwnSpeedNumberAtOnceAndPriority()
+    {
+        var limits = Scheduler().LimitsFor(new ScheduledDownload
+        {
+            Name = "Own",
+            SpeedLimitKbps = 300,
+            MaxDownloadsAtOnce = 2,
+            Priority = SchedulePriority.High
+        });
+
+        limits.SpeedLimitKbps.Should().Be(300);
+        limits.MaxAtOnce.Should().Be(2);
+        limits.Priority.Should().Be(DownloadPriority.High);
+    }
 }
