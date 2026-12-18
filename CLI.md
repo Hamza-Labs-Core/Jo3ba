@@ -34,7 +34,7 @@ Exit codes: `0` done, `1` could not be done (with the reason), `2` the applicati
 | `hover <selector>`, `leave` | Show what only appears under the mouse. `click` does it by itself when needed |
 | `drag <selector> <right> <down>`, `drag <selector> <target>` | `mio drag "Resize channels panel" 60 0` |
 | `contextmenu <selector>` | Open a right-click menu and leave it open |
-| `menu <selector> [entry ...]` | `mio menu "row:1" "Set Priority" High` |
+| `menu <selector> [entry ...]` | `mio menu "row:1" "Set Priority" High`. Waits (5 seconds unless `--timeout` is given) until the menu's entries show their text, and finds a row again if its list was rebuilt meanwhile. Without an entry, lists the entries' text |
 | `type <selector> <text>`, `clear <selector>` | `mio type "textbox:URL" https://...` |
 | `set <selector> <value>` | Any field: text, number, choice, date, `on` or `off` |
 | `fill <label>=<value> ...` | Several fields at once |
