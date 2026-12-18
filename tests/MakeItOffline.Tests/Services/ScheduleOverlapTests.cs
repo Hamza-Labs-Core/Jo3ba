@@ -94,6 +94,7 @@ public class ScheduleOverlapTests
         {
             Name = "Folders",
             TargetKind = ScheduleTargetKind.Chosen,
+            NextRunTime = DateTime.UtcNow.AddDays(1),
             Targets =
             [
                 new ScheduledDownloadTarget { ChannelId = 7 },
@@ -113,6 +114,7 @@ public class ScheduleOverlapTests
         {
             Name = "Only a folder",
             TargetKind = ScheduleTargetKind.Chosen,
+            NextRunTime = DateTime.UtcNow.AddDays(1),
             Targets = [new ScheduledDownloadTarget { FolderId = 3 }]
         };
 
