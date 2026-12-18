@@ -551,6 +551,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "#TidyDeleteAnnotations", "on");
         // The playable check is off without ffprobe; the runner may have none
         await DoAsync("vm", "set", "Tidy.CanCheckPlayable", "true");
+        // Seen while it can be chosen, whatever the runner has installed
+        await LookAsync();
         await DoAsync("set", "#TidyCheckPlayable", "on");
         await DoAsync("set", "#TidyCheckPlayable", "off");
         // Without ffprobe the window says why, with the way to Settings
