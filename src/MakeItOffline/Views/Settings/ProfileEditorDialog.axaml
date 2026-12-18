@@ -128,6 +128,12 @@
                                                    Value="{Binding MaxNewDownloads}"/>
                                 </StackPanel>
                             </Grid>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{DynamicResource Loc.PlaylistRange.ItemList}"/>
+                                <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.PlaylistItemsName}"
+                                         Watermark="{DynamicResource Loc.PlaylistRange.ItemListExample}" MaxLength="500"
+                                         Text="{Binding PlaylistItems}"/>
+                            </StackPanel>
                             <TextBlock Text="{DynamicResource Loc.Profile.PlaylistRangeHint}" Classes="Meta" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{DynamicResource Loc.Profile.PlaylistOrder}" VerticalAlignment="Center"/>

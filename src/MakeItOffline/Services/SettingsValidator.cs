@@ -38,6 +38,8 @@ public static class SettingsFields
     public const string SourceAddress = nameof(SourceAddress);
     public const string GeoBypass = nameof(GeoBypass);
     public const string UserAgent = nameof(UserAgent);
+    public const string Referer = nameof(Referer);
+    public const string SkipCertificateChecks = nameof(SkipCertificateChecks);
     public const string DownloadPause = nameof(DownloadPause);
     public const string YtDlpWaits = nameof(YtDlpWaits);
     public const string StalledDownloads = nameof(StalledDownloads);
@@ -259,6 +261,10 @@ public sealed partial class SettingsValidator
             problems.Add(Error(SettingsFields.GeoBypass, geo));
         if (NetworkArguments.DescribeUserAgentProblem(network.UserAgent) is { } userAgent)
             problems.Add(Error(SettingsFields.UserAgent, userAgent));
+        if (NetworkArguments.DescribeRefererProblem(network.Referer) is { } referer)
+            problems.Add(Error(SettingsFields.Referer, referer));
+        if (network.SkipCertificateChecks)
+            problems.Add(Warning(SettingsFields.SkipCertificateChecks, Loc.T("SettingsValidator.CertificateChecksOff")));
     }
 
     private static void CheckBandwidthSchedule(BandwidthSettings? bandwidth, List<SettingsProblem> problems)

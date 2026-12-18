@@ -1315,6 +1315,13 @@
                         </StackPanel>
                     </Grid>
                     <StackPanel Spacing="4">
+                        <TextBlock Text="{DynamicResource Loc.PlaylistRange.ItemList}" />
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.ItemListName}" MaxLength="500"
+                                 Watermark="{DynamicResource Loc.PlaylistRange.ItemListExample}"
+                                 Text="{Binding EditRangeItems}" />
+                        <TextBlock Text="{DynamicResource Loc.PlaylistRange.ItemListHint}" Classes="Meta" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
                         <TextBlock Text="{DynamicResource Loc.PlaylistRange.MaxNew}" />
                         <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.MaxNewName}" Width="200" HorizontalAlignment="Left"
                                        Minimum="1" Maximum="100000" Increment="1" FormatString="0"

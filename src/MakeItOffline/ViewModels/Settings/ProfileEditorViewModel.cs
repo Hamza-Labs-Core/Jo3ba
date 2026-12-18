@@ -137,6 +137,12 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private int? _maxNewDownloads;
 
+    /// <summary>Playlist range: an item list such as "1,3,5-7", read instead of from one item to another.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _playlistItems;
+
     /// <summary>The orders a check can read a channel's or playlist's items in.</summary>
     public IReadOnlyList<PlaylistOrderOption> PlaylistOrderChoices { get; } =
         Enum.GetValues<PlaylistOrder>().Select(order => new PlaylistOrderOption(order, PlaylistOrders.Label(order))).ToList();
@@ -215,7 +221,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
             ? nameProblem
             : FileNames.Error ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
-                ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads);
+                ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
 
     public bool HasValidationError => ValidationError != null;
 
@@ -312,6 +318,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         PlaylistStart = range.Start;
         PlaylistEnd = range.End;
         MaxNewDownloads = range.MaxNew;
+        PlaylistItems = range.Items;
         SelectedPlaylistOrder = PlaylistOrderChoices.FirstOrDefault(o => o.Order == profile.PlaylistOrder) ?? PlaylistOrderChoices[0];
     }
 
@@ -367,10 +374,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
             };
             profile.SplitChapters = SplitChapters;
             profile.RemoveChapters = string.IsNullOrWhiteSpace(RemoveChapters) ? null : RemoveChapters.Trim();
-            var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads);
+            var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
             profile.PlaylistStart = range.Start;
             profile.PlaylistEnd = range.End;
             profile.MaxNewDownloads = range.MaxNew;
+            profile.PlaylistItems = range.Items;
             profile.PlaylistOrder = SelectedPlaylistOrder?.Order ?? PlaylistOrder.Normal;
 
             DownloadProfile saved;

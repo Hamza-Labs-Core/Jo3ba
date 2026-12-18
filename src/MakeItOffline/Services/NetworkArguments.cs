@@ -29,6 +29,8 @@ public static class NetworkArguments
     private static readonly string[] IpVersionFlags = ["-4", "--force-ipv4", "-6", "--force-ipv6"];
     private static readonly string[] GeoBypassFlags = ["--geo-bypass", "--no-geo-bypass", "--geo-bypass-country", "--geo-bypass-ip-block", "--xff"];
     private static readonly string[] UserAgentFlags = ["--user-agent"];
+    private static readonly string[] RefererFlags = ["--referer"];
+    private static readonly string[] CertificateFlags = ["--no-check-certificates", "--no-check-certificate", "--check-certificates"];
 
     /// <summary>
     /// Adds the options of <paramref name="network"/> that are set and that <paramref name="profileArguments"/>
@@ -87,9 +89,9 @@ public static class NetworkArguments
     }
 
     /// <summary>
-    /// Adds the geo-restriction bypass and the user agent of <paramref name="network"/>, the options that also apply
-    /// to checks of channels and playlists, unless <paramref name="profileArguments"/> sets them itself. Returns what
-    /// was added, for the log.
+    /// Adds the geo-restriction bypass, user agent, referer and certificate choice of <paramref name="network"/>, the
+    /// options that also apply to checks of channels and playlists, unless <paramref name="profileArguments"/> sets
+    /// them itself. Returns what was added, for the log.
     /// </summary>
     public static IReadOnlyList<string> ApplySiteAccess(OptionSet options, NetworkOptions? network, string? profileArguments = null) =>
         network == null ? [] : ApplySiteAccess(options, network, ProfileFlags(profileArguments));
@@ -126,7 +128,36 @@ public static class NetworkArguments
             applied.Add("--user-agent (set)");
         }
 
+        var referer = network.Referer?.Trim();
+        if (!string.IsNullOrEmpty(referer) && DescribeRefererProblem(referer) == null && Free(RefererFlags))
+        {
+            options.AddCustomOption("--referer", referer);
+            // A page address can name the user's own pages; the log only says one is sent
+            applied.Add("--referer (set)");
+        }
+
+        if (network.SkipCertificateChecks && Free(CertificateFlags))
+        {
+            options.AddCustomOption("--no-check-certificates", true);
+            applied.Add("--no-check-certificates");
+        }
+
         return applied;
+    }
+
+    /// <summary>What is wrong with a referer, in plain words, or null when it is fine or empty.</summary>
+    public static string? DescribeRefererProblem(string? referer)
+    {
+        var text = referer?.Trim();
+        if (string.IsNullOrEmpty(text))
+            return null;
+        if (text.Length > NetworkOptions.MaxRefererLength)
+            return Loc.F("SettingsValidator.RefererTooLong", NetworkOptions.MaxRefererLength);
+        if (text.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)) ||
+            !Uri.TryCreate(text, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || string.IsNullOrEmpty(uri.Host))
+            return Loc.T("SettingsValidator.RefererInvalid");
+        return null;
     }
 
     /// <summary>The country code in capitals ("US"), or null when it is not two letters.</summary>

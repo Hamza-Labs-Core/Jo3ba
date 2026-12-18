@@ -577,10 +577,14 @@ In **Settings → Subscriptions**:
 
 - **From item** and **To item**: read only items N to M of the list (yt-dlp's `--playlist-start` and
   `--playlist-end`). Item 1 is the newest video of a channel. Leave **To item** empty for no end.
+- **Or only these items**: an item list such as `1,3,5-7` (yt-dlp's `--playlist-items`): item numbers and ranges,
+  separated by commas. It is read instead of **From item** and **To item**, so leave those empty. The dialog says
+  what is wrong with a list it can't use, such as `7-5` or `1;3`. With a list, **Stop checking a channel after
+  known videos** is not used, since the list names exactly what is read.
 - **At most this many new videos per check**: stop a check after this many new videos. The next checks take the rest, so a large
   channel is added a few videos at a time.
 
-A download profile has the same three fields. A channel or playlist without a range of its own uses its profile's;
+A download profile has the same fields. A channel or playlist without a range of its own uses its profile's;
 **Use the profile's** clears its own range. **To item** may not be before **From item**.
 
 A download profile's **Order** reads the list as it is, reversed (oldest first) or in random order (yt-dlp's
@@ -638,7 +642,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
-| Network | Browser cookies; site logins; speed limit and other limits at set hours; proxy; geo-restriction bypass and user agent; Proton VPN; mirrors |
+| Network | Browser cookies; site logins; speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
 | Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
 | Tools & updates | yt-dlp program and updates; FFmpeg program and installer; app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
@@ -699,7 +703,11 @@ All in **Settings → Network**.
   it). A speed is set when a download starts; the number of downloads changes as the queue runs.
 - **Advanced: timeouts, retries and IP** also has **Geo-restriction bypass** (yt-dlp's default, always, never, or
   pretend to be in a country with a two-letter code such as `US`) and **User agent** (the browser name sent to
-  sites; empty for yt-dlp's own). A profile's extra arguments win over both.
+  sites; empty for yt-dlp's own), **Referer** (the web page yt-dlp says it came from, for sites that only play a
+  video embedded in their own pages; a full `https://` address) and **Don't check security certificates** (for a
+  site whose certificate has expired or a network that inspects secure connections; leave it off otherwise, since
+  a fake site isn't noticed while it is on, and the setting shows a warning). Downloads and checks use all of them,
+  and a profile's extra arguments win over them.
 - **Proxy**: **Use a proxy**, then a **Proxy mode**:
   - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`), **Port**, and
     **User name** and **Password** if the proxy needs them.

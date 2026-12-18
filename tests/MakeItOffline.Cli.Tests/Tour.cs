@@ -899,6 +899,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:The last item comes before the first one.");
         await LookAsync();
         await DoAsync("click", "button:Use the profile's");
+        // An item list instead of from and to: both together are refused, a list alone is fine
+        await DoAsync("set", "Playlist range from item", "2");
+        await DoAsync("type", "Playlist range item list", "1,3,5-7");
+        await DoAsync("wait", "text:Use either the item list or From item and To item, not both.");
+        await LookAsync();
+        await DoAsync("click", "button:Use the profile's");
+        await DoAsync("type", "Playlist range item list", "1;3");
+        await DoAsync("wait", "text:Write numbers and ranges separated by commas, like 1,3,5-7.");
         await DoAsync("click", "button:Cancel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
         await LookAsync();
@@ -1336,6 +1344,15 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "Geo-restriction bypass", "yt-dlp's default");
         await DoAsync("wait", "Country code", "--gone");
+        // Referer: a page address is required; skipping certificate checks warns
+        await DoAsync("type", "Referer", "example.com/page");
+        await DoAsync("wait", "text:Enter a web address that starts with http:// or https://, without spaces.");
+        await LookAsync();
+        await DoAsync("clear", "Referer");
+        await DoAsync("set", "Don't check security certificates", "on");
+        await DoAsync("wait", "text:Certificates are not checked: a fake site would not be noticed.");
+        await LookAsync();
+        await DoAsync("set", "Don't check security certificates", "off");
 
         await DoAsync("click", "item:Library & storage");
         await BackupsAsync();
@@ -1461,6 +1478,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile most new videos per check", "5");
         await LookAsync();
         await DoAsync("set", "Profile playlist range to item", "40");
+        await DoAsync("type", "Profile playlist range item list", "2,4");
+        await DoAsync("wait", "text:Use either the item list or From item and To item, not both.");
+        await LookAsync();
+        await DoAsync("clear", "Profile playlist range item list");
         await DoAsync("set", "Profile playlist order", "Reversed (oldest first)");
         await DoAsync("type", "Profile remove chapters matching", "(");
         await LookAsync();
