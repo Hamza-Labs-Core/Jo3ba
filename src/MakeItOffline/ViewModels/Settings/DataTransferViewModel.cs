@@ -100,6 +100,63 @@ public partial class DataTransferViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Writes one library folder on its own to a file and says what was written, or what went wrong.</summary>
+    public static async Task<(bool Success, string Message)> ExportFolderAsync(ILibraryExportService export, int folderId,
+        string folderName, string path)
+    {
+        var logger = LoggerService.ForContext<DataTransferViewModel>();
+        var existed = File.Exists(path);
+        try
+        {
+            logger.LogInformation("Exporting library folder {FolderId} to {Path}", folderId, path);
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            // As Export Data: a .csv or .txt file gets the spreadsheet or the address list, anything else the JSON export
+            var ext = Path.GetExtension(path);
+            LibraryExport written;
+            if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                written = await export.ExportFolderToStreamAsync(folderId, Stream.Null);
+                await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatCsv(written), System.Text.Encoding.UTF8);
+            }
+            else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
+            {
+                written = await export.ExportFolderToStreamAsync(folderId, Stream.Null);
+                await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatPlainTextUrls(written).Content, System.Text.Encoding.UTF8);
+            }
+            else
+            {
+                await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
+                written = await export.ExportFolderToStreamAsync(folderId, stream);
+            }
+
+            var meta = written.Metadata;
+            var message = Loc.F("LibraryFolderExport.Exported", folderName, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path);
+            logger.LogInformation("Library folder export finished: {Message}", message);
+            return (true, message);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Export of library folder {FolderId} to {Path} failed", folderId, path);
+            // A file this export started is not left half written
+            if (!existed)
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception deleteError) when (deleteError is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogWarning("Could not delete the unfinished export {Path}: {Error}", path, deleteError.Message);
+                }
+            }
+
+            return (false, Loc.F("DataTransfer.CouldNotExportTo", path, ex.Message));
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(IsNotBusy))]
     private async Task ExportDataAsync()
     {

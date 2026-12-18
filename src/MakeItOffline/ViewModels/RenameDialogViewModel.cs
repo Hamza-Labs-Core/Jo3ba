@@ -38,9 +38,20 @@ public partial class RenameDialogViewModel : ViewModelBase
     [ObservableProperty]
     private string _hint = string.Empty;
 
-    /// <summary>Whether "Also rename the file on disk" is offered (a video with a file).</summary>
+    /// <summary>
+    /// Whether the box under the name is offered: "Also rename the file on disk" for a video with a file, "Also
+    /// rename its folder on disk" for a channel or a playlist with a folder.
+    /// </summary>
     [ObservableProperty]
     private bool _canRenameFile;
+
+    /// <summary>The text of the box under the name.</summary>
+    [ObservableProperty]
+    private string _alsoRenameLabel = string.Empty;
+
+    /// <summary>The tooltip of the box under the name.</summary>
+    [ObservableProperty]
+    private string _alsoRenameTip = string.Empty;
 
     [ObservableProperty]
     private bool _renameFile;
@@ -56,12 +67,15 @@ public partial class RenameDialogViewModel : ViewModelBase
     private bool _isSaving;
 
     /// <summary>
-    /// Opens the dialog. <paramref name="save"/> gets the name typed and whether to rename the file too; it throws
-    /// <see cref="RenameRefusedException"/> to keep the dialog open with its message.
+    /// Opens the dialog. <paramref name="save"/> gets the name typed and whether to rename the file (or folder) too;
+    /// it throws <see cref="RenameRefusedException"/> to keep the dialog open with its message. The box says "Also
+    /// rename the file on disk" unless <paramref name="alsoLabel"/> and <paramref name="alsoTip"/> say otherwise.
     /// </summary>
     public void Open(string heading, string currentName, string? nameOnSite, string hint, bool canRenameFile,
-        Func<string, bool, Task> save)
+        Func<string, bool, Task> save, string? alsoLabel = null, string? alsoTip = null)
     {
+        AlsoRenameLabel = alsoLabel ?? Loc.T("Rename.AlsoFile");
+        AlsoRenameTip = alsoTip ?? Loc.T("Rename.AlsoFileHint");
         Heading = heading;
         NewName = currentName;
         NameOnSite = nameOnSite ?? string.Empty;
