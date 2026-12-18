@@ -211,12 +211,13 @@ public class PlaylistRepository : IPlaylistRepository
         return playlist;
     }
 
-    public async Task RecordCheckAsync(int id, DateTime checkedAt, string? error)
+    public async Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         await context.Playlists.Where(playlist => playlist.Id == id).ExecuteUpdateAsync(update => update
             .SetProperty(playlist => playlist.LastChecked, checkedAt)
-            .SetProperty(playlist => playlist.LastCheckError, error));
+            .SetProperty(playlist => playlist.LastCheckError, error)
+            .SetProperty(playlist => playlist.LastCheckWarnings, warnings));
     }
 
     public async Task DeleteAsync(int id)

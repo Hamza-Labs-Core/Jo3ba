@@ -30,7 +30,7 @@ public interface IChannelRepository
     Task<IEnumerable<Channel>> GetDueForCheckAsync(int maxIntervalMinutes);
     Task<Channel> AddAsync(Channel channel);
     Task<Channel> UpdateAsync(Channel channel);
-    Task RecordCheckAsync(int id, DateTime checkedAt, string? error);
+    Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null);
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(string url);
     Task<int> GetTotalCountAsync();

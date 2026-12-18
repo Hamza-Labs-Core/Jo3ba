@@ -172,8 +172,9 @@ public sealed class VideoStateService : IVideoStateService
             throw new ArgumentException("Give a channel or a playlist, not both");
 
         var state = downloaded ? "downloaded" : "not downloaded";
+        var id = channelId ?? playlistId ?? 0;
         _logger.LogInformation("Marking all videos of {Kind} {Id} as {State}",
-            channelId != null ? "channel" : "playlist", channelId ?? playlistId, state);
+            channelId != null ? "channel" : "playlist", id, state);
         await using var context = await _contextFactory.CreateDbContextAsync();
         var query = channelId is int channel
             ? context.Videos.Where(v => v.ChannelId == channel)
@@ -201,7 +202,7 @@ public sealed class VideoStateService : IVideoStateService
 
         await context.SaveChangesAsync();
         _logger.LogInformation("Marked {Count} videos of {Kind} {Id} as {State}",
-            videos.Count, channelId != null ? "channel" : "playlist", channelId ?? playlistId, state);
+            videos.Count, channelId != null ? "channel" : "playlist", id, state);
         return videos.Count;
     }
 

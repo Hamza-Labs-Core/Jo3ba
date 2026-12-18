@@ -1329,7 +1329,11 @@ public partial class LibraryViewModel : ViewModelBase
             await tags.InitializeForVideoAsync(video.Id);
             var tagsChanged = false;
             tags.TagsChanged += (_, _) => tagsChanged = true;
-            var viewModel = new VideoInfoDialogViewModel(video, _mirrorService) { Tags = tags };
+            var viewModel = new VideoInfoDialogViewModel(video, _mirrorService)
+            {
+                Tags = tags,
+                Properties = new VideoPropertiesService(_contextFactory)
+            };
             var dialog = new VideoInfoDialog(viewModel);
 
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -1337,7 +1341,7 @@ public partial class LibraryViewModel : ViewModelBase
                 await dialog.ShowDialog(desktop.MainWindow!);
             }
 
-            if (tagsChanged)
+            if (tagsChanged || viewModel.Changed)
             {
                 await LoadTagsAsync();
                 await LoadPageAsync(CurrentPage);

@@ -321,6 +321,12 @@
 
                     <!-- Channel Name + Badges -->
                     <DockPanel Grid.Column="1">
+                      <TextBlock DockPanel.Dock="Right" Text="⚠" FontSize="11" Margin="4,0,0,0"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding Channel.HasCheckProblems, FallbackValue=False}"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{Binding Channel.CheckProblemsText, FallbackValue={x:Null}}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckErrorsAndWarnings}" />
                       <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Channel.IsFavorite}"
@@ -449,6 +455,12 @@
                                 VerticalAlignment="Center" />
                     </Border>
                     <DockPanel Grid.Column="1">
+                      <TextBlock DockPanel.Dock="Right" Text="⚠" FontSize="11" Margin="4,0,0,0"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding Playlist.HasCheckProblems, FallbackValue=False}"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{Binding Playlist.CheckProblemsText, FallbackValue={x:Null}}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckErrorsAndWarnings}" />
                       <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Playlist.IsFavorite, FallbackValue=False}"
@@ -1606,6 +1618,15 @@
                                    Foreground="{DynamicResource ErrorBrush}" />
                       </Border>
 
+                      <TextBlock Text="⚠"
+                                 FontSize="12"
+                                 Margin="0,0,8,2"
+                                 VerticalAlignment="Center"
+                                 Foreground="{DynamicResource WarningBrush}"
+                                 ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                 IsVisible="{Binding HasErrorsOrWarnings}" />
+
                       <TextBlock FontSize="12"
                                  Margin="0,0,10,2"
                                  VerticalAlignment="Center"
@@ -2061,6 +2082,18 @@
                             <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"
                                        Foreground="{DynamicResource ErrorBrush}" />
+                          </Border>
+
+                          <Border Background="{DynamicResource OverlayBackgroundBrush}"
+                                  VerticalAlignment="Top"
+                                  HorizontalAlignment="Right"
+                                  Margin="4"
+                                  Padding="4,1"
+                                  CornerRadius="3"
+                                  ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                  AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                  IsVisible="{Binding HasErrorsOrWarnings}">
+                            <TextBlock Text="⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
                           </Border>
 
                           <!-- Duration badge -->

@@ -57,7 +57,11 @@ public sealed class CheckFindsFavouritesAndLimitsTests : IDisposable
     {
         var playlist = await _playlists.AddAsync(new Playlist
         {
-            Url = "https://www.youtube.com/playlist?list=fav", Name = "Favourite", IsSubscribed = true, IsFavorite = true, CreatedAt = DateTime.UtcNow
+            Url = "https://www.youtube.com/playlist?list=fav",
+            Name = "Favourite",
+            IsSubscribed = true,
+            IsFavorite = true,
+            CreatedAt = DateTime.UtcNow
         });
 
         var result = await Service(new VideoData { ID = "fav00000001", Title = "One" })
@@ -81,7 +85,11 @@ public sealed class CheckFindsFavouritesAndLimitsTests : IDisposable
 
         var channel = await _channels.AddAsync(new Channel
         {
-            Url = "https://www.youtube.com/@infolder", Name = "In folder", IsSubscribed = true, LibraryFolderId = folderId, CreatedAt = DateTime.UtcNow
+            Url = "https://www.youtube.com/@infolder",
+            Name = "In folder",
+            IsSubscribed = true,
+            LibraryFolderId = folderId,
+            CreatedAt = DateTime.UtcNow
         });
 
         var result = await Service(new VideoData { ID = "fld00000001", Title = "One" })
@@ -95,7 +103,10 @@ public sealed class CheckFindsFavouritesAndLimitsTests : IDisposable
     {
         var channel = await _channels.AddAsync(new Channel
         {
-            Url = "https://www.youtube.com/@plain", Name = "Plain", IsSubscribed = true, CreatedAt = DateTime.UtcNow
+            Url = "https://www.youtube.com/@plain",
+            Name = "Plain",
+            IsSubscribed = true,
+            CreatedAt = DateTime.UtcNow
         });
 
         var result = await Service(new VideoData { ID = "pln00000001", Title = "One" })
@@ -109,7 +120,10 @@ public sealed class CheckFindsFavouritesAndLimitsTests : IDisposable
     {
         var channel = await _channels.AddAsync(new Channel
         {
-            Url = "https://www.youtube.com/@sizes", Name = "Sizes", IsSubscribed = true, CreatedAt = DateTime.UtcNow
+            Url = "https://www.youtube.com/@sizes",
+            Name = "Sizes",
+            IsSubscribed = true,
+            CreatedAt = DateTime.UtcNow
         });
         var entry = new VideoData
         {

@@ -2,6 +2,7 @@ using MakeItOffline.Avalonia.Services;
 using System;
 using System.IO;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
@@ -31,6 +32,163 @@ public partial class VideoInfoDialogViewModel : ObservableObject
     public TagSelectionViewModel? Tags { get; init; }
 
     public bool HasTags => Tags != null;
+
+    /// <summary>Saves edits to the description, marks and file. Null when the video cannot be edited here.</summary>
+    public VideoPropertiesService? Properties
+    {
+        get => _properties;
+        init
+        {
+            _properties = value;
+            ResetEdits();
+        }
+    }
+
+    private readonly VideoPropertiesService? _properties;
+
+    /// <summary>Picks the video's new file; set by the dialog, which owns the file picker.</summary>
+    public Func<Task<string?>>? PickFile { get; set; }
+
+    public bool CanEdit => _properties != null;
+
+    /// <summary>True once something was saved, so the library reloads its page.</summary>
+    public bool Changed { get; private set; }
+
+    [ObservableProperty]
+    private string _editDescription = string.Empty;
+
+    [ObservableProperty]
+    private bool _editFavorite;
+
+    [ObservableProperty]
+    private bool _editNew;
+
+    [ObservableProperty]
+    private bool _editWatchLater;
+
+    [ObservableProperty]
+    private bool _editBookmarked;
+
+    [ObservableProperty]
+    private bool _editWatched;
+
+    /// <summary>What the last save, file change or clear did, or why it did not.</summary>
+    [ObservableProperty]
+    private string? _editMessage;
+
+    public bool HasEditMessage => !string.IsNullOrEmpty(EditMessage);
+
+    partial void OnEditMessageChanged(string? value) => OnPropertyChanged(nameof(HasEditMessage));
+
+    /// <summary>The error and warnings kept from the last download, or a note that there are none.</summary>
+    public string ErrorsAndWarnings => Video.ErrorsAndWarningsText ?? Loc.T("VideoInfo.NoErrorsOrWarnings");
+
+    public bool HasErrorsOrWarnings => Video.HasErrorsOrWarnings;
+
+    private void ResetEdits()
+    {
+        EditDescription = Video.Description ?? string.Empty;
+        EditFavorite = Video.IsFavorite;
+        EditNew = Video.IsNew;
+        EditWatchLater = Video.IsWatchLater;
+        EditBookmarked = Video.IsBookmarked;
+        EditWatched = Video.IsWatched;
+    }
+
+    [RelayCommand]
+    private async Task SaveProperties()
+    {
+        if (_properties == null)
+            return;
+
+        var edit = new VideoPropertiesEdit(EditDescription, EditFavorite, EditNew, EditWatchLater, EditBookmarked, EditWatched);
+        try
+        {
+            var saved = await _properties.SaveAsync(Video.Id, edit);
+            if (saved == null)
+            {
+                EditMessage = Loc.T("VideoInfo.VideoIsGone");
+                return;
+            }
+
+            Video.Description = saved.Description;
+            Video.IsFavorite = saved.IsFavorite;
+            Video.FavoriteChangedAt = saved.FavoriteChangedAt;
+            Video.IsNew = saved.IsNew;
+            Video.IsWatchLater = saved.IsWatchLater;
+            Video.IsBookmarked = saved.IsBookmarked;
+            Video.IsWatched = saved.IsWatched;
+            Changed = true;
+            EditMessage = Loc.T("VideoInfo.PropertiesSaved");
+            OnPropertyChanged(string.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save video properties: VideoId={VideoId}", Video.Id);
+            EditMessage = Loc.F("VideoInfo.CouldNotSave", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChangeFile()
+    {
+        if (_properties == null || PickFile == null)
+            return;
+
+        var path = await PickFile();
+        if (string.IsNullOrEmpty(path))
+            return;
+
+        try
+        {
+            var change = await _properties.SetFileAsync(Video.Id, path);
+            if (change.Video is not { } saved)
+            {
+                EditMessage = change.Problem;
+                return;
+            }
+
+            Video.FilePath = saved.FilePath;
+            Video.FileSizeBytes = saved.FileSizeBytes;
+            Video.Status = saved.Status;
+            Video.DownloadedAt = saved.DownloadedAt;
+            Video.FileRemovedAt = null;
+            Video.IsMissing = false;
+            Video.MissingDetectedAt = null;
+            Video.MissingReason = null;
+            Video.ErrorMessage = null;
+            Changed = true;
+            EditMessage = Loc.T("VideoInfo.FileChanged");
+            OnPropertyChanged(string.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to change the video's file: VideoId={VideoId}", Video.Id);
+            EditMessage = Loc.F("VideoInfo.CouldNotSave", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ClearErrorsAndWarnings()
+    {
+        if (_properties == null || !Video.HasErrorsOrWarnings)
+            return;
+
+        try
+        {
+            await _properties.ClearErrorsAndWarningsAsync(Video.Id);
+            Video.ErrorMessage = null;
+            Video.WarningMessage = null;
+            Changed = true;
+            EditMessage = Loc.T("VideoInfo.ErrorsAndWarningsCleared");
+            OnPropertyChanged(string.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to clear errors and warnings: VideoId={VideoId}", Video.Id);
+            EditMessage = Loc.F("VideoInfo.CouldNotSave", ex.Message);
+        }
+    }
 
     // Computed properties for display
     public string Title => Video.Title;

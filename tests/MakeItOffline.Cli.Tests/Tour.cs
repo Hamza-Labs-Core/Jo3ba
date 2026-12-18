@@ -1144,7 +1144,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "+ Add rule");
         await DoAsync("type", "Rule name", "Tour rule");
         await LookAsync();
-        foreach (var type in new[] { "Duration", "Upload date between", "Uploaded in the last N days", "Views", "Has subtitles" })
+        foreach (var type in new[] { "Duration", "Upload date between", "Uploaded in the last N days", "Views", "Has subtitles", "File size", "Age limit above" })
         {
             await DoAsync("set", "combobox:Condition", type);
             await LookAsync();

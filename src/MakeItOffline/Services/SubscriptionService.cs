@@ -1311,6 +1311,7 @@ public partial class SubscriptionService : ISubscriptionService
         var addedCount = 0;
 
         string? error = null;
+        string? warnings = null;
         try
         {
             // Fetch latest videos from channel using yt-dlp data fetch
@@ -1320,6 +1321,7 @@ public partial class SubscriptionService : ISubscriptionService
                 channelId, result.Success);
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(channel.VpnRoute, GetCheckError(result.ErrorOutput));
+            warnings = GetCheckWarnings(result.ErrorOutput);
 
             if (result.Success && result.Data != null)
             {
@@ -1395,7 +1397,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error);
+            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error, warnings);
         }
 
         return newVideos;
@@ -1429,6 +1431,7 @@ public partial class SubscriptionService : ISubscriptionService
             // Fetch latest videos from channel using yt-dlp data fetch
             // Use options to fetch more than the first page
             var (fetchResult, starts) = await FetchChannelForCheckAsync(channel);
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -1554,7 +1557,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage);
+            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage, result.Warnings);
         }
 
         return result;
@@ -1593,6 +1596,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (fetchResult, starts) = await FetchChannelForCheckAsync(channel, cancellationToken);
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
             {
@@ -1720,7 +1724,7 @@ public partial class SubscriptionService : ISubscriptionService
         finally
         {
             if (!wasCancelled)
-                await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage);
+                await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, result.ErrorMessage, result.Warnings);
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
         }
 
@@ -1740,6 +1744,7 @@ public partial class SubscriptionService : ISubscriptionService
         var playlistVideoIds = new List<int>();
 
         string? error = null;
+        string? warnings = null;
         try
         {
             // Fetch latest videos from playlist using yt-dlp data fetch
@@ -1747,6 +1752,7 @@ public partial class SubscriptionService : ISubscriptionService
             var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(playlist.VpnRoute, GetCheckError(result.ErrorOutput));
+            warnings = GetCheckWarnings(result.ErrorOutput);
 
             if (result.Success && result.Data != null)
             {
@@ -1828,7 +1834,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error);
+            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error, warnings);
         }
 
         return newVideos;
@@ -1863,6 +1869,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             // Use options to fetch more than the first page
             var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -2010,7 +2017,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage);
+            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage, result.Warnings);
         }
 
         return result;
@@ -2051,6 +2058,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), cancellationToken);
+            result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
             {
@@ -2203,23 +2211,38 @@ public partial class SubscriptionService : ISubscriptionService
         finally
         {
             if (!wasCancelled)
-                await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage);
+                await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, result.ErrorMessage, result.Warnings);
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
         }
 
         return result;
     }
 
-    private async Task RecordCheckAsync(Func<int, DateTime, string?, Task> record, int id, string? error)
+    private async Task RecordCheckAsync(Func<int, DateTime, string?, string?, Task> record, int id, string? error, string? warnings)
     {
         try
         {
-            await record(id, DateTime.UtcNow, error);
+            await record(id, DateTime.UtcNow, error, warnings);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save subscription check result for ID {SubscriptionId}", id);
         }
+    }
+
+    /// <summary>
+    /// The <c>WARNING:</c> lines yt-dlp printed during a check, kept on the channel or playlist; null when none.
+    /// </summary>
+    internal static string? GetCheckWarnings(string[]? output)
+    {
+        var warnings = YtDlpDiagnostics.Warnings(output)
+            .Where(line => line.StartsWith("WARNING", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (warnings.Count == 0)
+            return null;
+        const int MaxLines = 20;
+        return string.Join("\n", warnings.Take(MaxLines)) +
+               (warnings.Count > MaxLines ? $"\n... and {warnings.Count - MaxLines} more" : string.Empty);
     }
 
     private static string GetCheckError(string[]? output)

@@ -135,7 +135,76 @@
                                    TextWrapping="Wrap"
                                    MaxLines="8"
                                    FontSize="13"
+                                   IsVisible="{Binding !CanEdit}"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBox Text="{Binding EditDescription}"
+                                 IsVisible="{Binding CanEdit}"
+                                 AutomationProperties.Name="{DynamicResource Loc.VideoInfo.EditDescription}"
+                                 ToolTip.Tip="{DynamicResource Loc.VideoInfo.EditDescriptionTip}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 MinHeight="80"
+                                 MaxHeight="200"
+                                 FontSize="13"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Marks: saved with the description -->
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="16"
+                        IsVisible="{Binding CanEdit}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Loc.VideoInfo.Marks}"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <WrapPanel>
+                            <CheckBox Content="{DynamicResource Loc.VideoInfo.MarkFavourite}" IsChecked="{Binding EditFavorite}" Margin="0,0,16,4"/>
+                            <CheckBox Content="{DynamicResource Loc.VideoInfo.MarkNew}" IsChecked="{Binding EditNew}" Margin="0,0,16,4"/>
+                            <CheckBox Content="{DynamicResource Loc.VideoInfo.MarkWatchLater}" IsChecked="{Binding EditWatchLater}" Margin="0,0,16,4"/>
+                            <CheckBox Content="{DynamicResource Loc.VideoInfo.MarkBookmarked}" IsChecked="{Binding EditBookmarked}" Margin="0,0,16,4"/>
+                            <CheckBox Content="{DynamicResource Loc.VideoInfo.MarkWatched}" IsChecked="{Binding EditWatched}" Margin="0,0,16,4"/>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Content="{DynamicResource Loc.VideoInfo.SaveProperties}"
+                                    ToolTip.Tip="{DynamicResource Loc.VideoInfo.SavePropertiesTip}"
+                                    Command="{Binding SavePropertiesCommand}"
+                                    Classes="SecondaryButton"
+                                    Height="28"
+                                    Padding="12,4"/>
+                            <TextBlock Text="{Binding EditMessage}"
+                                       IsVisible="{Binding HasEditMessage}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Errors and warnings kept from the last download -->
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="16"
+                        IsVisible="{Binding CanEdit}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Loc.VideoInfo.ErrorsAndWarnings}"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <SelectableTextBlock Text="{Binding ErrorsAndWarnings}"
+                                             TextWrapping="Wrap"
+                                             MaxLines="12"
+                                             FontSize="12"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <Button Content="{DynamicResource Loc.VideoInfo.ClearErrorsAndWarnings}"
+                                ToolTip.Tip="{DynamicResource Loc.VideoInfo.ClearErrorsAndWarningsTip}"
+                                Command="{Binding ClearErrorsAndWarningsCommand}"
+                                IsEnabled="{Binding HasErrorsOrWarnings}"
+                                Classes="SecondaryButton"
+                                Height="28"
+                                Padding="12,4"/>
                     </StackPanel>
                 </Border>
 
@@ -205,7 +274,7 @@
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,0,0,8"/>
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
                             <TextBox Grid.Column="0"
                                      Text="{Binding FilePath}"
                                      IsReadOnly="True"
@@ -218,6 +287,16 @@
                                     Content="{DynamicResource Loc.Common.OpenFolder}"
                                     Command="{Binding OpenFolderCommand}"
                                     IsEnabled="{Binding HasFilePath}"
+                                    Classes="SecondaryButton"
+                                    Margin="8,0,0,0"
+                                    Height="28"
+                                    VerticalAlignment="Top"
+                                    Padding="12,4"/>
+                            <Button Grid.Column="2"
+                                    Content="{DynamicResource Loc.VideoInfo.ChangeFile}"
+                                    ToolTip.Tip="{DynamicResource Loc.VideoInfo.ChangeFileTip}"
+                                    Command="{Binding ChangeFileCommand}"
+                                    IsVisible="{Binding CanEdit}"
                                     Classes="SecondaryButton"
                                     Margin="8,0,0,0"
                                     Height="28"

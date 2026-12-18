@@ -1,4 +1,6 @@
 using System;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using System.Diagnostics;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -15,6 +17,7 @@ public partial class AboutDialogViewModel : ViewModelBase
 {
     private readonly IUpdateService? _updateService;
     private readonly AppSettings? _settings;
+    private static readonly ILoggerService Logger = LoggerService.ForContext<AboutDialogViewModel>();
 
     /// <summary>
     /// Event raised when the dialog should close
@@ -79,6 +82,62 @@ public partial class AboutDialogViewModel : ViewModelBase
         _settings = settings;
 
         LoadVersionInfo();
+        _ = LoadSystemInfoAsync();
+    }
+
+    /// <summary>Jo3ba's version, the tools with their versions and paths, the OS and the folders (SY8).</summary>
+    public ObservableCollection<SystemInfoItem> SystemInformation { get; } = [];
+
+    /// <summary>True while the tools are asked for their versions.</summary>
+    [ObservableProperty]
+    private bool _isCollectingSystemInfo;
+
+    /// <summary>Said after Copy, or why copying did not work.</summary>
+    [ObservableProperty]
+    private string? _systemInfoMessage;
+
+    /// <summary>Puts text on the clipboard; set by the dialog, which owns the clipboard.</summary>
+    public Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>Collects the system information; replaces what was shown.</summary>
+    public async Task LoadSystemInfoAsync(Func<Task<System.Collections.Generic.IReadOnlyList<SystemInfoItem>>>? collect = null)
+    {
+        IsCollectingSystemInfo = true;
+        try
+        {
+            var items = await (collect ?? (() => SystemInfo.CollectAsync(_settings, AppVersion)))();
+            SystemInformation.Clear();
+            foreach (var item in items)
+                SystemInformation.Add(item);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not collect the system information");
+            SystemInfoMessage = Loc.F("SystemInfo.CouldNotCollect", ex.Message);
+        }
+        finally
+        {
+            IsCollectingSystemInfo = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopySystemInfo()
+    {
+        if (CopyText == null || SystemInformation.Count == 0)
+            return;
+
+        try
+        {
+            await CopyText(SystemInfo.ToText(SystemInformation));
+            SystemInfoMessage = Loc.T("SystemInfo.Copied");
+            Logger.LogInformation("System information copied to the clipboard: {Lines} lines", SystemInformation.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("System information not copied: {Error}", ex.Message);
+            SystemInfoMessage = Loc.F("SystemInfo.CouldNotCopy", ex.Message);
+        }
     }
 
     private void LoadVersionInfo()

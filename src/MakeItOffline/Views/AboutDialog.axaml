@@ -4,14 +4,14 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+        xmlns:services="using:MakeItOffline.Avalonia.Services"
         mc:Ignorable="d" d:DesignWidth="450" d:DesignHeight="500"
         x:Class="MakeItOffline.Avalonia.Views.AboutDialog"
         x:DataType="vm:AboutDialogViewModel"
         Title="{DynamicResource Loc.About.AboutJo3ba}"
         Icon="/Assets/Brand/jo3ba.ico"
-        Width="450" Height="500"
+        Width="520" Height="640"
         MinWidth="400" MinHeight="400"
-        CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource SecondaryBackgroundBrush}">
 
@@ -97,6 +97,52 @@
                                        FontSize="12"
                                        Foreground="{DynamicResource AccentBrush}"/>
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- System information (SY8): versions, paths, OS and folders, copied for bug reports -->
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="16">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Loc.SystemInfo.SystemInformation}"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock Text="{DynamicResource Loc.SystemInfo.Checking}"
+                                   IsVisible="{Binding IsCollectingSystemInfo}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        <ItemsControl ItemsSource="{Binding SystemInformation}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="services:SystemInfoItem">
+                                    <StackPanel Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <SelectableTextBlock Text="{Binding Value}"
+                                                             FontSize="11"
+                                                             FontFamily="Consolas, monospace"
+                                                             TextWrapping="Wrap"
+                                                             Foreground="{DynamicResource AccentBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Content="{DynamicResource Loc.SystemInfo.CopySystemInformation}"
+                                    ToolTip.Tip="{DynamicResource Loc.SystemInfo.CopySystemInformationTip}"
+                                    Command="{Binding CopySystemInfoCommand}"
+                                    Classes="SecondaryButton"
+                                    Height="28"
+                                    Padding="12,4"/>
+                            <TextBlock Text="{Binding SystemInfoMessage}"
+                                       IsVisible="{Binding SystemInfoMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

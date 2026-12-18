@@ -53,6 +53,9 @@ public class ChannelCheckResult
     /// </summary>
     public string? ErrorMessage { get; set; }
 
+    /// <summary>The warnings yt-dlp printed during the check; null when there were none.</summary>
+    public string? Warnings { get; set; }
+
     /// <summary>
     /// Channel name that was checked
     /// </summary>
