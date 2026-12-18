@@ -285,9 +285,9 @@
                 </StackPanel>
             </Border>
 
-            <!-- Active Content View -->
-            <ContentControl Grid.Column="1" Content="{Binding CurrentContentViewModel}">
-                <ContentControl.DataTemplates>
+            <!-- Active Content View: each screen's view is kept and hidden, so going back to it is instant -->
+            <controls:CachedViewHost x:Name="ContentHost" Grid.Column="1" Content="{Binding CurrentContentViewModel}">
+                <controls:CachedViewHost.DataTemplates>
                     <DataTemplate DataType="vm:QueueViewModel">
                         <views:QueueView />
                     </DataTemplate>
@@ -297,8 +297,8 @@
                     <DataTemplate DataType="vm:SubscriptionsViewModel">
                         <views:SubscriptionsView />
                     </DataTemplate>
-                </ContentControl.DataTemplates>
-            </ContentControl>
+                </controls:CachedViewHost.DataTemplates>
+            </controls:CachedViewHost>
         </Grid>
 
         <!-- Add Download Dialog (Overlay) -->

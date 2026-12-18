@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Other limits at set hours** in Settings → Network replaces "Limit only between certain hours". Choose the hours and days (every day, weekdays, weekends or one day), a speed for those hours and how many downloads run at once. The number of downloads follows the hours while the queue runs. A saved "only between certain hours" limit becomes these limits at the same hours and speed.
 
+### Fixed
+- Switching between Library, Queue and Subscriptions is instant again. Each screen is built once and kept while another is shown, instead of being built anew on every switch; a screen keeps its scroll position, and the Library still shows a channel or playlist opened from Subscriptions.
+
 ## [0.3.52-beta] - 2026-12-17
 
 ### Added
