@@ -1805,7 +1805,8 @@
             <KeyBinding Gesture="Delete" Command="{Binding RemoveWithDeleteKeyCommand}" />
           </ScrollViewer.KeyBindings>
           <!-- Rows of cards in a virtualising panel: only the rows on screen get controls, however many videos are loaded -->
-          <ItemsControl x:Name="GalleryRowsControl" ItemsSource="{Binding GalleryRows}">
+          <ItemsControl x:Name="GalleryRowsControl"
+                        Classes="RowGroups" ItemsSource="{Binding GalleryRows}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel />

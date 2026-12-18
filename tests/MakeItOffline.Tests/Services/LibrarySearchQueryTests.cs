@@ -325,8 +325,8 @@ public sealed class LibrarySearchQueryTests : IAsyncLifetime
     [Fact]
     public void Patterns_ShouldLookInTheCommentsWhenChosen()
     {
-        var any = LibrarySearchQuery.Parse("re:/fav(ou)?rite/", SearchFields.Default | SearchFields.Comments);
-        var comments = LibrarySearchQuery.Parse("comments:re:/fav(ou)?rite/");
+        var any = LibrarySearchQuery.Parse("re:/favou?rite/", SearchFields.Default | SearchFields.Comments);
+        var comments = LibrarySearchQuery.Parse("comments:re:/favou?rite/");
 
         any.MatchesPatterns("Intro", null, null, "my favourite part").Should().BeTrue();
         comments.MatchesPatterns("favourite", null, null, "nothing").Should().BeFalse();
