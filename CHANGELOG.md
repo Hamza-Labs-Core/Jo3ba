@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Also rename its folder on disk** in the Rename dialog of a channel, or of a playlist with a download folder of its own, as Tartube does. The folder is renamed in one step (never copied), and every path the library stores in it follows: videos, thumbnails, info files, subtitles, download folders and queued downloads. The channel then downloads into the renamed folder. Nothing changes when a folder of the new name is there, while a check runs, while a download of it runs, waits or is paused, or when the folder can't be renamed; if saving fails, the folder gets its old name back.
+- **Export folder…** in a library folder's right-click menu saves that folder on its own: its subfolders, channels, playlists and videos, in the usual export format (so **Import Data…** reads it), or as CSV or a URL list.
 - Playlist order in download profiles: normal, reversed (oldest first) or random, used when a channel or playlist is checked. With reversed or random order, "stop after N known videos" is not used, since known videos no longer come first.
 - **Geo-restriction bypass** and **User agent** in Settings → Network → Advanced. Leave yt-dlp's default, always or never bypass, or pretend to be in a country (a two-letter code). Both are used for downloads and checks; a download profile's extra arguments win over them.
 - **Quit Jo3ba when all downloads finish** in Settings → Downloads, and **Quit Jo3ba when this run finishes** in a schedule's Advanced options. Jo3ba shows a notice and waits 30 seconds, with **Stay open** to cancel. It quits Jo3ba only, never the computer.

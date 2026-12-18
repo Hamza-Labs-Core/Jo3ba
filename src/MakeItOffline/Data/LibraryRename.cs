@@ -25,7 +25,7 @@ public sealed record VideoRenameResult(string Title, string? FilePath, int Files
 /// <see cref="Video.Title"/> (the search index follows it) and the site's title is kept in <see cref="Video.OriginalTitle"/>.
 /// Optionally the video's file and the files that go with it are renamed too.
 /// </summary>
-public sealed class LibraryRename
+public sealed partial class LibraryRename
 {
     /// <summary>The longest name or title that can be given.</summary>
     public const int MaxNameLength = 200;
