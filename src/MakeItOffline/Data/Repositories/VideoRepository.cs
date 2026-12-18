@@ -622,7 +622,8 @@ public partial class VideoRepository : IVideoRepository
         if (filter.Downloaded is { } downloaded)
         {
             query = downloaded ? query.Where(v => !string.IsNullOrEmpty(v.FilePath))
-                : query.Where(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath));
+                // A video whose file was deleted (auto-delete, or "Delete video file only") is not downloaded either
+                : query.Where(v => (v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)) || v.FileRemovedAt != null);
         }
 
         if (filter.LivestreamsOnly)
@@ -704,7 +705,7 @@ public partial class VideoRepository : IVideoRepository
     private const string SystemViewCountsSql = """
         SELECT
             COUNT(*) AS "All",
-            COALESCE(SUM(CASE WHEN v."Status" <> @complete AND (v."FilePath" IS NULL OR v."FilePath" = '') THEN 1 ELSE 0 END), 0) AS "NotDownloaded",
+            COALESCE(SUM(CASE WHEN (v."Status" <> @complete AND (v."FilePath" IS NULL OR v."FilePath" = '')) OR v."FileRemovedAt" IS NOT NULL THEN 1 ELSE 0 END), 0) AS "NotDownloaded",
             COALESCE(SUM(v."IsNew"), 0) AS "New",
             COALESCE(SUM(COALESCE(w."Started", 0)), 0) AS "ContinueWatching",
             COALESCE(SUM(v."IsWatchLater"), 0) AS "WatchLater",

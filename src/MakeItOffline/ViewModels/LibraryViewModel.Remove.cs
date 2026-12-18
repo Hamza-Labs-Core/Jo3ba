@@ -14,8 +14,9 @@ namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
 /// Removing videos from the library: one video (its row button, its menu, the Delete key) or the ticked videos
-/// (Remove… in select mode, or the Delete key). The question offers "Remove from library" and "Remove and delete files",
-/// with how many files that deletes and their size.
+/// (Remove… in select mode, or the Delete key). The question offers "Remove from library", "Remove and delete files"
+/// and "Delete video file only" (the video stays in the library, not downloaded), with how many files that deletes
+/// and their size.
 /// </summary>
 public partial class LibraryViewModel
 {
@@ -43,6 +44,7 @@ public partial class LibraryViewModel
     [NotifyPropertyChangedFor(nameof(DeleteFilesSummary))]
     [NotifyPropertyChangedFor(nameof(CanDeletePendingFiles))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmDeleteVideoAndFilesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmDeleteVideoFileOnlyCommand))]
     private VideoFilesPlan? _deleteFilesPlan;
 
     public bool IsDeleteConfirmOpen => VideosPendingDelete is { Count: > 0 };
@@ -154,6 +156,68 @@ public partial class LibraryViewModel
     /// <summary>Removes the videos from the library and deletes their files.</summary>
     [RelayCommand(CanExecute = nameof(CanDeletePendingFiles))]
     private Task ConfirmDeleteVideoAndFilesAsync() => ConfirmPendingDeleteAsync(deleteFiles: true);
+
+    /// <summary>
+    /// Deletes only the video files and keeps the videos in the library, with their details, thumbnail and subtitles;
+    /// they then show as not downloaded (Tartube #692).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDeletePendingFiles))]
+    private async Task ConfirmDeleteVideoFileOnlyAsync()
+    {
+        var videos = VideosPendingDelete;
+        CancelDeleteVideo();
+        if (videos is not { Count: > 0 })
+            return;
+
+        _logger.LogInformation("Deleting the video files of {Count} videos, keeping them in the library", videos.Count);
+        var several = videos.Count > 1;
+        if (several)
+        {
+            IsPerformingBatchOperation = true;
+            BatchOperationStatus = Loc.T("Library.DeletingVideoFiles");
+        }
+
+        try
+        {
+            using var progress = new OperationProgress<BatchOperationProgress>(p =>
+            {
+                if (!several)
+                    return;
+                BatchOperationProgress = p.PercentageComplete;
+                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+            });
+
+            var ids = videos.Select(v => v.Id).ToList();
+            var remover = VideoRemover;
+            var result = await Task.Run(() => remover.DeleteVideoFilesAsync(ids, progress));
+            if (result.Problems.Count > 0)
+            {
+                ShowResult(Loc.F("Library.DeletedSomeVideoFilesKept", result.RemovedIds.Count, videos.Count,
+                    string.Join("; ", result.Problems)), isError: true);
+            }
+            else
+            {
+                var videoCount = result.RemovedIds.Count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", result.RemovedIds.Count);
+                ShowResult(Loc.F("Library.DeletedVideoFilesKept", videoCount, DiskSpace.Format(result.BytesFreed)));
+            }
+
+            await LoadPageAsync(CurrentPage);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting the video files of {Count} videos", videos.Count);
+            ShowResult(Loc.F("Library.CouldNotDeleteVideoFiles", ex.Message), isError: true);
+        }
+        finally
+        {
+            if (several)
+            {
+                IsPerformingBatchOperation = false;
+                BatchOperationStatus = null;
+                BatchOperationProgress = 0;
+            }
+        }
+    }
 
     private Task ConfirmPendingDeleteAsync(bool deleteFiles)
     {

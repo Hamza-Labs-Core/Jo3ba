@@ -1705,7 +1705,8 @@ public partial class DownloadService
                 if (videoData != null)
                 {
                     videoEntity.SetTitleFromSite(videoData.Title);
-                    videoEntity.Format = videoData.Extension;
+                    // The saved file's own extension: a remux or re-encode after the download changes it (Tartube #714)
+                    videoEntity.Format = FormatOfSavedFile(outputPath, videoData.Extension);
                     videoEntity.Quality = videoData.Format;
                     videoEntity.Duration = videoData.Duration.HasValue
                         ? TimeSpan.FromSeconds(videoData.Duration.Value)
@@ -4130,6 +4131,16 @@ public partial class DownloadService
     /// </summary>
     internal static void AddFinalPathOutput(OptionSet options, string file) =>
         options.AddCustomOption(FinalPathOption, file);
+
+    /// <summary>
+    /// The format the library shows for a finished download: the extension of the file yt-dlp saved, which a remux,
+    /// re-encode or audio extraction makes differ from the one it reported before the download; else the reported one.
+    /// </summary>
+    internal static string? FormatOfSavedFile(string? savedPath, string? reportedExtension)
+    {
+        var extension = string.IsNullOrWhiteSpace(savedPath) ? string.Empty : Path.GetExtension(savedPath).TrimStart('.');
+        return extension.Length > 0 ? extension.ToLowerInvariant() : reportedExtension;
+    }
 
     /// <summary>The yt-dlp option that writes the final file's path into a file.</summary>
     internal const string FinalPathOption = "--print-to-file after_move:filepath";

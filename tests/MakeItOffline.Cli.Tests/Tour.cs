@@ -92,6 +92,7 @@ internal sealed class Tour(AppFixture app)
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
         await TidyAsync();
+        await RenameFilesToFormatAsync();
         await RepairSplitDownloadsAsync();
 
         await DoAsync("click", "toggle:Select");
@@ -231,6 +232,13 @@ internal sealed class Tour(AppFixture app)
             await DoAsync("wait", "button:Dismiss");
             await LookAsync();
             await DoAsync("click", "button:Dismiss");
+
+            // Rename files to the file-name format, for this playlist only (it has no downloaded files)
+            await DoAsync("menu", row, "Rename files to the file-name format…");
+            await DoAsync("wait", "button:Close Rename files", "--timeout", "30");
+            await LookAsync();
+            await DoAsync("click", "button:Close Rename files");
+            await DoAsync("wait", "button:Close Rename files", "--gone");
         }
         finally
         {
@@ -594,6 +602,54 @@ internal sealed class Tour(AppFixture app)
         }
     }
 
+    /// <summary>
+    /// Library → Tools → Rename files to the file-name format: the preview, ticking, one file renamed, and undone.
+    /// Only the tour's own file is ticked, so the seeded files keep their names.
+    /// </summary>
+    private async Task RenameFilesToFormatAsync()
+    {
+        var file = Path.Combine(app.Downloads, "Tour old name.mp4");
+        var renamed = Path.Combine(app.Downloads, "Tour new name.mp4");
+        await File.WriteAllTextAsync(file, "video");
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = "https://www.youtube.com/watch?v=tourrename1", Title = "Tour new name", FilePath = file, Status = DownloadStatus.Complete, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await DoAsync("click", "button:Tools");
+            await DoAsync("click", "menuitem:Rename files to the file-name format…");
+            await DoAsync("wait", "text:Tour old name.mp4", "--timeout", "30");
+            await LookAsync();
+            await DoAsync("click", "#FileNameRefreshCheck");
+            await DoAsync("wait", "text:Tour old name.mp4", "--timeout", "30");
+            await DoAsync("click", "button:Tick all");
+            await DoAsync("click", "button:Tick none");
+            await DoAsync("click", "#FileNameRefreshPreview >> row:Tour old name.mp4 >> checkbox:*");
+            await DoAsync("click", "#FileNameRefreshRename");
+            await DoAsync("wait", "#FileNameRefreshUndo", "--timeout", "30");
+            await LookAsync();
+            if (!File.Exists(renamed))
+                throw new InvalidOperationException("Rename files did not give the tour's file its new name");
+            await DoAsync("click", "#FileNameRefreshUndo");
+            await DoAsync("wait", "#FileNameRefreshUndo", "--gone", "--timeout", "30");
+            await DoAsync("wait", "text:Tour old name.mp4", "--timeout", "30");
+            if (!File.Exists(file))
+                throw new InvalidOperationException("Undo did not give the tour's file its old name back");
+            await DoAsync("click", "button:Close Rename files");
+            await DoAsync("wait", "button:Close Rename files", "--gone");
+        }
+        finally
+        {
+            File.Delete(file);
+            File.Delete(renamed);
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Url == "https://www.youtube.com/watch?v=tourrename1").ExecuteDeleteAsync();
+        }
+    }
+
     private async Task DuplicatesAsync()
     {
         await using (var context = app.OpenDatabase())
@@ -788,6 +844,16 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "#TagEditorDialog >> button:Done");
         await DoAsync("wait", "#VideoListBox >> row:1 >> button:tourtag");
         await LookAsync();
+
+        // Tag with: the tag taken away and given back in one click each, like a mark
+        await DoAsync("menu", "#VideoListBox >> row:1", "Tag with", "tourtag");
+        await DoAsync("wait", "#VideoListBox >> row:1 >> button:tourtag", "--gone");
+        await DoAsync("menu", "#VideoListBox >> row:1", "Tag with", "tourtag");
+        await DoAsync("wait", "#VideoListBox >> row:1 >> button:tourtag");
+        // The menu seen while it has its Tag with entry
+        await DoAsync("contextmenu", "#VideoListBox >> row:1");
+        await LookAsync();
+        await DoAsync("press", "Escape");
 
         // More tags than the section shows at first
         await app.SeedTagsAsync("Tour extra tag", 21);

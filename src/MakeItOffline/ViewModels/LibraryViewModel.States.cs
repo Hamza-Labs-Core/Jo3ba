@@ -342,6 +342,9 @@ public partial class LibraryViewModel
             var summary = audit.NewlyMarkedCount == 0 && audit.RestoredOnDiskIds.Count == 0
                 ? Loc.F("Library.CheckedDownloadedFileSNo", audit.CheckedLocalFiles)
                 : Loc.F("Library.CheckedFileSMissingOn", audit.CheckedLocalFiles, audit.MissingOnDiskIds.Count, audit.UnavailableOnlineIds.Count, audit.RestoredOnDiskIds.Count);
+            // Files remuxed, converted or renamed after the download: the library now points at them
+            if (audit.Relinked.Count > 0)
+                summary += " " + Loc.F("Library.FoundFilesUnderAnotherName", audit.Relinked.Count);
             ShowResult(summary);
         }
         catch (Exception ex)

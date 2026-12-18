@@ -270,6 +270,10 @@
                                   ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo2}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RepairSplitForSidebarItemCommand}"
                                   CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameFilesForSidebarItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{DynamicResource Loc.Library.AddChannelToLibraryFolder}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.AllOfItsVideosShow}"
@@ -437,6 +441,10 @@
                         <MenuItem Header="{DynamicResource Loc.Library.RepairSplitDownloads}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RepairSplitForSidebarItemCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameFilesForSidebarItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.FavoriteMenuHeader, FallbackValue=''}"
@@ -646,6 +654,9 @@
               <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}"
                         Command="{Binding TidyFilesCommand}"
                         ToolTip.Tip="{DynamicResource Loc.Tidy.MenuItemTip}" />
+              <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}"
+                        Command="{Binding RenameFilesToFormatCommand}"
+                        ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemTip}" />
               <MenuItem Header="{DynamicResource Loc.Library.RepairSplit}"
                         Command="{Binding RepairSplitDownloadsCommand}"
                         ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeDownloadsSplit}" />
@@ -1304,7 +1315,7 @@
                       Height="94"
                       RenderOptions.BitmapInterpolationMode="LowQuality">
                 <Border.ContextMenu>
-                  <ContextMenu>
+                  <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
                     <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
                               AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
                               CommandParameter="{Binding}"
@@ -1343,6 +1354,10 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FolderId, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <MenuItem x:Name="QuickTagMenu"
+                              Header="{DynamicResource Loc.Library.QuickTag}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.QuickTagTip}"
+                              IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).HasTags}" />
                     <MenuItem Header="{DynamicResource Loc.Library.Tags}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).EditTagsCommand}"
                               CommandParameter="{Binding}" />
@@ -1638,9 +1653,9 @@
                               Padding="6,1"
                               Margin="0,0,8,2"
                               VerticalAlignment="Center"
-                              ToolTip.Tip="Auto-delete removed the files; right-click > Download again brings it back"
+                              ToolTip.Tip="{DynamicResource Loc.Library.FileDeletedTip}"
                               IsVisible="{Binding IsFileRemoved}">
-                        <TextBlock Text="{DynamicResource Loc.Library.RemovedAutoDelete}"
+                        <TextBlock Text="{DynamicResource Loc.Library.FileDeleted}"
                                    FontSize="11"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                       </Border>
@@ -1843,7 +1858,7 @@
                         PointerPressed="GalleryCard_PointerPressed"
                         ClipToBounds="True">
                   <Border.ContextMenu>
-                    <ContextMenu>
+                    <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
                       <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
                                 AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
                                 CommandParameter="{Binding}"
@@ -1881,6 +1896,10 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FolderId, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <MenuItem x:Name="QuickTagMenu"
+                                Header="{DynamicResource Loc.Library.QuickTag}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.QuickTagTip}"
+                                IsVisible="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).HasTags}" />
                       <MenuItem Header="{DynamicResource Loc.Library.Tags}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).EditTagsCommand}"
                                 CommandParameter="{Binding}" />
@@ -2118,9 +2137,9 @@
                                   Margin="4"
                                   Padding="4,1"
                                   CornerRadius="3"
-                                  ToolTip.Tip="Auto-delete removed the files; right-click > Download again brings it back"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.FileDeletedTip}"
                                   IsVisible="{Binding IsFileRemoved}">
-                            <TextBlock Text="{DynamicResource Loc.Library.RemovedAutoDelete}"
+                            <TextBlock Text="{DynamicResource Loc.Library.FileDeleted}"
                                        FontSize="11"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                           </Border>
@@ -2710,6 +2729,11 @@
             <Button Content="{DynamicResource Loc.Action.Cancel}"
                     Margin="0,0,8,4"
                     Command="{Binding CancelDeleteVideoCommand}" />
+            <Button Content="{DynamicResource Loc.Library.DeleteFileOnly}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.DeleteFileOnly}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.DeleteFileOnlyHint}"
+                    Margin="0,0,8,4"
+                    Command="{Binding ConfirmDeleteVideoFileOnlyCommand}" />
             <Button Content="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
                     AutomationProperties.Name="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
                     ToolTip.Tip="{DynamicResource Loc.Library.RemoveAndDeleteFilesHint}"

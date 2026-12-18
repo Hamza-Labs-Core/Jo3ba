@@ -254,7 +254,8 @@ channel or playlist with **Download profile…** → **Its own file names** in i
 - Which rules apply: a channel's or playlist's own file names first, then its download profile's, then Settings.
   Each level is used whole. When a video is in more than one playlist, the playlist with its own file names wins.
 - A playlist index in the name is the video's place in that playlist in the library.
-- Files already downloaded keep their names, and the library finds files with any name.
+- Files already downloaded keep their names, and the library finds files with any name. To give them the names the
+  format gives them now, use **Rename files to the file-name format…** (see [Tools](#tools)).
 
 ---
 
@@ -262,8 +263,8 @@ channel or playlist with **Download profile…** → **Its own file names** in i
 
 The Library lists the videos in your library. The left sidebar lists your channels and playlists, with
 **Filter libraries…** and **All Videos** at the top. Right-click a channel or playlist there for its actions,
-such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**
-and **Auto-delete…**.
+such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**,
+**Rename files to the file-name format…** and **Auto-delete…**.
 
 ### Views
 
@@ -272,8 +273,13 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 **Livestreams**, **Archived**, **Video clips** and **Temporary**. Each view shows how many videos it has.
 
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
+- **Not downloaded** lists videos without a file, including those whose file was deleted with **Delete video file
+  only** or by auto-delete.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
-  files** checks every downloaded video again.
+  files** checks every downloaded video again. When a video's file is gone but its folder has the same name with
+  another extension (it was remuxed, re-encoded or converted after the download), or one file with the video's ID in
+  brackets in its name (it was renamed), the library points at that file instead and the video is not missing.
+  Unfinished pieces and files another video of the library uses are never taken.
 - **Livestreams** lists streams that have not started yet or are live now.
 - **Archived** lists the videos you archived with **Archive (keep)** in a video's menu. Auto-delete keeps them.
   **Unarchive** takes a video out.
@@ -363,12 +369,17 @@ their metadata, mark them downloaded or not downloaded, **Remove…** them, or *
 
 Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**, **Download and watch**,
 **Open in browser**, **Open via mirror**,
-**Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
+**Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tag with**, **Tags…**,
 **Convert format…** (needs FFmpeg; choose a preset, an encoder speed and a file-name ending such as `_small`, and
 **Save options** to keep them under a name), **Refresh metadata**, **Comments…**, **Get comments**, **Timestamps…**,
 **Create clips…** and **Remove slices…** (both need FFmpeg), **Mark as downloaded**
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
 **Remove from library…**.
+
+**Tag with** works like marks of your own (Tartube's Mark video menu, with your own marks): it lists your tags, the
+video's own ticked, and a click ticks or unticks one. It lists the video's tags and your most used ones, up to 15; use
+**Tags…** for the rest or to make a new tag. Click a tag in **Organize → Tags**, or a tag on a row, to see only the
+videos with that tag.
 
 **Details…** shows everything about the video and lets you change it: edit its description and marks (favourite, new,
 watch later, bookmarked, watched) and press **Save properties**, or use **Change file…** to pick the file on disk that
@@ -436,6 +447,10 @@ Jo3ba asks first. The question names the videos, and how many of their files are
 - **Remove and delete files**: the videos leave the library and their files are deleted. This is the video file
   and the side files Jo3ba wrote for it: the thumbnail, the `.info.json` file, subtitles, the description and an
   unfinished download. Other files in the folder are not touched. The button is off when no file is on disk.
+- **Delete video file only**: only the video file (and an unfinished download) is deleted, to free space. The video
+  stays in the library with its details, description, thumbnail, info file and subtitles, and is marked **File
+  deleted**. It is then in the **Not downloaded** view, checks of its channel don't queue it again, and **Download
+  again** in its menu gets it back.
 
 Deleted files go to the Recycle Bin on Windows and to the Trash on macOS and Linux. A file on another drive than
 your home folder on macOS or Linux is deleted for good, and so is a file on a network drive on Windows. A file that another video in the library also uses is
@@ -481,6 +496,16 @@ The **Tools** menu in the Library header has:
   and the window says so, with **Open FFmpeg settings**, which opens Settings → Tools & updates to install FFmpeg or
   choose where it is. Back in Tidy files, the option turns on by itself. If ffprobe goes missing before a scan, the
   result says the check was skipped.
+- **Rename files to the file-name format…**: files downloaded before you changed the file-name format keep their old
+  names; this gives them the names the format gives them now. It is also in a channel's or playlist's menu in the
+  Library's sidebar, for only its videos. Each new name comes from the video's saved details (its `.info.json`, or
+  else what the library knows: title, ID, uploader, channel, upload date, length) and the file-name rules its download
+  would use now (the channel's or playlist's own, else its download profile's, else Settings). The extension and the
+  folder stay, and the thumbnail, info file, description and subtitles named after the video are renamed with it.
+  The window lists every file whose name would change; a file whose new name is taken (by a file on disk or another
+  video in the list) or cannot be a file name is shown with the reason and left alone. Untick any you want to keep and
+  choose **Rename**. If one file of a video can't be renamed, that video's files are put back. **Undo** gives the
+  files their old names back while the window is open.
 - **Repair Split**: finds downloads left as separate video and audio files (such as `.f137.mp4` and `.f140.m4a`)
   and merges them with FFmpeg without re-encoding. Choose a folder and options, then **Scan Folders**. Per row:
   **Merge**, **Check & Delete Splits** (deletes the pieces only after the merged file is checked with ffprobe),

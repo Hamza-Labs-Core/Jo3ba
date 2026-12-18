@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
@@ -46,8 +48,13 @@ public interface IVideoStateService
     /// <summary>Marks videos as missing (removed online or missing on disk) or clears the missing flag. Returns how many changed.</summary>
     Task<int> SetMissingAsync(IReadOnlyCollection<int> videoIds, bool isMissing, string? reason = null);
 
-    /// <summary>Audits library videos in parallel for missing local files and unavailable/removed download errors, updating <see cref="Video.IsMissing"/>.</summary>
-    Task<MissingVideoAuditResult> ScanMissingVideosAsync(Func<string, bool>? fileExists = null);
+    /// <summary>
+    /// Audits library videos in parallel for missing local files and unavailable/removed download errors, updating
+    /// <see cref="Video.IsMissing"/>. A video whose file is gone but is found under another name in its folder (another
+    /// extension, or the video's ID in the name) is pointed at that file instead (<paramref name="listFolder"/>).
+    /// </summary>
+    Task<MissingVideoAuditResult> ScanMissingVideosAsync(Func<string, bool>? fileExists = null,
+        Func<string, IReadOnlyList<string>?>? listFolder = null);
 }
 
 /// <inheritdoc />
@@ -247,7 +254,8 @@ public sealed class VideoStateService : IVideoStateService
         return changed;
     }
 
-    public async Task<MissingVideoAuditResult> ScanMissingVideosAsync(Func<string, bool>? fileExists = null)
+    public async Task<MissingVideoAuditResult> ScanMissingVideosAsync(Func<string, bool>? fileExists = null,
+        Func<string, IReadOnlyList<string>?>? listFolder = null)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         _logger.LogInformation("Starting missing videos audit across library");
@@ -260,8 +268,49 @@ public sealed class VideoStateService : IVideoStateService
                 || (v.Status == DownloadStatus.Failed && !v.IsMissing && v.ErrorMessage != null && v.ErrorMessage != ""))
             .ToListAsync();
 
-        var audit = await Task.Run(() => MissingVideoDetector.Audit(candidates, fileExists));
+        // A file another library video records is never taken for this one. Paths are compared in memory: stored
+        // paths may differ in case or slashes, which SQL would take for other paths
+        var recorded = (await context.Videos.AsNoTracking()
+                .Where(v => v.FilePath != null && v.FilePath != "")
+                .Select(v => v.FilePath!)
+                .ToListAsync())
+            .Select(NormalizePath)
+            .Where(p => p != null)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var listings = new ConcurrentDictionary<string, IReadOnlyList<string>?>(StringComparer.OrdinalIgnoreCase);
+        var list = listFolder ?? MissingVideoDetector.ListFolder;
+        string? FindRenamed(Video video) => MissingVideoDetector.FindRenamedFile(video.FilePath!,
+            DuplicateDetectionService.ExtractId(video.Url), folder => listings.GetOrAdd(folder, list),
+            file => NormalizePath(file) is { } full && recorded.Contains(full));
+
+        var audit = await Task.Run(() => MissingVideoDetector.Audit(candidates, fileExists, FindRenamed));
         var now = DateTime.UtcNow;
+
+        foreach (var relink in audit.Relinked)
+        {
+            long? size = null;
+            try
+            {
+                size = new FileInfo(relink.NewPath).Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                _logger.LogDebug("Could not read the size of {Path}: {Error}", relink.NewPath, ex.Message);
+            }
+
+            var format = Path.GetExtension(relink.NewPath).TrimStart('.').ToLowerInvariant();
+            await context.Videos
+                .Where(v => v.Id == relink.VideoId)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(v => v.FilePath, relink.NewPath)
+                    .SetProperty(v => v.FileSizeBytes, v => size ?? v.FileSizeBytes)
+                    .SetProperty(v => v.Format, format)
+                    .SetProperty(v => v.IsMissing, false)
+                    .SetProperty(v => v.MissingDetectedAt, (DateTime?)null)
+                    .SetProperty(v => v.MissingReason, (string?)null));
+            _logger.LogInformation("Found the file of VideoId={VideoId} under another name: {OldPath} is now {NewPath}",
+                relink.VideoId, relink.OldPath, relink.NewPath);
+        }
 
         if (audit.MissingOnDiskIds.Count > 0)
         {
@@ -295,8 +344,8 @@ public sealed class VideoStateService : IVideoStateService
 
         sw.Stop();
         _logger.LogInformation(
-            "Missing videos audit finished in {DurationMs}ms: CheckedLocal={Checked}, MissingOnDisk={MissingDisk}, UnavailableOnline={Unavailable}, Restored={Restored}",
-            sw.ElapsedMilliseconds, audit.CheckedLocalFiles, audit.MissingOnDiskIds.Count, audit.UnavailableOnlineIds.Count, audit.RestoredOnDiskIds.Count);
+            "Missing videos audit finished in {DurationMs}ms: CheckedLocal={Checked}, MissingOnDisk={MissingDisk}, UnavailableOnline={Unavailable}, Restored={Restored}, FoundUnderAnotherName={Relinked}",
+            sw.ElapsedMilliseconds, audit.CheckedLocalFiles, audit.MissingOnDiskIds.Count, audit.UnavailableOnlineIds.Count, audit.RestoredOnDiskIds.Count, audit.Relinked.Count);
         return audit;
     }
 
@@ -338,5 +387,17 @@ public sealed class VideoStateService : IVideoStateService
         _logger.LogInformation("Marked {Changed} of {Count} videos as {State} ({Unknown} not in the library)",
             changed, ids.Count, state, ids.Count - videos.Count);
         return changed;
+    }
+
+    private static string? NormalizePath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 }
