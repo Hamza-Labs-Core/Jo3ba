@@ -40,12 +40,13 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       IsVisible="{Binding HasFolders}">
+          <!-- The scrollbar is drawn over the tree, so the right padding keeps the counts clear of it -->
           <TreeView x:Name="FolderTree"
                     ItemsSource="{Binding RootFolders}"
                     SelectedItem="{Binding SelectedNode}"
                     Background="Transparent"
                     BorderThickness="0"
-                    Padding="2">
+                    Padding="2,2,14,2">
 
           <TreeView.DataTemplates>
             <TreeDataTemplate DataType="vm:FolderViewModel" ItemsSource="{Binding Items}">

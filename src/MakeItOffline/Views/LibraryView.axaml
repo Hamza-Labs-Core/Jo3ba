@@ -192,13 +192,14 @@
 
         <!-- Row 3: Full-Height Virtualized Libraries List (Channels + standalone Playlists) -->
         <Panel Grid.Row="3">
+          <!-- The scrollbar is drawn over the list, so the right padding keeps the counts and warnings clear of it -->
           <ListBox x:Name="LibrariesListBox"
                    AutomationProperties.Name="{DynamicResource Loc.Library.LibrariesList}"
                    ItemsSource="{Binding FilteredLibraries}"
                    SelectedItem="{Binding SelectedLibraryEntry}"
                    Background="Transparent"
                    BorderThickness="0"
-                   Padding="0"
+                   Padding="0,0,12,0"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.KeyBindings>
               <KeyBinding Gesture="F2" Command="{Binding RenameSelectedLibraryItemCommand}" />
