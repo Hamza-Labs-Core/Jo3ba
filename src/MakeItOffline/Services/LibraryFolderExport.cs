@@ -6,8 +6,9 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// One library folder of an export, on its own (Tartube's export of a folder): the folder and its subfolders, the
-/// channels and playlists in them, and the videos the folder shows (filed in it, or of those channels and playlists).
+/// One part of an export, on its own (Tartube's export of a folder, channel or playlist). A library folder brings its
+/// subfolders, the channels and playlists in them, and the videos the folder shows (filed in it, or of those channels
+/// and playlists). A channel brings its videos and its playlists (with their videos); a playlist brings its videos.
 /// The channels those videos and playlists belong to come too, without a library folder, so the videos keep their
 /// channel. Tags, collections and download profiles come as far as these use them; rules, schedules and settings do
 /// not. It is a file of the usual format, so Import Data reads it.
@@ -31,18 +32,61 @@ public static class LibraryFolderExport
         var folders = full.Folders.Where(f => InFolder(f.Path)).ToList();
         var channels = full.Channels.Where(c => InFolder(c.LibraryFolderPath)).ToList();
         var playlists = full.Playlists.Where(p => InFolder(p.LibraryFolderPath)).ToList();
+        return Build(full, folders, channels, playlists, v => InFolder(v.FolderPath), InFolder, $"Library folder: {root}");
+    }
 
+    /// <summary>
+    /// The channel at <paramref name="channelUrl"/> on its own: its videos and its playlists (with their videos). No
+    /// library folders: the channel, its playlists and its videos come without one. Null when the channel is not in
+    /// <paramref name="full"/>, a whole-library export made for this whose items are reused.
+    /// </summary>
+    public static LibraryExport? ForChannel(LibraryExport full, string channelUrl)
+    {
+        var channel = full.Channels.FirstOrDefault(c => string.Equals(c.Url, channelUrl, StringComparison.Ordinal));
+        if (channel == null)
+            return null;
+
+        var playlists = full.Playlists.Where(p => string.Equals(p.ChannelUrl, channelUrl, StringComparison.Ordinal)).ToList();
+        return Build(full, [], [channel], playlists, _ => false, _ => false, $"Channel: {channel.Name}");
+    }
+
+    /// <summary>
+    /// The playlist at <paramref name="playlistUrl"/> on its own: its videos, and the channels of the playlist and of
+    /// its videos. No library folders. Null when the playlist is not in <paramref name="full"/>, a whole-library export
+    /// made for this whose items are reused.
+    /// </summary>
+    public static LibraryExport? ForPlaylist(LibraryExport full, string playlistUrl)
+    {
+        var playlist = full.Playlists.FirstOrDefault(p => string.Equals(p.Url, playlistUrl, StringComparison.Ordinal));
+        if (playlist == null)
+            return null;
+
+        return Build(full, [], [], [playlist], _ => false, _ => false, $"Playlist: {playlist.Name}");
+    }
+
+    /// <summary>
+    /// The export of <paramref name="folders"/>, <paramref name="channels"/> and <paramref name="playlists"/>: their
+    /// videos and the videos <paramref name="filedHere"/> takes, and what these use. Library folder paths that
+    /// <paramref name="keepFolderPath"/> refuses are cleared, as those folders are not part of the export.
+    /// </summary>
+    private static LibraryExport Build(LibraryExport full, List<ExportFolder> folders, List<ExportChannel> channels,
+        List<ExportPlaylist> playlists, Func<ExportVideo, bool> filedHere, Func<string?, bool> keepFolderPath, string description)
+    {
         var channelUrls = new HashSet<string>(channels.Select(c => c.Url), StringComparer.Ordinal);
         var playlistVideoUrls = new HashSet<string>(playlists.SelectMany(p => p.VideoUrls), StringComparer.Ordinal);
         var videos = full.Videos
-            .Where(v => InFolder(v.FolderPath)
+            .Where(v => filedHere(v)
                         || (v.ChannelUrl != null && channelUrls.Contains(v.ChannelUrl))
                         || playlistVideoUrls.Contains(v.Url))
             .ToList();
-        foreach (var video in videos.Where(v => !InFolder(v.FolderPath)))
+        foreach (var video in videos.Where(v => !keepFolderPath(v.FolderPath)))
             video.FolderPath = null; // filed in another folder: that folder is not part of this export
+        foreach (var channel in channels.Where(c => !keepFolderPath(c.LibraryFolderPath)))
+            channel.LibraryFolderPath = null;
+        foreach (var playlist in playlists.Where(p => !keepFolderPath(p.LibraryFolderPath)))
+            playlist.LibraryFolderPath = null;
 
-        // The channels of these videos and playlists, so they keep their channel; outside the folder they have none
+        // The channels of these videos and playlists, so they keep their channel; outside the export they have no folder
         var neededChannels = videos.Select(v => v.ChannelUrl).Concat(playlists.Select(p => p.ChannelUrl))
             .Where(url => url != null && !channelUrls.Contains(url))
             .ToHashSet(StringComparer.Ordinal);
@@ -72,7 +116,7 @@ public static class LibraryFolderExport
                 Version = full.Metadata.Version,
                 ExportedAt = full.Metadata.ExportedAt,
                 ApplicationVersion = full.Metadata.ApplicationVersion,
-                Description = $"Library folder: {root}"
+                Description = description
             },
             Settings = null,
             Videos = videos,

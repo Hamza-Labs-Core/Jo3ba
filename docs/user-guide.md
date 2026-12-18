@@ -277,6 +277,12 @@ playlists in it and the videos it shows, with their tags and collections. The ch
 Save it as JSON to bring it into another library with **Settings → Import Data…**, or as a CSV spreadsheet or a list
 of URLs. Rules, schedules, settings and site logins are not part of it.
 
+A single channel or playlist can be exported the same way: choose **Export…** in its menu in **Subscriptions**
+(right-click the row, or its **⋯** button), in the Library's sidebar, or on its line in the library folder tree. A
+channel brings its videos and its playlists; a playlist brings its videos. The channels of those videos, and the tags,
+collections and download profiles they use, come too. Library folders, rules, schedules, settings and site logins
+do not. Importing the file twice adds nothing twice.
+
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
 their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
 

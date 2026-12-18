@@ -40,6 +40,20 @@ public interface ILibraryExportService
     Task<LibraryExport> ExportFolderToStreamAsync(int folderId, Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Export one channel on its own (its videos and playlists; see <see cref="LibraryFolderExport.ForChannel"/>) in the
+    /// usual format, so Import Data reads it. Never rules, schedules, settings or site logins.
+    /// </summary>
+    /// <exception cref="System.InvalidOperationException">There is no such channel.</exception>
+    Task<LibraryExport> ExportChannelToStreamAsync(int channelId, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Export one playlist on its own (its videos; see <see cref="LibraryFolderExport.ForPlaylist"/>) in the usual
+    /// format, so Import Data reads it. Never rules, schedules, settings or site logins.
+    /// </summary>
+    /// <exception cref="System.InvalidOperationException">There is no such playlist.</exception>
+    Task<LibraryExport> ExportPlaylistToStreamAsync(int playlistId, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Import a library from a JSON file
     /// </summary>
     /// <param name="filePath">Path to the export JSON file</param>

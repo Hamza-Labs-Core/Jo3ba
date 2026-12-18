@@ -315,6 +315,7 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.SourceChosen += OnLibraryFolderSourceChosen;
         FolderTreeViewModel.ContentChanged += (_, _) => _ = LoadPageAsync(CurrentPage);
         FolderTreeViewModel.ExportRequested += (_, folder) => _ = ExportLibraryFolderAsync(folder);
+        FolderTreeViewModel.ExportSourceRequested += (_, source) => _ = ExportLibraryFolderSourceAsync(source);
 
         // Initialize batch operation service if not provided
         if (batchOperationService == null)

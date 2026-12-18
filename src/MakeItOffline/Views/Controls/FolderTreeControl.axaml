@@ -172,6 +172,10 @@
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ItsVideosAndFilesStay}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RemoveSourceCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
+                              ToolTip.Tip="{DynamicResource Loc.SourceExport.SourceTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ExportSourceCommand}"
+                              CommandParameter="{Binding}" />
                   </ContextMenu>
                 </Border.ContextMenu>
               </Border>

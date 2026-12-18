@@ -101,14 +101,30 @@ public partial class DataTransferViewModel : ViewModelBase
     }
 
     /// <summary>Writes one library folder on its own to a file and says what was written, or what went wrong.</summary>
-    public static async Task<(bool Success, string Message)> ExportFolderAsync(ILibraryExportService export, int folderId,
-        string folderName, string path)
+    public static Task<(bool Success, string Message)> ExportFolderAsync(ILibraryExportService export, int folderId,
+        string folderName, string path) =>
+        ExportPartAsync("library folder", folderId, path,
+            stream => export.ExportFolderToStreamAsync(folderId, stream),
+            meta => Loc.F("LibraryFolderExport.Exported", folderName, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
+
+    /// <summary>
+    /// Export… of a channel or playlist: writes it on its own to a file and says what was written, or what went wrong.
+    /// </summary>
+    public static Task<(bool Success, string Message)> ExportSourceAsync(ILibraryExportService export, bool isChannel,
+        int id, string name, string path) =>
+        ExportPartAsync(isChannel ? "channel" : "playlist", id, path,
+            stream => isChannel ? export.ExportChannelToStreamAsync(id, stream) : export.ExportPlaylistToStreamAsync(id, stream),
+            meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
+
+    /// <summary>Writes one part of the library to a file and says what was written, or what went wrong.</summary>
+    private static async Task<(bool Success, string Message)> ExportPartAsync(string kind, int id, string path,
+        Func<Stream, Task<LibraryExport>> exportTo, Func<ExportMetadata, string> describe)
     {
         var logger = LoggerService.ForContext<DataTransferViewModel>();
         var existed = File.Exists(path);
         try
         {
-            logger.LogInformation("Exporting library folder {FolderId} to {Path}", folderId, path);
+            logger.LogInformation("Exporting {Kind} {Id} to {Path}", kind, id, path);
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
@@ -118,28 +134,27 @@ public partial class DataTransferViewModel : ViewModelBase
             LibraryExport written;
             if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
             {
-                written = await export.ExportFolderToStreamAsync(folderId, Stream.Null);
+                written = await exportTo(Stream.Null);
                 await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatCsv(written), System.Text.Encoding.UTF8);
             }
             else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {
-                written = await export.ExportFolderToStreamAsync(folderId, Stream.Null);
+                written = await exportTo(Stream.Null);
                 await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatPlainTextUrls(written).Content, System.Text.Encoding.UTF8);
             }
             else
             {
                 await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
-                written = await export.ExportFolderToStreamAsync(folderId, stream);
+                written = await exportTo(stream);
             }
 
-            var meta = written.Metadata;
-            var message = Loc.F("LibraryFolderExport.Exported", folderName, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path);
-            logger.LogInformation("Library folder export finished: {Message}", message);
+            var message = describe(written.Metadata);
+            logger.LogInformation("Export of {Kind} {Id} finished: {Message}", kind, id, message);
             return (true, message);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Export of library folder {FolderId} to {Path} failed", folderId, path);
+            logger.LogError(ex, "Export of {Kind} {Id} to {Path} failed", kind, id, path);
             // A file this export started is not left half written
             if (!existed)
             {
