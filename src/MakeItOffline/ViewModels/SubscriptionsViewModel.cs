@@ -1563,6 +1563,19 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [ObservableProperty]
     private ChannelStatistics? _detailsStats = null;
 
+    /// <summary>The download history graph of the channel in the details panel; read when its tab is opened.</summary>
+    [ObservableProperty]
+    private DownloadHistoryViewModel? _detailsHistory = null;
+
+    /// <summary>Reads the download history of a channel; the app's own, or the one a test gives.</summary>
+    internal IDownloadHistoryService? HistoryService
+    {
+        get => _historyService ??= App.ServiceProvider?.GetService<IDownloadHistoryService>();
+        set => _historyService = value;
+    }
+
+    private IDownloadHistoryService? _historyService;
+
     [ObservableProperty]
     private bool _isRefreshingAvatar = false;
 
@@ -1733,6 +1746,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         DetailsChannel = channel;
         DetailsStats = null;
+        DetailsHistory = HistoryService is { } history ? new DownloadHistoryViewModel(history, channel.Id) : null;
         ChannelVideos.Clear();
 
         try
@@ -1849,6 +1863,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         IsChannelDetailsOpen = false;
         DetailsChannel = null;
         DetailsStats = null;
+        DetailsHistory = null;
         ChannelVideos.Clear();
     }
 

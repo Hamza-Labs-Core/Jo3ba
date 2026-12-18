@@ -707,6 +707,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Settings > Storage: drives, Analyze, the free-space limit and auto-delete.</summary>
     public ViewModels.Settings.StorageSettingsViewModel Storage { get; }
 
+    /// <summary>Settings > Library &amp; storage > Download history: the whole library's graph, read when first shown.</summary>
+    public DownloadHistoryViewModel DownloadHistory { get; }
+
     private readonly System.Threading.Timer? _diskSpaceTimer;
 
     partial void OnSettingsChanged(AppSettings value) => Backups?.Refresh();
@@ -803,6 +806,8 @@ public partial class MainWindowViewModel : ViewModelBase
         Storage = new ViewModels.Settings.StorageSettingsViewModel(() => Settings, new StorageOverview(_contextFactory),
             App.ServiceProvider?.GetService<IAutoDeleteService>() ?? new AutoDeleteService(_contextFactory, () => Settings),
             OperationsHistoryService.Instance);
+        DownloadHistory = new DownloadHistoryViewModel(
+            App.ServiceProvider?.GetService<IDownloadHistoryService>() ?? new DownloadHistoryService(_contextFactory), channelId: null);
 
         // A drive below the free-space limit pauses the queue; say so once (Resume all starts it again), also as an
         // OS notification when those are on
@@ -992,6 +997,7 @@ public partial class MainWindowViewModel : ViewModelBase
         InitializeSiteLogins(_contextFactory);
         Storage = new ViewModels.Settings.StorageSettingsViewModel(() => Settings, new StorageOverview(_contextFactory),
             new AutoDeleteService(_contextFactory, () => Settings));
+        DownloadHistory = new DownloadHistoryViewModel(new DownloadHistoryService(_contextFactory), channelId: null);
 
         // Initialize library view model
         _libraryViewModel = new LibraryViewModel(_videoRepository, _contextFactory,

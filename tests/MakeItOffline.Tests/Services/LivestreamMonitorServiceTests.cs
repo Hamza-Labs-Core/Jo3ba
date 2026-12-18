@@ -143,6 +143,45 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
             .Which.Should().Contain("1 went live");
     }
 
+    private sealed class CountingAlarm : ILivestreamAlarm
+    {
+        private readonly LivestreamAlarm _real;
+
+        public CountingAlarm(LivestreamAlarmTests.FakePlayer player, string folder) => _real = new LivestreamAlarm(player, () => folder);
+
+        public List<int> Started { get; } = [];
+
+        public bool StreamStarted(int videoId, LivestreamSettings settings)
+        {
+            Started.Add(videoId);
+            return _real.StreamStarted(videoId, settings);
+        }
+
+        public bool PlayChosen(LivestreamSettings settings) => _real.PlayChosen(settings);
+    }
+
+    [Theory]
+    [InlineData(true, true, 1)]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 0)]
+    public async Task UpcomingThatGoesLive_ShouldSoundTheAlarmOnce_WhenItIsOn(bool alarmOn, bool notify, int sounds)
+    {
+        _settings.Livestreams.AlarmOnStart = alarmOn;
+        _settings.Livestreams.NotifyOnStart = notify;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "alarm000001");
+        Answer(video, LiveStatus.IsLive);
+        var player = new LivestreamAlarmTests.FakePlayer();
+        var alarm = new CountingAlarm(player, _folder);
+        var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object, _recorder.Object, _queue.Object, _settings,
+            () => _now, title => new RecordingLog(title, _operations), _ => { }, alarm);
+
+        await monitor.CheckNowAsync();
+        await monitor.CheckNowAsync();
+
+        alarm.Started.Should().Equal([video.Id], "only the change from upcoming to live sounds it");
+        player.Played.Should().HaveCount(sounds, "the alarm is its own setting, with or without the notification");
+    }
+
     [Fact]
     public async Task LiveThatEnds_ShouldNotify()
     {

@@ -63,6 +63,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     private readonly Func<DateTime> _utcNow;
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly Action<string> _openInBrowser;
+    private readonly ILivestreamAlarm _alarm;
     private readonly ILoggerService _logger;
     private readonly SemaphoreSlim _tick = new(1, 1);
     private CancellationTokenSource? _loop;
@@ -74,8 +75,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         INotificationService notifications,
         ILivestreamRecorder recorder,
         IDownloadQueueManager queue,
-        AppSettings settings)
-        : this(videos, subscriptions, notifications, recorder, queue, settings, null, null, null)
+        AppSettings settings,
+        ILivestreamAlarm alarm)
+        : this(videos, subscriptions, notifications, recorder, queue, settings, null, null, null, alarm)
     {
     }
 
@@ -88,7 +90,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         AppSettings settings,
         Func<DateTime>? utcNow,
         Func<string, IOperationLog>? operationLog,
-        Action<string>? openInBrowser)
+        Action<string>? openInBrowser,
+        ILivestreamAlarm? alarm = null)
     {
         _videos = videos;
         _subscriptions = subscriptions;
@@ -99,6 +102,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _operationLog = operationLog ?? (title => QueueOperationLog.Start(title, OperationType.Check));
         _openInBrowser = openInBrowser ?? (url => SystemShell.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
+        // Tests that give no alarm hear nothing
+        _alarm = alarm ?? SilentAlarm.Instance;
         _logger = LoggerService.ForContext<LivestreamMonitorService>();
     }
 
@@ -350,6 +355,10 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             _logger.LogInformation("Not notifying: notifications for started streams are off");
         }
 
+        // The alarm is its own setting: it sounds with or without the notification
+        if (_alarm.StreamStarted(video.Id, Settings))
+            tick.Lines.Add($"  ALARM: {video.Title}");
+
         if (record)
         {
             tick.Lines.Add($"  RECORDING: {video.Title}");
@@ -493,4 +502,14 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             await _queue.RemoveFromQueueAsync(row.QueueId);
         }
     }
+}
+
+/// <summary>An alarm that never sounds, for monitors made without one.</summary>
+internal sealed class SilentAlarm : ILivestreamAlarm
+{
+    public static readonly SilentAlarm Instance = new();
+
+    public bool StreamStarted(int videoId, LivestreamSettings settings) => false;
+
+    public bool PlayChosen(LivestreamSettings settings) => false;
 }

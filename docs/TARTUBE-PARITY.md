@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 111 Done (72%), 25 Partial, 18 Missing.**
+**154 Tartube features checked: 112 Done (73%), 26 Partial, 16 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 43 | 7 | 8 | 74% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 15 | 3 | 3 | 71% |
-| [Library and organisation](#library-and-organisation) | 30 | 22 | 5 | 3 | 73% |
+| [Library and organisation](#library-and-organisation) | 30 | 22 | 6 | 2 | 73% |
 | [Search](#search) | 5 | 4 | 1 | 0 | 80% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 7 | 3 | 2 | 58% |
 | [Playback](#playback) | 4 | 3 | 0 | 1 | 75% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
-| [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **111** | **25** | **18** | **72%** |
+| [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
+| **Total** | **154** | **112** | **26** | **16** | **73%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -27,8 +27,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | There are no download history graphs. | LI31 |
-| 2 | There's no livestream alarm sound. | SY9 |
+| – | None of the gaps ranked here remain; the Partial and Missing rows below list what is left. | – |
 
 ### How this was checked
 
@@ -38,7 +37,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204), and cutting clips and removing slices from a downloaded video, with the Video clips view and editable timestamps (LI28, LI29, LI30, #205). Then renaming a channel's or playlist's folder on disk and exporting a library folder (SU14, SU18, #208), and the playlist item list, referer and skipping certificate checks (DL44, DL47, #207). Then exporting a single channel or playlist on its own (SU18).
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204), and cutting clips and removing slices from a downloaded video, with the Video clips view and editable timestamps (LI28, LI29, LI30, #205). Then renaming a channel's or playlist's folder on disk and exporting a library folder (SU14, SU18, #208), and the playlist item list, referer and skipping certificate checks (DL44, DL47, #207). Then download history graphs and the livestream alarm (LI31, SY9, #209). Then exporting a single channel or playlist on its own (SU18, #211).
 - **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
   - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
   - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
@@ -125,7 +124,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU9 | Favourite channels, playlists and folders | `media.GenericContainer.fav_flag` | Partial | `Channel.IsFavorite`; `tests/.../FavouriteChannelTests.cs` | Channels only, not playlists or folders. |
 | SU10 | Tick channels for a run, save the set | `mainapp.py`: `profile_dict`; menus **Mark for checking/downloading**, **Create profile** | Done | Row checkboxes, Check Selected, **Download Selected**, saved check profiles; `SubscriptionsViewModel.DownloadSelectedAsync`; `tests/.../SubscriptionDownloadSelectedTests.cs` | Download Selected checks the ticked channels and playlists and queues the new videos, skipping Don't download. |
 | SU11 | Convert a channel to a playlist and back | `mainapp.TartubeApp.convert_remote_container` | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
-| SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Partial | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Channels have a Details dialog with avatar, banner and counts. Playlists have none. No download history (LI31) and no errors list. |
+| SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Partial | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Channels have a Details dialog with avatar, banner, counts and a download history graph (LI31). Playlists have none. No errors list. |
 | SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Done | `Data/LibraryRename.cs`, `Data/LibraryRename.Folders.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`, with **Also rename its folder on disk**; library folders in the folder tree; `tests/.../LibraryRenameTests.cs`, `tests/.../LibraryRenameFolderTests.cs` | The folder on disk is renamed only when that box is ticked, and not while a check or a download of it runs. Library folders exist only in Jo3ba, so they have no folder on disk. |
 | SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Done | `Services/SubscriptionSwitches.cs`, `Channel.DontCheck`/`DontDownload`, `Playlist.DontCheck`/`DontDownload`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | **Don't check** skips the channel in Check All, schedules and background checks; its own Check still runs. **Don't download** checks but never downloads, like "Always simulate". Tartube's flags come in with the import. |
 | SU16 | Hide a folder | `media.Folder.hidden_flag`; menu **Hide folder** | Missing | | Tartube hides folders only, not channels. |
@@ -169,7 +168,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | LI28 | Create clips from a downloaded video, Video Clips folder | Menu **Create video clips...**; `mainwin.PrepareClipDialogue`; `mainapp.py`: `split_video_name_mode`, `split_video_clips_dir_flag`, `fixed_clips_folder` | Done | `Services/VideoCutService.cs`, `VideoCutPlan.cs`; video menu **Create clips…** (`Views/VideoCutDialog.axaml`); **Video clips** view (`LibraryShow.VideoClips`, `Video.ClipOfVideoId`); `tests/.../VideoCutServiceTests.cs`, `VideoCutPlanTests.cs` | FFmpeg stream copy, or **Exact cuts** to re-encode. Clips go to a `<file> - clips` folder beside the video, named by number and title, and become library entries in the Video clips view and the video's channel. Tartube's other name modes and clip destinations are not offered. |
 | LI29 | Remove slices from a downloaded video | Menu **Remove video slices...**; `mainwin.PrepareSliceDialogue`; `media.Video.slice_list` | Done | `VideoCutService.RemoveSlicesAsync`; video menu **Remove slices…**; `tests/.../VideoCutServiceTests.cs` | Kept parts are cut and joined into a new file, which then takes the video's place; the original is put back on any failure. Length and timestamps are updated. Slices are not kept with the video as Tartube's `slice_list` is. |
 | LI30 | Video timestamps: read from the description, edit | `config.VideoEditWin.setup_timestamps_tab`; `mainapp.py`: `video_timestamps_extract_descrip_flag`; `media.Video.stamp_list` | Done | `Services/VideoTimestamps.cs`; video menu **Timestamps…** (`Views/VideoTimestampsDialog.axaml`), saved in `Video.Timestamps`; `tests/.../VideoTimestampsTests.cs` | Read from the `.info.json` chapters or the description, edited as text, and the source of Create clips and Remove slices. |
-| LI31 | Download history graphs | `config.py`: `setup_history_tab` (channel, folder, all); `mainapp.py`: `graph_data_type`, `graph_plot_type` | Missing | | |
+| LI31 | Download history graphs | `config.py`: `setup_history_tab` (channel, folder, all); `mainapp.py`: `graph_data_type`, `graph_plot_type` | Partial | `Services/DownloadHistoryService.cs`, `Views/Controls/HistoryChart.cs`; channel **Details… → Download history**, **Settings → Library & storage → Download history**; `tests/.../DownloadHistoryServiceTests.cs` | Videos downloaded, or their size, per day, week or month, for a channel and for the whole library, as a bar chart. No graph per playlist or library folder, no upload-date or duration graph, no line plot. |
 | LI32 | Errors and warnings kept on each video and channel | `config.VideoEditWin.setup_errors_warnings_tab`; `media.GenericMedia.error_list`, `warning_list` | Partial | Queue → Errors (`tests/.../QueueErrorsTabTests.cs`) | Errors are listed in the queue, not on the video or channel. |
 | LI33 | Drag videos into other apps (file path, URL or name) | `config.SystemPrefWin.setup_windows_drag_tab`; `mainapp.py`: `drag_video_path_flag`, `drag_video_source_flag` | Missing | | |
 
@@ -246,7 +245,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SY5 | Drag and drop URLs | `mainwin.DropZoneBox`; Videos tab drop target | Done | `Services/UrlDropParser.cs`; `tests/.../UrlDropAndShortcutTests.cs` | Also `.url`, `.webloc`, `.desktop` and `.txt` lists. |
 | SY7 | Context menus | `mainwin.py` popup menus | Done | Library, Queue, Subscriptions; `tests/.../QueueContextMenuTests.cs` | |
 | SY8 | System information (tool versions, folders, test a command) | Menus **Show Tartube install folder**, **Test system command**; `config.SystemPrefWin.setup_general_application_tab` | Partial | About (yt-dlp, .NET, Avalonia), FFmpeg version in Settings, Copy log | No single system-info panel; About doesn't show FFmpeg or the OS. |
-| SY9 | Sound an alarm when a livestream starts | `mainapp.TartubeApp.play_sound`; `mainapp.py`: `sound_custom`, `livestream_auto_alarm_flag` | Missing | | Notifications only. |
+| SY9 | Sound an alarm when a livestream starts | `mainapp.TartubeApp.play_sound`; `mainapp.py`: `sound_custom`, `livestream_auto_alarm_flag` | Done | `Services/LivestreamAlarm.cs`; **Settings → Subscriptions → Livestreams → Sound an alarm when a stream starts**; `tests/.../LivestreamAlarmTests.cs` | A built-in sound (chime, bell, beeps) or a sound file, played with LibVLC beside the notification, once per stream. No alarm for one video only. |
 
 ---
 
