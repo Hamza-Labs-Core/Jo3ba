@@ -2817,6 +2817,7 @@
   "Settings.Downloads.AudioTracksLanguages": "لغات مختارة",
   "Settings.Downloads.AudioLanguages": "لغات الصوت",
   "Settings.Downloads.AudioLanguagesDescription": "رموز اللغات بالترتيب الذي تريده للمسارات، مفصولة بفواصل. «en» يشمل أيضًا «en-US». تُتخطّى اللغات غير الموجودة في الفيديو.",
+  "Settings.Downloads.AudioLanguagesWatermark": "en, de",
   "Settings.Downloads.AdvancedFailedDownloads": "متقدم: التنزيلات الفاشلة",
   "Settings.Downloads.RetriesOfAFailedDownload": "إعادة محاولة التنزيل الفاشل",
   "Settings.Downloads.RetriesOfAFailedDownloadDescription": "عدد المرات التي يعيد فيها Jo3ba محاولة التنزيل الفاشل من تلقاء نفسه قبل اعتباره فاشلًا. لا تُعاد محاولة الأخطاء التي لا تصلحها إعادة المحاولة (تسجيل دخول، فيديو محذوف، قرص ممتلئ). 0 يوقف إعادة المحاولة.",

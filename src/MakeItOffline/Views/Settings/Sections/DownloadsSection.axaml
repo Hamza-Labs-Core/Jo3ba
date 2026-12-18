@@ -196,7 +196,7 @@
                              Description="{DynamicResource Loc.Settings.Downloads.AudioLanguagesDescription}"
                              Keywords="audio language codes en de"
                              IsVisible="{Binding SettingsScreen.ChoosesAudioLanguages}">
-            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.AudioLanguages}" Width="240" Watermark="en, de"
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.AudioLanguages}" Width="240" Watermark="{DynamicResource Loc.Settings.Downloads.AudioLanguagesWatermark}"
                      Text="{Binding Settings.Download.AudioLanguages}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.EmbedThumbnail}"

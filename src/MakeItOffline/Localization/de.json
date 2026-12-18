@@ -2817,6 +2817,7 @@
   "Settings.Downloads.AudioTracksLanguages": "Gewählte Sprachen",
   "Settings.Downloads.AudioLanguages": "Audiosprachen",
   "Settings.Downloads.AudioLanguagesDescription": "Sprachcodes in der gewünschten Reihenfolge der Spuren, durch Kommas getrennt. „en“ nimmt auch „en-US“. Sprachen, die das Video nicht hat, werden übersprungen.",
+  "Settings.Downloads.AudioLanguagesWatermark": "en, de",
   "Settings.Downloads.AdvancedFailedDownloads": "Erweitert: fehlgeschlagene Downloads",
   "Settings.Downloads.RetriesOfAFailedDownload": "Neue Versuche eines fehlgeschlagenen Downloads",
   "Settings.Downloads.RetriesOfAFailedDownloadDescription": "Wie oft Jo3ba einen fehlgeschlagenen Download von selbst erneut versucht, bevor er als fehlgeschlagen gilt. Fehler, die ein neuer Versuch nicht behebt (Anmeldung, entferntes Video, volles Laufwerk), werden nicht wiederholt. 0 schaltet die Versuche aus.",

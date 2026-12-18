@@ -2817,6 +2817,7 @@
   "Settings.Downloads.AudioTracksLanguages": "Idiomas elegidos",
   "Settings.Downloads.AudioLanguages": "Idiomas de audio",
   "Settings.Downloads.AudioLanguagesDescription": "Códigos de idioma en el orden que quieres las pistas, separados por comas. «en» también toma «en-US». Los idiomas que el vídeo no tiene se omiten.",
+  "Settings.Downloads.AudioLanguagesWatermark": "en, de",
   "Settings.Downloads.AdvancedFailedDownloads": "Avanzado: descargas fallidas",
   "Settings.Downloads.RetriesOfAFailedDownload": "Reintentos de una descarga fallida",
   "Settings.Downloads.RetriesOfAFailedDownloadDescription": "Cuántas veces Jo3ba vuelve a intentar por sí solo una descarga fallida antes de darla por fallida. Los errores que un reintento no arregla (un inicio de sesión, un vídeo eliminado, un disco lleno) no se reintentan. 0 desactiva los reintentos.",

@@ -2817,6 +2817,7 @@
   "Settings.Downloads.AudioTracksLanguages": "Chosen languages",
   "Settings.Downloads.AudioLanguages": "Audio languages",
   "Settings.Downloads.AudioLanguagesDescription": "Language codes in the order you want the tracks, separated by commas. \"en\" also takes \"en-US\". Languages the video doesn't have are skipped.",
+  "Settings.Downloads.AudioLanguagesWatermark": "en, de",
   "Settings.Downloads.AdvancedFailedDownloads": "Advanced: failed downloads",
   "Settings.Downloads.RetriesOfAFailedDownload": "Retries of a failed download",
   "Settings.Downloads.RetriesOfAFailedDownloadDescription": "How often Jo3ba tries a failed download again by itself before it counts as failed. Errors a retry can't fix (a login, a removed video, a full drive) aren't retried. 0 turns retries off.",
