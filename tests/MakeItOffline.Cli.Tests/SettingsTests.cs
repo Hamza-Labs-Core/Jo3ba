@@ -452,6 +452,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     [Fact]
     public async Task Downloads_EmbedFragmentsPlacesAndIgnoredErrors_ShouldBeSavedAndUsed()
     {
+        var original = app.ReadSettings();
         try
         {
             await PageAsync("Downloads");
@@ -485,7 +486,10 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("home");
             await app.RunAsync("open", "settings", "Downloads");
             await app.RunAsync("click", "button:Reset Downloads to defaults");
+            // The reset also puts back the default download folder: the other tests use the fixture's folder
+            await app.RunAsync("type", "textbox:Download Folder", original.DownloadFolder);
             await SaveAsync();
+            app.ReadSettings().DownloadFolder.Should().Be(original.DownloadFolder);
         }
     }
 
