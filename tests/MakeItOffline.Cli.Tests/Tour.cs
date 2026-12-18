@@ -850,6 +850,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "#VideoListBox >> row:1 >> button:tourtag", "--gone");
         await DoAsync("menu", "#VideoListBox >> row:1", "Tag with", "tourtag");
         await DoAsync("wait", "#VideoListBox >> row:1 >> button:tourtag");
+        // The menu seen while it has its Tag with entry
+        await LookAtMenuAsync("#VideoListBox >> row:1");
+        await DoAsync("press", "Escape");
 
         // More tags than the section shows at first
         await app.SeedTagsAsync("Tour extra tag", 21);
