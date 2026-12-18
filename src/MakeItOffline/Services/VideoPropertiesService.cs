@@ -36,6 +36,16 @@ public sealed class VideoPropertiesService
     public async Task<Video?> SaveAsync(int videoId, VideoPropertiesEdit edit)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
+
+        // Watched first: marking a video watched clears New, and the marks chosen here must win over that.
+        // Watched lives in the watch history, as the player keeps it.
+        if (await context.Videos.AnyAsync(v => v.Id == videoId))
+        {
+            var watched = await context.WatchHistories.AsNoTracking().AnyAsync(w => w.VideoId == videoId && w.IsWatched);
+            if (watched != edit.IsWatched)
+                await new VideoStateService(_contextFactory).SetWatchedAsync([videoId], edit.IsWatched);
+        }
+
         var video = await context.Videos.FirstOrDefaultAsync(v => v.Id == videoId);
         if (video == null)
         {
@@ -55,11 +65,6 @@ public sealed class VideoPropertiesService
         VideoMarks.SetWatchLater(video, edit.IsWatchLater, now);
         VideoMarks.SetBookmarked(video, edit.IsBookmarked, now);
         await context.SaveChangesAsync();
-
-        // Watched lives in the watch history, as the player keeps it
-        var watched = await context.WatchHistories.AsNoTracking().AnyAsync(w => w.VideoId == videoId && w.IsWatched);
-        if (watched != edit.IsWatched)
-            await new VideoStateService(_contextFactory).SetWatchedAsync([videoId], edit.IsWatched);
 
         _logger.LogInformation("Video properties saved: VideoId={VideoId}, Favourite={Favourite}, New={New}, WatchLater={WatchLater}, Bookmarked={Bookmarked}, Watched={Watched}, DescriptionLength={Length}",
             videoId, edit.IsFavorite, edit.IsNew, edit.IsWatchLater, edit.IsBookmarked, edit.IsWatched, edit.Description?.Length ?? 0);
