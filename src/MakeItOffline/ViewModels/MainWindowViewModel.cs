@@ -1549,7 +1549,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _logger.LogInformation("Navigating to library filtered by channel: {ChannelName} (ID: {ChannelId})", channelName, channelId);
 
-        // Set the filter first, because the view shows the filters that are set when it opens
+        // Set the filter first, because the view shows the filters that are set when it is shown
         var loading = _libraryViewModel.SetChannelFilterAsync(channelId);
 
         CurrentView = "Library";
@@ -1561,7 +1561,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _logger.LogInformation("Navigating to library filtered by playlist: {PlaylistName} (ID: {PlaylistId})", playlistName, playlistId);
 
-        // Set the filter first, because the view shows the filters that are set when it opens
+        // Set the filter first, because the view shows the filters that are set when it is shown
         var loading = _libraryViewModel.SetPlaylistFilterAsync(playlistId);
 
         CurrentView = "Library";

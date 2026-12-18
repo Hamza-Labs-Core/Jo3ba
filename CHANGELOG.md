@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Temporary folder in the library, like Tartube's Temporary Videos. Tick **Temporary download** in Add Download, or use **Move to Temporary folder** in a video's menu (or **More marks** for the selected videos), and the video and its files go into a `Temporary Videos` folder inside the download folder. The new **Temporary** view lists them. When Jo3ba closes, their library entries go and their files in that folder are deleted; files outside it are never touched. **Keep (take out of Temporary)** keeps a video and moves its files back. **Settings → Library & storage → Empty the Temporary folder when Jo3ba closes** (on by default) turns the emptying off.
 - Pick a format and subtitles before downloading. **List Formats** in Add Download now reads yt-dlp's video details (`-J`) and gives a **Format for this download** list (best first, with resolution, codecs and size; a picture without sound gets the best sound added) and a **Subtitles for this download** list with the written and auto-generated languages to tick. What you pick is used for that download only, ahead of its profile, and is kept if the app restarts before it runs.
 
+### Fixed
+- Switching between Library, Queue and Subscriptions is instant again. Each screen is built once and kept while another is shown, instead of being built anew on every switch; a screen keeps its scroll position, and the Library still shows a channel or playlist opened from Subscriptions.
+
 ## [0.3.52-beta] - 2026-12-17
 
 ### Added
