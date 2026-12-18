@@ -16,6 +16,7 @@ using Xunit;
 using YoutubeDLSharp;
 using YoutubeDLSharp.Metadata;
 using YoutubeDLSharp.Options;
+using DownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 using UiDownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;

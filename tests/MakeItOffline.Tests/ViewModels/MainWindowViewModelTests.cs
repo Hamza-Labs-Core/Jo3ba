@@ -342,9 +342,10 @@ public class MainWindowViewModelTests : IDisposable
 
         await viewModel.AddDownloadCommand.ExecuteAsync(null);
 
+        var expected = new DownloadChoices(false, "137+140", null, false, "My talk");
         _mockQueueManager.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=typed1", DownloadPriority.Normal,
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), false, It.IsAny<string?>(),
-            new DownloadChoices(false, "137+140", null, false, "My talk")), Times.Once);
+            expected), Times.Once);
         viewModel.DownloadFormatString.Should().BeEmpty();
         viewModel.DownloadFileName.Should().BeEmpty();
     }
