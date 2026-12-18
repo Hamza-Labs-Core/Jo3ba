@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.54-beta] - 2026-12-18
+
 ### Added
 - **Delete video file only** in the question that removing videos asks (Tartube #692): only the video file and an unfinished download are deleted, and the video stays in the library with its details, description, thumbnail, info file and subtitles, marked **File deleted**. It shows in **Not downloaded**, checks don't queue it again, and **Download again** gets it back.
 - **Rename files to the file-name format…** in the Library's **Tools** menu and in a channel's or playlist's menu (Tartube #632): files downloaded before the file-name format changed get the names the format gives them now, from each video's `.info.json` (or what the library knows) and the rules its download would use. A preview lists each change, or why a file can't be renamed; untick any to keep. The thumbnail, info file, description and subtitles are renamed with the video, a video whose files can't all be renamed is put back, and **Undo** gives the old names back while the window is open.
