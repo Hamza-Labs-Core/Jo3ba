@@ -3132,5 +3132,17 @@
   "VideoInfo.PropertiesSaved": "Gespeichert.",
   "VideoInfo.SaveProperties": "Eigenschaften speichern",
   "VideoInfo.SavePropertiesTip": "Speichert die Beschreibung und die Markierungen.",
-  "VideoInfo.VideoIsGone": "Dieses Video ist nicht mehr in der Bibliothek."
+  "VideoInfo.VideoIsGone": "Dieses Video ist nicht mehr in der Bibliothek.",
+  "SystemInfo.TestAYtDlpCommand": "yt-dlp-Befehl testen",
+  "SystemInfo.TestArguments": "Zu testende yt-dlp-Argumente",
+  "SystemInfo.TestArgumentsTip": "Argumente für das yt-dlp, das Jo3ba nutzt, z. B. --version oder -F und eine Video-URL. Anführungszeichen halten Leerzeichen in einem Argument.",
+  "SystemInfo.RunTest": "Ausführen",
+  "SystemInfo.RunTestTip": "Führt yt-dlp mit diesen Argumenten aus und zeigt die Ausgabe. Nichts wird heruntergeladen, außer die Argumente verlangen es.",
+  "SystemInfo.Running": "Läuft…",
+  "SystemInfo.ExitCode": "Exit-Code: {0}",
+  "SystemInfo.TestTimedOut": "Gestoppt: lief länger als 2 Minuten.",
+  "SystemInfo.TestFailed": "yt-dlp konnte nicht ausgeführt werden: {0}",
+  "SystemInfo.YtDlpNotFound": "yt-dlp wurde nicht gefunden. Lege den Pfad in den Einstellungen fest.",
+  "ChannelDetailsPanel.ErrorsAndWarnings": "Fehler und Warnungen",
+  "ChannelDetailsPanel.ErrorsAndWarningsOfTheLastCheck": "Fehler und Warnungen der letzten Prüfung"
 }

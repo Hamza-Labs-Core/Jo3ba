@@ -21,6 +21,8 @@ public sealed record SystemInfoItem(string Label, string Value);
 public static class SystemInfo
 {
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan TestTimeout = TimeSpan.FromMinutes(2);
+    private const int MaxTestOutput = 200_000;
     private static readonly Regex VersionPattern = new(@"\d+(\.\d+)+[\w.\-+]*", RegexOptions.Compiled);
 
     /// <summary>Finds a program from a configured path or the PATH; null when it is not there.</summary>
@@ -70,6 +72,50 @@ public static class SystemInfo
         return items;
     }
 
+    /// <summary>Runs a program with separate arguments; returns its exit code and what it printed (output and errors).</summary>
+    public delegate Task<(int ExitCode, string Output)> CommandRunner(string path, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tests a yt-dlp command, as Tartube's Test system command: runs the yt-dlp Jo3ba uses with these arguments and
+    /// returns the command, what it printed and its exit code. Nothing else is added to the command.
+    /// </summary>
+    public static async Task<string> TestYtDlpAsync(
+        AppSettings? settings,
+        string? arguments,
+        Resolver? resolve = null,
+        CommandRunner? run = null,
+        CancellationToken cancellationToken = default)
+    {
+        resolve ??= (configured, name) => FfmpegSplitMediaTool.ResolveExecutable(configured, name);
+        run ??= RunCommandAsync;
+        var logger = LoggerService.ForContext(nameof(SystemInfo));
+        var path = resolve(settings?.YtDlpPath, "yt-dlp");
+        if (string.IsNullOrEmpty(path))
+            return Loc.T("SystemInfo.YtDlpNotFound");
+
+        var tokens = ProfileValidator.Tokenize(arguments ?? string.Empty);
+        var command = $"{path} {string.Join(' ', tokens.Select(t => t.Contains(' ') ? $"\"{t}\"" : t))}".TrimEnd();
+        logger.LogInformation("Testing a yt-dlp command: {Command}", command);
+        try
+        {
+            var (exitCode, output) = await run(path, tokens, cancellationToken);
+            if (output.Length > MaxTestOutput)
+                output = output[..MaxTestOutput] + Environment.NewLine + "…";
+            logger.LogInformation("yt-dlp test command ended: ExitCode={ExitCode}, OutputLength={Length}", exitCode, output.Length);
+            return $"$ {command}{Environment.NewLine}{output.TrimEnd()}{Environment.NewLine}{Loc.F("SystemInfo.ExitCode", exitCode)}";
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("yt-dlp test command timed out: {Command}", command);
+            return $"$ {command}{Environment.NewLine}{Loc.T("SystemInfo.TestTimedOut")}";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("yt-dlp test command failed to start: {Error}", ex.Message);
+            return $"$ {command}{Environment.NewLine}{Loc.F("SystemInfo.TestFailed", ex.Message)}";
+        }
+    }
+
     /// <summary>The lines as plain text, one "Label: value" a line, for the clipboard.</summary>
     public static string ToText(IEnumerable<SystemInfoItem> items)
     {
@@ -113,6 +159,37 @@ public static class SystemInfo
     }
 
     private static string Describe(string version, string place) => $"{version} — {place}";
+
+    private static async Task<(int ExitCode, string Output)> RunCommandAsync(string path, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TestTimeout);
+        var start = new ProcessStartInfo
+        {
+            FileName = path,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException(path);
+        try
+        {
+            var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            var text = (await output) + (await errors);
+            return (process.ExitCode, text);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            throw;
+        }
+    }
 
     private static async Task<string?> RunAsync(string path, string arguments, CancellationToken cancellationToken)
     {

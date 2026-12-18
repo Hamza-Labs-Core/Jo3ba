@@ -296,6 +296,11 @@ Right-click a video for, among others: **Play**, **Open in built-in player**, **
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
 **Remove from library…**.
 
+**Details…** shows everything about the video and lets you change it: edit its description and marks (favourite, new,
+watch later, bookmarked, watched) and press **Save properties**, or use **Change file…** to pick the file on disk that
+is this video (nothing is moved; the video becomes downloaded with that file). **Errors and warnings** shows what went
+wrong in its last download, also marked ⚠ on its row; a successful download or **Clear errors and warnings** clears it.
+
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
 renamed or moved.
@@ -520,11 +525,14 @@ downloads go to the renamed folder. Nothing is renamed, and the dialog says why,
 already there, while a check runs, or while a download of the channel or playlist (or into its folder) runs, waits
 or is paused. If a file in the folder is open in another program, the folder can't be renamed and nothing changes.
 
-Mark a channel **★ Favourite** to mark its new videos as favourites.
+Mark a channel or playlist **★ Favourite**, or a library folder with **Mark as favourite** in its menu, to mark its new
+videos as favourites (a folder's subfolders count too). In the Library, a channel's or playlist's menu has **Mark all as
+downloaded** and **Mark all as not downloaded**; files are not touched.
 
 **Details…** has a **Download history** tab: a bar chart of the channel's videos downloaded, or their size, per day,
 week or month. Point at a bar to see its date and numbers. **Settings → Library & storage → Download history** shows
-the same for the whole library. Days start at midnight in your time zone.
+the same for the whole library. Days start at midnight in your time zone. Its **Errors and warnings** tab shows what
+the last check reported; rows with any show ⚠, and a check without them clears them.
 
 ### Don't check, don't download
 
@@ -550,7 +558,7 @@ downloading".
 - **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
   **Download All**).
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
-  can use a cron expression instead, such as `0 2 * * 1-5`.
+  can use a cron expression instead, such as `0 2 * * 1-5`. **At startup** can wait some minutes after the app starts.
 - **Limits** stops each batch after a number of videos, megabytes or minutes.
 - **Advanced → Quit Jo3ba when this run finishes** closes Jo3ba once the run is over and nothing else is
   downloading. A notice gives you 30 seconds to click **Stay open**. Jo3ba never shuts down the computer.
@@ -563,7 +571,8 @@ once when the app starts.
 **Rules → + Add rule** decides what happens to the new videos a check finds.
 
 - **Skip** leaves a video out. **Download** queues it even when the channel does not auto-download.
-- Conditions include title, uploader, duration, upload date, views, subtitles and chosen channels. Regular
+- Conditions include title, uploader, duration, upload date, views, subtitles, file size, age limit and chosen
+  channels. Before a download, the file size is yt-dlp's estimate. Regular
   expressions and resolution are under the advanced option. Match all or any condition.
 - The highest rule that matches decides. Use the arrows to change the order.
 - **Test** shows which library videos a rule matches without changing anything.
@@ -794,7 +803,9 @@ Switching reloads the Library, Subscriptions and Queue.
 - **Auto-delete** deletes old downloaded files every day. It is off by default and needs two switches: the master
   switch here, and **Auto-delete…** on each channel, playlist or library folder it should apply to. Both ask before
   they turn on. Set **Older than** N days, **Only if watched** and **Keep favourites**; an item can have its own
-  number of days.
+  number of days. **Count from the upload date** counts the days from the upload instead of the download.
+  **Remove from the library, keep the files** takes the videos out of the library and deletes nothing; a later check
+  can list them again.
   - Archived videos (**Archive (keep)**), files used by another video and files on a disconnected drive are never
     deleted.
   - Files are deleted permanently, not moved to the recycle bin. The video stays in the library as removed;
@@ -869,6 +880,11 @@ In the player window:
 
 First look at **More options → View Logs**, which opens the log folder. Set **Settings → Advanced → Log detail**
 to **Debug** and restart the app to log more.
+
+**More options → About → System information** lists Jo3ba's version, the versions and paths of yt-dlp, FFmpeg,
+LibVLC, Node.js and Deno, the OS and the folders Jo3ba uses. **Copy system information** copies them for a bug report
+(the folder paths can contain your user name). **Test a yt-dlp command** runs the yt-dlp Jo3ba uses with your
+arguments, such as `--version` or `-F` and a video URL, and shows what it printed.
 
 ### yt-dlp is not found
 

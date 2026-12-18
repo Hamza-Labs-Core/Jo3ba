@@ -103,4 +103,46 @@ public sealed class SystemInfoTests
         about.SystemInfoMessage.Should().Contain("boom");
         about.IsCollectingSystemInfo.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task TestYtDlpAsync_ShouldRunTheConfiguredYtDlp_WithTheArgumentsSplitLikeACommandLine()
+    {
+        var settings = new AppSettings { YtDlpPath = "/tools/yt-dlp" };
+        IReadOnlyList<string>? given = null;
+        SystemInfo.CommandRunner run = (path, arguments, _) =>
+        {
+            path.Should().Be("/tools/yt-dlp");
+            given = arguments;
+            return Task.FromResult((2, "ERROR: Unsupported URL\n"));
+        };
+
+        var text = await SystemInfo.TestYtDlpAsync(settings, "-F \"https://example.com/a b\"", (configured, _) => configured, run);
+
+        given.Should().Equal("-F", "https://example.com/a b");
+        text.Should().StartWith("$ /tools/yt-dlp -F \"https://example.com/a b\"");
+        text.Should().Contain("ERROR: Unsupported URL");
+        text.Should().EndWith(Loc.F("SystemInfo.ExitCode", 2));
+    }
+
+    [Fact]
+    public async Task TestYtDlpAsync_ShouldSaySo_WhenYtDlpIsMissingOrCannotStart()
+    {
+        (await SystemInfo.TestYtDlpAsync(null, "--version", (_, _) => null)).Should().Be(Loc.T("SystemInfo.YtDlpNotFound"));
+
+        var failed = await SystemInfo.TestYtDlpAsync(null, "--version", (_, _) => "/tools/yt-dlp",
+            (_, _, _) => throw new InvalidOperationException("no such file"));
+        failed.Should().Contain("no such file");
+    }
+
+    [Fact]
+    public async Task About_ShouldRunTheTestCommand_AndShowItsOutput()
+    {
+        var about = new AboutDialogViewModel { TestRunner = arguments => Task.FromResult($"ran {arguments}") };
+
+        about.TestArguments.Should().Be("--version");
+        await about.RunTestCommand.ExecuteAsync(null);
+
+        about.TestOutput.Should().Be("ran --version");
+        about.IsTesting.Should().BeFalse();
+    }
 }

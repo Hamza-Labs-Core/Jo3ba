@@ -121,6 +121,43 @@ public partial class AboutDialogViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The arguments of the yt-dlp command to test.</summary>
+    [ObservableProperty]
+    private string _testArguments = "--version";
+
+    /// <summary>The tested command, what it printed and its exit code.</summary>
+    [ObservableProperty]
+    private string? _testOutput;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunTestCommand))]
+    private bool _isTesting;
+
+    /// <summary>Runs the test; replaced in tests.</summary>
+    internal Func<string, Task<string>>? TestRunner { get; set; }
+
+    private bool CanRunTest() => !IsTesting;
+
+    [RelayCommand(CanExecute = nameof(CanRunTest))]
+    private async Task RunTest()
+    {
+        IsTesting = true;
+        TestOutput = Loc.T("SystemInfo.Running");
+        try
+        {
+            TestOutput = await (TestRunner ?? (arguments => SystemInfo.TestYtDlpAsync(_settings, arguments)))(TestArguments);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "yt-dlp test command failed");
+            TestOutput = Loc.F("SystemInfo.TestFailed", ex.Message);
+        }
+        finally
+        {
+            IsTesting = false;
+        }
+    }
+
     [RelayCommand]
     private async Task CopySystemInfo()
     {

@@ -949,6 +949,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download history shows", "Size");
         await DoAsync("click", "button:Refresh download history");
         await LookAsync();
+        // The error and warnings of its last check
+        await DoAsync("click", "tab:Errors and warnings");
+        await LookAsync();
         await DoAsync("click", "tab:Recent videos in the library");
         await DoAsync("click", "button:Close");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");

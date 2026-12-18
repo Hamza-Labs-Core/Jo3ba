@@ -143,6 +143,36 @@
                                        FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </StackPanel>
+                        <!-- Test a yt-dlp command, as Tartube's Test system command -->
+                        <TextBlock Text="{DynamicResource Loc.SystemInfo.TestAYtDlpCommand}"
+                                   FontWeight="SemiBold"
+                                   FontSize="12"
+                                   Margin="0,8,0,0"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Grid.Column="0"
+                                     Text="{Binding TestArguments}"
+                                     AutomationProperties.Name="{DynamicResource Loc.SystemInfo.TestArguments}"
+                                     ToolTip.Tip="{DynamicResource Loc.SystemInfo.TestArgumentsTip}"
+                                     FontFamily="Consolas, monospace"
+                                     FontSize="12"/>
+                            <Button Grid.Column="1"
+                                    Content="{DynamicResource Loc.SystemInfo.RunTest}"
+                                    ToolTip.Tip="{DynamicResource Loc.SystemInfo.RunTestTip}"
+                                    Command="{Binding RunTestCommand}"
+                                    Classes="SecondaryButton"
+                                    Margin="8,0,0,0"
+                                    Height="28"
+                                    Padding="12,4"/>
+                        </Grid>
+                        <ScrollViewer MaxHeight="160"
+                                      IsVisible="{Binding TestOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <SelectableTextBlock Text="{Binding TestOutput}"
+                                                 FontSize="11"
+                                                 FontFamily="Consolas, monospace"
+                                                 TextWrapping="Wrap"
+                                                 Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </ScrollViewer>
                     </StackPanel>
                 </Border>
 
