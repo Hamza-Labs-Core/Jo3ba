@@ -711,8 +711,20 @@ public partial class DownloadRulesViewModel : ViewModelBase
         await LoadRulesAsync();
     }
 
+    /// <summary>Ask before deleting a rule, unless Settings → General says not to.</summary>
     [RelayCommand]
-    private void RequestDeleteRule(RuleRow? row) => PendingDelete = row;
+    private async Task RequestDeleteRuleAsync(RuleRow? row)
+    {
+        PendingDelete = row;
+        if (row != null && GetSettings()?.ConfirmBeforeDeleteRuleOrSchedule == false)
+        {
+            _logger.LogInformation("Deleting rule {RuleId} without asking (confirmation turned off)", row.Rule.Id);
+            await ConfirmDeleteAsync();
+        }
+    }
+
+    /// <summary>The app's settings, for whether deleting asks first; replaced in tests.</summary>
+    internal Func<AppSettings?> GetSettings { get; set; } = () => App.ServiceProvider?.GetService(typeof(AppSettings)) as AppSettings;
 
     [RelayCommand]
     private void CancelDelete() => PendingDelete = null;

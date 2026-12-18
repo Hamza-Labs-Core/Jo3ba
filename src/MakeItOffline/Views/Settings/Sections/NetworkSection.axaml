@@ -56,6 +56,75 @@
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.Accounts}"/>
         <settings:SiteLoginsPanel DataContext="{Binding SiteLogins}"/>
 
+        <!-- Logins that are not a site's user name and password, and yt-dlp's own config file -->
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Network.AdvancedOtherLogins}">
+            <StackPanel>
+                <TextBlock Classes="SettingsNote" TextWrapping="Wrap" Text="{DynamicResource Loc.Settings.Network.OtherLoginsNote}"/>
+                <TextBlock Classes="SettingsStatus" Classes.Failed="True" Text="{Binding SettingsScreen.SecretProblem}"
+                           IsVisible="{Binding SettingsScreen.SecretProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.VideoPassword}"
+                                     Description="{DynamicResource Loc.Settings.Network.VideoPasswordDescription}"
+                                     Keywords="video password protected vimeo --video-password">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.VideoPassword}" Width="240" PasswordChar="•"
+                             Watermark="{Binding SettingsScreen.VideoPasswordWatermark}"
+                             Text="{Binding SettingsScreen.VideoPassword}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.TwoFactorCode}"
+                                     Description="{DynamicResource Loc.Settings.Network.TwoFactorCodeDescription}"
+                                     Keywords="two-factor 2fa code authentication --twofactor">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TwoFactorCode}" Width="240" PasswordChar="•"
+                             Watermark="{Binding SettingsScreen.TwoFactorCodeWatermark}"
+                             Text="{Binding SettingsScreen.TwoFactorCode}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.AdobePassProvider}"
+                                     Description="{DynamicResource Loc.Settings.Network.AdobePassProviderDescription}"
+                                     Keywords="adobe pass tv provider mso cable --ap-mso">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.AdobePassProvider}" Width="240"
+                             Watermark="{DynamicResource Loc.Settings.Network.AdobePassProviderWatermark}"
+                             Text="{Binding Settings.OtherLogins.AdobePassProvider}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.AdobePassUsername}"
+                                     Keywords="adobe pass tv provider user name --ap-username">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.AdobePassUsername}" Width="240"
+                             Text="{Binding Settings.OtherLogins.AdobePassUsername}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.AdobePassPassword}"
+                                     Keywords="adobe pass tv provider password --ap-password">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.AdobePassPassword}" Width="240" PasswordChar="•"
+                             Watermark="{Binding SettingsScreen.AdobePassPasswordWatermark}"
+                             Text="{Binding SettingsScreen.AdobePassPassword}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.UseNetrc}"
+                                     Description="{DynamicResource Loc.Settings.Network.UseNetrcDescription}"
+                                     Keywords="netrc .netrc login file password --netrc">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.UseNetrc}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.OtherLogins.UseNetrc}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.NetrcLocation}"
+                                     Keywords="netrc location file folder --netrc-location"
+                                     Problem="{Binding SettingsScreen.Problems.OtherLogins}"
+                                     IsVisible="{Binding Settings.OtherLogins.UseNetrc}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.NetrcLocation}" Width="320"
+                             Watermark="{DynamicResource Loc.Settings.Network.NetrcLocationWatermark}"
+                             Text="{Binding Settings.OtherLogins.NetrcLocation}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.UseYtDlpConfig}"
+                                     Description="{DynamicResource Loc.Settings.Network.UseYtDlpConfigDescription}"
+                                     Keywords="yt-dlp config configuration file yt-dlp.conf --config-locations ignore-config">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.UseYtDlpConfig}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.OtherLogins.UseYtDlpConfigFile}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.YtDlpConfigPath}"
+                                     Keywords="yt-dlp config file path"
+                                     Problem="{Binding SettingsScreen.Problems.OtherLogins}"
+                                     IsVisible="{Binding Settings.OtherLogins.UseYtDlpConfigFile}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.YtDlpConfigPath}" Width="320"
+                             Watermark="{DynamicResource Loc.Settings.Network.YtDlpConfigPathWatermark}"
+                             Text="{Binding Settings.OtherLogins.YtDlpConfigFilePath}"/>
+                </settings:SettingRow>
+            </StackPanel>
+        </Expander>
+
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.SpeedLimit}"/>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.LimitDownloadSpeed}"
                              Description="{DynamicResource Loc.Settings.Network.LeavesRoomForOtherThings}"

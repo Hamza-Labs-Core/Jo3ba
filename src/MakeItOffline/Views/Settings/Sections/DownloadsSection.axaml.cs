@@ -41,6 +41,14 @@ public partial class DownloadsSection : UserControl
         }
     }
 
+    /// <summary>Choose the folder a drop zone saves into.</summary>
+    private async void BrowseDropZoneFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } owner && sender is Control { DataContext: DropZoneRow row } &&
+            await FilePickers.PickFolderAsync(owner, new FolderPickerOpenOptions { Title = Loc.F("DropZones.ChooseFolder", row.Name) }) is { } folder)
+            row.Folder = folder;
+    }
+
     private void OpenDownloadFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)

@@ -1645,6 +1645,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Backups.Refresh();
         SettingsScreen.Open();
         _ = SiteLogins.LoadAsync();
+        RefreshDropZones();
         OnPropertyChanged(nameof(IsTrayMissing));
         IsSettingsOverlayVisible = true;
         _ = RefreshProtonServerSummaryAsync();

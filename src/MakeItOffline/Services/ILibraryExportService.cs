@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -52,6 +53,14 @@ public interface ILibraryExportService
     /// </summary>
     /// <exception cref="System.InvalidOperationException">There is no such playlist.</exception>
     Task<LibraryExport> ExportPlaylistToStreamAsync(int playlistId, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Export several library folders, channels and playlists together (see <see cref="LibraryFolderExport.ForSelection"/>)
+    /// in the usual format, so Import Data reads it. Never rules, schedules, settings or site logins.
+    /// </summary>
+    /// <exception cref="System.InvalidOperationException">None of them is in the library.</exception>
+    Task<LibraryExport> ExportSelectionToStreamAsync(IReadOnlyCollection<int> folderIds, IReadOnlyCollection<int> channelIds,
+        IReadOnlyCollection<int> playlistIds, Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Import a library from a JSON file

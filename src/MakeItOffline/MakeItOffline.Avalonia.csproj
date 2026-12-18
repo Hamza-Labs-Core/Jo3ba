@@ -39,6 +39,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization/*.json" WithCulture="false" />
+    <EmbeddedResource Include="../../docs/user-guide.md" LogicalName="Jo3ba.UserGuide.md" Link="Help/user-guide.md" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>

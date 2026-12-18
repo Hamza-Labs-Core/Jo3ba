@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Never overwrite files** and **Use the upload date as the file's date** in Settings → Downloads (`--no-overwrites`, `--no-mtime`).
+- **Shortcut to the video's page** in Settings → Downloads saves a `.url`, `.webloc` or `.desktop` file next to each download.
+- Settings → Network → **Other logins**: a video password, a two-factor code, an Adobe Pass TV provider with its account, a `.netrc` file, and yt-dlp's own config file. Passwords and codes are kept in the secret store, reach yt-dlp through a config file of the download, never its command line, and are hidden in what it prints and in the logs.
+- **JavaScript runtime** in Settings → Tools & updates: yt-dlp's own choice, Deno, Node.js, Bun or QuickJS, with the program's path.
+- Drop zones, like Tartube's: Settings → Downloads → **Drop zones** makes places that show while links are dragged over the window. Each queues the links dropped on it with its own download profile and folder.
+- **Export Selected** in Subscriptions saves the ticked channels and playlists together, with their videos, in the usual export format, so **Import Data…** reads it, or as CSV or a URL list.
+- The welcome window says whether yt-dlp and FFmpeg were found, and can install them, look again, or use a copy you choose.
+- **Help** in the More options menu: the user guide inside the app, with search, and each section's page online one click away.
+- **Confirm before deleting a tag or collection** and **Confirm before deleting a rule or schedule** in Settings → General.
+- Saved FFmpeg option sets in **Convert format…**: an encoder speed, a file-name ending (such as `_small` or `-{ext}`) and **Save options** keep the choices under a name, listed after the built-in presets. They are kept in Settings, so a settings export shares them.
 - A format string (`-f`) in download profiles and in Add Download, next to the extra arguments. It is checked before it is used and wins over the quality; in Add Download it also wins over a format picked from the list.
 - **Remux video**, **Re-encode video** and the thumbnail format in download profiles (`--remux-video`, `--recode-video`, `--convert-thumbnails`).
 - **Fragments at the same time** (`-N`) in Settings → Downloads, with a per-profile override.
@@ -43,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Both copy the streams by default (quick and lossless, cutting at key frames); **Exact cuts (re-encode, slower)** cuts at the exact times.
 
 ### Changed
+- Only yt-dlp builds can be chosen as the downloader. youtube-dl and yt-dlc lack options every download uses: they are no longer offered, Settings warns about them, and a download refuses to start with them instead of failing in yt-dlp.
 - **Other limits at set hours** in Settings → Network replaces "Limit only between certain hours". Choose the hours and days (every day, weekdays, weekends or one day), a speed for those hours and how many downloads run at once. The number of downloads follows the hours while the queue runs. A saved "only between certain hours" limit becomes these limits at the same hours and speed.
 
 ### Fixed

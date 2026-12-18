@@ -256,5 +256,17 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.ClearQueue}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeClearQueue}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteTagOrCollection}"
+                             Description="{DynamicResource Loc.General.DeleteTagOrCollectionHint}"
+                             Keywords="confirm prompt dialog delete tag collection skip ask">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteTagOrCollection}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.ConfirmBeforeDeleteTagOrCollection}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteRuleOrSchedule}"
+                             Description="{DynamicResource Loc.General.DeleteRuleOrScheduleHint}"
+                             Keywords="confirm prompt dialog delete rule schedule skip ask">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteRuleOrSchedule}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.ConfirmBeforeDeleteRuleOrSchedule}"/>
+        </settings:SettingRow>
     </StackPanel>
 </UserControl>

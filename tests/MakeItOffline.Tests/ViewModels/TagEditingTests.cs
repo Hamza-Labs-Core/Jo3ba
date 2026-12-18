@@ -229,6 +229,20 @@ public sealed class TagEditingTests : IDisposable
     }
 
     [Fact]
+    public async Task Manager_DeleteWithTheConfirmationTurnedOff_ShouldDeleteAtOnce()
+    {
+        await _tags.AddAsync(new Tag { Name = "gone" });
+        var manager = new TagManagerViewModel(_tags) { GetSettings = () => new MakeItOffline.Avalonia.Models.AppSettings { ConfirmBeforeDeleteTagOrCollection = false } };
+        await manager.InitializeAsync();
+        manager.SelectedTag = manager.Tags.Single();
+        await TestWait.UntilAsync(() => manager.IsEditMode && manager.TagName == manager.SelectedTag!.Name, "the tag opens for editing");
+
+        await manager.RequestDeleteTagCommand.ExecuteAsync(null);
+
+        (await _tags.GetAllAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Collections_ShouldCountVideos_AddOnce_AndKeepVideosWhenDeleted()
     {
         var ids = await SeedVideosAsync(2);

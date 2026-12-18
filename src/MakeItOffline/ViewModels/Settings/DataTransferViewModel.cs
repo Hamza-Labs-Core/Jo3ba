@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -115,6 +116,16 @@ public partial class DataTransferViewModel : ViewModelBase
         ExportPartAsync(isChannel ? "channel" : "playlist", id, path,
             stream => isChannel ? export.ExportChannelToStreamAsync(id, stream) : export.ExportPlaylistToStreamAsync(id, stream),
             meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
+
+    /// <summary>
+    /// Export… of several channels and playlists (and library folders) together: writes them to one file and says what
+    /// was written, or what went wrong.
+    /// </summary>
+    public static Task<(bool Success, string Message)> ExportSelectionAsync(ILibraryExportService export,
+        IReadOnlyCollection<int> folderIds, IReadOnlyCollection<int> channelIds, IReadOnlyCollection<int> playlistIds, string path) =>
+        ExportPartAsync("selection", folderIds.Count + channelIds.Count + playlistIds.Count, path,
+            stream => export.ExportSelectionToStreamAsync(folderIds, channelIds, playlistIds, stream),
+            meta => Loc.F("SelectionExport.Exported", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.FolderCount, path));
 
     /// <summary>Writes one part of the library to a file and says what was written, or what went wrong.</summary>
     private static async Task<(bool Success, string Message)> ExportPartAsync(string kind, int id, string path,

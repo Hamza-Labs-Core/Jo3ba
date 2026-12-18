@@ -130,10 +130,12 @@ public sealed class FFmpegInstallerServiceTests : IDisposable
     }
 
     [Fact]
-    public void DownloaderPresets_IncludeYtDlpAndYoutubeDl()
+    public void DownloaderPresets_OfferOnlyYtDlpBuilds()
     {
         FFmpegInstallerService.DownloaderPresets.Should().Contain("yt-dlp");
-        FFmpegInstallerService.DownloaderPresets.Should().Contain("youtube-dl");
+        FFmpegInstallerService.DownloaderPresets.Should().NotContain("youtube-dl", "youtube-dl cannot run the options every download uses");
+        FFmpegInstallerService.DownloaderPresets.Should().NotContain("yt-dlc");
+        FFmpegInstallerService.DownloaderPresets.Should().OnlyContain(p => !DownloaderChoice.IsUnsupported(p));
     }
 
     private static void WriteZipEntry(ZipArchive zip, string entryName, string content)

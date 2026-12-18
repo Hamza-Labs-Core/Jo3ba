@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -8,6 +9,7 @@ using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.Import;
+using MakeItOffline.Avalonia.ViewModels.Settings;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -90,6 +92,58 @@ public partial class SubscriptionsViewModel
     /// <summary>Writes a channel or playlist to <paramref name="path"/> and shows what was written.</summary>
     internal Task ExportSourceToAsync(bool isChannel, int id, string name, string path) =>
         SourceExportFlow.RunToAsync(isChannel, id, name, path, ShowSourceExportResult, write: ExportSourceOverride);
+
+    /// <summary>Writes the ticked channels and playlists; replaced in tests.</summary>
+    internal Func<IReadOnlyCollection<int>, IReadOnlyCollection<int>, string, Task<(bool Success, string Message)>>? ExportSelectionOverride { get; set; }
+
+    /// <summary>The file the next Export ticked… writes to, instead of asking; for tests and the command line.</summary>
+    internal string? ExportSelectionPath { get; set; }
+
+    /// <summary>
+    /// Export ticked…: the ticked channels and playlists together in one file (Tartube exports the items chosen in its
+    /// Video Index), each with its videos, which Import Data reads; or as a spreadsheet or a list of addresses.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportSelectedAsync()
+    {
+        var channelIds = Channels.Where(c => c.IsCheckedForRun).Select(c => c.Id).ToList();
+        var playlistIds = Playlists.Where(p => p.IsCheckedForRun).Select(p => p.Id).ToList();
+        LogSelection("ExportSelected");
+        if (channelIds.Count + playlistIds.Count == 0)
+            return;
+
+        var path = ExportSelectionPath ?? await PickSelectionExportFileAsync(channelIds.Count + playlistIds.Count);
+        ExportSelectionPath = null;
+        if (string.IsNullOrEmpty(path))
+            return;
+
+        _ = ShowCheckStatusAsync(Loc.T("SelectionExport.Exporting"), 30000);
+        var (success, message) = ExportSelectionOverride != null
+            ? await ExportSelectionOverride(channelIds, playlistIds, path)
+            : App.ServiceProvider?.GetService(typeof(ILibraryExportService)) is ILibraryExportService export
+                ? await DataTransferViewModel.ExportSelectionAsync(export, [], channelIds, playlistIds, path)
+                : (false, Loc.F("DataTransfer.CouldNotExportTo", path, "no export service"));
+        ShowSourceExportResult(message, !success);
+    }
+
+    private static async Task<string?> PickSelectionExportFileAsync(int count)
+    {
+        if (global::Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+            return null;
+
+        return await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
+        {
+            Title = Loc.F("SelectionExport.PickerTitle", count),
+            SuggestedFileName = $"jo3ba-selection-{DateTime.Now:yyyy-MM-dd-HHmmss}.json",
+            DefaultExtension = "json",
+            FileTypeChoices =
+            [
+                new FilePickerFileType(Loc.T("LibraryFolderExport.FileType")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("LibraryFolderExport.CsvFileType")) { Patterns = ["*.csv"] },
+                new FilePickerFileType(Loc.T("LibraryFolderExport.TextFileType")) { Patterns = ["*.txt"] }
+            ]
+        });
+    }
 
     private void ShowSourceExportResult(string message, bool isError)
     {
