@@ -245,6 +245,8 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Archived view");
         await LookAsync();
+        await DoAsync("click", "button:Temporary view");
+        await LookAsync();
         await DoAsync("click", "button:All videos view");
     }
 
@@ -1090,6 +1092,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "add-download");
         await LookAsync();
         await DoAsync("set", "Download profile", "720p");
+        // The formats and subtitles of a video, listed to pick from (a "formats…" video has both)
+        await DoAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=formats0002");
+        await DoAsync("click", "button:List available formats");
+        await DoAsync("wait", "combobox:Format for this download", "--timeout", "30");
+        await LookAsync();
         await DoAsync("click", "button:Cancel");
 
         foreach (var screen in new[] { "about", "welcome", "error", "scanner" })

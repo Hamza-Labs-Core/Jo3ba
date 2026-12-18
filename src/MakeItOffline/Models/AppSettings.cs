@@ -172,6 +172,13 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _autoDeleteKeepFavorites = true;
 
+    /// <summary>
+    /// Empty the Temporary folder when Jo3ba closes: its videos leave the library and their files in the Temporary
+    /// folder are deleted (on by default, as in Tartube). Files outside that folder are never touched.
+    /// </summary>
+    [ObservableProperty]
+    private bool _emptyTemporaryOnExit = true;
+
     /// <summary>When auto-delete last ran by itself (UTC), so it runs once a day.</summary>
     [ObservableProperty]
     private DateTime? _autoDeleteLastRunUtc;

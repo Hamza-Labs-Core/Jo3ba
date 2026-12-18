@@ -237,6 +237,12 @@
                     <TextBlock Text="{DynamicResource Loc.Settings.Library.GBFree}" Classes="Meta"/>
                 </StackPanel>
             </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExit}"
+                                 Description="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExitDescription}"
+                                 Keywords="temporary folder empty delete close exit shutdown storage">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExit}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.EmptyTemporaryOnExit}"/>
+            </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.LibrarySize}"
                                  Description="{DynamicResource Loc.Settings.Library.CountsTheDownloadedVideosAnd}"
                                  Keywords="analyze size space largest channel storage totals">

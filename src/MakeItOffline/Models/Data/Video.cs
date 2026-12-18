@@ -130,6 +130,12 @@ public class Video
     public DateTime? ArchivedAt { get; set; }
     public string? ArchivePath { get; set; }
 
+    /// <summary>
+    /// In the Temporary folder (Tartube: Temporary Videos): when Jo3ba closes the video leaves the library and its
+    /// files in the Temporary folder are deleted, unless Settings turns that off. Added by SchemaRepair.
+    /// </summary>
+    public bool IsTemporary { get; set; }
+
     // States the user tracks, like Tartube's new, waiting and bookmark marks. Independent of the download status.
 
     /// <summary>Downloaded and not played since. Cleared by saved progress, Mark watched or Mark as not new.</summary>
