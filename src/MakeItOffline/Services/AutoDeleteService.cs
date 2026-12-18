@@ -47,10 +47,13 @@ public static class AutoDeleteCounts
 public sealed record AutoDeleteItemState(AutoDeleteItem Item, bool IsOn);
 
 /// <summary>What a run of auto-delete did.</summary>
-public sealed record AutoDeleteResult(int Deleted, long FreedBytes, int Skipped, IReadOnlyList<string> Lines)
+/// <param name="RemovedFromLibrary">The videos were removed from the library and their files kept.</param>
+public sealed record AutoDeleteResult(int Deleted, long FreedBytes, int Skipped, IReadOnlyList<string> Lines, bool RemovedFromLibrary = false)
 {
-    /// <summary>"Auto-delete: 12 videos, 8.4 GB (1 skipped)"</summary>
-    public string Summary => $"Auto-delete: {Deleted} video{(Deleted == 1 ? "" : "s")}, {DiskSpace.Format(FreedBytes)}" +
+    /// <summary>"Auto-delete: 12 videos, 8.4 GB (1 skipped)", or "Auto-remove: 12 videos from the library, files kept"</summary>
+    public string Summary => (RemovedFromLibrary
+                                 ? Loc.F(Deleted == 1 ? "AutoDelete.RemovedSummaryOne" : "AutoDelete.RemovedSummaryMany", Deleted)
+                                 : $"Auto-delete: {Deleted} video{(Deleted == 1 ? "" : "s")}, {DiskSpace.Format(FreedBytes)}") +
                              (Skipped > 0 ? $" ({Skipped} skipped)" : "");
 
     public string Report => string.Join(Environment.NewLine, new[] { Summary }.Concat(Lines));
@@ -205,11 +208,11 @@ public sealed class AutoDeleteService : IAutoDeleteService
                 continue;
 
             var days = rules.DaysOf(item);
-            if (days > 0 && video.DownloadedAt is { } at && at < nowUtc.AddDays(-days))
+            if (days > 0 && rules.AgeDateOf(video) is { } at && at < nowUtc.AddDays(-days))
                 matches.Add(new AutoDeleteMatch(video, item, days));
         }
 
-        return matches.OrderBy(m => m.Video.DownloadedAt).ToList();
+        return matches.OrderBy(m => rules.AgeDateOf(m.Video)).ToList();
     }
 
     public async Task<IReadOnlyList<AutoDeleteCandidate>> PreviewAsync(AutoDeleteItem? alsoOn = null, CancellationToken cancellationToken = default)
@@ -303,11 +306,13 @@ public sealed class AutoDeleteService : IAutoDeleteService
 
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
             var rules = AutoDeleteRules.From(settings, await ReadItemsAsync(context, cancellationToken));
-            _logger.LogInformation("Auto-delete started: Items={Items}, DefaultDays={Days}, OnlyWatched={OnlyWatched}, KeepFavorites={KeepFavorites}",
+            _logger.LogInformation("Auto-delete started: Items={Items}, DefaultDays={Days}, OnlyWatched={OnlyWatched}, KeepFavorites={KeepFavorites}, FromUploadDate={FromUpload}, RemoveFromLibraryOnly={RemoveOnly}",
                 string.Join(", ", rules.Items.Select(i => $"{i.Label} ({rules.DaysOf(i)} days)")), settings.AutoDeleteOlderThanDays,
-                settings.AutoDeleteOnlyWatched, settings.AutoDeleteKeepFavorites);
+                settings.AutoDeleteOnlyWatched, settings.AutoDeleteKeepFavorites, rules.CountFromUploadDate, rules.RemoveFromLibraryOnly);
 
             var candidates = await LoadCandidatesAsync(context, rules, cancellationToken, tracked: true);
+            if (rules.RemoveFromLibraryOnly)
+                return await RemoveFromLibraryAsync(context, candidates, cancellationToken);
             var candidateIds = candidates.Select(m => m.Video.Id).ToHashSet();
 
             // A file another library video still uses (the same download listed twice) is never deleted
@@ -362,6 +367,27 @@ public sealed class AutoDeleteService : IAutoDeleteService
         }
     }
 
+    /// <summary>Removes the videos from the library and keeps every file of theirs on disk.</summary>
+    private async Task<AutoDeleteResult> RemoveFromLibraryAsync(MakeItOfflineDbContext context, List<AutoDeleteMatch> candidates,
+        CancellationToken cancellationToken)
+    {
+        var lines = new List<string>();
+        foreach (var (video, item, days) in candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            context.Videos.Remove(video);
+            // Saved per video, so a stop part-way leaves the library as far as it went
+            await context.SaveChangesAsync(cancellationToken);
+            lines.Add(Loc.F("AutoDelete.RemovedLine", video.Title, item.Label, days));
+            _logger.LogInformation("Auto-delete removed VideoId={VideoId} from the library and kept its file {Path} ({Item}, older than {Days} days)",
+                video.Id, video.FilePath ?? "", item.Label, days);
+        }
+
+        var result = new AutoDeleteResult(candidates.Count, 0, 0, lines, RemovedFromLibrary: true);
+        _logger.LogInformation("{Summary}", result.Summary);
+        return result;
+    }
+
     private static async Task<IReadOnlyList<AutoDeleteItem>> ReadItemsAsync(MakeItOfflineDbContext context, CancellationToken cancellationToken)
     {
         var channels = await context.Channels.AsNoTracking().Where(c => c.AutoDelete)
@@ -387,8 +413,11 @@ public sealed class AutoDeleteService : IAutoDeleteService
         var folderIds = rules.IdsOf(AutoDeleteItemKind.Folder).ToList();
 
         var query = context.Videos
-            .Where(v => v.Status == DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null &&
-                        !v.IsArchived && v.DownloadedAt != null && v.DownloadedAt < cutoff)
+            .Where(v => v.Status == DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null && !v.IsArchived);
+        query = rules.CountFromUploadDate
+            ? query.Where(v => v.UploadDate != null ? v.UploadDate < cutoff : v.DownloadedAt != null && v.DownloadedAt < cutoff)
+            : query.Where(v => v.DownloadedAt != null && v.DownloadedAt < cutoff);
+        query = query
             .Where(v => (v.ChannelId != null && channelIds.Contains(v.ChannelId.Value))
                         || (v.FolderId != null && folderIds.Contains(v.FolderId.Value))
                         || (v.Channel != null && v.Channel.LibraryFolderId != null && folderIds.Contains(v.Channel.LibraryFolderId.Value))

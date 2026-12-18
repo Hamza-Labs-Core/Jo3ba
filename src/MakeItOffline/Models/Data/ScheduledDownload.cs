@@ -153,6 +153,9 @@ public class ScheduledDownload
     /// <summary>For <see cref="ScheduleType.Interval"/>: minutes between runs.</summary>
     public int IntervalMinutes { get; set; }
 
+    /// <summary>For <see cref="ScheduleType.AtStartup"/>: minutes after the app starts before it runs; 0 runs at once.</summary>
+    public int StartDelayMinutes { get; set; }
+
     /// <summary>For <see cref="ScheduleType.Weekly"/>: the days it runs on; None is the day of its date.</summary>
     public ScheduleWeekdays Weekdays { get; set; }
 
@@ -255,6 +258,11 @@ public class ScheduledDownload
         _ => $"Every {minutes} minutes"
     };
 
+    /// <summary>"When the app starts", or "10 minutes after the app starts".</summary>
+    public static string DescribeStartup(int delayMinutes) => delayMinutes <= 0
+        ? "When the app starts"
+        : delayMinutes == 1 ? "1 minute after the app starts" : $"{delayMinutes} minutes after the app starts";
+
     /// <summary>"Mon, Wed, Fri".</summary>
     public static string DescribeWeekdays(ScheduleWeekdays days)
     {
@@ -280,7 +288,7 @@ public class ScheduledDownload
             ScheduleType.Weekly => $"Weekly on {next:dddd} at {next:t}",
             ScheduleType.Monthly => $"Monthly on day {next.Day} at {next:t}",
             ScheduleType.Custom => $"Custom: {CronExpression ?? "Not set"}",
-            ScheduleType.AtStartup => "When the app starts",
+            ScheduleType.AtStartup => DescribeStartup(StartDelayMinutes),
             ScheduleType.Interval => DescribeInterval(IntervalMinutes),
             _ => "Unknown schedule"
         };
@@ -307,7 +315,7 @@ public class ScheduledDownload
 
     /// <summary>The next run for the list, e.g. "Next: 01/12/2026 02:00", or "Off" when switched off.</summary>
     public string NextRunDisplay => !IsEnabled ? "Off"
-        : ScheduleType == ScheduleType.AtStartup ? "Next: when the app starts"
+        : ScheduleType == ScheduleType.AtStartup ? $"Next: {DescribeStartup(StartDelayMinutes).ToLowerInvariant()}"
         : $"Next: {LocalNextRunTime:g}";
 
     /// <summary>The last run for the list, e.g. "Last: 30/11/2026 02:00", or "Never run".</summary>

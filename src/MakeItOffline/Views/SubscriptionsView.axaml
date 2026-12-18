@@ -693,6 +693,8 @@
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                 <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}" />
+                                                <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
@@ -726,6 +728,9 @@
                                                     <Border Classes="State On" Margin="0,0,6,0" IsVisible="{Binding AutoDownload}"
                                                             ToolTip.Tip="{DynamicResource Loc.Subscriptions.NewVideosAreDownloadedBy}">
                                                         <TextBlock Text="{DynamicResource Loc.Subscriptions.AutoDownload}" />
+                                                    </Border>
+                                                    <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding IsFavorite}" ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}">
+                                                        <TextBlock Text="{DynamicResource Loc.Subscriptions.Favourite}" />
                                                     </Border>
                                                     <Border Classes="State" Margin="0,0,6,0" IsVisible="{Binding DontCheck}" ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}">
                                                         <TextBlock Text="{DynamicResource Loc.Subscriptions.DontCheck}" />
@@ -817,6 +822,8 @@
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                             <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}" />
+                                                            <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DeleteOldDownloadedFilesOf}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
@@ -871,6 +878,8 @@
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                 <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}" />
+                                                <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
                                                 <Separator />
@@ -905,6 +914,9 @@
                                             <WrapPanel HorizontalAlignment="Center">
                                                 <Border Classes="State On" Margin="2" IsVisible="{Binding AutoDownload}">
                                                     <TextBlock Text="{DynamicResource Loc.Subscriptions.AutoDownload}" />
+                                                </Border>
+                                                <Border Classes="State" Margin="2" IsVisible="{Binding IsFavorite}" ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}">
+                                                    <TextBlock Text="{DynamicResource Loc.Subscriptions.Favourite}" />
                                                 </Border>
                                                 <Border Classes="State" Margin="2" IsVisible="{Binding DontCheck}" ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}">
                                                     <TextBlock Text="{DynamicResource Loc.Subscriptions.DontCheck}" />
@@ -968,6 +980,8 @@
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                                                             <MenuItem Header="{Binding DontDownloadMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistDontDownloadCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}" />
+                                                            <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistFavoriteCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.FavouritePlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).AutoDeletePlaylistCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.ConvertThisPlaylistSubscriptionInto}" />

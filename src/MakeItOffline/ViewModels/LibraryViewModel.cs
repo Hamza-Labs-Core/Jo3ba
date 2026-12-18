@@ -1862,6 +1862,54 @@ public partial class LibraryViewModel : ViewModelBase
         await LoadPageAsync(CurrentPage);
     }
 
+    /// <summary>Marks every downloaded video in a channel as not downloaded, without touching files.</summary>
+    [RelayCommand]
+    private Task MarkChannelNotDownloadedAsync(Channel? channel) =>
+        channel == null ? Task.CompletedTask : SetAllDownloadedAsync(channel.Id, null, channel.DisplayName, false);
+
+    /// <summary>Marks every video in a playlist as downloaded, without touching files.</summary>
+    [RelayCommand]
+    private Task MarkPlaylistDownloadedAsync(Playlist? playlist) =>
+        playlist == null ? Task.CompletedTask : SetAllDownloadedAsync(null, playlist.Id, playlist.DisplayName, true);
+
+    /// <summary>Marks every downloaded video in a playlist as not downloaded, without touching files.</summary>
+    [RelayCommand]
+    private Task MarkPlaylistNotDownloadedAsync(Playlist? playlist) =>
+        playlist == null ? Task.CompletedTask : SetAllDownloadedAsync(null, playlist.Id, playlist.DisplayName, false);
+
+    private async Task SetAllDownloadedAsync(int? channelId, int? playlistId, string name, bool downloaded)
+    {
+        try
+        {
+            var changed = await _videoStateService.SetAllDownloadedAsync(channelId, playlistId, downloaded);
+            ShowResult(downloaded
+                ? changed == 0 ? Loc.F("Library.AllVideosInAreAlready", name)
+                    : changed == 1 ? Loc.F("Library.MarkedOneVideoDownloadedIn", name)
+                    : Loc.F("Library.MarkedVideosDownloadedIn", changed, name)
+                : changed == 0 ? Loc.F("Library.NoVideosInAreDownloaded", name)
+                    : Loc.F("Library.MarkedVideosNotDownloadedIn", changed, name));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error marking the videos of channel {ChannelId} / playlist {PlaylistId} as downloaded={Downloaded}",
+                channelId, playlistId, downloaded);
+            ShowResult(Loc.F("Library.CouldNotMarkVideos", ex.Message), isError: true);
+        }
+
+        await LoadPageAsync(CurrentPage);
+    }
+
+    /// <summary>Makes a playlist a favourite, or not: new videos a check finds in it are marked as favourites.</summary>
+    [RelayCommand]
+    private async Task TogglePlaylistFavoriteAsync(Playlist? playlist)
+    {
+        if (playlist == null)
+            return;
+        var next = !playlist.IsFavorite;
+        if (await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
+            playlist.IsFavorite = next;
+    }
+
     private async Task SetDownloadedAsync(Video? video, bool downloaded)
     {
         var ids = video != null ? [video.Id] : SelectedVideos.Select(v => v.Id).ToList();

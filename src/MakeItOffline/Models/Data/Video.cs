@@ -88,6 +88,12 @@ public class Video
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
     public long? ViewCount { get; set; }
+
+    /// <summary>The youngest age the site allows to watch it (yt-dlp's <c>age_limit</c>, 18 for adults only); null when unknown.</summary>
+    public int? AgeLimit { get; set; }
+
+    /// <summary>How big yt-dlp expects the download to be, from the formats a check listed; null when unknown.</summary>
+    public long? ExpectedFileSizeBytes { get; set; }
     public long? LikeCount { get; set; }
 
     // Download tracking

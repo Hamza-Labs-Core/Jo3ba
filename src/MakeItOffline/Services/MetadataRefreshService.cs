@@ -195,6 +195,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
             ViewCount = data.ViewCount,
             LikeCount = data.LikeCount,
+            AgeLimit = data.AgeLimit,
+            ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
             ThumbnailUrl = route == null ? data.Thumbnail : null,
             ThumbnailFilePath = thumbnailFile,
             CompanionFiles = companions,

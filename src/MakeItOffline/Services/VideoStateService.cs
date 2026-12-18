@@ -37,6 +37,12 @@ public interface IVideoStateService
     /// <summary>Marks every undownloaded video of <paramref name="channelId"/> as downloaded without touching files on disk. Returns how many changed.</summary>
     Task<int> MarkChannelDownloadedAsync(int channelId);
 
+    /// <summary>
+    /// Marks every video of the channel, or of the playlist, as downloaded or not downloaded without touching files on
+    /// disk. Exactly one of the ids is given. Returns how many changed.
+    /// </summary>
+    Task<int> SetAllDownloadedAsync(int? channelId, int? playlistId, bool downloaded);
+
     /// <summary>Marks videos as missing (removed online or missing on disk) or clears the missing flag. Returns how many changed.</summary>
     Task<int> SetMissingAsync(IReadOnlyCollection<int> videoIds, bool isMissing, string? reason = null);
 
@@ -158,24 +164,44 @@ public sealed class VideoStateService : IVideoStateService
         return changed;
     }
 
-    public async Task<int> MarkChannelDownloadedAsync(int channelId)
-    {
-        _logger.LogInformation("Marking all undownloaded videos of channel {ChannelId} as downloaded", channelId);
-        await using var context = await _contextFactory.CreateDbContextAsync();
-        var now = DateTime.UtcNow;
-        var videos = await context.Videos
-            .Where(v => v.ChannelId == channelId && v.Status != DownloadStatus.Complete)
-            .ToListAsync();
+    public Task<int> MarkChannelDownloadedAsync(int channelId) => SetAllDownloadedAsync(channelId, null, true);
 
+    public async Task<int> SetAllDownloadedAsync(int? channelId, int? playlistId, bool downloaded)
+    {
+        if (channelId == null == (playlistId == null))
+            throw new ArgumentException("Give a channel or a playlist, not both");
+
+        var state = downloaded ? "downloaded" : "not downloaded";
+        _logger.LogInformation("Marking all videos of {Kind} {Id} as {State}",
+            channelId != null ? "channel" : "playlist", channelId ?? playlistId, state);
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var query = channelId is int channel
+            ? context.Videos.Where(v => v.ChannelId == channel)
+            : context.Videos.Where(v => v.PlaylistVideos.Any(pv => pv.PlaylistId == playlistId));
+        // A video that is being downloaded keeps its state
+        var videos = downloaded
+            ? await query.Where(v => v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading).ToListAsync()
+            : await query.Where(v => v.Status == DownloadStatus.Complete).ToListAsync();
+
+        var now = DateTime.UtcNow;
         foreach (var video in videos)
         {
-            video.Status = DownloadStatus.Complete;
-            video.DownloadedAt ??= now;
-            video.ErrorMessage = null;
+            if (downloaded)
+            {
+                video.Status = DownloadStatus.Complete;
+                video.DownloadedAt ??= now;
+                video.ErrorMessage = null;
+            }
+            else
+            {
+                video.Status = DownloadStatus.Queued;
+                video.DownloadedAt = null;
+            }
         }
 
         await context.SaveChangesAsync();
-        _logger.LogInformation("Marked {Count} videos of channel {ChannelId} as downloaded", videos.Count, channelId);
+        _logger.LogInformation("Marked {Count} videos of {Kind} {Id} as {State}",
+            videos.Count, channelId != null ? "channel" : "playlist", channelId ?? playlistId, state);
         return videos.Count;
     }
 

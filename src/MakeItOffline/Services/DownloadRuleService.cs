@@ -158,6 +158,8 @@ public class DownloadRuleService : IDownloadRuleService
                 RuleConditionType.HasSubtitles => EvaluateHasSubtitles(condition, video),
                 RuleConditionType.ResolutionMatches => EvaluateResolutionMatches(condition, video),
                 RuleConditionType.ViewCountRange => EvaluateViewCountRange(condition, video),
+                RuleConditionType.FileSizeRange => RuleEvaluator.MatchesFileSize(condition.Value, video) == true,
+                RuleConditionType.AgeLimitAbove => RuleEvaluator.AgeLimitIsAbove(condition.Value, video) == true,
                 _ => false
             };
         }

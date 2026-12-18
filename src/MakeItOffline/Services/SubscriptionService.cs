@@ -1790,6 +1790,8 @@ public partial class SubscriptionService : ISubscriptionService
                                 UploadDate = entry.UploadDate,
                                 Uploader = entry.Uploader,
                                 ViewCount = entry.ViewCount,
+                                AgeLimit = entry.AgeLimit,
+                                ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
                                 LikeCount = entry.LikeCount,
                                 LiveStatus = LiveStatusText.FromVideoData(entry),
                                 LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -1798,7 +1800,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 CreatedAt = DateTime.UtcNow
                             };
 
-                            video = await _videoRepository.AddAsync(video);
+                            video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
                         }
                         else
                         {
@@ -1950,6 +1952,8 @@ public partial class SubscriptionService : ISubscriptionService
                         UploadDate = entry.UploadDate,
                         Uploader = entry.Uploader,
                         ViewCount = entry.ViewCount,
+                        AgeLimit = entry.AgeLimit,
+                        ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
                         LikeCount = entry.LikeCount,
                         LiveStatus = LiveStatusText.FromVideoData(entry),
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -1958,7 +1962,7 @@ public partial class SubscriptionService : ISubscriptionService
                         CreatedAt = DateTime.UtcNow
                     };
 
-                    video = await _videoRepository.AddAsync(video);
+                    video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
                     var thumbStatus = thumbnailPath != null ? "📷" : "";
                     result.ToolOutput.Add($"  [{processed}/{totalToProcess}] NEW{thumbStatus} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
                 }
@@ -2135,6 +2139,8 @@ public partial class SubscriptionService : ISubscriptionService
                         UploadDate = entry.UploadDate,
                         Uploader = entry.Uploader,
                         ViewCount = entry.ViewCount,
+                        AgeLimit = entry.AgeLimit,
+                        ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
                         LikeCount = entry.LikeCount,
                         LiveStatus = LiveStatusText.FromVideoData(entry),
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -2143,7 +2149,7 @@ public partial class SubscriptionService : ISubscriptionService
                         CreatedAt = DateTime.UtcNow
                     };
 
-                    video = await _videoRepository.AddAsync(video);
+                    video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
                     var thumbStatus = thumbnailPath != null ? "📷" : "";
                     Log($"  [{processed}/{totalToProcess}] {LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? "NEW"}{thumbStatus} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
                 }
@@ -2410,6 +2416,8 @@ public partial class SubscriptionService : ISubscriptionService
             UploadDate = entry.UploadDate,
             Uploader = entry.Uploader ?? channel.Name,
             ViewCount = entry.ViewCount,
+            AgeLimit = entry.AgeLimit,
+            ExpectedFileSizeBytes = ExpectedFileSize.Of(entry),
             LikeCount = entry.LikeCount,
             LiveStatus = LiveStatusText.FromVideoData(entry),
             LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
@@ -2418,7 +2426,7 @@ public partial class SubscriptionService : ISubscriptionService
             CreatedAt = DateTime.UtcNow
         }, channel);
 
-        var added = await _videoRepository.AddAsync(newVideo);
+        var added = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(newVideo, channel.IsFavorite, channel.LibraryFolderId));
 
         return (added, true);
     }
@@ -2427,6 +2435,24 @@ public partial class SubscriptionService : ISubscriptionService
     /// Applies favourite-channel defaults to a newly discovered video so videos from favourite channels
     /// automatically appear in Favourites.
     /// </summary>
+    /// <summary>
+    /// Marks a newly found video as a favourite when what it was found in is a favourite: the channel or playlist,
+    /// or the library folder it is in (or a folder around that one).
+    /// </summary>
+    private async Task<Video> ApplyFavoriteSourceAsync(Video video, bool favoriteSource, int? libraryFolderId)
+    {
+        if (video.IsFavorite)
+            return video;
+        if (favoriteSource || await _videoRepository.IsInFavoriteFolderAsync(libraryFolderId))
+        {
+            video.IsFavorite = true;
+            video.FavoriteChangedAt ??= DateTime.UtcNow;
+            _logger.LogDebug("New video {Url} marked favourite: found in a favourite channel, playlist or library folder", video.Url);
+        }
+
+        return video;
+    }
+
     internal static Video ApplyChannelFavoriteDefaults(Video video, Channel channel)
     {
         if (channel.IsFavorite)

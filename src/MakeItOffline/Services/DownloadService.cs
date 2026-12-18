@@ -1577,6 +1577,7 @@ public partial class DownloadService
                     videoEntity.Uploader = videoData.Uploader;
                     videoEntity.UploadDate = videoData.UploadDate;
                     videoEntity.ViewCount = videoData.ViewCount;
+                    videoEntity.AgeLimit = videoData.AgeLimit ?? videoEntity.AgeLimit;
                     videoEntity.LikeCount = videoData.LikeCount;
                     videoEntity.Description = videoData.Description;
                 }

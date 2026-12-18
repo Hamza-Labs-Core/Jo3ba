@@ -406,6 +406,27 @@ public partial class VideoRepository : IVideoRepository
         }
     }
 
+    public async Task<bool> IsInFavoriteFolderAsync(int? folderId)
+    {
+        if (folderId is not int id)
+            return false;
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var folders = await context.Folders.AsNoTracking()
+            .Select(f => new { f.Id, f.ParentFolderId, f.IsFavorite })
+            .ToDictionaryAsync(f => f.Id);
+        var seen = new HashSet<int>();
+        int? current = id;
+        while (current is int c && seen.Add(c) && folders.TryGetValue(c, out var folder))
+        {
+            if (folder.IsFavorite)
+                return true;
+            current = folder.ParentFolderId;
+        }
+
+        return false;
+    }
+
     public async Task<bool> ExistsAsync(string url)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -1050,6 +1071,8 @@ public partial class VideoRepository : IVideoRepository
         video.Duration = update.Duration ?? video.Duration;
         video.ViewCount = update.ViewCount ?? video.ViewCount;
         video.LikeCount = update.LikeCount ?? video.LikeCount;
+        video.AgeLimit = update.AgeLimit ?? video.AgeLimit;
+        video.ExpectedFileSizeBytes = update.ExpectedFileSizeBytes ?? video.ExpectedFileSizeBytes;
         video.ThumbnailUrl = update.ThumbnailUrl ?? video.ThumbnailUrl;
         video.ThumbnailFilePath = update.ThumbnailFilePath ?? video.ThumbnailFilePath;
         if (update.Note != null)

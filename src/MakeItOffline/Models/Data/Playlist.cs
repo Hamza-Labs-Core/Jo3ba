@@ -52,6 +52,17 @@ public partial class Playlist : ObservableObject
     public int? LibraryFolderId { get; set; }
 
     /// <summary>
+    /// Favourite playlist: new videos a check finds in it are marked as favourites.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavoriteMenuHeader))]
+    private bool _isFavorite;
+
+    /// <summary>"Mark as favourite", or "Remove from favourites" when it is one.</summary>
+    [NotMapped]
+    public string FavoriteMenuHeader => Loc.T(IsFavorite ? "Common.RemoveFromFavourites" : "Common.MarkAsFavourite");
+
+    /// <summary>
     /// Auto-delete removes old downloaded videos of this playlist (only while the switch in Settings → Library &amp; storage
     /// is on). Off by default; never turned on by an import.
     /// </summary>

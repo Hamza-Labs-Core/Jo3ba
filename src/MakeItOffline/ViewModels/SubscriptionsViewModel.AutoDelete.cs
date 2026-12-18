@@ -19,6 +19,17 @@ public partial class SubscriptionsViewModel
     private Task AutoDeletePlaylistAsync(Playlist? playlist) =>
         playlist == null ? Task.CompletedTask : AutoDeleteItemViewModel.OpenAsync(AutoDeleteItemKind.Playlist, playlist.Id, playlist.Name);
 
+    /// <summary>Makes a playlist a favourite, or not: new videos a check finds in it are marked as favourites.</summary>
+    [RelayCommand]
+    private async Task TogglePlaylistFavoriteAsync(Playlist? playlist)
+    {
+        if (playlist == null)
+            return;
+        var next = !playlist.IsFavorite;
+        if (await FavoriteContainers.Default.SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
+            playlist.IsFavorite = next;
+    }
+
     /// <summary>Reads the channels and playlists again, so their "Auto-delete on" shows.</summary>
     [RelayCommand]
     public Task ReloadAsync() => LoadSubscriptionsAsync();
