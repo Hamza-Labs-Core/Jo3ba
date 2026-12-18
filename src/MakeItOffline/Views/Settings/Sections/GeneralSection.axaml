@@ -61,6 +61,55 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.VideoHoverPreview}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.EnableHoverPreview}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.CardSize}"
+                             Description="{DynamicResource Loc.Settings.General.CardSizeHint}"
+                             Keywords="card thumbnail size gallery grid tiny small medium large enormous zoom">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.General.CardSize}" Width="220"
+                      ItemsSource="{Binding SettingsScreen.CardSizeChoices}"
+                      SelectedItem="{Binding SettingsScreen.CardSizeChoice, Mode=TwoWay}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.RecentDays}"
+                             Description="{DynamicResource Loc.Settings.General.RecentDaysHint}"
+                             Keywords="recent view days downloaded session tartube recent videos folder">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.General.RecentDays}"
+                               Minimum="0" Maximum="365" Increment="1" FormatString="0" Width="130"
+                               Value="{Binding Settings.RecentViewDays}"/>
+                <TextBlock Classes="Meta" Text="{DynamicResource Loc.Common.Days}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </settings:SettingRow>
+
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.General.DragGroup}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragFilePath}"
+                             Description="{DynamicResource Loc.Settings.General.DragFilePathHint}"
+                             Keywords="drag drop file path other apps explorer finder player">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragFilePath}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragVideoFilePath}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragUrl}"
+                             Description="{DynamicResource Loc.Settings.General.DragUrlHint}"
+                             Keywords="drag drop url link address web browser">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragUrl}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragVideoUrl}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragName}"
+                             Description="{DynamicResource Loc.Settings.General.DragNameHint}"
+                             Keywords="drag drop name title text">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragName}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragVideoName}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragThumbnail}"
+                             Description="{DynamicResource Loc.Settings.General.DragThumbnailHint}"
+                             Keywords="drag drop thumbnail image path">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragThumbnail}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragThumbnailPath}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragSeparator}"
+                             Description="{DynamicResource Loc.Settings.General.DragSeparatorHint}"
+                             Keywords="drag drop separator line dashes">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragSeparator}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragSeparator}"/>
+        </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.General.Playback}"/>
         <settings:SettingRow Title="{DynamicResource Loc.General.Player}"
@@ -255,6 +304,18 @@
                              Keywords="confirm prompt dialog clear queue skip ask">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.ClearQueue}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeClearQueue}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteTagOrCollection}"
+                             Description="{DynamicResource Loc.General.DeleteTagOrCollectionHint}"
+                             Keywords="confirm prompt dialog delete tag collection skip ask">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteTagOrCollection}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.ConfirmBeforeDeleteTagOrCollection}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteRuleOrSchedule}"
+                             Description="{DynamicResource Loc.General.DeleteRuleOrScheduleHint}"
+                             Keywords="confirm prompt dialog delete rule schedule skip ask">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteRuleOrSchedule}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.ConfirmBeforeDeleteRuleOrSchedule}"/>
         </settings:SettingRow>
     </StackPanel>
 </UserControl>

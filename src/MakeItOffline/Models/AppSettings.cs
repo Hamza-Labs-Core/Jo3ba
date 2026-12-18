@@ -105,6 +105,19 @@ public partial class AppSettings : ObservableObject
         if (Livestreams is { } livestreams)
             livestreams.AlarmSoundFile = Map(livestreams.AlarmSoundFile);
 
+        JavaScriptRuntimePath = Map(JavaScriptRuntimePath);
+        if (Download?.DropZones is { } zones)
+        {
+            foreach (var zone in zones)
+                zone.Folder = Map(zone.Folder);
+        }
+
+        if (OtherLogins is { } other)
+        {
+            other.NetrcLocation = Map(other.NetrcLocation);
+            other.YtDlpConfigFilePath = Map(other.YtDlpConfigFilePath);
+        }
+
         return changed;
     }
 
@@ -409,6 +422,30 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _confirmBeforeClearQueue = true;
 
+    /// <summary>Ask for confirmation before deleting a tag or a collection.</summary>
+    [ObservableProperty]
+    private bool _confirmBeforeDeleteTagOrCollection = true;
+
+    /// <summary>Ask for confirmation before deleting a download rule or a schedule.</summary>
+    [ObservableProperty]
+    private bool _confirmBeforeDeleteRuleOrSchedule = true;
+
+    /// <summary>The JavaScript runtime yt-dlp uses for YouTube (Settings → Tools). Default: automatic.</summary>
+    [ObservableProperty]
+    private JavaScriptRuntime _javaScriptRuntime = JavaScriptRuntime.Automatic;
+
+    /// <summary>The chosen runtime's program or its folder; empty lets yt-dlp find it on the PATH.</summary>
+    [ObservableProperty]
+    private string? _javaScriptRuntimePath;
+
+    /// <summary>Two-factor code, video password, Adobe Pass, .netrc and yt-dlp's own config file (Settings → Network).</summary>
+    [ObservableProperty]
+    private OtherLoginSettings _otherLogins = new OtherLoginSettings();
+
+    /// <summary>Saved sets of FFmpeg options for Convert format… (Tartube's FFmpeg options managers).</summary>
+    [ObservableProperty]
+    private List<FFmpegOptionSet> _fFmpegOptionSets = [];
+
     /// <summary>
     /// When true, the Library loads videos incrementally in continuous virtualized scroll mode
     /// instead of using Prev/Next page buttons. Defaults to false for backward compatibility.
@@ -422,6 +459,57 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _enableHoverPreview = true;
+
+    /// <summary>How big the Library's gallery cards and their thumbnails are.</summary>
+    [ObservableProperty]
+    private CardSize _libraryCardSize = CardSize.Small;
+
+    /// <summary>
+    /// What the Library's Recent view shows: videos downloaded in the last this many days, or, when 0, the videos
+    /// downloaded since the latest download session started (Tartube empties its Recent folder then).
+    /// </summary>
+    [ObservableProperty]
+    private int _recentViewDays = LibraryShowFilter.DefaultRecentDays;
+
+    /// <summary>When the latest download session started: the queue began downloading after it had nothing to do.</summary>
+    [ObservableProperty]
+    private DateTime? _lastDownloadSessionStartedAt;
+
+    /// <summary>Dragging videos out of the Library gives their files (and their paths as text).</summary>
+    [ObservableProperty]
+    private bool _dragVideoFilePath = true;
+
+    /// <summary>Dragging videos out of the Library gives their web addresses as text.</summary>
+    [ObservableProperty]
+    private bool _dragVideoUrl;
+
+    /// <summary>Dragging videos out of the Library gives their names as text.</summary>
+    [ObservableProperty]
+    private bool _dragVideoName;
+
+    /// <summary>Dragging videos out of the Library gives the paths of their thumbnails as text.</summary>
+    [ObservableProperty]
+    private bool _dragThumbnailPath;
+
+    /// <summary>A line of dashes goes before each video's text when videos are dragged out of the Library.</summary>
+    [ObservableProperty]
+    private bool _dragSeparator;
+
+    /// <summary>The Library's search box looks in titles.</summary>
+    [ObservableProperty]
+    private bool _searchInTitles = true;
+
+    /// <summary>The Library's search box looks in descriptions.</summary>
+    [ObservableProperty]
+    private bool _searchInDescriptions = true;
+
+    /// <summary>The Library's search box looks in uploaders' names.</summary>
+    [ObservableProperty]
+    private bool _searchInUploaders = true;
+
+    /// <summary>The Library's search box looks in the saved comments.</summary>
+    [ObservableProperty]
+    private bool _searchInComments;
 
     /// <summary>What plays a video from Play, Play All and Shuffle. The built-in player by default.</summary>
     [ObservableProperty]

@@ -447,6 +447,17 @@ public partial class DownloadService
 
         try
         {
+            // youtube-dl and yt-dlp's older forks cannot run the options every download uses
+            if (DownloaderChoice.Problem(_settings.YtDlpPath) is { } downloaderProblem)
+            {
+                _logger.LogError("Download not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
+                terminal.AppendLine(downloaderProblem);
+                item.Status = Models.DownloadStatus.Failed;
+                item.ErrorMessage = downloaderProblem;
+                item.ErrorType = YtDlpErrorType.Unknown;
+                return false;
+            }
+
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();
@@ -1462,7 +1473,7 @@ public partial class DownloadService
                 StripThirdPartyAuth(mirrorFetchOptions);
 
                 var mirrorOptions = options;
-                if (login?.ConfigFile != null)
+                if (login?.ConfigFile != null || login?.OtherConfigFile != null)
                 {
                     mirrorOptions = BuildOptionsFromProfile(profile, mirrorDownloadUrl);
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
@@ -1906,6 +1917,7 @@ public partial class DownloadService
             output.Close();
             // Also after a failure or a cancel; a crash leaves it for RemoveLeftovers at the next start
             LoginConfigFiles.Delete(login?.ConfigFile);
+            LoginConfigFiles.Delete(login?.OtherConfigFile);
             if (throttled)
                 _throttle.Release();
             _logger.LogDebug("Throttle released: DownloadId={DownloadId}, AvailableSlots={Available}",
@@ -1945,6 +1957,7 @@ public partial class DownloadService
         ApplyCookieAuthenticationFromSettings(options);
         ApplyNetworkSettings(options, limitSpeed: false);
         ApplyJavaScriptRuntime(options);
+        DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
 
         return options;
     }
@@ -2022,11 +2035,14 @@ public partial class DownloadService
 
         ApplyConcurrentFragments(options, profile, _settings.Download, _logger);
         ApplyFileNames(options, profile, subscriptionFileNames, playlist);
+        DownloadExtras.ApplyFileRules(options, _settings.Download);
+        DownloadExtras.ApplyShortcut(options, _settings.Download);
 
         // Apply cookie authentication from settings (for YouTube bot detection bypass)
         ApplyCookieAuthenticationFromSettings(options);
         ApplyNetworkSettings(options, limitSpeed: true, profile);
         ApplyJavaScriptRuntime(options);
+        DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
 
         // YoutubeDLSharp asks for the name of the file, which makes yt-dlp silent, and for files without ".part"
         options.AddCustomOption("--no-quiet", true);
@@ -2324,14 +2340,9 @@ public partial class DownloadService
     // bestvideo+bestaudio avoids the yt-dlp warning about "-f best"; falls back when merging is not possible
     /// <summary>
     /// yt-dlp uses Deno by itself, but Node.js only when asked to. Without one of them YouTube formats are missing.
+    /// Settings → Tools can choose the runtime and its path (<see cref="DownloadExtras.ApplyJavaScriptRuntime"/>).
     /// </summary>
-    private void ApplyJavaScriptRuntime(OptionSet options)
-    {
-        if (YtDlpOutput.SupportsJavaScriptRuntimes(_settings.Update?.InstalledYtDlpVersion))
-        {
-            options.AddCustomOption("--js-runtimes", "node");
-        }
-    }
+    private void ApplyJavaScriptRuntime(OptionSet options) => DownloadExtras.ApplyJavaScriptRuntime(options, _settings, _logger);
 
     /// <summary>
     /// Matches the number of download slots to the current setting. Raising it frees slots at once;
@@ -3057,13 +3068,15 @@ public partial class DownloadService
     /// A site login applied to a download: the config file holding it (deleted when the download ends), the
     /// password to mask in what yt-dlp prints, or a cookies file.
     /// </summary>
-    internal sealed record AppliedLogin(string Domain, string? ConfigFile, string? Secret, string? CookiesFile)
+    internal sealed record AppliedLogin(string Domain, string? ConfigFile, string? Secret, string? CookiesFile, string? OtherConfigFile = null)
     {
         /// <summary>Adds the login to other yt-dlp runs of the same download (metadata, dubbed audio).</summary>
         public void ApplyTo(OptionSet options)
         {
             if (ConfigFile != null)
                 options.AddCustomOption("--config-locations", ConfigFile);
+            if (OtherConfigFile != null)
+                options.AddCustomOption("--config-locations", OtherConfigFile);
             if (CookiesFile != null)
             {
                 options.Cookies = CookiesFile;
@@ -3085,10 +3098,53 @@ public partial class DownloadService
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _unreadableLogins = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Adds the site login saved for the URL's domain and the other logins of Settings → Network (a video password, a
+    /// two-factor code, Adobe Pass). Passwords and codes go into config files of their own, never on the command line,
+    /// and are hidden in what yt-dlp prints.
+    /// </summary>
+    internal async Task<AppliedLogin?> ApplyAuthenticationOptions(string url, OptionSet options)
+    {
+        var site = await ApplySiteLoginAsync(url, options);
+        var other = DownloadExtras.LoginArguments(_settings.OtherLogins, UnprotectOtherLogin);
+        if (other.Count == 0)
+            return site;
+
+        var file = LoginConfigFiles.Create(other.Select(a => (a.Option, a.Value)));
+        options.AddCustomOption("--config-locations", file);
+        var secrets = DownloadExtras.Secrets(other, site?.Secret);
+        // Only which options are used, never their values
+        _logger.LogInformation("Using other logins: {Options}", string.Join(", ", other.Select(a => a.Option)));
+        return site == null
+            ? new AppliedLogin(string.Empty, null, secrets, null, file)
+            : site with { Secret = secrets, OtherConfigFile = file };
+    }
+
+    /// <summary>Reads a password or code of Settings → Network → Other logins; null when it can't be read here.</summary>
+    private string? UnprotectOtherLogin(string stored)
+    {
+        if (_credentialService == null)
+        {
+            _logger.LogWarning("Other logins are not used: there is no secret store");
+            return null;
+        }
+
+        try
+        {
+            return _credentialService.DecryptPassword(stored);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning("A password or code of Settings → Network → Other logins cannot be read on this computer ({ErrorType}); it is left out",
+                ex.GetType().Name);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Adds the site login saved for the URL's domain, if any. A password goes into a config file of its own,
     /// never on the command line; a cookies file wins over the browser-cookies setting for this site only.
     /// </summary>
-    internal async Task<AppliedLogin?> ApplyAuthenticationOptions(string url, OptionSet options)
+    private async Task<AppliedLogin?> ApplySiteLoginAsync(string url, OptionSet options)
     {
         if (_credentialService == null || string.IsNullOrEmpty(url))
         {

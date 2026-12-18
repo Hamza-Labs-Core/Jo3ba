@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -92,11 +93,31 @@ public partial class LibraryViewModel
 
             _observedSettings = settings;
             _observedSettings.PropertyChanged += OnObservedSettingsPropertyChanged;
+            foreach (var view in SystemViews.Where(v => v.Show == LibraryShow.Recent))
+                view.Tip = LibraryShowFilter.RecentTip(settings.RecentViewDays);
         }
     }
 
     private void OnObservedSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // A download session starts on the queue's thread; what the window shows changes on its own thread
+        switch (e.PropertyName)
+        {
+            case nameof(AppSettings.LibraryCardSize):
+                _ = UiThread.RunAsync(OnCardSizeChanged);
+                return;
+            case nameof(AppSettings.RecentViewDays):
+            case nameof(AppSettings.LastDownloadSessionStartedAt):
+                _ = UiThread.RunAsync(OnRecentRuleChanged);
+                return;
+            case nameof(AppSettings.SearchInTitles):
+            case nameof(AppSettings.SearchInDescriptions):
+            case nameof(AppSettings.SearchInUploaders):
+            case nameof(AppSettings.SearchInComments):
+                _ = UiThread.RunAsync(OnSearchFieldsChanged);
+                return;
+        }
+
         if (e.PropertyName != nameof(AppSettings.ContinuousScrollMode) || _observedSettings == null)
             return;
 

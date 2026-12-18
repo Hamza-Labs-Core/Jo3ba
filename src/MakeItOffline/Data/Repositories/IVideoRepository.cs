@@ -139,7 +139,8 @@ public interface IVideoRepository
     Task<int> CountAsync(LibraryFilter filter);
 
     /// <summary>How many videos each system view of the Library sidebar shows, in one query.</summary>
-    Task<Models.SystemViewCounts> GetSystemViewCountsAsync(Models.LibraryFilter? scope = null);
+    /// <param name="recentSince">The start of the Recent view, from its days in Settings; 7 days when null.</param>
+    Task<Models.SystemViewCounts> GetSystemViewCountsAsync(Models.LibraryFilter? scope = null, DateTime? recentSince = null);
 
     /// <summary>How many new videos each channel has, for channels with at least one.</summary>
     Task<IReadOnlyDictionary<int, int>> GetNewCountsByChannelAsync();

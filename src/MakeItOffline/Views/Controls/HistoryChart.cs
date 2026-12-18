@@ -11,9 +11,9 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.Views.Controls;
 
 /// <summary>
-/// A bar chart of the download history, drawn by Avalonia itself: one bar per day, week or month, the highest value
-/// at the top, a few dates under it. Its brushes come from the theme, so it follows dark and light. Pointing at a bar
-/// shows what it holds.
+/// A bar chart or a line graph of the history, drawn by Avalonia itself: one bar or point per day, week or month (or per
+/// range of sizes or lengths), the highest value at the top, a few labels under it. Its brushes come from the theme, so
+/// it follows dark and light. Pointing at a bar shows what it holds.
 /// </summary>
 public sealed class HistoryChart : Control
 {
@@ -22,6 +22,9 @@ public sealed class HistoryChart : Control
 
     public static readonly StyledProperty<bool> ShowsSizeProperty =
         AvaloniaProperty.Register<HistoryChart, bool>(nameof(ShowsSize));
+
+    public static readonly StyledProperty<bool> IsLineProperty =
+        AvaloniaProperty.Register<HistoryChart, bool>(nameof(IsLine));
 
     public static readonly StyledProperty<IBrush?> BarBrushProperty =
         AvaloniaProperty.Register<HistoryChart, IBrush?>(nameof(BarBrush), Brushes.SteelBlue);
@@ -42,7 +45,7 @@ public sealed class HistoryChart : Control
 
     static HistoryChart()
     {
-        AffectsRender<HistoryChart>(BucketsProperty, ShowsSizeProperty, BarBrushProperty, HighlightBrushProperty, AxisBrushProperty, TextBrushProperty);
+        AffectsRender<HistoryChart>(BucketsProperty, ShowsSizeProperty, IsLineProperty, BarBrushProperty, HighlightBrushProperty, AxisBrushProperty, TextBrushProperty);
     }
 
     public IReadOnlyList<HistoryBucket>? Buckets
@@ -56,6 +59,13 @@ public sealed class HistoryChart : Control
     {
         get => GetValue(ShowsSizeProperty);
         set => SetValue(ShowsSizeProperty, value);
+    }
+
+    /// <summary>A line through the values instead of bars, like Tartube's "Graph".</summary>
+    public bool IsLine
+    {
+        get => GetValue(IsLineProperty);
+        set => SetValue(IsLineProperty, value);
     }
 
     public IBrush? BarBrush
@@ -117,6 +127,25 @@ public sealed class HistoryChart : Control
         context.DrawLine(axisPen, new Point(plot.Left, plot.Bottom), new Point(plot.Right, plot.Bottom));
 
         var slot = plot.Width / buckets.Count;
+        if (IsLine)
+            DrawLine(context, buckets, plot, slot, max);
+        else
+            DrawBars(context, buckets, plot, slot, max);
+
+        // Every range of sizes or lengths; of the dates, the first, the middle one and the last, under their bars
+        var labelled = buckets.Any(b => b.Category != null)
+            ? Enumerable.Range(0, buckets.Count)
+            : new[] { 0, buckets.Count / 2, buckets.Count - 1 }.Distinct();
+        foreach (var i in labelled)
+        {
+            var text = Text(buckets[i].Label);
+            var x = Math.Clamp(plot.Left + (i + 0.5) * slot - text.Width / 2, plot.Left, Math.Max(plot.Left, Bounds.Width - text.Width));
+            context.DrawText(text, new Point(x, plot.Bottom + 3));
+        }
+    }
+
+    private void DrawBars(DrawingContext context, IReadOnlyList<HistoryBucket> buckets, Rect plot, double slot, double max)
+    {
         var gap = Math.Min(4, slot * 0.2);
         for (var i = 0; i < buckets.Count; i++)
         {
@@ -127,13 +156,23 @@ public sealed class HistoryChart : Control
             var bar = new Rect(plot.Left + i * slot + gap / 2, plot.Bottom - height, Math.Max(1, slot - gap), height);
             context.DrawRectangle(i == _pointed ? HighlightBrush : BarBrush, null, bar, 2, 2);
         }
+    }
 
-        // The first date, the middle one and the last, under their bars
-        foreach (var i in new[] { 0, buckets.Count / 2, buckets.Count - 1 }.Distinct())
+    /// <summary>A line from value to value, with a dot on each, the pointed one larger.</summary>
+    private void DrawLine(DrawingContext context, IReadOnlyList<HistoryBucket> buckets, Rect plot, double slot, double max)
+    {
+        var points = Enumerable.Range(0, buckets.Count)
+            .Select(i => new Point(plot.Left + (i + 0.5) * slot, plot.Bottom - plot.Height * ValueOf(buckets[i]) / max))
+            .ToList();
+        var pen = new Pen(BarBrush, 2, lineJoin: PenLineJoin.Round);
+        for (var i = 1; i < points.Count; i++)
+            context.DrawLine(pen, points[i - 1], points[i]);
+
+        for (var i = 0; i < points.Count; i++)
         {
-            var text = Text(buckets[i].Label);
-            var x = Math.Clamp(plot.Left + (i + 0.5) * slot - text.Width / 2, plot.Left, Math.Max(plot.Left, Bounds.Width - text.Width));
-            context.DrawText(text, new Point(x, plot.Bottom + 3));
+            var pointed = i == _pointed;
+            var radius = pointed ? 4 : 2.5;
+            context.DrawEllipse(pointed ? HighlightBrush : BarBrush, null, points[i], radius, radius);
         }
     }
 

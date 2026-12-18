@@ -731,8 +731,20 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
     // ===== Row actions =====
 
+    /// <summary>Ask before deleting a schedule, unless Settings → General says not to.</summary>
     [RelayCommand]
-    private void RequestDeleteSchedule(ScheduledDownload? schedule) => PendingDelete = schedule;
+    private async Task RequestDeleteScheduleAsync(ScheduledDownload? schedule)
+    {
+        PendingDelete = schedule;
+        if (schedule != null && GetSettings()?.ConfirmBeforeDeleteRuleOrSchedule == false)
+        {
+            _logger.LogInformation("Deleting schedule {ScheduleId} without asking (confirmation turned off)", schedule.Id);
+            await ConfirmDeleteAsync();
+        }
+    }
+
+    /// <summary>The app's settings, for whether deleting asks first; replaced in tests.</summary>
+    internal Func<AppSettings?> GetSettings { get; set; } = () => App.ServiceProvider?.GetService(typeof(AppSettings)) as AppSettings;
 
     [RelayCommand]
     private void CancelDelete() => PendingDelete = null;

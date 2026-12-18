@@ -53,6 +53,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             if (viewModel != null)
                 viewModel.IsUrlDragOver = true;
+            MarkDropTarget(DropZoneUnder(e.Source));
         }
         else
         {
@@ -67,6 +68,23 @@ public partial class MainWindow : Window
         var viewModel = DataContext as MainWindowViewModel ?? _viewModel;
         if (viewModel != null)
             viewModel.IsUrlDragOver = false;
+        MarkDropTarget(null);
+    }
+
+    private Border? _dropTarget;
+
+    /// <summary>The drop zone tile the pointer is over, or null.</summary>
+    private static Border? DropZoneUnder(object? source) =>
+        (source as Visual)?.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("DropZone"));
+
+    /// <summary>Lights up the drop zone the links would be dropped on.</summary>
+    private void MarkDropTarget(Border? zone)
+    {
+        if (ReferenceEquals(zone, _dropTarget))
+            return;
+        _dropTarget?.Classes.Remove("DropTarget");
+        _dropTarget = zone;
+        _dropTarget?.Classes.Add("DropTarget");
     }
 
     private void OnWindowDrop(object? sender, DragEventArgs e)
@@ -75,11 +93,19 @@ public partial class MainWindow : Window
         if (viewModel != null)
             viewModel.IsUrlDragOver = false;
 
+        MarkDropTarget(null);
         var urls = ExtractDroppedUrls(e.DataTransfer);
         if (urls.Count == 0 || viewModel == null)
             return;
 
         e.Handled = true;
+        // On a drop zone: queued at once with its profile and folder
+        if (DropZoneUnder(e.Source)?.DataContext is DropZoneRow zone)
+        {
+            _ = viewModel.DropOnZoneAsync(urls, zone.Id);
+            return;
+        }
+
         viewModel.HandleDroppedUrls(urls);
         FocusAddDownloadInput();
     }
@@ -184,6 +210,11 @@ public partial class MainWindow : Window
                 if (viewModel.IsShortcutsHelpOpen)
                 {
                     viewModel.CloseShortcutsHelpCommand.Execute(null);
+                    e.Handled = true;
+                }
+                else if (viewModel.IsHelpOpen)
+                {
+                    viewModel.CloseHelpCommand.Execute(null);
                     e.Handled = true;
                 }
                 else if (viewModel.IsAddDownloadDialogOpen)

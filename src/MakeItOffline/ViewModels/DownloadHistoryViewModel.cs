@@ -22,24 +22,55 @@ public sealed record HistoryMeasureOption(bool ShowsSize, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>What a history graph shows, as its list shows it.</summary>
+public sealed record HistoryGraphOption(HistoryGraph Graph, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>How a history graph is drawn, as its list shows it.</summary>
+public sealed record HistoryPlotOption(bool IsLine, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
-/// The download history graph of the whole library (Settings → Library &amp; storage) or of one channel
-/// (its Details): videos downloaded, or their size, per day, week or month. Reads when first shown, never at start-up.
+/// The history graph of the whole library (Settings → Library &amp; storage), of one channel (its Details) or of a
+/// playlist or library folder (Download history… in its menu): videos downloaded or uploaded per day, week or month, or
+/// how many videos have each range of file sizes or lengths; as bars or a line. Reads when first shown, never at start-up.
 /// </summary>
 public partial class DownloadHistoryViewModel : ViewModelBase
 {
     private readonly IDownloadHistoryService _history;
-    private readonly int? _channelId;
-    private readonly VideoScope? _scope;
+    private readonly HistoryScope _scope;
     private readonly ILoggerService _logger;
     private CancellationTokenSource? _loading;
     private bool _loaded;
 
     public DownloadHistoryViewModel(IDownloadHistoryService history, int? channelId)
+        : this(history, channelId is { } id ? HistoryScope.Channel(id) : HistoryScope.Library)
+    {
+    }
+
+    public DownloadHistoryViewModel(IDownloadHistoryService history, HistoryScope scope)
     {
         _history = history;
-        _channelId = channelId;
+        _scope = scope;
         _logger = LoggerService.ForContext<DownloadHistoryViewModel>();
+        Graphs =
+        [
+            new HistoryGraphOption(HistoryGraph.Downloads, Loc.T("DownloadHistory.GraphDownloads")),
+            new HistoryGraphOption(HistoryGraph.Uploads, Loc.T("DownloadHistory.GraphUploads")),
+            new HistoryGraphOption(HistoryGraph.FileSize, Loc.T("DownloadHistory.GraphFileSize")),
+            new HistoryGraphOption(HistoryGraph.Duration, Loc.T("DownloadHistory.GraphDuration"))
+        ];
+        Plots =
+        [
+            new HistoryPlotOption(false, Loc.T("DownloadHistory.PlotBars")),
+            new HistoryPlotOption(true, Loc.T("DownloadHistory.PlotLine"))
+        ];
+        SelectedGraph = Graphs[0];
+        SelectedPlot = Plots[0];
         Periods =
         [
             new HistoryPeriodOption(HistoryPeriod.Day, Loc.T("DownloadHistory.PerDay")),
@@ -55,15 +86,26 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         SelectedMeasure = Measures[0];
     }
 
-    /// <summary>The download history of a playlist or a library folder (their Details).</summary>
-    public DownloadHistoryViewModel(IDownloadHistoryService history, VideoScope scope)
-        : this(history, channelId: null)
-    {
-        _scope = scope;
-    }
+    /// <summary>Whose videos this history counts.</summary>
+    public HistoryScope Scope => _scope;
 
-    /// <summary>Which history this is, for the log.</summary>
-    private string Scope => _scope?.Label ?? _channelId?.ToString(CultureInfo.InvariantCulture) ?? "all";
+    public IReadOnlyList<HistoryGraphOption> Graphs { get; }
+
+    public IReadOnlyList<HistoryPlotOption> Plots { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPeriod), nameof(SummaryText))]
+    private HistoryGraphOption _selectedGraph = null!;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLine))]
+    private HistoryPlotOption _selectedPlot = null!;
+
+    /// <summary>The graph is drawn as a line.</summary>
+    public bool IsLine => SelectedPlot.IsLine;
+
+    /// <summary>Downloads and uploads are per day, week or month; sizes and lengths are per range.</summary>
+    public bool HasPeriod => SelectedGraph.Graph is HistoryGraph.Downloads or HistoryGraph.Uploads;
 
     public IReadOnlyList<HistoryPeriodOption> Periods { get; }
 
@@ -90,12 +132,15 @@ public partial class DownloadHistoryViewModel : ViewModelBase
     public bool IsEmpty => !IsLoading && Buckets.All(b => b.Videos == 0);
 
     /// <summary>The totals of the time shown, under the graph.</summary>
-    public string SummaryText => Loc.F(SelectedPeriod.Period switch
-    {
-        HistoryPeriod.Week => "DownloadHistory.SummaryWeeks",
-        HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
-        _ => "DownloadHistory.SummaryDays"
-    },
+    public string SummaryText => !HasPeriod
+        ? Loc.F("DownloadHistory.SummaryAll", Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
+            DiskSpace.Format(Buckets.Sum(b => b.Bytes)))
+        : Loc.F(SelectedPeriod.Period switch
+        {
+            HistoryPeriod.Week => "DownloadHistory.SummaryWeeks",
+            HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
+            _ => "DownloadHistory.SummaryDays"
+        },
         Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
         DiskSpace.Format(Buckets.Sum(b => b.Bytes)),
         DownloadHistoryBuckets.BarCount(SelectedPeriod.Period));
@@ -105,8 +150,22 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         // Chosen before the graph was shown: the first read uses it
         if (!_loaded)
             return;
-        _logger.LogInformation("Download history period chosen: {Period}, Channel={ChannelId}", value.Period, Scope);
+        _logger.LogInformation("Download history period chosen: {Period}, Scope={Scope}", value.Period, Scope);
         _ = LoadAsync();
+    }
+
+    partial void OnSelectedGraphChanged(HistoryGraphOption value)
+    {
+        if (!_loaded)
+            return;
+        _logger.LogInformation("History graph chosen: {Graph}, Scope={Scope}", value.Graph, Scope);
+        _ = LoadAsync();
+    }
+
+    partial void OnSelectedPlotChanged(HistoryPlotOption value)
+    {
+        if (_loaded)
+            _logger.LogInformation("History drawn as {Plot}", value.IsLine ? "a line" : "bars");
     }
 
     partial void OnSelectedMeasureChanged(HistoryMeasureOption value)
@@ -130,9 +189,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            var buckets = _scope != null
-                ? await _history.GetForScopeAsync(_scope, SelectedPeriod.Period, loading.Token)
-                : await _history.GetAsync(_channelId, SelectedPeriod.Period, loading.Token);
+            var buckets = await _history.GetAsync(_scope, SelectedGraph.Graph, SelectedPeriod.Period, loading.Token);
             if (!loading.IsCancellationRequested)
                 Buckets = buckets;
         }
@@ -142,7 +199,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not read the download history: Channel={ChannelId}, Period={Period}", Scope, SelectedPeriod.Period);
+            _logger.LogError(ex, "Could not read the history: Scope={Scope}, Graph={Graph}, Period={Period}", Scope, SelectedGraph.Graph, SelectedPeriod.Period);
             Buckets = [];
         }
         finally

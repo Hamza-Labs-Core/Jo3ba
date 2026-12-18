@@ -74,13 +74,14 @@ public static class SettingsPortabilityService
     /// <summary>Passwords, keys, tokens and the VPN servers with their private keys: never exported or imported.</summary>
     public static IReadOnlyList<string> Secrets { get; } =
     [
-        "Proxy.Username", "Proxy.Password", "Splunk.Token", "Translation.DeepL.ApiKey", "ManagedVpnRoutes", "VpnGateways"
+        "Proxy.Username", "Proxy.Password", "Splunk.Token", "Translation.DeepL.ApiKey", "ManagedVpnRoutes", "VpnGateways",
+        "OtherLogins.ProtectedVideoPassword", "OtherLogins.ProtectedTwoFactorCode", "OtherLogins.ProtectedAdobePassPassword"
     ];
 
     /// <summary>Records of what happened on this computer, and starting with the system: never exported or imported.</summary>
     public static IReadOnlyList<string> ThisComputerOnly { get; } =
     [
-        "HasShownWelcomeScreen", "AutoDeleteLastRunUtc", "LibrarySystemViewsOpen", "Window.StartWithSystem",
+        "HasShownWelcomeScreen", "AutoDeleteLastRunUtc", "LibrarySystemViewsOpen", "LastDownloadSessionStartedAt", "Window.StartWithSystem",
         "Window.CloseToTrayDefaultApplied", "Window.TrayNoticeShown", "Update.LastYtDlpUpdateCheck",
         "Update.InstalledYtDlpVersion", "Update.LatestYtDlpVersion", "Update.LastAppUpdateCheck", "Update.LatestAppVersion"
     ];
@@ -88,7 +89,8 @@ public static class SettingsPortabilityService
     /// <summary>Programs: imported when the file exists here, or when the value is a bare name found on the PATH.</summary>
     public static IReadOnlyList<string> ProgramPaths { get; } =
     [
-        "YtDlpPath", "FFmpegPath", "Download.ExternalDownloader", "Download.Aria2Path", "Download.StreamlinkPath"
+        "YtDlpPath", "FFmpegPath", "Download.ExternalDownloader", "Download.Aria2Path", "Download.StreamlinkPath",
+        "JavaScriptRuntimePath"
     ];
 
     /// <summary>Folders and files Jo3ba creates: imported when they or the folder they go in exist here.</summary>

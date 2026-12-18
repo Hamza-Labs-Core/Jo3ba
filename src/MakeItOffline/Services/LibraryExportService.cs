@@ -146,6 +146,43 @@ public class LibraryExportService : ILibraryExportService
         return await WriteSourceExportAsync(export, "playlist", playlist.Name, stream, cancellationToken);
     }
 
+    public async Task<LibraryExport> ExportSelectionToStreamAsync(IReadOnlyCollection<int> folderIds, IReadOnlyCollection<int> channelIds,
+        IReadOnlyCollection<int> playlistIds, Stream stream, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Exporting chosen items together: {FolderCount} library folders, {ChannelCount} channels, {PlaylistCount} playlists",
+            folderIds.Count, channelIds.Count, playlistIds.Count);
+        var folderPaths = new List<string>();
+        foreach (var folderId in folderIds)
+        {
+            if (await LibraryFolderPathAsync(folderId, cancellationToken) is { } path)
+                folderPaths.Add(path);
+            else
+                _logger.LogWarning("Library folder {FolderId} is not in the library; left out of the export", folderId);
+        }
+
+        var channelUrls = new List<string>();
+        foreach (var channelId in channelIds)
+        {
+            if (await _channelRepository.GetByIdAsync(channelId) is { } channel)
+                channelUrls.Add(channel.Url);
+            else
+                _logger.LogWarning("Channel {ChannelId} is not in the library; left out of the export", channelId);
+        }
+
+        var playlistUrls = new List<string>();
+        foreach (var playlistId in playlistIds)
+        {
+            if (await _playlistRepository.GetByIdAsync(playlistId) is { } playlist)
+                playlistUrls.Add(playlist.Url);
+            else
+                _logger.LogWarning("Playlist {PlaylistId} is not in the library; left out of the export", playlistId);
+        }
+
+        var export = LibraryFolderExport.ForSelection(await BuildExportAsync(includeSettings: false, cancellationToken), folderPaths, channelUrls, playlistUrls)
+                     ?? throw new InvalidOperationException("None of the chosen library folders, channels and playlists is in the library.");
+        return await WriteSourceExportAsync(export, "selection", export.Metadata.Description ?? "chosen items", stream, cancellationToken);
+    }
+
     private async Task<LibraryExport> WriteSourceExportAsync(LibraryExport export, string kind, string name, Stream stream,
         CancellationToken cancellationToken)
     {

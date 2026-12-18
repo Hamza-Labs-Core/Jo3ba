@@ -30,15 +30,12 @@ public partial class LibraryViewModel
     [NotifyPropertyChangedFor(nameof(ShowInspectorPanel))]
     [NotifyPropertyChangedFor(nameof(CardWidth))]
     [NotifyPropertyChangedFor(nameof(CardHeight))]
+    [NotifyPropertyChangedFor(nameof(CardThumbnailHeight))]
     private UiLayoutMode _uiLayout = UiLayoutMode.CinemaVault;
 
     public bool IsCinemaVaultLayout => UiLayout == UiLayoutMode.CinemaVault;
     public bool IsArchivalDeckLayout => UiLayout == UiLayoutMode.ArchivalDeck;
     public bool IsStudioLayout => UiLayout == UiLayoutMode.Studio;
-
-    /// <summary>Direction C (Studio) uses wider 3-column cards; Directions A and B use tighter 4-column cards.</summary>
-    public double CardWidth => IsStudioLayout ? 286 : 234;
-    public double CardHeight => IsStudioLayout ? 242 : 216;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowInspectorPanel))]

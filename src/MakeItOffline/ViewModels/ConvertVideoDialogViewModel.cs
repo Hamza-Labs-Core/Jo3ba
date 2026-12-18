@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -23,7 +24,47 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     private CancellationTokenSource? _cts;
     private Video? _targetVideo;
 
-    public IReadOnlyList<ConversionPreset> Presets { get; } = ConversionPreset.GetBuiltInPresets();
+    /// <summary>The built-in presets, then the saved option sets (Settings keeps them).</summary>
+    public ObservableCollection<ConversionPreset> Presets { get; } = new(ConversionPreset.GetBuiltInPresets());
+
+    /// <summary>The app's settings, which keep the saved option sets; replaced in tests.</summary>
+    internal Func<AppSettings?> GetSettings { get; set; } = () => App.ServiceProvider?.GetService(typeof(AppSettings)) as AppSettings;
+
+    /// <summary>Saves the settings after an option set is saved or deleted; replaced in tests.</summary>
+    internal Func<AppSettings, Task> SaveSettings { get; set; } = settings =>
+        (App.ServiceProvider?.GetService(typeof(ISettingsService)) as ISettingsService)?.SaveSettingsAsync(settings) ?? Task.CompletedTask;
+
+    /// <summary>"As the preset" (its own -preset), then the encoder speeds from fastest to slowest.</summary>
+    public IReadOnlyList<string> EncoderSpeedChoices { get; } =
+        [Loc.T("ConvertVideoDialog.SpeedOfThePreset"), .. FFmpegOptionSet.EncoderSpeeds];
+
+    [ObservableProperty]
+    private int _encoderSpeedIndex;
+
+    /// <summary>What is added to the converted file's name; "{ext}" is the new extension. Empty adds "_{ext}".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OutputNameExample))]
+    private string _fileNameEnding = string.Empty;
+
+    /// <summary>The name an option set is saved under.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveOptionSetCommand))]
+    private string _optionSetName = string.Empty;
+
+    /// <summary>The name the converted file will get, without its folder.</summary>
+    public string OutputNameExample => string.IsNullOrWhiteSpace(SourceFilePath)
+        ? string.Empty
+        : FFmpegOptionSet.FileName(Path.GetFileNameWithoutExtension(SourceFilePath), FileNameEnding, SelectedPreset?.OutputFormat ?? "mp4");
+
+    /// <summary>The saved option set that is chosen, or null for a built-in preset.</summary>
+    public FFmpegOptionSet? SelectedOptionSet => SelectedPreset == null || Presets.IndexOf(SelectedPreset) < BuiltInCount
+        ? null
+        : GetSettings()?.FFmpegOptionSets?.FirstOrDefault(set => string.Equals(set.Name, SelectedPreset.Name, StringComparison.Ordinal));
+
+    /// <summary>How many built-in presets come before the saved option sets.</summary>
+    private static readonly int BuiltInCount = ConversionPreset.GetBuiltInPresets().Length;
+
+    public bool IsOptionSetSelected => SelectedOptionSet != null;
 
     [ObservableProperty]
     private bool _isOpen;
@@ -32,10 +73,12 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     private string _targetVideoTitle = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OutputNameExample))]
     private string _sourceFilePath = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PresetSummary))]
+    [NotifyPropertyChangedFor(nameof(PresetSummary), nameof(OutputNameExample), nameof(SelectedOptionSet), nameof(IsOptionSetSelected))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteOptionSetCommand))]
     private ConversionPreset _selectedPreset;
 
     [ObservableProperty]
@@ -83,8 +126,81 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
     partial void OnSelectedPresetChanged(ConversionPreset value)
     {
-        if (value != null)
-            AdditionalArgs = value.AdditionalArgs ?? string.Empty;
+        if (value == null)
+            return;
+        AdditionalArgs = value.AdditionalArgs ?? string.Empty;
+        var set = SelectedOptionSet;
+        EncoderSpeedIndex = set?.EncoderSpeed is { } speed ? Math.Max(0, Array.IndexOf(FFmpegOptionSet.EncoderSpeeds, speed) + 1) : 0;
+        FileNameEnding = set?.FileNameEnding ?? string.Empty;
+        if (set != null)
+            OptionSetName = set.Name;
+    }
+
+    /// <summary>The built-in presets and the saved option sets, as Settings has them now.</summary>
+    internal void LoadOptionSets()
+    {
+        var selected = SelectedPreset?.Name;
+        while (Presets.Count > BuiltInCount)
+            Presets.RemoveAt(Presets.Count - 1);
+        foreach (var set in GetSettings()?.FFmpegOptionSets ?? [])
+            Presets.Add(set.ToPreset());
+        SelectedPreset = Presets.LastOrDefault(p => p.Name == selected) ?? Presets.First();
+    }
+
+    private bool CanSaveOptionSet() => !string.IsNullOrWhiteSpace(OptionSetName) && SelectedPreset != null;
+
+    /// <summary>
+    /// Saves the preset with the arguments, encoder speed and file-name ending as they are now, under
+    /// <see cref="OptionSetName"/>; a set with that name is replaced. A built-in preset's name can't be used.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSaveOptionSet))]
+    private async Task SaveOptionSetAsync()
+    {
+        var settings = GetSettings();
+        var name = OptionSetName.Trim();
+        if (settings == null || SelectedPreset == null || name.Length == 0)
+            return;
+        if (ConversionPreset.GetBuiltInPresets().Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            IsError = true;
+            StatusText = Loc.F("ConvertVideoDialog.NameOfABuiltInPreset", name);
+            return;
+        }
+
+        var speed = EncoderSpeedIndex > 0 ? FFmpegOptionSet.EncoderSpeeds[EncoderSpeedIndex - 1] : null;
+        var set = FFmpegOptionSet.From(name, SelectedPreset, AdditionalArgs, speed, FileNameEnding);
+        settings.FFmpegOptionSets ??= [];
+        var replaced = settings.FFmpegOptionSets.RemoveAll(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) > 0;
+        settings.FFmpegOptionSets.Add(set);
+        await SaveSettings(settings);
+        _logger.LogInformation("FFmpeg option set {Change}: {Name}, Format={Format}, Speed={Speed}, Ending={Ending}, Args={Args}",
+            replaced ? "replaced" : "saved", set.Name, set.OutputFormat, set.EncoderSpeed ?? "(preset's)", set.FileNameEnding ?? "(default)", set.AdditionalArgs ?? "");
+        Presets.Add(set.ToPreset());
+        if (replaced)
+            for (var i = BuiltInCount; i < Presets.Count - 1; i++)
+                if (string.Equals(Presets[i].Name, name, StringComparison.OrdinalIgnoreCase))
+                    Presets.RemoveAt(i--);
+        SelectedPreset = Presets[^1];
+        IsError = false;
+        StatusText = Loc.F("ConvertVideoDialog.OptionSetSaved", set.Name);
+    }
+
+    /// <summary>Deletes the chosen saved option set.</summary>
+    [RelayCommand(CanExecute = nameof(IsOptionSetSelected))]
+    private async Task DeleteOptionSetAsync()
+    {
+        var settings = GetSettings();
+        var set = SelectedOptionSet;
+        if (settings == null || set == null)
+            return;
+        settings.FFmpegOptionSets.RemoveAll(s => string.Equals(s.Name, set.Name, StringComparison.Ordinal));
+        await SaveSettings(settings);
+        _logger.LogInformation("FFmpeg option set deleted: {Name}", set.Name);
+        Presets.Remove(SelectedPreset);
+        SelectedPreset = Presets.First();
+        OptionSetName = string.Empty;
+        IsError = false;
+        StatusText = Loc.F("ConvertVideoDialog.OptionSetDeleted", set.Name);
     }
 
     public void Open(Video? video)
@@ -95,8 +211,12 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         _targetVideo = video;
         TargetVideoTitle = video.Title;
         SourceFilePath = video.FilePath ?? string.Empty;
+        LoadOptionSets();
         SelectedPreset = Presets.First();
         AdditionalArgs = SelectedPreset.AdditionalArgs ?? string.Empty;
+        EncoderSpeedIndex = 0;
+        FileNameEnding = string.Empty;
+        OptionSetName = string.Empty;
         Progress = 0;
         StatusText = string.IsNullOrWhiteSpace(SourceFilePath)
             ? Loc.T("ConvertVideoDialog.ThisVideoHasNoLocal")
@@ -113,12 +233,14 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         var dir = Path.GetDirectoryName(inputPath) ?? string.Empty;
         var stem = Path.GetFileNameWithoutExtension(inputPath);
         var ext = (SelectedPreset?.OutputFormat ?? "mp4").TrimStart('.');
-        var candidate = Path.Combine(dir, $"{stem}_{ext}.{ext}");
+        var name = FFmpegOptionSet.FileName(stem, FileNameEnding, ext);
+        var candidate = Path.Combine(dir, name);
 
+        // Never the source itself (an empty ending with the same extension), and never a file that is there
         var index = 2;
-        while (File.Exists(candidate))
+        while (File.Exists(candidate) || string.Equals(Path.GetFullPath(candidate), Path.GetFullPath(inputPath), StringComparison.OrdinalIgnoreCase))
         {
-            candidate = Path.Combine(dir, $"{stem}_{ext} ({index}).{ext}");
+            candidate = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(name)} ({index}).{ext}");
             index++;
         }
 
@@ -151,7 +273,9 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
             AudioBitrate = SelectedPreset.AudioBitrate,
             Resolution = SelectedPreset.Resolution,
             CRF = SelectedPreset.CRF,
-            AdditionalArgs = string.IsNullOrWhiteSpace(AdditionalArgs) ? null : AdditionalArgs.Trim()
+            AdditionalArgs = FFmpegOptionSet.WithEncoderSpeed(
+                string.IsNullOrWhiteSpace(AdditionalArgs) ? null : AdditionalArgs.Trim(),
+                EncoderSpeedIndex > 0 ? FFmpegOptionSet.EncoderSpeeds[EncoderSpeedIndex - 1] : null)
         };
 
         var outputPath = BuildOutputPath();

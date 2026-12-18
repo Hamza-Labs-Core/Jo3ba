@@ -65,8 +65,12 @@ The welcome screen offers two shortcuts:
   its own folder inside it. The default is a folder in your Videos folder (Movies on macOS).
 - **Import Tartube library** opens the Tartube import.
 
-Then check **Settings → Tools & updates**: the **Installed version** of yt-dlp should show a version number.
-If it does not, see [Troubleshooting](#troubleshooting).
+The welcome screen also says whether **yt-dlp** and **FFmpeg** were found. For each, **Install** downloads it into
+Jo3ba's tools folder (FFmpeg on Windows and Linux; on macOS install it with Homebrew), **Choose…** uses a copy you
+already have, and **Look again** checks again.
+
+Later, **Settings → Tools & updates** shows the **Installed version** of yt-dlp. If it shows none, see
+[Troubleshooting](#troubleshooting).
 
 ---
 
@@ -116,6 +120,9 @@ Studio). **Theme** chooses one of seven color themes. Both change right away.
 - **Queue → Add URL**, **Add Multiple** (one URL per line) or **Import File** (a text file of URLs).
 - **Drag and drop**: drop a link from a browser, selected URL text, a `.url`, `.webloc` or `.desktop` shortcut, or a
   `.txt` file of URLs onto the window. One link opens Add Download. Several links are queued.
+- **Drop zones**: make them in **Settings → Downloads → Drop zones**, each with a name, a download profile and a
+  folder. While you drag links over the window, the zones show; links dropped on a zone are queued with its profile
+  and folder.
 - **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
   Vimeo or Dailymotion link, the app offers to download it. **Add copied links to the queue without asking**
   skips the question.
@@ -202,6 +209,10 @@ channel or playlist with **Download profile…** → **Its own file names** in i
   (`--windows-filenames`).
 - **Maximum file-name length**: cuts long names, keeping the extension (`--trim-filenames`). 0 means no limit.
 - **Characters to replace** and **Replace with**: for example replace `#&` with `-` in titles and other fields.
+- **Never overwrite files** (Settings → Downloads): a file of the same name is kept and the download skipped.
+- **Use the upload date as the file's date** (on by default): off, files keep the time they were downloaded.
+- **Shortcut to the video's page** (Settings → Downloads): a `.url`, `.webloc` or `.desktop` file next to each
+  download that opens the video's page.
 - Which rules apply: a channel's or playlist's own file names first, then its download profile's, then Settings.
   Each level is used whole. When a video is in more than one playlist, the playlist with its own file names wins.
 - A playlist index in the name is the video's place in that playlist in the library.
@@ -231,6 +242,9 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 - **Video clips** lists the clips you cut from downloaded videos with **Create clips…** (see
   [Timestamps, clips and slices](#timestamps-clips-and-slices)), like Tartube's Video Clips folder.
 - **Temporary** lists the videos in the Temporary folder. See [Temporary folder](#temporary-folder).
+- **Recent** lists the videos downloaded in the last 7 days. **Settings → General → Recent view shows the last …
+  days** changes the days; 0 shows only the videos downloaded since the latest download session started (the first
+  download after the queue was empty).
 
 ### Temporary folder
 
@@ -254,10 +268,15 @@ Type in the search box. The search understands:
 
 - `"exact phrase"`
 - `-word` or `NOT word` to leave out a word, `a OR b` for either word
-- `title:word`, `uploader:word`, `description:word`, `tag:name`
+- `title:word`, `uploader:word`, `description:word`, `comments:word`, `tag:name`
 - `re:/pattern/` for a regular expression. It ignores case and looks in the title, uploader and description. For
   example, `re:/episode \d+/` finds "Episode 12". Spaces are allowed between the slashes.
 - `title:re:/pattern/` to look in one field, and `-re:/pattern/` to leave out videos that match
+
+**Search in**, in the search help (**?**), chooses where words without a field name are looked for: titles,
+descriptions, uploaders and the saved comments. Comments are off at first. The first time you turn them on, Jo3ba
+reads the comments saved in every video's `.info.json` in the background; after that, new downloads and **Get
+comments** keep them up to date. `comments:word` always looks in the comments.
 
 A pattern that is not valid shows a message under the search box. The rest of the search still runs. Regex search
 checks each video, so it is slower than word search on a large library. Add a word or a filter to make it faster.
@@ -271,7 +290,12 @@ playlist's own order). Videos without an upload date come last either way. Jo3ba
 the videos' `.info.json` files shortly after start, and from the next check of their channel or playlist.
 
 **Settings → General → Continuous virtualized scroll** loads videos as you scroll instead of using pages.
-**Video hover preview** shows preview frames when you point at a downloaded video's thumbnail.
+**Video hover preview** shows preview frames when you point at a downloaded video's thumbnail. **Card size** makes
+the gallery's cards and thumbnails tiny, small, medium, large or enormous.
+
+Drag videos from the list or the gallery out of Jo3ba into another app, such as a file manager, a player or a chat:
+**Settings → General → Dragging videos into other apps** chooses what they get: the video file (on at first), its
+web address, its name and its thumbnail's path, with a line before each video.
 
 ### Organize
 
@@ -302,7 +326,8 @@ their metadata, mark them downloaded or not downloaded, **Remove…** them, or *
 Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**, **Download and watch**,
 **Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tags…**,
-**Convert format…** (needs FFmpeg), **Refresh metadata**, **Comments…**, **Get comments**, **Timestamps…**,
+**Convert format…** (needs FFmpeg; choose a preset, an encoder speed and a file-name ending such as `_small`, and
+**Save options** to keep them under a name), **Refresh metadata**, **Comments…**, **Get comments**, **Timestamps…**,
 **Create clips…** and **Remove slices…** (both need FFmpeg), **Mark as downloaded**
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
 **Remove from library…**.
@@ -407,6 +432,13 @@ The **Tools** menu in the Library header has:
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
   contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
   unless you tick **Also delete files**, which asks first.
+- **Tidy files…**: checks the downloaded videos and tidies the files saved with them, like Tartube's Tidy up files.
+  It looks for files that cannot be played (with ffprobe, slower), videos whose file is gone, and missing thumbnails
+  and `.info.json` files, and it can delete thumbnails, descriptions and info files, or move them into or out of the
+  `.thumbs` and `.data` sub-folders, and delete `.annotations.xml` files. **Scan** lists what it found and what it
+  would change; nothing changes until you choose **Apply the chosen changes** and answer the question. Untick a
+  change to leave it out. Only files inside the library's folders (the download folder and the folders of your
+  channels and playlists) are touched, and deleted files go to the Recycle Bin or Trash.
 - **Repair Split**: finds downloads left as separate video and audio files (such as `.f137.mp4` and `.f140.m4a`)
   and merges them with FFmpeg without re-encoding. Choose a folder and options, then **Scan Folders**. Per row:
   **Merge**, **Check & Delete Splits** (deletes the pieces only after the merged file is checked with ffprobe),
@@ -500,6 +532,9 @@ away; for many channels this takes a long time, so it is off by default.
 
 **Import…** reads both files back, here or on another computer.
 
+To export several channels and playlists with their videos, tick them and press **Export Selected**. The file is in
+the usual export format, so **Import Data…** reads it, or choose CSV or a URL list.
+
 ### Check for new videos
 
 - **Check** on a row checks that channel or playlist. **Check All** checks all of them. **Cancel** stops.
@@ -553,7 +588,10 @@ playlists at once: type what to find and what to put instead (plain text or a re
 
 **Details…** has a **Download history** tab: a bar chart of the channel's videos downloaded, or their size, per day,
 week or month. Point at a bar to see its date and numbers. **Settings → Library & storage → Download history** shows
-the same for the whole library. Days start at midnight in your time zone. Its **Errors and warnings** tab shows what
+the same for the whole library. **Download history…** in the right-click menu of a channel or playlist in the
+Library's sidebar, or of a library folder, opens the same graphs for it. **Graph of** switches between downloads,
+upload dates, file sizes and lengths (sizes and lengths in Tartube's ranges), and **Draw as** between bars and a
+line. Days start at midnight in your time zone. Its **Errors and warnings** tab shows what
 the last check reported; rows with any show ⚠, and a check without them clears them.
 
 ### Don't check, don't download
@@ -680,14 +718,14 @@ save by themselves. Each page has **Reset to defaults**.
 
 | Page | What is on it |
 |---|---|
-| General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
+| General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
-| Network | Browser cookies; site logins; speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
+| Network | Browser cookies; site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
 | Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
-| Tools & updates | yt-dlp program and updates; FFmpeg program and installer; app version and updates |
+| Tools & updates | yt-dlp program and updates (only yt-dlp builds: youtube-dl and yt-dlc are refused); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
 ### Subtitles
@@ -739,6 +777,10 @@ All in **Settings → Network**.
   Chrome, Edge and other Chromium browsers on Windows encrypt their cookies, so yt-dlp often cannot read them.
 - **Site logins** (under **Accounts**): a username and password, or a cookies file, per site. Passwords are kept in
   the system's secret store and never shown again, and never appear on a command line or in the log.
+- **Other logins** (an advanced section): a **Video password** for protected videos (such as on Vimeo), a
+  **Two-factor code**, an **Adobe Pass TV provider** with its user name and password for TV sites, **Use a .netrc
+  file**, and **Use yt-dlp's own config file** (its options then apply to every run, and can clash with Jo3ba's).
+  Passwords and codes are kept like site logins.
 - **Speed limit**: a maximum per download.
 - **Other limits at set hours**: from and until a time (past midnight is fine), on every day, weekdays, weekends
   or one day of the week. During those hours a download gets **Maximum speed during these hours** instead of the
@@ -862,7 +904,7 @@ Switching reloads the Library, Subscriptions and Queue.
 ## Keyboard shortcuts
 
 Press `F1` (or `?` outside a text box), or choose **More options → Keyboard Shortcuts**, to see this list in the
-app. On macOS, use `Cmd` instead of `Ctrl`.
+app. **More options → Help** shows this guide in the app. On macOS, use `Cmd` instead of `Ctrl`.
 
 | Keys | Action |
 |---|---|

@@ -111,7 +111,8 @@ public partial class ContainerDetailsViewModel : ViewModelBase
             Details = details;
             foreach (var video in details.RecentVideos)
                 RecentVideos.Add(video);
-            History = _readHistory() is { } history ? new DownloadHistoryViewModel(history, details.Scope) : null;
+            History = _readHistory() is { } history ? new DownloadHistoryViewModel(history,
+                details.Kind == ContainerKind.Playlist ? HistoryScope.Playlist(details.Id) : HistoryScope.LibraryFolder(details.Id)) : null;
         }
         catch (Exception ex)
         {

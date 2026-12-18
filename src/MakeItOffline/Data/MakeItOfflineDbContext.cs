@@ -45,6 +45,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<DownloadRule> DownloadRules { get; set; } = null!;
     public DbSet<SiteCredential> SiteCredentials { get; set; } = null!;
     public DbSet<VpnServer> VpnServers { get; set; } = null!;
+    public DbSet<VideoCommentText> VideoCommentTexts { get; set; } = null!;
 
     public MakeItOfflineDbContext()
     {
@@ -454,6 +455,17 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasIndex(f => f.Name);
             entity.HasIndex(f => new { f.ParentFolderId, f.SortOrder });
             entity.HasIndex(f => f.CreatedAt);
+        });
+
+        // The saved comments' text, for searching comments (SE4); removed with its video
+        modelBuilder.Entity<VideoCommentText>(entity =>
+        {
+            entity.HasKey(c => c.VideoId);
+            entity.Property(c => c.VideoId).ValueGeneratedNever();
+            entity.HasOne(c => c.Video)
+                .WithOne()
+                .HasForeignKey<VideoCommentText>(c => c.VideoId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // WatchHistory configuration

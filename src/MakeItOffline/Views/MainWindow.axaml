@@ -35,6 +35,7 @@
                             <Binding Path="!IsAddDownloadDialogOpen"/>
                             <Binding Path="!IsSettingsOverlayVisible"/>
                             <Binding Path="!IsShortcutsHelpOpen"/>
+                            <Binding Path="!IsHelpOpen"/>
                         </MultiBinding>
                     </Grid.IsEnabled>
                     <Grid.Styles>
@@ -215,6 +216,11 @@
                                     <MenuItem Header="{DynamicResource Loc.Nav.Shortcuts}" Command="{Binding OpenShortcutsHelpCommand}">
                                         <MenuItem.Icon>
                                             <PathIcon Data="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z" Width="14" Height="14"/>
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="{DynamicResource Loc.Nav.Help}" Command="{Binding OpenHelpCommand}">
+                                        <MenuItem.Icon>
+                                            <PathIcon Data="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z" Width="14" Height="14"/>
                                         </MenuItem.Icon>
                                     </MenuItem>
                                     <Separator/>
@@ -694,31 +700,123 @@
             </Border>
         </Panel>
 
+        <!-- Help pages (the user guide) -->
+        <Panel Grid.Row="1" Grid.RowSpan="2"
+               IsVisible="{Binding IsHelpOpen}"
+               Background="{DynamicResource OverlayBackgroundBrush}"
+               ZIndex="140">
+            <Border Classes="Dialog" Width="880" Height="600"
+                    VerticalAlignment="Center" HorizontalAlignment="Center">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{DynamicResource Loc.Help.Title}" FontSize="19" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock Text="{DynamicResource Loc.Help.Note}" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{DynamicResource Loc.Help.OpenOnline}" Classes="SecondaryButton"
+                                VerticalAlignment="Top"
+                                Command="{Binding OpenHelpOnlineCommand}"
+                                ToolTip.Tip="{DynamicResource Loc.Help.OpenOnlineTip}"
+                                AutomationProperties.Name="{DynamicResource Loc.Help.OpenOnline}"/>
+                        <Button Grid.Column="2" Content="{DynamicResource Loc.Action.Close}" Classes="SecondaryButton"
+                                VerticalAlignment="Top"
+                                Command="{Binding CloseHelpCommand}"
+                                AutomationProperties.Name="{DynamicResource Loc.Help.Close}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="260,*" ColumnSpacing="14">
+                        <DockPanel>
+                            <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
+                                     Text="{Binding HelpSearch}"
+                                     Watermark="{DynamicResource Loc.Help.SearchWatermark}"
+                                     AutomationProperties.Name="{DynamicResource Loc.Help.Search}"/>
+                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.Help.NothingFound}"
+                                       IsVisible="{Binding HasNoHelpSections}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <ListBox ItemsSource="{Binding HelpSections}"
+                                     SelectedItem="{Binding SelectedHelpSection}"
+                                     AutomationProperties.Name="{DynamicResource Loc.Help.Sections}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="services:HelpSection">
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
+                                                   Classes.Part="{Binding IsPart}"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                                <ListBox.Styles>
+                                    <Style Selector="TextBlock.Part">
+                                        <Setter Property="Margin" Value="14,0,0,0"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                            </ListBox>
+                        </DockPanel>
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="10" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding SelectedHelpSection.Title, FallbackValue=''}" FontSize="17" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                                <SelectableTextBlock Text="{Binding SelectedHelpSection.Text, FallbackValue=''}" TextWrapping="Wrap"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Panel>
+
         <!-- URL Drag-and-Drop Overlay -->
         <Border Grid.Row="1" Grid.RowSpan="2"
                 Background="{DynamicResource OverlayBackgroundBrush}"
                 IsVisible="{Binding IsUrlDragOver}"
-                IsHitTestVisible="False"
+                IsHitTestVisible="{Binding ShowDropZones}"
                 ZIndex="150">
-            <Border Background="{DynamicResource CardBrush}"
-                    BorderBrush="{DynamicResource AccentBrush}"
-                    BorderThickness="2"
-                    CornerRadius="12"
-                    Padding="32,24"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-                <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <TextBlock Text="{DynamicResource Loc.Main.DropLinkToAddDownload}"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               HorizontalAlignment="Center"
-                               Foreground="{DynamicResource TextPrimaryBrush}"/>
-                    <TextBlock Text="{DynamicResource Loc.Main.DropAVideoPlaylistOr}"
-                               FontSize="12"
-                               HorizontalAlignment="Center"
-                               Foreground="{DynamicResource TextSecondaryBrush}"/>
-                </StackPanel>
-            </Border>
+            <StackPanel Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="2"
+                        CornerRadius="12"
+                        Padding="32,24"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="6" HorizontalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Loc.Main.DropLinkToAddDownload}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="{DynamicResource Loc.Main.DropAVideoPlaylistOr}"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                </Border>
+                <!-- Drop zones: links dropped on one are queued at once with its profile and folder -->
+                <ItemsControl ItemsSource="{Binding DropZoneRows}" IsVisible="{Binding ShowDropZones}" HorizontalAlignment="Center">
+                    <ItemsControl.Styles>
+                        <Style Selector="Border.DropZone.DropTarget">
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" MaxWidth="760"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DropZoneRow">
+                            <Border Classes="DropZone" Margin="6" Padding="20,14" MinWidth="160" CornerRadius="10"
+                                    Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="2"
+                                    AutomationProperties.Name="{Binding Name}">
+                                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Profile.Name, FallbackValue=''}" FontSize="11" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
         </Border>
 
         <!-- Bottom Status Bar -->

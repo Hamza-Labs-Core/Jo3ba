@@ -46,8 +46,11 @@ public sealed record LibraryFilter
     /// <summary>Only videos with this download status.</summary>
     public Data.DownloadStatus? Status { get; init; }
 
-    /// <summary>Text found in the title, description or uploader.</summary>
+    /// <summary>Text found in the title, description or uploader, or in the parts chosen in <see cref="SearchIn"/>.</summary>
     public string? SearchText { get; init; }
+
+    /// <summary>Where words of <see cref="SearchText"/> typed without a field name are looked for (SE4).</summary>
+    public Services.Search.SearchFields SearchIn { get; init; } = Services.Search.SearchFields.Default;
 
     /// <summary>
     /// Only the videos in this library folder. Library folders group videos inside the app; they are not folders on disk.

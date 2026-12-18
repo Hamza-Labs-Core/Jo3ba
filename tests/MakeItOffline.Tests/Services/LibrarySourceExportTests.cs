@@ -288,6 +288,75 @@ public sealed class LibrarySourceExportTests : IDisposable
         message.Should().Contain(_file);
     }
 
+    // ===== IE4: several chosen channels, playlists and folders together =====
+
+    [Fact]
+    public async Task ExportSelection_OfAChannelAndAPlaylist_ShouldHoldBothOnceEach()
+    {
+        var seeded = await SeedAsync();
+
+        LibraryExport export;
+        await using (var stream = new MemoryStream())
+            export = await _source.Service.ExportSelectionToStreamAsync([], [seeded.SpeakerId], [seeded.MixId], stream);
+
+        export.Metadata.Description.Should().Be("Chosen: 1 channel(s), 1 playlist(s)");
+        export.Playlists.Select(p => p.Name).Should().BeEquivalentTo("Best of", "Mix");
+        export.Videos.Select(v => v.Title).Should().BeEquivalentTo("Talk", "Q&A", "Guest talk", "Song");
+        export.Videos.Select(v => v.Url).Should().OnlyHaveUniqueItems("a video in both is written once");
+        export.Folders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExportSelection_ImportedIntoAnotherLibrary_ShouldBringBoth()
+    {
+        var seeded = await SeedAsync();
+
+        var (success, message) = await DataTransferViewModel.ExportSelectionAsync(_source.Service, [], [seeded.SpeakerId], [seeded.MixId], _file);
+        success.Should().BeTrue(message);
+        message.Should().Contain(_file);
+
+        var result = await _target.Service.ImportLibraryAsync(_file);
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        await using var context = _target.Open();
+        context.Playlists.Select(p => p.Name).Should().BeEquivalentTo("Best of", "Mix");
+        context.Videos.Count().Should().Be(4);
+    }
+
+    [Fact]
+    public async Task ExportSelection_OfAFolder_ShouldHoldWhatTheFolderHolds()
+    {
+        await SeedAsync();
+        int folderId;
+        await using (var context = _source.Open())
+            folderId = context.Folders.Single(f => f.Name == "Talks").Id;
+
+        LibraryExport export;
+        await using (var stream = new MemoryStream())
+            export = await _source.Service.ExportSelectionToStreamAsync([folderId], [], [], stream);
+
+        export.Folders.Select(f => f.Name).Should().Equal("Talks");
+        export.Channels.Select(c => c.Name).Should().Contain("Speaker");
+        export.Videos.Select(v => v.Title).Should().Contain("Talk").And.NotContain("Song");
+    }
+
+    [Fact]
+    public async Task ExportSelection_OfNothingInTheLibrary_ShouldSaySoAndLeaveNoFile()
+    {
+        var (success, message) = await DataTransferViewModel.ExportSelectionAsync(_source.Service, [], [998], [999], _file);
+
+        success.Should().BeFalse();
+        File.Exists(_file).Should().BeFalse();
+        message.Should().Contain(_file);
+    }
+
+    [Fact]
+    public void ForSelection_OfNothingInTheExport_ShouldBeNull()
+    {
+        var full = new LibraryExport { Metadata = new ExportMetadata { Version = "2.0" } };
+
+        LibraryFolderExport.ForSelection(full, ["Talks"], ["https://www.youtube.com/@nobody"], []).Should().BeNull();
+    }
+
     [Fact]
     public void ForChannel_OfAChannelNotInTheExport_ShouldBeNull()
     {

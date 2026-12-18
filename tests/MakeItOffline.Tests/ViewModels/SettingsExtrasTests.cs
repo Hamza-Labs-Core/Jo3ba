@@ -1,0 +1,132 @@
+using System;
+using System.Threading.Tasks;
+using FluentAssertions;
+using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels.Settings;
+using Xunit;
+
+namespace MakeItOffline.Tests.ViewModels;
+
+/// <summary>
+/// The settings added for Tartube's download setup: internet shortcuts (DL50), the JavaScript runtime (DL57), other
+/// logins kept in the secret store (DL51), the confirmations that can be turned off (ST11), and what Reset puts back.
+/// </summary>
+public sealed class SettingsExtrasTests
+{
+    private readonly AppSettings _settings = new();
+
+    private SettingsViewModel Screen(Func<string, string>? protect = null) =>
+        new(() => _settings, _ => Task.CompletedTask) { ProtectSecret = protect ?? (value => "protected:" + value) };
+
+    [Fact]
+    public void InternetShortcutIndex_ShouldFollowTheEnum()
+    {
+        var screen = Screen();
+
+        screen.InternetShortcutChoices.Should().HaveCount(Enum.GetValues<InternetShortcut>().Length);
+        screen.InternetShortcutIndex = (int)InternetShortcut.Webloc;
+
+        _settings.Download.InternetShortcut.Should().Be(InternetShortcut.Webloc);
+        screen.InternetShortcutIndex = 99;
+        _settings.Download.InternetShortcut.Should().Be(InternetShortcut.Webloc);
+    }
+
+    [Fact]
+    public void JavaScriptRuntimeIndex_ShouldShowThePathOnlyForAChosenRuntime()
+    {
+        var screen = Screen();
+
+        screen.JavaScriptRuntimeChoices.Should().HaveCount(Enum.GetValues<JavaScriptRuntime>().Length);
+        screen.HasChosenJavaScriptRuntime.Should().BeFalse();
+        screen.JavaScriptRuntimeIndex = (int)JavaScriptRuntime.Bun;
+
+        _settings.JavaScriptRuntime.Should().Be(JavaScriptRuntime.Bun);
+        screen.HasChosenJavaScriptRuntime.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Secrets_ShouldBeKeptProtected_AndClearingTheBoxShouldRemoveThem()
+    {
+        var screen = Screen();
+
+        screen.VideoPassword = "hunter2";
+        screen.TwoFactorCode = "123456";
+        screen.AdobePassPassword = "tv";
+
+        _settings.OtherLogins.ProtectedVideoPassword.Should().Be("protected:hunter2");
+        _settings.OtherLogins.ProtectedTwoFactorCode.Should().Be("protected:123456");
+        _settings.OtherLogins.ProtectedAdobePassPassword.Should().Be("protected:tv");
+        screen.HasVideoPassword.Should().BeTrue();
+        screen.VideoPasswordWatermark.Should().Be(screen.AdobePassPasswordWatermark, "both say the secret is saved");
+
+        screen.VideoPassword = string.Empty;
+
+        _settings.OtherLogins.ProtectedVideoPassword.Should().BeNull();
+        screen.HasVideoPassword.Should().BeFalse();
+        screen.SecretProblem.Should().BeNull();
+    }
+
+    [Fact]
+    public void Secrets_WithoutASecretStore_ShouldNotBeSavedInPlainText()
+    {
+        var screen = Screen(_ => throw new InvalidOperationException("no store"));
+
+        screen.VideoPassword = "hunter2";
+
+        _settings.OtherLogins.ProtectedVideoPassword.Should().BeNull();
+        screen.SecretProblem.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void Confirmations_ShouldBeOnByDefault()
+    {
+        _settings.ConfirmBeforeDeleteTagOrCollection.Should().BeTrue();
+        _settings.ConfirmBeforeDeleteRuleOrSchedule.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Reset_ShouldPutTheNewSettingsBack_ButKeepTheDropZones()
+    {
+        _settings.ConfirmBeforeDeleteTagOrCollection = false;
+        _settings.ConfirmBeforeDeleteRuleOrSchedule = false;
+        _settings.Download.NoOverwrites = true;
+        _settings.Download.UseServerFileTime = false;
+        _settings.Download.InternetShortcut = InternetShortcut.Url;
+        _settings.Download.DropZones.Add(new DropZone { Name = "Music" });
+        _settings.OtherLogins.UseNetrc = true;
+        _settings.JavaScriptRuntime = JavaScriptRuntime.Node;
+        _settings.JavaScriptRuntimePath = "/usr/bin/node";
+
+        SettingsDefaults.Reset(_settings, SettingsSection.General);
+        SettingsDefaults.Reset(_settings, SettingsSection.Downloads);
+        SettingsDefaults.Reset(_settings, SettingsSection.Network);
+        SettingsDefaults.Reset(_settings, SettingsSection.Tools);
+
+        _settings.ConfirmBeforeDeleteTagOrCollection.Should().BeTrue();
+        _settings.ConfirmBeforeDeleteRuleOrSchedule.Should().BeTrue();
+        _settings.Download.NoOverwrites.Should().BeFalse();
+        _settings.Download.UseServerFileTime.Should().BeTrue();
+        _settings.Download.InternetShortcut.Should().Be(InternetShortcut.None);
+        _settings.Download.DropZones.Should().ContainSingle("drop zones are made, not settings to reset");
+        _settings.OtherLogins.UseNetrc.Should().BeFalse();
+        _settings.JavaScriptRuntime.Should().Be(JavaScriptRuntime.Automatic);
+        _settings.JavaScriptRuntimePath.Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public void MapLegacyPaths_ShouldMapTheNewPathSettings()
+    {
+        _settings.JavaScriptRuntimePath = "OLD/tools/node";
+        _settings.OtherLogins.NetrcLocation = "OLD/netrc";
+        _settings.OtherLogins.YtDlpConfigFilePath = "OLD/yt-dlp.conf";
+        _settings.Download.DropZones.Add(new DropZone { Folder = "OLD/zone" });
+
+        _settings.MapLegacyPaths(path => path?.Replace("OLD", "NEW", StringComparison.Ordinal)).Should().BeTrue();
+
+        _settings.JavaScriptRuntimePath.Should().Be("NEW/tools/node");
+        _settings.OtherLogins.NetrcLocation.Should().Be("NEW/netrc");
+        _settings.OtherLogins.YtDlpConfigFilePath.Should().Be("NEW/yt-dlp.conf");
+        _settings.Download.DropZones[0].Folder.Should().Be("NEW/zone");
+    }
+}

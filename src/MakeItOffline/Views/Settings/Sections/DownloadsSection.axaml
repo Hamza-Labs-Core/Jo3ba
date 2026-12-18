@@ -135,6 +135,18 @@
                              Keywords="file name filename template output -o restrict ascii windows trim length replace characters">
             <controls:FileNameRulesEditor DataContext="{Binding SettingsScreen.FileNames}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.NoOverwrites}"
+                             Description="{DynamicResource Loc.Settings.Downloads.NoOverwritesDescription}"
+                             Keywords="overwrite replace existing keep file --no-overwrites">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.NoOverwrites}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.NoOverwrites}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.ServerFileTime}"
+                             Description="{DynamicResource Loc.Settings.Downloads.ServerFileTimeDescription}"
+                             Keywords="file time date modified mtime last-modified --no-mtime">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ServerFileTime}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.UseServerFileTime}"/>
+        </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Downloads.SavedWithEachVideo}"/>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.Thumbnail}"
@@ -186,6 +198,12 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.EmbedMetadata}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.EmbedMetadata}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.InternetShortcut}"
+                             Description="{DynamicResource Loc.Settings.Downloads.InternetShortcutDescription}"
+                             Keywords="shortcut link url webloc desktop internet --write-link">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.InternetShortcut}" Width="240"
+                      ItemsSource="{Binding SettingsScreen.InternetShortcutChoices}" SelectedIndex="{Binding SettingsScreen.InternetShortcutIndex}"/>
+        </settings:SettingRow>
         <TextBlock Classes="SettingsNote" Margin="0,6,0,0"
                    Text="{DynamicResource Loc.Settings.Downloads.SubtitlesHaveTheirOwnPage}"/>
 
@@ -217,6 +235,37 @@
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SubtitlePlacement}" Width="240"
                       ItemsSource="{Binding SettingsScreen.CompanionPlacementChoices}" SelectedIndex="{Binding SettingsScreen.SubtitlePlacementIndex}"/>
         </settings:SettingRow>
+
+        <!-- Drop zones: places on the window that queue dropped links with their own profile and folder -->
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.DropZones.Title}"/>
+        <TextBlock Classes="SettingsNote" Margin="0,0,0,4" TextWrapping="Wrap"
+                   Text="{DynamicResource Loc.DropZones.Note}"/>
+        <ItemsControl ItemsSource="{Binding DropZoneRows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DropZoneRow">
+                    <Grid ColumnDefinitions="160,190,*,Auto,Auto" ColumnSpacing="6" Margin="0,0,0,6">
+                        <TextBox Grid.Column="0" Text="{Binding Name}"
+                                 AutomationProperties.Name="{DynamicResource Loc.DropZones.ZoneName}"
+                                 Watermark="{DynamicResource Loc.DropZones.ZoneName}"/>
+                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile}"
+                                  AutomationProperties.Name="{DynamicResource Loc.DropZones.ZoneProfile}"/>
+                        <TextBox Grid.Column="2" Text="{Binding Folder}"
+                                 AutomationProperties.Name="{DynamicResource Loc.DropZones.ZoneFolder}"
+                                 Watermark="{DynamicResource Loc.DropZones.ZoneFolderWatermark}"/>
+                        <Button Grid.Column="3" Content="{DynamicResource Loc.Common.Browse2}" Classes="SecondaryButton"
+                                AutomationProperties.Name="{DynamicResource Loc.DropZones.BrowseZoneFolder}"
+                                Click="BrowseDropZoneFolder_Click"/>
+                        <Button Grid.Column="4" Content="{DynamicResource Loc.DropZones.Remove}" Classes="SecondaryButton"
+                                AutomationProperties.Name="{DynamicResource Loc.DropZones.RemoveZone}"
+                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RemoveDropZoneCommand}"
+                                CommandParameter="{Binding}"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="{DynamicResource Loc.DropZones.Add}" Classes="SecondaryButton" HorizontalAlignment="Left"
+                AutomationProperties.Name="{DynamicResource Loc.DropZones.Add}"
+                Command="{Binding AddDropZoneCommand}"/>
 
         <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedIgnoredErrors}">
             <StackPanel>

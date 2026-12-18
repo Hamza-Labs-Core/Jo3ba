@@ -22,24 +22,132 @@ public enum HistoryPeriod
 /// <summary>Downloads in one stretch of time: from SQL, in UTC, a quarter of an hour long.</summary>
 public readonly record struct HistorySlot(DateTime StartUtc, int Videos, long Bytes);
 
-/// <summary>One bar of the download history: the videos downloaded in a day, week or month, and their size.</summary>
-public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Videos, long Bytes)
+/// <summary>
+/// One bar of the history: the videos downloaded (or uploaded) in a day, week or month, and their size; or, for the file
+/// size and duration graphs, the videos in one range of sizes or lengths (<see cref="Category"/>).
+/// </summary>
+public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Videos, long Bytes, string? Category = null)
 {
     /// <summary>The bar's label under the chart, in the interface's culture.</summary>
-    public string Label => Period switch
+    public string Label => Category ?? Period switch
     {
         HistoryPeriod.Month => Start.ToString("MMM yyyy", CultureInfo.CurrentCulture),
         _ => Start.ToString("MMM d", CultureInfo.CurrentCulture)
     };
 
     /// <summary>What the bar's tooltip says.</summary>
-    public string Text => Loc.F(Period switch
+    public string Text => Category != null
+        ? Loc.F("DownloadHistory.CategoryText", Category, Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes))
+        : Loc.F(Period switch
+        {
+            HistoryPeriod.Week => "DownloadHistory.WeekOf",
+            HistoryPeriod.Month => "DownloadHistory.MonthOf",
+            _ => "DownloadHistory.DayOf"
+        }, Period == HistoryPeriod.Month ? Start.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : Start.ToString("D", CultureInfo.CurrentCulture),
+            Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes));
+}
+
+/// <summary>What a history graph shows, like Tartube's graph data types.</summary>
+public enum HistoryGraph
+{
+    /// <summary>When the videos were downloaded.</summary>
+    Downloads,
+
+    /// <summary>When the videos were uploaded to the site.</summary>
+    Uploads,
+
+    /// <summary>How many videos have a file of each range of sizes.</summary>
+    FileSize,
+
+    /// <summary>How many videos last each range of lengths.</summary>
+    Duration
+}
+
+/// <summary>Whose videos a history graph counts.</summary>
+public enum HistoryScopeKind
+{
+    Library,
+    Channel,
+    Playlist,
+    LibraryFolder
+}
+
+/// <summary>The whole library, a channel, a playlist, or a library folder with its subfolders and what is in them.</summary>
+public sealed record HistoryScope(HistoryScopeKind Kind, int Id = 0)
+{
+    public static HistoryScope Library { get; } = new(HistoryScopeKind.Library);
+
+    public static HistoryScope Channel(int id) => new(HistoryScopeKind.Channel, id);
+
+    public static HistoryScope Playlist(int id) => new(HistoryScopeKind.Playlist, id);
+
+    public static HistoryScope LibraryFolder(int id) => new(HistoryScopeKind.LibraryFolder, id);
+
+    /// <summary>For the log.</summary>
+    public override string ToString() => Kind == HistoryScopeKind.Library ? "all" : $"{Kind} {Id.ToString(CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>
+/// The ranges of the file size and duration graphs, the same as Tartube's: each holds the videos below its limit and at
+/// or above the one before; the last holds the rest.
+/// </summary>
+public static class HistoryCategories
+{
+    /// <summary>The upper limits of the file size ranges, in bytes, as Tartube counts them (1 MB = 1,000,000 bytes).</summary>
+    public static IReadOnlyList<long> SizeLimits { get; } =
+        [10_000_000, 25_000_000, 50_000_000, 100_000_000, 250_000_000, 500_000_000, 1_000_000_000, 2_000_000_000, 5_000_000_000];
+
+    /// <summary>The upper limits of the duration ranges, in seconds.</summary>
+    public static IReadOnlyList<long> DurationLimits { get; } = [10, 60, 300, 600, 1200, 1800, 3600, 7200, 18000];
+
+    public static IReadOnlyList<long> Limits(HistoryGraph graph) => graph == HistoryGraph.Duration ? DurationLimits : SizeLimits;
+
+    /// <summary>The range a value falls in: 0 for below the first limit, the number of limits for the rest.</summary>
+    public static int IndexOf(long value, IReadOnlyList<long> limits)
     {
-        HistoryPeriod.Week => "DownloadHistory.WeekOf",
-        HistoryPeriod.Month => "DownloadHistory.MonthOf",
-        _ => "DownloadHistory.DayOf"
-    }, Period == HistoryPeriod.Month ? Start.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : Start.ToString("D", CultureInfo.CurrentCulture),
-        Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes));
+        for (var i = 0; i < limits.Count; i++)
+        {
+            if (value < limits[i])
+                return i;
+        }
+
+        return limits.Count;
+    }
+
+    /// <summary>The names of the ranges, such as "&lt; 10 MB" and "5 GB+".</summary>
+    public static IReadOnlyList<string> Labels(HistoryGraph graph)
+    {
+        var limits = Limits(graph);
+        var names = limits.Select(l => graph == HistoryGraph.Duration ? DurationName(l) : SizeName(l)).ToList();
+        return names.Select(n => Loc.F("DownloadHistory.CategoryUnder", n)).Append(Loc.F("DownloadHistory.CategoryOver", names[^1])).ToList();
+    }
+
+    private static string SizeName(long bytes) => bytes >= 1_000_000_000
+        ? (bytes / 1_000_000_000).ToString(CultureInfo.CurrentCulture) + " GB"
+        : (bytes / 1_000_000).ToString(CultureInfo.CurrentCulture) + " MB";
+
+    private static string DurationName(long seconds) => seconds switch
+    {
+        >= 3600 => (seconds / 3600).ToString(CultureInfo.CurrentCulture) + " h",
+        >= 60 => (seconds / 60).ToString(CultureInfo.CurrentCulture) + " min",
+        _ => seconds.ToString(CultureInfo.CurrentCulture) + " s"
+    };
+
+    /// <summary>One bar per range, empty ones too, smallest first.</summary>
+    public static IReadOnlyList<HistoryBucket> Build(HistoryGraph graph, IEnumerable<(int Index, int Videos, long Bytes)> counts)
+    {
+        var labels = Labels(graph);
+        var videos = new int[labels.Count];
+        var bytes = new long[labels.Count];
+        foreach (var (index, count, size) in counts)
+        {
+            var i = Math.Clamp(index, 0, labels.Count - 1);
+            videos[i] += count;
+            bytes[i] += size;
+        }
+
+        return labels.Select((label, i) => new HistoryBucket(default, HistoryPeriod.Day, videos[i], bytes[i], label)).ToList();
+    }
 }
 
 /// <summary>
@@ -109,32 +217,29 @@ public static class DownloadHistoryBuckets
     }
 }
 
-/// <summary>The download history of the whole library, of one channel, playlist or library folder.</summary>
+/// <summary>The history graphs of the whole library, a channel, a playlist or a library folder.</summary>
 public interface IDownloadHistoryService
 {
-    /// <param name="channelId">One channel's videos; null for the whole library.</param>
-    Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default);
-
-    /// <summary>The download history of the videos in <paramref name="scope"/>: a playlist's or a library folder's.</summary>
-    Task<IReadOnlyList<HistoryBucket>> GetForScopeAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("This download history reads channels only");
+    /// <summary>The bars of one graph: per day, week or month for downloads and uploads, per range for size and duration.</summary>
+    Task<IReadOnlyList<HistoryBucket>> GetAsync(HistoryScope scope, HistoryGraph graph, HistoryPeriod period, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Reads the download history from the time each video was downloaded (<c>Videos.DownloadedAt</c>, in UTC). The
-/// database adds up the videos and their sizes per quarter hour, using the index on the channel and the download time;
-/// only those sums are read, never the videos.
+/// Reads the history graphs. Downloads and uploads come from the time each video was downloaded
+/// (<c>Videos.DownloadedAt</c>, in UTC) or uploaded (<c>Videos.UploadDate</c>, a day on the site's calendar); the
+/// database adds up the videos and their sizes per quarter hour, using the indexes on those times. Size and duration
+/// are counted per range in SQL too. Only those sums are read, never the videos.
 /// </summary>
 public sealed class DownloadHistoryService : IDownloadHistoryService
 {
-    // DownloadedAt is stored as text, "yyyy-MM-dd HH:mm:ss.fffffff": the hour, then the minute cut to its quarter
+    // Times are stored as text, "yyyy-MM-dd HH:mm:ss.fffffff": the hour, then the minute cut to its quarter
     private const string SlotsSql = """
-        SELECT substr(v."DownloadedAt", 1, 13) AS "Hour",
-               CAST(substr(v."DownloadedAt", 15, 2) AS INTEGER) / 15 AS "Quarter",
+        SELECT substr(v."{0}", 1, 13) AS "Hour",
+               CAST(substr(v."{0}", 15, 2) AS INTEGER) / 15 AS "Quarter",
                COUNT(*) AS "Videos",
                COALESCE(SUM(v."FileSizeBytes"), 0) AS "Bytes"
         FROM "Videos" AS v
-        WHERE v."DownloadedAt" IS NOT NULL AND v."DownloadedAt" >= @since
+        WHERE v."{0}" IS NOT NULL AND v."{0}" >= @since
         """;
 
     private const string GroupSql = """
@@ -168,26 +273,109 @@ public sealed class DownloadHistoryService : IDownloadHistoryService
         public long Bytes { get; set; }
     }
 
-    public Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default) =>
-        GetForScopeAsync(channelId is int id ? VideoScope.Channel(id) : VideoScope.All, period, cancellationToken);
+    private sealed class CategoryRow
+    {
+        public int Category { get; set; }
+        public int Videos { get; set; }
+        public long Bytes { get; set; }
+    }
 
-    public async Task<IReadOnlyList<HistoryBucket>> GetForScopeAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default)
+    /// <summary>The downloads of the whole library (<paramref name="channelId"/> null) or of one channel.</summary>
+    public Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default) =>
+        GetAsync(channelId is { } id ? HistoryScope.Channel(id) : HistoryScope.Library, HistoryGraph.Downloads, period, cancellationToken);
+
+    public async Task<IReadOnlyList<HistoryBucket>> GetAsync(HistoryScope scope, HistoryGraph graph, HistoryPeriod period,
+        CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
-        var zone = _zone ?? TimeZoneInfo.Local;
-        var firstDay = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
-        var now = _utcNow();
-        var since = DownloadHistoryBuckets.SinceUtc(now, period, zone, firstDay);
-
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-        var sql = SlotsSql + "\n  AND " + scope.WhereSql;
-        var rows = await context.Database.SqlQueryRaw<SlotRow>(sql + GroupSql, new SqliteParameter("@since", since)).ToListAsync(cancellationToken);
-        var slots = rows.Select(ToSlot).OfType<HistorySlot>().ToList();
-        var buckets = DownloadHistoryBuckets.Build(slots, period, now, zone, firstDay);
-        _logger.LogInformation("Download history read: Scope={Scope}, Period={Period}, Slots={Slots}, Videos={Videos} in {Duration}ms",
-            scope.Label, period, rows.Count, buckets.Sum(b => b.Videos), stopwatch.ElapsedMilliseconds);
+        var parameters = new List<object>();
+        var where = await ScopeSqlAsync(context, scope, parameters, cancellationToken);
+
+        IReadOnlyList<HistoryBucket> buckets;
+        int rowCount;
+        if (graph is HistoryGraph.FileSize or HistoryGraph.Duration)
+        {
+            var rows = await context.Database.SqlQueryRaw<CategoryRow>(CategorySql(graph) + where + "\n  GROUP BY \"Category\"", parameters.ToArray())
+                .ToListAsync(cancellationToken);
+            rowCount = rows.Count;
+            buckets = HistoryCategories.Build(graph, rows.Select(r => (r.Category, r.Videos, r.Bytes)));
+        }
+        else
+        {
+            // An upload date is a day on the site's calendar, not a moment: it is not moved into the local time zone
+            var uploads = graph == HistoryGraph.Uploads;
+            var localZone = _zone ?? TimeZoneInfo.Local;
+            var zone = uploads ? TimeZoneInfo.Utc : localZone;
+            var now = _utcNow();
+            if (uploads)
+                now = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(now, DateTimeKind.Utc), localZone), DateTimeKind.Utc);
+            var firstDay = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
+            parameters.Add(new SqliteParameter("@since", DownloadHistoryBuckets.SinceUtc(now, period, zone, firstDay)));
+            var column = uploads ? "UploadDate" : "DownloadedAt";
+            var sql = string.Format(CultureInfo.InvariantCulture, SlotsSql, column) + where + GroupSql;
+            var rows = await context.Database.SqlQueryRaw<SlotRow>(sql, parameters.ToArray()).ToListAsync(cancellationToken);
+            rowCount = rows.Count;
+            var slots = rows.Select(ToSlot).OfType<HistorySlot>().ToList();
+            buckets = DownloadHistoryBuckets.Build(slots, period, now, zone, firstDay);
+        }
+
+        _logger.LogInformation("History read: Scope={Scope}, Graph={Graph}, Period={Period}, Rows={Rows}, Videos={Videos} in {Duration}ms",
+            scope, graph, period, rowCount, buckets.Sum(b => b.Videos), stopwatch.ElapsedMilliseconds);
         return buckets;
     }
+
+    /// <summary>The count per range of sizes or lengths: a CASE that numbers the ranges, smallest first.</summary>
+    internal static string CategorySql(HistoryGraph graph)
+    {
+        var column = graph == HistoryGraph.Duration ? "DurationSeconds" : "FileSizeBytes";
+        var limits = HistoryCategories.Limits(graph);
+        var cases = string.Join(" ", limits.Select((limit, i) =>
+            string.Format(CultureInfo.InvariantCulture, "WHEN v.\"{0}\" < {1} THEN {2}", column, limit, i)));
+        return string.Format(CultureInfo.InvariantCulture,
+            "SELECT CASE {0} ELSE {1} END AS \"Category\", COUNT(*) AS \"Videos\", COALESCE(SUM(v.\"FileSizeBytes\"), 0) AS \"Bytes\"\n" +
+            "FROM \"Videos\" AS v\nWHERE v.\"{2}\" IS NOT NULL AND v.\"{2}\" >= 0", cases, limits.Count, column);
+    }
+
+    /// <summary>
+    /// The SQL that keeps the scope's videos. A library folder holds the videos put in it and in its subfolders, and every
+    /// video of the channels and playlists in them, as the Library shows it. The ids are numbers read from the database.
+    /// </summary>
+    private static async Task<string> ScopeSqlAsync(MakeItOfflineDbContext context, HistoryScope scope, List<object> parameters,
+        CancellationToken cancellationToken)
+    {
+        switch (scope.Kind)
+        {
+            case HistoryScopeKind.Channel:
+                parameters.Add(new SqliteParameter("@scopeId", scope.Id));
+                return "\n  AND v.\"ChannelId\" = @scopeId";
+            case HistoryScopeKind.Playlist:
+                parameters.Add(new SqliteParameter("@scopeId", scope.Id));
+                return "\n  AND EXISTS (SELECT 1 FROM \"PlaylistVideos\" AS pv WHERE pv.\"VideoId\" = v.\"Id\" AND pv.\"PlaylistId\" = @scopeId)";
+            case HistoryScopeKind.LibraryFolder:
+                var folders = await context.Folders.AsNoTracking().Select(f => new { f.Id, f.ParentFolderId }).ToListAsync(cancellationToken);
+                var children = folders.Where(f => f.ParentFolderId != null).ToLookup(f => f.ParentFolderId!.Value, f => f.Id);
+                var folderIds = new List<int> { scope.Id };
+                for (var i = 0; i < folderIds.Count; i++)
+                    folderIds.AddRange(children[folderIds[i]].Where(id => !folderIds.Contains(id)));
+
+                var channelIds = await context.Channels.AsNoTracking()
+                    .Where(c => c.LibraryFolderId != null && folderIds.Contains(c.LibraryFolderId.Value)).Select(c => c.Id).ToListAsync(cancellationToken);
+                var playlistIds = await context.Playlists.AsNoTracking()
+                    .Where(p => p.LibraryFolderId != null && folderIds.Contains(p.LibraryFolderId.Value)).Select(p => p.Id).ToListAsync(cancellationToken);
+
+                var parts = new List<string> { $"v.\"FolderId\" IN ({Ids(folderIds)})" };
+                if (channelIds.Count > 0)
+                    parts.Add($"v.\"ChannelId\" IN ({Ids(channelIds)})");
+                if (playlistIds.Count > 0)
+                    parts.Add($"EXISTS (SELECT 1 FROM \"PlaylistVideos\" AS pv WHERE pv.\"VideoId\" = v.\"Id\" AND pv.\"PlaylistId\" IN ({Ids(playlistIds)}))");
+                return "\n  AND (" + string.Join(" OR ", parts) + ")";
+            default:
+                return string.Empty;
+        }
+    }
+
+    private static string Ids(IEnumerable<int> ids) => string.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)));
 
     private HistorySlot? ToSlot(SlotRow row)
     {
@@ -195,7 +383,7 @@ public sealed class DownloadHistoryService : IDownloadHistoryService
             !DateTime.TryParseExact(hour.Replace('T', ' '), "yyyy-MM-dd HH", CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var start))
         {
-            _logger.LogWarning("Download history: a download time that is not a date was left out: {Hour}", row.Hour ?? "(none)");
+            _logger.LogWarning("History: a time that is not a date was left out: {Hour}", row.Hour ?? "(none)");
             return null;
         }
 

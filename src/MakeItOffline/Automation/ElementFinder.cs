@@ -461,6 +461,9 @@ public sealed class ElementFinder
         };
     }
 
+    /// <summary>The class of a list whose entries are groups of rows (the gallery's lines of cards).</summary>
+    public const string RowGroupsClass = "RowGroups";
+
     /// <summary>
     /// The entries of every visible list: rows, cards and list items.
     /// </summary>
@@ -470,6 +473,8 @@ public sealed class ElementFinder
             .Prepend(root)
             .OfType<ItemsControl>()
             .Where(i => i is not (TabControl or ComboBox or MenuBase))
+            // A list that only groups rows, such as the gallery's lines of cards, is not a row itself: its cards are
+            .Where(i => !i.Classes.Contains(RowGroupsClass))
             // A plain list inside a row, such as the tag chips of a video, is part of that row
             .Where(i => i.GetType() != typeof(ItemsControl) || i.FindAncestorOfType<ListBoxItem>() == null)
             .SelectMany(i => i.GetRealizedContainers().OrderBy(i.IndexFromContainer))

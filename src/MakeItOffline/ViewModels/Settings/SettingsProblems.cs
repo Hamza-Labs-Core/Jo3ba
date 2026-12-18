@@ -70,6 +70,12 @@ public partial class SettingsProblems : ObservableObject
     [ObservableProperty]
     private SettingsProblem? _externalPlayer;
 
+    [ObservableProperty]
+    private SettingsProblem? _javaScriptRuntime;
+
+    [ObservableProperty]
+    private SettingsProblem? _otherLogins;
+
     /// <summary>How many fields have an error that stops saving.</summary>
     [ObservableProperty]
     private int _errorCount;
@@ -98,6 +104,8 @@ public partial class SettingsProblems : ObservableObject
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
         ExternalPlayer = Find(SettingsFields.ExternalPlayer);
+        JavaScriptRuntime = Find(SettingsFields.JavaScriptRuntime);
+        OtherLogins = Find(SettingsFields.OtherLogins);
         ErrorCount = problems.Count(p => p.IsError);
     }
 }

@@ -141,6 +141,10 @@
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.HideFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).HideFolderCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.DownloadHistory.MenuItem}"
+                              ToolTip.Tip="{DynamicResource Loc.DownloadHistory.MenuItemFolderTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ShowFolderHistoryCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.ExportFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ExportFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ExportFolderCommand}"

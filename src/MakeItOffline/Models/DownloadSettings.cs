@@ -146,6 +146,27 @@ public class DownloadSettings
     public bool IgnoredMessagesAreRegex { get; set; }
 
     /// <summary>
+    /// Never overwrite a file that is already there (<c>--no-overwrites</c>, Tartube's <c>no_overwrites</c>): a video
+    /// or companion file with the same name is kept and the new one not written. Default: false.
+    /// </summary>
+    public bool NoOverwrites { get; set; }
+
+    /// <summary>
+    /// Give downloaded files the time the site says the video was last changed (yt-dlp's default). Off writes
+    /// <c>--no-mtime</c> (Tartube's <c>nomtime</c>), so a file has the time it was downloaded. Default: true.
+    /// </summary>
+    public bool UseServerFileTime { get; set; } = true;
+
+    /// <summary>An internet shortcut file next to each download that opens the video's page. Default: none.</summary>
+    public InternetShortcut InternetShortcut { get; set; } = InternetShortcut.None;
+
+    /// <summary>
+    /// Places to drop links on the main window, each queueing them with its own profile and folder (Tartube's drop
+    /// zones). Empty: dropped links open Add Download, as before.
+    /// </summary>
+    public List<DropZone> DropZones { get; set; } = [];
+
+    /// <summary>
     /// The old "Save subtitles (all creator-made languages)" switch. Downloads no longer read it: Settings → Subtitles
     /// (<see cref="AppSettings.Subtitle"/>) is the one choice. It is read once to move an old choice over
     /// (<see cref="AppSettings.MigrateSubtitleChoices"/>) and is written as a copy of "Save subtitles", so older
@@ -320,6 +341,10 @@ public class DownloadSettings
             IgnoreAgeRestrictedErrors = IgnoreAgeRestrictedErrors,
             IgnoredMessages = IgnoredMessages,
             IgnoredMessagesAreRegex = IgnoredMessagesAreRegex,
+            NoOverwrites = NoOverwrites,
+            UseServerFileTime = UseServerFileTime,
+            InternetShortcut = InternetShortcut,
+            DropZones = DropZones.ConvertAll(zone => zone.Clone()),
             WriteSubtitles = WriteSubtitles,
             DownloadDubs = DownloadDubs,
             SponsorBlockMode = SponsorBlockMode,
