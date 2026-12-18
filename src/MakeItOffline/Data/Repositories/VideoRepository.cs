@@ -653,6 +653,11 @@ public partial class VideoRepository : IVideoRepository
             query = query.Where(v => v.ClipOfVideoId != null);
         }
 
+        if (filter.TemporaryOnly)
+        {
+            query = query.Where(v => v.IsTemporary);
+        }
+
         query = filter.WatchState switch
         {
             WatchStateFilter.Watched => query.Where(v => context.WatchHistories.Any(w => w.VideoId == v.Id && w.IsWatched)),
@@ -690,7 +695,8 @@ public partial class VideoRepository : IVideoRepository
             COALESCE(SUM(v."IsMissing"), 0) AS "Missing",
             COALESCE(SUM(v."IsArchived"), 0) AS "Archived",
             COALESCE(SUM(CASE WHEN v."LiveStatus" IN (@upcoming, @live) THEN 1 ELSE 0 END), 0) AS "Livestreams",
-            COALESCE(SUM(CASE WHEN v."ClipOfVideoId" IS NOT NULL THEN 1 ELSE 0 END), 0) AS "VideoClips"
+            COALESCE(SUM(CASE WHEN v."ClipOfVideoId" IS NOT NULL THEN 1 ELSE 0 END), 0) AS "VideoClips",
+            COALESCE(SUM(v."IsTemporary"), 0) AS "Temporary"
         FROM "Videos" AS v
         LEFT JOIN (
             SELECT h."VideoId",
@@ -723,7 +729,8 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)),
                 g.Count(v => v.IsArchived),
                 g.Count(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live),
-                g.Count(v => v.ClipOfVideoId != null)
+                g.Count(v => v.ClipOfVideoId != null),
+                g.Count(v => v.IsTemporary)
             )).SingleOrDefaultAsync() ?? Models.SystemViewCounts.Empty;
         }
 
@@ -737,7 +744,7 @@ public partial class VideoRepository : IVideoRepository
         var row = rows.Single();
         return new Models.SystemViewCounts(row.All, row.New, row.ContinueWatching, row.WatchLater, row.Bookmarks,
             row.Favorites, row.Unwatched, row.Recent, row.Unsorted, row.Missing, row.NotDownloaded, row.Archived, row.Livestreams,
-            row.VideoClips);
+            row.VideoClips, row.Temporary);
     }
 
     /// <summary>One row of <see cref="SystemViewCountsSql"/>.</summary>
@@ -757,6 +764,7 @@ public partial class VideoRepository : IVideoRepository
         public int Archived { get; set; }
         public int Livestreams { get; set; }
         public int VideoClips { get; set; }
+        public int Temporary { get; set; }
     }
 
     public async Task<IReadOnlyDictionary<int, int>> GetNewCountsByChannelAsync()

@@ -88,10 +88,19 @@ Studio). **Theme** chooses one of seven color themes. Both change right away.
 1. Click **Add Download** (or press `Ctrl+N` or `Ctrl+D`).
 2. Paste a video, playlist or channel URL under **Video or Playlist URL**.
 3. Optionally:
-   - **List Formats** shows the formats the site offers.
+   - **List Formats** asks the site which formats and subtitles it has for this video. Then:
+     - **Format for this download** picks one format (best first, with its resolution, codecs and size). The first
+       entry, **Profile's quality**, keeps what the profile or Settings choose. A format with a picture but no sound
+       gets the best sound added.
+     - **Subtitles for this download** lists the written subtitles, then the auto-generated ones. Tick the
+       languages to save with this download. They are saved in the format Settings → Subtitles chooses. With none
+       ticked, the profile or Settings decides.
+     - Changing the URL clears both lists, so a pick never goes to another video.
    - **Save to** changes the folder for this download.
    - **Classic mode (don't add to library)** saves the file to the chosen folder only. It does not appear in the
      Library.
+   - **Temporary download (emptied when Jo3ba closes)** saves the video in the library's Temporary folder. See
+     [Temporary folder](#temporary-folder).
    - **VPN route** chooses how this download connects. See [VPN routes](features/vpn-routes.md).
    - **Download profile** chooses quality and format. See [Download profiles](#download-profiles).
    - **Clip / Time Range** downloads only part of the video, for example from `0:30` to `2:15`. Leave one field
@@ -138,6 +147,9 @@ browser**, **Show in library**, **Open terminal**, **Details…** and **Remove**
 
 The queue is kept when you close the app. **Settings → Downloads → Resume unfinished downloads when the app
 starts** continues downloads that were running.
+
+**Settings → Downloads → Quit Jo3ba when all downloads finish** closes Jo3ba when the queue has nothing waiting or
+downloading. A notice gives you 30 seconds to click **Stay open**. It quits Jo3ba only, never the computer.
 
 When a download fails because the site needs a login, it offers **Add login**. Save the login, then retry.
 
@@ -202,7 +214,7 @@ and **Auto-delete…**.
 
 The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
 **Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted**, **Missing**,
-**Livestreams**, **Archived** and **Video clips**. Each view shows how many videos it has.
+**Livestreams**, **Archived**, **Video clips** and **Temporary**. Each view shows how many videos it has.
 
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
@@ -212,6 +224,23 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
   **Unarchive** takes a video out.
 - **Video clips** lists the clips you cut from downloaded videos with **Create clips…** (see
   [Timestamps, clips and slices](#timestamps-clips-and-slices)), like Tartube's Video Clips folder.
+- **Temporary** lists the videos in the Temporary folder. See [Temporary folder](#temporary-folder).
+
+### Temporary folder
+
+Like Tartube's Temporary Videos folder, the Temporary folder holds videos you only want for now. It is a folder
+named `Temporary Videos` inside the download folder.
+
+- To put a video in it, tick **Temporary download** in Add Download, or use **Move to Temporary folder** in a
+  video's menu (or **More marks** for the selected videos). Moving takes the video's file and its thumbnail,
+  subtitles and `.info.json` into the folder. A video that isn't downloaded is only marked.
+- **Keep (take out of Temporary)** keeps a video: it stops being temporary and its files move back to the download
+  folder.
+- When Jo3ba closes, the Temporary folder is emptied: its videos leave the library and their files in the folder
+  are deleted for good (not to the Recycle Bin or Trash). Files outside the folder are never touched. A temporary
+  video whose file is somewhere else stays in the library and stops being temporary.
+- To keep the folder's contents when Jo3ba closes, turn off **Settings → Library & storage → Empty the Temporary
+  folder when Jo3ba closes**.
 
 ### Search and filters
 
@@ -443,7 +472,8 @@ away; for many channels this takes a long time, so it is off by default.
 ### Check for new videos
 
 - **Check** on a row checks that channel or playlist. **Check All** checks all of them. **Cancel** stops.
-- Tick rows, then **Check Selected (N)**. To reuse a selection, type a name and click **Save Check Profile**. Later,
+- Tick rows, then **Check Selected (N)**, or **Download Selected (N)** to check them and queue the new videos at once
+  (rows set to **Don't download** are checked but nothing is queued). To reuse a selection, type a name and click **Save Check Profile**. Later,
   pick it from **Check profiles** and click **Check Profile**.
 - While the app runs, all subscriptions are checked every **Settings → Subscriptions → Check for new videos
   every** minutes (30 by default). The first check runs when the app starts. A new interval applies at once: the
@@ -501,6 +531,8 @@ downloading".
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
   can use a cron expression instead, such as `0 2 * * 1-5`.
 - **Limits** stops each batch after a number of videos, megabytes or minutes.
+- **Advanced → Quit Jo3ba when this run finishes** closes Jo3ba once the run is over and nothing else is
+  downloading. A notice gives you 30 seconds to click **Stay open**. Jo3ba never shuts down the computer.
 
 Each schedule has an on/off switch, **Run now**, edit and delete. A schedule missed while the app was closed runs
 once when the app starts.
@@ -535,6 +567,10 @@ In **Settings → Subscriptions**:
 
 A download profile has the same three fields. A channel or playlist without a range of its own uses its profile's;
 **Use the profile's** clears its own range. **To item** may not be before **From item**.
+
+A download profile's **Order** reads the list as it is, reversed (oldest first) or in random order (yt-dlp's
+`--playlist-reverse` and `--playlist-random`). With reversed or random order, **Stop checking a channel after known videos** (Settings → Subscriptions)
+is not used, since the newest videos no longer come first.
 
 ### Livestreams
 
@@ -582,12 +618,12 @@ save by themselves. Each page has **Reset to defaults**.
 | Page | What is on it |
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams |
-| Network | Browser cookies; site logins; speed limit; proxy; Proton VPN; mirrors |
-| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage and auto-delete |
+| Network | Browser cookies; site logins; speed limit and other limits at set hours; proxy; geo-restriction bypass and user agent; Proton VPN; mirrors |
+| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete |
 | Tools & updates | yt-dlp program and updates; FFmpeg program and installer; app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
@@ -640,7 +676,14 @@ All in **Settings → Network**.
   Chrome, Edge and other Chromium browsers on Windows encrypt their cookies, so yt-dlp often cannot read them.
 - **Site logins** (under **Accounts**): a username and password, or a cookies file, per site. Passwords are kept in
   the system's secret store and never shown again, and never appear on a command line or in the log.
-- **Speed limit**: a maximum per download, optionally only between certain hours.
+- **Speed limit**: a maximum per download.
+- **Other limits at set hours**: from and until a time (past midnight is fine), on every day, weekdays, weekends
+  or one day of the week. During those hours a download gets **Maximum speed during these hours** instead of the
+  usual limit, and **Downloads at once during these hours** replaces the usual number (leave it empty to keep
+  it). A speed is set when a download starts; the number of downloads changes as the queue runs.
+- **Advanced: timeouts, retries and IP** also has **Geo-restriction bypass** (yt-dlp's default, always, never, or
+  pretend to be in a country with a two-letter code such as `US`) and **User agent** (the browser name sent to
+  sites; empty for yt-dlp's own). A profile's extra arguments win over both.
 - **Proxy**: **Use a proxy**, then a **Proxy mode**:
   - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`), **Port**, and
     **User name** and **Password** if the proxy needs them.

@@ -59,6 +59,7 @@ public static class ProfilePortabilityService
         public int? PlaylistStart { get; set; }
         public int? PlaylistEnd { get; set; }
         public int? MaxNewDownloads { get; set; }
+        public PlaylistOrder PlaylistOrder { get; set; }
         public bool EmbedThumbnail { get; set; }
         public bool EmbedMetadata { get; set; }
         public string? OutputTemplate { get; set; }
@@ -204,6 +205,7 @@ public static class ProfilePortabilityService
         PlaylistStart = p.PlaylistStart,
         PlaylistEnd = p.PlaylistEnd,
         MaxNewDownloads = p.MaxNewDownloads,
+        PlaylistOrder = p.PlaylistOrder,
         EmbedThumbnail = p.EmbedThumbnail,
         EmbedMetadata = p.EmbedMetadata,
         OutputTemplate = p.OutputTemplate,
@@ -236,6 +238,7 @@ public static class ProfilePortabilityService
         PlaylistStart = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).Start,
         PlaylistEnd = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).End,
         MaxNewDownloads = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).MaxNew,
+        PlaylistOrder = Enum.IsDefined(dto.PlaylistOrder) ? dto.PlaylistOrder : PlaylistOrder.Normal,
         EmbedThumbnail = dto.EmbedThumbnail,
         EmbedMetadata = dto.EmbedMetadata,
         OutputTemplate = dto.OutputTemplate,

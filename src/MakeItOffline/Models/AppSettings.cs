@@ -172,6 +172,13 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _autoDeleteKeepFavorites = true;
 
+    /// <summary>
+    /// Empty the Temporary folder when Jo3ba closes: its videos leave the library and their files in the Temporary
+    /// folder are deleted (on by default, as in Tartube). Files outside that folder are never touched.
+    /// </summary>
+    [ObservableProperty]
+    private bool _emptyTemporaryOnExit = true;
+
     /// <summary>When auto-delete last ran by itself (UTC), so it runs once a day.</summary>
     [ObservableProperty]
     private DateTime? _autoDeleteLastRunUtc;
@@ -244,6 +251,13 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _autoResumeEnabled = true;
+
+    /// <summary>
+    /// Quit Jo3ba when all downloads have finished: nothing is queued or downloading any more (Tartube's "shut down
+    /// Tartube when downloads finish"). Quits the app only, never the computer. See <see cref="Services.QuitWhenDone"/>.
+    /// </summary>
+    [ObservableProperty]
+    private bool _quitWhenDownloadsFinish;
 
     /// <summary>
     /// Keep partial download (.part) files when downloads fail or are cancelled

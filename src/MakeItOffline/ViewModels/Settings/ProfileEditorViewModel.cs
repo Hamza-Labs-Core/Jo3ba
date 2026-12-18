@@ -137,6 +137,14 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private int? _maxNewDownloads;
 
+    /// <summary>The orders a check can read a channel's or playlist's items in.</summary>
+    public IReadOnlyList<PlaylistOrderOption> PlaylistOrderChoices { get; } =
+        Enum.GetValues<PlaylistOrder>().Select(order => new PlaylistOrderOption(order, PlaylistOrders.Label(order))).ToList();
+
+    /// <summary>The order a check of a channel or playlist with this profile reads its items in.</summary>
+    [ObservableProperty]
+    private PlaylistOrderOption? _selectedPlaylistOrder;
+
     public bool IsCustomSubtitles => SubtitleMode == CustomSubtitles;
 
     public bool ShowSubtitleLanguages => !AllSubtitleLanguages;
@@ -304,6 +312,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         PlaylistStart = range.Start;
         PlaylistEnd = range.End;
         MaxNewDownloads = range.MaxNew;
+        SelectedPlaylistOrder = PlaylistOrderChoices.FirstOrDefault(o => o.Order == profile.PlaylistOrder) ?? PlaylistOrderChoices[0];
     }
 
     [RelayCommand]
@@ -362,22 +371,23 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.PlaylistStart = range.Start;
             profile.PlaylistEnd = range.End;
             profile.MaxNewDownloads = range.MaxNew;
+            profile.PlaylistOrder = SelectedPlaylistOrder?.Order ?? PlaylistOrder.Normal;
 
             DownloadProfile saved;
             if (_editing == null)
             {
                 saved = await _profiles.CreateProfileAsync(profile);
-                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}",
+                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}, PlaylistOrder={PlaylistOrder}",
                     saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
-                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe());
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe(), saved.PlaylistOrder);
             }
             else
             {
                 profile.UpdatedAt = DateTime.UtcNow;
                 saved = await _profiles.UpdateProfileAsync(profile);
-                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}",
+                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}, PlaylistOrder={PlaylistOrder}",
                     saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
-                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe());
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe(), saved.PlaylistOrder);
             }
 
             IsOpen = false;

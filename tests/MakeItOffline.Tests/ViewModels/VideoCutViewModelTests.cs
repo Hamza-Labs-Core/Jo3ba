@@ -187,12 +187,13 @@ public sealed class VideoCutViewModelTests : IDisposable
     }
 
     [Fact]
-    public void VideoClips_ShouldBeTheLastSystemView()
+    public void VideoClips_ShouldComeJustBeforeTemporary()
     {
         var views = SystemViewItem.CreateAll();
 
-        views[^1].Show.Should().Be(LibraryShow.VideoClips);
-        views[^1].AutomationName.Should().Be("Video clips view");
+        views[^2].Show.Should().Be(LibraryShow.VideoClips);
+        views[^2].AutomationName.Should().Be("Video clips view");
+        views[^1].Show.Should().Be(LibraryShow.Temporary);
         LibraryShowFilter.Apply(new LibraryFilter(), LibraryShow.VideoClips, DateTime.UtcNow).ClipsOnly.Should().BeTrue();
         LibraryShowFilter.Apply(new LibraryFilter { ClipsOnly = true }, LibraryShow.All, DateTime.UtcNow).IsEmpty.Should().BeTrue();
     }

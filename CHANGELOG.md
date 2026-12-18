@@ -8,10 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Playlist order in download profiles: normal, reversed (oldest first) or random, used when a channel or playlist is checked. With reversed or random order, "stop after N known videos" is not used, since known videos no longer come first.
+- **Geo-restriction bypass** and **User agent** in Settings → Network → Advanced. Leave yt-dlp's default, always or never bypass, or pretend to be in a country (a two-letter code). Both are used for downloads and checks; a download profile's extra arguments win over them.
+- **Quit Jo3ba when all downloads finish** in Settings → Downloads, and **Quit Jo3ba when this run finishes** in a schedule's Advanced options. Jo3ba shows a notice and waits 30 seconds, with **Stay open** to cancel. It quits Jo3ba only, never the computer.
+- **Download Selected** in Subscriptions checks the ticked channels and playlists and queues their new videos, skipping those set to Don't check or Don't download.
+- A Temporary folder in the library, like Tartube's Temporary Videos. Tick **Temporary download** in Add Download, or use **Move to Temporary folder** in a video's menu (or **More marks** for the selected videos), and the video and its files go into a `Temporary Videos` folder inside the download folder. The new **Temporary** view lists them. When Jo3ba closes, their library entries go and their files in that folder are deleted; files outside it are never touched. **Keep (take out of Temporary)** keeps a video and moves its files back. **Settings → Library & storage → Empty the Temporary folder when Jo3ba closes** (on by default) turns the emptying off.
+- Pick a format and subtitles before downloading. **List Formats** in Add Download now reads yt-dlp's video details (`-J`) and gives a **Format for this download** list (best first, with resolution, codecs and size; a picture without sound gets the best sound added) and a **Subtitles for this download** list with the written and auto-generated languages to tick. What you pick is used for that download only, ahead of its profile, and is kept if the app restarts before it runs.
 - **Timestamps…** in a video's right-click menu shows its timestamps (chapters), one a line, such as `1:30 Intro` or `1:30-2:45 Intro`. They come from the chapters in the video's `.info.json` or from a list of times in its description, and can be read again, edited and saved with the video.
 - **Create clips…** in a downloaded video's menu cuts parts of it into new files with FFmpeg, one clip a line, starting from its timestamps. The clips are saved in a `<video file name> - clips` folder next to the video and added to the library, in the new **Video clips** view (Tartube's Video Clips folder) and the video's channel.
 - **Remove slices…** in a downloaded video's menu cuts parts out of it, such as adverts or an intro. A new file is written first and only then takes the video's place; if anything fails or the window is closed, the video stays as it was. The video's length and timestamps are updated.
 - Both copy the streams by default (quick and lossless, cutting at key frames); **Exact cuts (re-encode, slower)** cuts at the exact times.
+
+### Changed
+- **Other limits at set hours** in Settings → Network replaces "Limit only between certain hours". Choose the hours and days (every day, weekdays, weekends or one day), a speed for those hours and how many downloads run at once. The number of downloads follows the hours while the queue runs. A saved "only between certain hours" limit becomes these limits at the same hours and speed.
+
+### Fixed
+- Switching between Library, Queue and Subscriptions is instant again. Each screen is built once and kept while another is shown, instead of being built anew on every switch; a screen keeps its scroll position, and the Library still shows a channel or playlist opened from Subscriptions.
 
 ## [0.3.52-beta] - 2026-12-17
 

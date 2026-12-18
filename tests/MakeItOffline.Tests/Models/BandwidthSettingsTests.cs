@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
 using Xunit;
@@ -6,382 +7,220 @@ using Xunit;
 namespace MakeItOffline.Tests.Models;
 
 /// <summary>
-/// Unit tests for BandwidthSettings model
+/// The speed limit and the other limits at set hours (Tartube's alternative limits: alt_bandwidth, alt_num_worker,
+/// alt_start_time, alt_stop_time and alt_day_string).
 /// </summary>
 public class BandwidthSettingsTests
 {
+    // 17 December 2026 is a Thursday
+    private static DateTime Thursday(int hour, int minute = 0) => new(2026, 12, 17, hour, minute, 0);
+
+    private static DateTime Saturday(int hour, int minute = 0) => new(2026, 12, 19, hour, minute, 0);
+
+    private static BandwidthSettings Timed(TimeSpan start, TimeSpan end, TimedLimitDays days = TimedLimitDays.EveryDay) => new()
+    {
+        LimitEnabled = true,
+        LimitKbps = 2048,
+        TimedLimitsEnabled = true,
+        ScheduleStart = start,
+        ScheduleEnd = end,
+        ScheduleDays = days,
+        TimedLimitSpeed = true,
+        TimedLimitKbps = 256
+    };
+
     [Fact]
     public void Constructor_ShouldInitializeWithDefaults()
     {
-        // Act
         var settings = new BandwidthSettings();
 
-        // Assert
         settings.LimitEnabled.Should().BeFalse();
-        settings.LimitKbps.Should().Be(1024); // Default 1 MB/s
+        settings.LimitKbps.Should().Be(1024);
         settings.ScheduleEnabled.Should().BeFalse();
+        settings.TimedLimitsEnabled.Should().BeFalse();
         settings.ScheduleStart.Should().Be(TimeSpan.Zero);
         settings.ScheduleEnd.Should().Be(TimeSpan.Zero);
+        settings.ScheduleDays.Should().Be(TimedLimitDays.EveryDay);
+        settings.TimedLimitSpeed.Should().BeTrue();
+        settings.TimedLimitKbps.Should().Be(512);
+        settings.TimedMaxConcurrentDownloads.Should().BeNull();
     }
 
     [Fact]
-    public void LimitEnabled_ShouldBeSettable()
+    public void ToYtDlpOptions_WhenDisabled_ShouldReturnEmptyList() =>
+        new BandwidthSettings { LimitEnabled = false }.ToYtDlpOptions(Thursday(12)).Should().BeEmpty();
+
+    [Fact]
+    public void ToYtDlpOptions_WhenEnabled_ShouldReturnLimitRate() =>
+        new BandwidthSettings { LimitEnabled = true, LimitKbps = 2048 }.ToYtDlpOptions(Thursday(12))
+            .Should().Equal("--limit-rate", "2048K");
+
+    [Fact]
+    public void ToYtDlpOptions_InsideTheTimedHours_UsesTheSecondSpeed()
     {
-        // Arrange
-        var settings = new BandwidthSettings();
+        var settings = Timed(new TimeSpan(9, 0, 0), new TimeSpan(17, 0, 0));
 
-        // Act
-        settings.LimitEnabled = true;
+        settings.ToYtDlpOptions(Thursday(12)).Should().Equal("--limit-rate", "256K");
+        settings.ToYtDlpOptions(Thursday(8, 59)).Should().Equal("--limit-rate", "2048K");
+        settings.ToYtDlpOptions(Thursday(17)).Should().Equal(new[] { "--limit-rate", "2048K" }, "the end is not part of the hours");
+    }
 
-        // Assert
-        settings.LimitEnabled.Should().BeTrue();
+    [Fact]
+    public void TimedHours_WithoutTheirSpeed_RunAtFullSpeed()
+    {
+        var settings = Timed(new TimeSpan(9, 0, 0), new TimeSpan(17, 0, 0));
+        settings.TimedLimitSpeed = false;
+
+        settings.ToYtDlpOptions(Thursday(12)).Should().BeEmpty();
+        settings.SpeedLimitKbpsAt(Thursday(20)).Should().Be(2048);
+    }
+
+    [Fact]
+    public void TimedHours_LimitTheSpeed_EvenWhenTheUsualLimitIsOff()
+    {
+        var settings = Timed(new TimeSpan(9, 0, 0), new TimeSpan(17, 0, 0));
+        settings.LimitEnabled = false;
+
+        settings.SpeedLimitKbpsAt(Thursday(12)).Should().Be(256);
+        settings.SpeedLimitKbpsAt(Thursday(20)).Should().BeNull();
+    }
+
+    [Fact]
+    public void TimedHours_AcrossMidnight_BelongToTheDayTheyStart()
+    {
+        // Saturdays from 23:00 to 07:00: Saturday night and early Sunday morning, not early Saturday morning
+        var settings = Timed(new TimeSpan(23, 0, 0), new TimeSpan(7, 0, 0), TimedLimitDays.Saturday);
+
+        settings.IsInTimedPeriod(Saturday(23, 30)).Should().BeTrue();
+        settings.IsInTimedPeriod(Saturday(23, 30).AddHours(6)).Should().BeTrue("06:30 on Sunday ends Saturday's hours");
+        settings.IsInTimedPeriod(Saturday(6, 30)).Should().BeFalse("Friday night is not chosen");
+        settings.IsInTimedPeriod(Saturday(12)).Should().BeFalse();
     }
 
     [Theory]
-    [InlineData(128)]   // 128 KB/s
-    [InlineData(512)]   // 512 KB/s
-    [InlineData(1024)]  // 1 MB/s
-    [InlineData(5120)]  // 5 MB/s
-    [InlineData(10240)] // 10 MB/s
-    public void LimitKbps_ShouldAcceptValidValues(int kbps)
+    [InlineData(TimedLimitDays.EveryDay, true, true)]
+    [InlineData(TimedLimitDays.Weekdays, true, false)]
+    [InlineData(TimedLimitDays.Weekends, false, true)]
+    [InlineData(TimedLimitDays.Thursday, true, false)]
+    [InlineData(TimedLimitDays.Saturday, false, true)]
+    [InlineData(TimedLimitDays.Monday, false, false)]
+    public void TimedHours_ApplyOnTheChosenDays(TimedLimitDays days, bool thursday, bool saturday)
     {
-        // Arrange
-        var settings = new BandwidthSettings();
+        var settings = Timed(new TimeSpan(9, 0, 0), new TimeSpan(17, 0, 0), days);
 
-        // Act
-        settings.LimitKbps = kbps;
-
-        // Assert
-        settings.LimitKbps.Should().Be(kbps);
+        settings.IsInTimedPeriod(Thursday(12)).Should().Be(thursday);
+        settings.IsInTimedPeriod(Saturday(12)).Should().Be(saturday);
     }
 
     [Fact]
-    public void ScheduleEnabled_ShouldBeSettable()
+    public void TimedHours_WithTheSameStartAndEnd_AreTheWholeDay()
     {
-        // Arrange
-        var settings = new BandwidthSettings();
+        var settings = Timed(TimeSpan.Zero, TimeSpan.Zero, TimedLimitDays.Weekends);
 
-        // Act
-        settings.ScheduleEnabled = true;
-
-        // Assert
-        settings.ScheduleEnabled.Should().BeTrue();
+        settings.IsInTimedPeriod(Saturday(0)).Should().BeTrue();
+        settings.IsInTimedPeriod(Saturday(23, 59)).Should().BeTrue();
+        settings.IsInTimedPeriod(Thursday(12)).Should().BeFalse();
     }
 
     [Fact]
-    public void ScheduleTimes_ShouldBeSettable()
+    public void TimedHours_WhenOff_NeverApply()
     {
-        // Arrange
-        var settings = new BandwidthSettings();
-        var startTime = new TimeSpan(9, 0, 0);  // 9:00 AM
-        var endTime = new TimeSpan(17, 0, 0);   // 5:00 PM
+        var settings = Timed(TimeSpan.Zero, TimeSpan.Zero);
+        settings.TimedLimitsEnabled = false;
 
-        // Act
-        settings.ScheduleStart = startTime;
-        settings.ScheduleEnd = endTime;
-
-        // Assert
-        settings.ScheduleStart.Should().Be(startTime);
-        settings.ScheduleEnd.Should().Be(endTime);
+        settings.IsInTimedPeriod(Thursday(12)).Should().BeFalse();
+        settings.SpeedLimitKbpsAt(Thursday(12)).Should().Be(2048);
     }
 
     [Fact]
-    public void ToYtDlpOptions_WhenDisabled_ShouldReturnEmptyList()
+    public void MaxDownloadsAt_UsesTheTimedNumber_OnlyDuringTheHours()
     {
-        // Arrange
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = false,
-            LimitKbps = 1024
-        };
+        var settings = Timed(new TimeSpan(1, 0, 0), new TimeSpan(6, 0, 0));
+        settings.TimedMaxConcurrentDownloads = 6;
 
-        // Act
-        var options = settings.ToYtDlpOptions();
+        settings.MaxDownloadsAt(2, Thursday(3)).Should().Be(6);
+        settings.MaxDownloadsAt(2, Thursday(12)).Should().Be(2);
 
-        // Assert
-        options.Should().BeEmpty();
+        settings.TimedMaxConcurrentDownloads = null;
+        settings.MaxDownloadsAt(2, Thursday(3)).Should().Be(2, "empty keeps the usual number");
+
+        settings.TimedMaxConcurrentDownloads = 50;
+        settings.MaxDownloadsAt(2, Thursday(3)).Should().Be(BandwidthSettings.MaxDownloadsAtOnce);
     }
 
     [Fact]
-    public void ToYtDlpOptions_WhenEnabledWithoutSchedule_ShouldReturnLimitRate()
+    public void UpgradeLegacySchedule_MovesTheOldHoursToTheTimedLimits()
     {
-        // Arrange
+        // Before: the limit applied only between 22:00 and 06:00, with full speed outside
         var settings = new BandwidthSettings
         {
             LimitEnabled = true,
-            LimitKbps = 2048, // 2 MB/s
-            ScheduleEnabled = false
-        };
-
-        // Act
-        var options = settings.ToYtDlpOptions();
-
-        // Assert
-        options.Should().ContainInOrder("--limit-rate", "2048K");
-    }
-
-    [Fact]
-    public void ToYtDlpOptions_WhenEnabledWithScheduleOutsideWindow_ShouldReturnEmptyList()
-    {
-        // Arrange
-        var now = DateTime.Now;
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 512,
+            LimitKbps = 300,
             ScheduleEnabled = true,
-            ScheduleStart = now.AddHours(1).TimeOfDay,  // Start in 1 hour
-            ScheduleEnd = now.AddHours(2).TimeOfDay     // End in 2 hours
+            ScheduleStart = new TimeSpan(22, 0, 0),
+            ScheduleEnd = new TimeSpan(6, 0, 0)
         };
 
-        // Act
-        var options = settings.ToYtDlpOptions();
+        settings.UpgradeLegacySchedule().Should().BeTrue();
 
-        // Assert
-        options.Should().BeEmpty();
+        settings.ScheduleEnabled.Should().BeFalse();
+        settings.LimitEnabled.Should().BeFalse();
+        settings.TimedLimitsEnabled.Should().BeTrue();
+        settings.TimedLimitSpeed.Should().BeTrue();
+        settings.TimedLimitKbps.Should().Be(300);
+        settings.SpeedLimitKbpsAt(Thursday(23)).Should().Be(300);
+        settings.SpeedLimitKbpsAt(Thursday(12)).Should().BeNull("outside the hours downloads still run at full speed");
+        settings.UpgradeLegacySchedule().Should().BeFalse("it is moved once");
     }
 
     [Fact]
-    public void ToYtDlpOptions_WhenEnabledWithScheduleInsideWindow_ShouldReturnLimitRate()
+    public void UpgradeLegacySchedule_WithTheLimitOff_OnlyTurnsTheOldSwitchOff()
     {
-        // Arrange
-        var now = DateTime.Now;
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 1024,
-            ScheduleEnabled = true,
-            ScheduleStart = now.AddHours(-1).TimeOfDay,  // Started 1 hour ago
-            ScheduleEnd = now.AddHours(1).TimeOfDay      // Ends in 1 hour
-        };
+        var settings = new BandwidthSettings { ScheduleEnabled = true };
 
-        // Act
-        var options = settings.ToYtDlpOptions();
+        settings.UpgradeLegacySchedule().Should().BeTrue();
 
-        // Assert
-        options.Should().ContainInOrder("--limit-rate", "1024K");
+        settings.ScheduleEnabled.Should().BeFalse();
+        settings.TimedLimitsEnabled.Should().BeFalse();
+        settings.LimitEnabled.Should().BeFalse();
     }
 
     [Fact]
-    public void ToYtDlpOptions_WithScheduleAcrossMidnight_ShouldHandleCorrectly()
+    public void OldSettingsFile_IsReadAndUpgraded()
     {
-        // Arrange - Schedule from 11 PM to 1 AM (crosses midnight)
-        var now = new DateTime(2025, 1, 1, 23, 30, 0); // 11:30 PM
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 512,
-            ScheduleEnabled = true,
-            ScheduleStart = new TimeSpan(23, 0, 0),  // 11 PM
-            ScheduleEnd = new TimeSpan(1, 0, 0)      // 1 AM
-        };
+        const string json = """{"LimitEnabled":true,"LimitKbps":700,"ScheduleEnabled":true,"ScheduleStart":"08:00:00","ScheduleEnd":"18:00:00"}""";
 
-        // Act
-        var options = settings.ToYtDlpOptions(now);
+        var settings = JsonSerializer.Deserialize<BandwidthSettings>(json)!;
+        settings.UpgradeLegacySchedule();
 
-        // Assert - Should be within window at 11:30 PM
-        options.Should().ContainInOrder("--limit-rate", "512K");
+        settings.IsInTimedPeriod(Thursday(9)).Should().BeTrue();
+        settings.SpeedLimitKbpsAt(Thursday(9)).Should().Be(700);
+        settings.SpeedLimitKbpsAt(Thursday(19)).Should().BeNull();
     }
 
     [Fact]
-    public void ToYtDlpOptions_WithScheduleAcrossMidnight_OutsideWindow_ShouldReturnEmpty()
+    public void GetDescription_SaysTheUsualAndTheTimedLimits()
     {
-        // Arrange - Schedule from 11 PM to 1 AM (crosses midnight)
-        var now = new DateTime(2025, 1, 1, 10, 0, 0); // 10 AM
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 512,
-            ScheduleEnabled = true,
-            ScheduleStart = new TimeSpan(23, 0, 0),  // 11 PM
-            ScheduleEnd = new TimeSpan(1, 0, 0)      // 1 AM
-        };
+        new BandwidthSettings().GetDescription().Should().Be("Bandwidth limiting disabled");
+        new BandwidthSettings { LimitEnabled = true, LimitKbps = 1536 }.GetDescription().Should().Be("Limited to 1.5 MB/s");
 
-        // Act
-        var options = settings.ToYtDlpOptions(now);
-
-        // Assert - Should be outside window at 10 AM
-        options.Should().BeEmpty();
+        var timed = Timed(new TimeSpan(22, 0, 0), new TimeSpan(6, 0, 0), TimedLimitDays.Weekdays);
+        timed.TimedMaxConcurrentDownloads = 4;
+        timed.GetDescription().Should().Be("Limited to 2.0 MB/s; 22:00 to 06:00 (Weekdays): 256.0 KB/s, 4 at once");
     }
 
     [Fact]
-    public void GetDescription_WhenDisabled_ShouldReturnDisabledMessage()
+    public void Clone_CopiesEveryValue()
     {
-        // Arrange
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = false
-        };
+        var original = Timed(new TimeSpan(9, 0, 0), new TimeSpan(17, 0, 0), TimedLimitDays.Friday);
+        original.TimedMaxConcurrentDownloads = 3;
+        original.TimedLimitSpeed = false;
 
-        // Act
-        var description = settings.GetDescription();
-
-        // Assert
-        description.Should().Be("Bandwidth limiting disabled");
-    }
-
-    [Fact]
-    public void GetDescription_WhenEnabledWithoutSchedule_ShouldShowLimit()
-    {
-        // Arrange
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 2048,
-            ScheduleEnabled = false
-        };
-
-        // Act
-        var description = settings.GetDescription();
-
-        // Assert
-        description.Should().Be("Limited to 2.0 MB/s");
-    }
-
-    [Fact]
-    public void GetDescription_WhenEnabledWithSchedule_ShouldShowLimitAndSchedule()
-    {
-        // Arrange
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 1024,
-            ScheduleEnabled = true,
-            ScheduleStart = new TimeSpan(9, 0, 0),
-            ScheduleEnd = new TimeSpan(17, 0, 0)
-        };
-
-        // Act
-        var description = settings.GetDescription();
-
-        // Assert
-        description.Should().Contain("1.0 MB/s");
-        description.Should().Contain("09:00");
-        description.Should().Contain("17:00");
-    }
-
-    [Fact]
-    public void Clone_ShouldCreateDeepCopy()
-    {
-        // Arrange
-        var original = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 2048,
-            ScheduleEnabled = true,
-            ScheduleStart = new TimeSpan(9, 0, 0),
-            ScheduleEnd = new TimeSpan(17, 0, 0)
-        };
-
-        // Act
         var clone = original.Clone();
 
-        // Assert
         clone.Should().NotBeSameAs(original);
-        clone.LimitEnabled.Should().Be(original.LimitEnabled);
-        clone.LimitKbps.Should().Be(original.LimitKbps);
-        clone.ScheduleEnabled.Should().Be(original.ScheduleEnabled);
-        clone.ScheduleStart.Should().Be(original.ScheduleStart);
-        clone.ScheduleEnd.Should().Be(original.ScheduleEnd);
-    }
-
-    [Fact]
-    public void Clone_ModifyingClone_ShouldNotAffectOriginal()
-    {
-        // Arrange
-        var original = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = 1024
-        };
-        var clone = original.Clone();
-
-        // Act
-        clone.LimitKbps = 2048;
-        clone.LimitEnabled = false;
-
-        // Assert
-        original.LimitKbps.Should().Be(1024);
-        original.LimitEnabled.Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData(128, "128.0 KB/s")]
-    [InlineData(512, "512.0 KB/s")]
-    [InlineData(1024, "1.0 MB/s")]
-    [InlineData(2048, "2.0 MB/s")]
-    [InlineData(10240, "10.0 MB/s")]
-    public void GetDescription_ShouldFormatSpeedCorrectly(int kbps, string expected)
-    {
-        // Arrange
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            LimitKbps = kbps,
-            ScheduleEnabled = false
-        };
-
-        // Act
-        var description = settings.GetDescription();
-
-        // Assert
-        description.Should().Contain(expected);
-    }
-
-    [Fact]
-    public void IsWithinScheduleWindow_WhenScheduleDisabled_ShouldReturnTrue()
-    {
-        // Arrange
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            ScheduleEnabled = false
-        };
-
-        // Act
-        var result = settings.IsWithinScheduleWindow();
-
-        // Assert
-        result.Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsWithinScheduleWindow_WhenInsideWindow_ShouldReturnTrue()
-    {
-        // Arrange
-        var now = new DateTime(2025, 1, 1, 12, 0, 0); // Noon
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            ScheduleEnabled = true,
-            ScheduleStart = new TimeSpan(9, 0, 0),   // 9 AM
-            ScheduleEnd = new TimeSpan(17, 0, 0)     // 5 PM
-        };
-
-        // Act
-        var result = settings.IsWithinScheduleWindow(now);
-
-        // Assert
-        result.Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsWithinScheduleWindow_WhenOutsideWindow_ShouldReturnFalse()
-    {
-        // Arrange
-        var now = new DateTime(2025, 1, 1, 20, 0, 0); // 8 PM
-        var settings = new BandwidthSettings
-        {
-            LimitEnabled = true,
-            ScheduleEnabled = true,
-            ScheduleStart = new TimeSpan(9, 0, 0),   // 9 AM
-            ScheduleEnd = new TimeSpan(17, 0, 0)     // 5 PM
-        };
-
-        // Act
-        var result = settings.IsWithinScheduleWindow(now);
-
-        // Assert
-        result.Should().BeFalse();
+        clone.Should().BeEquivalentTo(original);
+        clone.TimedLimitKbps = 1;
+        original.TimedLimitKbps.Should().Be(256);
     }
 }
