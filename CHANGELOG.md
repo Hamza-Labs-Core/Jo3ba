@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Download history graphs, like Tartube's history tab: videos downloaded, or their size, per day (last 30 days), week (last 26 weeks) or month (last 24 months). A channel's **Details…** has a **Download history** tab, and **Settings → Library & storage → Download history** shows the whole library. Days, weeks and months follow your time zone and summer time; point at a bar to see its numbers.
+- A livestream alarm: **Settings → Subscriptions → Livestreams → Sound an alarm when a stream starts** plays a sound when a watched stream goes live, beside the notification. Choose a chime, a bell, beeps or your own sound file, and press **Play** to hear it. It sounds once per stream and is off until you turn it on.
 - Playlist order in download profiles: normal, reversed (oldest first) or random, used when a channel or playlist is checked. With reversed or random order, "stop after N known videos" is not used, since known videos no longer come first.
 - **Geo-restriction bypass** and **User agent** in Settings → Network → Advanced. Leave yt-dlp's default, always or never bypass, or pretend to be in a country (a two-letter code). Both are used for downloads and checks; a download profile's extra arguments win over them.
 - **Quit Jo3ba when all downloads finish** in Settings → Downloads, and **Quit Jo3ba when this run finishes** in a schedule's Advanced options. Jo3ba shows a notice and waits 30 seconds, with **Stay open** to cancel. It quits Jo3ba only, never the computer.

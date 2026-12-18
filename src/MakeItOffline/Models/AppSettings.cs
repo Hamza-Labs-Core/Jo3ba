@@ -102,6 +102,9 @@ public partial class AppSettings : ObservableObject
             download.DownloadArchivePath = Map(download.DownloadArchivePath);
         }
 
+        if (Livestreams is { } livestreams)
+            livestreams.AlarmSoundFile = Map(livestreams.AlarmSoundFile);
+
         return changed;
     }
 
