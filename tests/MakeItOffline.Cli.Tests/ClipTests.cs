@@ -46,6 +46,13 @@ public sealed class ClipTests(AppFixture app) : IAsyncLifetime
         await context.Videos.Where(v => ids.Contains(v.Id)).ExecuteDeleteAsync();
     }
 
+    private async Task<IReadOnlyList<VideoTimestamp>> SavedAsync(int id)
+    {
+        await using var context = app.OpenDatabase();
+        var video = await context.Videos.AsNoTracking().SingleAsync(v => v.Id == id);
+        return VideoTimestamps.Deserialize(video.Timestamps);
+    }
+
     private async Task ShowOnlyAsync(string search)
     {
         await app.RunAsync("open", "library");
@@ -67,27 +74,24 @@ public sealed class ClipTests(AppFixture app) : IAsyncLifetime
         {
             await ShowOnlyAsync(title);
 
+            // Saved as they were read: the description's two timestamps
             await app.RunAsync("menu", $"{List} >> row:1", "Timestamps…");
             await app.RunAsync("wait", "button:Save timestamps");
-            (await app.RunAsync("text", "#TimestampsSource")).Should().Contain("2 timestamps from the description");
+            await app.RunAsync("click", "button:Save timestamps");
+            await AppFixture.EventuallyAsync(async () => (await SavedAsync(id)).Select(t => t.Title)
+                .SequenceEqual(["Opening", "Closing words"]), "the description's timestamps are saved with the video");
 
+            // Edited and saved again
+            await app.RunAsync("menu", $"{List} >> row:1", "Timestamps…");
+            await app.RunAsync("wait", "button:Save timestamps");
             await app.RunAsync("type", "textbox:Timestamps", "0:10 Start");
             await app.RunAsync("click", "button:Save timestamps");
-            await AppFixture.EventuallyAsync(async () =>
-            {
-                await using var context = app.OpenDatabase();
-                var video = await context.Videos.AsNoTracking().SingleAsync(v => v.Id == id);
-                return VideoTimestamps.Deserialize(video.Timestamps) is [{ Title: "Start" } stamp] && stamp.Start == TimeSpan.FromSeconds(10);
-            }, "the edited timestamps are saved with the video");
-
-            // Opened again, it shows what was saved
-            await app.RunAsync("menu", $"{List} >> row:1", "Timestamps…");
-            await app.RunAsync("wait", "button:Save timestamps");
-            (await app.RunAsync("text", "#TimestampsSource")).Should().Contain("1 saved timestamps");
-            await app.RunAsync("click", "button:Close timestamps");
+            await AppFixture.EventuallyAsync(async () => await SavedAsync(id) is [{ Title: "Start" } stamp] && stamp.Start == TimeSpan.FromSeconds(10),
+                "the edited timestamps are saved with the video");
         }
         finally
         {
+            await app.TryRunAsync("click", "button:Close timestamps");
             await app.RunAsync("clear", "Search videos...");
             await ForgetAsync(id);
             await app.RunAsync("click", "Refresh library");
