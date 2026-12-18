@@ -19,6 +19,12 @@ public partial class DownloadPacing : ObservableObject
     /// <summary>The most restarts of one stalled download.</summary>
     public const int MaxRestartsLimit = 20;
 
+    /// <summary>The most automatic retries of one failed download.</summary>
+    public const int MaxRetriesLimit = 10;
+
+    /// <summary>The longest wait before a retry after the site limited downloads (HTTP 429), in minutes.</summary>
+    public const int MaxRateLimitWaitMinutes = 240;
+
     /// <summary>Seconds yt-dlp waits between the requests it makes to read a video's page (<c>--sleep-requests</c>).</summary>
     [ObservableProperty]
     private int? _sleepRequestsSeconds;
@@ -42,4 +48,29 @@ public partial class DownloadPacing : ObservableObject
     /// <summary>How often a stalled download is restarted before it fails.</summary>
     [ObservableProperty]
     private int _maxStallRestarts = 3;
+
+    /// <summary>
+    /// How often a failed download is tried again by itself before it counts as failed (Tartube issue 735). Errors
+    /// that a retry cannot fix (a login, a removed video, a full drive) are never retried. Default: 2.
+    /// </summary>
+    [ObservableProperty]
+    private int _maxRetries = 2;
+
+    /// <summary>Seconds before the first automatic retry; the wait doubles for each next one. Default: 5.</summary>
+    [ObservableProperty]
+    private int _retryWaitSeconds = 5;
+
+    /// <summary>
+    /// Minutes before a retry when the site limited downloads (HTTP 429, "Too many requests"); doubles for each next
+    /// one, and no other download from that site starts meanwhile. 0 waits as for other errors. Default: 0.
+    /// </summary>
+    [ObservableProperty]
+    private int _rateLimitWaitMinutes;
+
+    /// <summary>
+    /// Seconds no new download starts after a download failed (Tartube issue 795: the pause between downloads also
+    /// after a failure, or longer). 0 starts the next one as usual. Default: 0.
+    /// </summary>
+    [ObservableProperty]
+    private int _waitAfterFailedSeconds;
 }

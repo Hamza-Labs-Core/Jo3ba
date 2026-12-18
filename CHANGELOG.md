@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Settings → Downloads → **Advanced: failed downloads**: how often a failed download is tried again by itself (2 by default, 0 for never), the wait before the first retry (it doubles each time), a wait in minutes after "429 Too Many Requests" during which no other download from that site starts, and a wait after a failed download before the next one starts. The queue row says how long it waits.
+- Settings → Downloads → **Audio tracks**: a video offered in several languages can keep every language, or the languages you list, as audio tracks of the one file. The player's **Audio** menu switches between them.
+- Settings → Network → **Keyring (Linux)**: the keyring a Chromium browser keeps its cookie key in (KWallet, GNOME Keyring…), for cookies from Vivaldi, Chrome or Brave on KDE and other Linux desktops.
+
 ### Changed
 - Releases no longer include the `MakeItOffline-` archives with the old program name. A version up to 0.3.50-beta cannot update itself any more: download a `Jo3ba-` archive by hand.
 

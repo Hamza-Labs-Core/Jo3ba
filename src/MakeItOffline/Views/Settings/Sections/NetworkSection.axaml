@@ -52,6 +52,13 @@
             <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserProfile}" Width="220" Watermark="{DynamicResource Loc.Settings.Network.DefaultProfile}"
                      Text="{Binding Settings.Download.BrowserProfile}"/>
         </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.CookiesKeyring}"
+                             Description="{DynamicResource Loc.Settings.Network.CookiesKeyringDescription}"
+                             Keywords="cookies keyring kwallet gnome keyring linux secret"
+                             IsVisible="{Binding SettingsScreen.UsesCookies}">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.CookiesKeyring}" Width="220"
+                      ItemsSource="{Binding SettingsScreen.CookieKeyringChoices}" SelectedIndex="{Binding SettingsScreen.CookieKeyringIndex}"/>
+        </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.Accounts}"/>
         <settings:SiteLoginsPanel DataContext="{Binding SiteLogins}"/>

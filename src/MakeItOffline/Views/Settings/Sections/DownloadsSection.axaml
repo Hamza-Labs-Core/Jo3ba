@@ -186,6 +186,19 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveDubbedAudioTracks}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.DownloadDubs}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.AudioTracks}"
+                             Description="{DynamicResource Loc.Settings.Downloads.AudioTracksDescription}"
+                             Keywords="audio track language multi audio multistreams dub several languages --audio-multistreams">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.AudioTracks}" Width="240"
+                      ItemsSource="{Binding SettingsScreen.AudioTrackChoices}" SelectedIndex="{Binding SettingsScreen.AudioTracksIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.AudioLanguages}"
+                             Description="{DynamicResource Loc.Settings.Downloads.AudioLanguagesDescription}"
+                             Keywords="audio language codes en de"
+                             IsVisible="{Binding SettingsScreen.ChoosesAudioLanguages}">
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.AudioLanguages}" Width="240" Watermark="en, de"
+                     Text="{Binding Settings.Download.AudioLanguages}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.EmbedThumbnail}"
                              Description="{DynamicResource Loc.Settings.Downloads.EmbedThumbnailDescription}"
                              Keywords="embed thumbnail cover art picture --embed-thumbnail">
@@ -374,6 +387,48 @@
                                      Keywords="regular expression regex pattern">
                     <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.IgnoredMessagesAreRegex}" OnContent="" OffContent=""
                                   IsChecked="{Binding SettingsScreen.IgnoredMessagesAreRegex}"/>
+                </settings:SettingRow>
+            </StackPanel>
+        </Expander>
+
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedFailedDownloads}">
+            <StackPanel>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.RetriesOfAFailedDownload}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.RetriesOfAFailedDownloadDescription}"
+                                     Keywords="retry retries auto again attempts failed error">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.RetriesOfAFailedDownload}" Width="120"
+                                   Minimum="0" Maximum="10" Increment="1" FormatString="0"
+                                   Value="{Binding Settings.Pacing.MaxRetries}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.WaitBeforeTheFirstRetry}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.WaitBeforeTheFirstRetryDescription}"
+                                     Keywords="retry wait delay seconds backoff">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.WaitBeforeTheFirstRetry}" Width="120"
+                                       Minimum="0" Maximum="3600" Increment="5" FormatString="0"
+                                       Value="{Binding Settings.Pacing.RetryWaitSeconds}"/>
+                        <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.WaitWhenTheSiteLimitsDownloads}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.WaitWhenTheSiteLimitsDownloadsDescription}"
+                                     Keywords="rate limit 429 too many requests wait minutes retry">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.WaitWhenTheSiteLimitsDownloads}" Width="120"
+                                       Minimum="0" Maximum="240" Increment="5" FormatString="0"
+                                       Value="{Binding Settings.Pacing.RateLimitWaitMinutes}"/>
+                        <TextBlock Text="{DynamicResource Loc.Settings.Downloads.Minutes}" Classes="Meta" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.WaitAfterAFailedDownload}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.WaitAfterAFailedDownloadDescription}"
+                                     Keywords="delay pause wait after failed failure error next download">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.WaitAfterAFailedDownload}" Width="120"
+                                       Minimum="0" Maximum="3600" Increment="5" FormatString="0"
+                                       Value="{Binding Settings.Pacing.WaitAfterFailedSeconds}"/>
+                        <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </settings:SettingRow>
             </StackPanel>
         </Expander>

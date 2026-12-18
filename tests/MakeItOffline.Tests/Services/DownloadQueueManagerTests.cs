@@ -257,6 +257,103 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         }
     }
 
+    /// <summary>A queue whose downloads always fail with the given error, and which ends each with its item.</summary>
+    private (DownloadQueueManager Queue, TaskCompletionSource<DownloadItem> Ended, MakeItOffline.Tests.Helpers.FakeYtDlpRunner Runner)
+        FailingQueue(string error)
+    {
+        var runner = new MakeItOffline.Tests.Helpers.FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, _) => Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, [error], null!))
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title }),
+            RetryDelay = TimeSpan.FromMilliseconds(10)
+        };
+        var ended = new TaskCompletionSource<DownloadItem>(TaskCreationOptions.RunContinuationsAsynchronously);
+        queue.DownloadEnded += (_, item) => ended.TrySetResult(item);
+        return (queue, ended, runner);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(4, 5)]
+    public async Task FailedDownload_ShouldBeTriedAsOftenAsSettingsSay(int retries, int attempts)
+    {
+        // Settings → Downloads → Advanced: failed downloads (Tartube issue 735)
+        var directory = System.IO.Directory.CreateTempSubdirectory();
+        _settings.Pacing.MaxRetries = retries;
+        var (queue, ended, _) = FailingQueue("ERROR: something unexpected happened");
+        try
+        {
+            await queue.AddToQueueAsync("https://example.org/fails", DownloadPriority.Normal, null, null, null, true, directory.FullName);
+            var item = await ended.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+            Assert.Equal(DownloadStatus.Failed, item.Status);
+            Assert.Equal(attempts, item.RetryCount);
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task FailedDownload_ShouldHoldNewStartsForTheWaitAfterAFailure()
+    {
+        // Tartube issue 795: a wait after a failed download, not only between downloads
+        var directory = System.IO.Directory.CreateTempSubdirectory();
+        _settings.Pacing.MaxRetries = 0;
+        _settings.Pacing.WaitAfterFailedSeconds = 120;
+        var (queue, ended, _) = FailingQueue("ERROR: something unexpected happened");
+        try
+        {
+            Assert.Equal(DateTime.MinValue, queue.NoStartsBefore);
+            var before = DateTime.UtcNow;
+            await queue.AddToQueueAsync("https://example.org/fails", DownloadPriority.Normal, null, null, null, true, directory.FullName);
+            await ended.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await TestWait.UntilAsync(() => queue.NoStartsBefore > DateTime.MinValue, "the failure holds new starts");
+
+            Assert.InRange(queue.NoStartsBefore, before.AddSeconds(110), DateTime.UtcNow.AddSeconds(121));
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task RateLimitedDownload_ShouldWaitTheMinutesSet_AndHoldItsSite()
+    {
+        var directory = System.IO.Directory.CreateTempSubdirectory();
+        _settings.Pacing.RateLimitWaitMinutes = 1;
+        const string tooMany = "ERROR: [generic] x: Unable to download webpage: HTTP Error 429: Too Many Requests";
+        Assert.Equal(YtDlpErrorType.RateLimited, DownloadService.ParseYtDlpError([tooMany], "https://example.org/limited"));
+        var (queue, _, runner) = FailingQueue(tooMany);
+        try
+        {
+            await queue.AddToQueueAsync("https://example.org/limited", DownloadPriority.Normal, null, null, null, true, directory.FullName);
+            await TestWait.UntilAsync(() => queue.QueueItems.Any(q => q.Url == "https://example.org/limited"), "the download is queued");
+            var item = queue.QueueItems.Single(q => q.Url == "https://example.org/limited");
+            await TestWait.UntilAsync(() => item.ProgressInfo.StartsWith("Trying again in", StringComparison.Ordinal),
+                "the download waits for its retry", TimeSpan.FromSeconds(30));
+
+            Assert.Equal("Trying again in 60 seconds...", item.ProgressInfo);
+            Assert.True(queue.IsRateLimited(item.Domain, DateTime.UtcNow));
+            Assert.False(queue.IsRateLimited("other.example", DateTime.UtcNow));
+            Assert.False(queue.IsRateLimited(item.Domain, DateTime.UtcNow.AddMinutes(2)));
+            Assert.Single(runner.DownloadCalls);
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+            directory.Delete(true);
+        }
+    }
+
     public async Task DisposeAsync()
     {
         await _queueManager.StopQueueAsync();
