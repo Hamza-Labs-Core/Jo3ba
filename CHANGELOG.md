@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Delete video file only** in the question that removing videos asks (Tartube #692): only the video file and an unfinished download are deleted, and the video stays in the library with its details, description, thumbnail, info file and subtitles, marked **File deleted**. It shows in **Not downloaded**, checks don't queue it again, and **Download again** gets it back.
+- **Rename files to the file-name format…** in the Library's **Tools** menu and in a channel's or playlist's menu (Tartube #632): files downloaded before the file-name format changed get the names the format gives them now, from each video's `.info.json` (or what the library knows) and the rules its download would use. A preview lists each change, or why a file can't be renamed; untick any to keep. The thumbnail, info file, description and subtitles are renamed with the video, a video whose files can't all be renamed is put back, and **Undo** gives the old names back while the window is open.
+- **Tag with** in a video's menu (Tartube #701): your tags as marks of your own, ticked when the video has them; one click ticks or unticks a tag.
+
 ### Changed
+- The **Not downloaded** view also lists videos whose file was deleted (by **Delete video file only** or auto-delete), and their badge says **File deleted**.
+- After a download, the library's format is the saved file's own extension, so a video remuxed or re-encoded while downloading shows its real format (Tartube #714).
 - Releases no longer include the `MakeItOffline-` archives with the old program name. A version up to 0.3.50-beta cannot update itself any more: download a `Jo3ba-` archive by hand.
+
+### Fixed
+- **Check missing files** no longer marks a video missing when its file was remuxed, re-encoded or converted to another extension, or renamed with the video's ID in its name, after the download: the library now points at that file (Tartube #714, #774).
 
 ## [0.3.53-beta] - 2026-12-18
 

@@ -131,6 +131,39 @@ public sealed partial class LibraryRename
         }
 
         var moves = renameFile ? PlanFileRenames(video, title) : [];
+        var done = await MoveAndSaveAsync(context, moves, videoId, title, cancellationToken);
+
+        _logger.LogInformation(
+            "Renamed video: VideoId={VideoId}, From={From}, To={To}, TitleOnSite={TitleOnSite}, FilesRenamed={Files}",
+            videoId, before, video.Title, video.OriginalTitle ?? video.Title, done);
+        return new VideoRenameResult(video.Title, video.FilePath, done);
+    }
+
+    /// <summary>
+    /// Gives the video's file the name <paramref name="newStem"/> (without its extension), and the files that go with
+    /// it the same name, as <see cref="RenameVideoAsync"/> does; the title stays. Nothing is changed when a file cannot
+    /// be renamed: files already renamed are put back. Returns the media file's path now.
+    /// </summary>
+    /// <exception cref="RenameRefusedException">The name cannot be used, a file of that name is already there, the
+    /// video has no file, or a file could not be renamed.</exception>
+    public async Task<string?> RenameVideoFilesAsync(int videoId, string newStem, CancellationToken cancellationToken = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        var video = await context.Videos
+                        .Include(v => v.SubtitleFiles)
+                        .FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken)
+                    ?? throw new RenameRefusedException(Loc.T("Rename.VideoGone"));
+
+        var moves = PlanFileRenames(video, newStem);
+        var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
+        _logger.LogInformation("Renamed the files of VideoId={VideoId} to {Name}: FilesRenamed={Files}", videoId, newStem, done);
+        return video.FilePath;
+    }
+
+    /// <summary>Moves the files, records their new paths, and saves; on any failure puts every file back.</summary>
+    private async Task<int> MoveAndSaveAsync(MakeItOfflineDbContext context, List<FileRename> moves, int videoId, string name,
+        CancellationToken cancellationToken)
+    {
         var done = new List<(string From, string To)>();
         try
         {
@@ -147,16 +180,13 @@ public sealed partial class LibraryRename
         catch (Exception ex)
         {
             PutBack(done);
-            _logger.LogError(ex, "Could not rename video {VideoId} to {Title}; {Count} file(s) put back", videoId, title, done.Count);
+            _logger.LogError(ex, "Could not rename video {VideoId} to {Name}; {Count} file(s) put back", videoId, name, done.Count);
             if (ex is IOException or UnauthorizedAccessException)
                 throw new RenameRefusedException(Loc.F("Rename.FileCouldNotBeRenamed", ex.Message));
             throw;
         }
 
-        _logger.LogInformation(
-            "Renamed video: VideoId={VideoId}, From={From}, To={To}, TitleOnSite={TitleOnSite}, FilesRenamed={Files}",
-            videoId, before, video.Title, video.OriginalTitle ?? video.Title, done.Count);
-        return new VideoRenameResult(video.Title, video.FilePath, done.Count);
+        return done.Count;
     }
 
     /// <summary>
