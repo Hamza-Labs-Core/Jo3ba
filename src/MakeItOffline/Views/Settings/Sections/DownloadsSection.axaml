@@ -122,6 +122,13 @@
                           IsChecked="{Binding Settings.AutoResumeEnabled}"/>
         </settings:SettingRow>
 
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.QuitWhenDownloadsFinish}"
+                             Description="{DynamicResource Loc.Settings.Downloads.QuitWhenDownloadsFinishDescription}"
+                             Keywords="quit close exit shut down when finished done halt">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.QuitWhenDownloadsFinish}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.QuitWhenDownloadsFinish}"/>
+        </settings:SettingRow>
+
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.FileNames.Title}"/>
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.FileNames.SettingTitle}"
                              Description="{DynamicResource Loc.FileNames.SettingDescription}"

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.Import;
@@ -135,7 +136,26 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _newDownloadUrl = string.Empty;
 
-    public ObservableCollection<VideoFormatEntry> AvailableVideoFormats { get; } = new();
+    /// <summary>
+    /// The formats yt-dlp offers for the URL in Add Download (DL29). The first entry, "Profile's quality", follows the
+    /// profile or Settings; picking another downloads that format.
+    /// </summary>
+    public ObservableCollection<FormatChoice> AvailableVideoFormats { get; } = new();
+
+    /// <summary>The subtitle languages yt-dlp offers for the URL, to tick for this download (DL29).</summary>
+    public ObservableCollection<SubtitleChoice> AvailableSubtitles { get; } = new();
+
+    /// <summary>The format picked for this download; the first entry (or none) follows the profile.</summary>
+    [ObservableProperty]
+    private FormatChoice? _selectedFormat;
+
+    public bool HasAvailableFormats => AvailableVideoFormats.Count > 0;
+
+    public bool HasAvailableSubtitles => AvailableSubtitles.Count > 0;
+
+    /// <summary>Add Download: download into the library's Temporary folder, emptied when Jo3ba closes (LI25).</summary>
+    [ObservableProperty]
+    private bool _temporaryDownload;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ListFormatsCommand))]
@@ -146,6 +166,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool CanListFormats => !IsListingFormats;
 
+    /// <summary>The URL the lists are for; a changed URL clears them, so a pick never goes to another video.</summary>
+    private string? _listedUrl;
+
     [RelayCommand(CanExecute = nameof(CanListFormats))]
     private async Task ListFormatsAsync()
     {
@@ -155,20 +178,70 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        var url = NewDownloadUrl.Trim();
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "ListFormatsAndSubtitles", Url = url });
         IsListingFormats = true;
         FormatListStatus = Loc.T("MainWindow.FetchingAvailableFormats");
-        AvailableVideoFormats.Clear();
+        ClearFormatLists();
         try
         {
-            var (formats, error) = await FormatListingService.ListFormatsAsync(NewDownloadUrl, Settings);
-            foreach (var f in formats)
-                AvailableVideoFormats.Add(f);
-            FormatListStatus = error ?? $"Found {formats.Count} available format{(formats.Count == 1 ? "" : "s")}.";
+            var (choices, error) = await FormatListingService.ListAsync(url, Settings);
+            if (!string.Equals(NewDownloadUrl.Trim(), url, StringComparison.Ordinal))
+            {
+                _logger.LogInformation("The URL changed while its formats were listed; the list for {Url} is dropped", url);
+                return;
+            }
+
+            if (choices.Formats.Count > 0)
+            {
+                AvailableVideoFormats.Add(FormatChoice.ProfileQuality);
+                foreach (var format in choices.Formats)
+                    AvailableVideoFormats.Add(new FormatChoice(format));
+                SelectedFormat = AvailableVideoFormats[0];
+            }
+
+            foreach (var subtitle in choices.Subtitles)
+                AvailableSubtitles.Add(new SubtitleChoice(subtitle));
+            _listedUrl = url;
+            OnPropertyChanged(nameof(HasAvailableFormats));
+            OnPropertyChanged(nameof(HasAvailableSubtitles));
+            FormatListStatus = error ?? Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
         }
         finally
         {
             IsListingFormats = false;
         }
+    }
+
+    private void ClearFormatLists()
+    {
+        AvailableVideoFormats.Clear();
+        AvailableSubtitles.Clear();
+        SelectedFormat = null;
+        _listedUrl = null;
+        OnPropertyChanged(nameof(HasAvailableFormats));
+        OnPropertyChanged(nameof(HasAvailableSubtitles));
+    }
+
+    partial void OnNewDownloadUrlChanged(string value)
+    {
+        if (_listedUrl != null && !string.Equals(value?.Trim(), _listedUrl, StringComparison.Ordinal))
+        {
+            ClearFormatLists();
+            FormatListStatus = null;
+        }
+    }
+
+    /// <summary>
+    /// What Add Download picked on top of the profile: the Temporary folder, a format, subtitle languages and a file
+    /// name. A format string typed in the dialog wins over a format picked from the list.
+    /// </summary>
+    internal DownloadChoices PickedChoices()
+    {
+        var format = string.IsNullOrWhiteSpace(DownloadFormatString) ? SelectedFormat?.Format?.Selector : DownloadFormatString.Trim();
+        var (languages, automatic) = FormatListingService.SubtitleArguments(
+            AvailableSubtitles.Where(s => s.IsSelected).Select(s => s.Track));
+        return new DownloadChoices(TemporaryDownload && !SkipLibrary, format, languages, automatic, ChosenFileName.Normalize(DownloadFileName));
     }
 
     public List<string> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
@@ -344,12 +417,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         get
         {
-            if (Settings?.Bandwidth == null || !Settings.Bandwidth.LimitEnabled)
+            // The limit now: the timed limits' during their hours, else the usual one
+            if (Settings?.Bandwidth?.SpeedLimitKbpsAt(DateTime.Now) is not int kbps)
             {
                 return Loc.T("MainWindow.Unlimited");
             }
 
-            var kbps = Settings.Bandwidth.LimitKbps;
             if (kbps >= 1024)
             {
                 var mbps = kbps / 1024.0;
@@ -637,6 +710,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Settings > Storage: drives, Analyze, the free-space limit and auto-delete.</summary>
     public ViewModels.Settings.StorageSettingsViewModel Storage { get; }
 
+    /// <summary>Settings > Library &amp; storage > Download history: the whole library's graph, read when first shown.</summary>
+    public DownloadHistoryViewModel DownloadHistory { get; }
+
     private readonly System.Threading.Timer? _diskSpaceTimer;
 
     partial void OnSettingsChanged(AppSettings value) => Backups?.Refresh();
@@ -733,6 +809,8 @@ public partial class MainWindowViewModel : ViewModelBase
         Storage = new ViewModels.Settings.StorageSettingsViewModel(() => Settings, new StorageOverview(_contextFactory),
             App.ServiceProvider?.GetService<IAutoDeleteService>() ?? new AutoDeleteService(_contextFactory, () => Settings),
             OperationsHistoryService.Instance);
+        DownloadHistory = new DownloadHistoryViewModel(
+            App.ServiceProvider?.GetService<IDownloadHistoryService>() ?? new DownloadHistoryService(_contextFactory), channelId: null);
 
         // A drive below the free-space limit pauses the queue; say so once (Resume all starts it again), also as an
         // OS notification when those are on
@@ -922,6 +1000,7 @@ public partial class MainWindowViewModel : ViewModelBase
         InitializeSiteLogins(_contextFactory);
         Storage = new ViewModels.Settings.StorageSettingsViewModel(() => Settings, new StorageOverview(_contextFactory),
             new AutoDeleteService(_contextFactory, () => Settings));
+        DownloadHistory = new DownloadHistoryViewModel(new DownloadHistoryService(_contextFactory), channelId: null);
 
         // Initialize library view model
         _libraryViewModel = new LibraryViewModel(_videoRepository, _contextFactory,
@@ -1228,9 +1307,10 @@ public partial class MainWindowViewModel : ViewModelBase
         DownloadFormatString = string.Empty;
         DownloadFileName = string.Empty;
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
-        AvailableVideoFormats.Clear();
+        ClearFormatLists();
         FormatListStatus = null;
         SkipLibrary = false;
+        TemporaryDownload = false;
         SaveFolder = DownloadService.AppDownloadFolder(Settings);
         IsAddDownloadDialogOpen = true;
         NewDownloadUrl = url?.Trim() ?? string.Empty;
@@ -1297,8 +1377,9 @@ public partial class MainWindowViewModel : ViewModelBase
         ClipRangeError = null;
         DownloadFormatString = string.Empty;
         DownloadFileName = string.Empty;
-        AvailableVideoFormats.Clear();
+        ClearFormatLists();
         FormatListStatus = null;
+        TemporaryDownload = false;
     }
 
     [RelayCommand]
@@ -1323,16 +1404,17 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var formatString = string.IsNullOrWhiteSpace(DownloadFormatString) ? null : DownloadFormatString.Trim();
-        var fileName = ChosenFileName.Normalize(DownloadFileName);
-
         // The queue shows the progress, and starts by itself
         if (_downloadQueueManager != null)
         {
             var url = NewDownloadUrl.Trim();
             var profile = SelectedProfile ?? ProfileChoice.UseSettings;
             var skipLibrary = SkipLibrary;
-            var saveFolder = SaveFolder;
+            var choices = PickedChoices();
+            // A temporary download goes into the Temporary folder, whatever folder was chosen
+            var saveFolder = choices.IsTemporary ? TemporaryVideos.FolderIn(DownloadService.AppDownloadFolder(Settings)) : SaveFolder;
+            ClearFormatLists();
+            TemporaryDownload = false;
             IsAddDownloadDialogOpen = false;
             NewDownloadUrl = string.Empty;
             ClipStartTime = string.Empty;
@@ -1352,10 +1434,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
             try
             {
-                if (formatString != null || fileName != null)
+                if (!choices.IsEmpty)
                 {
                     await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute),
-                        profile.Id, downloadSections, skipLibrary, saveFolder, formatString, fileName);
+                        profile.Id, downloadSections, skipLibrary, saveFolder, choices);
                 }
                 else if (skipLibrary || (!string.IsNullOrWhiteSpace(saveFolder) && saveFolder != DownloadService.AppDownloadFolder(Settings)))
                 {
@@ -1375,8 +1457,9 @@ public partial class MainWindowViewModel : ViewModelBase
                     await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute), profile.Id);
                 }
 
-                _logger.LogInformation("Download added: {Url}, Profile={Profile}, Clip={Clip}, Format={Format}, FileName={FileName}",
-                    url, profile.Name, downloadSections ?? "(full)", formatString ?? "(profile)", fileName ?? "(usual)");
+                _logger.LogInformation("Download added: {Url}, Profile={Profile}, Clip={Clip}, Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, FileName={FileName}",
+                    url, profile.Name, downloadSections ?? "(full)", choices.IsTemporary, choices.FormatSelector ?? "(profile)",
+                    choices.SubtitleLanguages ?? "(profile)", choices.FileName ?? "(usual)");
                 NavigateToQueue();
             }
             catch (Exception ex)
@@ -1393,8 +1476,8 @@ public partial class MainWindowViewModel : ViewModelBase
             VpnRoute = VpnRoutes.Selection(SelectedVpnRoute),
             ProfileId = SelectedProfile?.Id,
             DownloadSections = downloadSections,
-            FormatString = formatString,
-            FileName = fileName,
+            FormatSelector = PickedChoices().FormatSelector,
+            FileName = ChosenFileName.Normalize(DownloadFileName),
             SkipLibrary = SkipLibrary,
             SaveFolder = SaveFolder,
             Title = "Fetching video info...",
@@ -1505,7 +1588,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _logger.LogInformation("Navigating to library filtered by channel: {ChannelName} (ID: {ChannelId})", channelName, channelId);
 
-        // Set the filter first, because the view shows the filters that are set when it opens
+        // Set the filter first, because the view shows the filters that are set when it is shown
         var loading = _libraryViewModel.SetChannelFilterAsync(channelId);
 
         CurrentView = "Library";
@@ -1517,7 +1600,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _logger.LogInformation("Navigating to library filtered by playlist: {PlaylistName} (ID: {PlaylistId})", playlistName, playlistId);
 
-        // Set the filter first, because the view shows the filters that are set when it opens
+        // Set the filter first, because the view shows the filters that are set when it is shown
         var loading = _libraryViewModel.SetPlaylistFilterAsync(playlistId);
 
         CurrentView = "Library";

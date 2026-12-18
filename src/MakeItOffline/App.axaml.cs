@@ -157,6 +157,7 @@ public partial class App : Application
         {
             var services = ServiceProvider!;
             services.GetRequiredService<DownloadAlerts>();
+            services.GetRequiredService<QuitWhenDone>();
             var host = services.GetRequiredService<ITrayHost>();
             services.GetRequiredService<Services.DesktopNotifications.DesktopNotificationGate>().Activated += screen => host.ShowWindow(screen);
             _trayIcon = new Services.Tray.TrayIconController(this, services.GetRequiredService<TrayViewModel>(),
@@ -309,6 +310,13 @@ public partial class App : Application
             sp.GetRequiredService<IMirrorService>()));
         services.AddSingleton<IThemeService, ThemeService>();
 
+        // The library's Temporary folder (Tartube: Temporary Videos), emptied when the app closes
+        services.AddSingleton(sp => new TemporaryVideos(
+            sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
+            sp.GetRequiredService<ILoggerService>(),
+            () => DownloadService.AppDownloadFolder(sp.GetRequiredService<Models.AppSettings>()),
+            removeRow: id => sp.GetRequiredService<IVideoRepository>().DeleteAsync(id)));
+
         // Duplicate warnings in Add Download: the library (by address and video ID), the queue and channel addresses
         services.AddSingleton<IHashService, HashService>();
         services.AddSingleton(sp => new LibraryDuplicateFinder(
@@ -363,9 +371,13 @@ public partial class App : Application
         services.AddSingleton<BackgroundPollingService>();
         services.AddSingleton<AutoDownloadService>();
         services.AddSingleton<ILivestreamRecorder, LivestreamRecorder>();
+        services.AddSingleton<ILivestreamAlarm, LivestreamAlarm>();
         services.AddSingleton<ILivestreamMonitorService, LivestreamMonitorService>();
+        services.AddSingleton<IDownloadHistoryService, DownloadHistoryService>();
         services.AddSingleton<IMetadataRefreshService, MetadataRefreshService>();
         services.AddSingleton<IVideoCommentsService, VideoCommentsService>();
+        services.AddSingleton<IVideoCutService>(sp => new VideoCutService(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
+            sp.GetRequiredService<Models.AppSettings>(), sp.GetRequiredService<ISplitMediaTool>()));
         services.AddSingleton<IDownloadRuleService, DownloadRuleService>();
         services.AddSingleton<IChannelCheckRunner>(sp => new ChannelCheckRunner(sp.GetRequiredService<ISubscriptionService>(),
             sp.GetService<IDownloadRuleService>(), sp.GetService<IDownloadQueueManager>(), sp.GetService<Models.AppSettings>()));
@@ -381,6 +393,9 @@ public partial class App : Application
         });
         services.AddSingleton<INotificationService>(sp => new NotificationService(sp.GetRequiredService<Services.DesktopNotifications.DesktopNotificationGate>()));
         services.AddSingleton<DownloadAlerts>();
+        // Quits the app when the downloads are done, when Settings → Downloads or a schedule says so
+        services.AddSingleton(sp => new QuitWhenDone(sp.GetRequiredService<IDownloadQueueManager>(),
+            sp.GetRequiredService<Models.AppSettings>(), sp.GetService<INotificationService>()));
 
         // The tray icon and its menu
         services.AddSingleton<ITrayHost, Services.Tray.AppTrayHost>();
@@ -426,6 +441,9 @@ public partial class App : Application
                 Log.Information("Downloads stopped");
             }
 
+            // After the downloads stopped, so no download is still writing into the Temporary folder
+            EmptyTemporaryFolder();
+
             // Stop background services gracefully
             var pollingService = ServiceProvider?.GetService<BackgroundPollingService>();
             if (pollingService != null)
@@ -459,6 +477,34 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error(ex, "Error during application shutdown");
+        }
+    }
+
+    /// <summary>
+    /// Empties the library's Temporary folder (Settings → Library &amp; storage, on by default). Waits at most 30 seconds:
+    /// what is left is emptied the next time the app closes.
+    /// </summary>
+    private static void EmptyTemporaryFolder()
+    {
+        try
+        {
+            var settings = ServiceProvider?.GetService<Models.AppSettings>();
+            var temporary = ServiceProvider?.GetService<TemporaryVideos>();
+            if (settings == null || temporary == null)
+                return;
+            if (!settings.EmptyTemporaryOnExit)
+            {
+                Log.Information("The Temporary folder is kept: emptying it when Jo3ba closes is off in Settings");
+                return;
+            }
+
+            var emptying = System.Threading.Tasks.Task.Run(() => temporary.EmptyAsync());
+            if (!emptying.Wait(TimeSpan.FromSeconds(30)))
+                Log.Warning("Emptying the Temporary folder took longer than 30 seconds; the rest goes next time");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not empty the Temporary folder");
         }
     }
 

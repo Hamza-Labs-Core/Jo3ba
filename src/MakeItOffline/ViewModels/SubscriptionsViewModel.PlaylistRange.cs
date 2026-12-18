@@ -35,6 +35,11 @@ public partial class SubscriptionsViewModel
     [NotifyPropertyChangedFor(nameof(EditPlaylistRangeProblem))]
     private int? _editRangeMaxNew;
 
+    /// <summary>An item list such as "1,3,5-7", read instead of from one item to another; empty reads from-to.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditPlaylistRangeProblem))]
+    private string? _editRangeItems;
+
     /// <summary>An error from saving.</summary>
     [ObservableProperty]
     private string _editPlaylistRangeError = string.Empty;
@@ -53,7 +58,7 @@ public partial class SubscriptionsViewModel
     };
 
     /// <summary>What is wrong with the values as typed, or null.</summary>
-    public string? EditPlaylistRangeProblem => PlaylistRange.Validate(EditRangeStart, EditRangeEnd, EditRangeMaxNew);
+    public string? EditPlaylistRangeProblem => PlaylistRange.Validate(EditRangeStart, EditRangeEnd, EditRangeMaxNew, EditRangeItems);
 
     [RelayCommand]
     private void EditPlaylistRange(object? subscription)
@@ -72,6 +77,7 @@ public partial class SubscriptionsViewModel
         EditRangeStart = own.Start;
         EditRangeEnd = own.End;
         EditRangeMaxNew = own.MaxNew;
+        EditRangeItems = own.Items;
         var fromProfile = PlaylistRange.Of(profile);
         EditPlaylistRangeProfileNote = fromProfile.IsEmpty
             ? string.Empty
@@ -86,6 +92,7 @@ public partial class SubscriptionsViewModel
         EditRangeStart = null;
         EditRangeEnd = null;
         EditRangeMaxNew = null;
+        EditRangeItems = null;
         EditPlaylistRangeError = string.Empty;
     }
 
@@ -112,7 +119,7 @@ public partial class SubscriptionsViewModel
             return;
         }
 
-        var range = PlaylistRange.Of(EditRangeStart, EditRangeEnd, EditRangeMaxNew);
+        var range = PlaylistRange.Of(EditRangeStart, EditRangeEnd, EditRangeMaxNew, EditRangeItems);
         try
         {
             if (subscription is Channel channel)

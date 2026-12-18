@@ -237,6 +237,12 @@
                     <TextBlock Text="{DynamicResource Loc.Settings.Library.GBFree}" Classes="Meta"/>
                 </StackPanel>
             </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExit}"
+                                 Description="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExitDescription}"
+                                 Keywords="temporary folder empty delete close exit shutdown storage">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExit}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.EmptyTemporaryOnExit}"/>
+            </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.LibrarySize}"
                                  Description="{DynamicResource Loc.Settings.Library.CountsTheDownloadedVideosAnd}"
                                  Keywords="analyze size space largest channel storage totals">
@@ -340,5 +346,13 @@
                 <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Settings.Library.CopyStorageResult}"/>
             </StackPanel>
         </StackPanel>
+
+        <!-- Download history: the whole library's videos downloaded, or their size, per day, week or month -->
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.DownloadHistory.Title}"/>
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.DownloadHistory.WholeLibrary}"
+                             Description="{DynamicResource Loc.DownloadHistory.WholeLibraryDescription}"
+                             Keywords="download history graph chart statistics per day week month size">
+            <controls:DownloadHistoryPanel DataContext="{Binding DownloadHistory}" MaxWidth="640" HorizontalAlignment="Left"/>
+        </settings:SettingRow>
     </StackPanel>
 </UserControl>

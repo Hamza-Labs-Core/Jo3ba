@@ -137,6 +137,20 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private int? _maxNewDownloads;
 
+    /// <summary>Playlist range: an item list such as "1,3,5-7", read instead of from one item to another.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _playlistItems;
+
+    /// <summary>The orders a check can read a channel's or playlist's items in.</summary>
+    public IReadOnlyList<PlaylistOrderOption> PlaylistOrderChoices { get; } =
+        Enum.GetValues<PlaylistOrder>().Select(order => new PlaylistOrderOption(order, PlaylistOrders.Label(order))).ToList();
+
+    /// <summary>The order a check of a channel or playlist with this profile reads its items in.</summary>
+    [ObservableProperty]
+    private PlaylistOrderOption? _selectedPlaylistOrder;
+
     public bool IsCustomSubtitles => SubtitleMode == CustomSubtitles;
 
     public bool ShowSubtitleLanguages => !AllSubtitleLanguages;
@@ -246,7 +260,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
                 ?? ProfileValidator.ValidateFormatString(FormatString)
                 ?? ProfileValidator.ValidateConcurrentFragments(ConcurrentFragments)
-                ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads);
+                ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
 
     public bool HasValidationError => ValidationError != null;
 
@@ -352,6 +366,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         PlaylistStart = range.Start;
         PlaylistEnd = range.End;
         MaxNewDownloads = range.MaxNew;
+        PlaylistItems = range.Items;
+        SelectedPlaylistOrder = PlaylistOrderChoices.FirstOrDefault(o => o.Order == profile.PlaylistOrder) ?? PlaylistOrderChoices[0];
     }
 
     /// <summary>The usual choices, and a saved value that is not one of them (e.g. "aac>m4a/mkv" from an imported profile).</summary>
@@ -415,27 +431,29 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.RecodeVideo = RecodeVideo == KeepFormat || string.IsNullOrWhiteSpace(RecodeVideo) ? null : RecodeVideo;
             profile.ConvertThumbnails = ConvertThumbnails == ThumbnailsAsSettings || string.IsNullOrWhiteSpace(ConvertThumbnails) ? null : ConvertThumbnails;
             profile.ConcurrentFragments = ConcurrentFragments;
-            var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads);
+            var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
             profile.PlaylistStart = range.Start;
             profile.PlaylistEnd = range.End;
             profile.MaxNewDownloads = range.MaxNew;
+            profile.PlaylistItems = range.Items;
+            profile.PlaylistOrder = SelectedPlaylistOrder?.Order ?? PlaylistOrder.Normal;
 
             DownloadProfile saved;
             if (_editing == null)
             {
                 saved = await _profiles.CreateProfileAsync(profile);
-                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}, Format={Format}, Remux={Remux}, Recode={Recode}, Thumbnails={Thumbnails}, Fragments={Fragments}",
+                _logger.LogInformation("Profile created: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}, PlaylistOrder={PlaylistOrder}, Format={Format}, Remux={Remux}, Recode={Recode}, Thumbnails={Thumbnails}, Fragments={Fragments}",
                     saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
-                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe(), saved.FormatString ?? "(quality)",
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe(), saved.PlaylistOrder, saved.FormatString ?? "(quality)",
                     saved.RemuxVideo ?? "(none)", saved.RecodeVideo ?? "(none)", saved.ConvertThumbnails ?? "(settings)", saved.ConcurrentFragments?.ToString() ?? "(settings)");
             }
             else
             {
                 profile.UpdatedAt = DateTime.UtcNow;
                 saved = await _profiles.UpdateProfileAsync(profile);
-                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}, Format={Format}, Remux={Remux}, Recode={Recode}, Thumbnails={Thumbnails}, Fragments={Fragments}",
+                _logger.LogInformation("Profile saved: ProfileId={ProfileId}, Name={ProfileName}, Settings={Settings}, Subtitles={Subtitles}, SponsorBlock={SponsorBlock}, SplitChapters={SplitChapters}, RemoveChapters={RemoveChapters}, PlaylistRange={PlaylistRange}, PlaylistOrder={PlaylistOrder}, Format={Format}, Remux={Remux}, Recode={Recode}, Thumbnails={Thumbnails}, Fragments={Fragments}",
                     saved.Id, saved.Name, saved.GetDescription(), saved.SubtitleMode, saved.SponsorBlockMode?.ToString() ?? "app setting",
-                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe(), saved.FormatString ?? "(quality)",
+                    saved.SplitChapters, saved.RemoveChapters ?? "(none)", PlaylistRange.Of(saved).Describe(), saved.PlaylistOrder, saved.FormatString ?? "(quality)",
                     saved.RemuxVideo ?? "(none)", saved.RecodeVideo ?? "(none)", saved.ConvertThumbnails ?? "(settings)", saved.ConcurrentFragments?.ToString() ?? "(settings)");
             }
 

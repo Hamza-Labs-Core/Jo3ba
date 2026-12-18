@@ -231,6 +231,10 @@
                                   ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
+                                  ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ExportLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom2}"
@@ -380,6 +384,10 @@
                                   InputGesture="F2"
                                   ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
+                                  ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ExportLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
@@ -1077,6 +1085,10 @@
                 <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}" Command="{Binding ArchiveCommand}"
                           ToolTip.Tip="{DynamicResource Loc.Library.KeepTheSelectedVideosArchived}" />
                 <MenuItem Header="{DynamicResource Loc.Library.Unarchive}" Command="{Binding UnarchiveCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.MoveToTemporary}" Command="{Binding MoveToTemporaryCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Library.MoveToTemporaryTip}" />
+                <MenuItem Header="{DynamicResource Loc.Library.KeepTemporary}" Command="{Binding KeepTemporaryCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Library.KeepTemporaryTip}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Loc.Library.MarkAsDownloaded}" Command="{Binding MarkDownloadedCommand}"
                           ToolTip.Tip="{DynamicResource Loc.Library.MarkTheSelectedVideosAs2}" />
@@ -1317,6 +1329,20 @@
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                               ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Timestamps.MenuTimestamps}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowTimestampsCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Timestamps.MenuTimestampsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Clips.MenuCreateClips}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).CreateClipsCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="{DynamicResource Loc.Clips.MenuCreateClipsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Clips.MenuRemoveSlices}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveSlicesCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="{DynamicResource Loc.Clips.MenuRemoveSlicesTip}" />
                     <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                               CommandParameter="{Binding}"
@@ -1336,6 +1362,16 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).UnarchiveCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsArchived}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.MoveToTemporary}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MoveToTemporaryCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding !IsTemporary}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.MoveToTemporaryTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.KeepTemporary}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).KeepTemporaryCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding IsTemporary}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.KeepTemporaryTip}" />
                     <MenuItem Header="{DynamicResource Loc.Library.MarkAsMissing}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkMissingCommand}"
                               CommandParameter="{Binding}"
@@ -1807,6 +1843,20 @@
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Timestamps.MenuTimestamps}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ShowTimestampsCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Timestamps.MenuTimestampsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Clips.MenuCreateClips}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).CreateClipsCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.Tip="{DynamicResource Loc.Clips.MenuCreateClipsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Clips.MenuRemoveSlices}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveSlicesCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.Tip="{DynamicResource Loc.Clips.MenuRemoveSlicesTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                                 CommandParameter="{Binding}"
@@ -1826,6 +1876,16 @@
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).UnarchiveCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsArchived}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.MoveToTemporary}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MoveToTemporaryCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding !IsTemporary}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.MoveToTemporaryTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.KeepTemporary}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).KeepTemporaryCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding IsTemporary}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.KeepTemporaryTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsMissing}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkMissingCommand}"
                                 CommandParameter="{Binding}"

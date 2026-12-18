@@ -84,13 +84,15 @@ public partial class SubscriptionService : ISubscriptionService
     /// <summary>
     /// Creates options for fetching channel/playlist videos
     /// </summary>
-    private OptionSet CreateFetchOptions(string? vpnRoute) => CreateFetchOptions(vpnRoute, PlaylistRange.None);
+    private OptionSet CreateFetchOptions(string? vpnRoute) => CreateFetchOptions(vpnRoute, PlaylistRange.None, PlaylistOrder.Normal);
 
     /// <summary>
     /// Options for fetching the videos of a channel or playlist: the items of <paramref name="range"/>, or the first
-    /// <see cref="MaxVideosToCheck"/> items when it has no end (yt-dlp --playlist-start and --playlist-end).
+    /// <see cref="MaxVideosToCheck"/> items when it has no end (yt-dlp --playlist-start and --playlist-end), in
+    /// <paramref name="order"/> (yt-dlp --playlist-reverse or --playlist-random), with the geo-restriction bypass and
+    /// user agent of Settings → Network.
     /// </summary>
-    private OptionSet CreateFetchOptions(string? vpnRoute, PlaylistRange range)
+    internal OptionSet CreateFetchOptions(string? vpnRoute, PlaylistRange range, PlaylistOrder order)
     {
         var options = new OptionSet
         {
@@ -101,8 +103,15 @@ public partial class SubscriptionService : ISubscriptionService
         };
         range.ApplyTo(options, MaxVideosToCheck);
         if (!range.IsEmpty)
-            _logger.LogInformation("Check reads a playlist range: {Range} (--playlist-start {Start} --playlist-end {End})",
-                range.Describe(), range.FirstItem, range.LastItem(MaxVideosToCheck));
+            _logger.LogInformation("Check reads a playlist range: {Range} ({Arguments})",
+                range.Describe(), range.Arguments(MaxVideosToCheck));
+        if (range.HasItems)
+            _logger.LogInformation("Check reads an item list ({Items}); stop after known videos is not used", range.Items!);
+        PlaylistOrders.ApplyTo(options, order);
+        if (order != PlaylistOrder.Normal)
+            _logger.LogInformation("Check reads the items in {Order} order ({Flag}); stop after known videos is not used",
+                order, PlaylistOrders.Flag(order));
+        ApplySiteAccess(options);
         // Upcoming streams have no formats yet; without this yt-dlp drops them from the list with an error
         options.AddCustomOption("--ignore-no-formats-error", true);
         VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
@@ -112,8 +121,17 @@ public partial class SubscriptionService : ISubscriptionService
     private OptionSet CreateMetadataOptions(string? vpnRoute)
     {
         var options = new OptionSet();
+        ApplySiteAccess(options);
         VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
         return options;
+    }
+
+    /// <summary>The geo-restriction bypass and user agent of Settings → Network, which checks use as downloads do.</summary>
+    private void ApplySiteAccess(OptionSet options)
+    {
+        var applied = NetworkArguments.ApplySiteAccess(options, _settings.Network);
+        if (applied.Count > 0)
+            _logger.LogDebug("Check uses site options from Settings: {Options}", string.Join(" ", applied));
     }
 
     /// <summary>
@@ -238,7 +256,8 @@ public partial class SubscriptionService : ISubscriptionService
     {
         var urls = channel.AllUrls;
         var range = PlaylistRange.For(channel);
-        OptionSet CreateOptions(string? route) => CreateFetchOptions(route, range);
+        var order = PlaylistOrders.For(channel);
+        OptionSet CreateOptions(string? route) => CreateFetchOptions(route, range, order);
         if (urls.Count == 1)
             return (await FetchThroughRouteAsync(urls[0], channel.VpnRoute, CreateOptions, cancellationToken), [0]);
 
@@ -420,6 +439,14 @@ public partial class SubscriptionService : ISubscriptionService
         return true;
     }
 
+    /// <summary>
+    /// The "stop after N known videos" limit a check of <paramref name="channel"/> uses: the setting, off when its
+    /// items come in another order (<see cref="PlaylistOrders.KnownVideoLimit"/>) or it reads an item list
+    /// (<see cref="PlaylistRange.KnownVideoLimit"/>).
+    /// </summary>
+    internal int KnownVideoLimitFor(Channel channel) =>
+        PlaylistRange.For(channel).KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)));
+
     private void LogStoppedEarly(Channel channel, KnownVideoLimit limit) =>
         _logger.LogInformation("Check of {ChannelName} (ID: {ChannelId}) stopped reading an address after {Limit} known videos in a row (setting)",
             channel.Name, channel.Id, limit.Limit);
@@ -580,7 +607,7 @@ public partial class SubscriptionService : ISubscriptionService
 
     private static void ValidateRange(PlaylistRange range)
     {
-        if (PlaylistRange.Validate(range.Start, range.End, range.MaxNew) is { } problem)
+        if (PlaylistRange.Validate(range.Start, range.End, range.MaxNew, range.Items) is { } problem)
             throw new ArgumentException(problem, nameof(range));
     }
 
@@ -1337,7 +1364,7 @@ public partial class SubscriptionService : ISubscriptionService
                 else
                 {
                     // Process each video entry from the channel
-                    var limit = new KnownVideoLimit(_settings.StopCheckAfterKnownVideos, starts);
+                    var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
                     var index = -1;
                     var files = new SubscriptionFileCheck();
                     foreach (var entry in entries.Take(MaxEntries(channel)))
@@ -1485,7 +1512,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             // Process each video entry from the channel
             int processed = 0;
-            var limit = new KnownVideoLimit(_settings.StopCheckAfterKnownVideos, starts);
+            var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
@@ -1644,7 +1671,7 @@ public partial class SubscriptionService : ISubscriptionService
             Log($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
             int processed = 0;
-            var limit = new KnownVideoLimit(_settings.StopCheckAfterKnownVideos, starts);
+            var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
@@ -1748,7 +1775,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             // Fetch latest videos from playlist using yt-dlp data fetch
             // Use options to fetch more than the first page
-            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist)));
+            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(playlist.VpnRoute, GetCheckError(result.ErrorOutput));
 
@@ -1868,7 +1895,7 @@ public partial class SubscriptionService : ISubscriptionService
         try
         {
             // Use options to fetch more than the first page
-            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist)));
+            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
 
             // Log yt-dlp output
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -2061,7 +2088,7 @@ public partial class SubscriptionService : ISubscriptionService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist)), cancellationToken);
+            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), cancellationToken);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
             {

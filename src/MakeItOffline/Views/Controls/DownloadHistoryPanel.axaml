@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+             xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.DownloadHistoryPanel"
+             x:DataType="vm:DownloadHistoryViewModel">
+    <!-- Download history: videos downloaded, or their size, per day, week or month. Read when first shown. -->
+    <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.BarsPer}" Width="150"
+                      ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryPeriodOption">
+                        <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.Show}" Width="150"
+                      ItemsSource="{Binding Measures}" SelectedItem="{Binding SelectedMeasure}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryMeasureOption">
+                        <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Content="{DynamicResource Loc.DownloadHistory.Refresh}" Classes="SecondaryButton" Padding="10,4"
+                    Command="{Binding LoadCommand}" IsEnabled="{Binding !IsLoading}"
+                    AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.RefreshHistory}" />
+        </StackPanel>
+        <Panel Height="170">
+            <controls:HistoryChart x:Name="Chart" Buckets="{Binding Buckets}" ShowsSize="{Binding ShowsSize}"
+                                   BarBrush="{DynamicResource AccentBrush}" HighlightBrush="{DynamicResource AccentHoverBrush}"
+                                   AxisBrush="{DynamicResource BorderStrongBrush}" TextBrush="{DynamicResource TextTertiaryBrush}"
+                                   AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.Graph}" />
+            <TextBlock Text="{DynamicResource Loc.DownloadHistory.NothingDownloaded}" Foreground="{DynamicResource TextSecondaryBrush}"
+                       FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding IsEmpty}" />
+        </Panel>
+        <TextBlock Text="{Binding SummaryText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                   AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.Totals}" />
+    </StackPanel>
+</UserControl>

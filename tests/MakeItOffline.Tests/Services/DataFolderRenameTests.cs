@@ -568,10 +568,12 @@ public sealed class DataFolderRenameTests : IDisposable
         settings.Download.ExternalDownloader = Path.Combine(OldLocal, "tools", "aria2c");
         settings.Download.Aria2Path = Path.Combine(OldLocal, "tools", "aria2c");
         settings.Download.StreamlinkPath = Path.Combine(OldLocal, "tools", "streamlink");
+        settings.Livestreams.AlarmSoundFile = Path.Combine(OldLocal, "sounds", "alarm.wav");
 
         settings.MapLegacyPaths(path => DataFolderRename.Map(path, _pairs, OperatingSystem.IsWindows())).Should().BeTrue();
 
         settings.ExternalPlayerPath.Should().Be(Path.Combine(NewLocal, "tools", "mpv", "mpv.exe"));
+        settings.Livestreams.AlarmSoundFile.Should().Be(Path.Combine(NewLocal, "sounds", "alarm.wav"));
         settings.YtDlpPath.Should().Be(Path.Combine(NewLocal, "tools", "yt-dlp"));
         settings.Download.ExternalDownloader.Should().Be(Path.Combine(NewLocal, "tools", "aria2c"));
         settings.Download.Aria2Path.Should().Be(Path.Combine(NewLocal, "tools", "aria2c"));

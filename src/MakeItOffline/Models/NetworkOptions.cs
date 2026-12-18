@@ -15,9 +15,27 @@ public enum IpVersion
     IPv6
 }
 
+/// <summary>How yt-dlp gets around a site's country restriction (Tartube's geo_bypass, no_geo_bypass, geo_bypass_country).</summary>
+public enum GeoBypassMode
+{
+    /// <summary>Nothing is added: yt-dlp's own default.</summary>
+    Default,
+
+    /// <summary>Always try to get around it (<c>--geo-bypass</c>).</summary>
+    Always,
+
+    /// <summary>Pretend to be in <see cref="NetworkOptions.GeoBypassCountry"/> (<c>--geo-bypass-country</c>).</summary>
+    Country,
+
+    /// <summary>Never try (<c>--no-geo-bypass</c>).</summary>
+    Never
+}
+
 /// <summary>
 /// Settings → Network → timeouts, retries and IP, like Tartube's socket_timeout, retries, extractor_retries,
-/// source_address, force_ipv4 and force_ipv6. An empty value keeps yt-dlp's own default.
+/// source_address, force_ipv4 and force_ipv6, and the site options geo_bypass, geo_bypass_country, user_agent, referer
+/// and no_check_certificate.
+/// An empty value keeps yt-dlp's own default.
 /// A download profile's extra arguments win over these (see <see cref="Services.NetworkArguments"/>).
 /// </summary>
 public partial class NetworkOptions : ObservableObject
@@ -48,4 +66,36 @@ public partial class NetworkOptions : ObservableObject
     /// <summary>IPv4 only, IPv6 only, or either. One value, so both can never be on.</summary>
     [ObservableProperty]
     private IpVersion _ipVersion = IpVersion.Any;
+
+    /// <summary>The longest user agent allowed, in characters.</summary>
+    public const int MaxUserAgentLength = 500;
+
+    /// <summary>How yt-dlp gets around a site's country restriction.</summary>
+    [ObservableProperty]
+    private GeoBypassMode _geoBypass = GeoBypassMode.Default;
+
+    /// <summary>The two-letter country code (ISO 3166-1, like "US") used with <see cref="GeoBypassMode.Country"/>.</summary>
+    [ObservableProperty]
+    private string _geoBypassCountry = string.Empty;
+
+    /// <summary>The user agent yt-dlp sends to sites (<c>--user-agent</c>). Empty keeps yt-dlp's own.</summary>
+    [ObservableProperty]
+    private string _userAgent = string.Empty;
+
+    /// <summary>The longest referer allowed, in characters.</summary>
+    public const int MaxRefererLength = 2000;
+
+    /// <summary>
+    /// The web page yt-dlp says it came from (<c>--referer</c>), for sites that only play a video embedded in their
+    /// own pages. Empty sends none.
+    /// </summary>
+    [ObservableProperty]
+    private string _referer = string.Empty;
+
+    /// <summary>
+    /// Don't check the sites' security certificates (<c>--no-check-certificates</c>), for a site whose certificate
+    /// has expired or a network that inspects secure connections. Off by default: on, a fake site is not noticed.
+    /// </summary>
+    [ObservableProperty]
+    private bool _skipCertificateChecks;
 }

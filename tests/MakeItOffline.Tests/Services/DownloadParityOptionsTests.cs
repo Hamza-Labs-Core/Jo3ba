@@ -126,7 +126,7 @@ public sealed class DownloadParityOptionsTests : IDisposable
     [Fact]
     public async Task AFormatChosenInAddDownload_ShouldWinOverTheProfile()
     {
-        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct, FormatString = "137+140" };
+        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct, FormatSelector = "137+140" };
 
         var (options, _, _) = await DownloadAsync(Settings(), new DownloadProfile { Name = "720", VideoQuality = "720" }, item);
 
@@ -136,7 +136,7 @@ public sealed class DownloadParityOptionsTests : IDisposable
     [Fact]
     public async Task AFormatThatIsNotAllowed_ShouldNotBeUsed()
     {
-        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct, FormatString = "--exec rm" };
+        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct, FormatSelector = "--exec rm" };
 
         var (options, _, _) = await DownloadAsync(Settings(), item: item);
 

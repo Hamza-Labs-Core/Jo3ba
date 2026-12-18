@@ -6,20 +6,13 @@ Where Jo3ba is and what comes next. Updated for **0.3.52-beta**. The release his
 
 The desktop app for Windows, Linux and macOS (Apple Silicon) is in beta. The original plan's phases 1–3 have shipped: download queue and profiles, subscriptions with checks, schedules and rules, the library with search, folders, tags and collections, Tartube import, the built-in player, backups, tray and notifications, and in-app updates.
 
-[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 154 Tartube features, 106 are done, 27 partial and 21 missing.
+[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 154 Tartube features, 120 are done, 22 partial and 12 missing.
 
 ## Next: close the gaps Tartube users notice
 
 Taken from the parity report, in order:
 
-1. Settings for more yt-dlp options: reverse or random playlist order, geo-restriction bypass, user agent.
-2. Quit the app when downloads or a scheduled download finish.
-3. Cut clips and remove slices from a video already downloaded, with a Video Clips folder.
-4. Add a Temporary folder emptied at shutdown.
-5. Show video timestamps.
-6. Pick a format, and list subtitles, before downloading.
-7. Download the ticked channels ("Download Selected").
-8. Other limits at set hours: a second speed, another number of downloads, chosen days.
+1. Finish the Partial features in the parity report, starting with the ones Tartube users rely on most.
 
 ## Goals
 

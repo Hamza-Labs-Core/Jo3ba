@@ -33,6 +33,7 @@ public sealed class UiDriver
     private readonly ElementFinder _finder;
     private readonly ScreenCatalog _screens;
     private readonly ViewModelAccess _viewModels;
+    private readonly ILoggerService _logger = LoggerService.ForContext<UiDriver>();
 
     public UiDriver(IClassicDesktopStyleApplicationLifetime desktop, IServiceProvider services)
     {
@@ -355,16 +356,12 @@ public sealed class UiDriver
 
     private async Task<string> MenuAsync(Arguments a)
     {
-        var owner = await _finder.FindAsync(a.Required(0, "selector"), a.Window);
-        await ElementActions.EnsureUsableAsync(owner, a.Has("force"));
         var path = a.Values.Skip(1).ToList();
-
-        var close = await ElementActions.OpenMenuAsync(owner);
-        await SettleAsync();
+        var (owner, close) = await OpenReadableMenuAsync(a, path.FirstOrDefault());
 
         if (path.Count == 0)
         {
-            var entries = ElementActions.GetMenuItems(owner).Select(i => ElementFinder.GetItemText(i.Header)).ToList();
+            var entries = ElementActions.GetMenuLabels(owner);
             close();
             return string.Join(Environment.NewLine, entries);
         }
@@ -384,6 +381,42 @@ public sealed class UiDriver
 
         await SettleAsync(command, a.Timeout ?? ActionTimeout);
         return $"Chose {string.Join(" > ", path)}";
+    }
+
+    /// <summary>
+    /// Opens the menu of a control and waits until its entries show their text, with the usual timeout. The
+    /// entries get their text (from the window's resources or a binding) only once they join the window through
+    /// the control. A row that was rebuilt just after it was found (a list that refreshes once a subscription is
+    /// added) has left the window, and its menu would never get any text: the control is found again and its
+    /// menu opened again. At the deadline the menu is left as it is, and choosing an entry says what it has.
+    /// </summary>
+    private async Task<(Control Owner, Action Close)> OpenReadableMenuAsync(Arguments a, string? firstEntry)
+    {
+        var selector = a.Required(0, "selector");
+        var deadline = DateTime.UtcNow + (a.Timeout ?? ActionTimeout);
+        while (true)
+        {
+            var owner = await _finder.FindAsync(selector, a.Window);
+            await ElementActions.EnsureUsableAsync(owner, a.Has("force"));
+            var close = await ElementActions.OpenMenuAsync(owner);
+            await SettleAsync();
+
+            var state = await ElementActions.WaitForMenuAsync(owner, firstEntry, deadline);
+            if (state != ElementActions.MenuState.OwnerGone || DateTime.UtcNow >= deadline)
+            {
+                if (state != ElementActions.MenuState.Ready)
+                {
+                    _logger.LogWarning("Automation: the menu of {Selector} was not ready in time ({State}); it has: {Entries}",
+                        selector, state, ElementActions.DescribeEntries(ElementActions.GetMenuItems(owner)));
+                }
+
+                return (owner, close);
+            }
+
+            _logger.LogDebug("Automation: {Selector} left the window while its menu opened; finding it again", selector);
+            close();
+            await Task.Delay(50);
+        }
     }
 
     private async Task<string> ContextMenuAsync(Arguments a)

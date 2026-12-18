@@ -272,6 +272,9 @@ public class VideoPlayerService : IVideoPlayerService
         }
     }
 
+    /// <summary>The app's one LibVLC, loaded on first use; null when it cannot be loaded. The livestream alarm plays with it.</summary>
+    internal static LibVLC? SharedLibVlc(ILoggerService? logger) => GetOrCreateSharedLibVLC(logger, out _);
+
     private static LibVLC? GetOrCreateSharedLibVLC(ILoggerService? logger, out string? initError)
     {
         lock (SharedLibVlcLock)

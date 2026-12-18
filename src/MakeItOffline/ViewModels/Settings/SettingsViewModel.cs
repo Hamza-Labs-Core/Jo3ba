@@ -46,6 +46,18 @@ public sealed record IpVersionOption(IpVersion Version, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>A choice of days for the timed limits, as the Settings list shows it.</summary>
+public sealed record TimedLimitDaysOption(TimedLimitDays Days, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>A geo-restriction choice as the Settings list shows it.</summary>
+public sealed record GeoBypassOption(GeoBypassMode Mode, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// The Settings panel: its pages, the search box, saving by itself, and resetting a page to its defaults.
 /// The fields of the pages bind to the application's one settings object, which this saves soon after every change.
@@ -375,6 +387,9 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ProxyEnabled));
         OnProxyModeChanged();
         OnPropertyChanged(nameof(SelectedIpVersion));
+        OnPropertyChanged(nameof(SelectedGeoBypass));
+        OnPropertyChanged(nameof(SelectedTimedLimitDays));
+        OnPropertyChanged(nameof(UsesGeoBypassCountry));
         Mirrors.RefreshFromSettings();
         RefreshFileNames();
         OnPropertyChanged(nameof(SelectedLogLevel));
@@ -930,6 +945,55 @@ public partial class SettingsViewModel : ViewModelBase
             OnPropertyChanged();
         }
     }
+
+    public IReadOnlyList<TimedLimitDaysOption> TimedLimitDayChoices { get; } =
+        Enum.GetValues<TimedLimitDays>().Select(days => new TimedLimitDaysOption(days, Loc.T($"TimedLimitDays.{days}"))).ToList();
+
+    /// <summary>The days the timed limits of the speed limit apply on.</summary>
+    public TimedLimitDaysOption SelectedTimedLimitDays
+    {
+        get => TimedLimitDayChoices.FirstOrDefault(d => d.Days == Settings.Bandwidth.ScheduleDays) ?? TimedLimitDayChoices[0];
+        set
+        {
+            if (value == null || value.Days == Settings.Bandwidth.ScheduleDays)
+            {
+                return;
+            }
+
+            Settings.Bandwidth.ScheduleDays = value.Days;
+            _logger.LogInformation("Timed limits days changed to {Days}", value.Days);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<GeoBypassOption> GeoBypassModes { get; } =
+    [
+        new(GeoBypassMode.Default, Loc.T("Settings.Network.GeoBypassDefault")),
+        new(GeoBypassMode.Always, Loc.T("Settings.Network.GeoBypassAlways")),
+        new(GeoBypassMode.Country, Loc.T("Settings.Network.GeoBypassCountryChoice")),
+        new(GeoBypassMode.Never, Loc.T("Settings.Network.GeoBypassNever"))
+    ];
+
+    /// <summary>How yt-dlp gets around a site's country restriction: one choice.</summary>
+    public GeoBypassOption SelectedGeoBypass
+    {
+        get => GeoBypassModes.First(m => m.Mode == Settings.Network.GeoBypass);
+        set
+        {
+            if (value == null || value.Mode == Settings.Network.GeoBypass)
+            {
+                return;
+            }
+
+            Settings.Network.GeoBypass = value.Mode;
+            _logger.LogInformation("Geo-restriction bypass changed to {GeoBypass}", value.Mode);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(UsesGeoBypassCountry));
+        }
+    }
+
+    /// <summary>Whether the country code field shows: only when yt-dlp pretends to be in a country.</summary>
+    public bool UsesGeoBypassCountry => Settings.Network.GeoBypass == GeoBypassMode.Country;
 
     public ProxyTypeOption? SelectedProxyType
     {

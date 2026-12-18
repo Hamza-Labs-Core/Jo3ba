@@ -5,12 +5,16 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
+using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.Import;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-/// <summary>Export…: the subscribed channels and playlists as an OPML file or a list of addresses.</summary>
+/// <summary>
+/// Export…: the subscribed channels and playlists as an OPML file or a list of addresses; and one channel or playlist
+/// on its own, with its videos, in a file Import Data reads (<see cref="SourceExportFlow"/>).
+/// </summary>
 public partial class SubscriptionsViewModel
 {
     /// <summary>What the last export wrote, or what went wrong.</summary>
@@ -68,5 +72,28 @@ public partial class SubscriptionsViewModel
 
         LastExportMessage = message;
         return message;
+    }
+
+    /// <summary>Writes a channel's or playlist's export; replaced in tests.</summary>
+    internal Func<bool, int, string, string, Task<(bool Success, string Message)>>? ExportSourceOverride { get; set; }
+
+    /// <summary>Export… in a channel's menu: the channel on its own (its videos and playlists).</summary>
+    [RelayCommand]
+    private Task ExportChannelAsync(Channel? channel) =>
+        channel == null ? Task.CompletedTask : SourceExportFlow.RunAsync(true, channel.Id, channel.DisplayName, ShowSourceExportResult, write: ExportSourceOverride);
+
+    /// <summary>Export… in a playlist's menu: the playlist on its own (its videos).</summary>
+    [RelayCommand]
+    private Task ExportPlaylistAsync(Playlist? playlist) =>
+        playlist == null ? Task.CompletedTask : SourceExportFlow.RunAsync(false, playlist.Id, playlist.DisplayName, ShowSourceExportResult, write: ExportSourceOverride);
+
+    /// <summary>Writes a channel or playlist to <paramref name="path"/> and shows what was written.</summary>
+    internal Task ExportSourceToAsync(bool isChannel, int id, string name, string path) =>
+        SourceExportFlow.RunToAsync(isChannel, id, name, path, ShowSourceExportResult, write: ExportSourceOverride);
+
+    private void ShowSourceExportResult(string message, bool isError)
+    {
+        LastExportMessage = message;
+        _ = ShowCheckStatusAsync(message, 8000);
     }
 }

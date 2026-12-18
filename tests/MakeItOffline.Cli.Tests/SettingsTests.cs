@@ -582,21 +582,28 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SpeedLimit_PresetsAndHours_ShouldBeSaved()
+    public async Task SpeedLimit_PresetsAndTimedLimits_ShouldBeSaved()
     {
         await PageAsync("Network");
         await app.RunAsync("check", "Limit download speed");
         await app.RunAsync("click", "button:5 MB/s");
-        await app.RunAsync("check", "Limit only between certain hours");
-        await app.RunAsync("set", "Limit from", "22:00");
-        await app.RunAsync("set", "Limit until", "06:00");
+        await app.RunAsync("check", "Use other limits at set hours");
+        await app.RunAsync("set", "Timed limits from", "22:00");
+        await app.RunAsync("set", "Timed limits until", "06:00");
+        await app.RunAsync("set", "Days", "Weekends (Saturday and Sunday)");
+        await app.RunAsync("set", "Maximum speed during these hours", "256");
+        await app.RunAsync("set", "Downloads at once during these hours", "4");
         await SaveAsync();
 
         var bandwidth = app.ReadSettings().Bandwidth;
         bandwidth.LimitKbps.Should().Be(5120);
-        bandwidth.ScheduleEnabled.Should().BeTrue();
+        bandwidth.TimedLimitsEnabled.Should().BeTrue();
         bandwidth.ScheduleStart.Should().Be(TimeSpan.FromHours(22));
         bandwidth.ScheduleEnd.Should().Be(TimeSpan.FromHours(6));
+        bandwidth.ScheduleDays.Should().Be(TimedLimitDays.Weekends);
+        bandwidth.TimedLimitSpeed.Should().BeTrue();
+        bandwidth.TimedLimitKbps.Should().Be(256);
+        bandwidth.TimedMaxConcurrentDownloads.Should().Be(4);
 
         await app.RunAsync("click", "button:Reset Network to defaults");
         await SaveAsync();
@@ -651,6 +658,78 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("uncheck", "Use a proxy");
             await SaveAsync();
             app.ReadSettings().Proxy.IsEnabled.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task SiteOptions_GeoBypassUserAgentRefererAndCertificates_ShouldBeSentToYtDlp()
+    {
+        await PageAsync("Network");
+        await app.RunAsync("set", "expander:Advanced: timeouts, retries and IP", "on");
+        await app.RunAsync("set", "Geo-restriction bypass", "Pretend to be in a country");
+        await app.RunAsync("type", "Country code", "1");
+        await app.RunAsync("wait", "text:Enter a two-letter country code, like US.");
+        await app.RunAsync("clear", "Country code");
+        await app.RunAsync("type", "Country code", "de");
+        await app.RunAsync("type", "User agent", "Jo3baTest/1.0");
+        await app.RunAsync("type", "Referer", "example.com");
+        await app.RunAsync("wait", "text:Enter a web address that starts with http:// or https://, without spaces.");
+        await app.RunAsync("clear", "Referer");
+        await app.RunAsync("type", "Referer", "https://example.com/embed");
+        await app.RunAsync("check", "Don't check security certificates");
+        await SaveAsync();
+        try
+        {
+            var network = app.ReadSettings().Network;
+            network.GeoBypass.Should().Be(GeoBypassMode.Country);
+            network.GeoBypassCountry.Should().Be("de");
+            network.UserAgent.Should().Be("Jo3baTest/1.0");
+            network.Referer.Should().Be("https://example.com/embed");
+            network.SkipCertificateChecks.Should().BeTrue();
+            await app.RunAsync("click", "button:Close");
+
+            const string id = "siteopts001";
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "#AddUrlButton");
+            await app.RunAsync("type", "textbox:URL", $"https://www.youtube.com/watch?v={id}");
+            await app.RunAsync("click", "button:Add");
+            await app.RunAsync("click", "Start queue");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.ReadYtDlpLogAsync()).Any(l =>
+                    l.Contains(id) &&
+                    Regex.IsMatch(l, @"(?<!\S)--geo-bypass-country ""?DE""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--user-agent ""?Jo3baTest/1\.0""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--referer ""?https://example\.com/embed""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--no-check-certificates(?!\S)")),
+                "yt-dlp is given the geo-restriction country, the user agent, the referer and no certificate checks");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Network");
+            await app.RunAsync("click", "button:Reset Network to defaults");
+            await SaveAsync();
+            app.ReadSettings().Network.GeoBypass.Should().Be(GeoBypassMode.Default);
+            app.ReadSettings().Network.SkipCertificateChecks.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task QuitWhenDownloadsFinish_ShouldBeSaved()
+    {
+        await PageAsync("Downloads");
+        await app.RunAsync("check", "Quit Jo3ba when all downloads finish");
+        await SaveAsync();
+        try
+        {
+            app.ReadSettings().QuitWhenDownloadsFinish.Should().BeTrue();
+        }
+        finally
+        {
+            // Off again at once: the app the other tests use must stay open
+            await app.RunAsync("uncheck", "Quit Jo3ba when all downloads finish");
+            await SaveAsync();
+            app.ReadSettings().QuitWhenDownloadsFinish.Should().BeFalse();
         }
     }
 

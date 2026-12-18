@@ -46,6 +46,7 @@ public static class SettingsDefaults
                 settings.DelayBetweenDownloadsMaxMs = defaults.DelayBetweenDownloadsMaxMs;
                 settings.Pacing = defaults.Pacing;
                 settings.AutoResumeEnabled = defaults.AutoResumeEnabled;
+                settings.QuitWhenDownloadsFinish = defaults.QuitWhenDownloadsFinish;
                 settings.KeepPartialDownloads = defaults.KeepPartialDownloads;
                 settings.Download = Change(settings.Download, download =>
                 {
@@ -121,6 +122,7 @@ public static class SettingsDefaults
                 settings.Backup.Mode = defaults.Backup.Mode;
                 settings.Backup.KeepCount = defaults.Backup.KeepCount;
                 settings.PauseDownloadsBelowFreeGb = defaults.PauseDownloadsBelowFreeGb;
+                settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
                 settings.AutoDeleteEnabled = defaults.AutoDeleteEnabled;
                 settings.AutoDeleteOlderThanDays = defaults.AutoDeleteOlderThanDays;
                 settings.AutoDeleteOnlyWatched = defaults.AutoDeleteOnlyWatched;
@@ -202,7 +204,12 @@ public static class SettingsDefaults
         target.LimitEnabled = defaults.LimitEnabled;
         target.LimitKbps = defaults.LimitKbps;
         target.ScheduleEnabled = defaults.ScheduleEnabled;
+        target.TimedLimitsEnabled = defaults.TimedLimitsEnabled;
         target.ScheduleStart = defaults.ScheduleStart;
         target.ScheduleEnd = defaults.ScheduleEnd;
+        target.ScheduleDays = defaults.ScheduleDays;
+        target.TimedLimitSpeed = defaults.TimedLimitSpeed;
+        target.TimedLimitKbps = defaults.TimedLimitKbps;
+        target.TimedMaxConcurrentDownloads = defaults.TimedMaxConcurrentDownloads;
     }
 }

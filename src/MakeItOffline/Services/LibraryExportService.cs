@@ -96,6 +96,93 @@ public class LibraryExportService : ILibraryExportService
 
     public async Task<LibraryExport> ExportLibraryToStreamAsync(Stream stream, bool includeSettings = true, CancellationToken cancellationToken = default)
     {
+        var export = await BuildExportAsync(includeSettings, cancellationToken);
+
+        // Serialize to stream
+        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
+
+        var meta = export.Metadata;
+        _logger.LogInformation("Exported {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {TagCount} tags, {CollectionCount} collections, {FolderCount} folders, {RuleCount} rules, {ScheduleCount} schedules (format {Version}, no site logins)",
+            meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.TagCount, meta.CollectionCount,
+            meta.FolderCount, meta.DownloadRuleCount, meta.ScheduledDownloadCount, CurrentVersion);
+
+        return export;
+    }
+
+    public async Task<LibraryExport> ExportFolderToStreamAsync(int folderId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        var path = await LibraryFolderPathAsync(folderId, cancellationToken)
+                   ?? throw new InvalidOperationException($"Library folder {folderId} is not in the library.");
+        _logger.LogInformation("Exporting library folder {FolderId} ({FolderPath}) on its own", folderId, path);
+
+        var export = LibraryFolderExport.ForFolder(await BuildExportAsync(includeSettings: false, cancellationToken), path);
+        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
+
+        var meta = export.Metadata;
+        _logger.LogInformation("Exported library folder {FolderPath}: {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {FolderCount} folders, {TagCount} tags, {CollectionCount} collections (format {Version})",
+            path, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.FolderCount, meta.TagCount, meta.CollectionCount, CurrentVersion);
+        return export;
+    }
+
+    public async Task<LibraryExport> ExportChannelToStreamAsync(int channelId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        var channel = await _channelRepository.GetByIdAsync(channelId)
+                      ?? throw new InvalidOperationException($"Channel {channelId} is not in the library.");
+        _logger.LogInformation("Exporting channel {ChannelId} ({ChannelName}) on its own", channelId, channel.Name);
+
+        var export = LibraryFolderExport.ForChannel(await BuildExportAsync(includeSettings: false, cancellationToken), channel.Url)
+                     ?? throw new InvalidOperationException($"Channel {channelId} is not in the library.");
+        return await WriteSourceExportAsync(export, "channel", channel.Name, stream, cancellationToken);
+    }
+
+    public async Task<LibraryExport> ExportPlaylistToStreamAsync(int playlistId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        var playlist = await _playlistRepository.GetByIdAsync(playlistId)
+                       ?? throw new InvalidOperationException($"Playlist {playlistId} is not in the library.");
+        _logger.LogInformation("Exporting playlist {PlaylistId} ({PlaylistName}) on its own", playlistId, playlist.Name);
+
+        var export = LibraryFolderExport.ForPlaylist(await BuildExportAsync(includeSettings: false, cancellationToken), playlist.Url)
+                     ?? throw new InvalidOperationException($"Playlist {playlistId} is not in the library.");
+        return await WriteSourceExportAsync(export, "playlist", playlist.Name, stream, cancellationToken);
+    }
+
+    private async Task<LibraryExport> WriteSourceExportAsync(LibraryExport export, string kind, string name, Stream stream,
+        CancellationToken cancellationToken)
+    {
+        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
+        var meta = export.Metadata;
+        _logger.LogInformation("Exported {Kind} {Name}: {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {TagCount} tags, {CollectionCount} collections, {ProfileCount} profiles (format {Version})",
+            kind, name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.TagCount, meta.CollectionCount,
+            export.DownloadProfiles.Count, CurrentVersion);
+        return export;
+    }
+
+    /// <summary>The path of a library folder in an export ("Talks/2024"), or null when there is no such folder.</summary>
+    private async Task<string?> LibraryFolderPathAsync(int folderId, CancellationToken cancellationToken)
+    {
+        if (_contextFactory == null)
+            return null;
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        var folders = await context.Folders.AsNoTracking()
+            .Select(f => new { f.Id, f.Name, f.ParentFolderId })
+            .ToDictionaryAsync(f => f.Id, cancellationToken);
+        if (!folders.TryGetValue(folderId, out var folder))
+            return null;
+
+        var parts = new List<string> { folder.Name };
+        var seen = new HashSet<int> { folder.Id };
+        while (folder.ParentFolderId is int parent && folders.TryGetValue(parent, out var up) && seen.Add(up.Id))
+        {
+            parts.Insert(0, up.Name);
+            folder = up;
+        }
+
+        return string.Join("/", parts);
+    }
+
+    /// <summary>The whole library as an export, not yet written.</summary>
+    private async Task<LibraryExport> BuildExportAsync(bool includeSettings, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         _logger.LogDebug("Gathering data for export");
@@ -136,7 +223,7 @@ public class LibraryExportService : ILibraryExportService
             },
             Settings = includeSettings ? _settings : null,
             Videos = videos.Select(v => MapVideoToExport(v, channelUrlMap, profileNameMap, extra.FolderPaths)).ToList(),
-            Channels = channels.Select(MapChannelToExport).ToList(),
+            Channels = channels.Select(c => MapChannelToExport(c, profileNameMap)).ToList(),
             Playlists = playlists.Select(p => MapPlaylistToExport(p, videoUrlMap, channelUrlMap, profileNameMap)).ToList(),
             Tags = tags.Select(MapTagToExport).ToList(),
             Collections = collections.Select(c => MapCollectionToExport(c, videoUrlMap)).ToList(),
@@ -166,7 +253,8 @@ public class LibraryExportService : ILibraryExportService
                 Weekdays = s.Weekdays.ToString(),
                 LimitVideos = s.LimitVideos,
                 LimitMegabytes = s.LimitMegabytes,
-                LimitMinutes = s.LimitMinutes
+                LimitMinutes = s.LimitMinutes,
+                QuitWhenFinished = s.QuitWhenFinished
             }).ToList()
         };
 
@@ -195,14 +283,6 @@ public class LibraryExportService : ILibraryExportService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-
-        // Serialize to stream
-        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
-
-        _logger.LogInformation("Exported {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {TagCount} tags, {CollectionCount} collections, {FolderCount} folders, {RuleCount} rules, {ScheduleCount} schedules (format {Version}, no site logins)",
-            videos.Count, channels.Count, playlists.Count, tags.Count, collections.Count,
-            extra.Folders.Count, extra.Rules.Count, extra.Schedules.Count, CurrentVersion);
-
         return export;
     }
 
@@ -791,7 +871,7 @@ public class LibraryExportService : ILibraryExportService
         };
     }
 
-    private ExportChannel MapChannelToExport(Channel channel)
+    private ExportChannel MapChannelToExport(Channel channel, Dictionary<int, string> profileNameMap)
     {
         return new ExportChannel
         {
@@ -808,7 +888,10 @@ public class LibraryExportService : ILibraryExportService
             DontDownload = channel.DontDownload,
             LastChecked = channel.LastChecked,
             CreatedAt = channel.CreatedAt,
-            DownloadProfileName = channel.DownloadProfile?.Name,
+            // Channels are read without their profile, so its name comes from the id
+            DownloadProfileName = channel.DownloadProfileId is int profileId && profileNameMap.TryGetValue(profileId, out var profileName)
+                ? profileName
+                : channel.DownloadProfile?.Name,
             DownloadFolder = channel.DownloadFolder,
             ExtraUrls = channel.ExtraUrls,
             VpnRoute = channel.VpnRoute,
@@ -904,6 +987,8 @@ public class LibraryExportService : ILibraryExportService
             PlaylistStart = profile.PlaylistStart,
             PlaylistEnd = profile.PlaylistEnd,
             MaxNewDownloads = profile.MaxNewDownloads,
+            PlaylistItems = profile.PlaylistItems,
+            PlaylistOrder = profile.PlaylistOrder,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
             IsBuiltIn = profile.IsBuiltIn,
@@ -1132,6 +1217,8 @@ public class LibraryExportService : ILibraryExportService
         profile.PlaylistStart = export.PlaylistStart;
         profile.PlaylistEnd = export.PlaylistEnd;
         profile.MaxNewDownloads = export.MaxNewDownloads;
+        profile.PlaylistItems = PlaylistRange.ImportedItems(export.PlaylistStart, export.PlaylistEnd, export.PlaylistItems);
+        profile.PlaylistOrder = Enum.IsDefined(export.PlaylistOrder) ? export.PlaylistOrder : PlaylistOrder.Normal;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
         profile.IsBuiltIn = export.IsBuiltIn;
@@ -1550,6 +1637,7 @@ public class LibraryExportService : ILibraryExportService
             target.LimitVideos = schedule.LimitVideos;
             target.LimitMegabytes = schedule.LimitMegabytes;
             target.LimitMinutes = schedule.LimitMinutes;
+            target.QuitWhenFinished = schedule.QuitWhenFinished;
             await SetScheduleTargetsAsync(context, target, schedule, channels, result, cancellationToken);
             if (existing == null)
             {

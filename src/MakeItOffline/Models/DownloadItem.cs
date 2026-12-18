@@ -32,9 +32,6 @@ public partial class DownloadItem : ObservableObject
     /// <summary>Optional yt-dlp <c>--download-sections</c> range (e.g. <c>*01:30-03:00</c>) for clip downloads.</summary>
     public string? DownloadSections { get; init; }
 
-    /// <summary>A yt-dlp format string (<c>-f</c>) chosen in Add Download; null uses the profile or Settings.</summary>
-    public string? FormatString { get; init; }
-
     /// <summary>
     /// The file name chosen in Add Download, without extension (see <see cref="Services.ChosenFileName"/>); null names
     /// the file with the usual file-name rules.
@@ -48,6 +45,18 @@ public partial class DownloadItem : ObservableObject
     public string? IgnoredError { get; set; }
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
+
+    /// <summary>Downloaded into the Temporary folder: the video is marked temporary and goes when the app closes.</summary>
+    public bool IsTemporary { get; init; }
+
+    /// <summary>The format picked or typed in Add Download (a yt-dlp <c>-f</c> selector); null follows the profile or Settings.</summary>
+    public string? FormatSelector { get; init; }
+
+    /// <summary>Subtitle languages picked in Add Download, comma-separated; null follows the profile or Settings.</summary>
+    public string? SubtitleLanguages { get; init; }
+
+    /// <summary>Whether one of <see cref="SubtitleLanguages"/> is only auto-generated.</summary>
+    public bool AutoSubtitles { get; init; }
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>

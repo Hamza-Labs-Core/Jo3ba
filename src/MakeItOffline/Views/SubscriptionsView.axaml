@@ -180,6 +180,9 @@
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.ClearTicks}" Command="{Binding SelectNoneCommand}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.CheckSelectedFormat}"
                     IsEnabled="{Binding CanCheckSelected}" Command="{Binding CheckSelectedCommand}" />
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadSelectedFormat}"
+                    ToolTip.Tip="{DynamicResource Loc.Subscriptions.DownloadSelectedTip}"
+                    IsEnabled="{Binding CanCheckSelected}" Command="{Binding DownloadSelectedCommand}" />
             <ComboBox Width="150" Margin="0,2,6,2" PlaceholderText="{DynamicResource Loc.Subscriptions.CheckProfiles}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckProfiles}"
                       ItemsSource="{Binding CheckProfiles}" SelectedItem="{Binding SelectedCheckProfile, Mode=TwoWay}" />
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.CheckProfile}" Command="{Binding CheckProfileCommand}"
@@ -294,6 +297,8 @@
                                                 <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RenameChannelCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ExportChannelCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
@@ -434,6 +439,8 @@
                                                             <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenameChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                            <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.HowItsVideosAreDownloaded}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}"
@@ -500,6 +507,8 @@
                                                 <MenuItem Header="{Binding FavoriteMenuHeader}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ToggleChannelFavoriteCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RenameChannelCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ExportChannelCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
@@ -608,6 +617,8 @@
                                                             <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenameChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                            <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportChannelCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChooseChannelLibraryFolderCommand}" CommandParameter="{Binding}" />
@@ -670,6 +681,8 @@
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
@@ -788,6 +801,8 @@
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                            <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.HowItsVideosAreDownloaded}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}"
@@ -844,6 +859,8 @@
                                                 <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
@@ -939,6 +956,8 @@
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                            <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
+                                                                      ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditDownloadFolderCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.LibraryFolder}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ChoosePlaylistLibraryFolderCommand}" CommandParameter="{Binding}" />
@@ -1311,6 +1330,13 @@
                                            Value="{Binding EditRangeEnd}" />
                         </StackPanel>
                     </Grid>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{DynamicResource Loc.PlaylistRange.ItemList}" />
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.ItemListName}" MaxLength="500"
+                                 Watermark="{DynamicResource Loc.PlaylistRange.ItemListExample}"
+                                 Text="{Binding EditRangeItems}" />
+                        <TextBlock Text="{DynamicResource Loc.PlaylistRange.ItemListHint}" Classes="Meta" TextWrapping="Wrap" />
+                    </StackPanel>
                     <StackPanel Spacing="4">
                         <TextBlock Text="{DynamicResource Loc.PlaylistRange.MaxNew}" />
                         <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.PlaylistRange.MaxNewName}" Width="200" HorizontalAlignment="Left"

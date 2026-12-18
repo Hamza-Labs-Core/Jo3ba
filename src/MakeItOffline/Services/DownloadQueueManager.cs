@@ -213,13 +213,14 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder);
 
     public Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections,
-        bool skipLibrary, string? saveFolder, string? formatString, string? fileName)
-        => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder, formatString, fileName);
+        bool skipLibrary, string? saveFolder, Models.DownloadChoices choices)
+        => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder, choices);
 
     /// <returns>Whether it was added; false when it is already queued.</returns>
-    private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId,
-        string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null, string? formatString = null, string? fileName = null)
+    private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId, string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null,
+        Models.DownloadChoices? choices = null)
     {
+        choices ??= Models.DownloadChoices.None;
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("AddToQueueAsync started: URL={Url}, Priority={Priority}, ProfileId={ProfileId}", url, priority, profileId?.ToString() ?? "none");
 
@@ -241,8 +242,11 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 SkipLibrary = skipLibrary,
                 SaveFolder = saveFolder,
                 DownloadSections = string.IsNullOrWhiteSpace(downloadSections) ? null : downloadSections.Trim(),
-                FormatString = string.IsNullOrWhiteSpace(formatString) ? null : formatString.Trim(),
-                FileName = ChosenFileName.Normalize(fileName),
+                IsTemporary = choices.IsTemporary && !skipLibrary,
+                FormatSelector = string.IsNullOrWhiteSpace(choices.FormatSelector) ? null : choices.FormatSelector.Trim(),
+                SubtitleLanguages = string.IsNullOrWhiteSpace(choices.SubtitleLanguages) ? null : choices.SubtitleLanguages.Trim(),
+                AutoSubtitles = choices.AutoSubtitles,
+                FileName = ChosenFileName.Normalize(choices.FileName),
                 BatchId = batchId,
                 Domain = ExtractDomain(url),
                 Status = Models.DownloadStatus.Queued,
@@ -281,6 +285,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 dbItem.QueuePosition,
                 profileId == null ? "settings" : $"{queueItem.ProfileName ?? "(not found)"} ({profileId})",
                 stopwatch.ElapsedMilliseconds);
+            if (!choices.IsEmpty)
+                _logger.LogInformation("Picked for {Url}: Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, Auto={Auto}, FileName={FileName}",
+                    url, queueItem.IsTemporary, queueItem.FormatSelector ?? "(profile)", queueItem.SubtitleLanguages ?? "(profile)",
+                    queueItem.AutoSubtitles, queueItem.FileName ?? "(usual)");
 
             // Start processing if not already running, unless the user paused everything
             if (!_isProcessing && !_pausedByUser)
@@ -1001,6 +1009,24 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger.LogDebug("Queue processor stopped");
     }
 
+    // The number of downloads at once last used, to log when the timed limits change it
+    private int _lastDownloadsAtOnce;
+
+    /// <summary>
+    /// How many downloads run at once now: <see cref="MaxConcurrentDownloads"/>, or the number of the timed limits
+    /// of Settings → Network during their hours. Logged when it changes.
+    /// </summary>
+    internal int DownloadsAtOnceNow(DateTime? now = null)
+    {
+        var usual = Math.Max(1, MaxConcurrentDownloads);
+        var current = Math.Max(1, _settings.Bandwidth?.MaxDownloadsAt(usual, now ?? DateTime.Now) ?? usual);
+        var last = Interlocked.Exchange(ref _lastDownloadsAtOnce, current);
+        if (last != current && (last != 0 || current != usual))
+            _logger.LogInformation("Downloads at once: {Count} ({Why})", current,
+                current == usual ? "the usual number" : "timed limits of Settings → Network");
+        return current;
+    }
+
     private async Task ProcessNextDownloadAsync()
     {
         if (_isShuttingDown)
@@ -1017,7 +1043,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
         // Recordings run beside downloads, with their own limit
         var maxRecordings = Math.Max(1, _settings.Livestreams?.MaxConcurrentRecordings ?? LivestreamSettings.DefaultMaxConcurrentRecordings);
-        var slots = DownloadSlots.Count(_activeDownloads.Values, MaxConcurrentDownloads, maxRecordings);
+        var slots = DownloadSlots.Count(_activeDownloads.Values, DownloadsAtOnceNow(), maxRecordings);
         if (!slots.Download && !slots.Recording)
             return;
 
@@ -1372,10 +1398,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             VpnRoute = item.VpnRoute,
             ProfileId = item.ProfileId,
             DownloadSections = item.DownloadSections,
-            FormatString = item.FormatString,
             FileName = item.FileName,
             SkipLibrary = item.SkipLibrary,
             SaveFolder = item.SaveFolder,
+            IsTemporary = item.IsTemporary,
+            FormatSelector = item.FormatSelector,
+            SubtitleLanguages = item.SubtitleLanguages,
+            AutoSubtitles = item.AutoSubtitles,
             Title = item.Title,
             ThumbnailUrl = item.ThumbnailUrl,
             Status = MapToDbStatus(item.Status),
@@ -1440,10 +1469,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             VpnRoute = dbItem.VpnRoute,
             ProfileId = dbItem.ProfileId,
             DownloadSections = dbItem.DownloadSections,
-            FormatString = dbItem.FormatString,
             FileName = dbItem.FileName,
             SkipLibrary = dbItem.SkipLibrary,
             SaveFolder = dbItem.SaveFolder,
+            IsTemporary = dbItem.IsTemporary,
+            FormatSelector = dbItem.FormatSelector,
+            SubtitleLanguages = dbItem.SubtitleLanguages,
+            AutoSubtitles = dbItem.AutoSubtitles,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
             ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",

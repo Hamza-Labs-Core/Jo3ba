@@ -127,6 +127,30 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Close comments");
 
+        // A video's timestamps: read again from the description and the chapters, edited, then closed unsaved
+        await DoAsync("menu", "#VideoListBox >> row:1", "Timestamps…");
+        await DoAsync("wait", "button:Save timestamps");
+        await LookAsync();
+        await DoAsync("click", "button:Read description");
+        await DoAsync("click", "button:Read chapters");
+        await DoAsync("type", "textbox:Timestamps", "0:00 Tour");
+        await LookAsync();
+        await DoAsync("click", "button:Close timestamps");
+
+        // Create clips and Remove slices: the windows with the video's timestamps and exact cuts, closed without cutting
+        await DoAsync("menu", "#VideoListBox >> row:1", "Create clips…");
+        await DoAsync("wait", "button:Close cutting");
+        await DoAsync("click", "button:Insert timestamps");
+        await DoAsync("type", "textbox:Clips or slices", "0:00-0:01 Tour");
+        await DoAsync("click", "checkbox:Exact cuts (re-encode, slower)");
+        await LookAsync();
+        await DoAsync("click", "button:Close cutting");
+
+        await DoAsync("menu", "#VideoListBox >> row:1", "Remove slices…");
+        await DoAsync("wait", "button:Close cutting");
+        await LookAsync();
+        await DoAsync("click", "button:Close cutting");
+
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
         await LookAsync();
         await DoAsync("click", "button:Close convert dialog");
@@ -181,6 +205,15 @@ internal sealed class Tour(AppFixture app)
             await DoAsync("contextmenu", row);
             await LookAsync();
             await DoAsync("click", "menuitem:Unsubscribe");
+
+            // Export…: the playlist on its own, in a file Import Data reads
+            var playlistExport = Path.Combine(app.Root, "tour-library-playlist.json");
+            await DoAsync("pick", playlistExport);
+            await DoAsync("menu", row, "Export…");
+            await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(playlistExport)), "the playlist is exported");
+            await DoAsync("wait", "button:Dismiss");
+            await LookAsync();
+            await DoAsync("click", "button:Dismiss");
         }
         finally
         {
@@ -244,6 +277,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Livestreams view");
         await LookAsync();
         await DoAsync("click", "button:Archived view");
+        await LookAsync();
+        await DoAsync("click", "button:Video clips view");
+        await LookAsync();
+        await DoAsync("click", "button:Temporary view");
         await LookAsync();
         await DoAsync("click", "button:All videos view");
     }
@@ -337,11 +374,29 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("contextmenu", "item:Seeded channel");
         await LookAsync();
         await DoAsync("press", "Escape");
+
+        // Export… of the channel in the sidebar: it on its own, in a file Import Data reads
+        var channelExport = Path.Combine(app.Root, "tour-library-channel.json");
+        await DoAsync("pick", channelExport);
+        await DoAsync("menu", "item:Seeded channel", "Export…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(channelExport)), "the channel is exported");
+        await DoAsync("wait", "button:Dismiss");
+        await LookAsync();
+        await DoAsync("click", "button:Dismiss");
+
         await DoAsync("vm", "run", "FolderTree.ExpandAll");
         await DoAsync("wait", "treeitem:Seeded channel");
         await DoAsync("contextmenu", "treeitem:Seeded channel");
         await LookAsync();
         await DoAsync("press", "Escape");
+
+        // Export… of the channel's line in the library folder tree, as a spreadsheet
+        var treeExport = Path.Combine(app.Root, "tour-folder-channel.csv");
+        await DoAsync("pick", treeExport);
+        await DoAsync("menu", "treeitem:Seeded channel", "Export…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(treeExport)), "the channel in the tree is exported");
+        await DoAsync("wait", "button:Dismiss");
+        await DoAsync("click", "button:Dismiss");
         await DoAsync("menu", "treeitem:Seeded channel", "Remove from library folder");
         await DoAsync("wait", "treeitem:Seeded channel", "--gone");
         await DoAsync("click", "button:Collapse All");
@@ -349,6 +404,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "treeitem:Tour folder", "Rename…");
         await LookAsync();
         await DoAsync("click", "#LibraryFolderDialog >> button:Cancel");
+
+        // Export folder…: the library folder on its own, in a file Import Data reads
+        var folderExport = Path.Combine(app.Root, "tour-library-folder.json");
+        await DoAsync("pick", folderExport);
+        await DoAsync("menu", "treeitem:Tour folder", "Export folder…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(folderExport)), "the library folder is exported");
+        await DoAsync("wait", "button:Dismiss");
+        await LookAsync();
+        await DoAsync("click", "button:Dismiss");
 
         // Auto-delete… of a library folder: the note that it is off in Settings, the question (cancelled, then yes)
         await DoAsync("menu", "treeitem:Tour folder", "Auto-delete…");
@@ -805,10 +869,12 @@ internal sealed class Tour(AppFixture app)
         await LookInMenuAsync("row:Fake tourplay >> More actions for Fake tourplay");
         await ProfileDialogAsync("Fake tourplay");
         await AutoDeleteDialogAsync("Fake tourplay");
+        await SourceExportAsync("Fake tourplay", "tour-subscriptions-playlist.json");
         await DoAsync("click", "Toggle List/Grid view");
         await LookAsync();
         await LookInMenuAsync("row:Fake tourplay >> More actions for Fake tourplay");
         await ProfileDialogAsync("Fake tourplay");
+        await SourceExportAsync("Fake tourplay", "tour-subscriptions-playlist-grid.txt");
         await DoAsync("menu", "row:Fake tourplay >> More actions for Fake tourplay", "Remove from library…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
@@ -818,8 +884,10 @@ internal sealed class Tour(AppFixture app)
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
+        await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
         await DoAsync("click", "Toggle List/Grid view");
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        await SourceExportAsync("Seeded channel", "tour-subscriptions-channel-grid.csv");
         await LookInMenuAsync("More subscription actions");
         await ExportSubscriptionsAsync();
         await ProfileDialogAsync("Seeded channel");
@@ -862,14 +930,34 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:The last item comes before the first one.");
         await LookAsync();
         await DoAsync("click", "button:Use the profile's");
+        // An item list instead of from and to: both together are refused, a list alone is fine
+        await DoAsync("set", "Playlist range from item", "2");
+        await DoAsync("type", "Playlist range item list", "1,3,5-7");
+        await DoAsync("wait", "text:Use either the item list or From item and To item, not both.");
+        await LookAsync();
+        await DoAsync("click", "button:Use the profile's");
+        await DoAsync("type", "Playlist range item list", "1;3");
+        await DoAsync("wait", "text:Write numbers and ranges separated by commas, like 1,3,5-7.");
         await DoAsync("click", "button:Cancel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
         await LookAsync();
+        // Its download history: per week, then the size, then read again
+        await DoAsync("click", "tab:Download history");
+        await DoAsync("wait", "Download history period");
+        await LookAsync();
+        await DoAsync("set", "Download history period", "Per week");
+        await DoAsync("set", "Download history shows", "Size");
+        await DoAsync("click", "button:Refresh download history");
+        await LookAsync();
+        await DoAsync("click", "tab:Recent videos in the library");
         await DoAsync("click", "button:Close");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        // Rename…: the dialog with "Also rename its folder on disk" (ticked, then cancelled: nothing is renamed)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Rename…");
+        await DoAsync("wait", "checkbox:Also rename its folder on disk");
+        await DoAsync("click", "checkbox:Also rename its folder on disk");
         await LookAsync();
         await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
@@ -954,6 +1042,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Close tabs and playlists");
         await app.ForgetPlaylistsOfChannelAsync("Seeded channel");
         await DoAsync("vm", "run", "Subscriptions.Refresh");
+    }
+
+    /// <summary>Export… of a channel or playlist row in Subscriptions: it on its own, written to <paramref name="file"/>.</summary>
+    private async Task SourceExportAsync(string name, string file)
+    {
+        var path = Path.Combine(app.Root, file);
+        await DoAsync("pick", path);
+        await DoAsync("menu", $"row:{name} >> More actions for {name}", "Export…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(path)), $"{name} is exported to {file}");
+        await DoAsync("wait", "text:Exported", "--timeout", "30");
+        await LookAsync();
     }
 
     /// <summary>The download profile dialog of a channel or playlist, opened and closed without saving.</summary>
@@ -1098,6 +1197,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:is not closed");
         await DoAsync("clear", "Format (optional)");
         await DoAsync("set", "Download profile", "720p");
+        // The formats and subtitles of a video, listed to pick from (a "formats…" video has both)
+        await DoAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=formats0002");
+        await DoAsync("click", "button:List available formats");
+        await DoAsync("wait", "combobox:Format for this download", "--timeout", "30");
+        await LookAsync();
         await DoAsync("click", "button:Cancel");
 
         foreach (var screen in new[] { "about", "welcome", "error", "scanner" })
@@ -1247,6 +1351,16 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Livestream check interval", "--gone");
         await LookAsync();
         await DoAsync("set", "Watch upcoming and live streams", "on");
+        // The livestream alarm: its sound shows when it is on, the file only for "A sound file…". Play is never
+        // pressed: the app run by tests plays nothing, but nothing should try.
+        await DoAsync("set", "Sound an alarm when a stream starts", "on");
+        await DoAsync("wait", "Alarm sound");
+        await DoAsync("set", "Alarm sound", "A sound file…");
+        await DoAsync("wait", "Alarm sound file");
+        await LookAsync();
+        await DoAsync("set", "Alarm sound", "Chime");
+        await DoAsync("set", "Sound an alarm when a stream starts", "off");
+        await DoAsync("wait", "Alarm sound", "--gone");
         // Background checks: off shows that they are off, on plans the next check from now
         await DoAsync("set", "Check in the background", "off");
         await DoAsync("wait", "text:Background checks are off");
@@ -1258,7 +1372,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Browser Cookies", "Brave");
         await BrowserProfilesAsync();
         await DoAsync("set", "Limit download speed", "on");
-        await DoAsync("set", "Limit only between certain hours", "on");
+        await DoAsync("set", "Use other limits at set hours", "on");
         await DoAsync("set", "Use a proxy", "on");
         await DoAsync("set", "Enable YouTube mirrors", "on");
         await LookAsync();
@@ -1269,7 +1383,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Proxy mode", "One proxy");
         await DoAsync("set", "Enable YouTube mirrors", "off");
         await DoAsync("set", "Use a proxy", "off");
-        await DoAsync("set", "Limit only between certain hours", "off");
+        // Timed limits without their own speed hide the speed field
+        await DoAsync("set", "Limit the speed during these hours", "off");
+        await DoAsync("wait", "Maximum speed during these hours", "--gone");
+        await DoAsync("set", "Limit the speed during these hours", "on");
+        await DoAsync("set", "Use other limits at set hours", "off");
         await DoAsync("set", "Limit download speed", "off");
         await DoAsync("set", "Browser Cookies", "Don't use cookies");
         await SiteLoginsAsync();
@@ -1278,10 +1396,29 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "expander:Advanced: timeouts, retries and IP");
         await LookAsync();
+        // Geo-restriction: the country code shows only when yt-dlp pretends to be in a country
+        await DoAsync("set", "Geo-restriction bypass", "Pretend to be in a country");
+        await DoAsync("wait", "Country code");
+        await LookAsync();
+        await DoAsync("set", "Geo-restriction bypass", "yt-dlp's default");
+        await DoAsync("wait", "Country code", "--gone");
+        // Referer: a page address is required; skipping certificate checks warns
+        await DoAsync("type", "Referer", "example.com/page");
+        await DoAsync("wait", "text:Enter a web address that starts with http:// or https://, without spaces.");
+        await LookAsync();
+        await DoAsync("clear", "Referer");
+        await DoAsync("set", "Don't check security certificates", "on");
+        await DoAsync("wait", "text:Certificates are not checked: a fake site would not be noticed.");
+        await LookAsync();
+        await DoAsync("set", "Don't check security certificates", "off");
 
         await DoAsync("click", "item:Library & storage");
         await BackupsAsync();
         await StorageAsync();
+        // The whole library's download history, per month
+        await DoAsync("set", "Download history period", "Per month");
+        await LookAsync();
+        await DoAsync("set", "Download history period", "Per day");
         await ImportDataAsync();
         await SettingsFileAsync();
         await DoAsync("click", "button:Rebuild search index");
@@ -1399,6 +1536,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile most new videos per check", "5");
         await LookAsync();
         await DoAsync("set", "Profile playlist range to item", "40");
+        await DoAsync("type", "Profile playlist range item list", "2,4");
+        await DoAsync("wait", "text:Use either the item list or From item and To item, not both.");
+        await LookAsync();
+        await DoAsync("clear", "Profile playlist range item list");
+        await DoAsync("set", "Profile playlist order", "Reversed (oldest first)");
         await DoAsync("type", "Profile remove chapters matching", "(");
         await LookAsync();
         await DoAsync("type", "Profile remove chapters matching", "(?i)intro|outro");

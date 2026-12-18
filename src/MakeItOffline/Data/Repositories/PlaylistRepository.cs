@@ -139,7 +139,8 @@ public class PlaylistRepository : IPlaylistRepository
             .ExecuteUpdateAsync(update => update
                 .SetProperty(item => item.PlaylistStart, range.Start)
                 .SetProperty(item => item.PlaylistEnd, range.End)
-                .SetProperty(item => item.MaxNewDownloads, range.MaxNew));
+                .SetProperty(item => item.MaxNewDownloads, range.MaxNew)
+                .SetProperty(item => item.PlaylistItems, range.Items));
         if (changed == 0)
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
@@ -205,6 +206,7 @@ public class PlaylistRepository : IPlaylistRepository
         context.Entry(playlist).Property(item => item.PlaylistStart).IsModified = false;
         context.Entry(playlist).Property(item => item.PlaylistEnd).IsModified = false;
         context.Entry(playlist).Property(item => item.MaxNewDownloads).IsModified = false;
+        context.Entry(playlist).Property(item => item.PlaylistItems).IsModified = false;
         await context.SaveChangesAsync();
         return playlist;
     }

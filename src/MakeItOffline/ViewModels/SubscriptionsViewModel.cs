@@ -1563,6 +1563,19 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [ObservableProperty]
     private ChannelStatistics? _detailsStats = null;
 
+    /// <summary>The download history graph of the channel in the details panel; read when its tab is opened.</summary>
+    [ObservableProperty]
+    private DownloadHistoryViewModel? _detailsHistory = null;
+
+    /// <summary>Reads the download history of a channel; the app's own, or the one a test gives.</summary>
+    internal IDownloadHistoryService? HistoryService
+    {
+        get => _historyService ??= App.ServiceProvider?.GetService<IDownloadHistoryService>();
+        set => _historyService = value;
+    }
+
+    private IDownloadHistoryService? _historyService;
+
     [ObservableProperty]
     private bool _isRefreshingAvatar = false;
 
@@ -1612,12 +1625,42 @@ public partial class SubscriptionsViewModel : ViewModelBase
     /// Checks one channel as its own operation, with its live output in a terminal and a download button for what it finds.
     /// </summary>
     /// <returns>The number of videos found that are not downloaded.</returns>
-    private async Task<int> RunChannelCheckAsync(Channel channel, CancellationToken cancellationToken = default)
+    private async Task<int> RunChannelCheckAsync(Channel channel, CancellationToken cancellationToken = default) =>
+        (await RunChannelCheckForRunAsync(channel, cancellationToken)).Result.NewVideos.Count;
+
+    private Task<ChannelCheckRun> RunChannelCheckForRunAsync(Channel channel, CancellationToken cancellationToken = default) =>
+        cancellationToken.CanBeCanceled
+            ? _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User, cancellationToken)
+            : _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User);
+
+    /// <summary>
+    /// Download Selected: queues what one check found, on its route and as one batch with the limits of Settings, as
+    /// the check's Download All button does. Nothing is queued for a channel or playlist with "Don't download" on.
+    /// </summary>
+    /// <returns>How many videos were queued.</returns>
+    private async Task<int> QueueFoundAsync(FoundVideoQueuer queuer, ChannelCheckRun run, Channel? channel, Playlist? playlist, BatchLimits limits)
     {
-        var run = cancellationToken.CanBeCanceled
-            ? await _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User, cancellationToken)
-            : await _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User);
-        return run.Result.NewVideos.Count;
+        var name = channel?.Name ?? playlist?.Name ?? "(unknown)";
+        if (!run.Result.Success || run.Operation.FoundVideos.Count == 0)
+            return 0;
+        if (channel?.DontDownload == true || playlist?.DontDownload == true)
+        {
+            _logger.LogInformation("Download Selected does not queue the {Found} new video(s) of {Name}: Don't download is on",
+                run.Operation.FoundVideos.Count, name);
+            return 0;
+        }
+
+        try
+        {
+            var queued = await queuer.QueueFoundAsync(run.Operation, limits);
+            _logger.LogInformation("Download Selected queued {Queued} of {Total} video(s) of {Name}", queued.Added, queued.Total, name);
+            return queued.Added;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Download Selected could not queue the new videos of {Name}", name);
+            return 0;
+        }
     }
 
     [RelayCommand]
@@ -1648,13 +1691,13 @@ public partial class SubscriptionsViewModel : ViewModelBase
     /// Checks one playlist as its own operation, with its live output in a terminal and a download button for what it finds.
     /// </summary>
     /// <returns>The number of videos found that are not downloaded.</returns>
-    private async Task<int> RunPlaylistCheckAsync(Playlist playlist, CancellationToken cancellationToken = default)
-    {
-        var run = cancellationToken.CanBeCanceled
-            ? await _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User, cancellationToken)
-            : await _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User);
-        return run.Result.NewVideos.Count;
-    }
+    private async Task<int> RunPlaylistCheckAsync(Playlist playlist, CancellationToken cancellationToken = default) =>
+        (await RunPlaylistCheckForRunAsync(playlist, cancellationToken)).Result.NewVideos.Count;
+
+    private Task<ChannelCheckRun> RunPlaylistCheckForRunAsync(Playlist playlist, CancellationToken cancellationToken = default) =>
+        cancellationToken.CanBeCanceled
+            ? _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User, cancellationToken)
+            : _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User);
 
     /// <summary>Opens the Schedules tab with a new schedule for this channel.</summary>
     [RelayCommand]
@@ -1703,6 +1746,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         DetailsChannel = channel;
         DetailsStats = null;
+        DetailsHistory = HistoryService is { } history ? new DownloadHistoryViewModel(history, channel.Id) : null;
         ChannelVideos.Clear();
 
         try
@@ -1819,6 +1863,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         IsChannelDetailsOpen = false;
         DetailsChannel = null;
         DetailsStats = null;
+        DetailsHistory = null;
         ChannelVideos.Clear();
     }
 
@@ -1880,7 +1925,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [RelayCommand]
     private Task CheckAllNowAsync() => RunChecksAsync(Channels.ToList(), Playlists.ToList());
 
-    private async Task RunChecksAsync(List<Channel> channelsList, List<Playlist> playlistsList)
+    /// <param name="download">
+    /// Download Selected: queue what each check finds, as its Download All button does, except for those with
+    /// "Don't download" on.
+    /// </param>
+    private async Task RunChecksAsync(List<Channel> channelsList, List<Playlist> playlistsList, bool download = false)
     {
         if (IsCheckingSubscriptions || IsCheckingInProgress)
             return;
@@ -1907,7 +1956,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
         // Each channel and playlist is its own operation with its own terminal (the pool reuses the oldest
         // finished one) and its own download button for what it finds. Checks run in parallel with bounded concurrency.
         var totalFound = 0;
+        var totalQueued = 0;
         var completed = 0;
+        var queuer = download && _queue != null ? new FoundVideoQueuer(_queue) : null;
+        var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+        if (download && queuer == null)
+            _logger.LogWarning("Download Selected only checks: the download queue is not available");
         var totalCount = channelsList.Count + playlistsList.Count;
         var activeNames = new ConcurrentDictionary<string, byte>();
 
@@ -1915,8 +1969,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             CheckProgressTotal = totalCount;
             CheckProgressCurrent = 0;
-            _logger.LogInformation("Checking subscriptions in parallel: Channels={Channels}, Playlists={Playlists}, Parallelism={Parallelism}",
-                channelsList.Count, playlistsList.Count, MaxParallelChecks);
+            _logger.LogInformation("Checking subscriptions in parallel: Channels={Channels}, Playlists={Playlists}, Parallelism={Parallelism}, Download={Download}",
+                channelsList.Count, playlistsList.Count, MaxParallelChecks, download);
 
             var workItems = channelsList
                 .Select(c => (IsChannel: true, Channel: (Channel?)c, Playlist: (Playlist?)null, Key: $"c:{c.Id}:{c.Name}"))
@@ -1935,10 +1989,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 UpdateParallelCheckMessage(activeNames);
                 try
                 {
-                    var found = item.IsChannel
-                        ? await RunChannelCheckAsync(item.Channel!, token)
-                        : await RunPlaylistCheckAsync(item.Playlist!, token);
-                    Interlocked.Add(ref totalFound, found);
+                    var run = item.IsChannel
+                        ? await RunChannelCheckForRunAsync(item.Channel!, token)
+                        : await RunPlaylistCheckForRunAsync(item.Playlist!, token);
+                    Interlocked.Add(ref totalFound, run.Result.NewVideos.Count);
+                    if (queuer != null)
+                        Interlocked.Add(ref totalQueued, await QueueFoundAsync(queuer, run, item.Channel, item.Playlist, limits));
                 }
                 finally
                 {
@@ -1950,10 +2006,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 UpdateParallelCheckMessage(activeNames);
             });
 
-            CheckProgressMessage = totalFound > 0
-                ? Loc.F("Subscriptions.FoundVideoSToDownload", totalFound)
-                : Loc.T("Subscriptions.NoNewVideosFound");
-            _logger.LogInformation("Checked subscriptions: Found={Found}", totalFound);
+            CheckProgressMessage = totalFound == 0
+                ? Loc.T("Subscriptions.NoNewVideosFound")
+                : queuer != null
+                    ? Loc.F("Subscriptions.DownloadSelectedQueued", totalQueued, totalFound)
+                    : Loc.F("Subscriptions.FoundVideoSToDownload", totalFound);
+            _logger.LogInformation("Checked subscriptions: Found={Found}, Queued={Queued}", totalFound, totalQueued);
 
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();

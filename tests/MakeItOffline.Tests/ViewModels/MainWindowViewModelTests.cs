@@ -330,6 +330,41 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AddDownloadCommand_WithATypedFormatAndAFileName_ShouldPassThemAsTheDownloadsChoices()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.NewDownloadUrl = "https://www.youtube.com/watch?v=typed1";
+        viewModel.DownloadFormatString = " 137+140 ";
+        viewModel.DownloadFileName = " My talk.mp4 ";
+
+        viewModel.PickedChoices().Should().Be(new DownloadChoices(FormatSelector: "137+140", FileName: "My talk"));
+
+        await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+        _mockQueueManager.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=typed1", DownloadPriority.Normal,
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), false, It.IsAny<string?>(),
+            new DownloadChoices(false, "137+140", null, false, "My talk")), Times.Once);
+        viewModel.DownloadFormatString.Should().BeEmpty();
+        viewModel.DownloadFileName.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AddDownloadCommand_WithAFormatThatIsNotAllowed_ShouldNotQueueIt()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.NewDownloadUrl = "https://www.youtube.com/watch?v=typed2";
+        viewModel.DownloadFormatString = "137+140(";
+
+        await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+        viewModel.HasAddDownloadOptionsError.Should().BeTrue();
+        _mockQueueManager.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(),
+            It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Never);
+    }
+
+    [Fact]
     public async Task AddDownloadCommand_WithAProfile_ShouldPassTheProfileToTheQueue()
     {
         int profileId;

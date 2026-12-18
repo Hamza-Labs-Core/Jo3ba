@@ -36,6 +36,10 @@ public static class SettingsFields
     public const string ProxyList = nameof(ProxyList);
     public const string NetworkLimits = nameof(NetworkLimits);
     public const string SourceAddress = nameof(SourceAddress);
+    public const string GeoBypass = nameof(GeoBypass);
+    public const string UserAgent = nameof(UserAgent);
+    public const string Referer = nameof(Referer);
+    public const string SkipCertificateChecks = nameof(SkipCertificateChecks);
     public const string DownloadPause = nameof(DownloadPause);
     public const string YtDlpWaits = nameof(YtDlpWaits);
     public const string StalledDownloads = nameof(StalledDownloads);
@@ -252,15 +256,30 @@ public sealed partial class SettingsValidator
             problems.Add(Error(SettingsFields.SourceAddress, address));
         else if (NetworkArguments.DescribeMismatch(network) is { } mismatch)
             problems.Add(Warning(SettingsFields.SourceAddress, mismatch));
+
+        if (NetworkArguments.DescribeGeoBypassProblem(network) is { } geo)
+            problems.Add(Error(SettingsFields.GeoBypass, geo));
+        if (NetworkArguments.DescribeUserAgentProblem(network.UserAgent) is { } userAgent)
+            problems.Add(Error(SettingsFields.UserAgent, userAgent));
+        if (NetworkArguments.DescribeRefererProblem(network.Referer) is { } referer)
+            problems.Add(Error(SettingsFields.Referer, referer));
+        if (network.SkipCertificateChecks)
+            problems.Add(Warning(SettingsFields.SkipCertificateChecks, Loc.T("SettingsValidator.CertificateChecksOff")));
     }
 
     private static void CheckBandwidthSchedule(BandwidthSettings? bandwidth, List<SettingsProblem> problems)
     {
-        if (bandwidth is { LimitEnabled: true, ScheduleEnabled: true } && bandwidth.ScheduleStart == bandwidth.ScheduleEnd)
-        {
-            problems.Add(Warning(SettingsFields.BandwidthSchedule,
-                Loc.T("SettingsValidator.StartAndEndAreThe")));
-        }
+        if (bandwidth is not { TimedLimitsEnabled: true })
+            return;
+
+        if (bandwidth.TimedLimitSpeed && bandwidth.TimedLimitKbps is < BandwidthSettings.MinKbps or > BandwidthSettings.MaxKbps)
+            problems.Add(Error(SettingsFields.BandwidthSchedule,
+                Loc.F("SettingsValidator.TimedSpeedRange", BandwidthSettings.MinKbps, BandwidthSettings.MaxKbps)));
+        else if (bandwidth.TimedMaxConcurrentDownloads is int downloads && downloads is < 0 or > BandwidthSettings.MaxDownloadsAtOnce)
+            problems.Add(Error(SettingsFields.BandwidthSchedule,
+                Loc.F("SettingsValidator.TimedDownloadsRange", BandwidthSettings.MaxDownloadsAtOnce)));
+        else if (bandwidth.ScheduleStart == bandwidth.ScheduleEnd)
+            problems.Add(Warning(SettingsFields.BandwidthSchedule, Loc.T("SettingsValidator.TimedLimitsWholeDay")));
     }
 
     private static void CheckSplunk(SplunkSettings? splunk, List<SettingsProblem> problems)

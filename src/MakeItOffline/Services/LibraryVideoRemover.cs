@@ -48,15 +48,22 @@ public sealed class LibraryVideoRemover
     private readonly ILoggerService _logger;
     private readonly Func<string?> _downloadFolder;
     private readonly Func<int, Task>? _removeRow;
+    private readonly Func<string, bool>? _mayDelete;
 
     /// <param name="removeRow">Takes one video out of the library; by default its row is deleted here.</param>
+    /// <param name="mayDelete">
+    /// Which files may be deleted; any other is kept and does not keep the video in the library (the Temporary folder
+    /// deletes only what is inside it). By default every file of the video.
+    /// </param>
     public LibraryVideoRemover(
         IDbContextFactory<MakeItOfflineDbContext> contextFactory,
         IFileTrash trash,
         ILoggerService logger,
         Func<string?>? downloadFolder = null,
-        Func<int, Task>? removeRow = null)
+        Func<int, Task>? removeRow = null,
+        Func<string, bool>? mayDelete = null)
     {
+        _mayDelete = mayDelete;
         _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
         _trash = trash ?? throw new ArgumentNullException(nameof(trash));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -257,6 +264,12 @@ public sealed class LibraryVideoRemover
                 continue;
             }
 
+            if (_mayDelete != null && !_mayDelete(file))
+            {
+                _logger.LogInformation("Kept {File} of VideoId={VideoId}: it is outside the folder being emptied", file, video.Id);
+                continue;
+            }
+
             try
             {
                 var size = SizeOf(file);
@@ -277,7 +290,8 @@ public sealed class LibraryVideoRemover
         }
 
         // The video file is what matters: while it is there the video stays in the library
-        if (videoFile != null && File.Exists(videoFile) && !usedElsewhere.Contains(videoFile))
+        if (videoFile != null && File.Exists(videoFile) && !usedElsewhere.Contains(videoFile) &&
+            (_mayDelete == null || _mayDelete(videoFile)))
             return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
 
         return new FileOutcome(null, trashed, deleted, bytes);

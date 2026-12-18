@@ -403,6 +403,35 @@ public partial class FolderTreeViewModel : ViewModelBase
     /// <summary>Raised when what a library folder holds changed here (a channel or playlist was taken out, a folder moved).</summary>
     public event EventHandler? ContentChanged;
 
+    /// <summary>Raised by Export folder… in a library folder's menu; the Library asks where and writes the file.</summary>
+    public event EventHandler<FolderViewModel>? ExportRequested;
+
+    /// <summary>Export folder…: the library folder on its own, in a file Import Data reads.</summary>
+    [RelayCommand]
+    private void ExportFolder(FolderViewModel? folder)
+    {
+        folder ??= SelectedFolder;
+        if (folder == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "ExportLibraryFolder", FolderId = folder.Id, folder.Name });
+        ExportRequested?.Invoke(this, folder);
+    }
+
+    /// <summary>Raised by Export… in the menu of a channel or playlist in the tree; the Library asks where and writes the file.</summary>
+    public event EventHandler<LibraryFolderSourceViewModel>? ExportSourceRequested;
+
+    /// <summary>Export…: the channel or playlist on its own, in a file Import Data reads.</summary>
+    [RelayCommand]
+    private void ExportSource(LibraryFolderSourceViewModel? source)
+    {
+        if (source == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "ExportLibraryFolderSource", Kind = source.IsChannel ? "Channel" : "Playlist", source.Id, source.Name });
+        ExportSourceRequested?.Invoke(this, source);
+    }
+
     private bool _isSyncingNode;
 
     /// <summary>What is chosen in the tree: a library folder, or a channel or playlist inside one.</summary>

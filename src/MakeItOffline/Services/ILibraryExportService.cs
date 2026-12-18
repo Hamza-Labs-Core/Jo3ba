@@ -29,6 +29,31 @@ public interface ILibraryExportService
     Task<LibraryExport> ExportLibraryToStreamAsync(Stream stream, bool includeSettings = true, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Export one library folder on its own (its subfolders, channels, playlists and videos; see
+    /// <see cref="LibraryFolderExport"/>) in the usual format, so Import Data reads it. Never settings or site logins.
+    /// </summary>
+    /// <param name="folderId">The library folder</param>
+    /// <param name="stream">Stream to write the export data to</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>The export data that was written</returns>
+    /// <exception cref="System.InvalidOperationException">There is no such library folder.</exception>
+    Task<LibraryExport> ExportFolderToStreamAsync(int folderId, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Export one channel on its own (its videos and playlists; see <see cref="LibraryFolderExport.ForChannel"/>) in the
+    /// usual format, so Import Data reads it. Never rules, schedules, settings or site logins.
+    /// </summary>
+    /// <exception cref="System.InvalidOperationException">There is no such channel.</exception>
+    Task<LibraryExport> ExportChannelToStreamAsync(int channelId, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Export one playlist on its own (its videos; see <see cref="LibraryFolderExport.ForPlaylist"/>) in the usual
+    /// format, so Import Data reads it. Never rules, schedules, settings or site logins.
+    /// </summary>
+    /// <exception cref="System.InvalidOperationException">There is no such playlist.</exception>
+    Task<LibraryExport> ExportPlaylistToStreamAsync(int playlistId, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Import a library from a JSON file
     /// </summary>
     /// <param name="filePath">Path to the export JSON file</param>

@@ -217,6 +217,15 @@ public class DownloadProfile
     /// <summary>At most this many new videos are taken by one check (like yt-dlp --max-downloads).</summary>
     public int? MaxNewDownloads { get; set; }
 
+    /// <summary>The items a check reads, such as "1,3,5-7" (yt-dlp --playlist-items), instead of from one item to another.</summary>
+    public string? PlaylistItems { get; set; }
+
+    /// <summary>
+    /// The order in which a check of a channel or playlist with this profile reads its items (yt-dlp
+    /// --playlist-reverse or --playlist-random). See <see cref="Models.PlaylistOrder"/>.
+    /// </summary>
+    public Models.PlaylistOrder PlaylistOrder { get; set; }
+
     /// <summary>
     /// Profile description
     /// </summary>
@@ -498,6 +507,11 @@ public class DownloadProfile
 
         if (!string.IsNullOrWhiteSpace(RemoveChapters))
             parts.Add("removes chapters");
+
+        if (PlaylistOrder == Models.PlaylistOrder.Reverse)
+            parts.Add("oldest first");
+        else if (PlaylistOrder == Models.PlaylistOrder.Random)
+            parts.Add("random order");
     }
 
     /// <summary>
@@ -522,6 +536,11 @@ public class DownloadProfile
             SponsorBlockMode = SponsorBlockMode,
             SplitChapters = SplitChapters,
             RemoveChapters = RemoveChapters,
+            PlaylistStart = PlaylistStart,
+            PlaylistEnd = PlaylistEnd,
+            MaxNewDownloads = MaxNewDownloads,
+            PlaylistItems = PlaylistItems,
+            PlaylistOrder = PlaylistOrder,
             EmbedThumbnail = EmbedThumbnail,
             EmbedMetadata = EmbedMetadata,
             IsBuiltIn = false,
