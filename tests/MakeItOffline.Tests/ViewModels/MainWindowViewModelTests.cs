@@ -676,6 +676,104 @@ public class MainWindowViewModelTests : IDisposable
         viewModel.DownloadItems.Should().Contain(item);
     }
 
+    // ===== ST8: help pages =====
+
+    [Fact]
+    public void Help_ShouldListTheSectionsAndFindByWords()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.LoadHelpSections = () =>
+        [
+            new HelpSection("Download videos", 2, "download-videos", "Paste a link."),
+            new HelpSection("Subscriptions", 2, "subscriptions", "Channels are checked for new videos."),
+        ];
+
+        viewModel.OpenHelpCommand.Execute(null);
+
+        viewModel.IsHelpOpen.Should().BeTrue();
+        viewModel.HelpSections.Select(s => s.Title).Should().Equal("Download videos", "Subscriptions");
+        viewModel.SelectedHelpSection!.Title.Should().Be("Download videos");
+
+        viewModel.HelpSearch = "checked channels";
+        viewModel.HelpSections.Select(s => s.Title).Should().Equal("Subscriptions");
+        viewModel.SelectedHelpSection!.Title.Should().Be("Subscriptions");
+
+        viewModel.HelpSearch = "nothing like this";
+        viewModel.HasNoHelpSections.Should().BeTrue();
+        viewModel.SelectedHelpSection.Should().BeNull();
+
+        viewModel.CloseHelpCommand.Execute(null);
+        viewModel.IsHelpOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Help_OpenOnline_ShouldOpenTheSectionOnGitHub()
+    {
+        SystemShell.IsSuppressed = true;
+        var viewModel = CreateViewModel();
+        viewModel.LoadHelpSections = () => [new HelpSection("Updates", 2, "updates", "Jo3ba updates itself.")];
+        viewModel.OpenHelpCommand.Execute(null);
+
+        viewModel.OpenHelpOnlineCommand.Execute(null);
+
+        SystemShell.LastOpened.Should().Be(HelpPages.GuideUrl + "#updates");
+    }
+
+    // ===== DL59: drop zones =====
+
+    [Fact]
+    public async Task DropZone_ShouldQueueEachLinkWithItsProfileAndFolder()
+    {
+        var viewModel = CreateViewModel();
+        var folder = Path.Combine(_tempDir, "music");
+        viewModel.Settings.Download.DropZones.Add(new DropZone { Name = "Music", ProfileId = 7, Folder = folder });
+        viewModel.RefreshDropZones();
+        var zone = viewModel.DropZoneRows.Single();
+
+        viewModel.IsUrlDragOver = true;
+        viewModel.ShowDropZones.Should().BeTrue();
+
+        var queued = await viewModel.DropOnZoneAsync(["https://www.youtube.com/watch?v=a", "https://www.youtube.com/watch?v=b"], zone.Id);
+
+        queued.Should().Be(2);
+        viewModel.IsUrlDragOver.Should().BeFalse();
+        _mockQueueManager.Verify(m => m.AddToQueueAsync(It.IsAny<string>(), DownloadPriority.Normal, null, 7, null, false, folder), Times.Exactly(2));
+        viewModel.DropZoneMessage.Should().Contain("Music").And.Contain("2");
+    }
+
+    [Fact]
+    public async Task DropZone_ThatWasRemoved_ShouldQueueNothing()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.AddDropZoneCommand.Execute(null);
+        var row = viewModel.DropZoneRows.Single();
+        viewModel.Settings.Download.DropZones.Should().ContainSingle(z => z.Id == row.Id);
+
+        viewModel.RemoveDropZoneCommand.Execute(row);
+        var queued = await viewModel.DropOnZoneAsync(["https://www.youtube.com/watch?v=a"], row.Id);
+
+        queued.Should().Be(0);
+        viewModel.Settings.Download.DropZones.Should().BeEmpty();
+        viewModel.ShowDropZones.Should().BeFalse();
+        _mockQueueManager.Verify(m => m.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(),
+            It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public void DropZoneRow_EditsShouldGoStraightToSettings()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.AddDropZoneCommand.Execute(null);
+        var row = viewModel.DropZoneRows.Single();
+
+        row.Name = "Podcasts";
+        row.Folder = "/podcasts";
+
+        var zone = viewModel.Settings.Download.DropZones.Single();
+        zone.Name.Should().Be("Podcasts");
+        zone.Folder.Should().Be("/podcasts");
+    }
+
     private sealed class TestSqliteDbContextFactory : IDbContextFactory<MakeItOfflineDbContext>
     {
         private readonly DbContextOptions<MakeItOfflineDbContext> _options;

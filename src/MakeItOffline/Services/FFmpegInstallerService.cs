@@ -29,13 +29,14 @@ public sealed partial class FFmpegInstallerService
 {
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/yt-dlp/FFmpeg-Builds/releases/latest";
 
-    /// <summary>Common downloader executables supported by Jo3ba.</summary>
+    /// <summary>
+    /// The yt-dlp builds Jo3ba can run. youtube-dl and yt-dlc are not offered: they lack options every download uses
+    /// (see <see cref="DownloaderChoice"/>).
+    /// </summary>
     public static IReadOnlyList<string> DownloaderPresets { get; } =
     [
         "yt-dlp",
-        "yt-dlp_x86",
-        "youtube-dl",
-        "yt-dlc"
+        "yt-dlp_x86"
     ];
 
     private readonly HttpClient _httpClient;

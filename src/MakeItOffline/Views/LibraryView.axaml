@@ -3007,6 +3007,48 @@
                      IsEnabled="{Binding !IsConverting}" />
           </StackPanel>
 
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0" Spacing="4">
+              <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.EncoderSpeed}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.EncoderSpeed}"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding EncoderSpeedChoices}"
+                        SelectedIndex="{Binding EncoderSpeedIndex}"
+                        IsEnabled="{Binding !IsConverting}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.FileNameEnding}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <TextBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.FileNameEnding}"
+                       Text="{Binding FileNameEnding}"
+                       Watermark="{DynamicResource Loc.ConvertVideoDialog.FileNameEndingWatermark}"
+                       IsEnabled="{Binding !IsConverting}" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Text="{Binding OutputNameExample}"
+                     FontSize="11"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource TextTertiaryBrush}" />
+
+          <!-- Saved option sets: this preset with these arguments, speed and name ending, under a name -->
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBox Grid.Column="0"
+                     AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.OptionSetName}"
+                     Watermark="{DynamicResource Loc.ConvertVideoDialog.OptionSetName}"
+                     Text="{Binding OptionSetName}"
+                     IsEnabled="{Binding !IsConverting}" />
+            <Button Grid.Column="1"
+                    Content="{DynamicResource Loc.ConvertVideoDialog.SaveOptionSet}"
+                    Classes="SecondaryButton"
+                    Command="{Binding SaveOptionSetCommand}"
+                    AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.SaveOptionSet}" />
+            <Button Grid.Column="2"
+                    Content="{DynamicResource Loc.ConvertVideoDialog.DeleteOptionSet}"
+                    Classes="SecondaryButton"
+                    Command="{Binding DeleteOptionSetCommand}"
+                    IsVisible="{Binding IsOptionSetSelected}"
+                    AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.DeleteOptionSet}" />
+          </Grid>
+
           <ProgressBar Value="{Binding Progress}"
                        Minimum="0"
                        Maximum="100"

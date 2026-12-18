@@ -29,8 +29,11 @@ public partial class SubscriptionsViewModel
     [ObservableProperty] private string _checkProfileName = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCheckSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCheckSelected), nameof(CanExportSelected))]
     private int _selectedCheckCount;
+
+    /// <summary>Ticked channels or playlists can be exported together, even while a check runs.</summary>
+    public bool CanExportSelected => SelectedCheckCount > 0;
 
     public bool CanCheckSelected => SelectedCheckCount > 0 && !IsCheckingSubscriptions && !IsCheckingInProgress;
 

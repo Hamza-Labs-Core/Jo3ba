@@ -10,7 +10,7 @@
         <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="yt-dlp"/>
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Tools.YtDlpProgram}"
                              Description="{DynamicResource Loc.Settings.Tools.TheDownloaderYtDlpUses}"
-                             Keywords="ytdlp youtube-dl path executable exe program fork"
+                             Keywords="ytdlp youtube-dl yt-dlc path executable exe program fork"
                              Problem="{Binding SettingsScreen.Problems.YtDlpPath}">
             <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -69,6 +69,27 @@
                              IsVisible="{Binding Settings.Update.CheckForUpdatesOnStartup}">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.AutoUpdateYtDlp}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Update.AutoUpdateYtDlp}"/>
+        </settings:SettingRow>
+
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}"
+                             Description="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimeDescription}"
+                             Keywords="javascript runtime deno node nodejs bun quickjs js --js-runtimes youtube formats">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}" Width="200"
+                      ItemsSource="{Binding SettingsScreen.JavaScriptRuntimeChoices}" SelectedIndex="{Binding SettingsScreen.JavaScriptRuntimeIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimePath}"
+                             Description="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimePathDescription}"
+                             Keywords="javascript runtime path program deno node bun quickjs"
+                             Problem="{Binding SettingsScreen.Problems.JavaScriptRuntime}"
+                             IsVisible="{Binding SettingsScreen.HasChosenJavaScriptRuntime}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Grid.Column="0" AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimePath}"
+                         Watermark="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimePathWatermark}"
+                         Text="{Binding Settings.JavaScriptRuntimePath}"/>
+                <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Browse2}" Classes="SecondaryButton"
+                        AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.BrowseForJavaScriptRuntime}"
+                        Tag="js" Click="BrowseTool_Click"/>
+            </Grid>
         </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="FFmpeg"/>

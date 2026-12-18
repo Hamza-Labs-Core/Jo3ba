@@ -47,6 +47,8 @@ public static class SettingsFields
     public const string Splunk = nameof(Splunk);
     public const string ExternalPlayer = nameof(ExternalPlayer);
     public const string FileNames = nameof(FileNames);
+    public const string JavaScriptRuntime = nameof(JavaScriptRuntime);
+    public const string OtherLogins = nameof(OtherLogins);
 }
 
 /// <summary>
@@ -68,6 +70,10 @@ public sealed partial class SettingsValidator
         var problems = new List<SettingsProblem>();
         CheckDownloadFolder(settings.DownloadFolder, problems);
         CheckTool(SettingsFields.YtDlpPath, settings.YtDlpPath, "yt-dlp", problems);
+        if (DownloaderChoice.Problem(settings.YtDlpPath) is { } downloader && problems.All(p => p.Field != SettingsFields.YtDlpPath))
+            problems.Add(Warning(SettingsFields.YtDlpPath, downloader));
+        CheckJavaScriptRuntime(settings, problems);
+        CheckOtherLogins(settings.OtherLogins, problems);
         CheckTool(SettingsFields.FFmpegPath, settings.FFmpegPath, "ffmpeg", problems);
         CheckSponsorBlockServer(settings.Download?.SponsorBlockApiUrl, problems);
         CheckGateways(settings.VpnGateways, problems);
@@ -121,6 +127,32 @@ public sealed partial class SettingsValidator
         {
             problems.Add(Warning(field, Loc.T("SettingsValidator.ThereIsNoProgramAt")));
         }
+    }
+
+    /// <summary>A runtime's path that is not there only warns: yt-dlp then finds the runtime on the PATH, or not at all.</summary>
+    private void CheckJavaScriptRuntime(AppSettings settings, List<SettingsProblem> problems)
+    {
+        var path = settings.JavaScriptRuntimePath?.Trim().Trim('"');
+        if (settings.JavaScriptRuntime == JavaScriptRuntime.Automatic || string.IsNullOrEmpty(path))
+            return;
+        if (LooksLikePath(path) && !_fileExists(path) && !_directoryExists(path))
+            problems.Add(Warning(SettingsFields.JavaScriptRuntime, Loc.T("SettingsValidator.ThereIsNoProgramAt")));
+    }
+
+    /// <summary>A .netrc or config file that is not there only warns: the download goes on without it.</summary>
+    private void CheckOtherLogins(OtherLoginSettings? other, List<SettingsProblem> problems)
+    {
+        if (other == null)
+            return;
+        var netrc = other.NetrcLocation?.Trim();
+        if (other.UseNetrc && !string.IsNullOrEmpty(netrc) && !_fileExists(netrc) && !_directoryExists(netrc))
+            problems.Add(Warning(SettingsFields.OtherLogins, Loc.T("Settings.Network.NetrcNotFound")));
+        else if (other.UseYtDlpConfigFile && YtDlpConfigFile.Resolve(other.YtDlpConfigFilePath, _fileExists) == null)
+            problems.Add(Warning(SettingsFields.OtherLogins, string.IsNullOrWhiteSpace(other.YtDlpConfigFilePath)
+                ? Loc.T("Settings.Network.NoYtDlpConfigFound")
+                : Loc.T("Settings.Network.YtDlpConfigNotFound")));
+        else if (!string.IsNullOrWhiteSpace(other.ProtectedAdobePassPassword) && string.IsNullOrWhiteSpace(other.AdobePassProvider))
+            problems.Add(Warning(SettingsFields.OtherLogins, Loc.T("Settings.Network.AdobePassNeedsProvider")));
     }
 
     /// <summary>Only warns: Play still tells what is wrong when the video can't be played.</summary>

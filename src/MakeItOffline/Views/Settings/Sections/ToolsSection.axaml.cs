@@ -15,7 +15,7 @@ public partial class ToolsSection : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Choose the yt-dlp or FFmpeg program; the button's tag says which.</summary>
+    /// <summary>Choose the yt-dlp, FFmpeg or JavaScript runtime program; the button's tag says which.</summary>
     private async void BrowseTool_Click(object? sender, RoutedEventArgs e)
     {
         var topLevel = TopLevel.GetTopLevel(this);
@@ -39,6 +39,10 @@ public partial class ToolsSection : UserControl
         if (tool == "ffmpeg")
         {
             viewModel.Settings.FFmpegPath = path;
+        }
+        else if (tool == "js")
+        {
+            viewModel.Settings.JavaScriptRuntimePath = path;
         }
         else
         {

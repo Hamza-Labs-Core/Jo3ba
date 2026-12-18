@@ -65,6 +65,44 @@ public static class LibraryFolderExport
     }
 
     /// <summary>
+    /// Several library folders, channels and playlists together, as Tartube exports the items chosen in its Video Index:
+    /// what each brings on its own (see <see cref="ForFolder"/>, <see cref="ForChannel"/>, <see cref="ForPlaylist"/>),
+    /// once each. Folders, channels or playlists that are not in <paramref name="full"/> are left out; null when none
+    /// is there.
+    /// </summary>
+    public static LibraryExport? ForSelection(LibraryExport full, IEnumerable<string> folderPaths, IEnumerable<string> channelUrls,
+        IEnumerable<string> playlistUrls)
+    {
+        var roots = folderPaths.Select(p => p.Trim('/')).Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        bool InFolder(string? path)
+        {
+            var p = path?.Trim('/');
+            return !string.IsNullOrEmpty(p) && roots.Any(root => string.Equals(p, root, StringComparison.OrdinalIgnoreCase)
+                                                                 || p.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase));
+        }
+
+        var chosenChannels = new HashSet<string>(channelUrls, StringComparer.Ordinal);
+        var chosenPlaylists = new HashSet<string>(playlistUrls, StringComparer.Ordinal);
+        var folders = full.Folders.Where(f => InFolder(f.Path)).ToList();
+        var channels = full.Channels.Where(c => chosenChannels.Contains(c.Url) || InFolder(c.LibraryFolderPath)).ToList();
+        var channelSet = new HashSet<string>(channels.Select(c => c.Url), StringComparer.Ordinal);
+        var playlists = full.Playlists.Where(p => chosenPlaylists.Contains(p.Url) || InFolder(p.LibraryFolderPath)
+                                                  || (p.ChannelUrl != null && chosenChannels.Contains(p.ChannelUrl) && channelSet.Contains(p.ChannelUrl)))
+            .ToList();
+        if (folders.Count == 0 && channels.Count == 0 && playlists.Count == 0)
+            return null;
+
+        var parts = new List<string>();
+        if (roots.Count > 0)
+            parts.Add($"{roots.Count} library folder(s)");
+        if (chosenChannels.Count > 0)
+            parts.Add($"{full.Channels.Count(c => chosenChannels.Contains(c.Url))} channel(s)");
+        if (chosenPlaylists.Count > 0)
+            parts.Add($"{full.Playlists.Count(p => chosenPlaylists.Contains(p.Url))} playlist(s)");
+        return Build(full, folders, channels, playlists, v => InFolder(v.FolderPath), InFolder, "Chosen: " + string.Join(", ", parts));
+    }
+
+    /// <summary>
     /// The export of <paramref name="folders"/>, <paramref name="channels"/> and <paramref name="playlists"/>: their
     /// videos and the videos <paramref name="filedHere"/> takes, and what these use. Library folder paths that
     /// <paramref name="keepFolderPath"/> refuses are cleared, as those folders are not part of the export.

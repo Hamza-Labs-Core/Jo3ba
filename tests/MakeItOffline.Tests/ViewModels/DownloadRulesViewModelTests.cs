@@ -210,6 +210,19 @@ public sealed class DownloadRulesViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_WithTheConfirmationTurnedOff_ShouldDeleteAtOnce()
+    {
+        await AddRuleAsync("Gone at once", 0);
+        await _viewModel.EnsureLoadedAsync();
+        _viewModel.GetSettings = () => new AppSettings { ConfirmBeforeDeleteRuleOrSchedule = false };
+
+        await _viewModel.RequestDeleteRuleCommand.ExecuteAsync(_viewModel.Rules[0]);
+
+        _viewModel.IsDeleteConfirmOpen.Should().BeFalse();
+        (await _repository.GetAllAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task DeleteAndToggle_ShouldAskAndSave()
     {
         await AddRuleAsync("Gone soon", 0);

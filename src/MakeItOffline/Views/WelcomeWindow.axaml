@@ -90,6 +90,60 @@
                     </TextBlock>
                 </StackPanel>
 
+                <!-- The programs downloads need (first-run setup) -->
+                <Border Classes="Card" Padding="14">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{DynamicResource Loc.Welcome.ProgramsTitle}"
+                                   FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="{DynamicResource Loc.Welcome.ProgramsNote}" TextWrapping="Wrap"
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="yt-dlp" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding YtDlpStatus}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding IsIdle}">
+                                <Button Content="{DynamicResource Loc.Welcome.ChooseProgram}" Classes="SecondaryButton"
+                                        Tag="yt-dlp" Click="ChooseProgram_Click"
+                                        AutomationProperties.Name="{DynamicResource Loc.Welcome.ChooseYtDlp}"/>
+                                <Button Content="{DynamicResource Loc.Welcome.Install}" Classes="SecondaryButton"
+                                        Command="{Binding InstallYtDlpCommand}"
+                                        ToolTip.Tip="{DynamicResource Loc.Welcome.InstallYtDlpTip}"
+                                        AutomationProperties.Name="{DynamicResource Loc.Welcome.InstallYtDlp}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="FFmpeg" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding FFmpegStatus}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding IsIdle}">
+                                <Button Content="{DynamicResource Loc.Welcome.ChooseProgram}" Classes="SecondaryButton"
+                                        Tag="ffmpeg" Click="ChooseProgram_Click"
+                                        AutomationProperties.Name="{DynamicResource Loc.Welcome.ChooseFFmpeg}"/>
+                                <Button Content="{DynamicResource Loc.Welcome.Install}" Classes="SecondaryButton"
+                                        Command="{Binding InstallFFmpegCommand}"
+                                        ToolTip.Tip="{DynamicResource Loc.Welcome.InstallFFmpegTip}"
+                                        AutomationProperties.Name="{DynamicResource Loc.Welcome.InstallFFmpeg}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <TextBlock Text="{Binding ToolsMessage}" TextWrapping="Wrap" FontSize="12"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Loc.Welcome.LookAgain}" Classes="SecondaryButton"
+                                    Command="{Binding CheckToolsCommand}" IsEnabled="{Binding IsIdle}"
+                                    AutomationProperties.Name="{DynamicResource Loc.Welcome.LookAgainForPrograms}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
                 <!-- Key Features -->
                 <StackPanel Spacing="12">
                     <TextBlock Text="{DynamicResource Loc.Welcome.KeyFeatures}"

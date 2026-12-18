@@ -28,6 +28,8 @@ public static class SettingsDefaults
                 settings.ConfirmBeforeDeleteVideo = defaults.ConfirmBeforeDeleteVideo;
                 settings.ConfirmBeforeRemoveChannel = defaults.ConfirmBeforeRemoveChannel;
                 settings.ConfirmBeforeClearQueue = defaults.ConfirmBeforeClearQueue;
+                settings.ConfirmBeforeDeleteTagOrCollection = defaults.ConfirmBeforeDeleteTagOrCollection;
+                settings.ConfirmBeforeDeleteRuleOrSchedule = defaults.ConfirmBeforeDeleteRuleOrSchedule;
                 settings.ContinuousScrollMode = defaults.ContinuousScrollMode;
                 settings.EnableHoverPreview = defaults.EnableHoverPreview;
                 settings.LibraryCardSize = defaults.LibraryCardSize;
@@ -79,6 +81,10 @@ public static class SettingsDefaults
                     download.IgnoreAgeRestrictedErrors = defaults.Download.IgnoreAgeRestrictedErrors;
                     download.IgnoredMessages = defaults.Download.IgnoredMessages;
                     download.IgnoredMessagesAreRegex = defaults.Download.IgnoredMessagesAreRegex;
+                    download.NoOverwrites = defaults.Download.NoOverwrites;
+                    download.UseServerFileTime = defaults.Download.UseServerFileTime;
+                    download.InternetShortcut = defaults.Download.InternetShortcut;
+                    // Drop zones are made by the user, like download profiles: a reset keeps them
                     download.FileNames = defaults.Download.FileNames.Clone();
                     download.UseDownloadArchive = defaults.Download.UseDownloadArchive;
                     download.DownloadArchivePath = defaults.Download.DownloadArchivePath;
@@ -123,6 +129,7 @@ public static class SettingsDefaults
                 settings.Mirror = defaults.Mirror;
                 settings.VpnCountries = defaults.VpnCountries;
                 settings.VpnGateways = defaults.VpnGateways;
+                settings.OtherLogins = defaults.OtherLogins;
                 break;
 
             case SettingsSection.Library:
@@ -141,6 +148,8 @@ public static class SettingsDefaults
             case SettingsSection.Tools:
                 settings.YtDlpPath = defaults.YtDlpPath;
                 settings.FFmpegPath = defaults.FFmpegPath;
+                settings.JavaScriptRuntime = defaults.JavaScriptRuntime;
+                settings.JavaScriptRuntimePath = defaults.JavaScriptRuntimePath;
                 settings.Update.CheckForUpdatesOnStartup = defaults.Update.CheckForUpdatesOnStartup;
                 settings.Update.AutoUpdateYtDlp = defaults.Update.AutoUpdateYtDlp;
                 settings.Update.CheckForAppUpdatesOnStartup = defaults.Update.CheckForAppUpdatesOnStartup;
