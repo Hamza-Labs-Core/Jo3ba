@@ -19,6 +19,18 @@ public class DownloadQueueItem
     public string? DownloadSections { get; set; }
     public bool SkipLibrary { get; set; }
     public string? SaveFolder { get; set; }
+
+    /// <summary>Downloaded into the Temporary folder, emptied when the app closes. Added by SchemaRepair.</summary>
+    public bool IsTemporary { get; set; }
+
+    /// <summary>The yt-dlp <c>-f</c> picked for this download in Add Download; null follows the profile. Added by SchemaRepair.</summary>
+    public string? FormatSelector { get; set; }
+
+    /// <summary>Subtitle languages picked in Add Download (comma-separated); null follows the profile. Added by SchemaRepair.</summary>
+    public string? SubtitleLanguages { get; set; }
+
+    /// <summary>Whether a picked subtitle language is auto-generated, so auto subtitles are asked for. Added by SchemaRepair.</summary>
+    public bool AutoSubtitles { get; set; }
     public string? OutputFilePath { get; set; }
     public string? Title { get; set; }
     public string? ThumbnailUrl { get; set; }

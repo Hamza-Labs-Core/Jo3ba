@@ -353,27 +353,51 @@
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
                                        IsVisible="{Binding FormatListStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                            <Border Background="{DynamicResource AppBackgroundBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="6"
-                                    Padding="8"
-                                    MaxHeight="150"
-                                    IsVisible="{Binding AvailableVideoFormats.Count}">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FlowDirection="LeftToRight">
-                                    <ItemsControl ItemsSource="{Binding AvailableVideoFormats}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="services:VideoFormatEntry">
-                                                <TextBlock Text="{Binding Summary}"
-                                                           FontFamily="Cascadia Mono, Consolas, monospace"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                                           Margin="0,1"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Border>
+                            <!-- DL29: pick a format for this download -->
+                            <StackPanel Spacing="4" IsVisible="{Binding HasAvailableFormats}">
+                                <TextBlock Text="{DynamicResource Loc.Download.FormatForThisDownload}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <ComboBox x:Name="AddDownloadFormatBox"
+                                          AutomationProperties.Name="{DynamicResource Loc.Download.FormatForThisDownload}"
+                                          ToolTip.Tip="{DynamicResource Loc.Download.FormatForThisDownloadTip}"
+                                          ItemsSource="{Binding AvailableVideoFormats}"
+                                          SelectedItem="{Binding SelectedFormat}"
+                                          HorizontalAlignment="Stretch"
+                                          FlowDirection="LeftToRight">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FormatChoice">
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontFamily="Cascadia Mono, Consolas, monospace"
+                                                       FontSize="11"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <!-- DL29: tick the subtitle languages to save with this download -->
+                            <StackPanel Spacing="4" IsVisible="{Binding HasAvailableSubtitles}">
+                                <TextBlock Text="{DynamicResource Loc.Download.SubtitlesForThisDownload}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <Border Background="{DynamicResource AppBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="8,4"
+                                        MaxHeight="130">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl x:Name="AddDownloadSubtitleList" ItemsSource="{Binding AvailableSubtitles}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SubtitleChoice">
+                                                    <CheckBox Content="{Binding Label}"
+                                                              IsChecked="{Binding IsSelected}"
+                                                              AutomationProperties.Name="{Binding AutomationName}"
+                                                              FontSize="11" MinHeight="24"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <TextBlock Text="{DynamicResource Loc.Download.SubtitlesForThisDownloadNote}" FontSize="11"
+                                           Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
                         </StackPanel>
 
                         <StackPanel Spacing="5">
@@ -390,6 +414,11 @@
                                        Height="34" FontSize="12" Padding="12,4"/>
                             </Grid>
                             <CheckBox Content="{DynamicResource Loc.Main.ClassicModeDonTAdd}" IsChecked="{Binding SkipLibrary}"/>
+                            <CheckBox Content="{DynamicResource Loc.Download.TemporaryDownload}"
+                                      IsChecked="{Binding TemporaryDownload}"
+                                      IsEnabled="{Binding !SkipLibrary}"
+                                      AutomationProperties.Name="{DynamicResource Loc.Download.TemporaryDownload}"
+                                      ToolTip.Tip="{DynamicResource Loc.Download.TemporaryDownloadTip}"/>
                         </StackPanel>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">

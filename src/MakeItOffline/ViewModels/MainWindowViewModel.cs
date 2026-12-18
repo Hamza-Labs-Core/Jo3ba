@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.Import;
@@ -135,7 +136,26 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _newDownloadUrl = string.Empty;
 
-    public ObservableCollection<VideoFormatEntry> AvailableVideoFormats { get; } = new();
+    /// <summary>
+    /// The formats yt-dlp offers for the URL in Add Download (DL29). The first entry, "Profile's quality", follows the
+    /// profile or Settings; picking another downloads that format.
+    /// </summary>
+    public ObservableCollection<FormatChoice> AvailableVideoFormats { get; } = new();
+
+    /// <summary>The subtitle languages yt-dlp offers for the URL, to tick for this download (DL29).</summary>
+    public ObservableCollection<SubtitleChoice> AvailableSubtitles { get; } = new();
+
+    /// <summary>The format picked for this download; the first entry (or none) follows the profile.</summary>
+    [ObservableProperty]
+    private FormatChoice? _selectedFormat;
+
+    public bool HasAvailableFormats => AvailableVideoFormats.Count > 0;
+
+    public bool HasAvailableSubtitles => AvailableSubtitles.Count > 0;
+
+    /// <summary>Add Download: download into the library's Temporary folder, emptied when Jo3ba closes (LI25).</summary>
+    [ObservableProperty]
+    private bool _temporaryDownload;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ListFormatsCommand))]
@@ -146,6 +166,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool CanListFormats => !IsListingFormats;
 
+    /// <summary>The URL the lists are for; a changed URL clears them, so a pick never goes to another video.</summary>
+    private string? _listedUrl;
+
     [RelayCommand(CanExecute = nameof(CanListFormats))]
     private async Task ListFormatsAsync()
     {
@@ -155,20 +178,67 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        var url = NewDownloadUrl.Trim();
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "ListFormatsAndSubtitles", Url = url });
         IsListingFormats = true;
         FormatListStatus = Loc.T("MainWindow.FetchingAvailableFormats");
-        AvailableVideoFormats.Clear();
+        ClearFormatLists();
         try
         {
-            var (formats, error) = await FormatListingService.ListFormatsAsync(NewDownloadUrl, Settings);
-            foreach (var f in formats)
-                AvailableVideoFormats.Add(f);
-            FormatListStatus = error ?? $"Found {formats.Count} available format{(formats.Count == 1 ? "" : "s")}.";
+            var (choices, error) = await FormatListingService.ListAsync(url, Settings);
+            if (!string.Equals(NewDownloadUrl.Trim(), url, StringComparison.Ordinal))
+            {
+                _logger.LogInformation("The URL changed while its formats were listed; the list for {Url} is dropped", url);
+                return;
+            }
+
+            if (choices.Formats.Count > 0)
+            {
+                AvailableVideoFormats.Add(FormatChoice.ProfileQuality);
+                foreach (var format in choices.Formats)
+                    AvailableVideoFormats.Add(new FormatChoice(format));
+                SelectedFormat = AvailableVideoFormats[0];
+            }
+
+            foreach (var subtitle in choices.Subtitles)
+                AvailableSubtitles.Add(new SubtitleChoice(subtitle));
+            _listedUrl = url;
+            OnPropertyChanged(nameof(HasAvailableFormats));
+            OnPropertyChanged(nameof(HasAvailableSubtitles));
+            FormatListStatus = error ?? Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
         }
         finally
         {
             IsListingFormats = false;
         }
+    }
+
+    private void ClearFormatLists()
+    {
+        AvailableVideoFormats.Clear();
+        AvailableSubtitles.Clear();
+        SelectedFormat = null;
+        _listedUrl = null;
+        OnPropertyChanged(nameof(HasAvailableFormats));
+        OnPropertyChanged(nameof(HasAvailableSubtitles));
+    }
+
+    partial void OnNewDownloadUrlChanged(string value)
+    {
+        if (_listedUrl != null && !string.Equals(value?.Trim(), _listedUrl, StringComparison.Ordinal))
+        {
+            ClearFormatLists();
+            FormatListStatus = null;
+        }
+    }
+
+    /// <summary>What Add Download picked on top of the profile: the Temporary folder, a format, subtitle languages.</summary>
+    internal DownloadChoices PickedChoices()
+    {
+        var format = SelectedFormat?.Format?.Selector;
+        var (languages, automatic) = FormatListingService.SubtitleArguments(
+            AvailableSubtitles.Where(s => s.IsSelected).Select(s => s.Track));
+        return new DownloadChoices(TemporaryDownload && !SkipLibrary, format, languages, automatic);
     }
 
     public List<string> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
@@ -1210,9 +1280,10 @@ public partial class MainWindowViewModel : ViewModelBase
         ClipEndTime = string.Empty;
         ClipRangeError = null;
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
-        AvailableVideoFormats.Clear();
+        ClearFormatLists();
         FormatListStatus = null;
         SkipLibrary = false;
+        TemporaryDownload = false;
         SaveFolder = DownloadService.AppDownloadFolder(Settings);
         IsAddDownloadDialogOpen = true;
         NewDownloadUrl = url?.Trim() ?? string.Empty;
@@ -1277,8 +1348,9 @@ public partial class MainWindowViewModel : ViewModelBase
         ClipStartTime = string.Empty;
         ClipEndTime = string.Empty;
         ClipRangeError = null;
-        AvailableVideoFormats.Clear();
+        ClearFormatLists();
         FormatListStatus = null;
+        TemporaryDownload = false;
     }
 
     [RelayCommand]
@@ -1303,7 +1375,11 @@ public partial class MainWindowViewModel : ViewModelBase
             var url = NewDownloadUrl.Trim();
             var profile = SelectedProfile ?? ProfileChoice.UseSettings;
             var skipLibrary = SkipLibrary;
-            var saveFolder = SaveFolder;
+            var choices = PickedChoices();
+            // A temporary download goes into the Temporary folder, whatever folder was chosen
+            var saveFolder = choices.IsTemporary ? TemporaryVideos.FolderIn(DownloadService.AppDownloadFolder(Settings)) : SaveFolder;
+            ClearFormatLists();
+            TemporaryDownload = false;
             IsAddDownloadDialogOpen = false;
             NewDownloadUrl = string.Empty;
             ClipStartTime = string.Empty;
@@ -1321,7 +1397,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
             try
             {
-                if (skipLibrary || (!string.IsNullOrWhiteSpace(saveFolder) && saveFolder != DownloadService.AppDownloadFolder(Settings)))
+                if (!choices.IsEmpty)
+                {
+                    await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute),
+                        profile.Id, downloadSections, skipLibrary, saveFolder, choices);
+                }
+                else if (skipLibrary || (!string.IsNullOrWhiteSpace(saveFolder) && saveFolder != DownloadService.AppDownloadFolder(Settings)))
                 {
                     await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute),
                         profile.Id, downloadSections, skipLibrary, saveFolder);
@@ -1339,8 +1420,9 @@ public partial class MainWindowViewModel : ViewModelBase
                     await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute), profile.Id);
                 }
 
-                _logger.LogInformation("Download added: {Url}, Profile={Profile}, Clip={Clip}",
-                    url, profile.Name, downloadSections ?? "(full)");
+                _logger.LogInformation("Download added: {Url}, Profile={Profile}, Clip={Clip}, Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}",
+                    url, profile.Name, downloadSections ?? "(full)", choices.IsTemporary, choices.FormatSelector ?? "(profile)",
+                    choices.SubtitleLanguages ?? "(profile)");
                 NavigateToQueue();
             }
             catch (Exception ex)

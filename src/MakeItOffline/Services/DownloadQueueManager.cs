@@ -212,9 +212,15 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections, bool skipLibrary, string? saveFolder)
         => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder);
 
+    public Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections,
+        bool skipLibrary, string? saveFolder, Models.DownloadChoices choices)
+        => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder, choices);
+
     /// <returns>Whether it was added; false when it is already queued.</returns>
-    private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId, string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null)
+    private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId, string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null,
+        Models.DownloadChoices? choices = null)
     {
+        choices ??= Models.DownloadChoices.None;
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("AddToQueueAsync started: URL={Url}, Priority={Priority}, ProfileId={ProfileId}", url, priority, profileId?.ToString() ?? "none");
 
@@ -236,6 +242,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 SkipLibrary = skipLibrary,
                 SaveFolder = saveFolder,
                 DownloadSections = string.IsNullOrWhiteSpace(downloadSections) ? null : downloadSections.Trim(),
+                IsTemporary = choices.IsTemporary && !skipLibrary,
+                FormatSelector = string.IsNullOrWhiteSpace(choices.FormatSelector) ? null : choices.FormatSelector.Trim(),
+                SubtitleLanguages = string.IsNullOrWhiteSpace(choices.SubtitleLanguages) ? null : choices.SubtitleLanguages.Trim(),
+                AutoSubtitles = choices.AutoSubtitles,
                 BatchId = batchId,
                 Domain = ExtractDomain(url),
                 Status = Models.DownloadStatus.Queued,
@@ -274,6 +284,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 dbItem.QueuePosition,
                 profileId == null ? "settings" : $"{queueItem.ProfileName ?? "(not found)"} ({profileId})",
                 stopwatch.ElapsedMilliseconds);
+            if (!choices.IsEmpty)
+                _logger.LogInformation("Picked for {Url}: Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, Auto={Auto}",
+                    url, queueItem.IsTemporary, queueItem.FormatSelector ?? "(profile)", queueItem.SubtitleLanguages ?? "(profile)",
+                    queueItem.AutoSubtitles);
 
             // Start processing if not already running, unless the user paused everything
             if (!_isProcessing && !_pausedByUser)
@@ -1354,6 +1368,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             DownloadSections = item.DownloadSections,
             SkipLibrary = item.SkipLibrary,
             SaveFolder = item.SaveFolder,
+            IsTemporary = item.IsTemporary,
+            FormatSelector = item.FormatSelector,
+            SubtitleLanguages = item.SubtitleLanguages,
+            AutoSubtitles = item.AutoSubtitles,
             Title = item.Title,
             ThumbnailUrl = item.ThumbnailUrl,
             Status = MapToDbStatus(item.Status),
@@ -1420,6 +1438,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             DownloadSections = dbItem.DownloadSections,
             SkipLibrary = dbItem.SkipLibrary,
             SaveFolder = dbItem.SaveFolder,
+            IsTemporary = dbItem.IsTemporary,
+            FormatSelector = dbItem.FormatSelector,
+            SubtitleLanguages = dbItem.SubtitleLanguages,
+            AutoSubtitles = dbItem.AutoSubtitles,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
             ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",
