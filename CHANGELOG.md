@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Releases no longer include the `MakeItOffline-` archives with the old program name. A version up to 0.3.50-beta cannot update itself any more: download a `Jo3ba-` archive by hand.
+
 ## [0.3.53-beta] - 2026-12-18
 
 ### Added

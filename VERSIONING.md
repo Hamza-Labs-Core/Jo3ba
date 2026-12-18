@@ -35,14 +35,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#making-a-release) for the release steps an
 From 0.3.51-beta the archives are `Jo3ba-<OS>-<arch>` (`Jo3ba-Windows-x64.zip`, `Jo3ba-Linux-x64.tar.gz`,
 `Jo3ba-macOS-arm64.tar.gz`) and the program is `Jo3ba(.exe)`.
 
-For now, each release also has `MakeItOffline-<OS>-<arch>` archives: the same files plus a copy of the program named
-`MakeItOffline.Avalonia(.exe)`. They let the updater of 0.3.50-beta and older update to the new name; see
-[Self-update](docs/features/self-update.md#archives-with-the-old-name).
-
-Keep publishing the old names until no install of 0.3.50-beta or older is left, and at least until 0.3.55-beta. Then
-remove the `legacy-name` and `legacy-exe` lines and the "Lay out the archive with the old name" step from
-`release.yml`, and say in the release notes that versions up to 0.3.50-beta must be updated by hand. The fallbacks in
-`AppUpdateService` (`LegacyAssetPrefix`) and `AppUpdateApplier` (`ProgramRename`) can stay: they cost nothing.
+0.3.51-beta to 0.3.53-beta also published `MakeItOffline-<OS>-<arch>` archives, with a copy of the program named
+`MakeItOffline.Avalonia(.exe)`, so the updater of 0.3.50-beta and older could update to the new name. From
+0.3.54-beta they are no longer published: no install of 0.3.50-beta or older is left. Such a version must be updated
+by hand, by downloading a `Jo3ba-` archive. The fallbacks in `AppUpdateService` (`LegacyAssetPrefix`) and
+`AppUpdateApplier` (`ProgramRename`) stay: they cost nothing.
 
 ---
 

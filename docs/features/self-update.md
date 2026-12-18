@@ -29,8 +29,10 @@ running OS and processor:
 ### Archives with the old name
 
 Versions up to 0.3.50-beta look for `MakeItOffline-<OS>-<arch>` archives with a program named
-`MakeItOffline.Avalonia(.exe)` in them. So that they can still update, each release also has an archive with the old
-name. It holds the same files plus a copy of the program named `MakeItOffline.Avalonia(.exe)`.
+`MakeItOffline.Avalonia(.exe)` in them. Releases 0.3.51-beta to 0.3.53-beta also had an archive with the old name,
+holding the same files plus a copy of the program named `MakeItOffline.Avalonia(.exe)`, so those versions could still
+update. Later releases do not, so a version up to 0.3.50-beta must be updated by hand; what follows is how the update
+through those archives worked, and the fallbacks below still handle one.
 
 The old updater starts that copy with `--apply-update`. The copy is the new version, so the new `AppUpdateApplier`
 does the install (`ProgramRename` in `Services/AppUpdateApplier.cs`): when the staged files hold `Jo3ba(.exe)`, it
@@ -49,7 +51,7 @@ update is rolled back to a version from before the rename, the updater renames t
 The new updater looks for the `Jo3ba-` archive first and takes the `MakeItOffline-` one only when a release has no
 other. When the staged files hold only `MakeItOffline.Avalonia(.exe)`, it installs and starts that.
 
-[VERSIONING.md](../../VERSIONING.md#release-archives) says when the old names can go.
+[VERSIONING.md](../../VERSIONING.md#release-archives) has the history of the old names.
 
 On any other platform (for example an Intel Mac) the app can still find a newer version but cannot install it;
 it offers the release page instead.
