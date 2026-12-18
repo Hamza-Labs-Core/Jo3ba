@@ -82,6 +82,10 @@ public class SubscriptionDownloadSelectedTests
         _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(channels);
         _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(playlists);
         _subscriptions.Setup(s => s.GetSubscriptionStatsAsync()).ReturnsAsync(new SubscriptionStats());
+        // The view model's first load runs during construction (the mocks answer at once) and keeps only the ticks the
+        // screen already had, so it unticks these rows: tick them again once they are on the screen, as a user would
+        var ticked = channels.Where(c => c.IsCheckedForRun).Cast<object>()
+            .Concat(playlists.Where(p => p.IsCheckedForRun)).ToList();
         var settings = new AppSettings();
         var vm = new SubscriptionsViewModel(_subscriptions.Object, new BackgroundPollingService(_subscriptions.Object, settings), settings,
             checkRunner: _runner, queue: _queue.Object);
@@ -91,11 +95,11 @@ public class SubscriptionDownloadSelectedTests
         vm.Playlists.Clear();
         foreach (var playlist in playlists)
             vm.Playlists.Add(playlist);
-        vm.SelectedCheckCount = 0;
         foreach (var channel in channels)
-            vm.SelectedCheckCount += channel.IsCheckedForRun ? 1 : 0;
+            channel.IsCheckedForRun = ticked.Contains(channel);
         foreach (var playlist in playlists)
-            vm.SelectedCheckCount += playlist.IsCheckedForRun ? 1 : 0;
+            playlist.IsCheckedForRun = ticked.Contains(playlist);
+        vm.SelectedCheckCount = ticked.Count;
         return vm;
     }
 

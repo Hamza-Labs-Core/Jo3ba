@@ -62,7 +62,7 @@ public class BandwidthSettingsTests
 
         settings.ToYtDlpOptions(Thursday(12)).Should().Equal("--limit-rate", "256K");
         settings.ToYtDlpOptions(Thursday(8, 59)).Should().Equal("--limit-rate", "2048K");
-        settings.ToYtDlpOptions(Thursday(17)).Should().Equal("--limit-rate", "2048K", "the end is not part of the hours");
+        settings.ToYtDlpOptions(Thursday(17)).Should().Equal(new[] { "--limit-rate", "2048K" }, "the end is not part of the hours");
     }
 
     [Fact]
