@@ -232,13 +232,16 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>What Add Download picked on top of the profile: the Temporary folder, a format, subtitle languages.</summary>
+    /// <summary>
+    /// What Add Download picked on top of the profile: the Temporary folder, a format, subtitle languages and a file
+    /// name. A format string typed in the dialog wins over a format picked from the list.
+    /// </summary>
     internal DownloadChoices PickedChoices()
     {
-        var format = SelectedFormat?.Format?.Selector;
+        var format = string.IsNullOrWhiteSpace(DownloadFormatString) ? SelectedFormat?.Format?.Selector : DownloadFormatString.Trim();
         var (languages, automatic) = FormatListingService.SubtitleArguments(
             AvailableSubtitles.Where(s => s.IsSelected).Select(s => s.Track));
-        return new DownloadChoices(TemporaryDownload && !SkipLibrary, format, languages, automatic);
+        return new DownloadChoices(TemporaryDownload && !SkipLibrary, format, languages, automatic, ChosenFileName.Normalize(DownloadFileName));
     }
 
     public List<string> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
@@ -1262,6 +1265,22 @@ public partial class MainWindowViewModel : ViewModelBase
         OpenAddDownloadWithUrl(string.Empty);
     }
 
+    /// <summary>Optional yt-dlp format string (-f) in the Add Download dialog; empty uses the profile or Settings.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddDownloadOptionsError), nameof(HasAddDownloadOptionsError))]
+    private string _downloadFormatString = string.Empty;
+
+    /// <summary>Optional file name (without extension) in the Add Download dialog; empty names the file as usual.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddDownloadOptionsError), nameof(HasAddDownloadOptionsError))]
+    private string _downloadFileName = string.Empty;
+
+    /// <summary>Why the format string or the file name in Add Download cannot be used, or null.</summary>
+    public string? AddDownloadOptionsError =>
+        ProfileValidator.ValidateFormatString(DownloadFormatString) ?? ChosenFileName.Validate(DownloadFileName);
+
+    public bool HasAddDownloadOptionsError => AddDownloadOptionsError != null;
+
     /// <summary>Optional clip start timestamp (e.g. "0:30" or "00:01:15") in Add Download dialog.</summary>
     [ObservableProperty]
     private string _clipStartTime = string.Empty;
@@ -1285,6 +1304,8 @@ public partial class MainWindowViewModel : ViewModelBase
         ClipStartTime = string.Empty;
         ClipEndTime = string.Empty;
         ClipRangeError = null;
+        DownloadFormatString = string.Empty;
+        DownloadFileName = string.Empty;
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
         ClearFormatLists();
         FormatListStatus = null;
@@ -1354,6 +1375,8 @@ public partial class MainWindowViewModel : ViewModelBase
         ClipStartTime = string.Empty;
         ClipEndTime = string.Empty;
         ClipRangeError = null;
+        DownloadFormatString = string.Empty;
+        DownloadFileName = string.Empty;
         ClearFormatLists();
         FormatListStatus = null;
         TemporaryDownload = false;
@@ -1375,6 +1398,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         ClipRangeError = null;
 
+        if (AddDownloadOptionsError is { } optionsError)
+        {
+            _logger.LogWarning("Add download: the format or file name cannot be used ({Error})", optionsError);
+            return;
+        }
+
         // The queue shows the progress, and starts by itself
         if (_downloadQueueManager != null)
         {
@@ -1390,6 +1419,8 @@ public partial class MainWindowViewModel : ViewModelBase
             NewDownloadUrl = string.Empty;
             ClipStartTime = string.Empty;
             ClipEndTime = string.Empty;
+            DownloadFormatString = string.Empty;
+            DownloadFileName = string.Empty;
 
             // Already in the library or queue: the queue's dialog asks Download anyway / Skip / Open folder
             if (!skipLibrary && downloadSections == null &&
@@ -1426,9 +1457,9 @@ public partial class MainWindowViewModel : ViewModelBase
                     await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute), profile.Id);
                 }
 
-                _logger.LogInformation("Download added: {Url}, Profile={Profile}, Clip={Clip}, Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}",
+                _logger.LogInformation("Download added: {Url}, Profile={Profile}, Clip={Clip}, Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, FileName={FileName}",
                     url, profile.Name, downloadSections ?? "(full)", choices.IsTemporary, choices.FormatSelector ?? "(profile)",
-                    choices.SubtitleLanguages ?? "(profile)");
+                    choices.SubtitleLanguages ?? "(profile)", choices.FileName ?? "(usual)");
                 NavigateToQueue();
             }
             catch (Exception ex)
@@ -1445,6 +1476,8 @@ public partial class MainWindowViewModel : ViewModelBase
             VpnRoute = VpnRoutes.Selection(SelectedVpnRoute),
             ProfileId = SelectedProfile?.Id,
             DownloadSections = downloadSections,
+            FormatSelector = PickedChoices().FormatSelector,
+            FileName = ChosenFileName.Normalize(DownloadFileName),
             SkipLibrary = SkipLibrary,
             SaveFolder = SaveFolder,
             Title = "Fetching video info...",

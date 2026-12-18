@@ -1191,6 +1191,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("home");
         await DoAsync("open", "add-download");
         await LookAsync();
+        // A file name a file can't have, and a format that is not closed, show why
+        await DoAsync("type", "File name (optional)", "a:b");
+        await DoAsync("wait", "text:can't contain any of these characters");
+        await LookAsync();
+        await DoAsync("clear", "File name (optional)");
+        await DoAsync("type", "Format (optional)", "137+140(");
+        await DoAsync("wait", "text:is not closed");
+        await DoAsync("clear", "Format (optional)");
         await DoAsync("set", "Download profile", "720p");
         // The formats and subtitles of a video, listed to pick from (a "formats…" video has both)
         await DoAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=formats0002");
@@ -1316,6 +1324,14 @@ internal sealed class Tour(AppFixture app)
         await FileNamesAsync();
         await DoAsync("set", "expander:Advanced: unfinished files", "on");
         await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
+        await DoAsync("set", "expander:Advanced: errors and warnings to ignore", "on");
+        // A list line that is not a regular expression shows its problem
+        await DoAsync("set", "Lines are regular expressions", "on");
+        await DoAsync("type", "Other errors and warnings to ignore", "(");
+        await DoAsync("wait", "text:is not a regular expression");
+        await LookAsync();
+        await DoAsync("type", "Other errors and warnings to ignore", "Some formats may be missing");
+        await DoAsync("set", "Lines are regular expressions", "off");
         await DoAsync("set", "Use yt-dlp download archive", "on");
         await DoAsync("click", "button:aria2c (8 connections)");
         await LookAsync();
@@ -1531,6 +1547,16 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "Profile remove chapters matching", "(");
         await LookAsync();
         await DoAsync("type", "Profile remove chapters matching", "(?i)intro|outro");
+        await LookAsync();
+        // Format string, remux, re-encode, thumbnails and fragments
+        await DoAsync("type", "Profile format string", "bv*[height<=720");
+        await DoAsync("wait", "text:is not closed");
+        await LookAsync();
+        await DoAsync("type", "Profile format string", "bv*[height<=720]+ba/b");
+        await DoAsync("set", "Profile remux video", "mkv");
+        await DoAsync("set", "Profile re-encode video", "mp4");
+        await DoAsync("set", "Profile thumbnail format", "png");
+        await DoAsync("set", "Profile fragments at the same time", "4");
         await LookAsync();
         await DoAsync("check", "Audio only");
         await DoAsync("vm", "set", "ProfileEditor.ErrorMessage", "Example");

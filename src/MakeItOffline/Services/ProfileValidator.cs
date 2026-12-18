@@ -36,6 +36,11 @@ public static class ProfileValidator
             ?? FileNameTemplate.ValidateRules(profile.GetFileNameRules())
             ?? ValidateCustomArguments(profile.CustomArguments)
             ?? ValidateRemoveChapters(profile.RemoveChapters)
+            ?? ValidateFormatString(profile.FormatString)
+            ?? ValidateRemuxVideo(profile.RemuxVideo)
+            ?? ValidateRecodeVideo(profile.RecodeVideo)
+            ?? ValidateConvertThumbnails(profile.ConvertThumbnails)
+            ?? ValidateConcurrentFragments(profile.ConcurrentFragments)
             ?? ValidateExternalDownloader(profile.ExternalDownloader)
             ?? ValidateExternalDownloaderArgs(profile.ExternalDownloaderArgs, profile.ExternalDownloader);
     }
@@ -130,6 +135,83 @@ public static class ProfileValidator
             return Loc.F("Profile.RemoveChaptersNotValid", ex.Message);
         }
     }
+
+    public const int MaxFormatStringLength = 200;
+
+    /// <summary>The containers --remux-video can make, as yt-dlp lists them.</summary>
+    public static readonly IReadOnlyList<string> RemuxFormats =
+        ["avi", "flv", "gif", "mkv", "mov", "mp4", "webm", "aac", "aiff", "alac", "flac", "m4a", "mka", "mp3", "ogg", "opus", "vorbis", "wav"];
+
+    /// <summary>The formats --recode-video can make (the same list as --remux-video).</summary>
+    public static IReadOnlyList<string> RecodeFormats => RemuxFormats;
+
+    /// <summary>The formats --convert-thumbnails can make.</summary>
+    public static readonly IReadOnlyList<string> ThumbnailFormats = ["jpg", "png", "webp"];
+
+    /// <summary>
+    /// A yt-dlp format string (-f), such as <c>bv*[height&lt;=720]+ba/b</c> or <c>137+140</c>: one word, brackets and
+    /// parentheses closed, no quotes or control characters, and not an option.
+    /// </summary>
+    public static string? ValidateFormatString(string? format)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            return null;
+        var trimmed = format.Trim();
+        if (trimmed.Length > MaxFormatStringLength)
+            return Loc.F("Profile.FormatStringTooLong", MaxFormatStringLength);
+        if (trimmed.StartsWith('-') || trimmed.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\'' or '`' or '\\'))
+            return Loc.T("Profile.FormatStringBadCharacters");
+
+        var open = new Stack<char>();
+        foreach (var c in trimmed)
+        {
+            if (c is '[' or '(')
+                open.Push(c);
+            else if (c is ']' or ')')
+            {
+                if (open.Count == 0 || open.Pop() != (c == ']' ? '[' : '('))
+                    return Loc.T("Profile.FormatStringNotClosed");
+            }
+        }
+
+        return open.Count == 0 ? null : Loc.T("Profile.FormatStringNotClosed");
+    }
+
+    /// <summary>
+    /// --remux-video: a container ("mp4"), or rules from source to container ("aac>m4a/mov>mp4/mkv") as yt-dlp takes them.
+    /// </summary>
+    public static string? ValidateRemuxVideo(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        foreach (var rule in value.Trim().Split('/'))
+        {
+            var parts = rule.Split('>');
+            if (parts.Length > 2 || parts.Any(p => p.Length == 0 || !p.All(char.IsAsciiLetterOrDigit)) ||
+                !RemuxFormats.Contains(parts[^1].ToLowerInvariant()))
+            {
+                return Loc.F("Profile.RemuxNotValid", string.Join(", ", RemuxFormats));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>--recode-video: a format (or source rules, as for remuxing).</summary>
+    public static string? ValidateRecodeVideo(string? value) =>
+        ValidateRemuxVideo(value) == null ? null : Loc.F("Profile.RecodeNotValid", string.Join(", ", RecodeFormats));
+
+    /// <summary>--convert-thumbnails: jpg, png or webp.</summary>
+    public static string? ValidateConvertThumbnails(string? value) =>
+        string.IsNullOrWhiteSpace(value) || ThumbnailFormats.Contains(value.Trim().ToLowerInvariant())
+            ? null
+            : Loc.F("Profile.ConvertThumbnailsNotValid", string.Join(", ", ThumbnailFormats));
+
+    /// <summary>Fragments at the same time: empty (Settings) or 1 to <see cref="Models.DownloadSettings.MaxConcurrentFragments"/>.</summary>
+    public static string? ValidateConcurrentFragments(int? fragments) =>
+        fragments is null or (>= 1 and <= Models.DownloadSettings.MaxConcurrentFragments)
+            ? null
+            : Loc.F("Profile.ConcurrentFragmentsRange", Models.DownloadSettings.MaxConcurrentFragments);
 
     /// <summary>
     /// Extra yt-dlp options: each one starts with '-', values may be quoted, and none of

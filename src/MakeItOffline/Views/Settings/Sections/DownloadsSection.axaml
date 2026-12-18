@@ -64,6 +64,14 @@
                            Value="{Binding Settings.PerDomainConcurrentLimit}"/>
         </settings:SettingRow>
 
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.FragmentsAtTheSameTime}"
+                             Description="{DynamicResource Loc.Settings.Downloads.FragmentsDescription}"
+                             Keywords="concurrent fragments -N parallel dash hls speed">
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.FragmentsAtTheSameTime}" Width="120"
+                           Minimum="1" Maximum="16" Increment="1" FormatString="0"
+                           Value="{Binding Settings.Download.ConcurrentFragments}"/>
+        </settings:SettingRow>
+
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloads}"
                              Description="{DynamicResource Loc.Settings.Downloads.PauseBetweenDownloadsRandom}"
                              Keywords="delay wait throttle seconds random sleep between"
@@ -166,8 +174,89 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SaveDubbedAudioTracks}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.DownloadDubs}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.EmbedThumbnail}"
+                             Description="{DynamicResource Loc.Settings.Downloads.EmbedThumbnailDescription}"
+                             Keywords="embed thumbnail cover art picture --embed-thumbnail">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.EmbedThumbnail}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.EmbedThumbnail}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.EmbedMetadata}"
+                             Description="{DynamicResource Loc.Settings.Downloads.EmbedMetadataDescription}"
+                             Keywords="embed metadata tags title chapters --embed-metadata">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.EmbedMetadata}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.EmbedMetadata}"/>
+        </settings:SettingRow>
         <TextBlock Classes="SettingsNote" Margin="0,6,0,0"
                    Text="{DynamicResource Loc.Settings.Downloads.SubtitlesHaveTheirOwnPage}"/>
+
+        <!-- Where the files saved with each video end up: next to it, in a sub-folder (Tartube's), or deleted -->
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Downloads.WhereTheyGo}"/>
+        <TextBlock Classes="SettingsNote" Margin="0,0,0,4"
+                   Text="{DynamicResource Loc.Settings.Downloads.WhereTheyGoNote}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.ThumbnailPlacement}"
+                             Description="{DynamicResource Loc.Settings.Downloads.ThumbnailPlacementDescription}"
+                             Keywords="thumbnail sub-folder .thumbs move delete keep">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ThumbnailPlacement}" Width="240"
+                      ItemsSource="{Binding SettingsScreen.CompanionPlacementChoices}" SelectedIndex="{Binding SettingsScreen.ThumbnailPlacementIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DescriptionPlacement}"
+                             Description="{DynamicResource Loc.Settings.Downloads.DataPlacementDescription}"
+                             Keywords="description sub-folder .data move delete keep">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.DescriptionPlacement}" Width="240"
+                      ItemsSource="{Binding SettingsScreen.CompanionPlacementChoices}" SelectedIndex="{Binding SettingsScreen.DescriptionPlacementIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.InfoJsonPlacement}"
+                             Description="{DynamicResource Loc.Settings.Downloads.DataPlacementDescription}"
+                             Keywords="info json metadata sub-folder .data move delete keep">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.InfoJsonPlacement}" Width="240"
+                      ItemsSource="{Binding SettingsScreen.CompanionPlacementChoices}" SelectedIndex="{Binding SettingsScreen.InfoJsonPlacementIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.SubtitlePlacement}"
+                             Description="{DynamicResource Loc.Settings.Downloads.SubtitlePlacementDescription}"
+                             Keywords="subtitles sub-folder .subs move delete keep">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SubtitlePlacement}" Width="240"
+                      ItemsSource="{Binding SettingsScreen.CompanionPlacementChoices}" SelectedIndex="{Binding SettingsScreen.SubtitlePlacementIndex}"/>
+        </settings:SettingRow>
+
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedIgnoredErrors}">
+            <StackPanel>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.IgnoreNotFound}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.IgnoreNotFoundDescription}"
+                                     Keywords="ignore error 404 not found skip">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.IgnoreNotFound}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Download.IgnoreNotFoundErrors}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.IgnoreCopyright}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.IgnoreCopyrightDescription}"
+                                     Keywords="ignore error copyright blocked skip">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.IgnoreCopyright}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Download.IgnoreCopyrightErrors}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.IgnoreAgeRestricted}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.IgnoreAgeRestrictedDescription}"
+                                     Keywords="ignore error age restricted sign in skip">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.IgnoreAgeRestricted}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Download.IgnoreAgeRestrictedErrors}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Downloads.IgnoredMessages}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.IgnoredMessagesDescription}"
+                                     Keywords="ignore errors warnings messages list text regex">
+                    <StackPanel Spacing="4">
+                        <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.IgnoredMessages}" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 MinHeight="70" FlowDirection="LeftToRight"
+                                 Text="{Binding SettingsScreen.IgnoredMessages}"/>
+                        <TextBlock Text="{Binding SettingsScreen.IgnoredMessagesProblem}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                                   IsVisible="{Binding SettingsScreen.IgnoredMessagesProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.IgnoredMessagesAreRegex}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.IgnoredMessagesAreRegexDescription}"
+                                     Keywords="regular expression regex pattern">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.IgnoredMessagesAreRegex}" OnContent="" OffContent=""
+                                  IsChecked="{Binding SettingsScreen.IgnoredMessagesAreRegex}"/>
+                </settings:SettingRow>
+            </StackPanel>
+        </Expander>
 
         <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedYtDlpWaits}">
             <StackPanel>

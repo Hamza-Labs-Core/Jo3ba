@@ -981,6 +981,11 @@ public class LibraryExportService : ILibraryExportService
             SponsorBlockMode = profile.SponsorBlockMode,
             SplitChapters = profile.SplitChapters,
             RemoveChapters = profile.RemoveChapters,
+            FormatString = profile.FormatString,
+            RemuxVideo = profile.RemuxVideo,
+            RecodeVideo = profile.RecodeVideo,
+            ConvertThumbnails = profile.ConvertThumbnails,
+            ConcurrentFragments = profile.ConcurrentFragments,
             PlaylistStart = profile.PlaylistStart,
             PlaylistEnd = profile.PlaylistEnd,
             MaxNewDownloads = profile.MaxNewDownloads,
@@ -1206,6 +1211,11 @@ public class LibraryExportService : ILibraryExportService
         profile.SponsorBlockMode = export.SponsorBlockMode;
         profile.SplitChapters = export.SplitChapters;
         profile.RemoveChapters = export.RemoveChapters;
+        profile.FormatString = export.FormatString;
+        profile.RemuxVideo = export.RemuxVideo;
+        profile.RecodeVideo = export.RecodeVideo;
+        profile.ConvertThumbnails = export.ConvertThumbnails;
+        profile.ConcurrentFragments = export.ConcurrentFragments;
         profile.PlaylistStart = export.PlaylistStart;
         profile.PlaylistEnd = export.PlaylistEnd;
         profile.MaxNewDownloads = export.MaxNewDownloads;

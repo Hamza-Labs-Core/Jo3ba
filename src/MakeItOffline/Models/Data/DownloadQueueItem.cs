@@ -17,13 +17,16 @@ public class DownloadQueueItem
 
     /// <summary>Optional yt-dlp <c>--download-sections</c> range (e.g. <c>*01:30-03:00</c>). Added by SchemaRepair.</summary>
     public string? DownloadSections { get; set; }
+
+    /// <summary>The file name chosen for this download, without extension; null names it as usual. Added by SchemaRepair.</summary>
+    public string? FileName { get; set; }
     public bool SkipLibrary { get; set; }
     public string? SaveFolder { get; set; }
 
     /// <summary>Downloaded into the Temporary folder, emptied when the app closes. Added by SchemaRepair.</summary>
     public bool IsTemporary { get; set; }
 
-    /// <summary>The yt-dlp <c>-f</c> picked for this download in Add Download; null follows the profile. Added by SchemaRepair.</summary>
+    /// <summary>The yt-dlp <c>-f</c> picked or typed for this download in Add Download; null follows the profile. Added by SchemaRepair.</summary>
     public string? FormatSelector { get; set; }
 
     /// <summary>Subtitle languages picked in Add Download (comma-separated); null follows the profile. Added by SchemaRepair.</summary>

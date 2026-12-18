@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A format string (`-f`) in download profiles and in Add Download, next to the extra arguments. It is checked before it is used and wins over the quality; in Add Download it also wins over a format picked from the list.
+- **Remux video**, **Re-encode video** and the thumbnail format in download profiles (`--remux-video`, `--recode-video`, `--convert-thumbnails`).
+- **Fragments at the same time** (`-N`) in Settings → Downloads, with a per-profile override.
+- **Embed the thumbnail** and **Embed video details** in Settings → Downloads, for downloads without a profile.
+- Settings → Downloads → **Where these files go**: video details, description, thumbnail and subtitles each stay next to the video, go in a `.data`, `.thumbs` or `.subs` sub-folder, or are deleted after the download. The library scan, the player, moving and renaming find files in those sub-folders.
+- Settings → Downloads → **Advanced: errors and warnings to ignore**: videos not found, copyright and age-restriction errors, and your own list of texts or regular expressions. A download whose error is on the list is skipped instead of failing, and listed warnings are not shown. A few harmless YouTube warnings are on the list by default.
+- **File name** in Add Download names the downloaded file, checked with the library's file-name rules.
+- **Also for playlists** under the known-video stop limit in Settings → Subscriptions.
 - Favourite playlists and library folders, like favourite channels: **★ Favourite** in a playlist's menus and **Mark as favourite** in a library folder's menu. New videos of a favourite channel, playlist or folder (or a folder inside one) are marked favourite.
 - **Mark all as downloaded** and **Mark all as not downloaded** in the Library menus of channels and playlists. Files are not touched.
 - A video's **Details…** can be edited: its description and marks (**Save properties**), and **Change file…** picks the file on disk that is this video.

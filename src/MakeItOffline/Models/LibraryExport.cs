@@ -375,6 +375,11 @@ public class ExportDownloadProfile
     public SponsorBlockMode? SponsorBlockMode { get; set; }
     public bool SplitChapters { get; set; }
     public string? RemoveChapters { get; set; }
+    public string? FormatString { get; set; }
+    public string? RemuxVideo { get; set; }
+    public string? RecodeVideo { get; set; }
+    public string? ConvertThumbnails { get; set; }
+    public int? ConcurrentFragments { get; set; }
     public int? PlaylistStart { get; set; }
     public int? PlaylistEnd { get; set; }
     public int? MaxNewDownloads { get; set; }

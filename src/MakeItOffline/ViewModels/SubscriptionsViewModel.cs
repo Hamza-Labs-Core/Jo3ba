@@ -1867,12 +1867,21 @@ public partial class SubscriptionsViewModel : ViewModelBase
         ChannelVideos.Clear();
     }
 
-    private async Task ShowCheckStatusAsync(string message, int durationMs = 3000)
+    /// <summary>Which message <see cref="ShowCheckStatusAsync"/> showed last: only its own timer hides it.</summary>
+    private int _checkStatusShown;
+
+    /// <summary>
+    /// Shows <paramref name="message"/> for <paramref name="durationMs"/>. A message shown later stays up for its own
+    /// time: the timer of an earlier, shorter message does not hide it.
+    /// </summary>
+    internal async Task ShowCheckStatusAsync(string message, int durationMs = 3000)
     {
+        var shown = Interlocked.Increment(ref _checkStatusShown);
         CheckStatusMessage = message;
         IsCheckStatusVisible = true;
         await Task.Delay(durationMs);
-        IsCheckStatusVisible = false;
+        if (Volatile.Read(ref _checkStatusShown) == shown)
+            IsCheckStatusVisible = false;
     }
 
     private void UpdateParallelCheckMessage(ConcurrentDictionary<string, byte> activeKeys)

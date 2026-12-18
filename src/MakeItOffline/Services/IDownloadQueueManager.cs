@@ -36,7 +36,8 @@ public interface IDownloadQueueManager
     Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections, bool skipLibrary, string? saveFolder);
 
     /// <summary>
-    /// Adds a download with what Add Download picked for it: the Temporary folder, a format and subtitle languages.
+    /// Adds a download with what Add Download picked for it: the Temporary folder, a format (picked or typed), subtitle
+    /// languages and a file name of its own. All are kept across restarts.
     /// </summary>
     Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections,
         bool skipLibrary, string? saveFolder, Models.DownloadChoices choices)

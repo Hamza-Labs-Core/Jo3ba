@@ -2,20 +2,24 @@ namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
 /// What Add Download picked for one download, on top of its profile: the Temporary folder (LI25), a format and
-/// subtitle languages from the lists fetched before downloading (DL29). Kept with the queued download across restarts.
+/// subtitle languages from the lists fetched before downloading (DL29) or a format string typed in (DL6), and a file
+/// name of its own (DL60). Kept with the queued download across restarts.
 /// </summary>
 /// <param name="IsTemporary">Download into the Temporary folder, emptied when the app closes.</param>
 /// <param name="FormatSelector">The yt-dlp <c>-f</c> for this download; null follows the profile or Settings.</param>
 /// <param name="SubtitleLanguages">Subtitle languages to save, comma-separated; null follows the profile or Settings.</param>
 /// <param name="AutoSubtitles">Whether a picked language is only auto-generated.</param>
+/// <param name="FileName">The file name, without extension (see <see cref="Services.ChosenFileName"/>); null names the file with the file-name rules.</param>
 public sealed record DownloadChoices(
     bool IsTemporary = false,
     string? FormatSelector = null,
     string? SubtitleLanguages = null,
-    bool AutoSubtitles = false)
+    bool AutoSubtitles = false,
+    string? FileName = null)
 {
     /// <summary>Nothing picked: the download follows its profile and Settings.</summary>
     public static readonly DownloadChoices None = new();
 
-    public bool IsEmpty => !IsTemporary && string.IsNullOrWhiteSpace(FormatSelector) && string.IsNullOrWhiteSpace(SubtitleLanguages);
+    public bool IsEmpty => !IsTemporary && string.IsNullOrWhiteSpace(FormatSelector) && string.IsNullOrWhiteSpace(SubtitleLanguages) &&
+                           string.IsNullOrWhiteSpace(FileName);
 }

@@ -411,6 +411,111 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Profiles_FormatAndConversions_ShouldBeSavedAndUsed()
+    {
+        try
+        {
+            await PageAsync("Quality & formats");
+            await app.RunAsync("click", "button:New profile");
+            await app.RunAsync("type", "Profile name", "Remuxed 720p");
+            await app.RunAsync("type", "Profile format string", "bv*[height<=720]+ba/b");
+            await app.RunAsync("set", "Profile remux video", "mkv");
+            await app.RunAsync("set", "Profile thumbnail format", "png");
+            await app.RunAsync("set", "Profile fragments at the same time", "3");
+            await app.RunAsync("click", "button:Save profile");
+            await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("Remuxed 720p") != null), "the profile is saved");
+
+            var saved = FindProfile("Remuxed 720p")!;
+            saved.FormatString.Should().Be("bv*[height<=720]+ba/b");
+            saved.RemuxVideo.Should().Be("mkv");
+            saved.RecodeVideo.Should().BeNull();
+            saved.ConvertThumbnails.Should().Be("png");
+            saved.ConcurrentFragments.Should().Be(3);
+
+            const string id = "profremux01";
+            await DownloadAsync(id, "Remuxed 720p");
+            var line = await WaitForYtDlpAsync(id, "--remux-video mkv");
+            line.Should().Contain("bv*[height<=720]+ba/b").And.Contain("--convert-thumbnails png").And.NotContain("--recode-video");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Quality");
+            if (FindProfile("Remuxed 720p") != null)
+            {
+                await app.RunAsync("click", $"{Profiles} >> row:Remuxed 720p >> Delete");
+                await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("Remuxed 720p") == null), "the profile is deleted");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Downloads_EmbedFragmentsPlacesAndIgnoredErrors_ShouldBeSavedAndUsed()
+    {
+        var original = app.ReadSettings();
+        try
+        {
+            await PageAsync("Downloads");
+            await app.RunAsync("set", "Fragments at the same time", "4");
+            await app.RunAsync("set", "Embed the thumbnail", "on");
+            await app.RunAsync("set", "Embed video details", "on");
+            await app.RunAsync("set", "Video details (.info.json)", "In a sub-folder");
+            await app.RunAsync("set", "Description file", "Deleted after the download");
+            await app.RunAsync("set", "expander:Advanced: errors and warnings to ignore", "on");
+            await app.RunAsync("set", "Ignore videos not found (HTTP 404)", "on");
+            await app.RunAsync("type", "Other errors and warnings to ignore", "private video");
+            await SaveAsync();
+
+            var download = app.ReadSettings().Download;
+            download.ConcurrentFragments.Should().Be(4);
+            download.EmbedThumbnail.Should().BeTrue();
+            download.EmbedMetadata.Should().BeTrue();
+            download.InfoJsonPlacement.Should().Be(CompanionPlacement.SubFolder);
+            download.DescriptionPlacement.Should().Be(CompanionPlacement.DeleteAfterDownload);
+            download.ThumbnailPlacement.Should().Be(CompanionPlacement.NextToVideo);
+            download.IgnoreNotFoundErrors.Should().BeTrue();
+            download.IgnoredMessages.Should().Be("private video");
+
+            const string id = "embedfrag01";
+            await DownloadAsync(id);
+            var line = await WaitForYtDlpAsync(id, "--embed-thumbnail");
+            line.Should().Contain("--embed-metadata").And.Contain("-N 4");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Downloads");
+            await app.RunAsync("click", "button:Reset Downloads to defaults");
+            // The reset also puts back the default download folder: the other tests use the fixture's folder
+            await app.RunAsync("type", "textbox:Download Folder", original.DownloadFolder);
+            await SaveAsync();
+            app.ReadSettings().DownloadFolder.Should().Be(original.DownloadFolder);
+        }
+    }
+
+    [Fact]
+    public async Task Subscriptions_KnownVideoLimitForPlaylists_ShouldBeSaved()
+    {
+        try
+        {
+            await PageAsync("Subscriptions");
+            await app.RunAsync("set", "Stop after known videos", "5");
+            await app.RunAsync("set", "Also for playlists", "on");
+            await SaveAsync();
+
+            var settings = app.ReadSettings();
+            settings.StopCheckAfterKnownVideos.Should().Be(5);
+            settings.StopPlaylistCheckAfterKnownVideos.Should().BeTrue();
+        }
+        finally
+        {
+            await app.RunAsync("set", "Also for playlists", "off");
+            await app.RunAsync("set", "Stop after known videos", "0");
+            await SaveAsync();
+        }
+    }
+
+    [Fact]
     public async Task Changes_ShouldBeSavedWithoutAButton()
     {
         await PageAsync("Subscriptions");

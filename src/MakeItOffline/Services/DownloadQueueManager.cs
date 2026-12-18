@@ -246,6 +246,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 FormatSelector = string.IsNullOrWhiteSpace(choices.FormatSelector) ? null : choices.FormatSelector.Trim(),
                 SubtitleLanguages = string.IsNullOrWhiteSpace(choices.SubtitleLanguages) ? null : choices.SubtitleLanguages.Trim(),
                 AutoSubtitles = choices.AutoSubtitles,
+                FileName = ChosenFileName.Normalize(choices.FileName),
                 BatchId = batchId,
                 Domain = ExtractDomain(url),
                 Status = Models.DownloadStatus.Queued,
@@ -285,9 +286,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 profileId == null ? "settings" : $"{queueItem.ProfileName ?? "(not found)"} ({profileId})",
                 stopwatch.ElapsedMilliseconds);
             if (!choices.IsEmpty)
-                _logger.LogInformation("Picked for {Url}: Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, Auto={Auto}",
+                _logger.LogInformation("Picked for {Url}: Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, Auto={Auto}, FileName={FileName}",
                     url, queueItem.IsTemporary, queueItem.FormatSelector ?? "(profile)", queueItem.SubtitleLanguages ?? "(profile)",
-                    queueItem.AutoSubtitles);
+                    queueItem.AutoSubtitles, queueItem.FileName ?? "(usual)");
 
             // Start processing if not already running, unless the user paused everything
             if (!_isProcessing && !_pausedByUser)
@@ -1246,6 +1247,19 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     // Being stopped is not a failure
                     item.CancellationTokenSource?.Token.ThrowIfCancellationRequested();
 
+                    // An error Settings ignore skips the video: no retry, and it is not counted as failed
+                    if (item.IgnoredError != null)
+                    {
+                        stopwatch.Stop();
+                        item.Status = Models.DownloadStatus.Cancelled;
+                        item.CompletedDate = DateTime.UtcNow;
+                        item.RetryCount = attempt - 1;
+                        item.NextRetryAt = null;
+                        _logger.LogInformation("Download skipped, its error is ignored in Settings: Title={Title}, QueueId={QueueId}, Error={Error}",
+                            item.Title, item.QueueId, item.IgnoredError);
+                        break;
+                    }
+
                     // Check if error is retryable
                     var errorType = item.ErrorType;
                     var isRetryable = DownloadService.IsRetryableError(errorType);
@@ -1384,6 +1398,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             VpnRoute = item.VpnRoute,
             ProfileId = item.ProfileId,
             DownloadSections = item.DownloadSections,
+            FileName = item.FileName,
             SkipLibrary = item.SkipLibrary,
             SaveFolder = item.SaveFolder,
             IsTemporary = item.IsTemporary,
@@ -1454,6 +1469,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             VpnRoute = dbItem.VpnRoute,
             ProfileId = dbItem.ProfileId,
             DownloadSections = dbItem.DownloadSections,
+            FileName = dbItem.FileName,
             SkipLibrary = dbItem.SkipLibrary,
             SaveFolder = dbItem.SaveFolder,
             IsTemporary = dbItem.IsTemporary,

@@ -180,6 +180,58 @@ public sealed class KnownVideoLimitTests : IDisposable
         output.Count(l => l.Contains("Playlists are not in date order", StringComparison.Ordinal)).Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(SubscriptionServiceTests.ChannelCheck.Background)]
+    [InlineData(SubscriptionServiceTests.ChannelCheck.Details)]
+    [InlineData(SubscriptionServiceTests.ChannelCheck.Streaming)]
+    public async Task CheckPlaylist_WithTheLimitOnForPlaylists_ShouldStopAfterNKnownVideosInARow(SubscriptionServiceTests.ChannelCheck check)
+    {
+        _settings.StopCheckAfterKnownVideos = 2;
+        _settings.StopPlaylistCheckAfterKnownVideos = true;
+        var playlist = await _playlists.AddAsync(new Playlist
+        {
+            Url = "https://www.youtube.com/playlist?list=newestfirst",
+            Name = "Newest first",
+            IsSubscribed = true,
+            CreatedAt = DateTime.UtcNow
+        });
+        // New, Known, New, Known, Known, New: the last comes after 2 known ones in a row
+        string[] ids = ["new00000001", "kno00000002", "new00000003", "kno00000004", "kno00000005", "new00000006"];
+        foreach (var id in ids.Where(i => i.StartsWith("kno", StringComparison.Ordinal)))
+            await AddDownloadedAsync(id);
+        var service = new SubscriptionService(_channels, _playlists, _videos, _settings, Returning(_ => ids));
+        var output = new List<string>();
+
+        string[] found;
+        bool stopped;
+        switch (check)
+        {
+            case SubscriptionServiceTests.ChannelCheck.Background:
+                found = (await service.CheckPlaylistForNewVideosAsync(playlist.Id)).Select(v => v.Url).ToArray();
+                stopped = true;
+                break;
+            case SubscriptionServiceTests.ChannelCheck.Details:
+                var details = await service.CheckPlaylistForNewVideosWithDetailsAsync(playlist.Id);
+                found = details.NewVideos.Select(v => v.Url).ToArray();
+                stopped = details.StoppedEarly;
+                output.AddRange(details.ToolOutput);
+                break;
+            default:
+                var streamed = await service.CheckPlaylistForNewVideosStreamingAsync(playlist.Id, output.Add);
+                found = streamed.NewVideos.Select(v => v.Url).ToArray();
+                stopped = streamed.StoppedEarly;
+                break;
+        }
+
+        found.Should().BeEquivalentTo(["https://www.youtube.com/watch?v=new00000001", "https://www.youtube.com/watch?v=new00000003"]);
+        stopped.Should().BeTrue();
+        if (check != SubscriptionServiceTests.ChannelCheck.Background)
+        {
+            output.Should().Contain(l => l.EndsWith("Stopped after 2 known videos in a row (setting)", StringComparison.Ordinal));
+            output.Should().NotContain(l => l.Contains("Playlists are not in date order", StringComparison.Ordinal));
+        }
+    }
+
     private static FakeYtDlpRunner Returning(Func<string, string[]> ids) => new()
     {
         FetchHandler = (url, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData

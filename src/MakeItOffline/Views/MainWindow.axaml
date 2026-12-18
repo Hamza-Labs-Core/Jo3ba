@@ -308,10 +308,12 @@
             <Border Classes="Dialog"
                    Width="480"
                    Padding="0"
+                   Margin="0,16"
                    VerticalAlignment="Center">
-                <StackPanel>
+                <!-- The body scrolls when the window is too short for it; the header and the buttons stay in view -->
+                <Grid RowDefinitions="Auto,*,Auto">
                     <!-- Dialog Header -->
-                    <Border Padding="18,14" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <Border Grid.Row="0" Padding="18,14" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Grid.Column="0" Spacing="2">
                                 <TextBlock Text="{DynamicResource Loc.Nav.AddDownload}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -328,6 +330,7 @@
                     </Border>
 
                     <!-- Dialog Body -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="18" Spacing="12">
                         <StackPanel Spacing="5">
                             <TextBlock Text="{DynamicResource Loc.Download.Url}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -461,12 +464,39 @@
                                        FontSize="11" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
 
+                        <!-- A format string (-f) and a file name for this download only -->
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <TextBlock Text="{DynamicResource Loc.Download.FormatString}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBox Text="{Binding DownloadFormatString}"
+                                         FlowDirection="LeftToRight"
+                                         AutomationProperties.Name="{DynamicResource Loc.Download.FormatString}"
+                                         Watermark="{DynamicResource Loc.Download.FormatStringWatermark}"
+                                         ToolTip.Tip="{DynamicResource Loc.Download.FormatStringTip}"
+                                         Classes="DarkTextBox"
+                                         Height="32" FontSize="12"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock Text="{DynamicResource Loc.Download.FileName}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBox Text="{Binding DownloadFileName}"
+                                         AutomationProperties.Name="{DynamicResource Loc.Download.FileName}"
+                                         Watermark="{DynamicResource Loc.Download.FileNameWatermark}"
+                                         ToolTip.Tip="{DynamicResource Loc.Download.FileNameTip}"
+                                         Classes="DarkTextBox"
+                                         Height="32" FontSize="12"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding AddDownloadOptionsError}"
+                                   IsVisible="{Binding HasAddDownloadOptionsError}"
+                                   FontSize="11" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
+
                         <TextBlock Text="{DynamicResource Loc.Main.AppDefaultAutomaticallyRoutesVia}"
                                    FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
+                    </ScrollViewer>
 
                     <!-- Dialog Footer -->
-                    <Border Padding="18,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                    <Border Grid.Row="2" Padding="18,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                             <Button Content="{DynamicResource Loc.Action.Cancel}"
                                    Command="{Binding CloseAddDownloadDialogCommand}"
@@ -478,7 +508,7 @@
                                    Height="32" FontSize="12" Padding="16,4"/>
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                </Grid>
             </Border>
         </Border>
 

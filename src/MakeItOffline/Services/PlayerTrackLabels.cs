@@ -19,7 +19,9 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
         string? main = null;
         try
         {
-            var info = new FileInfo(Path.ChangeExtension(videoPath, ".info.json"));
+            // Next to the video, or in its .data sub-folder (Settings → Downloads → Saved with each video)
+            var infoPath = CompanionFilePlacer.FindInfoJson(videoPath) ?? Path.ChangeExtension(videoPath, ".info.json");
+            var info = new FileInfo(infoPath);
             if (info.Exists && info.Length > 0)
             {
                 // Multi-language downloads can have very large format lists. Read only the

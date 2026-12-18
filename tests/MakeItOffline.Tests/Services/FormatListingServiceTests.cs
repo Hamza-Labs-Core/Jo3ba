@@ -124,5 +124,6 @@ public sealed class FormatListingServiceTests
         new DownloadChoices(IsTemporary: true).IsEmpty.Should().BeFalse();
         new DownloadChoices(FormatSelector: "22").IsEmpty.Should().BeFalse();
         new DownloadChoices(SubtitleLanguages: "en").IsEmpty.Should().BeFalse();
+        new DownloadChoices(FileName: "My talk").IsEmpty.Should().BeFalse();
     }
 }

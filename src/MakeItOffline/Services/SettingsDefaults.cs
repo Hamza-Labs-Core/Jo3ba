@@ -60,6 +60,18 @@ public static class SettingsDefaults
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
+                    download.EmbedThumbnail = defaults.Download.EmbedThumbnail;
+                    download.EmbedMetadata = defaults.Download.EmbedMetadata;
+                    download.ConcurrentFragments = defaults.Download.ConcurrentFragments;
+                    download.ThumbnailPlacement = defaults.Download.ThumbnailPlacement;
+                    download.DescriptionPlacement = defaults.Download.DescriptionPlacement;
+                    download.InfoJsonPlacement = defaults.Download.InfoJsonPlacement;
+                    download.SubtitlePlacement = defaults.Download.SubtitlePlacement;
+                    download.IgnoreNotFoundErrors = defaults.Download.IgnoreNotFoundErrors;
+                    download.IgnoreCopyrightErrors = defaults.Download.IgnoreCopyrightErrors;
+                    download.IgnoreAgeRestrictedErrors = defaults.Download.IgnoreAgeRestrictedErrors;
+                    download.IgnoredMessages = defaults.Download.IgnoredMessages;
+                    download.IgnoredMessagesAreRegex = defaults.Download.IgnoredMessagesAreRegex;
                     download.FileNames = defaults.Download.FileNames.Clone();
                     download.UseDownloadArchive = defaults.Download.UseDownloadArchive;
                     download.DownloadArchivePath = defaults.Download.DownloadArchivePath;
@@ -84,6 +96,7 @@ public static class SettingsDefaults
                 settings.SubscriptionPollingIntervalMinutes = defaults.SubscriptionPollingIntervalMinutes;
                 settings.SubscriptionBackgroundChecks = defaults.SubscriptionBackgroundChecks;
                 settings.StopCheckAfterKnownVideos = defaults.StopCheckAfterKnownVideos;
+                settings.StopPlaylistCheckAfterKnownVideos = defaults.StopPlaylistCheckAfterKnownVideos;
                 settings.BatchStopAfterVideos = defaults.BatchStopAfterVideos;
                 settings.BatchStopAfterSize = defaults.BatchStopAfterSize;
                 settings.BatchStopSizeUnit = defaults.BatchStopSizeUnit;

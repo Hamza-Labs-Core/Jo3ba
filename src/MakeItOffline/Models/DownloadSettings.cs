@@ -91,6 +91,61 @@ public class DownloadSettings
     public int MaxComments { get; set; } = 500;
 
     /// <summary>
+    /// Embed the thumbnail as the video's cover picture (<c>--embed-thumbnail</c>) when no download profile is used.
+    /// A profile's own choice wins. Default: false.
+    /// </summary>
+    public bool EmbedThumbnail { get; set; }
+
+    /// <summary>
+    /// Write the title, channel, date and description into the video file (<c>--embed-metadata</c>) when no download
+    /// profile is used. A profile's own choice wins. Default: false.
+    /// </summary>
+    public bool EmbedMetadata { get; set; }
+
+    /// <summary>The most fragments of one video downloaded at the same time (<c>-N</c>).</summary>
+    public const int MaxConcurrentFragments = 16;
+
+    /// <summary>
+    /// Fragments of one video (DASH and HLS streams) downloaded at the same time (<c>-N</c>); 1 downloads them one by
+    /// one, as yt-dlp does by itself. A download profile can set its own. Default: 1.
+    /// </summary>
+    public int ConcurrentFragments { get; set; } = 1;
+
+    /// <summary>Where the thumbnail goes after the download. Default: next to the video.</summary>
+    public CompanionPlacement ThumbnailPlacement { get; set; } = CompanionPlacement.NextToVideo;
+
+    /// <summary>Where the .description file goes after the download. Default: next to the video.</summary>
+    public CompanionPlacement DescriptionPlacement { get; set; } = CompanionPlacement.NextToVideo;
+
+    /// <summary>Where the .info.json file goes after the download. Default: next to the video.</summary>
+    public CompanionPlacement InfoJsonPlacement { get; set; } = CompanionPlacement.NextToVideo;
+
+    /// <summary>Where subtitle files go after the download. Default: next to the video.</summary>
+    public CompanionPlacement SubtitlePlacement { get; set; } = CompanionPlacement.NextToVideo;
+
+    /// <summary>
+    /// A video that is not found (HTTP 404) is skipped instead of failing (Tartube's "ignore HTTP 404 errors").
+    /// Default: false.
+    /// </summary>
+    public bool IgnoreNotFoundErrors { get; set; }
+
+    /// <summary>A video blocked on copyright grounds is skipped instead of failing. Default: false.</summary>
+    public bool IgnoreCopyrightErrors { get; set; }
+
+    /// <summary>An age-restricted video that needs a login is skipped instead of failing. Default: false.</summary>
+    public bool IgnoreAgeRestrictedErrors { get; set; }
+
+    /// <summary>
+    /// Text of errors and warnings to ignore, one per line (see <see cref="Services.IgnoredMessages"/>): a download
+    /// whose error has one of them is skipped instead of failing, and warnings with one are not shown. The default
+    /// lists warnings YouTube downloads print that never change the result.
+    /// </summary>
+    public string? IgnoredMessages { get; set; } = Services.IgnoredMessages.Defaults;
+
+    /// <summary>Read each line of <see cref="IgnoredMessages"/> as a regular expression instead of plain text. Default: false.</summary>
+    public bool IgnoredMessagesAreRegex { get; set; }
+
+    /// <summary>
     /// The old "Save subtitles (all creator-made languages)" switch. Downloads no longer read it: Settings → Subtitles
     /// (<see cref="AppSettings.Subtitle"/>) is the one choice. It is read once to move an old choice over
     /// (<see cref="AppSettings.MigrateSubtitleChoices"/>) and is written as a copy of "Save subtitles", so older
@@ -253,6 +308,18 @@ public class DownloadSettings
             WriteDescription = WriteDescription,
             WriteComments = WriteComments,
             MaxComments = MaxComments,
+            EmbedThumbnail = EmbedThumbnail,
+            EmbedMetadata = EmbedMetadata,
+            ConcurrentFragments = ConcurrentFragments,
+            ThumbnailPlacement = ThumbnailPlacement,
+            DescriptionPlacement = DescriptionPlacement,
+            InfoJsonPlacement = InfoJsonPlacement,
+            SubtitlePlacement = SubtitlePlacement,
+            IgnoreNotFoundErrors = IgnoreNotFoundErrors,
+            IgnoreCopyrightErrors = IgnoreCopyrightErrors,
+            IgnoreAgeRestrictedErrors = IgnoreAgeRestrictedErrors,
+            IgnoredMessages = IgnoredMessages,
+            IgnoredMessagesAreRegex = IgnoredMessagesAreRegex,
             WriteSubtitles = WriteSubtitles,
             DownloadDubs = DownloadDubs,
             SponsorBlockMode = SponsorBlockMode,

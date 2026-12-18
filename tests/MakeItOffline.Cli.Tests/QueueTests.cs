@@ -338,6 +338,22 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AddDownload_WithAFormatAndAFileName_ShouldDownloadWithThem()
+    {
+        await app.RunAsync("open", "add-download");
+        await app.RunAsync("type", "textbox:URL", Url("chosenname1"));
+        await app.RunAsync("type", "Format (optional)", "137+140");
+        await app.RunAsync("type", "File name (optional)", "My chosen name.mp4");
+        await app.RunAsync("click", "button:Download");
+        await app.RunAsync("open", "queue");
+        await app.RunAsync("click", "tab:Downloads");
+        await app.RunAsync("click", "Start queue");
+
+        (await WaitForYtDlpAsync("chosenname1", "137+140")).Should().Contain("My chosen name.%(ext)s")
+            .And.NotContain("My chosen name.mp4.");
+    }
+
+    [Fact]
     public async Task Remove_ShouldTakeItemsOut()
     {
         await AddAsync("remove00001", "remove00002");

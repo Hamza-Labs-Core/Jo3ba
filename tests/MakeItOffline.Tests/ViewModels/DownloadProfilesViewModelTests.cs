@@ -328,6 +328,57 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
         _viewModel.Profiles.Should().NotContain(p => p.Name == "Not saved");
     }
 
+    [Fact]
+    public async Task New_ShouldSaveTheFormatStringAndConversions()
+    {
+        _viewModel.NewProfileCommand.Execute(null);
+        var editor = _viewModel.Editor;
+        editor.Name = "Format";
+        editor.RemuxVideo.Should().Be(ProfileEditorViewModel.KeepFormat);
+        editor.FormatString = " 137+140 ";
+        editor.RemuxVideo = "mkv";
+        editor.RecodeVideo = "mp4";
+        editor.ConvertThumbnails = "png";
+        editor.ConcurrentFragments = 4;
+
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        var saved = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Format");
+        saved.FormatString.Should().Be("137+140");
+        saved.RemuxVideo.Should().Be("mkv");
+        saved.RecodeVideo.Should().Be("mp4");
+        saved.ConvertThumbnails.Should().Be("png");
+        saved.ConcurrentFragments.Should().Be(4);
+
+        await _viewModel.EditProfileCommand.ExecuteAsync(Row("Format"));
+        _viewModel.Editor.FormatString.Should().Be("137+140");
+        _viewModel.Editor.RemuxVideo.Should().Be("mkv");
+        _viewModel.Editor.RemuxVideo = ProfileEditorViewModel.KeepFormat;
+        _viewModel.Editor.ConvertThumbnails = ProfileEditorViewModel.ThumbnailsAsSettings;
+        _viewModel.Editor.ConcurrentFragments = null;
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+
+        var changed = (await _service.GetProfileByIdAsync(saved.Id))!;
+        changed.RemuxVideo.Should().BeNull();
+        changed.ConvertThumbnails.Should().BeNull();
+        changed.ConcurrentFragments.Should().BeNull();
+    }
+
+    [Fact]
+    public void AFormatStringNotClosed_ShouldShowWhyAndNotBeSaved()
+    {
+        _viewModel.NewProfileCommand.Execute(null);
+        _viewModel.Editor.Name = "Broken";
+        _viewModel.Editor.FormatString = "bv*[height<=720";
+
+        _viewModel.Editor.ValidationError.Should().Contain("not closed");
+        _viewModel.Editor.CanSave.Should().BeFalse();
+        _viewModel.Editor.SaveCommand.CanExecute(null).Should().BeFalse();
+
+        _viewModel.Editor.FormatString = "bv*[height<=720]+ba/b";
+        _viewModel.Editor.CanSave.Should().BeTrue();
+    }
+
     private sealed class Factory(string path) : IDbContextFactory<MakeItOfflineDbContext>
     {
         private readonly DbContextOptions<MakeItOfflineDbContext> _options =

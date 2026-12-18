@@ -396,6 +396,11 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(p => p.SponsorBlockMode).HasConversion<string>().HasMaxLength(20);
             // Added to older databases as 0 (off) and null (nothing removed)
             entity.Property(p => p.RemoveChapters).HasMaxLength(500);
+            // Added to older databases as null: the quality choice, no remux or recode, jpg thumbnails, Settings' fragments
+            entity.Property(p => p.FormatString).HasMaxLength(200);
+            entity.Property(p => p.RemuxVideo).HasMaxLength(100);
+            entity.Property(p => p.RecodeVideo).HasMaxLength(20);
+            entity.Property(p => p.ConvertThumbnails).HasMaxLength(20);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);
