@@ -105,6 +105,19 @@ public partial class AppSettings : ObservableObject
         if (Livestreams is { } livestreams)
             livestreams.AlarmSoundFile = Map(livestreams.AlarmSoundFile);
 
+        JavaScriptRuntimePath = Map(JavaScriptRuntimePath);
+        if (Download?.DropZones is { } zones)
+        {
+            foreach (var zone in zones)
+                zone.Folder = Map(zone.Folder);
+        }
+
+        if (OtherLogins is { } other)
+        {
+            other.NetrcLocation = Map(other.NetrcLocation);
+            other.YtDlpConfigFilePath = Map(other.YtDlpConfigFilePath);
+        }
+
         return changed;
     }
 
@@ -408,6 +421,30 @@ public partial class AppSettings : ObservableObject
     /// <summary>Ask for confirmation before clearing all items from the download queue.</summary>
     [ObservableProperty]
     private bool _confirmBeforeClearQueue = true;
+
+    /// <summary>Ask for confirmation before deleting a tag or a collection.</summary>
+    [ObservableProperty]
+    private bool _confirmBeforeDeleteTagOrCollection = true;
+
+    /// <summary>Ask for confirmation before deleting a download rule or a schedule.</summary>
+    [ObservableProperty]
+    private bool _confirmBeforeDeleteRuleOrSchedule = true;
+
+    /// <summary>The JavaScript runtime yt-dlp uses for YouTube (Settings → Tools). Default: automatic.</summary>
+    [ObservableProperty]
+    private JavaScriptRuntime _javaScriptRuntime = JavaScriptRuntime.Automatic;
+
+    /// <summary>The chosen runtime's program or its folder; empty lets yt-dlp find it on the PATH.</summary>
+    [ObservableProperty]
+    private string? _javaScriptRuntimePath;
+
+    /// <summary>Two-factor code, video password, Adobe Pass, .netrc and yt-dlp's own config file (Settings → Network).</summary>
+    [ObservableProperty]
+    private OtherLoginSettings _otherLogins = new OtherLoginSettings();
+
+    /// <summary>Saved sets of FFmpeg options for Convert format… (Tartube's FFmpeg options managers).</summary>
+    [ObservableProperty]
+    private List<FFmpegOptionSet> _fFmpegOptionSets = [];
 
     /// <summary>
     /// When true, the Library loads videos incrementally in continuous virtualized scroll mode

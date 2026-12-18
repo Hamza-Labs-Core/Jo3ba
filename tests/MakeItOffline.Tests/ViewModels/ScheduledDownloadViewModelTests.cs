@@ -262,6 +262,19 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_WithTheConfirmationTurnedOff_ShouldDeleteAtOnce()
+    {
+        await AddScheduleAsync("Nightly", url: "https://www.youtube.com/watch?v=x");
+        await _viewModel.EnsureLoadedAsync();
+        _viewModel.GetSettings = () => new AppSettings { ConfirmBeforeDeleteRuleOrSchedule = false };
+
+        await _viewModel.RequestDeleteScheduleCommand.ExecuteAsync(_viewModel.Schedules[0]);
+
+        _viewModel.IsDeleteConfirmOpen.Should().BeFalse();
+        (await _repository.GetAllAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Delete_ShouldAskFirst()
     {
         await AddScheduleAsync("Nightly", url: "https://www.youtube.com/watch?v=x");

@@ -57,6 +57,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "menuitem:Keyboard Shortcuts");
         await LookAsync();
         await DoAsync("click", "button:Close keyboard shortcuts");
+        // The help pages: the user guide's sections, searched, and one opened online
+        await DoAsync("click", "More options");
+        await DoAsync("click", "menuitem:Help");
+        await DoAsync("wait", "button:Close the help");
+        await DoAsync("type", "Search the help", "subscriptions");
+        await LookAsync();
+        await DoAsync("click", "button:Open online");
+        await DoAsync("opened");
+        await DoAsync("click", "button:Close the help");
 
         if (OperatingSystem.IsWindows())
         {
@@ -153,6 +162,13 @@ internal sealed class Tour(AppFixture app)
 
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
         await LookAsync();
+        // A saved FFmpeg option set: saved, chosen with its delete button, then deleted
+        await DoAsync("type", "Name for these options", "Tour set");
+        await DoAsync("click", "button:Save options");
+        await DoAsync("wait", "button:Delete saved options");
+        await LookAsync();
+        await DoAsync("click", "button:Delete saved options");
+        await DoAsync("wait", "button:Delete saved options", "--gone");
         await DoAsync("click", "button:Close convert dialog");
 
         // Renaming a video: the dialog with "Also rename the file on disk", then cancelled
@@ -885,6 +901,7 @@ internal sealed class Tour(AppFixture app)
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
+        await SelectionExportAsync();
         await DoAsync("click", "Toggle List/Grid view");
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel-grid.csv");
@@ -1056,6 +1073,19 @@ internal sealed class Tour(AppFixture app)
         await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(path)), $"{name} is exported to {file}");
         await DoAsync("wait", "text:Exported", "--timeout", "30");
         await LookAsync();
+    }
+
+    /// <summary>Export ticked…: every channel ticked, written together to one file, then the ticks cleared.</summary>
+    private async Task SelectionExportAsync()
+    {
+        var path = Path.Combine(app.Root, "tour-subscriptions-selection.json");
+        await DoAsync("click", "button:Tick All");
+        await DoAsync("pick", path);
+        await DoAsync("click", "button:Export the ticked channels and playlists");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(path)), "the ticked channels are exported");
+        await DoAsync("wait", "text:Exported", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "button:Clear Ticks");
     }
 
     /// <summary>The download profile dialog of a channel or playlist, opened and closed without saving.</summary>
@@ -1332,6 +1362,15 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("type", "Other errors and warnings to ignore", "Some formats may be missing");
         await DoAsync("set", "Lines are regular expressions", "off");
+        // Drop zones: one added, its tile on the drop overlay, then removed
+        await DoAsync("click", "button:Add a drop zone");
+        await DoAsync("wait", "Zone name");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsUrlDragOver", "true");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsUrlDragOver", "false");
+        await DoAsync("click", "button:Remove this drop zone");
+        await DoAsync("wait", "Zone name", "--gone");
         await DoAsync("set", "Use yt-dlp download archive", "on");
         await DoAsync("click", "button:aria2c (8 connections)");
         await LookAsync();
@@ -1394,6 +1433,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Limit download speed", "off");
         await DoAsync("set", "Browser Cookies", "Don't use cookies");
         await SiteLoginsAsync();
+        // Other logins: the .netrc place and yt-dlp's config file show with their switches
+        await DoAsync("click", "expander:Other logins: video passwords, two-factor codes, Adobe Pass, .netrc");
+        await DoAsync("set", "Use a .netrc file", "on");
+        await DoAsync("set", "Use yt-dlp's own config file", "on");
+        await DoAsync("wait", ".netrc location");
+        await DoAsync("wait", "Config file");
+        await LookAsync();
+        await DoAsync("set", "Use yt-dlp's own config file", "off");
+        await DoAsync("set", "Use a .netrc file", "off");
         await ImportVpnForCoverageAsync();
         await DoAsync("click", "expander:Advanced: manual external gateways");
         await LookAsync();
@@ -1442,6 +1490,12 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Check for yt-dlp updates on startup", "on");
         await LookAsync();
         await DoAsync("set", "Check for yt-dlp updates on startup", checksYtDlp.Trim());
+        // A JavaScript runtime other than yt-dlp's choice shows its program
+        await DoAsync("set", "JavaScript runtime", "Node.js");
+        await DoAsync("wait", "Runtime program");
+        await LookAsync();
+        await DoAsync("set", "JavaScript runtime", "Automatic (yt-dlp's choice)");
+        await DoAsync("wait", "Runtime program", "--gone");
 
         await DoAsync("click", "item:Advanced");
         await DoAsync("click", "expander:Splunk logging");

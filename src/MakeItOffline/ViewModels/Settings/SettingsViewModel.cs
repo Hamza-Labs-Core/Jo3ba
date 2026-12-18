@@ -263,6 +263,7 @@ public partial class SettingsViewModel : ViewModelBase
         RefreshFileNames();
         RefreshDownloader();
         RefreshPlayer();
+        RefreshExtras();
         ShowState(SettingsSaveState.Idle, null);
         _ = CheckForChangesAsync();
         _timer ??= _startTimer(() => _ = CheckForChangesAsync());
@@ -382,6 +383,7 @@ public partial class SettingsViewModel : ViewModelBase
         _editingCustomPath = false;
         RefreshDownloader();
         RefreshPlayer();
+        RefreshExtras();
         OnCookieBrowserChanged();
         OnPropertyChanged(nameof(SelectedProxyType));
         OnPropertyChanged(nameof(ProxyEnabled));

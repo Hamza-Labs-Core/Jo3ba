@@ -296,12 +296,20 @@ public partial class TagManagerViewModel : ViewModelBase
         await DeleteAsync();
     }
 
-    /// <summary>Ask before deleting the tag being edited.</summary>
+    /// <summary>Ask before deleting the tag being edited, unless Settings → General says not to.</summary>
     [RelayCommand]
-    private void RequestDeleteTag()
+    private async Task RequestDeleteTagAsync()
     {
         TagPendingDelete = EditingTagId is { } id ? _allTags.FirstOrDefault(t => t.Id == id) : null;
+        if (TagPendingDelete != null && GetSettings()?.ConfirmBeforeDeleteTagOrCollection == false)
+        {
+            _logger.LogInformation("Deleting tag {TagId} without asking (confirmation turned off)", TagPendingDelete.Id);
+            await ConfirmDeleteTagAsync();
+        }
     }
+
+    /// <summary>The app's settings, for whether deleting asks first; replaced in tests.</summary>
+    internal Func<Models.AppSettings?> GetSettings { get; set; } = () => App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings;
 
     [RelayCommand]
     private void CancelDeleteTag() => TagPendingDelete = null;

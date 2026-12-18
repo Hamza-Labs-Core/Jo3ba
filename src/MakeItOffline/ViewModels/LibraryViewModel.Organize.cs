@@ -410,10 +410,16 @@ public partial class LibraryViewModel
         }
     }
 
+    /// <summary>Ask before deleting a collection, unless Settings → General says not to.</summary>
     [RelayCommand]
-    private void RequestDeleteCollection(CollectionViewModel? collection)
+    private async Task RequestDeleteCollectionAsync(CollectionViewModel? collection)
     {
         CollectionPendingDelete = collection ?? SelectedCollection;
+        if (CollectionPendingDelete != null && _settings?.ConfirmBeforeDeleteTagOrCollection == false)
+        {
+            _logger.LogInformation("Deleting collection {CollectionId} without asking (confirmation turned off)", CollectionPendingDelete.Id);
+            await ConfirmDeleteCollectionAsync();
+        }
     }
 
     [RelayCommand]

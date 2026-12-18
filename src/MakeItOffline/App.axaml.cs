@@ -214,6 +214,8 @@ public partial class App : Application
                 };
 
                 welcomeWindow.Show();
+                // Says whether yt-dlp and FFmpeg were found, and offers to install them when not (ST7)
+                _ = welcomeViewModel.CheckToolsAsync();
             }
         }
         catch (Exception ex)

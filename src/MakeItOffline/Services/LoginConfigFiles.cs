@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Serilog;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -18,7 +20,11 @@ public static class LoginConfigFiles
     public static string Folder => Path.Combine(AppPaths.LocalDataFolder, "temp", "logins");
 
     /// <summary>Writes the file and returns its path.</summary>
-    public static string Create(string username, string password)
+    public static string Create(string username, string password) =>
+        Create([("--username", username), ("--password", password)]);
+
+    /// <summary>Writes a file with these options and values, one per line, and returns its path.</summary>
+    public static string Create(IEnumerable<(string Option, string Value)> lines)
     {
         var folder = Path.Combine(Folder, Guid.NewGuid().ToString("N"));
         if (OperatingSystem.IsWindows())
@@ -33,8 +39,8 @@ public static class LoginConfigFiles
         using (var writer = new StreamWriter(new FileStream(file, options), new System.Text.UTF8Encoding(false)))
         {
             writer.WriteLine("# Written by Jo3ba for one download; deleted when it ends");
-            writer.WriteLine($"--username {Quote(username)}");
-            writer.WriteLine($"--password {Quote(password)}");
+            foreach (var (option, value) in lines)
+                writer.WriteLine($"{option} {Quote(value)}");
         }
 
         Log.Debug("Login config file written: {Folder}", folder);
@@ -90,7 +96,7 @@ public static class LoginConfigFiles
     }
 
     /// <summary>
-    /// Replaces every appearance of the secret with ***, and the user name and password of any address in the text
+    /// Replaces every appearance of the secret (or of each line of it, when it holds several) with ***, and the user name and password of any address in the text
     /// (a proxy, like socks5://user:pass@host:1080) too.
     /// </summary>
     public static string Redact(string text, string? secret)
@@ -98,7 +104,12 @@ public static class LoginConfigFiles
         if (string.IsNullOrEmpty(text))
             return text;
         var redacted = Models.ProxyList.RedactAll(text);
-        return string.IsNullOrEmpty(secret) ? redacted : redacted.Replace(secret, Mask, StringComparison.Ordinal);
+        if (string.IsNullOrEmpty(secret))
+            return redacted;
+        // Several secrets (a password and other logins) come one per line; the longest first, so none is left in part
+        foreach (var one in secret.Split('\n', StringSplitOptions.RemoveEmptyEntries).OrderByDescending(s => s.Length))
+            redacted = redacted.Replace(one, Mask, StringComparison.Ordinal);
+        return redacted;
     }
 
     /// <summary>yt-dlp reads config files like a POSIX shell: single quotes keep everything as it is.</summary>
