@@ -1,0 +1,97 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="580" d:DesignHeight="600"
+        x:Class="MakeItOffline.Avalonia.Views.VideoCutDialog"
+        x:DataType="vm:VideoCutViewModel"
+        Title="{Binding WindowTitle}"
+        Icon="/Assets/Brand/jo3ba.ico"
+        Width="580" Height="600"
+        MinWidth="440" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource SecondaryBackgroundBrush}">
+
+    <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+        <!-- The video and what this window does -->
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,8">
+            <TextBlock Text="{Binding Video.Title}"
+                       FontSize="16" FontWeight="SemiBold"
+                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding Heading}"
+                       FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Text="{DynamicResource Loc.Clips.SlicesWarning}"
+                       IsVisible="{Binding IsSlices}"
+                       FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource WarningBrush}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <Button AutomationProperties.Name="{DynamicResource Loc.Clips.InsertTimestamps}"
+                    Content="{DynamicResource Loc.Clips.InsertTimestamps}"
+                    ToolTip.Tip="{DynamicResource Loc.Clips.InsertTimestampsTip}"
+                    Command="{Binding InsertTimestampsCommand}"
+                    Classes="SecondaryButton"
+                    Height="30" Padding="12,4" />
+        </StackPanel>
+
+        <TextBox Grid.Row="2"
+                 x:Name="CutText"
+                 AutomationProperties.Name="{DynamicResource Loc.Clips.Parts}"
+                 Watermark="{Binding Watermark}"
+                 Text="{Binding Text}"
+                 IsEnabled="{Binding !IsBusy}"
+                 AcceptsReturn="True"
+                 TextWrapping="NoWrap"
+                 FontFamily="Consolas,Courier New,monospace"
+                 VerticalContentAlignment="Top" />
+
+        <CheckBox Grid.Row="3"
+                  AutomationProperties.Name="{DynamicResource Loc.Clips.ReEncode}"
+                  Content="{DynamicResource Loc.Clips.ReEncode}"
+                  ToolTip.Tip="{DynamicResource Loc.Clips.ReEncodeTip}"
+                  IsChecked="{Binding ReEncode}"
+                  IsEnabled="{Binding !IsBusy}"
+                  Margin="0,8,0,0" />
+
+        <!-- Progress, the result, and what went wrong -->
+        <StackPanel Grid.Row="4" Spacing="4" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" VerticalAlignment="Center" />
+                <SelectableTextBlock x:Name="CutStatus"
+                                     Text="{Binding StatusText}"
+                                     TextWrapping="Wrap"
+                                     Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+            <SelectableTextBlock x:Name="CutError"
+                                 Text="{Binding ErrorMessage}"
+                                 IsVisible="{Binding HasError}"
+                                 TextWrapping="Wrap"
+                                 Foreground="{DynamicResource ErrorBrush}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="5"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,16,0,0">
+            <Button AutomationProperties.Name="{DynamicResource Loc.Clips.CloseCut}"
+                    Content="{DynamicResource Loc.Action.Close}"
+                    ToolTip.Tip="{DynamicResource Loc.Clips.CloseCutTip}"
+                    Command="{Binding CloseCommand}"
+                    Classes="SecondaryButton"
+                    IsCancel="True"
+                    Height="32"
+                    Padding="20,4" />
+            <Button AutomationProperties.Name="{Binding RunText}"
+                    Content="{Binding RunText}"
+                    Command="{Binding RunCommand}"
+                    Classes="PrimaryButton"
+                    Height="32"
+                    Padding="24,4" />
+        </StackPanel>
+    </Grid>
+</Window>

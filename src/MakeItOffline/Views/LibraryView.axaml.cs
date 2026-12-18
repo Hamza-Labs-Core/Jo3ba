@@ -65,6 +65,22 @@ public partial class LibraryView : UserControl
         this.DetachedFromLogicalTree += (_, _) => CancelActiveHoverPreview();
     }
 
+    /// <summary>
+    /// The main window keeps this view between visits and only hides it: a visit shows the filters set while it was
+    /// hidden (a channel opened from Subscriptions), and a hidden view stops its hover preview.
+    /// </summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != IsVisibleProperty)
+            return;
+
+        if (change.GetNewValue<bool>())
+            ShowFilters();
+        else
+            CancelActiveHoverPreview();
+    }
+
     private async void PlayVideo(object? sender, RoutedEventArgs e)
     {
         try
@@ -597,7 +613,7 @@ public partial class LibraryView : UserControl
     }
 
     /// <summary>
-    /// The page is rebuilt on every visit, but the filters of the view model stay.
+    /// Shows the filters of the view model in the combos, when the view gets its view model and on every visit.
     /// </summary>
     private void ShowFilters()
     {

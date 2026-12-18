@@ -228,6 +228,25 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task QuitWhenFinished_IsSavedAndShownAgain_AndANewFormStartsWithItOff()
+    {
+        var schedule = await AddScheduleAsync("Nightly", _channel.Id);
+        await _viewModel.EnsureLoadedAsync();
+        _viewModel.ShowEditDialogCommand.Execute(_viewModel.Schedules[0]);
+        _viewModel.QuitWhenFinished.Should().BeFalse();
+
+        _viewModel.QuitWhenFinished = true;
+        await _viewModel.SaveScheduleCommand.ExecuteAsync(null);
+
+        (await _repository.GetByIdAsync(schedule.Id))!.QuitWhenFinished.Should().BeTrue();
+        _viewModel.ShowEditDialogCommand.Execute(_viewModel.Schedules[0]);
+        _viewModel.QuitWhenFinished.Should().BeTrue();
+
+        await _viewModel.ShowAddDialogCommand.ExecuteAsync(null);
+        _viewModel.QuitWhenFinished.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Edit_ACronSchedule_ShouldOpenWithTheExpression()
     {
         var schedule = await AddScheduleAsync("Cron", _channel.Id);

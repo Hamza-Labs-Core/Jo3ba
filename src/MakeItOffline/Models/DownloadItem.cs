@@ -33,6 +33,18 @@ public partial class DownloadItem : ObservableObject
     public string? DownloadSections { get; init; }
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
+
+    /// <summary>Downloaded into the Temporary folder: the video is marked temporary and goes when the app closes.</summary>
+    public bool IsTemporary { get; init; }
+
+    /// <summary>The format picked in Add Download (a yt-dlp <c>-f</c> selector); null follows the profile or Settings.</summary>
+    public string? FormatSelector { get; init; }
+
+    /// <summary>Subtitle languages picked in Add Download, comma-separated; null follows the profile or Settings.</summary>
+    public string? SubtitleLanguages { get; init; }
+
+    /// <summary>Whether one of <see cref="SubtitleLanguages"/> is only auto-generated.</summary>
+    public bool AutoSubtitles { get; init; }
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>

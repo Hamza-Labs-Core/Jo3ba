@@ -220,7 +220,8 @@ public class LibraryExportService : ILibraryExportService
                 Weekdays = s.Weekdays.ToString(),
                 LimitVideos = s.LimitVideos,
                 LimitMegabytes = s.LimitMegabytes,
-                LimitMinutes = s.LimitMinutes
+                LimitMinutes = s.LimitMinutes,
+                QuitWhenFinished = s.QuitWhenFinished
             }).ToList()
         };
 
@@ -945,6 +946,7 @@ public class LibraryExportService : ILibraryExportService
             PlaylistStart = profile.PlaylistStart,
             PlaylistEnd = profile.PlaylistEnd,
             MaxNewDownloads = profile.MaxNewDownloads,
+            PlaylistOrder = profile.PlaylistOrder,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
             IsBuiltIn = profile.IsBuiltIn,
@@ -1168,6 +1170,7 @@ public class LibraryExportService : ILibraryExportService
         profile.PlaylistStart = export.PlaylistStart;
         profile.PlaylistEnd = export.PlaylistEnd;
         profile.MaxNewDownloads = export.MaxNewDownloads;
+        profile.PlaylistOrder = Enum.IsDefined(export.PlaylistOrder) ? export.PlaylistOrder : PlaylistOrder.Normal;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
         profile.IsBuiltIn = export.IsBuiltIn;
@@ -1586,6 +1589,7 @@ public class LibraryExportService : ILibraryExportService
             target.LimitVideos = schedule.LimitVideos;
             target.LimitMegabytes = schedule.LimitMegabytes;
             target.LimitMinutes = schedule.LimitMinutes;
+            target.QuitWhenFinished = schedule.QuitWhenFinished;
             await SetScheduleTargetsAsync(context, target, schedule, channels, result, cancellationToken);
             if (existing == null)
             {

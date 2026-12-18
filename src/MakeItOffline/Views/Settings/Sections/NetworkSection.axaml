@@ -98,24 +98,58 @@
                     </WrapPanel>
                 </StackPanel>
             </settings:SettingRow>
-            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.OnlyBetweenCertainHours}"
-                                 Description="{DynamicResource Loc.Settings.Network.OutsideTheseHoursDownloadsRun}"
-                                 Keywords="schedule time hours night bandwidth">
-                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitOnlyBetweenCertainHours}" OnContent="" OffContent=""
-                              IsChecked="{Binding Settings.Bandwidth.ScheduleEnabled}"/>
-            </settings:SettingRow>
+        </StackPanel>
+
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Network.TimedLimits}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.UseTimedLimits}"
+                             Description="{DynamicResource Loc.Settings.Network.UseTimedLimitsDescription}"
+                             Keywords="schedule time hours night days weekend alternative bandwidth speed downloads at once">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.UseTimedLimits}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Bandwidth.TimedLimitsEnabled}"/>
+        </settings:SettingRow>
+        <StackPanel IsVisible="{Binding Settings.Bandwidth.TimedLimitsEnabled}">
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.Hours}"
-                                 Description="{DynamicResource Loc.Settings.Network.WhenADownloadStartsInside}"
-                                 Keywords="schedule start end time"
-                                 IsVisible="{Binding Settings.Bandwidth.ScheduleEnabled}"
+                                 Description="{DynamicResource Loc.Settings.Network.TimedHoursDescription}"
+                                 Keywords="schedule start end time midnight"
                                  Problem="{Binding SettingsScreen.Problems.BandwidthSchedule}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TimePicker AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitFrom}" ClockIdentifier="24HourClock" MinuteIncrement="15"
+                    <TimePicker AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedFrom}" ClockIdentifier="24HourClock" MinuteIncrement="15"
                                 SelectedTime="{Binding Settings.Bandwidth.ScheduleStart}"/>
                     <TextBlock Classes="Meta" Text="{DynamicResource Loc.Common.To}"/>
-                    <TimePicker AutomationProperties.Name="{DynamicResource Loc.Settings.Network.LimitUntil}" ClockIdentifier="24HourClock" MinuteIncrement="15"
+                    <TimePicker AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedUntil}" ClockIdentifier="24HourClock" MinuteIncrement="15"
                                 SelectedTime="{Binding Settings.Bandwidth.ScheduleEnd}"/>
                 </StackPanel>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.TimedDays}"
+                                 Description="{DynamicResource Loc.Settings.Network.TimedDaysDescription}"
+                                 Keywords="days weekdays weekends monday sunday">
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedDays}" Width="200"
+                          ItemsSource="{Binding SettingsScreen.TimedLimitDayChoices}"
+                          SelectedItem="{Binding SettingsScreen.SelectedTimedLimitDays}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.TimedLimitSpeed}"
+                                 Description="{DynamicResource Loc.Settings.Network.TimedLimitSpeedDescription}"
+                                 Keywords="bandwidth kbps speed second limit">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedLimitSpeed}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.Bandwidth.TimedLimitSpeed}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.TimedMaximumSpeed}"
+                                 Keywords="bandwidth kbps mbps speed"
+                                 IsVisible="{Binding Settings.Bandwidth.TimedLimitSpeed}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedMaximumSpeed}" Width="140"
+                                   Minimum="64" Maximum="102400" Increment="128" FormatString="0"
+                                   Value="{Binding Settings.Bandwidth.TimedLimitKbps}"/>
+                    <TextBlock Classes="Meta" Text="{DynamicResource Loc.Settings.Network.KBS}"/>
+                </StackPanel>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.TimedDownloadsAtOnce}"
+                                 Description="{DynamicResource Loc.Settings.Network.TimedDownloadsAtOnceDescription}"
+                                 Keywords="concurrent parallel simultaneous downloads at once workers">
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedDownloadsAtOnce}" Width="140"
+                               Minimum="1" Maximum="10" Increment="1" FormatString="0"
+                               Watermark="{DynamicResource Loc.Settings.Network.UsualNumber}"
+                               Value="{Binding Settings.Bandwidth.TimedMaxConcurrentDownloads}"/>
             </settings:SettingRow>
         </StackPanel>
 
@@ -217,6 +251,29 @@
                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.IpVersion}" Width="200"
                               ItemsSource="{Binding SettingsScreen.IpVersions}"
                               SelectedItem="{Binding SettingsScreen.SelectedIpVersion}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.GeoBypass}"
+                                     Description="{DynamicResource Loc.Settings.Network.GeoBypassDescription}"
+                                     Keywords="geo restriction bypass country region blocked not available x-forwarded-for">
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoBypass}" Width="240"
+                              ItemsSource="{Binding SettingsScreen.GeoBypassModes}"
+                              SelectedItem="{Binding SettingsScreen.SelectedGeoBypass}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.GeoBypassCountry}"
+                                     Description="{DynamicResource Loc.Settings.Network.GeoBypassCountryDescription}"
+                                     Keywords="geo country code region"
+                                     IsVisible="{Binding SettingsScreen.UsesGeoBypassCountry}"
+                                     Problem="{Binding SettingsScreen.Problems.GeoBypass}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoBypassCountry}" Width="80" MaxLength="2"
+                             Watermark="{DynamicResource Loc.Settings.Network.GeoBypassCountryExample}" Text="{Binding Settings.Network.GeoBypassCountry}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.UserAgent}"
+                                     Description="{DynamicResource Loc.Settings.Network.UserAgentDescription}"
+                                     Keywords="user agent browser header identify"
+                                     Problem="{Binding SettingsScreen.Problems.UserAgent}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.UserAgent}"
+                             Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                             Text="{Binding Settings.Network.UserAgent}"/>
                 </settings:SettingRow>
                 <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
                            Text="{DynamicResource Loc.Settings.Network.NetworkOptionsNote}"/>

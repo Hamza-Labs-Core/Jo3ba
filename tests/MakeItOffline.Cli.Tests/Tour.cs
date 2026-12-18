@@ -127,6 +127,30 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Close comments");
 
+        // A video's timestamps: read again from the description and the chapters, edited, then closed unsaved
+        await DoAsync("menu", "#VideoListBox >> row:1", "Timestamps…");
+        await DoAsync("wait", "button:Save timestamps");
+        await LookAsync();
+        await DoAsync("click", "button:Read description");
+        await DoAsync("click", "button:Read chapters");
+        await DoAsync("type", "textbox:Timestamps", "0:00 Tour");
+        await LookAsync();
+        await DoAsync("click", "button:Close timestamps");
+
+        // Create clips and Remove slices: the windows with the video's timestamps and exact cuts, closed without cutting
+        await DoAsync("menu", "#VideoListBox >> row:1", "Create clips…");
+        await DoAsync("wait", "button:Close cutting");
+        await DoAsync("click", "button:Insert timestamps");
+        await DoAsync("type", "textbox:Clips or slices", "0:00-0:01 Tour");
+        await DoAsync("click", "checkbox:Exact cuts (re-encode, slower)");
+        await LookAsync();
+        await DoAsync("click", "button:Close cutting");
+
+        await DoAsync("menu", "#VideoListBox >> row:1", "Remove slices…");
+        await DoAsync("wait", "button:Close cutting");
+        await LookAsync();
+        await DoAsync("click", "button:Close cutting");
+
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
         await LookAsync();
         await DoAsync("click", "button:Close convert dialog");
@@ -244,6 +268,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Livestreams view");
         await LookAsync();
         await DoAsync("click", "button:Archived view");
+        await LookAsync();
+        await DoAsync("click", "button:Video clips view");
+        await LookAsync();
+        await DoAsync("click", "button:Temporary view");
         await LookAsync();
         await DoAsync("click", "button:All videos view");
     }
@@ -1102,6 +1130,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "add-download");
         await LookAsync();
         await DoAsync("set", "Download profile", "720p");
+        // The formats and subtitles of a video, listed to pick from (a "formats…" video has both)
+        await DoAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=formats0002");
+        await DoAsync("click", "button:List available formats");
+        await DoAsync("wait", "combobox:Format for this download", "--timeout", "30");
+        await LookAsync();
         await DoAsync("click", "button:Cancel");
 
         foreach (var screen in new[] { "about", "welcome", "error", "scanner" })
@@ -1254,7 +1287,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Browser Cookies", "Brave");
         await BrowserProfilesAsync();
         await DoAsync("set", "Limit download speed", "on");
-        await DoAsync("set", "Limit only between certain hours", "on");
+        await DoAsync("set", "Use other limits at set hours", "on");
         await DoAsync("set", "Use a proxy", "on");
         await DoAsync("set", "Enable YouTube mirrors", "on");
         await LookAsync();
@@ -1265,7 +1298,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Proxy mode", "One proxy");
         await DoAsync("set", "Enable YouTube mirrors", "off");
         await DoAsync("set", "Use a proxy", "off");
-        await DoAsync("set", "Limit only between certain hours", "off");
+        // Timed limits without their own speed hide the speed field
+        await DoAsync("set", "Limit the speed during these hours", "off");
+        await DoAsync("wait", "Maximum speed during these hours", "--gone");
+        await DoAsync("set", "Limit the speed during these hours", "on");
+        await DoAsync("set", "Use other limits at set hours", "off");
         await DoAsync("set", "Limit download speed", "off");
         await DoAsync("set", "Browser Cookies", "Don't use cookies");
         await SiteLoginsAsync();
@@ -1274,6 +1311,12 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "expander:Advanced: timeouts, retries and IP");
         await LookAsync();
+        // Geo-restriction: the country code shows only when yt-dlp pretends to be in a country
+        await DoAsync("set", "Geo-restriction bypass", "Pretend to be in a country");
+        await DoAsync("wait", "Country code");
+        await LookAsync();
+        await DoAsync("set", "Geo-restriction bypass", "yt-dlp's default");
+        await DoAsync("wait", "Country code", "--gone");
 
         await DoAsync("click", "item:Library & storage");
         await BackupsAsync();
@@ -1395,6 +1438,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile most new videos per check", "5");
         await LookAsync();
         await DoAsync("set", "Profile playlist range to item", "40");
+        await DoAsync("set", "Profile playlist order", "Reversed (oldest first)");
         await DoAsync("type", "Profile remove chapters matching", "(");
         await LookAsync();
         await DoAsync("type", "Profile remove chapters matching", "(?i)intro|outro");

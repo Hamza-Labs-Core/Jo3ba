@@ -41,6 +41,12 @@ public partial class SettingsProblems : ObservableObject
     private SettingsProblem? _sourceAddress;
 
     [ObservableProperty]
+    private SettingsProblem? _geoBypass;
+
+    [ObservableProperty]
+    private SettingsProblem? _userAgent;
+
+    [ObservableProperty]
     private SettingsProblem? _downloadPause;
 
     [ObservableProperty]
@@ -76,6 +82,8 @@ public partial class SettingsProblems : ObservableObject
         ProxyList = Find(SettingsFields.ProxyList);
         NetworkLimits = Find(SettingsFields.NetworkLimits);
         SourceAddress = Find(SettingsFields.SourceAddress);
+        GeoBypass = Find(SettingsFields.GeoBypass);
+        UserAgent = Find(SettingsFields.UserAgent);
         DownloadPause = Find(SettingsFields.DownloadPause);
         YtDlpWaits = Find(SettingsFields.YtDlpWaits);
         StalledDownloads = Find(SettingsFields.StalledDownloads);

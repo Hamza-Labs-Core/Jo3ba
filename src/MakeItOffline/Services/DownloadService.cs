@@ -625,7 +625,8 @@ public partial class DownloadService
                     ThumbnailUrl = activeRoute == null ? item.ThumbnailUrl : null,
                     Status = Models.Data.DownloadStatus.Downloading,
                     DownloadProfileId = profile?.Id,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
+                    IsTemporary = item.IsTemporary
                 };
                 if (!item.SkipLibrary)
                     videoEntity = await _videoRepository.AddAsync(videoEntity);
@@ -633,6 +634,13 @@ public partial class DownloadService
 
             else
             {
+                if (item.IsTemporary && !videoEntity.IsTemporary)
+                {
+                    // A temporary download of a video already in the library: its entry goes with the Temporary folder
+                    videoEntity.IsTemporary = true;
+                    _logger.LogInformation("VideoId={VideoId} is downloaded into the Temporary folder and is now temporary", videoEntity.Id);
+                }
+
                 // Check if there's a partial file we can resume from
                 if (_settings.AutoResumeEnabled &&
                     !string.IsNullOrEmpty(videoEntity.PartialFilePath) &&
@@ -790,6 +798,7 @@ public partial class DownloadService
             var subscriptionFileNames = item.SkipLibrary ? null : videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
+            ApplyPickedChoices(options, item, _logger);
             login = await ApplyAuthenticationOptions(item.Url, options);
             output.Secret = login?.Secret;
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
@@ -1448,6 +1457,7 @@ public partial class DownloadService
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
+                    ApplyPickedChoices(mirrorOptions, item, _logger);
                     ApplyChapterOptions(mirrorOptions, profile, options.Output ?? string.Empty);
                     if (_settings.AutoResumeEnabled)
                     {
@@ -2001,6 +2011,31 @@ public partial class DownloadService
     }
 
     /// <summary>
+    /// The format and subtitle languages picked for this download in Add Download (DL29) win over the profile and
+    /// Settings: <c>-f</c> becomes the picked format, and the picked languages are saved (with auto-generated
+    /// subtitles when one of them is). Nothing picked leaves the options as they are.
+    /// </summary>
+    internal static void ApplyPickedChoices(OptionSet options, DownloadItem item, ILoggerService? logger = null)
+    {
+        if (!string.IsNullOrWhiteSpace(item.FormatSelector))
+        {
+            logger?.LogInformation("Format picked for this download: {Format} (instead of {Previous})",
+                item.FormatSelector, options.Format ?? "(yt-dlp default)");
+            options.Format = item.FormatSelector.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.SubtitleLanguages))
+        {
+            options.WriteSubs = true;
+            options.SubLangs = item.SubtitleLanguages.Trim();
+            if (item.AutoSubtitles)
+                options.WriteAutoSubs = true;
+            logger?.LogInformation("Subtitles picked for this download: {Languages}, Auto={Auto}",
+                item.SubtitleLanguages, item.AutoSubtitles);
+        }
+    }
+
+    /// <summary>
     /// Applies an optional clip section (<c>--download-sections</c>) to yt-dlp options.
     /// </summary>
     internal static void ApplyDownloadSections(OptionSet options, string? downloadSections)
@@ -2231,7 +2266,9 @@ public partial class DownloadService
     /// </summary>
     private void SyncThrottleCapacity()
     {
-        var desired = Math.Max(1, _settings.MaxConcurrentDownloads);
+        // The timed limits of Settings → Network may allow another number of downloads during their hours
+        var usual = Math.Max(1, _settings.MaxConcurrentDownloads);
+        var desired = Math.Max(1, _settings.Bandwidth?.MaxDownloadsAt(usual, DateTime.Now) ?? usual);
         lock (_throttleSync)
         {
             var delta = desired - _throttleCapacity;
