@@ -205,6 +205,15 @@ internal sealed class Tour(AppFixture app)
             await DoAsync("contextmenu", row);
             await LookAsync();
             await DoAsync("click", "menuitem:Unsubscribe");
+
+            // Export…: the playlist on its own, in a file Import Data reads
+            var playlistExport = Path.Combine(app.Root, "tour-library-playlist.json");
+            await DoAsync("pick", playlistExport);
+            await DoAsync("menu", row, "Export…");
+            await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(playlistExport)), "the playlist is exported");
+            await DoAsync("wait", "button:Dismiss");
+            await LookAsync();
+            await DoAsync("click", "button:Dismiss");
         }
         finally
         {
@@ -365,11 +374,29 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("contextmenu", "item:Seeded channel");
         await LookAsync();
         await DoAsync("press", "Escape");
+
+        // Export… of the channel in the sidebar: it on its own, in a file Import Data reads
+        var channelExport = Path.Combine(app.Root, "tour-library-channel.json");
+        await DoAsync("pick", channelExport);
+        await DoAsync("menu", "item:Seeded channel", "Export…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(channelExport)), "the channel is exported");
+        await DoAsync("wait", "button:Dismiss");
+        await LookAsync();
+        await DoAsync("click", "button:Dismiss");
+
         await DoAsync("vm", "run", "FolderTree.ExpandAll");
         await DoAsync("wait", "treeitem:Seeded channel");
         await DoAsync("contextmenu", "treeitem:Seeded channel");
         await LookAsync();
         await DoAsync("press", "Escape");
+
+        // Export… of the channel's line in the library folder tree, as a spreadsheet
+        var treeExport = Path.Combine(app.Root, "tour-folder-channel.csv");
+        await DoAsync("pick", treeExport);
+        await DoAsync("menu", "treeitem:Seeded channel", "Export…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(treeExport)), "the channel in the tree is exported");
+        await DoAsync("wait", "button:Dismiss");
+        await DoAsync("click", "button:Dismiss");
         await DoAsync("menu", "treeitem:Seeded channel", "Remove from library folder");
         await DoAsync("wait", "treeitem:Seeded channel", "--gone");
         await DoAsync("click", "button:Collapse All");
@@ -842,10 +869,12 @@ internal sealed class Tour(AppFixture app)
         await LookInMenuAsync("row:Fake tourplay >> More actions for Fake tourplay");
         await ProfileDialogAsync("Fake tourplay");
         await AutoDeleteDialogAsync("Fake tourplay");
+        await SourceExportAsync("Fake tourplay", "tour-subscriptions-playlist.json");
         await DoAsync("click", "Toggle List/Grid view");
         await LookAsync();
         await LookInMenuAsync("row:Fake tourplay >> More actions for Fake tourplay");
         await ProfileDialogAsync("Fake tourplay");
+        await SourceExportAsync("Fake tourplay", "tour-subscriptions-playlist-grid.txt");
         await DoAsync("menu", "row:Fake tourplay >> More actions for Fake tourplay", "Remove from library…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
@@ -855,8 +884,10 @@ internal sealed class Tour(AppFixture app)
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
+        await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
         await DoAsync("click", "Toggle List/Grid view");
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        await SourceExportAsync("Seeded channel", "tour-subscriptions-channel-grid.csv");
         await LookInMenuAsync("More subscription actions");
         await ExportSubscriptionsAsync();
         await ProfileDialogAsync("Seeded channel");
@@ -1011,6 +1042,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Close tabs and playlists");
         await app.ForgetPlaylistsOfChannelAsync("Seeded channel");
         await DoAsync("vm", "run", "Subscriptions.Refresh");
+    }
+
+    /// <summary>Export… of a channel or playlist row in Subscriptions: it on its own, written to <paramref name="file"/>.</summary>
+    private async Task SourceExportAsync(string name, string file)
+    {
+        var path = Path.Combine(app.Root, file);
+        await DoAsync("pick", path);
+        await DoAsync("menu", $"row:{name} >> More actions for {name}", "Export…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(path)), $"{name} is exported to {file}");
+        await DoAsync("wait", "text:Exported", "--timeout", "30");
+        await LookAsync();
     }
 
     /// <summary>The download profile dialog of a channel or playlist, opened and closed without saving.</summary>

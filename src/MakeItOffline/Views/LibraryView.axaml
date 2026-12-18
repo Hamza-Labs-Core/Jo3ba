@@ -231,6 +231,10 @@
                                   ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
+                                  ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ExportLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom2}"
@@ -380,6 +384,10 @@
                                   InputGesture="F2"
                                   ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
+                                  ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ExportLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"

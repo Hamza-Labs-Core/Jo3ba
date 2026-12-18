@@ -124,6 +124,39 @@ public class LibraryExportService : ILibraryExportService
         return export;
     }
 
+    public async Task<LibraryExport> ExportChannelToStreamAsync(int channelId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        var channel = await _channelRepository.GetByIdAsync(channelId)
+                      ?? throw new InvalidOperationException($"Channel {channelId} is not in the library.");
+        _logger.LogInformation("Exporting channel {ChannelId} ({ChannelName}) on its own", channelId, channel.Name);
+
+        var export = LibraryFolderExport.ForChannel(await BuildExportAsync(includeSettings: false, cancellationToken), channel.Url)
+                     ?? throw new InvalidOperationException($"Channel {channelId} is not in the library.");
+        return await WriteSourceExportAsync(export, "channel", channel.Name, stream, cancellationToken);
+    }
+
+    public async Task<LibraryExport> ExportPlaylistToStreamAsync(int playlistId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        var playlist = await _playlistRepository.GetByIdAsync(playlistId)
+                       ?? throw new InvalidOperationException($"Playlist {playlistId} is not in the library.");
+        _logger.LogInformation("Exporting playlist {PlaylistId} ({PlaylistName}) on its own", playlistId, playlist.Name);
+
+        var export = LibraryFolderExport.ForPlaylist(await BuildExportAsync(includeSettings: false, cancellationToken), playlist.Url)
+                     ?? throw new InvalidOperationException($"Playlist {playlistId} is not in the library.");
+        return await WriteSourceExportAsync(export, "playlist", playlist.Name, stream, cancellationToken);
+    }
+
+    private async Task<LibraryExport> WriteSourceExportAsync(LibraryExport export, string kind, string name, Stream stream,
+        CancellationToken cancellationToken)
+    {
+        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
+        var meta = export.Metadata;
+        _logger.LogInformation("Exported {Kind} {Name}: {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {TagCount} tags, {CollectionCount} collections, {ProfileCount} profiles (format {Version})",
+            kind, name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.TagCount, meta.CollectionCount,
+            export.DownloadProfiles.Count, CurrentVersion);
+        return export;
+    }
+
     /// <summary>The path of a library folder in an export ("Talks/2024"), or null when there is no such folder.</summary>
     private async Task<string?> LibraryFolderPathAsync(int folderId, CancellationToken cancellationToken)
     {
@@ -190,7 +223,7 @@ public class LibraryExportService : ILibraryExportService
             },
             Settings = includeSettings ? _settings : null,
             Videos = videos.Select(v => MapVideoToExport(v, channelUrlMap, profileNameMap, extra.FolderPaths)).ToList(),
-            Channels = channels.Select(MapChannelToExport).ToList(),
+            Channels = channels.Select(c => MapChannelToExport(c, profileNameMap)).ToList(),
             Playlists = playlists.Select(p => MapPlaylistToExport(p, videoUrlMap, channelUrlMap, profileNameMap)).ToList(),
             Tags = tags.Select(MapTagToExport).ToList(),
             Collections = collections.Select(c => MapCollectionToExport(c, videoUrlMap)).ToList(),
@@ -838,7 +871,7 @@ public class LibraryExportService : ILibraryExportService
         };
     }
 
-    private ExportChannel MapChannelToExport(Channel channel)
+    private ExportChannel MapChannelToExport(Channel channel, Dictionary<int, string> profileNameMap)
     {
         return new ExportChannel
         {
@@ -855,7 +888,10 @@ public class LibraryExportService : ILibraryExportService
             DontDownload = channel.DontDownload,
             LastChecked = channel.LastChecked,
             CreatedAt = channel.CreatedAt,
-            DownloadProfileName = channel.DownloadProfile?.Name,
+            // Channels are read without their profile, so its name comes from the id
+            DownloadProfileName = channel.DownloadProfileId is int profileId && profileNameMap.TryGetValue(profileId, out var profileName)
+                ? profileName
+                : channel.DownloadProfile?.Name,
             DownloadFolder = channel.DownloadFolder,
             ExtraUrls = channel.ExtraUrls,
             VpnRoute = channel.VpnRoute,

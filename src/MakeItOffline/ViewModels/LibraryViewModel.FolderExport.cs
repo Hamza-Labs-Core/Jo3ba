@@ -1,10 +1,9 @@
 using System;
-using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,15 +21,8 @@ public partial class LibraryViewModel
     internal Func<int, string, string, Task<(bool Success, string Message)>>? ExportFolderOverride { get; set; }
 
     /// <summary>The file name offered: "jo3ba-folder-Talks-2026-12-17-101500.json".</summary>
-    internal static string DefaultFolderExportFileName(string folderName)
-    {
-        var safe = new string(folderName.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|' ? '-' : c).ToArray()).Trim();
-        if (safe.Length == 0)
-            safe = "folder";
-        if (safe.Length > 60)
-            safe = safe[..60];
-        return $"jo3ba-folder-{safe}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
-    }
+    internal static string DefaultFolderExportFileName(string folderName) =>
+        $"jo3ba-folder-{SourceExportFlow.SafeFileNamePart(folderName, "folder")}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
 
     private async Task ExportLibraryFolderAsync(FolderViewModel folder)
     {
@@ -77,4 +69,27 @@ public partial class LibraryViewModel
 
         ShowResult(result.Message, isError: !result.Success);
     }
+    /// <summary>Writes a channel's or playlist's export; replaced in tests.</summary>
+    internal Func<bool, int, string, string, Task<(bool Success, string Message)>>? ExportSourceOverride { get; set; }
+
+    /// <summary>Export… in a channel's or playlist's menu in the sidebar: it on its own, in a file Import Data reads.</summary>
+    [RelayCommand]
+    private Task ExportLibraryItemAsync(LibrarySidebarItem? item)
+    {
+        if (item?.Channel is { } channel)
+            return SourceExportFlow.RunAsync(true, channel.Id, channel.DisplayName, ShowExportResult, m => ShowResult(m), ExportSourceOverride);
+        if (item?.Playlist is { } playlist)
+            return SourceExportFlow.RunAsync(false, playlist.Id, playlist.DisplayName, ShowExportResult, m => ShowResult(m), ExportSourceOverride);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Export… of a channel or playlist in the library folder tree.</summary>
+    private Task ExportLibraryFolderSourceAsync(LibraryFolderSourceViewModel source) =>
+        SourceExportFlow.RunAsync(source.IsChannel, source.Id, source.Name, ShowExportResult, m => ShowResult(m), ExportSourceOverride);
+
+    /// <summary>Writes a channel or playlist to <paramref name="path"/> and shows what was written.</summary>
+    internal Task ExportSourceToAsync(bool isChannel, int id, string name, string path) =>
+        SourceExportFlow.RunToAsync(isChannel, id, name, path, ShowExportResult, m => ShowResult(m), ExportSourceOverride);
+
+    private void ShowExportResult(string message, bool isError) => ShowResult(message, isError);
 }
