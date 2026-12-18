@@ -294,6 +294,28 @@ public class SubscriptionsViewModelTests
     }
 
     [Fact]
+    public async Task CheckStatus_ShownLater_ShouldNotBeHiddenByAnEarlierMessagesTimer()
+    {
+        // An unsubscribe's short message, then an export's longer one: the first timer used to hide the export's result
+        var first = _viewModel.ShowCheckStatusAsync("Unsubscribed", 20);
+        var second = _viewModel.ShowCheckStatusAsync("Exported \"Channel\"", 60_000);
+
+        await first;
+
+        _viewModel.IsCheckStatusVisible.Should().BeTrue("the later message has its own time");
+        _viewModel.CheckStatusMessage.Should().Be("Exported \"Channel\"");
+        second.IsCompleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CheckStatus_ShouldHideWhenItsTimeIsUp()
+    {
+        await _viewModel.ShowCheckStatusAsync("Unsubscribed", 20);
+
+        _viewModel.IsCheckStatusVisible.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task OneUrl_ShouldSubscribeAsBefore()
     {
         _service.Setup(s => s.SubscribeToChannelAsync("https://www.youtube.com/@one", true, VpnRoutes.Default))
