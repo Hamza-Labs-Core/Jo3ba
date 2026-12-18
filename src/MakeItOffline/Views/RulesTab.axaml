@@ -99,6 +99,20 @@
                                             <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.MostViews}" Value="{Binding MaxViews}" Minimum="0" Maximum="100000000000"
                                                            Increment="1000" FormatString="0" Width="140" />
                                         </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsFileSize}">
+                                            <TextBlock Text="{DynamicResource Loc.RulesTab.From}" VerticalAlignment="Center" Classes="Meta" />
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.SmallestSize}" Value="{Binding MinMegabytes}" Minimum="0" Maximum="10000000"
+                                                           Increment="100" FormatString="0" Width="130" />
+                                            <TextBlock Text="{DynamicResource Loc.Common.To}" VerticalAlignment="Center" Classes="Meta" />
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.LargestSize}" Value="{Binding MaxMegabytes}" Minimum="0" Maximum="10000000"
+                                                           Increment="100" FormatString="0" Width="130" />
+                                            <TextBlock Text="{DynamicResource Loc.SchedulesTab.MB}" VerticalAlignment="Center" Classes="Meta" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsAge}">
+                                            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.RulesTab.ViewerAge}" Value="{Binding Age}" Minimum="0" Maximum="99"
+                                                           Increment="1" FormatString="0" Width="100" />
+                                            <TextBlock Text="{DynamicResource Loc.RulesTab.YearsOldAgeLimitHint}" VerticalAlignment="Center" Classes="Meta" TextWrapping="Wrap" />
+                                        </StackPanel>
                                         <CheckBox Content="{DynamicResource Loc.RulesTab.HasSubtitlesUntickHasNone}" IsChecked="{Binding HasSubtitles}" IsVisible="{Binding IsSubtitles}" />
                                     </StackPanel>
                                 </Border>

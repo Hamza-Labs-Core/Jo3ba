@@ -112,7 +112,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     private string _newScheduleUrl = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsWeekly), nameof(IsInterval), nameof(HasTime))]
+    [NotifyPropertyChangedFor(nameof(IsWeekly), nameof(IsInterval), nameof(HasTime), nameof(IsAtStartup))]
     private ScheduleType _newScheduleType = ScheduleType.Daily;
 
     /// <summary>The repeat shown in the form; it sets <see cref="NewScheduleType"/>.</summary>
@@ -137,6 +137,13 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
     /// <summary>Every repeat but At startup has a date and time: for Every N, when it starts.</summary>
     public bool HasTime => NewScheduleType != ScheduleType.AtStartup;
+
+    /// <summary>At startup: it can wait some minutes after the app starts.</summary>
+    public bool IsAtStartup => NewScheduleType == ScheduleType.AtStartup;
+
+    /// <summary>For At startup: minutes after the app starts before it runs; 0 runs at once.</summary>
+    [ObservableProperty]
+    private decimal? _startDelayMinutes = 0;
 
     /// <summary>For Every N: how many.</summary>
     [ObservableProperty]
@@ -369,6 +376,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         LimitMegabytes = schedule.LimitMegabytes;
         LimitMinutes = schedule.LimitMinutes;
         QuitWhenFinished = schedule.QuitWhenFinished;
+        StartDelayMinutes = schedule.StartDelayMinutes;
         if (schedule.ScheduleType != ScheduleType.AtStartup)
         {
             var local = schedule.LocalNextRunTime;
@@ -396,6 +404,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         LimitMegabytes = null;
         LimitMinutes = null;
         QuitWhenFinished = false;
+        StartDelayMinutes = 0;
         NewScheduleDate = new DateTimeOffset(inAnHour.Date);
         NewScheduleTime = new TimeSpan(inAnHour.Hour, 0, 0);
         UseCronExpression = false;
@@ -556,6 +565,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         schedule.LimitMegabytes = ToLimit(LimitMegabytes);
         schedule.LimitMinutes = ToLimit(LimitMinutes);
         schedule.QuitWhenFinished = QuitWhenFinished;
+        schedule.StartDelayMinutes = schedule.ScheduleType == ScheduleType.AtStartup
+            ? (int)Math.Clamp(Math.Round(StartDelayMinutes ?? 0), 0, 1440)
+            : 0;
         schedule.NextRunTime = nextRun;
         // The queue has no download profiles, so schedules do not offer one
         schedule.DownloadProfileId = null;

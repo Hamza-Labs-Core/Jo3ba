@@ -49,21 +49,36 @@ public sealed class AutoDeleteRules
 {
     private readonly Dictionary<(AutoDeleteItemKind, int), AutoDeleteItem> _items;
 
-    private AutoDeleteRules(int defaultDays, bool onlyWatched, bool keepFavorites, IEnumerable<AutoDeleteItem> items)
+    private AutoDeleteRules(int defaultDays, bool onlyWatched, bool keepFavorites, IEnumerable<AutoDeleteItem> items,
+        bool countFromUploadDate = false, bool removeFromLibraryOnly = false)
     {
         DefaultDays = defaultDays;
         OnlyWatched = onlyWatched;
         KeepFavorites = keepFavorites;
+        CountFromUploadDate = countFromUploadDate;
+        RemoveFromLibraryOnly = removeFromLibraryOnly;
         _items = new Dictionary<(AutoDeleteItemKind, int), AutoDeleteItem>();
         foreach (var item in items)
             _items[(item.Kind, item.Id)] = item;
     }
 
     public static AutoDeleteRules From(AppSettings settings, IEnumerable<AutoDeleteItem> items) =>
-        new(settings.AutoDeleteOlderThanDays, settings.AutoDeleteOnlyWatched, settings.AutoDeleteKeepFavorites, items);
+        new(settings.AutoDeleteOlderThanDays, settings.AutoDeleteOnlyWatched, settings.AutoDeleteKeepFavorites, items,
+            settings.AutoDeleteCountFromUploadDate, settings.AutoDeleteRemoveFromLibraryOnly);
 
-    /// <summary>Days after the download, for items without their own.</summary>
+    /// <summary>Days after the download (or upload), for items without their own.</summary>
     public int DefaultDays { get; }
+
+    /// <summary>The days count from the upload date; a video without one counts from its download.</summary>
+    public bool CountFromUploadDate { get; }
+
+    /// <summary>The videos are removed from the library and their files kept.</summary>
+    public bool RemoveFromLibraryOnly { get; }
+
+    /// <summary>The date a video's days count from: its upload or its download.</summary>
+    public DateTime? AgeDateOf(Video video) => CountFromUploadDate && video.UploadDate is { } uploaded
+        ? DateTime.SpecifyKind(uploaded, DateTimeKind.Utc)
+        : video.DownloadedAt;
 
     public bool OnlyWatched { get; }
 
@@ -83,7 +98,8 @@ public sealed class AutoDeleteRules
 
     /// <summary>These rules with <paramref name="item"/> on too (its days replaced when it was on already).</summary>
     public AutoDeleteRules With(AutoDeleteItem item) =>
-        new(DefaultDays, OnlyWatched, KeepFavorites, _items.Values.Where(i => (i.Kind, i.Id) != (item.Kind, item.Id)).Append(item));
+        new(DefaultDays, OnlyWatched, KeepFavorites, _items.Values.Where(i => (i.Kind, i.Id) != (item.Kind, item.Id)).Append(item),
+            CountFromUploadDate, RemoveFromLibraryOnly);
 
     /// <summary>The item with auto-delete on that contains the video with the most days, or null when none does.</summary>
     public AutoDeleteItem? Decide(VideoPlace place)

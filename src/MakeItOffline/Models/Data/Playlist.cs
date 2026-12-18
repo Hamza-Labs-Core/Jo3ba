@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.ComponentModel.DataAnnotations.Schema;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Services;
@@ -50,6 +51,17 @@ public partial class Playlist : ObservableObject
     /// Nothing on disk is moved; <see cref="DownloadFolder"/> is a different thing.
     /// </summary>
     public int? LibraryFolderId { get; set; }
+
+    /// <summary>
+    /// Favourite playlist: new videos a check finds in it are marked as favourites.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavoriteMenuHeader))]
+    private bool _isFavorite;
+
+    /// <summary>"Mark as favourite", or "Remove from favourites" when it is one.</summary>
+    [NotMapped]
+    public string FavoriteMenuHeader => Loc.T(IsFavorite ? "Common.RemoveFromFavourites" : "Common.MarkAsFavourite");
 
     /// <summary>
     /// Auto-delete removes old downloaded videos of this playlist (only while the switch in Settings → Library &amp; storage
@@ -109,6 +121,19 @@ public partial class Playlist : ObservableObject
 
     public DateTime? LastChecked { get; set; }
     public string? LastCheckError { get; set; }
+
+    /// <summary>The warnings yt-dlp printed during its last check; null when there were none. The next check replaces them.</summary>
+    public string? LastCheckWarnings { get; set; }
+
+    /// <summary>Whether its row shows the error and warning marker: its last check failed or printed warnings.</summary>
+    [NotMapped]
+    public bool HasCheckProblems => !string.IsNullOrWhiteSpace(LastCheckError) || !string.IsNullOrWhiteSpace(LastCheckWarnings);
+
+    /// <summary>Its last check's error and warnings, for the marker's tooltip and its details.</summary>
+    [NotMapped]
+    public string? CheckProblemsText => HasCheckProblems
+        ? string.Join("\n\n", new[] { LastCheckError, LastCheckWarnings }.Where(t => !string.IsNullOrWhiteSpace(t)))
+        : null;
     public string? VpnRoute { get; set; }
     public DateTime CreatedAt { get; set; }
 

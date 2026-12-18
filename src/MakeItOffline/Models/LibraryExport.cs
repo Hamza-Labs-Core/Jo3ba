@@ -327,6 +327,9 @@ public class ExportScheduledDownload
 
     /// <summary>Quit Jo3ba when a run has finished.</summary>
     public bool QuitWhenFinished { get; set; }
+
+    /// <summary>For an At-startup schedule: minutes after the app starts before it runs.</summary>
+    public int StartDelayMinutes { get; set; }
 }
 
 /// <summary>

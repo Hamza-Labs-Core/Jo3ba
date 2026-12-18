@@ -254,7 +254,8 @@ public class LibraryExportService : ILibraryExportService
                 LimitVideos = s.LimitVideos,
                 LimitMegabytes = s.LimitMegabytes,
                 LimitMinutes = s.LimitMinutes,
-                QuitWhenFinished = s.QuitWhenFinished
+                QuitWhenFinished = s.QuitWhenFinished,
+                StartDelayMinutes = s.StartDelayMinutes
             }).ToList()
         };
 
@@ -372,6 +373,7 @@ public class LibraryExportService : ILibraryExportService
 
             // 4. Import playlists (depend on channels)
             await ImportPlaylistsAsync(export.Playlists, mergeStrategy, result, channels, cancellationToken);
+            await ImportProfileLinksAsync(export, mergeStrategy, channels, cancellationToken);
 
             // 5. Library folders, then videos (depend on channels, folders, tags, playlists)
             var folders = await ImportFoldersAsync(export.Folders, export.Videos, result, cancellationToken,
@@ -1336,6 +1338,70 @@ public class LibraryExportService : ILibraryExportService
         folderId is int id && folderPaths.TryGetValue(id, out var path) ? path : null;
 
     /// <summary>
+    /// Links the channels and playlists of the file back to their download profiles, found by name (the profiles are
+    /// imported first). One that already has a profile keeps it, unless the file overwrites; a profile the library
+    /// doesn't have is left out.
+    /// </summary>
+    private async Task ImportProfileLinksAsync(LibraryExport export, ImportMergeStrategy strategy, ChannelsByAddress channels,
+        CancellationToken cancellationToken)
+    {
+        if (_contextFactory == null
+            || (!export.Channels.Any(c => !string.IsNullOrWhiteSpace(c.DownloadProfileName))
+                && !export.Playlists.Any(p => !string.IsNullOrWhiteSpace(p.DownloadProfileName))))
+            return;
+
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        var profiles = await context.DownloadProfiles.AsNoTracking().ToDictionaryAsync(p => p.Name, p => p.Id, cancellationToken);
+        bool ShouldLink(int? current, int profileId) =>
+            current != profileId && (current == null || strategy == ImportMergeStrategy.Overwrite);
+
+        var linked = 0;
+        var missing = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var exportChannel in export.Channels)
+        {
+            if (string.IsNullOrWhiteSpace(exportChannel.DownloadProfileName)
+                || channels.Find(exportChannel.Url, exportChannel.ExtraUrls) is not { } known)
+                continue;
+            if (!profiles.TryGetValue(exportChannel.DownloadProfileName, out var profileId))
+            {
+                missing.Add(exportChannel.DownloadProfileName);
+                continue;
+            }
+
+            var channel = await context.Channels.FirstOrDefaultAsync(c => c.Id == known.Id, cancellationToken);
+            if (channel != null && ShouldLink(channel.DownloadProfileId, profileId))
+            {
+                channel.DownloadProfileId = profileId;
+                linked++;
+            }
+        }
+
+        foreach (var exportPlaylist in export.Playlists)
+        {
+            if (string.IsNullOrWhiteSpace(exportPlaylist.DownloadProfileName))
+                continue;
+            if (!profiles.TryGetValue(exportPlaylist.DownloadProfileName, out var profileId))
+            {
+                missing.Add(exportPlaylist.DownloadProfileName);
+                continue;
+            }
+
+            var playlist = await context.Playlists.FirstOrDefaultAsync(p => p.Url == exportPlaylist.Url, cancellationToken);
+            if (playlist != null && ShouldLink(playlist.DownloadProfileId, profileId))
+            {
+                playlist.DownloadProfileId = profileId;
+                linked++;
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Import linked {Count} channels and playlists to their download profiles", linked);
+        if (missing.Count > 0)
+            _logger.LogWarning("Import found no download profile named {Profiles}; those channels and playlists keep the default",
+                string.Join(", ", missing));
+    }
+
+    /// <summary>
     /// Puts the channels and playlists of the file in their library folders. One already in a folder keeps it, unless
     /// the file overwrites; a folder is never taken away.
     /// </summary>
@@ -1638,6 +1704,7 @@ public class LibraryExportService : ILibraryExportService
             target.LimitMegabytes = schedule.LimitMegabytes;
             target.LimitMinutes = schedule.LimitMinutes;
             target.QuitWhenFinished = schedule.QuitWhenFinished;
+            target.StartDelayMinutes = Math.Clamp(schedule.StartDelayMinutes, 0, 1440);
             await SetScheduleTargetsAsync(context, target, schedule, channels, result, cancellationToken);
             if (existing == null)
             {

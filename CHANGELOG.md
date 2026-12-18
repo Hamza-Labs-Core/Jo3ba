@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings → Downloads → **Advanced: errors and warnings to ignore**: videos not found, copyright and age-restriction errors, and your own list of texts or regular expressions. A download whose error is on the list is skipped instead of failing, and listed warnings are not shown. A few harmless YouTube warnings are on the list by default.
 - **File name** in Add Download names the downloaded file, checked with the library's file-name rules.
 - **Also for playlists** under the known-video stop limit in Settings → Subscriptions.
+- Favourite playlists and library folders, like favourite channels: **★ Favourite** in a playlist's menus and **Mark as favourite** in a library folder's menu. New videos of a favourite channel, playlist or folder (or a folder inside one) are marked favourite.
+- **Mark all as downloaded** and **Mark all as not downloaded** in the Library menus of channels and playlists. Files are not touched.
+- A video's **Details…** can be edited: its description and marks (**Save properties**), and **Change file…** picks the file on disk that is this video.
+- Errors and warnings are kept on each video, channel and playlist: a download's error and notable warnings, and a check's error and warnings. Rows show ⚠ with the text; a video's details and a channel's **Errors and warnings** tab show them. A successful download or check clears them, and **Clear errors and warnings** does too.
+- Rules can test **File size** (yt-dlp's estimate before the download) and **Age limit above**.
+- An **At startup** schedule can wait some minutes after the app starts.
+- Auto-delete can **Count from the upload date**, and can **Remove from the library, keep the files** instead of deleting them.
+- **System information** in About: Jo3ba's version, the versions and paths of yt-dlp, FFmpeg, LibVLC, Node.js and Deno, the OS and folders, with **Copy system information**, and **Test a yt-dlp command**, like Tartube's Test system command.
 - **Or only these items** in **Playlist range…** and in a download profile's playlist range: an item list such as `1,3,5-7` (yt-dlp `--playlist-items`) read instead of From item and To item. The dialog explains a list it can't use. "At most N new videos" and the playlist order work with it; "stop after N known videos" is not used with a list.
 - **Referer** and **Don't check security certificates** in Settings → Network → Advanced, used for downloads and checks like the user agent. Turning certificate checks off shows a warning. A download profile's extra arguments win over both.
 - Download history graphs, like Tartube's history tab: videos downloaded, or their size, per day (last 30 days), week (last 26 weeks) or month (last 24 months). A channel's **Details…** has a **Download history** tab, and **Settings → Library & storage → Download history** shows the whole library. Days, weeks and months follow your time zone and summer time; point at a bar to see its numbers.
@@ -38,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Other limits at set hours** in Settings → Network replaces "Limit only between certain hours". Choose the hours and days (every day, weekdays, weekends or one day), a speed for those hours and how many downloads run at once. The number of downloads follows the hours while the queue runs. A saved "only between certain hours" limit becomes these limits at the same hours and speed.
 
 ### Fixed
+- **Import Data…** links imported channels and playlists back to their download profiles. Before, only the profiles themselves were imported.
 - Switching between Library, Queue and Subscriptions is instant again. Each screen is built once and kept while another is shown, instead of being built anew on every switch; a screen keeps its scroll position, and the Library still shows a channel or playlist opened from Subscriptions.
 
 ## [0.3.52-beta] - 2026-12-17

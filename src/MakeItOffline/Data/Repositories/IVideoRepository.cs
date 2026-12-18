@@ -106,6 +106,12 @@ public interface IVideoRepository
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(string url);
 
+    /// <summary>
+    /// Whether this library folder, or a folder it is in, is a favourite; false for null. New videos found in a
+    /// channel or playlist in such a folder are marked favourite.
+    /// </summary>
+    Task<bool> IsInFavoriteFolderAsync(int? folderId);
+
     // Pagination and search methods for library browser
     Task<IEnumerable<Video>> GetPagedAsync(
         int skip,
@@ -203,6 +209,8 @@ public sealed record VideoMetadataUpdate
     public TimeSpan? Duration { get; init; }
     public long? ViewCount { get; init; }
     public long? LikeCount { get; init; }
+    public int? AgeLimit { get; init; }
+    public long? ExpectedFileSizeBytes { get; init; }
     public string? ThumbnailUrl { get; init; }
     public string? ThumbnailFilePath { get; init; }
     public IReadOnlyList<string> CompanionFiles { get; init; } = [];

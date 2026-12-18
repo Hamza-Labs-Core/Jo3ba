@@ -69,6 +69,12 @@
 
                   <!-- Folder Name, and whether auto-delete is on -->
                   <DockPanel Grid.Column="1">
+                    <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding IsFavorite}"
+                               Foreground="{DynamicResource WarningBrush}"
+                               ToolTip.Tip="{DynamicResource Loc.FolderTree.FavouriteFolderTip}"
+                               AutomationProperties.Name="{DynamicResource Loc.FolderTree.FavouriteFolder}" />
                     <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Loc.Common.AutoDelete3}" FontSize="10" Margin="4,0,0,0"
                                VerticalAlignment="Center"
                                IsVisible="{Binding AutoDelete}"
@@ -113,6 +119,9 @@
                         <PathIcon Data="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
                       </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem Header="{Binding FavoriteMenuHeader}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.FavouriteFolderTip}"
+                              Command="{Binding ToggleFavoriteCommand}" />
                     <MenuItem Header="{DynamicResource Loc.Common.AutoDelete2}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.DeleteOldDownloadedFilesOf}"
                               Command="{Binding AutoDeleteCommand}">

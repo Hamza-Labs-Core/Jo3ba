@@ -100,11 +100,13 @@ public class SchedulerService : IDisposable
     }
 
     /// <summary>
-    /// Runs the enabled At-startup schedules, once per launch, one after another. Call it in the background after
-    /// the library is loaded.
+    /// Runs the enabled At-startup schedules, once per launch, one after another: those with no delay at once, the
+    /// others when their minutes after the call have passed. Call it in the background after the library is loaded.
     /// </summary>
+    /// <param name="wait">Waits the given time; <see cref="Task.Delay(TimeSpan, CancellationToken)"/> by default.</param>
     /// <returns>How many ran.</returns>
-    public async Task<int> RunStartupSchedulesAsync()
+    public async Task<int> RunStartupSchedulesAsync(Func<TimeSpan, CancellationToken, Task>? wait = null,
+        CancellationToken cancellationToken = default)
     {
         if (Interlocked.Exchange(ref _startupSchedulesRan, 1) == 1)
         {
@@ -113,15 +115,43 @@ public class SchedulerService : IDisposable
         }
 
         using var activity = new LibraryActivity();
-        var schedules = (await _repository.GetEnabledAsync()).Where(s => s.ScheduleType == ScheduleType.AtStartup).ToList();
-        _logger.LogInformation("Running {Count} At-startup schedule(s)", schedules.Count);
+        var started = _utcNow();
+        wait ??= Task.Delay;
+        var schedules = (await _repository.GetEnabledAsync()).Where(s => s.ScheduleType == ScheduleType.AtStartup)
+            .OrderBy(s => Math.Max(0, s.StartDelayMinutes)).ToList();
+        _logger.LogInformation("Running {Count} At-startup schedule(s), {Delayed} of them some minutes after startup",
+            schedules.Count, schedules.Count(s => s.StartDelayMinutes > 0));
         var ran = 0;
         foreach (var schedule in schedules)
         {
             try
             {
+                if (schedule.StartDelayMinutes > 0)
+                {
+                    var due = started.AddMinutes(schedule.StartDelayMinutes) - _utcNow();
+                    if (due > TimeSpan.Zero)
+                    {
+                        _logger.LogInformation("At-startup schedule {ScheduleName} waits {Minutes} minute(s) after startup",
+                            schedule.Name, schedule.StartDelayMinutes);
+                        await wait(due, cancellationToken);
+                    }
+
+                    // It may have been switched off or deleted while it waited
+                    var current = await _repository.GetByIdAsync(schedule.Id);
+                    if (current is not { IsEnabled: true } || current.ScheduleType != ScheduleType.AtStartup)
+                    {
+                        _logger.LogInformation("At-startup schedule {ScheduleId} was changed while it waited and does not run", schedule.Id);
+                        continue;
+                    }
+                }
+
                 if (await ExecuteScheduleAsync(schedule.Id, trigger: CheckTrigger.Startup) != null)
                     ran++;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogInformation("At-startup schedules stopped: the app is closing");
+                break;
             }
             catch (Exception ex)
             {

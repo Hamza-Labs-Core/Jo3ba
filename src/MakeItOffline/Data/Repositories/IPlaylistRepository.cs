@@ -24,7 +24,7 @@ public interface IPlaylistRepository
     Task<IEnumerable<Playlist>> GetByChannelIdAsync(int channelId);
     Task<Playlist> AddAsync(Playlist playlist);
     Task<Playlist> UpdateAsync(Playlist playlist);
-    Task RecordCheckAsync(int id, DateTime checkedAt, string? error);
+    Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null);
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(string url);
     Task<int> GetTotalCountAsync();

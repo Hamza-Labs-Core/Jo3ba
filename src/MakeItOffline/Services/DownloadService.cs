@@ -1590,6 +1590,7 @@ public partial class DownloadService
                     videoEntity.Uploader = videoData.Uploader;
                     videoEntity.UploadDate = videoData.UploadDate;
                     videoEntity.ViewCount = videoData.ViewCount;
+                    videoEntity.AgeLimit = videoData.AgeLimit ?? videoEntity.AgeLimit;
                     videoEntity.LikeCount = videoData.LikeCount;
                     videoEntity.Description = videoData.Description;
                 }
@@ -1634,6 +1635,9 @@ public partial class DownloadService
                         }
                     }
 
+                    // What went wrong on the side stays on the video (its details and a marker on its row) until a
+                    // later download goes without it
+                    videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
 
                     stopwatch.Stop();
@@ -3320,6 +3324,18 @@ public partial class DownloadService
     }
 
     private const int MaxWarningLines = 40;
+
+    /// <summary>
+    /// The warnings kept on a video after a download: only those the user would miss (a missing subtitle or
+    /// thumbnail, an error yt-dlp printed), with login details hidden. Null when there are none.
+    /// </summary>
+    internal static string? NotableWarnings(IReadOnlyCollection<string> sideFileNotes, IEnumerable<string>? printed, string? secret)
+    {
+        var lines = printed?.ToList();
+        var notable = sideFileNotes.Count > 0 || YtDlpDiagnostics.DescribeSideFileProblems(lines).Count > 0 ||
+                      YtDlpDiagnostics.FatalErrors(lines).Count > 0;
+        return notable ? LoginConfigFiles.Redact(DescribeWarnings(sideFileNotes, lines), secret) : null;
+    }
 
     /// <summary>
     /// Bytes in the unfinished files a later attempt resumes. Each look has a time limit, and a drive that stopped

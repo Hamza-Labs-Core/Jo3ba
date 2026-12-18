@@ -64,6 +64,52 @@ public sealed class RuleApplyTests : IDisposable
         new() { Url = $"https://www.youtube.com/watch?v={title.Replace(" ", "")}", Title = title, UploadDate = uploaded, ChannelId = channelId };
 
     [Fact]
+    public async Task FileSizeAndAge_ShouldSkipBigOrAdultVideos_AndSayWhenTheyAreUnknown()
+    {
+        await AddRuleAsync("Not over 1 GB", RuleEffect.Skip, 0,
+            new RuleCondition { Type = RuleConditionType.FileSizeRange, Value = JsonSerializer.Serialize(new FileSizeRange { MinMegabytes = 1024 }) });
+        await AddRuleAsync("Not for adults", RuleEffect.Skip, 1,
+            new RuleCondition { Type = RuleConditionType.AgeLimitAbove, Value = "17" });
+        var big = Video("Big");
+        big.ExpectedFileSizeBytes = 2L * 1024 * 1024 * 1024;
+        var small = Video("Small");
+        small.ExpectedFileSizeBytes = 10L * 1024 * 1024;
+        small.AgeLimit = 0;
+        var adult = Video("Adult");
+        adult.ExpectedFileSizeBytes = 10L * 1024 * 1024;
+        adult.AgeLimit = 18;
+        var unknown = Video("Unknown");
+
+        var outcome = await _service.ApplyToFoundVideosAsync([big, small, adult, unknown], 1, null);
+
+        outcome.Skipped.Select(m => (m.Video.Title, m.Rule.Name)).Should().Equal(("Big", "Not over 1 GB"), ("Adult", "Not for adults"));
+        outcome.Unmatched.Select(v => v.Title).Should().Equal("Small", "Unknown");
+        outcome.Notes.Should().Contain("Rule 'Not over 1 GB': file size unknown, not applied");
+    }
+
+    [Fact]
+    public void AgeLimitAbove_ShouldMatchOnlyAgeLimitsOverTheAge()
+    {
+        var teen = Video("Teen");
+        teen.AgeLimit = 13;
+        RuleEvaluator.AgeLimitIsAbove("17", teen).Should().BeFalse();
+        RuleEvaluator.AgeLimitIsAbove("13", teen).Should().BeFalse();
+        RuleEvaluator.AgeLimitIsAbove("12", teen).Should().BeTrue();
+        RuleEvaluator.AgeLimitIsAbove("17", Video("No limit given")).Should().BeNull("an unknown age limit is never guessed");
+    }
+
+    [Fact]
+    public void FileSize_ShouldUseTheDownloadedFileFirst()
+    {
+        var video = Video("Done");
+        video.FileSizeBytes = 500L * 1024 * 1024;
+        video.ExpectedFileSizeBytes = 5000L * 1024 * 1024;
+        var range = JsonSerializer.Serialize(new FileSizeRange { MaxMegabytes = 1000 });
+
+        RuleEvaluator.MatchesFileSize(range, video).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Skip_ShouldRemoveAndDownload_ShouldReturnForQueueing()
     {
         await AddRuleAsync("No shorts", RuleEffect.Skip, 0, Title("#shorts"));

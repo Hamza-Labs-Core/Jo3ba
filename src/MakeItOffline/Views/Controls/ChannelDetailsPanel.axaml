@@ -221,6 +221,20 @@
                     <TabItem Header="{DynamicResource Loc.DownloadHistory.Title}" FontSize="14">
                         <controls:DownloadHistoryPanel DataContext="{Binding DetailsHistory}" Margin="0,8,0,0" />
                     </TabItem>
+                    <!-- The error and warnings of the channel's last check, cleared by a check that has none -->
+                    <TabItem Header="{DynamicResource Loc.ChannelDetailsPanel.ErrorsAndWarnings}" FontSize="14">
+                        <ScrollViewer MaxHeight="220" Margin="0,8,0,0">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{DynamicResource Loc.VideoInfo.NoErrorsOrWarnings}" FontSize="12"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           IsVisible="{Binding !DetailsChannel.HasCheckProblems, FallbackValue=True}" />
+                                <SelectableTextBlock Text="{Binding DetailsChannel.CheckProblemsText}" FontSize="12" TextWrapping="Wrap"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                                     AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.ErrorsAndWarningsOfTheLastCheck}"
+                                                     IsVisible="{Binding DetailsChannel.HasCheckProblems, FallbackValue=False}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
                 </TabControl>
 
                 <!-- Footer Actions -->

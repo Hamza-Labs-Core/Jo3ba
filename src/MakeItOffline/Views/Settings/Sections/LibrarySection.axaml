@@ -299,6 +299,18 @@
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteKeepsFavourites}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.AutoDeleteKeepFavorites}"/>
             </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Library.CountFromTheUploadDate}"
+                                 Description="{DynamicResource Loc.Settings.Library.CountFromTheUploadDateDescription}"
+                                 Keywords="auto-delete upload date age days published">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteCountsFromUploadDate}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.AutoDeleteCountFromUploadDate}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Library.RemoveFromLibraryKeepFiles}"
+                                 Description="{DynamicResource Loc.Settings.Library.RemoveFromLibraryKeepFilesDescription}"
+                                 Keywords="auto-delete auto-remove remove library database keep files">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteRemovesFromLibraryOnly}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.AutoDeleteRemoveFromLibraryOnly}"/>
+            </settings:SettingRow>
             <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <Button Content="{DynamicResource Loc.Settings.Library.PreviewAutoDelete}" Classes="SecondaryButton" Margin="0,0,8,6"
                         Command="{Binding PreviewDeleteCommand}"

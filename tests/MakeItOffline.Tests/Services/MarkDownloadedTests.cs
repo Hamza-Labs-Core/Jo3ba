@@ -131,6 +131,73 @@ public sealed class MarkDownloadedTests : IDisposable
         bVideo.Status.Should().Be(DownloadStatus.Queued);
     }
 
+    [Fact]
+    public async Task SetAllDownloadedAsync_ShouldMarkAPlaylistsVideosEitherWay_AndLeaveOthers()
+    {
+        int playlistId;
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            var playlist = new Playlist { Name = "Lectures", Url = "https://example.com/playlist?list=PL1" };
+            var inside = new Video { Title = "In", Url = "https://example.com/in", Status = DownloadStatus.Queued };
+            var done = new Video { Title = "Done", Url = "https://example.com/done", Status = DownloadStatus.Complete, DownloadedAt = DateTime.UtcNow };
+            var running = new Video { Title = "Running", Url = "https://example.com/running", Status = DownloadStatus.Downloading };
+            var outside = new Video { Title = "Out", Url = "https://example.com/out", Status = DownloadStatus.Queued };
+            ctx.AddRange(playlist, inside, done, running, outside);
+            ctx.Set<PlaylistVideo>().AddRange(
+                new PlaylistVideo { Playlist = playlist, Video = inside, Position = 1 },
+                new PlaylistVideo { Playlist = playlist, Video = done, Position = 2 },
+                new PlaylistVideo { Playlist = playlist, Video = running, Position = 3 });
+            await ctx.SaveChangesAsync();
+            playlistId = playlist.Id;
+        }
+
+        var service = new VideoStateService(_factory);
+
+        (await service.SetAllDownloadedAsync(null, playlistId, true)).Should().Be(1, "a running download keeps its state");
+        await using (var verify = await _factory.CreateDbContextAsync())
+        {
+            (await verify.Videos.SingleAsync(v => v.Title == "In")).Status.Should().Be(DownloadStatus.Complete);
+            (await verify.Videos.SingleAsync(v => v.Title == "Running")).Status.Should().Be(DownloadStatus.Downloading);
+            (await verify.Videos.SingleAsync(v => v.Title == "Out")).Status.Should().Be(DownloadStatus.Queued);
+        }
+
+        (await service.SetAllDownloadedAsync(null, playlistId, false)).Should().Be(2);
+        await using (var verify = await _factory.CreateDbContextAsync())
+        {
+            var inPlaylist = await verify.Videos.Where(v => v.Title == "In" || v.Title == "Done").ToListAsync();
+            inPlaylist.Should().OnlyContain(v => v.Status == DownloadStatus.Queued && v.DownloadedAt == null);
+        }
+    }
+
+    [Fact]
+    public async Task SetAllDownloadedAsync_NotDownloaded_ShouldOnlyTouchTheChannelsDownloadedVideos()
+    {
+        int channelId;
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            var channel = new Channel { Name = "Channel", Url = "https://example.com/@c" };
+            var other = new Channel { Name = "Other", Url = "https://example.com/@o" };
+            ctx.Channels.AddRange(channel, other);
+            await ctx.SaveChangesAsync();
+            channelId = channel.Id;
+            ctx.Videos.AddRange(
+                new Video { Title = "C1", Url = "https://example.com/c1", ChannelId = channel.Id, Status = DownloadStatus.Complete, FilePath = "C:/v/c1.mp4" },
+                new Video { Title = "C2", Url = "https://example.com/c2", ChannelId = channel.Id, Status = DownloadStatus.Failed },
+                new Video { Title = "O1", Url = "https://example.com/o1", ChannelId = other.Id, Status = DownloadStatus.Complete });
+            await ctx.SaveChangesAsync();
+        }
+
+        var changed = await new VideoStateService(_factory).SetAllDownloadedAsync(channelId, null, false);
+
+        changed.Should().Be(1);
+        await using var check = await _factory.CreateDbContextAsync();
+        var c1 = await check.Videos.SingleAsync(v => v.Title == "C1");
+        c1.Status.Should().Be(DownloadStatus.Queued);
+        c1.FilePath.Should().Be("C:/v/c1.mp4", "files are never touched");
+        (await check.Videos.SingleAsync(v => v.Title == "C2")).Status.Should().Be(DownloadStatus.Failed);
+        (await check.Videos.SingleAsync(v => v.Title == "O1")).Status.Should().Be(DownloadStatus.Complete);
+    }
+
     private sealed class TestDbContextFactory(string connectionString) : IDbContextFactory<MakeItOfflineDbContext>
     {
         public MakeItOfflineDbContext CreateDbContext()

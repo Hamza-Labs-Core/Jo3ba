@@ -400,6 +400,58 @@ public sealed class LibraryExportFormatTests : IDisposable
     }
 
     [Fact]
+    public async Task RoundTrip_ShouldLinkChannelsAndPlaylistsBackToTheirDownloadProfiles()
+    {
+        await using (var context = _source.Open())
+        {
+            var audio = new DownloadProfile { Name = "Audio talks", AudioOnly = true };
+            context.DownloadProfiles.Add(audio);
+            context.Channels.Add(new Channel { Url = "https://www.youtube.com/@speaker", Name = "Speaker", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
+            context.Playlists.Add(new Playlist { Url = "https://www.youtube.com/playlist?list=PL1", Name = "Lectures", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        var json = await ExportSourceAsync();
+        json.Should().Contain("\"DownloadProfileName\": \"Audio talks\"");
+
+        var result = await _target.ImportAsync(json);
+
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        await using var check = _target.Open();
+        var profile = await check.DownloadProfiles.SingleAsync(p => p.Name == "Audio talks");
+        (await check.Channels.SingleAsync()).DownloadProfileId.Should().Be(profile.Id);
+        (await check.Playlists.SingleAsync()).DownloadProfileId.Should().Be(profile.Id);
+    }
+
+    [Theory]
+    [InlineData(ImportMergeStrategy.Merge, "Mine")]
+    [InlineData(ImportMergeStrategy.Overwrite, "Audio talks")]
+    public async Task Import_ShouldKeepAChannelsOwnProfile_UnlessTheFileOverwrites(ImportMergeStrategy strategy, string expected)
+    {
+        await using (var context = _source.Open())
+        {
+            var audio = new DownloadProfile { Name = "Audio talks", AudioOnly = true };
+            context.DownloadProfiles.Add(audio);
+            context.Channels.Add(new Channel { Url = "https://www.youtube.com/@speaker", Name = "Speaker", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = _target.Open())
+        {
+            var mine = new DownloadProfile { Name = "Mine" };
+            context.DownloadProfiles.Add(mine);
+            context.Channels.Add(new Channel { Url = "https://www.youtube.com/@speaker", Name = "Speaker", DownloadProfile = mine, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        await _target.ImportAsync(await ExportSourceAsync(), strategy);
+
+        await using var check = _target.Open();
+        var channel = await check.Channels.Include(c => c.DownloadProfile).SingleAsync();
+        channel.DownloadProfile!.Name.Should().Be(expected);
+    }
+
+    [Fact]
     public async Task AChannelKnownByAnExtraAddress_ShouldNotBeAddedTwice()
     {
         await using (var context = _target.Open())

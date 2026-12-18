@@ -154,6 +154,46 @@ public sealed class AutoDeleteServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CountFromUploadDate_ShouldUseTheUploadDate_AndTheDownloadWhenItIsUnknown()
+    {
+        _settings.AutoDeleteCountFromUploadDate = true;
+        var oldUpload = Downloaded(0, 2);
+        oldUpload.UploadDate = Now.AddDays(-400);
+        var oldUploadId = await AddAsync(oldUpload);
+        var newUpload = Downloaded(0, 100);
+        newUpload.UploadDate = Now.AddDays(-5);
+        await AddAsync(newUpload);
+        var noUploadDateId = await AddAsync(Downloaded(0, 100));
+
+        var preview = await _service.PreviewAsync();
+
+        preview.Select(c => c.VideoId).Should().Equal(oldUploadId, noUploadDateId);
+    }
+
+    [Fact]
+    public async Task RemoveFromLibraryOnly_ShouldTakeTheRowsAndKeepEveryFile()
+    {
+        _settings.AutoDeleteRemoveFromLibraryOnly = true;
+        var file = Write("Channel/Kept talk.mp4", 5000);
+        var thumb = Write("Channel/Kept talk.jpg", 100);
+        var old = Downloaded(0, 100, file);
+        old.ThumbnailFilePath = thumb;
+        var oldId = await AddAsync(old);
+        var recentId = await AddAsync(Downloaded(0, 3, Write("Channel/Recent.mp4", 10)));
+
+        var result = await _service.DeleteAsync();
+
+        result.Should().BeEquivalentTo(new { Deleted = 1, FreedBytes = 0L, Skipped = 0, RemovedFromLibrary = true });
+        result.Summary.Should().Be("Auto-delete: 1 video removed from the library, files kept");
+        result.Lines.Should().ContainSingle().Which.Should().Contain("Video 0").And.Contain("Channel Old talks");
+        File.Exists(file).Should().BeTrue();
+        File.Exists(thumb).Should().BeTrue();
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.AnyAsync(v => v.Id == oldId)).Should().BeFalse();
+        (await context.Videos.AnyAsync(v => v.Id == recentId)).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Delete_ShouldSkipAVideoWhoseDriveOrFolderIsNotAvailable()
     {
         var missingFolder = Path.Combine(_scratch, "Unplugged drive", "Channel", "Talk.mp4");

@@ -239,6 +239,82 @@ public sealed class ScheduleTargetsTests : IDisposable
     }
 
     [Fact]
+    public async Task AtStartup_WithADelay_ShouldRunThoseMinutesAfterStartup_InOrderOfTheirDelays()
+    {
+        GivenChecksFind(0, CheckTrigger.Startup);
+        var later = await AddChannelAsync("Later");
+        var soon = await AddChannelAsync("Soon");
+        var now = await AddChannelAsync("Now");
+        await AddScheduleAsync(s =>
+        {
+            s.Name = "Later";
+            s.ScheduleType = ScheduleType.AtStartup;
+            s.StartDelayMinutes = 30;
+            s.NextRunTime = ScheduledDownload.NotByTheClock;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = later.Id }];
+        });
+        await AddScheduleAsync(s =>
+        {
+            s.Name = "Soon";
+            s.ScheduleType = ScheduleType.AtStartup;
+            s.StartDelayMinutes = 10;
+            s.NextRunTime = ScheduledDownload.NotByTheClock;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = soon.Id }];
+        });
+        await AddScheduleAsync(s =>
+        {
+            s.Name = "Now";
+            s.ScheduleType = ScheduleType.AtStartup;
+            s.NextRunTime = ScheduledDownload.NotByTheClock;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = now.Id }];
+        });
+        var waits = new List<TimeSpan>();
+
+        var ran = await Scheduler().RunStartupSchedulesAsync((time, _) =>
+        {
+            waits.Add(time);
+            _now += time;
+            return Task.CompletedTask;
+        });
+
+        ran.Should().Be(3);
+        _checked.Should().Equal($"channel{now.Id}", $"channel{soon.Id}", $"channel{later.Id}");
+        waits.Should().Equal(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(20));
+    }
+
+    [Fact]
+    public async Task AtStartup_SwitchedOffWhileItWaits_ShouldNotRun()
+    {
+        GivenChecksFind(0, CheckTrigger.Startup);
+        var channel = await AddChannelAsync("Later");
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.ScheduleType = ScheduleType.AtStartup;
+            s.StartDelayMinutes = 5;
+            s.NextRunTime = ScheduledDownload.NotByTheClock;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+        });
+
+        var ran = await Scheduler().RunStartupSchedulesAsync(async (_, _) =>
+        {
+            var saved = await _repository.GetByIdAsync(schedule.Id);
+            saved!.IsEnabled = false;
+            await _repository.UpdateAsync(saved);
+        });
+
+        ran.Should().Be(0);
+        _checked.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AtStartup_WithADelay_ShouldSaySo()
+    {
+        new ScheduledDownload { Name = "x", ScheduleType = ScheduleType.AtStartup, StartDelayMinutes = 15, TargetKind = ScheduleTargetKind.All, IsEnabled = true }
+            .Should().BeEquivalentTo(new { Description = "15 minutes after the app starts · Check and download", NextRunDisplay = "Next: 15 minutes after the app starts" });
+        ScheduledDownload.DescribeStartup(1).Should().Be("1 minute after the app starts");
+    }
+
+    [Fact]
     public async Task Interval_AfterARun_ShouldSetTheNextRunNIntervalsOn()
     {
         GivenChecksFind(0);

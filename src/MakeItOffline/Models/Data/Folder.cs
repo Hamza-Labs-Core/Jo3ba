@@ -81,6 +81,12 @@ public class Folder
     public int? AutoDeleteOlderThanDays { get; set; }
 
     /// <summary>
+    /// Favourite library folder: new videos a check finds in its channels and playlists (or those of the folders in
+    /// it) are marked as favourites.
+    /// </summary>
+    public bool IsFavorite { get; set; }
+
+    /// <summary>
     /// Gets the full path of the folder (e.g., "Music/Rock/Classic Rock")
     /// </summary>
     public string GetFullPath()

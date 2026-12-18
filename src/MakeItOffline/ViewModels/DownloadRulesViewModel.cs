@@ -61,7 +61,7 @@ public sealed class RuleRow
 public partial class ConditionEditor : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsRegex), nameof(IsDuration), nameof(IsDateRange), nameof(IsDays), nameof(IsViews), nameof(IsSubtitles), nameof(TextWatermark))]
+    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsRegex), nameof(IsDuration), nameof(IsDateRange), nameof(IsDays), nameof(IsViews), nameof(IsSubtitles), nameof(IsFileSize), nameof(IsAge), nameof(TextWatermark))]
     private FormChoice<RuleConditionType> _type = DownloadRulesViewModel.BasicConditionTypes[0];
 
     [ObservableProperty]
@@ -92,6 +92,18 @@ public partial class ConditionEditor : ObservableObject
     [ObservableProperty]
     private bool _hasSubtitles = true;
 
+    /// <summary>File size: the smallest, in MB.</summary>
+    [ObservableProperty]
+    private decimal? _minMegabytes;
+
+    /// <summary>File size: the largest, in MB.</summary>
+    [ObservableProperty]
+    private decimal? _maxMegabytes;
+
+    /// <summary>Suitable for age: the viewer's age.</summary>
+    [ObservableProperty]
+    private decimal? _age = 17;
+
     public bool IsText => Type.Value is RuleConditionType.TitleContains or RuleConditionType.UploaderMatches or RuleConditionType.ResolutionMatches or RuleConditionType.TitleMatchesRegex;
 
     public bool IsRegex => Type.Value == RuleConditionType.TitleMatchesRegex;
@@ -105,6 +117,10 @@ public partial class ConditionEditor : ObservableObject
     public bool IsViews => Type.Value == RuleConditionType.ViewCountRange;
 
     public bool IsSubtitles => Type.Value == RuleConditionType.HasSubtitles;
+
+    public bool IsFileSize => Type.Value == RuleConditionType.FileSizeRange;
+
+    public bool IsAge => Type.Value == RuleConditionType.AgeLimitAbove;
 
     public string TextWatermark => Type.Value switch
     {
@@ -167,6 +183,16 @@ public partial class ConditionEditor : ObservableObject
             case RuleConditionType.HasSubtitles:
                 value = HasSubtitles ? "true" : "false";
                 break;
+            case RuleConditionType.FileSizeRange:
+                if (MinMegabytes == null && MaxMegabytes == null)
+                    return (null, Loc.T("DownloadRules.EnterASmallestOrLargest"));
+                value = JsonSerializer.Serialize(new FileSizeRange { MinMegabytes = (double?)MinMegabytes, MaxMegabytes = (double?)MaxMegabytes });
+                break;
+            case RuleConditionType.AgeLimitAbove:
+                if (Age is not { } age || age < 0)
+                    return (null, Loc.T("DownloadRules.EnterTheAge"));
+                value = ((int)age).ToString(CultureInfo.InvariantCulture);
+                break;
         }
 
         var condition = new RuleCondition { Type = Type.Value, Value = value ?? string.Empty };
@@ -202,6 +228,14 @@ public partial class ConditionEditor : ObservableObject
                 case RuleConditionType.HasSubtitles:
                     editor.HasSubtitles = condition.Value.Equals("true", StringComparison.OrdinalIgnoreCase);
                     break;
+                case RuleConditionType.FileSizeRange:
+                    var size = JsonSerializer.Deserialize<FileSizeRange>(condition.Value);
+                    editor.MinMegabytes = (decimal?)size?.MinMegabytes;
+                    editor.MaxMegabytes = (decimal?)size?.MaxMegabytes;
+                    break;
+                case RuleConditionType.AgeLimitAbove:
+                    editor.Age = int.TryParse(condition.Value, out var age) ? age : null;
+                    break;
                 default:
                     editor.Text = condition.Value;
                     break;
@@ -232,6 +266,15 @@ public partial class ConditionEditor : ObservableObject
                     $"duration {(d.MinSeconds is int min ? $"from {min / 60} min" : "")}{(d.MinSeconds != null && d.MaxSeconds != null ? " " : "")}{(d.MaxSeconds is int max ? $"up to {max / 60} min" : "")}",
                 RuleConditionType.UploadDateRange when JsonSerializer.Deserialize<DateRange>(condition.Value) is { } r =>
                     $"uploaded {(r.StartDate is { } s ? $"from {s:d}" : "")}{(r.StartDate != null && r.EndDate != null ? " " : "")}{(r.EndDate is { } e ? $"to {e:d}" : "")}",
+                RuleConditionType.AgeLimitAbove => Loc.F("DownloadRules.DescribeAgeLimitAbove", condition.Value),
+                RuleConditionType.FileSizeRange when JsonSerializer.Deserialize<FileSizeRange>(condition.Value) is { } f =>
+                    (f.MinMegabytes, f.MaxMegabytes) switch
+                    {
+                        (double min, double max) => Loc.F("DownloadRules.DescribeFileSizeBetween", min, max),
+                        (double min, null) => Loc.F("DownloadRules.DescribeFileSizeFrom", min),
+                        (null, double max) => Loc.F("DownloadRules.DescribeFileSizeUpTo", max),
+                        _ => condition.Type.ToString()
+                    },
                 RuleConditionType.ViewCountRange when JsonSerializer.Deserialize<ViewCountRange>(condition.Value) is { } v =>
                     $"views {(v.MinViews is long min ? $"from {min:N0}" : "")}{(v.MinViews != null && v.MaxViews != null ? " " : "")}{(v.MaxViews is long max ? $"up to {max:N0}" : "")}",
                 _ => condition.Type.ToString()
@@ -277,7 +320,9 @@ public partial class DownloadRulesViewModel : ViewModelBase
         new(RuleConditionType.UploadedWithinDays, Loc.T("DownloadRules.UploadedInTheLastN")),
         new(RuleConditionType.UploadDateRange, Loc.T("DownloadRules.UploadDateBetween")),
         new(RuleConditionType.ViewCountRange, "Views"),
-        new(RuleConditionType.HasSubtitles, Loc.T("DownloadRules.HasSubtitles"))
+        new(RuleConditionType.HasSubtitles, Loc.T("DownloadRules.HasSubtitles")),
+        new(RuleConditionType.FileSizeRange, Loc.T("DownloadRules.FileSize")),
+        new(RuleConditionType.AgeLimitAbove, Loc.T("DownloadRules.AgeLimitAbove"))
     ];
 
     /// <summary>The condition types under Advanced.</summary>

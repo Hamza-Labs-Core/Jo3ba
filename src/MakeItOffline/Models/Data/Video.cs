@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
@@ -88,6 +89,12 @@ public class Video
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
     public long? ViewCount { get; set; }
+
+    /// <summary>The youngest age the site allows to watch it (yt-dlp's <c>age_limit</c>, 18 for adults only); null when unknown.</summary>
+    public int? AgeLimit { get; set; }
+
+    /// <summary>How big yt-dlp expects the download to be, from the formats a check listed; null when unknown.</summary>
+    public long? ExpectedFileSizeBytes { get; set; }
     public long? LikeCount { get; set; }
 
     // Download tracking
@@ -104,6 +111,22 @@ public class Video
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// What went wrong on the side of its last download (a missing subtitle or thumbnail, an error yt-dlp printed);
+    /// null when it went without. A later download replaces it.
+    /// </summary>
+    public string? WarningMessage { get; set; }
+
+    /// <summary>Whether its row shows the error and warning marker.</summary>
+    [NotMapped]
+    public bool HasErrorsOrWarnings => !string.IsNullOrWhiteSpace(ErrorMessage) || !string.IsNullOrWhiteSpace(WarningMessage);
+
+    /// <summary>Its error and warnings, for the marker's tooltip and its details.</summary>
+    [NotMapped]
+    public string? ErrorsAndWarningsText => HasErrorsOrWarnings
+        ? string.Join("\n\n", new[] { ErrorMessage, WarningMessage }.Where(t => !string.IsNullOrWhiteSpace(t)))
+        : null;
 
     // Livestreams: what the last check or the livestream watcher saw
     public VideoLiveStatus LiveStatus { get; set; }
