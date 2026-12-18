@@ -184,6 +184,24 @@ downloading. A notice gives you 30 seconds to click **Stay open**. It quits Jo3b
 
 When a download fails because the site needs a login, it offers **Add login**. Save the login, then retry.
 
+### Failed downloads: retries and waits
+
+A download that fails with an error a retry may fix (a network error, "Too many requests", an unknown error) is
+tried again by itself. Errors a retry can't fix, such as a login, a removed video or a full drive, are not retried.
+**Settings → Downloads → Advanced: failed downloads** sets how:
+
+- **Retries of a failed download**: how often it is tried again before it is Failed (2 by default; 0 turns retries
+  off).
+- **Wait before the first retry**: 5 seconds by default. Each next retry waits twice as long.
+- **Wait when the site limits downloads**: after "429 Too Many Requests", wait this many minutes before trying again
+  (twice as long each next time), and start no other download from that site meanwhile. 0 (the default) waits as
+  for other errors. 15 minutes is a good start for a site that limits you often.
+- **Wait after a failed download**: no new download starts for this many seconds after one failed (0 by default).
+  **Pause between downloads** still counts from the start of each download, whether it worked or not.
+
+The queue row says **Trying again in …** while a download waits. **Retry** in its menu tries a Failed download again
+at once.
+
 ---
 
 ## Download profiles
@@ -711,6 +729,16 @@ auto-download or **Download All**.
 - **When a stream ends** decides whether the finished video is downloaded afterwards.
 - **Record from the beginning** works on some sites only (for example YouTube) and can use a lot of disk space.
 
+**Kick, Twitch and other live sites.** Recording goes through yt-dlp, which reads live streams from many sites,
+Kick and Twitch among them. Add the address of a channel that is live now (for example `https://kick.com/name`):
+Jo3ba sees that it is live and asks whether to **Record** it. A Kick channel that is not live has nothing to record
+yet, and a channel page is not a list of videos, so it can't be watched as a subscription; add a past broadcast's
+own address to download it. To record with Streamlink instead, choose **streamlink** under **Settings → Downloads →
+External downloader**: Streamlink's own plugins then read the stream (current Streamlink releases have one for
+Kick). Install or update Streamlink itself with pip, Homebrew or your system's package manager; a plugin Streamlink
+doesn't have can be loaded with `--plugin-dirs <folder>` in the external downloader's arguments. Streamlink is not
+used when the site has a login in Jo3ba or the download is a clip.
+
 ---
 
 ## Move from Tartube
@@ -743,11 +771,11 @@ save by themselves. Each page has **Reset to defaults**.
 | Page | What is on it |
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; retries of failed downloads, the waits before them (longer when the site limits downloads) and a wait after a failed download; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), the audio tracks of a video with several languages (one, every language, or chosen languages, all in the one file), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
-| Network | Browser cookies; site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
+| Network | Browser cookies (browser, profile, Linux keyring); site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
 | Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
 | Tools & updates | yt-dlp program and updates (only yt-dlp builds: youtube-dl and yt-dlc are refused); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
@@ -772,6 +800,23 @@ chapters by title or split a video into chapter files (see [Download profiles](#
 **Settings → Downloads → External downloader** chooses **Built-in (yt-dlp)**, **aria2c**, **streamlink**,
 **ffmpeg** or **Custom**, with an optional program path and extra arguments. **aria2c (8 connections)** fills in a
 common setup. A download profile can override it.
+
+### Audio tracks in several languages
+
+Some sites offer a video with several audio languages, and yt-dlp normally keeps only one of them. **Settings →
+Downloads → Audio tracks** keeps more, as audio tracks of the one video file:
+
+- **One track (the best)**: as before; the default.
+- **Every language**: the best track of each language, the original language first.
+- **Chosen languages**: the languages in **Audio languages**, in that order, as codes separated by commas
+  (`en, de, ar`). `en` also takes `en-US` and `en-GB`. Languages the video doesn't have are skipped, so a single
+  language here also picks which language you get.
+
+The built-in player's **Audio** menu, and most other players, switch between the tracks. When the video has only one
+language, nothing changes. Tracks merged into the video are not saved again as separate **dubbed audio tracks**
+files. The setting is not used for an audio-only profile, a profile with its own format string, a format picked in
+Add Download, livestream recordings or Streamlink. If the chosen tracks can't be downloaded, the download falls back
+to the usual single track.
 
 ### Tray and notifications
 
@@ -799,6 +844,10 @@ All in **Settings → Network**.
 - **Use cookies from a browser**: downloads as you, so age-restricted and members-only videos work. Sign in to the
   site in that browser first. Browsers found on this computer are listed first; **Look again** searches again.
   Chrome, Edge and other Chromium browsers on Windows encrypt their cookies, so yt-dlp often cannot read them.
+  Choose the **Browser profile** you are signed in with. On Linux, **Keyring (Linux)** says where a Chromium
+  browser (Chrome, Vivaldi, Brave…) keeps the key to its cookies, such as **KWallet 6** on KDE Plasma 6 or **GNOME
+  Keyring**; **Automatic** lets yt-dlp find it. A site login with a cookies file replaces the browser's cookies for
+  that site; the two are never passed together.
 - **Site logins** (under **Accounts**): a username and password, or a cookies file, per site. Passwords are kept in
   the system's secret store and never shown again, and never appear on a command line or in the log.
 - **Other logins** (an advanced section): a **Video password** for protected videos (such as on Vimeo), a
@@ -992,7 +1041,8 @@ arguments, such as `--version` or `-F` and a video URL, and shows what it printe
 - "Sign in to confirm", age-restricted or members-only videos: use **Use cookies from a browser** or add a site
   login.
 - "403 Forbidden" or a region lock: try a proxy or a VPN route. "429 Too Many Requests": a proxy list or VPN
-  routes move downloads to another address by themselves.
+  routes move downloads to another address by themselves. Without them, set **Wait when the site limits downloads**
+  (see [Failed downloads: retries and waits](#failed-downloads-retries-and-waits)).
 - Slow or unreliable connection: raise **Connection timeout** or **Retries** in **Settings → Network → Advanced:
   timeouts, retries and IP**. If a site fails only over IPv6, choose **IPv4 only**.
 - The video may be private or removed. Check it in a browser.

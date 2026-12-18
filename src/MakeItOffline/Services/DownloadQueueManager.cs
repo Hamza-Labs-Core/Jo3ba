@@ -1065,6 +1065,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 .Where(q => q.Status == Models.DownloadStatus.Queued)
                 .Where(q => !_activeDownloads.ContainsKey(q.QueueId))
                 .Where(q => !q.NextRetryAt.HasValue || q.NextRetryAt.Value <= now)
+                .Where(q => q.IsLiveRecording || !IsRateLimited(q.Domain, now))
                 .Where(BatchAllowsStart)
                 .OrderByDescending(q => q.Priority)
                 .ThenBy(q => q.QueuedDate)
@@ -1091,6 +1092,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
             queuedItems = queuedItems.Where(q => !q.IsLiveRecording).ToList();
             if (!slots.Download || queuedItems.Count == 0)
+                return;
+
+            // A download failed a moment ago and Settings → Downloads waits after a failure
+            if (now < _noStartsBefore)
                 return;
 
             // Try to find an item that can be started (respects per-domain limits)
@@ -1152,8 +1157,37 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     internal Func<string, Task<TerminalInstance?>> AcquireTerminalAsync { get; init; } =
         TerminalService.Instance.AcquireTerminalAsync;
 
-    /// <summary>The wait before the first automatic retry of a failed download; it doubles for each next one.</summary>
-    internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// Replaces Settings → Downloads' wait before the first automatic retry of a failed download (tests); it doubles
+    /// for each next one. Null uses the setting (<see cref="FailedDownloadRetries"/>).
+    /// </summary>
+    internal TimeSpan? RetryDelay { get; init; }
+
+    // No new download starts before this time: a download failed and Settings → Downloads waits after a failure
+    private DateTime _noStartsBefore = DateTime.MinValue;
+
+    // Sites that limited downloads (HTTP 429): no new download from them starts before the time
+    private readonly ConcurrentDictionary<string, DateTime> _rateLimitedUntil = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>When the next download may start after failures and rate limits; for tests and the log.</summary>
+    internal DateTime NoStartsBefore => _noStartsBefore;
+
+    /// <summary>Whether a site's downloads wait because it limited downloads (HTTP 429).</summary>
+    internal bool IsRateLimited(string? domain, DateTime now) =>
+        !string.IsNullOrEmpty(domain) && _rateLimitedUntil.TryGetValue(domain, out var until) && until > now;
+
+    /// <summary>After a failed download, no new one starts for the wait Settings → Downloads sets (0: no wait).</summary>
+    internal void HoldStartsAfterFailure(DownloadItem item)
+    {
+        var wait = FailedDownloadRetries.WaitAfterFailure(_settings.Pacing);
+        if (wait <= TimeSpan.Zero)
+            return;
+        var until = DateTime.UtcNow + wait;
+        if (until > _noStartsBefore)
+            _noStartsBefore = until;
+        _logger.LogInformation("Download failed; the next download starts in {Seconds}s at the earliest (Settings → Downloads → wait after a failed download): QueueId={QueueId}",
+            (int)wait.TotalSeconds, item.QueueId);
+    }
 
     private async Task DownloadItemAsync(DownloadItem item)
     {
@@ -1198,9 +1232,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             await UpdateQueueItemAsync(item);
             _logger.LogDebug("Queue item status updated to Downloading: QueueId={QueueId}", item.QueueId);
 
-            // Retry loop with exponential backoff
-            var maxRetries = 3;
-            var retryDelayMs = (int)RetryDelay.TotalMilliseconds;
+            // Retry loop with exponential backoff: how often and how long to wait are in Settings → Downloads
+            var maxRetries = FailedDownloadRetries.Attempts(_settings.Pacing);
             var attempt = 0;
             var success = false;
 
@@ -1282,11 +1315,25 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     // A finished file that could not be checked is left as it is: no automatic retry starts it again
                     if (isRetryable && attempt < maxRetries && !item.KeepUnprovenFiles)
                     {
-                        // Wait before retrying with exponential backoff
-                        var delay = retryDelayMs * (int)Math.Pow(2, attempt - 1);
-                        terminal.AppendLine($"\nRetryable error ({errorType}). Waiting {delay / 1000.0:0.#}s before retry...");
+                        // Wait before retrying with exponential backoff; longer after a rate limit when Settings say so
+                        var delay = FailedDownloadRetries.WaitBeforeRetry(_settings.Pacing, attempt, errorType, RetryDelay);
+                        var waitText = FailedDownloadRetries.Describe(delay);
+                        if (FailedDownloadRetries.RateLimitWait(_settings.Pacing, errorType) != null && !string.IsNullOrEmpty(item.Domain))
+                        {
+                            // The site limits downloads: no other download from it starts while this one waits
+                            _rateLimitedUntil[item.Domain] = DateTime.UtcNow + delay;
+                            terminal.AppendLine($"\nThe site limited downloads (too many requests). Waiting {waitText} before retry {attempt}/{maxRetries - 1}; no other download from {item.Domain} starts meanwhile...");
+                            _logger.LogWarning("Rate limited: QueueId={QueueId}, Domain={Domain}, waiting {Wait} before retry {Attempt}/{Retries}",
+                                item.QueueId, item.Domain, waitText, attempt, maxRetries - 1);
+                        }
+                        else
+                        {
+                            terminal.AppendLine($"\nRetryable error ({errorType}). Waiting {waitText} before retry {attempt}/{maxRetries - 1}...");
+                            _logger.LogInformation("Retryable error: QueueId={QueueId}, ErrorType={ErrorType}, waiting {Wait} before retry {Attempt}/{Retries}",
+                                item.QueueId, errorType, waitText, attempt, maxRetries - 1);
+                        }
                         item.Status = Models.DownloadStatus.Downloading;
-                        item.ProgressInfo = $"Trying again in {delay / 1000} seconds...";
+                        item.ProgressInfo = $"Trying again in {waitText}...";
                         await Task.Delay(delay, item.CancellationTokenSource?.Token ?? CancellationToken.None);
                     }
                     else
@@ -1325,7 +1372,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                         }
                         else
                         {
-                            terminal.AppendLine($"\nMax retries ({maxRetries}) reached. Download failed.");
+                            terminal.AppendLine(maxRetries == 1
+                                ? "\nAutomatic retries are off (Settings → Downloads). Download failed."
+                                : $"\nMax retries ({maxRetries - 1}) reached. Download failed.");
                             _logger.LogWarning("Download failed (max retries): Title={Title}, QueueId={QueueId}, Attempts={Attempts}",
                                 item.Title, item.QueueId, attempt);
                         }
@@ -1367,6 +1416,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             try
             {
                 var success = item.Status == Models.DownloadStatus.Complete;
+                if (item.Status == Models.DownloadStatus.Failed && !_isShuttingDown)
+                    HoldStartsAfterFailure(item);
                 TerminalService.Instance.ReleaseTerminal(terminal, success);
                 _logger.LogDebug("Terminal slot released: SlotIndex={SlotIndex}, QueueId={QueueId}, Success={Success}",
                     terminal.SlotIndex, item.QueueId, success);

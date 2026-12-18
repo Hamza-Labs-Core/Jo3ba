@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Serialization;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -59,6 +60,16 @@ public class DownloadSettings
     /// Example: "Profile 1", "Default", etc.
     /// </summary>
     public string? BrowserProfile { get; set; }
+
+    /// <summary>
+    /// The Linux keyring that holds the browser's cookie key (yt-dlp's <c>--cookies-from-browser BROWSER+KEYRING</c>):
+    /// basictext, gnomekeyring, kwallet, kwallet5 or kwallet6. Empty lets yt-dlp choose. Only Chromium browsers on
+    /// Linux use it; other systems ignore it.
+    /// </summary>
+    public string? CookiesKeyring { get; set; }
+
+    /// <summary>The keyrings yt-dlp can read a Chromium browser's cookie key from on Linux.</summary>
+    public static readonly IReadOnlyList<string> Keyrings = ["basictext", "gnomekeyring", "kwallet", "kwallet5", "kwallet6"];
 
     /// <summary>
     /// Save thumbnail image sidecar files (.jpg/.webp) alongside downloaded videos.
@@ -181,6 +192,16 @@ public class DownloadSettings
     public bool DownloadDubs { get; set; } = true;
 
     /// <summary>
+    /// Which audio tracks go into a downloaded video when it has several languages: one (the default), every
+    /// language, or the languages in <see cref="AudioLanguages"/>. More than one track is merged into the video file
+    /// with yt-dlp's <c>--audio-multistreams</c> (see <see cref="Services.MultiAudio"/>).
+    /// </summary>
+    public AudioTrackChoice AudioTracks { get; set; } = AudioTrackChoice.Best;
+
+    /// <summary>The audio languages to keep, in order, as language codes ("en, de"; "en" also takes "en-US").</summary>
+    public string? AudioLanguages { get; set; }
+
+    /// <summary>
     /// How downloaded files are named when neither the channel or playlist nor the profile sets file names.
     /// The default names files after the title, as before this setting existed.
     /// </summary>
@@ -247,17 +268,26 @@ public class DownloadSettings
         // Add --cookies-from-browser option
         options.Add("--cookies-from-browser");
 
-        // Format: browser[:profile] (e.g., "chrome" or "chrome:Profile 1")
-        if (!string.IsNullOrEmpty(BrowserProfile))
-        {
-            options.Add($"{CookiesFromBrowser}:{BrowserProfile}");
-        }
-        else
-        {
-            options.Add(CookiesFromBrowser);
-        }
-
+        options.Add(CookiesFromBrowserValue()!);
         return options;
+    }
+
+    /// <summary>
+    /// The value of yt-dlp's <c>--cookies-from-browser</c>: <c>BROWSER[+KEYRING][:PROFILE]</c>, e.g. "chrome",
+    /// "chrome:Profile 1" or "vivaldi+KWALLET6". A keyring yt-dlp does not know is left out. Null when no browser.
+    /// </summary>
+    public string? CookiesFromBrowserValue()
+    {
+        if (string.IsNullOrEmpty(CookiesFromBrowser) || CookiesFromBrowser == "none")
+            return null;
+
+        var value = CookiesFromBrowser;
+        var keyring = CookiesKeyring?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(keyring) && Keyrings.Contains(keyring))
+            value += "+" + keyring.ToUpperInvariant();
+        if (!string.IsNullOrEmpty(BrowserProfile))
+            value += ":" + BrowserProfile;
+        return value;
     }
 
     /// <summary>
@@ -324,6 +354,7 @@ public class DownloadSettings
             StreamlinkPath = StreamlinkPath,
             CookiesFromBrowser = CookiesFromBrowser,
             BrowserProfile = BrowserProfile,
+            CookiesKeyring = CookiesKeyring,
             WriteThumbnail = WriteThumbnail,
             WriteInfoJson = WriteInfoJson,
             WriteDescription = WriteDescription,
@@ -347,6 +378,8 @@ public class DownloadSettings
             DropZones = DropZones.ConvertAll(zone => zone.Clone()),
             WriteSubtitles = WriteSubtitles,
             DownloadDubs = DownloadDubs,
+            AudioTracks = AudioTracks,
+            AudioLanguages = AudioLanguages,
             SponsorBlockMode = SponsorBlockMode,
             SponsorBlockCategories = [.. SponsorBlockCategories],
             SponsorBlockApiUrl = SponsorBlockApiUrl,

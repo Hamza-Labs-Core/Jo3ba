@@ -36,6 +36,67 @@ public partial class SettingsViewModel
         }
     }
 
+    // ===== Audio tracks of a video with several languages =====
+
+    /// <summary>One track, every language, chosen languages: in the order of <see cref="AudioTrackChoice"/>.</summary>
+    public IReadOnlyList<string> AudioTrackChoices { get; } =
+    [
+        Loc.T("Settings.Downloads.AudioTracksBest"), Loc.T("Settings.Downloads.AudioTracksAll"), Loc.T("Settings.Downloads.AudioTracksLanguages")
+    ];
+
+    public int AudioTracksIndex
+    {
+        get => (int)(Settings.Download?.AudioTracks ?? AudioTrackChoice.Best);
+        set
+        {
+            if (value < 0 || !Enum.IsDefined(typeof(AudioTrackChoice), value) || Settings.Download == null ||
+                (AudioTrackChoice)value == Settings.Download.AudioTracks)
+                return;
+            Settings.Download.AudioTracks = (AudioTrackChoice)value;
+            _logger.LogInformation("Audio tracks of a video with several languages: {Choice}", Settings.Download.AudioTracks);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ChoosesAudioLanguages));
+        }
+    }
+
+    /// <summary>The languages are typed only when chosen languages are kept.</summary>
+    public bool ChoosesAudioLanguages => Settings.Download?.AudioTracks == AudioTrackChoice.Languages;
+
+    // ===== Keyring of the browser's cookies (Linux) =====
+
+    /// <summary>"Automatic", then the keyrings yt-dlp knows (<see cref="DownloadSettings.Keyrings"/>).</summary>
+    public IReadOnlyList<string> CookieKeyringChoices { get; } =
+        [Loc.T("Settings.Network.KeyringAutomatic"), "Basic text", "GNOME Keyring", "KWallet", "KWallet 5", "KWallet 6"];
+
+    public int CookieKeyringIndex
+    {
+        get
+        {
+            var saved = Settings.Download?.CookiesKeyring?.Trim().ToLowerInvariant();
+            var index = string.IsNullOrEmpty(saved) ? -1 : IndexOf(DownloadSettings.Keyrings, saved);
+            return index + 1;
+        }
+        set
+        {
+            if (value < 0 || value > DownloadSettings.Keyrings.Count || Settings.Download == null || value == CookieKeyringIndex)
+                return;
+            Settings.Download.CookiesKeyring = value == 0 ? null : DownloadSettings.Keyrings[value - 1];
+            _logger.LogInformation("Keyring for browser cookies: {Keyring}", Settings.Download.CookiesKeyring ?? "automatic");
+            OnPropertyChanged();
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<string> list, string value)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list[i] == value)
+                return i;
+        }
+
+        return -1;
+    }
+
     // ===== JavaScript runtime (DL57) =====
 
     /// <summary>Automatic, Deno, Node.js, Bun, QuickJS: in the order of <see cref="JavaScriptRuntime"/>.</summary>
@@ -160,6 +221,9 @@ public partial class SettingsViewModel
         OnPropertyChanged(nameof(HasAdobePassPassword));
         RefreshSecretWatermarks();
         OnPropertyChanged(nameof(InternetShortcutIndex));
+        OnPropertyChanged(nameof(AudioTracksIndex));
+        OnPropertyChanged(nameof(ChoosesAudioLanguages));
+        OnPropertyChanged(nameof(CookieKeyringIndex));
         OnPropertyChanged(nameof(JavaScriptRuntimeIndex));
         OnPropertyChanged(nameof(HasChosenJavaScriptRuntime));
     }
