@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 106 Done (69%), 27 Partial, 21 Missing.**
+**154 Tartube features checked: 109 Done (71%), 27 Partial, 18 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 43 | 7 | 8 | 74% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 13 | 5 | 3 | 62% |
-| [Library and organisation](#library-and-organisation) | 30 | 19 | 5 | 6 | 63% |
+| [Library and organisation](#library-and-organisation) | 30 | 22 | 5 | 3 | 73% |
 | [Search](#search) | 5 | 4 | 1 | 0 | 80% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 7 | 3 | 2 | 58% |
 | [Playback](#playback) | 4 | 3 | 0 | 1 | 75% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **106** | **27** | **21** | **69%** |
+| **Total** | **154** | **109** | **27** | **18** | **71%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -27,10 +27,11 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
-| 2 | Video timestamps can't be viewed or edited. | LI30 |
+| 1 | Renaming a channel doesn't rename its folder on disk. | SU14 |
+| 2 | Library folders can't be exported on their own. | SU18 |
+| 3 | There are no download history graphs. | LI31 |
+| 4 | There's no livestream alarm sound. | SY9 |
 
-Also notable: renaming a channel doesn't rename its folder on disk (SU14); library folders can't be exported on their own (SU18); there are no download history graphs (LI31); and there's no livestream alarm sound (SY9).
 
 ### How this was checked
 
@@ -40,7 +41,7 @@ Also notable: renaming a channel doesn't rename its folder on disk (SU14); libra
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204). Then the playlist item list, referer and skipping certificate checks (DL44, DL47).
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204), and cutting clips and removing slices from a downloaded video, with the Video clips view and editable timestamps (LI28, LI29, LI30, #205).. Then the playlist item list, referer and skipping certificate checks (DL44, DL47).
 - **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
   - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
   - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
@@ -89,7 +90,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL32 | yt-dlp download archive | `mainapp.py`: `allow_ytdl_archive_flag`; `options.py`: `force_write_archive` | Done | `--download-archive`; Settings → Downloads; `tests/.../DownloadArchiveTests.cs` | |
 | DL33 | External downloaders (aria2c, streamlink) | `options.py`: `external_downloader`, `external_arg_string`; `mainapp.py`: `streamlink_path` | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
 | DL34 | Classic mode (save to a folder, not the library) | `mainapp.py`: `classic_dir_list`, `classic_pending_list`; menu **Classic Mode** | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
-| DL35 | Clips and time ranges | `config.CustomDLEditWin.setup_clips_tab`; `mainapp.py`: `video_timestamps_clip_mode` | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. Clips from a downloaded video: LI28. |
+| DL35 | Clips and time ranges | `config.CustomDLEditWin.setup_clips_tab`; `mainapp.py`: `video_timestamps_clip_mode` | Done | `--download-sections`; Add Download; `tests/.../DownloadSectionParserTests.cs` | One range per download. Clips from a video already downloaded: LI28. |
 | DL36 | Split by chapters, remove chapters or slices | `options.py`: `split_chapters`; `config.CustomDLEditWin.setup_slices_tab` | Done | `DownloadService.ApplyChapterOptions`; Settings → Quality & formats → profile → Chapters; `tests/.../DownloadChapterTests.cs` | Per profile. **Split into chapters** saves one file per chapter in a `<title> - chapters` folder and keeps the whole video. **Remove chapters matching** cuts chapters by title or time range, while downloading. Needs FFmpeg. Cutting a video already downloaded: LI28, LI29. |
 | DL38 | Clipboard URL monitoring | Menu **Enable automatic copy/paste** (`mainwin.py`) | Done | `Services/ClipboardMonitorService.cs`; Settings → General; `tests/.../ClipboardMonitorServiceTests.cs` | |
 | DL39 | Many URLs at once | `mainwin.AddBulkDialogue`, menu **Add many channels/playlists...** | Done | `Services/BatchImportService.cs`; Queue → Import file, Add multiple; `tests/.../BatchImportServiceTests.cs` | |
@@ -148,7 +149,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | LI2 | List and thumbnail grid, details | `mainwin.SimpleCatalogueItem`, `ComplexCatalogueItem`, `GridCatalogueItem`; `mainapp.py`: `catalogue_mode_list` | Done | `Views/LibraryView.axaml` (Gallery/List, Inspector); `tests/.../LibraryViewModelTests.cs` | |
 | LI3 | Large libraries | `mainapp.py`: `catalogue_page_size` (pages) | Partial | Keyset paging, `LibraryViewModel.ContinuousScroll.cs`; `tests/.../LargeLibraryTests.cs` | The list view is virtualised; the grid and continuous scroll use a non-virtualised wrap panel that keeps growing. |
 | LI4 | Nested folders, move videos into them | `media.Folder`; `mainwin.MoveVideoDialogue`, `MoveContainerDialogue` | Done | `Models/Data/Folder.cs` (`ParentFolderId`); `Views/LibraryView.DragDrop.cs`; `tests/.../FolderTreeDragAndSourcesTests.cs` | Folders group videos in the app; files on disk don't move. Tartube moves the files. |
-| LI5 | System folders (All, New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Video Clips, Temporary) | `mainapp.py`: `fixed_all_folder`, `fixed_new_folder`, `fixed_recent_folder`, `fixed_waiting_folder`, `fixed_bookmark_folder`, `fixed_fav_folder`, `fixed_misc_folder`, `fixed_missing_folder`, `fixed_live_folder`, `fixed_clips_folder`, `fixed_temp_folder` | Partial | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, Temporary, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs` | Temporary is a view too (LI25). No Video Clips folder (LI28). Tartube's Recent folder has a days setting (`fixed_recent_folder_days`). |
+| LI5 | System folders (All, New, Recent, Waiting, Bookmarks, Favourites, Unsorted, Missing, Livestreams, Video Clips, Temporary) | `mainapp.py`: `fixed_all_folder`, `fixed_new_folder`, `fixed_recent_folder`, `fixed_waiting_folder`, `fixed_bookmark_folder`, `fixed_fav_folder`, `fixed_misc_folder`, `fixed_missing_folder`, `fixed_live_folder`, `fixed_clips_folder`, `fixed_temp_folder` | Partial | `ViewModels/SystemViewItem.cs`: All, Not downloaded, New, Continue watching, Watch later, Bookmarks, Favorites, Unwatched, Recent, Unsorted, Missing, Livestreams, Archived, Video clips, Temporary, each with a count; `tests/.../ArchivedLivestreamsAndRegexTests.cs`, `tests/.../VideoCutViewModelTests.cs` | Temporary (LI25) and Video clips (LI28) are views too. Tartube's Recent folder has a days setting (`fixed_recent_folder_days`). |
 | LI6 | Mark new, watched, unwatched; mark all not new | `media.Video.new_flag`; menus **Mark as new**, **Mark as not new** | Done | Library menus; `tests/.../VideoMarksTests.cs` | |
 | LI7 | Favourites, bookmarks, waiting list | `media.Video.fav_flag`, `bookmark_flag`, `waiting_flag` | Done | Library menus and heart toggle (waiting list = Watch later); `tests/.../VideoMarksTests.cs` | |
 | LI8 | Archive a video (keep from auto-delete) | `media.Video.archive_flag`; menu **Mark as archived** | Done | `ArchiveCommand`; Archived view; `tests/.../VideoRepositoryArchiveTests.cs` | |
@@ -168,9 +169,9 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | LI25 | Temporary folder emptied at shutdown | `mainapp.py`: `fixed_temp_folder`, `delete_on_shutdown_flag`; menu **Temporary download** | Done | `Services/TemporaryVideos.cs` (emptied in `App.OnShutdownRequested`); **Temporary download** in Add Download; **Move to Temporary folder** / **Keep** in a video's menu; **Temporary** view; Settings → Library & storage → Empty the Temporary folder when Jo3ba closes; `tests/.../TemporaryVideosTests.cs` | A `Temporary Videos` folder in the download folder. At close its videos leave the library and their files in it are deleted for good; files outside it are never touched. |
 | LI26 | Show downloaded comments | `config.VideoEditWin.setup_comments_tab`; `mainapp.py`: `comment_show_formatted_flag` | Done | **Comments…** in a video's menu opens `Views/VideoCommentsDialog.axaml` (`ViewModels/VideoCommentsViewModel.cs`, `Services/VideoComments.cs`); `tests/.../VideoCommentsTests.cs`, `tests/.../VideoCommentsViewModelTests.cs` | Like the Comments tab of Tartube's video window: author, date, likes, text, creator, pinned and hearted marks, replies indented under their comment. Sort by top comments or newest first, and search text and authors. **Get comments** fetches them (again) without downloading the video. |
 | LI27 | Thumbnail size | `mainapp.py`: `thumb_size_custom`, `thumb_size_list` | Missing | | Card size comes from the layout; there's no size setting. |
-| LI28 | Create clips from a downloaded video, Video Clips folder | Menu **Create video clips...**; `mainwin.PrepareClipDialogue`; `mainapp.py`: `split_video_name_mode`, `split_video_clips_dir_flag`, `fixed_clips_folder` | Missing | | Clips can only be cut while downloading (DL35). |
-| LI29 | Remove slices from a downloaded video | Menu **Remove video slices...**; `mainwin.PrepareSliceDialogue`; `media.Video.slice_list` | Missing | | SponsorBlock can only remove segments while downloading (DL26). |
-| LI30 | Video timestamps: read from the description, edit | `config.VideoEditWin.setup_timestamps_tab`; `mainapp.py`: `video_timestamps_extract_descrip_flag`; `media.Video.stamp_list` | Missing | | |
+| LI28 | Create clips from a downloaded video, Video Clips folder | Menu **Create video clips...**; `mainwin.PrepareClipDialogue`; `mainapp.py`: `split_video_name_mode`, `split_video_clips_dir_flag`, `fixed_clips_folder` | Done | `Services/VideoCutService.cs`, `VideoCutPlan.cs`; video menu **Create clips…** (`Views/VideoCutDialog.axaml`); **Video clips** view (`LibraryShow.VideoClips`, `Video.ClipOfVideoId`); `tests/.../VideoCutServiceTests.cs`, `VideoCutPlanTests.cs` | FFmpeg stream copy, or **Exact cuts** to re-encode. Clips go to a `<file> - clips` folder beside the video, named by number and title, and become library entries in the Video clips view and the video's channel. Tartube's other name modes and clip destinations are not offered. |
+| LI29 | Remove slices from a downloaded video | Menu **Remove video slices...**; `mainwin.PrepareSliceDialogue`; `media.Video.slice_list` | Done | `VideoCutService.RemoveSlicesAsync`; video menu **Remove slices…**; `tests/.../VideoCutServiceTests.cs` | Kept parts are cut and joined into a new file, which then takes the video's place; the original is put back on any failure. Length and timestamps are updated. Slices are not kept with the video as Tartube's `slice_list` is. |
+| LI30 | Video timestamps: read from the description, edit | `config.VideoEditWin.setup_timestamps_tab`; `mainapp.py`: `video_timestamps_extract_descrip_flag`; `media.Video.stamp_list` | Done | `Services/VideoTimestamps.cs`; video menu **Timestamps…** (`Views/VideoTimestampsDialog.axaml`), saved in `Video.Timestamps`; `tests/.../VideoTimestampsTests.cs` | Read from the `.info.json` chapters or the description, edited as text, and the source of Create clips and Remove slices. |
 | LI31 | Download history graphs | `config.py`: `setup_history_tab` (channel, folder, all); `mainapp.py`: `graph_data_type`, `graph_plot_type` | Missing | | |
 | LI32 | Errors and warnings kept on each video and channel | `config.VideoEditWin.setup_errors_warnings_tab`; `media.GenericMedia.error_list`, `warning_list` | Partial | Queue → Errors (`tests/.../QueueErrorsTabTests.cs`) | Errors are listed in the queue, not on the video or channel. |
 | LI33 | Drag videos into other apps (file path, URL or name) | `config.SystemPrefWin.setup_windows_drag_tab`; `mainapp.py`: `drag_video_path_flag`, `drag_video_source_flag` | Missing | | |

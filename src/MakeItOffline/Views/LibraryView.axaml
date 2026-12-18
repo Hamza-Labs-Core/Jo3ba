@@ -1321,6 +1321,20 @@
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                               ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Timestamps.MenuTimestamps}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowTimestampsCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Timestamps.MenuTimestampsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Clips.MenuCreateClips}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).CreateClipsCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="{DynamicResource Loc.Clips.MenuCreateClipsTip}" />
+                    <MenuItem Header="{DynamicResource Loc.Clips.MenuRemoveSlices}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveSlicesCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="{DynamicResource Loc.Clips.MenuRemoveSlicesTip}" />
                     <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                               CommandParameter="{Binding}"
@@ -1821,6 +1835,20 @@
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Timestamps.MenuTimestamps}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ShowTimestampsCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Timestamps.MenuTimestampsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Clips.MenuCreateClips}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).CreateClipsCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.Tip="{DynamicResource Loc.Clips.MenuCreateClipsTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Clips.MenuRemoveSlices}"
+                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveSlicesCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.Tip="{DynamicResource Loc.Clips.MenuRemoveSlicesTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
                                 Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                                 CommandParameter="{Binding}"

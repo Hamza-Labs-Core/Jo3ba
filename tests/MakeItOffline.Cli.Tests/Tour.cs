@@ -127,6 +127,30 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Close comments");
 
+        // A video's timestamps: read again from the description and the chapters, edited, then closed unsaved
+        await DoAsync("menu", "#VideoListBox >> row:1", "Timestamps…");
+        await DoAsync("wait", "button:Save timestamps");
+        await LookAsync();
+        await DoAsync("click", "button:Read description");
+        await DoAsync("click", "button:Read chapters");
+        await DoAsync("type", "textbox:Timestamps", "0:00 Tour");
+        await LookAsync();
+        await DoAsync("click", "button:Close timestamps");
+
+        // Create clips and Remove slices: the windows with the video's timestamps and exact cuts, closed without cutting
+        await DoAsync("menu", "#VideoListBox >> row:1", "Create clips…");
+        await DoAsync("wait", "button:Close cutting");
+        await DoAsync("click", "button:Insert timestamps");
+        await DoAsync("type", "textbox:Clips or slices", "0:00-0:01 Tour");
+        await DoAsync("click", "checkbox:Exact cuts (re-encode, slower)");
+        await LookAsync();
+        await DoAsync("click", "button:Close cutting");
+
+        await DoAsync("menu", "#VideoListBox >> row:1", "Remove slices…");
+        await DoAsync("wait", "button:Close cutting");
+        await LookAsync();
+        await DoAsync("click", "button:Close cutting");
+
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
         await LookAsync();
         await DoAsync("click", "button:Close convert dialog");
@@ -244,6 +268,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Livestreams view");
         await LookAsync();
         await DoAsync("click", "button:Archived view");
+        await LookAsync();
+        await DoAsync("click", "button:Video clips view");
         await LookAsync();
         await DoAsync("click", "button:Temporary view");
         await LookAsync();

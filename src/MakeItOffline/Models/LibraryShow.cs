@@ -26,6 +26,7 @@ public enum LibraryShow
     Recent,
     Unsorted,
     Missing,
+    VideoClips,
     Temporary
 }
 
@@ -57,6 +58,7 @@ public static class LibraryShowFilter
             DownloadedSince = null,
             UnsortedOnly = false,
             MissingOnly = false,
+            ClipsOnly = false,
             TemporaryOnly = false
         };
 
@@ -80,6 +82,7 @@ public static class LibraryShowFilter
             LibraryShow.Recent => cleared with { DownloadedSince = RecentSince(utcNow) },
             LibraryShow.Unsorted => cleared with { UnsortedOnly = true },
             LibraryShow.Missing => cleared with { MissingOnly = true },
+            LibraryShow.VideoClips => cleared with { ClipsOnly = true },
             LibraryShow.Temporary => cleared with { TemporaryOnly = true },
             _ => cleared
         };
@@ -106,6 +109,7 @@ public sealed record SystemViewCounts(
     int NotDownloaded = 0,
     int Archived = 0,
     int Livestreams = 0,
+    int VideoClips = 0,
     int Temporary = 0)
 {
     public static SystemViewCounts Empty { get; } = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -126,6 +130,7 @@ public sealed record SystemViewCounts(
         LibraryShow.Missing => Missing,
         LibraryShow.Archived => Archived,
         LibraryShow.Livestreams => Livestreams,
+        LibraryShow.VideoClips => VideoClips,
         LibraryShow.Temporary => Temporary,
         _ => null
     };
