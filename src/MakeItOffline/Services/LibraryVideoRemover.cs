@@ -256,11 +256,17 @@ public sealed class LibraryVideoRemover
 
         // An unfinished download is only ever a .part or .ytdl file, or a piece next to the video
         var partial = FullPath(video.PartialFilePath, downloadFolder);
-        if (partial != null && File.Exists(partial) && !Data.MisplacedVideoMover.IsCompanionExtension(partial))
+        if (partial != null && File.Exists(partial) && IsUnfinishedDownload(partial))
             files.Add(partial);
 
         return (full, files.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), null);
     }
+
+    /// <summary>A .part or .ytdl file, or a piece that is not a thumbnail, subtitle or other companion file.</summary>
+    private static bool IsUnfinishedDownload(string file) =>
+        Path.GetExtension(file) is var ext &&
+        (ext.Equals(".part", StringComparison.OrdinalIgnoreCase) || ext.Equals(".ytdl", StringComparison.OrdinalIgnoreCase) ||
+         !Data.MisplacedVideoMover.IsCompanionExtension(file));
 
     private FileOutcome DeleteVideoFileOnly(Video video, HashSet<string> usedElsewhere)
     {
