@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.53-beta] - 2026-12-18
+
 ### Added
 - Custom downloads, like Tartube's: Settings → Downloads → **Custom downloads** makes named ways of downloading, and **Custom download…** in the menu of a channel, playlist or library folder (or for the ticked ones in Subscriptions) runs one. Each can check for new videos first, use its own download profile, download YouTube videos from an Invidious, Piped or other mirror first (YouTube is tried when the mirror fails; logins and cookies never go to the mirror), wait a random time before each video, take only videos with subtitles (in chosen languages), and leave out livestreams or take only them. Each video is queued as a download of its own; one a filter leaves out is skipped, not failed.
 - **Details…** for playlists and library folders, as for channels: counts, size and length, newest videos, a download history graph and the errors and warnings of their last checks (a folder counts its subfolders, channels and playlists).
