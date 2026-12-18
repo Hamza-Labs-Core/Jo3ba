@@ -516,6 +516,10 @@ or is paused. If a file in the folder is open in another program, the folder can
 
 Mark a channel **★ Favourite** to mark its new videos as favourites.
 
+**Details…** has a **Download history** tab: a bar chart of the channel's videos downloaded, or their size, per day,
+week or month. Point at a bar to see its date and numbers. **Settings → Library & storage → Download history** shows
+the same for the whole library. Days start at midnight in your time zone.
+
 ### Don't check, don't download
 
 A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have two switches,
@@ -593,7 +597,8 @@ Checks tell upcoming, live and finished streams apart. Upcoming and live streams
 auto-download or **Download All**.
 
 - **Settings → Subscriptions → Livestreams** watches upcoming and live streams (every 5 minutes by default) and
-  tells you when one starts or ends.
+  tells you when one starts or ends. **Sound an alarm when a stream starts** also plays a sound: a chime, a bell,
+  beeps or a sound file of your own. **Play** lets you hear it.
 - **Record livestream** in a video's menu records a live stream, or waits for an upcoming one. **Record
   automatically when a stream starts** records streams of auto-download channels. **Recordings at once** limits
   parallel recordings (2 by default).
@@ -636,9 +641,9 @@ save by themselves. Each page has **Reset to defaults**.
 | Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
-| Subscriptions | Check interval; stop limits; livestreams |
+| Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
 | Network | Browser cookies; site logins; speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
-| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete |
+| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
 | Tools & updates | yt-dlp program and updates; FFmpeg program and installer; app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 

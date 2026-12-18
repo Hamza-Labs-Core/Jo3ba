@@ -3,6 +3,7 @@
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
              xmlns:models="using:MakeItOffline.Avalonia.Models"
+             xmlns:settingsvm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.SubscriptionsSection"
              x:DataType="vm:MainWindowViewModel">
 
@@ -94,6 +95,44 @@
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream2}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Livestreams.NotifyOnStart}"/>
             </settings:SettingRow>
+            <!-- The livestream alarm: a sound when a stream starts, beside the notification -->
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.SoundAnAlarm}"
+                                 Description="{DynamicResource Loc.Settings.Subscriptions.SoundAnAlarmDescription}"
+                                 Keywords="livestream alarm sound audio started live ring beep">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.SoundAnAlarm}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.Livestreams.AlarmOnStart}"/>
+            </settings:SettingRow>
+            <StackPanel IsVisible="{Binding Settings.Livestreams.AlarmOnStart}">
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.AlarmSound}"
+                                     Keywords="livestream alarm sound chime bell beep file play">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.AlarmSound}" Width="200"
+                                  ItemsSource="{Binding Livestreams.AlarmSounds}" SelectedItem="{Binding Livestreams.SelectedAlarmSound}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="settingsvm:AlarmSoundOption">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Classes="SecondaryButton" Content="{DynamicResource Loc.Settings.Subscriptions.PlayAlarm}"
+                                Command="{Binding Livestreams.PlayAlarmCommand}"
+                                ToolTip.Tip="{DynamicResource Loc.Settings.Subscriptions.PlayAlarmTip}"
+                                AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.PlayAlarmSound}"/>
+                    </StackPanel>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.Settings.Subscriptions.AlarmSoundFile}"
+                                     Description="{DynamicResource Loc.Settings.Subscriptions.AlarmSoundFileDescription}"
+                                     Keywords="livestream alarm sound file wav mp3 ogg path"
+                                     IsVisible="{Binding Livestreams.IsAlarmFile}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding Settings.Livestreams.AlarmSoundFile}" Watermark="{DynamicResource Loc.Settings.Subscriptions.AlarmSoundFilePath}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.AlarmSoundFile}"/>
+                        <Button Grid.Column="1" Classes="SecondaryButton" Content="{DynamicResource Loc.Common.Browse2}"
+                                AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.BrowseAlarmSoundFile}"
+                                Click="BrowseAlarmSound_Click"/>
+                    </Grid>
+                </settings:SettingRow>
+            </StackPanel>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream}"
                                  Keywords="livestream notify notification ended finished">
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream}" OnContent="" OffContent=""

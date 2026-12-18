@@ -371,7 +371,9 @@ public partial class App : Application
         services.AddSingleton<BackgroundPollingService>();
         services.AddSingleton<AutoDownloadService>();
         services.AddSingleton<ILivestreamRecorder, LivestreamRecorder>();
+        services.AddSingleton<ILivestreamAlarm, LivestreamAlarm>();
         services.AddSingleton<ILivestreamMonitorService, LivestreamMonitorService>();
+        services.AddSingleton<IDownloadHistoryService, DownloadHistoryService>();
         services.AddSingleton<IMetadataRefreshService, MetadataRefreshService>();
         services.AddSingleton<IVideoCommentsService, VideoCommentsService>();
         services.AddSingleton<IVideoCutService>(sp => new VideoCutService(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),

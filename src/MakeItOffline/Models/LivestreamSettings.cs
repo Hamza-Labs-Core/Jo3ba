@@ -34,6 +34,23 @@ public enum StreamEndAction
     DownloadIfInterrupted
 }
 
+/// <summary>The sound of the livestream alarm.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<LivestreamAlarmSound>))]
+public enum LivestreamAlarmSound
+{
+    /// <summary>Two rising notes.</summary>
+    Chime,
+
+    /// <summary>A struck bell, ringing out.</summary>
+    Bell,
+
+    /// <summary>Three short beeps.</summary>
+    Beep,
+
+    /// <summary>A sound file the person chose (<see cref="LivestreamSettings.AlarmSoundFile"/>).</summary>
+    File
+}
+
 /// <summary>
 /// Settings → Subscriptions → Livestreams: watching upcoming and live streams, notifications and recording.
 /// </summary>
@@ -56,6 +73,17 @@ public partial class LivestreamSettings : ObservableObject
 
     [ObservableProperty]
     private bool _notifyOnEnd = true;
+
+    /// <summary>Sound an alarm when a watched stream starts, beside the notification (Tartube's livestream alarm).</summary>
+    [ObservableProperty]
+    private bool _alarmOnStart;
+
+    [ObservableProperty]
+    private LivestreamAlarmSound _alarmSound = LivestreamAlarmSound.Chime;
+
+    /// <summary>The sound file played when <see cref="AlarmSound"/> is <see cref="LivestreamAlarmSound.File"/>.</summary>
+    [ObservableProperty]
+    private string? _alarmSoundFile;
 
     /// <summary>A stream that has not started this many hours after its scheduled time is no longer watched.</summary>
     [ObservableProperty]

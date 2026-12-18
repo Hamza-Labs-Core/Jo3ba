@@ -910,6 +910,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Cancel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
         await LookAsync();
+        // Its download history: per week, then the size, then read again
+        await DoAsync("click", "tab:Download history");
+        await DoAsync("wait", "Download history period");
+        await LookAsync();
+        await DoAsync("set", "Download history period", "Per week");
+        await DoAsync("set", "Download history shows", "Size");
+        await DoAsync("click", "button:Refresh download history");
+        await LookAsync();
+        await DoAsync("click", "tab:Recent videos in the library");
         await DoAsync("click", "button:Close");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");
         await LookAsync();
@@ -1284,6 +1293,16 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Livestream check interval", "--gone");
         await LookAsync();
         await DoAsync("set", "Watch upcoming and live streams", "on");
+        // The livestream alarm: its sound shows when it is on, the file only for "A sound file…". Play is never
+        // pressed: the app run by tests plays nothing, but nothing should try.
+        await DoAsync("set", "Sound an alarm when a stream starts", "on");
+        await DoAsync("wait", "Alarm sound");
+        await DoAsync("set", "Alarm sound", "A sound file…");
+        await DoAsync("wait", "Alarm sound file");
+        await LookAsync();
+        await DoAsync("set", "Alarm sound", "Chime");
+        await DoAsync("set", "Sound an alarm when a stream starts", "off");
+        await DoAsync("wait", "Alarm sound", "--gone");
         // Background checks: off shows that they are off, on plans the next check from now
         await DoAsync("set", "Check in the background", "off");
         await DoAsync("wait", "text:Background checks are off");
@@ -1338,6 +1357,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "item:Library & storage");
         await BackupsAsync();
         await StorageAsync();
+        // The whole library's download history, per month
+        await DoAsync("set", "Download history period", "Per month");
+        await LookAsync();
+        await DoAsync("set", "Download history period", "Per day");
         await ImportDataAsync();
         await SettingsFileAsync();
         await DoAsync("click", "button:Rebuild search index");
