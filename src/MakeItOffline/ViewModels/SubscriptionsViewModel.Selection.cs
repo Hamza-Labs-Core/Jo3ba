@@ -133,6 +133,24 @@ public partial class SubscriptionsViewModel
             Channels.Where(c => c.IsCheckedForRun).ToList(), Playlists.Where(p => p.IsCheckedForRun).ToList());
     }
 
+    /// <summary>
+    /// Checks the ticked channels and playlists and queues what each check finds (Tartube's "Download" of the
+    /// channels marked for downloading). "Don't check" leaves one out; "Don't download" checks it without queueing.
+    /// </summary>
+    [RelayCommand]
+    private Task DownloadSelectedAsync()
+    {
+        if (IsCheckingSubscriptions || IsCheckingInProgress)
+        {
+            _logger.LogWarning("DownloadSelected ignored while a subscription check is already running.");
+            return Task.CompletedTask;
+        }
+
+        LogSelection("DownloadSelected");
+        return SelectedCheckCount == 0 ? Task.CompletedTask : RunChecksAsync(
+            Channels.Where(c => c.IsCheckedForRun).ToList(), Playlists.Where(p => p.IsCheckedForRun).ToList(), download: true);
+    }
+
     [RelayCommand]
     private Task CheckProfileAsync()
     {

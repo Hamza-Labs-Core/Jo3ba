@@ -1008,6 +1008,24 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger.LogDebug("Queue processor stopped");
     }
 
+    // The number of downloads at once last used, to log when the timed limits change it
+    private int _lastDownloadsAtOnce;
+
+    /// <summary>
+    /// How many downloads run at once now: <see cref="MaxConcurrentDownloads"/>, or the number of the timed limits
+    /// of Settings → Network during their hours. Logged when it changes.
+    /// </summary>
+    internal int DownloadsAtOnceNow(DateTime? now = null)
+    {
+        var usual = Math.Max(1, MaxConcurrentDownloads);
+        var current = Math.Max(1, _settings.Bandwidth?.MaxDownloadsAt(usual, now ?? DateTime.Now) ?? usual);
+        var last = Interlocked.Exchange(ref _lastDownloadsAtOnce, current);
+        if (last != current && (last != 0 || current != usual))
+            _logger.LogInformation("Downloads at once: {Count} ({Why})", current,
+                current == usual ? "the usual number" : "timed limits of Settings → Network");
+        return current;
+    }
+
     private async Task ProcessNextDownloadAsync()
     {
         if (_isShuttingDown)
@@ -1024,7 +1042,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
         // Recordings run beside downloads, with their own limit
         var maxRecordings = Math.Max(1, _settings.Livestreams?.MaxConcurrentRecordings ?? LivestreamSettings.DefaultMaxConcurrentRecordings);
-        var slots = DownloadSlots.Count(_activeDownloads.Values, MaxConcurrentDownloads, maxRecordings);
+        var slots = DownloadSlots.Count(_activeDownloads.Values, DownloadsAtOnceNow(), maxRecordings);
         if (!slots.Download && !slots.Recording)
             return;
 

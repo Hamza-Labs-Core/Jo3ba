@@ -157,6 +157,7 @@ public partial class App : Application
         {
             var services = ServiceProvider!;
             services.GetRequiredService<DownloadAlerts>();
+            services.GetRequiredService<QuitWhenDone>();
             var host = services.GetRequiredService<ITrayHost>();
             services.GetRequiredService<Services.DesktopNotifications.DesktopNotificationGate>().Activated += screen => host.ShowWindow(screen);
             _trayIcon = new Services.Tray.TrayIconController(this, services.GetRequiredService<TrayViewModel>(),
@@ -388,6 +389,9 @@ public partial class App : Application
         });
         services.AddSingleton<INotificationService>(sp => new NotificationService(sp.GetRequiredService<Services.DesktopNotifications.DesktopNotificationGate>()));
         services.AddSingleton<DownloadAlerts>();
+        // Quits the app when the downloads are done, when Settings → Downloads or a schedule says so
+        services.AddSingleton(sp => new QuitWhenDone(sp.GetRequiredService<IDownloadQueueManager>(),
+            sp.GetRequiredService<Models.AppSettings>(), sp.GetService<INotificationService>()));
 
         // The tray icon and its menu
         services.AddSingleton<ITrayHost, Services.Tray.AppTrayHost>();

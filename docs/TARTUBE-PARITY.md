@@ -4,20 +4,20 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 100 Done (65%), 30 Partial, 24 Missing.**
+**154 Tartube features checked: 104 Done (68%), 29 Partial, 21 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 39 | 9 | 10 | 67% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 6 | 3 | 57% |
+| [Downloading](#downloading) | 58 | 41 | 9 | 8 | 71% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 13 | 5 | 3 | 62% |
 | [Library and organisation](#library-and-organisation) | 30 | 19 | 5 | 6 | 63% |
 | [Search](#search) | 5 | 4 | 1 | 0 | 80% |
-| [Scheduling and automation](#scheduling-and-automation) | 12 | 6 | 3 | 3 | 50% |
+| [Scheduling and automation](#scheduling-and-automation) | 12 | 7 | 3 | 2 | 58% |
 | [Playback](#playback) | 4 | 3 | 0 | 1 | 75% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **100** | **30** | **24** | **65%** |
+| **Total** | **154** | **104** | **29** | **21** | **68%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -27,12 +27,9 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Many yt-dlp download options have no setting: reverse or random playlist order, geo-restriction bypass, user agent. | DL44, DL46, DL47 |
-| 2 | No option to quit the app when downloads or a scheduled download finish. | SC10 |
-| 3 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
-| 4 | Video timestamps can't be viewed or edited. | LI30 |
-| 5 | Ticked channels drive checks only; there's no "Download Selected". | SU10 |
-| 6 | The other limits at set hours only turn the one speed limit on or off: no second speed, no other number of downloads, no choice of days. | DL13 |
+| 1 | No cutting clips or removing slices from a video already downloaded, and no Video Clips folder. Chapters and time ranges can only be cut while downloading. | LI28, LI29 |
+| 2 | Video timestamps can't be viewed or edited. | LI30 |
+| 3 | A few yt-dlp options still have no setting: referer, skipping certificate checks, and a playlist item list such as `1,3,5-7` (profile extra arguments do these). | DL44, DL47 |
 
 Also notable: renaming a channel doesn't rename its folder on disk (SU14); library folders can't be exported on their own (SU18); there are no download history graphs (LI31); and there's no livestream alarm sound (SY9).
 
@@ -44,7 +41,7 @@ Also notable: renaming a channel doesn't rename its folder on disk (SU14); libra
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196).
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204).
 - **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
   - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
   - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
@@ -71,7 +68,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL10 | Resume partial files | yt-dlp default; `options.py`: `force_overwrites` | Done | `--continue`, one fresh retry after HTTP 416 (`DownloadService.cs`); `tests/.../DownloadServiceTests.cs` | |
 | DL11 | Number of simultaneous downloads | `mainapp.py`: `num_worker_default`, `num_worker_apply_flag` | Done | `Services/DownloadThrottleService.cs`; Settings → Downloads; `tests/.../DownloadThrottleServiceTests.cs` | Jo3ba also has per-site limits. |
 | DL12 | Speed limit | `mainapp.py`: `bandwidth_default`, `bandwidth_apply_flag` | Done | `Models/BandwidthSettings.cs` (`--limit-rate`); Settings → Network; `tests/.../BandwidthSettingsTests.cs` | |
-| DL13 | Alternative limits at certain hours and days | `mainapp.py`: `alt_bandwidth`, `alt_num_worker`, `alt_start_time`, `alt_stop_time`, `alt_day_string` | Partial | `BandwidthSettings.ScheduleStart/End`; Settings → Network | The window turns the one speed limit on or off. There's no second speed, no other number of downloads and no choice of days. It's checked only when a download starts. |
+| DL13 | Alternative limits at certain hours and days | `mainapp.py`: `alt_bandwidth`, `alt_num_worker`, `alt_start_time`, `alt_stop_time`, `alt_day_string` | Done | `BandwidthSettings` (`TimedLimitsEnabled`, `ScheduleStart/End`, `ScheduleDays`, `TimedLimitKbps`, `TimedMaxConcurrentDownloads`); `DownloadQueueManager.DownloadsAtOnceNow`; Settings → Network → **Other limits at set hours**; `tests/.../BandwidthSettingsTests.cs` | Every day, weekdays, weekends or one day of the week. The number of downloads follows the hours as the queue runs; a download's speed is set when it starts. |
 | DL14 | Save thumbnail, `.info.json`, `.description` | `options.py`: `write_thumbnail`, `write_info`, `write_description` | Done | `DownloadService.cs`; Settings → Downloads; `tests/.../DownloadCompanionFilesTests.cs` | |
 | DL15 | Subtitles: languages, auto-generated, format, embed | `options.py`: `write_subs`, `write_auto_subs`, `subs_lang_list`, `subs_format`, `embed_subs` | Done | `ApplySubtitleArgs`; Settings → Subtitles; profile override; `tests/.../SubtitleSettingsTests.cs` | |
 | DL16 | Embed thumbnail and metadata | `options.py`: `embed_thumbnail`, `embed_metadata`, `add_metadata` | Partial | Profile editor (`EmbedThumbnail`, `EmbedMetadata`) | Profile only; there's no global setting. |
@@ -100,10 +97,10 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL40 | Duplicate download warning | `mainwin.DuplicateVideoDialogue`; `mainapp.py`: `classic_duplicate_remove_flag` | Done | `Services/DuplicateDetectionService.cs`; Download anyway / Skip; `tests/.../DuplicateWarningTests.cs` | |
 | DL41 | Download a video again | Menu **Re-download this video** (`mainwin.py`) | Done | `ReDownloadSelectedCommand` in Library; `tests/.../LibraryViewModelBatchTests.cs` | |
 | DL42 | Progress, per-job output, errors list | Progress, Output and Errors/Warnings tabs (`mainwin.py`) | Done | Queue → Downloads, Operations, Terminal, Errors; `Services/SpeedMeter.cs`; `tests/.../QueueErrorsTabTests.cs` | |
-| DL44 | Playlist range, reverse or random order | `options.py`: `playlist_start`, `playlist_end`, `playlist_items`, `playlist_reverse`, `playlist_random`, `max_downloads` | Partial | `Models/PlaylistRange.cs`; `SubscriptionService` (`--playlist-start`, `--playlist-end`); **Playlist range…** in a channel's or playlist's menu; profile editor → Playlist range; `tests/.../PlaylistRangeTests.cs`, `SubscriptionPlaylistRangeTests.cs` | From item, to item and at most N new videos per check, per channel or playlist, else from its download profile. No reverse or random order, and no item list such as `1,3,5-7` (profile extra arguments). |
+| DL44 | Playlist range, reverse or random order | `options.py`: `playlist_start`, `playlist_end`, `playlist_items`, `playlist_reverse`, `playlist_random`, `max_downloads` | Partial | `Models/PlaylistRange.cs`, `Models/PlaylistOrder.cs`; `SubscriptionService` (`--playlist-start`, `--playlist-end`, `--playlist-reverse`, `--playlist-random`); **Playlist range…** in a channel's or playlist's menu; profile editor → Playlist range and Order; `tests/.../PlaylistRangeTests.cs`, `SubscriptionPlaylistRangeTests.cs`, `SubscriptionPlaylistOrderTests.cs` | From item, to item and at most N new videos per check, per channel or playlist, else from its download profile. Normal, reversed or random order from the download profile. No item list such as `1,3,5-7` (profile extra arguments). |
 | DL45 | Wait between downloads | `options.py`: `min_sleep_interval`, `max_sleep_interval`, `sleep_requests`, `sleep_subtitles`; `config.CustomDLEditWin.setup_delay_tab` | Done | `DownloadThrottleService` (fixed or random pause between downloads); `Services/PacingArguments.cs` (`--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`); Settings → Downloads; `tests/.../PacingArgumentsTests.cs` | Global settings; a profile's extra arguments win. The wait before subtitles (`--sleep-subtitles`) goes in extra arguments. |
-| DL46 | Geo-restriction bypass | `options.py`: `geo_bypass`, `geo_bypass_country`, `geo_bypass_ip_block`, `geo_verification_proxy` | Missing | | VPN routes are the alternative. |
-| DL47 | User agent, referer, skip certificate checks | `options.py`: `user_agent`, `referer`, `no_check_certificate`, `prefer_insecure`, `force_encoding` | Missing | | |
+| DL46 | Geo-restriction bypass | `options.py`: `geo_bypass`, `geo_bypass_country`, `geo_bypass_ip_block`, `geo_verification_proxy` | Done | `NetworkOptions.GeoBypass`, `GeoBypassCountry`; `NetworkArguments.ApplySiteAccess`; Settings → Network → Advanced; `tests/.../SiteAccessArgumentsTests.cs` | yt-dlp's default, always, a country, or never; used for downloads and checks. An IP block and a verification proxy go in profile extra arguments; VPN routes are the other way round a block. |
+| DL47 | User agent, referer, skip certificate checks | `options.py`: `user_agent`, `referer`, `no_check_certificate`, `prefer_insecure`, `force_encoding` | Partial | `NetworkOptions.UserAgent`; `NetworkArguments.ApplySiteAccess`; Settings → Network → Advanced; `tests/.../SiteAccessArgumentsTests.cs` | User agent only, for downloads and checks. Referer and certificate checks need profile extra arguments. |
 | DL48 | File-name rules: ASCII only, Windows-safe, trimmed, no overwriting, no server time | `options.py`: `restrict_filenames`, `windows_filenames`, `trim_filenames`, `no_overwrites`, `nomtime` | Partial | `Models/FileNameRules.cs`, `Services/FileNameTemplate.cs`; Settings → Downloads → File names, profile editor, a channel's or playlist's **Download profile…**; `tests/.../FileNameTemplateTests.cs` | ASCII only, Windows-safe, a maximum length and characters to replace, globally, per profile and per channel or playlist (channel or playlist, then profile, then Settings). No setting for no overwriting or for the server's file time. |
 | DL49 | Metadata files in sub-folders, or deleted after the download | `options.py`: `move_description`, `move_info`, `move_thumbnail`, `keep_description`, `keep_info`, `keep_thumbnail` | Missing | | Companion files are always saved next to the video. |
 | DL50 | Internet shortcut files (`.url`, `.webloc`, `.desktop`) | `options.py`: `write_link`, `write_url_link`, `write_webloc_link`, `write_desktop_link` | Missing | | |
@@ -129,7 +126,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU6 | Own or shared download folder, open folder | `mainwin.SetDestinationDialogue`; `media.GenericContainer.external_dir` | Done | **Download folder…**, **Open folder**; `tests/.../SubscriptionDownloadFolderTests.cs` | |
 | SU8 | Download options per channel or playlist | Menu **Apply download options...** (`mainwin.ApplyOptionsDialogue`) | Done | Download profile and VPN route per row; `tests/.../SubscriptionsProfileTests.cs` | |
 | SU9 | Favourite channels, playlists and folders | `media.GenericContainer.fav_flag` | Partial | `Channel.IsFavorite`; `tests/.../FavouriteChannelTests.cs` | Channels only, not playlists or folders. |
-| SU10 | Tick channels for a run, save the set | `mainapp.py`: `profile_dict`; menus **Mark for checking/downloading**, **Create profile** | Partial | Row checkboxes, Check Selected, saved check profiles | Ticks drive checks only; there's no "Download Selected". |
+| SU10 | Tick channels for a run, save the set | `mainapp.py`: `profile_dict`; menus **Mark for checking/downloading**, **Create profile** | Done | Row checkboxes, Check Selected, **Download Selected**, saved check profiles; `SubscriptionsViewModel.DownloadSelectedAsync`; `tests/.../SubscriptionDownloadSelectedTests.cs` | Download Selected checks the ticked channels and playlists and queues the new videos, skipping Don't download. |
 | SU11 | Convert a channel to a playlist and back | `mainapp.TartubeApp.convert_remote_container` | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Partial | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Channels have a Details dialog with avatar, banner and counts. Playlists have none. No download history (LI31) and no errors list. |
 | SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Partial | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; library folders in the folder tree; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Tartube also renames the folder on disk; Jo3ba keeps it. |
@@ -200,7 +197,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SC6 | Livestream alerts and recording | `mainapp.py`: `livestream_auto_notify_flag`, `livestream_auto_dl_start_flag`, `scheduled_livestream_flag` | Done | `Services/LivestreamMonitorService.cs`; `tests/.../LivestreamMonitorServiceTests.cs` | |
 | SC8 | Auto-delete or remove old downloads | `mainapp.py`: `auto_delete_flag`, `auto_delete_days`, `auto_delete_watched_flag`, `auto_delete_type_flag`, `auto_remove_flag`, `auto_remove_days` | Partial | `Services/AutoDeleteService.cs`; per channel, playlist, folder; `tests/.../AutoDeleteServiceTests.cs` | By days since download, with "only watched" and "keep favourites". No count from the upload date and no "remove from the database only". |
 | SC9 | Stop downloads when disk space is low | `mainapp.py`: `disk_space_stop_flag`, `disk_space_stop_limit` | Done | `DownloadQueueManager.cs`; Settings → Library & storage; `tests/.../DriveSpaceTests.cs` | |
-| SC10 | Quit the app when downloads or a scheduled download finish | `mainapp.py`: `halt_after_operation_flag`; `media.Scheduled.shutdown_flag` | Missing | | Tartube quits itself; it doesn't shut down the computer. |
+| SC10 | Quit the app when downloads or a scheduled download finish | `mainapp.py`: `halt_after_operation_flag`; `media.Scheduled.shutdown_flag` | Done | `Services/QuitWhenDone.cs`; Settings → Downloads → **Quit Jo3ba when all downloads finish**; schedule form → Advanced → **Quit Jo3ba when this run finishes**; `tests/.../QuitWhenDoneTests.cs` | Quits Jo3ba, never the computer, after a 30-second notice with **Stay open**. |
 | SC11 | Start downloads when the app starts | `media.Scheduled.start_mode` (`start`) | Done | "At startup" schedules; the queue resumes on start | |
 | SC12 | Stop all downloads after a time, a number of videos or an amount of data | `mainapp.py`: `autostop_time_flag`, `autostop_videos_flag`, `autostop_size_flag` | Done | `AppSettings.BatchStopAfterVideos`, `BatchStopAfterSize`, `BatchStopAfterMinutes`; Settings → Subscriptions | Applies to each batch from Download All, a schedule or a rule. |
 | SC13 | Per-schedule speed and download limits, priority when schedules overlap | `config.ScheduledEditWin.setup_limits_tab`, `setup_conflicts_tab`; `media.Scheduled.exclusive_flag`, `join_mode` | Missing | | |

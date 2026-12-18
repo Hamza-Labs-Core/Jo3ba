@@ -180,6 +180,9 @@
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.ClearTicks}" Command="{Binding SelectNoneCommand}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.CheckSelectedFormat}"
                     IsEnabled="{Binding CanCheckSelected}" Command="{Binding CheckSelectedCommand}" />
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadSelectedFormat}"
+                    ToolTip.Tip="{DynamicResource Loc.Subscriptions.DownloadSelectedTip}"
+                    IsEnabled="{Binding CanCheckSelected}" Command="{Binding DownloadSelectedCommand}" />
             <ComboBox Width="150" Margin="0,2,6,2" PlaceholderText="{DynamicResource Loc.Subscriptions.CheckProfiles}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckProfiles}"
                       ItemsSource="{Binding CheckProfiles}" SelectedItem="{Binding SelectedCheckProfile, Mode=TwoWay}" />
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.CheckProfile}" Command="{Binding CheckProfileCommand}"

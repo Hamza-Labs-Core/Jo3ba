@@ -182,6 +182,8 @@ public static class SettingsPortabilityService
                        ?? throw new InvalidDataException(Loc.T("Settings.Transfer.CouldNotRead"));
         foreach (var change in preview.Changes)
             SetValue(target, incoming, change.Name.Split('.'));
+        if (target.Bandwidth?.UpgradeLegacySchedule() == true)
+            Logger.LogInformation("Imported speed limit between certain hours moved to the timed limits: {Bandwidth}", target.Bandwidth.GetDescription());
 
         Logger.LogInformation("Settings imported: Changed={Names}", string.Join(",", preview.Changes.Select(c => c.Name)));
     }

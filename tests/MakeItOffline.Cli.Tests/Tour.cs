@@ -1249,7 +1249,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Browser Cookies", "Brave");
         await BrowserProfilesAsync();
         await DoAsync("set", "Limit download speed", "on");
-        await DoAsync("set", "Limit only between certain hours", "on");
+        await DoAsync("set", "Use other limits at set hours", "on");
         await DoAsync("set", "Use a proxy", "on");
         await DoAsync("set", "Enable YouTube mirrors", "on");
         await LookAsync();
@@ -1260,7 +1260,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Proxy mode", "One proxy");
         await DoAsync("set", "Enable YouTube mirrors", "off");
         await DoAsync("set", "Use a proxy", "off");
-        await DoAsync("set", "Limit only between certain hours", "off");
+        // Timed limits without their own speed hide the speed field
+        await DoAsync("set", "Limit the speed during these hours", "off");
+        await DoAsync("wait", "Maximum speed during these hours", "--gone");
+        await DoAsync("set", "Limit the speed during these hours", "on");
+        await DoAsync("set", "Use other limits at set hours", "off");
         await DoAsync("set", "Limit download speed", "off");
         await DoAsync("set", "Browser Cookies", "Don't use cookies");
         await SiteLoginsAsync();
@@ -1269,6 +1273,12 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "expander:Advanced: timeouts, retries and IP");
         await LookAsync();
+        // Geo-restriction: the country code shows only when yt-dlp pretends to be in a country
+        await DoAsync("set", "Geo-restriction bypass", "Pretend to be in a country");
+        await DoAsync("wait", "Country code");
+        await LookAsync();
+        await DoAsync("set", "Geo-restriction bypass", "yt-dlp's default");
+        await DoAsync("wait", "Country code", "--gone");
 
         await DoAsync("click", "item:Library & storage");
         await BackupsAsync();
@@ -1390,6 +1400,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile most new videos per check", "5");
         await LookAsync();
         await DoAsync("set", "Profile playlist range to item", "40");
+        await DoAsync("set", "Profile playlist order", "Reversed (oldest first)");
         await DoAsync("type", "Profile remove chapters matching", "(");
         await LookAsync();
         await DoAsync("type", "Profile remove chapters matching", "(?i)intro|outro");

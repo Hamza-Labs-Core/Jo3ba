@@ -69,6 +69,7 @@ public class ProfilePortabilityTests : IDisposable
             SponsorBlockMode = SponsorBlockMode.Mark,
             SplitChapters = true,
             RemoveChapters = "(?i)sponsor",
+            PlaylistOrder = PlaylistOrder.Reverse,
             EmbedThumbnail = true,
             EmbedMetadata = true,
             OutputTemplate = "%(upload_date)s %(title)s.%(ext)s"
@@ -102,6 +103,7 @@ public class ProfilePortabilityTests : IDisposable
         imported.SponsorBlockMode.Should().Be(SponsorBlockMode.Mark);
         imported.SplitChapters.Should().BeTrue();
         imported.RemoveChapters.Should().Be("(?i)sponsor");
+        imported.PlaylistOrder.Should().Be(PlaylistOrder.Reverse);
         imported.EmbedThumbnail.Should().BeTrue();
         imported.EmbedMetadata.Should().BeTrue();
         imported.OutputTemplate.Should().Be("%(upload_date)s %(title)s.%(ext)s");
