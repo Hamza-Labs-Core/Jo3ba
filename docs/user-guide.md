@@ -241,6 +241,11 @@ the videos' `.info.json` files shortly after start, and from the next check of t
 **Organize** opens a drawer with **Library folders**, **Saved searches**, **Tags** and **Collections**. Library
 folders and collections group videos inside the app. Files on disk are not moved.
 
+Right-click a library folder and choose **Export folder…** to save it on its own: its subfolders, the channels and
+playlists in it and the videos it shows, with their tags and collections. The channels of those videos come too.
+Save it as JSON to bring it into another library with **Settings → Import Data…**, or as a CSV spreadsheet or a list
+of URLs. Rules, schedules, settings and site logins are not part of it.
+
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
 their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
 
@@ -442,8 +447,14 @@ Removing a channel removes it and its videos from the library. Downloaded files 
 **Rename…** gives a channel or playlist a name of its own in Jo3ba. It is in the **⋯** menu and the right-click
 menu here, and in the right-click menu of the Library sidebar, where `F2` renames the selected one. The new name
 shows everywhere in the app. Checks keep the name on the site, which shows in the tooltip of the name and in
-**Details…**. Its folder on disk keeps its name, so downloads go where they did before. Leave the name empty to go
-back to the name on the site.
+**Details…**. Leave the name empty to go back to the name on the site.
+
+Its folder on disk keeps its name unless you tick **Also rename its folder on disk** (for a playlist, only when it has
+a download folder of its own). Then the folder is renamed to the new name, everything in it moves with it, and the
+library follows: the videos' files, thumbnails, info files and subtitles, and the channel's download folder, so new
+downloads go to the renamed folder. Nothing is renamed, and the dialog says why, if a folder of the new name is
+already there, while a check runs, or while a download of the channel or playlist (or into its folder) runs, waits
+or is paused. If a file in the folder is open in another program, the folder can't be renamed and nothing changes.
 
 Mark a channel **★ Favourite** to mark its new videos as favourites.
 

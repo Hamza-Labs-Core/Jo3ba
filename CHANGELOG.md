@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Also rename its folder on disk** in the Rename dialog of a channel, or of a playlist with a download folder of its own, as Tartube does. The folder is renamed in one step (never copied), and every path the library stores in it follows: videos, thumbnails, info files, subtitles, download folders and queued downloads. The channel then downloads into the renamed folder. Nothing changes when a folder of the new name is there, while a check runs, while a download of it runs, waits or is paused, or when the folder can't be renamed; if saving fails, the folder gets its old name back.
+- **Export folder…** in a library folder's right-click menu saves that folder on its own: its subfolders, channels, playlists and videos, in the usual export format (so **Import Data…** reads it), or as CSV or a URL list.
+
 ## [0.3.52-beta] - 2026-12-17
 
 ### Added

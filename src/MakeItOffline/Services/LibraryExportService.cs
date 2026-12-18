@@ -96,6 +96,60 @@ public class LibraryExportService : ILibraryExportService
 
     public async Task<LibraryExport> ExportLibraryToStreamAsync(Stream stream, bool includeSettings = true, CancellationToken cancellationToken = default)
     {
+        var export = await BuildExportAsync(includeSettings, cancellationToken);
+
+        // Serialize to stream
+        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
+
+        var meta = export.Metadata;
+        _logger.LogInformation("Exported {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {TagCount} tags, {CollectionCount} collections, {FolderCount} folders, {RuleCount} rules, {ScheduleCount} schedules (format {Version}, no site logins)",
+            meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.TagCount, meta.CollectionCount,
+            meta.FolderCount, meta.DownloadRuleCount, meta.ScheduledDownloadCount, CurrentVersion);
+
+        return export;
+    }
+
+    public async Task<LibraryExport> ExportFolderToStreamAsync(int folderId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        var path = await LibraryFolderPathAsync(folderId, cancellationToken)
+                   ?? throw new InvalidOperationException($"Library folder {folderId} is not in the library.");
+        _logger.LogInformation("Exporting library folder {FolderId} ({FolderPath}) on its own", folderId, path);
+
+        var export = LibraryFolderExport.ForFolder(await BuildExportAsync(includeSettings: false, cancellationToken), path);
+        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
+
+        var meta = export.Metadata;
+        _logger.LogInformation("Exported library folder {FolderPath}: {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {FolderCount} folders, {TagCount} tags, {CollectionCount} collections (format {Version})",
+            path, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.FolderCount, meta.TagCount, meta.CollectionCount, CurrentVersion);
+        return export;
+    }
+
+    /// <summary>The path of a library folder in an export ("Talks/2024"), or null when there is no such folder.</summary>
+    private async Task<string?> LibraryFolderPathAsync(int folderId, CancellationToken cancellationToken)
+    {
+        if (_contextFactory == null)
+            return null;
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        var folders = await context.Folders.AsNoTracking()
+            .Select(f => new { f.Id, f.Name, f.ParentFolderId })
+            .ToDictionaryAsync(f => f.Id, cancellationToken);
+        if (!folders.TryGetValue(folderId, out var folder))
+            return null;
+
+        var parts = new List<string> { folder.Name };
+        var seen = new HashSet<int> { folder.Id };
+        while (folder.ParentFolderId is int parent && folders.TryGetValue(parent, out var up) && seen.Add(up.Id))
+        {
+            parts.Insert(0, up.Name);
+            folder = up;
+        }
+
+        return string.Join("/", parts);
+    }
+
+    /// <summary>The whole library as an export, not yet written.</summary>
+    private async Task<LibraryExport> BuildExportAsync(bool includeSettings, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         _logger.LogDebug("Gathering data for export");
@@ -195,14 +249,6 @@ public class LibraryExportService : ILibraryExportService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-
-        // Serialize to stream
-        await JsonSerializer.SerializeAsync(stream, export, JsonOptions, cancellationToken);
-
-        _logger.LogInformation("Exported {VideoCount} videos, {ChannelCount} channels, {PlaylistCount} playlists, {TagCount} tags, {CollectionCount} collections, {FolderCount} folders, {RuleCount} rules, {ScheduleCount} schedules (format {Version}, no site logins)",
-            videos.Count, channels.Count, playlists.Count, tags.Count, collections.Count,
-            extra.Folders.Count, extra.Rules.Count, extra.Schedules.Count, CurrentVersion);
-
         return export;
     }
 
