@@ -161,6 +161,22 @@ public class Video
     public DateTime? MissingDetectedAt { get; set; }
     public string? MissingReason { get; set; }
 
+    /// <summary>
+    /// The video this one was cut from, when it is a clip made with Create clips (Tartube's Video Clips folder); null
+    /// for an ordinary video. A plain number, not a link: a clip stays when its video is removed. Added by SchemaRepair.
+    /// </summary>
+    public int? ClipOfVideoId { get; set; }
+
+    /// <summary>A clip cut from another video, shown in the Video clips view.</summary>
+    [NotMapped]
+    public bool IsClip => ClipOfVideoId != null;
+
+    /// <summary>
+    /// The video's timestamps (chapters) as edited in Timestamps…, stored as JSON by <see cref="Services.VideoTimestamps"/>;
+    /// null when they were never saved, then they are read from the .info.json or the description. Added by SchemaRepair.
+    /// </summary>
+    public string? Timestamps { get; set; }
+
     // Download profile
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }

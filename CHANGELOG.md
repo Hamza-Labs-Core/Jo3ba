@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Timestamps…** in a video's right-click menu shows its timestamps (chapters), one a line, such as `1:30 Intro` or `1:30-2:45 Intro`. They come from the chapters in the video's `.info.json` or from a list of times in its description, and can be read again, edited and saved with the video.
+- **Create clips…** in a downloaded video's menu cuts parts of it into new files with FFmpeg, one clip a line, starting from its timestamps. The clips are saved in a `<video file name> - clips` folder next to the video and added to the library, in the new **Video clips** view (Tartube's Video Clips folder) and the video's channel.
+- **Remove slices…** in a downloaded video's menu cuts parts out of it, such as adverts or an intro. A new file is written first and only then takes the video's place; if anything fails or the window is closed, the video stays as it was. The video's length and timestamps are updated.
+- Both copy the streams by default (quick and lossless, cutting at key frames); **Exact cuts (re-encode, slower)** cuts at the exact times.
+
 ## [0.3.52-beta] - 2026-12-17
 
 ### Added

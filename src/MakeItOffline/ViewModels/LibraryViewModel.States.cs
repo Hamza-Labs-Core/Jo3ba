@@ -137,7 +137,8 @@ public partial class LibraryViewModel
             BookmarksOnly = shown.BookmarksOnly,
             DownloadedSince = shown.DownloadedSince,
             UnsortedOnly = shown.UnsortedOnly,
-            MissingOnly = shown.MissingOnly
+            MissingOnly = shown.MissingOnly,
+            ClipsOnly = shown.ClipsOnly
         };
     }
 
