@@ -375,6 +375,7 @@ public class ExportDownloadProfile
     public int? PlaylistStart { get; set; }
     public int? PlaylistEnd { get; set; }
     public int? MaxNewDownloads { get; set; }
+    public string? PlaylistItems { get; set; }
     public PlaylistOrder PlaylistOrder { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }

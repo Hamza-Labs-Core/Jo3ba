@@ -561,7 +561,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SiteOptions_GeoBypassAndUserAgent_ShouldBeSentToYtDlp()
+    public async Task SiteOptions_GeoBypassUserAgentRefererAndCertificates_ShouldBeSentToYtDlp()
     {
         await PageAsync("Network");
         await app.RunAsync("set", "expander:Advanced: timeouts, retries and IP", "on");
@@ -571,6 +571,11 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("clear", "Country code");
         await app.RunAsync("type", "Country code", "de");
         await app.RunAsync("type", "User agent", "Jo3baTest/1.0");
+        await app.RunAsync("type", "Referer", "example.com");
+        await app.RunAsync("wait", "text:Enter a web address that starts with http:// or https://, without spaces.");
+        await app.RunAsync("clear", "Referer");
+        await app.RunAsync("type", "Referer", "https://example.com/embed");
+        await app.RunAsync("check", "Don't check security certificates");
         await SaveAsync();
         try
         {
@@ -578,6 +583,8 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             network.GeoBypass.Should().Be(GeoBypassMode.Country);
             network.GeoBypassCountry.Should().Be("de");
             network.UserAgent.Should().Be("Jo3baTest/1.0");
+            network.Referer.Should().Be("https://example.com/embed");
+            network.SkipCertificateChecks.Should().BeTrue();
             await app.RunAsync("click", "button:Close");
 
             const string id = "siteopts001";
@@ -590,8 +597,10 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
                 async () => (await app.ReadYtDlpLogAsync()).Any(l =>
                     l.Contains(id) &&
                     Regex.IsMatch(l, @"(?<!\S)--geo-bypass-country ""?DE""?(?!\S)") &&
-                    Regex.IsMatch(l, @"(?<!\S)--user-agent ""?Jo3baTest/1\.0""?(?!\S)")),
-                "yt-dlp is given the geo-restriction country and the user agent");
+                    Regex.IsMatch(l, @"(?<!\S)--user-agent ""?Jo3baTest/1\.0""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--referer ""?https://example\.com/embed""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--no-check-certificates(?!\S)")),
+                "yt-dlp is given the geo-restriction country, the user agent, the referer and no certificate checks");
         }
         finally
         {
@@ -600,6 +609,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", "button:Reset Network to defaults");
             await SaveAsync();
             app.ReadSettings().Network.GeoBypass.Should().Be(GeoBypassMode.Default);
+            app.ReadSettings().Network.SkipCertificateChecks.Should().BeFalse();
         }
     }
 

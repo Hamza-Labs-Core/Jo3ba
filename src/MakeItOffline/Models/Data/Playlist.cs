@@ -63,7 +63,7 @@ public partial class Playlist : ObservableObject
     /// <summary>
     /// The first item of the list a check reads (yt-dlp --playlist-start), 1 being the newest video of a channel.
     /// Null starts at the first item. With <see cref="PlaylistEnd"/> and <see cref="MaxNewDownloads"/> it is the
-    /// subscription's playlist range (<see cref="Models.PlaylistRange"/>); when all three are empty, its profile's range applies.
+    /// subscription's playlist range (<see cref="Models.PlaylistRange"/>); when all of them are empty, its profile's range applies.
     /// </summary>
     public int? PlaylistStart { get; set; }
 
@@ -72,6 +72,12 @@ public partial class Playlist : ObservableObject
 
     /// <summary>At most this many new videos are taken by one check, the newest first (like yt-dlp --max-downloads).</summary>
     public int? MaxNewDownloads { get; set; }
+
+    /// <summary>
+    /// The items of the list a check reads, such as "1,3,5-7" (yt-dlp --playlist-items), instead of
+    /// <see cref="PlaylistStart"/> to <see cref="PlaylistEnd"/>. Null reads from one item to another.
+    /// </summary>
+    public string? PlaylistItems { get; set; }
 
     // Subscription settings
     public bool IsSubscribed { get; set; }

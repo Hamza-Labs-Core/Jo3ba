@@ -156,7 +156,8 @@ public class ChannelRepository : IChannelRepository
             .ExecuteUpdateAsync(update => update
                 .SetProperty(item => item.PlaylistStart, range.Start)
                 .SetProperty(item => item.PlaylistEnd, range.End)
-                .SetProperty(item => item.MaxNewDownloads, range.MaxNew));
+                .SetProperty(item => item.MaxNewDownloads, range.MaxNew)
+                .SetProperty(item => item.PlaylistItems, range.Items));
         if (changed == 0)
             throw new InvalidOperationException($"Channel not found: ID {channelId}");
     }
@@ -304,6 +305,7 @@ public class ChannelRepository : IChannelRepository
         context.Entry(channel).Property(item => item.PlaylistStart).IsModified = false;
         context.Entry(channel).Property(item => item.PlaylistEnd).IsModified = false;
         context.Entry(channel).Property(item => item.MaxNewDownloads).IsModified = false;
+        context.Entry(channel).Property(item => item.PlaylistItems).IsModified = false;
         await context.SaveChangesAsync();
         return channel;
     }
