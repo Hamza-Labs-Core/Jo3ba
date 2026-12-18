@@ -13,6 +13,12 @@ public partial class AppSettings : ObservableObject
     public List<SubscriptionCheckProfile> SubscriptionCheckProfiles { get; set; } = [];
 
     /// <summary>
+    /// Named custom downloads (Tartube's custom downloads), made in Settings → Downloads and run from the menus of
+    /// channels, playlists and library folders. Made by the user, so resetting the Downloads page keeps them.
+    /// </summary>
+    public List<CustomDownload> CustomDownloads { get; set; } = [];
+
+    /// <summary>
     /// Take over all values of other settings. Everyone who holds this object sees the new values.
     /// </summary>
     public void CopyFrom(AppSettings other)

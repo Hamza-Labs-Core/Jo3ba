@@ -342,9 +342,10 @@ public class MainWindowViewModelTests : IDisposable
 
         await viewModel.AddDownloadCommand.ExecuteAsync(null);
 
+        var expected = new DownloadChoices(false, "137+140", null, false, "My talk");
         _mockQueueManager.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=typed1", DownloadPriority.Normal,
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), false, It.IsAny<string?>(),
-            new DownloadChoices(false, "137+140", null, false, "My talk")), Times.Once);
+            expected), Times.Once);
         viewModel.DownloadFormatString.Should().BeEmpty();
         viewModel.DownloadFileName.Should().BeEmpty();
     }
@@ -772,6 +773,110 @@ public class MainWindowViewModelTests : IDisposable
         var zone = viewModel.Settings.Download.DropZones.Single();
         zone.Name.Should().Be("Podcasts");
         zone.Folder.Should().Be("/podcasts");
+    }
+
+    // ===== DL58: custom downloads =====
+
+    [Fact]
+    public void CustomDownloadRow_EditsShouldGoStraightToSettings_AndShowProblems()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.AddCustomDownloadCommand.Execute(null);
+        var row = viewModel.CustomDownloadRows.Single();
+
+        row.Name = " Podcasts ";
+        row.CheckFirst = false;
+        row.FromMirror = true;
+        row.MinWaitSeconds = 30;
+        row.MaxWaitSeconds = 10;
+        row.OnlyWithSubtitles = true;
+        row.SubtitleLanguages = "en";
+        row.LivestreamsIndex = (int)CustomDownloadLivestreams.Skip;
+
+        var set = viewModel.Settings.CustomDownloads.Single();
+        set.Name.Should().Be("Podcasts");
+        set.CheckFirst.Should().BeFalse();
+        set.FromMirror.Should().BeTrue();
+        set.MinWaitSeconds.Should().Be(30);
+        set.OnlyWithSubtitles.Should().BeTrue();
+        set.SubtitleLanguages.Should().Be("en");
+        set.Livestreams.Should().Be(CustomDownloadLivestreams.Skip);
+        row.Problem.Should().NotBeNull("the longest wait is shorter than the shortest");
+
+        row.MaxWaitSeconds = 60;
+        row.Problem.Should().BeNull();
+    }
+
+    [Fact]
+    public void CustomDownload_Removed_ShouldLeaveSettings()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.AddCustomDownloadCommand.Execute(null);
+        var row = viewModel.CustomDownloadRows.Single();
+
+        viewModel.RemoveCustomDownloadCommand.Execute(row);
+
+        viewModel.CustomDownloadRows.Should().BeEmpty();
+        viewModel.Settings.CustomDownloads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CustomDownloadChooser_ShouldListTheNamedSets_AndSayWhenThereAreNone()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(1), "Seeded channel");
+
+        viewModel.IsCustomDownloadOpen.Should().BeTrue();
+        viewModel.HasNoCustomDownloads.Should().BeTrue();
+        viewModel.RunCustomDownloadCommand.CanExecute(null).Should().BeFalse();
+
+        viewModel.Settings.CustomDownloads.Add(new CustomDownload { Name = "Mirror first", FromMirror = true });
+        viewModel.Settings.CustomDownloads.Add(new CustomDownload { Name = " " });
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(1), "Seeded channel");
+
+        viewModel.CustomDownloadTarget.Should().Be("Seeded channel");
+        viewModel.CustomDownloadChoices.Select(c => c.Name).Should().Equal("Mirror first");
+        viewModel.SelectedCustomDownload!.Name.Should().Be("Mirror first");
+        viewModel.RunCustomDownloadCommand.CanExecute(null).Should().BeTrue();
+
+        viewModel.CloseCustomDownloadCommand.Execute(null);
+        viewModel.IsCustomDownloadOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CustomDownloadChooser_Run_ShouldQueueTheVideosWithTheSet()
+    {
+        var viewModel = CreateViewModel();
+        var set = new CustomDownload { Name = "Known only", CheckFirst = false, ProfileId = 2 };
+        viewModel.Settings.CustomDownloads.Add(set);
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(
+            [new MakeItOffline.Avalonia.Models.Data.Channel { Id = 4, Name = "Four", Url = "https://www.youtube.com/@four", IsSubscribed = true }]);
+        subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([]);
+        subscriptions.Setup(s => s.GetPendingDownloadsAsync(4, null)).ReturnsAsync([new PendingDownload("https://www.youtube.com/watch?v=k1", null, null)]);
+        viewModel.CustomDownloadRunner = new CustomDownloadRunner(subscriptions.Object, null, _mockQueueManager.Object, null, new Mock<ILoggerService>().Object);
+
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(4), "Four");
+        await viewModel.RunCustomDownloadCommand.ExecuteAsync(null);
+
+        _mockQueueManager.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=k1", DownloadPriority.Normal, null, 2, null, false, null,
+            It.Is<DownloadChoices>(c => c.CustomDownloadId == set.Id)), Times.Once);
+        viewModel.CustomDownloadMessage.Should().Contain("Known only").And.Contain("1");
+        viewModel.IsCustomDownloadRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CustomDownloadChooser_Run_OfASetWithAProblem_ShouldSayWhyAndQueueNothing()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Settings.CustomDownloads.Add(new CustomDownload { Name = "Waits", MinWaitSeconds = 50, MaxWaitSeconds = 5 });
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(4), "Four");
+
+        await viewModel.RunCustomDownloadCommand.ExecuteAsync(null);
+
+        viewModel.CustomDownloadMessage.Should().NotBeNullOrWhiteSpace();
+        _mockQueueManager.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+            It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Never);
     }
 
     private sealed class TestSqliteDbContextFactory : IDbContextFactory<MakeItOfflineDbContext>

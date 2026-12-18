@@ -251,6 +251,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 SubtitleLanguages = string.IsNullOrWhiteSpace(choices.SubtitleLanguages) ? null : choices.SubtitleLanguages.Trim(),
                 AutoSubtitles = choices.AutoSubtitles,
                 FileName = ChosenFileName.Normalize(choices.FileName),
+                CustomDownloadId = string.IsNullOrWhiteSpace(choices.CustomDownloadId) ? null : choices.CustomDownloadId,
                 BatchId = batchId,
                 SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
@@ -291,9 +292,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 profileId == null ? "settings" : $"{queueItem.ProfileName ?? "(not found)"} ({profileId})",
                 stopwatch.ElapsedMilliseconds);
             if (!choices.IsEmpty)
-                _logger.LogInformation("Picked for {Url}: Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, Auto={Auto}, FileName={FileName}",
+                _logger.LogInformation("Picked for {Url}: Temporary={Temporary}, Format={Format}, Subtitles={Subtitles}, Auto={Auto}, FileName={FileName}, CustomDownload={CustomDownload}",
                     url, queueItem.IsTemporary, queueItem.FormatSelector ?? "(profile)", queueItem.SubtitleLanguages ?? "(profile)",
-                    queueItem.AutoSubtitles, queueItem.FileName ?? "(usual)");
+                    queueItem.AutoSubtitles, queueItem.FileName ?? "(usual)", queueItem.CustomDownloadId ?? "(none)");
 
             // Start processing if not already running, unless the user paused everything
             if (!_isProcessing && !_pausedByUser)
@@ -1266,7 +1267,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                         item.CompletedDate = DateTime.UtcNow;
                         item.RetryCount = attempt - 1;
                         item.NextRetryAt = null;
-                        _logger.LogInformation("Download skipped, its error is ignored in Settings: Title={Title}, QueueId={QueueId}, Error={Error}",
+                        _logger.LogInformation("Download skipped (an error Settings ignore, or a custom download's filter): Title={Title}, QueueId={QueueId}, Reason={Error}",
                             item.Title, item.QueueId, item.IgnoredError);
                         break;
                     }
@@ -1416,6 +1417,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             FormatSelector = item.FormatSelector,
             SubtitleLanguages = item.SubtitleLanguages,
             AutoSubtitles = item.AutoSubtitles,
+            CustomDownloadId = item.CustomDownloadId,
             SpeedLimitKbps = item.SpeedLimitKbps,
             Title = item.Title,
             ThumbnailUrl = item.ThumbnailUrl,
@@ -1488,6 +1490,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             FormatSelector = dbItem.FormatSelector,
             SubtitleLanguages = dbItem.SubtitleLanguages,
             AutoSubtitles = dbItem.AutoSubtitles,
+            CustomDownloadId = dbItem.CustomDownloadId,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,

@@ -819,6 +819,42 @@
             </StackPanel>
         </Border>
 
+        <!-- Custom download: one of the custom downloads made in Settings, run on channels, playlists or a library folder -->
+        <Panel Grid.Row="1" Grid.RowSpan="2"
+               IsVisible="{Binding IsCustomDownloadOpen}"
+               Background="{DynamicResource OverlayBackgroundBrush}"
+               ZIndex="145">
+            <Border x:Name="CustomDownloadDialog" Classes="Dialog" Width="460"
+                    VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{DynamicResource Loc.CustomDownloads.ChooserTitle}" FontSize="19" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Text="{Binding CustomDownloadTarget}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding CustomDownloadChoices}" SelectedItem="{Binding SelectedCustomDownload}"
+                              PlaceholderText="{DynamicResource Loc.CustomDownloads.Choose}"
+                              AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Choose}"/>
+                    <TextBlock Text="{DynamicResource Loc.CustomDownloads.NoneYet}" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding HasNoCustomDownloads}"/>
+                    <TextBlock Text="{Binding CustomDownloadMessage}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               IsVisible="{Binding CustomDownloadMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,6,0,0">
+                        <Button Content="{DynamicResource Loc.CustomDownloads.Manage}" Classes="SecondaryButton"
+                                AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Manage}"
+                                ToolTip.Tip="{DynamicResource Loc.CustomDownloads.ManageTip}"
+                                Command="{Binding ManageCustomDownloadsCommand}"/>
+                        <Button Content="{DynamicResource Loc.Action.Close}" Classes="SecondaryButton"
+                                AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.CloseChooser}"
+                                Command="{Binding CloseCustomDownloadCommand}"/>
+                        <Button Content="{DynamicResource Loc.CustomDownloads.Run}" Classes="PrimaryButton"
+                                AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Run}"
+                                Command="{Binding RunCustomDownloadCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Panel>
+
         <!-- Bottom Status Bar -->
         <views:StatusBarView Grid.Row="2"
                             DataContext="{Binding StatusBarViewModel}"/>

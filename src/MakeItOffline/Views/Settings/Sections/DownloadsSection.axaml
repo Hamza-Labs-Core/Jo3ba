@@ -267,6 +267,77 @@
                 AutomationProperties.Name="{DynamicResource Loc.DropZones.Add}"
                 Command="{Binding AddDropZoneCommand}"/>
 
+        <!-- Custom downloads (Tartube's custom downloads): run from the menus of channels, playlists and library folders -->
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.CustomDownloads.Title}"/>
+        <TextBlock Classes="SettingsNote" Margin="0,0,0,4" TextWrapping="Wrap"
+                   Text="{DynamicResource Loc.CustomDownloads.Note}"/>
+        <ItemsControl ItemsSource="{Binding CustomDownloadRows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CustomDownloadRow">
+                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,220,Auto" ColumnSpacing="6">
+                                <TextBox Grid.Column="0" Text="{Binding Name}"
+                                         AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Name}"
+                                         Watermark="{DynamicResource Loc.CustomDownloads.Name}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile}"
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Profile}"
+                                          ToolTip.Tip="{DynamicResource Loc.CustomDownloads.ProfileTip}"/>
+                                <Button Grid.Column="2" Content="{DynamicResource Loc.DropZones.Remove}" Classes="SecondaryButton"
+                                        AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Remove}"
+                                        Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RemoveCustomDownloadCommand}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
+                            <CheckBox Content="{DynamicResource Loc.CustomDownloads.CheckFirst}" IsChecked="{Binding CheckFirst}"
+                                      AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.CheckFirst}"
+                                      ToolTip.Tip="{DynamicResource Loc.CustomDownloads.CheckFirstTip}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <CheckBox Content="{DynamicResource Loc.CustomDownloads.FromMirror}" IsChecked="{Binding FromMirror}"
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.FromMirror}"
+                                          ToolTip.Tip="{DynamicResource Loc.CustomDownloads.FromMirrorTip}"/>
+                                <ComboBox Width="240" ItemsSource="{Binding Mirrors}" SelectedItem="{Binding Mirror}" IsEnabled="{Binding FromMirror}"
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Mirror}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{DynamicResource Loc.CustomDownloads.Wait}" VerticalAlignment="Center"/>
+                                <NumericUpDown Width="120" Minimum="0" Maximum="3600" Increment="1" FormatString="0"
+                                               Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}" Value="{Binding MinWaitSeconds}"
+                                               AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.WaitShortest}"/>
+                                <TextBlock Text="{DynamicResource Loc.Settings.Downloads.UpTo}" Classes="Meta" VerticalAlignment="Center"/>
+                                <NumericUpDown Width="120" Minimum="0" Maximum="3600" Increment="1" FormatString="0"
+                                               Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}" Value="{Binding MaxWaitSeconds}"
+                                               AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.WaitLongest}"/>
+                                <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <CheckBox Content="{DynamicResource Loc.CustomDownloads.OnlyWithSubtitles}" IsChecked="{Binding OnlyWithSubtitles}"
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.OnlyWithSubtitles}"
+                                          ToolTip.Tip="{DynamicResource Loc.CustomDownloads.OnlyWithSubtitlesTip}"/>
+                                <TextBox Width="200" Text="{Binding SubtitleLanguages}" IsEnabled="{Binding OnlyWithSubtitles}"
+                                         Watermark="{DynamicResource Loc.CustomDownloads.LanguagesWatermark}"
+                                         AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Languages}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{DynamicResource Loc.CustomDownloads.Livestreams}" VerticalAlignment="Center"/>
+                                <ComboBox Width="240" SelectedIndex="{Binding LivestreamsIndex}"
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Livestreams}">
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsAll}"/>
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsSkip}"/>
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnly}"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource ErrorBrush}"
+                                       IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="{DynamicResource Loc.CustomDownloads.Add}" Classes="SecondaryButton" HorizontalAlignment="Left"
+                AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Add}"
+                Command="{Binding AddCustomDownloadCommand}"/>
+
         <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedIgnoredErrors}">
             <StackPanel>
                 <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.IgnoreNotFound}"
