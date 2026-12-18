@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Playlist order in download profiles: normal, reversed (oldest first) or random, used when a channel or playlist is checked. With reversed or random order, "stop after N known videos" is not used, since known videos no longer come first.
+- **Geo-restriction bypass** and **User agent** in Settings → Network → Advanced. Leave yt-dlp's default, always or never bypass, or pretend to be in a country (a two-letter code). Both are used for downloads and checks; a download profile's extra arguments win over them.
+- **Quit Jo3ba when all downloads finish** in Settings → Downloads, and **Quit Jo3ba when this run finishes** in a schedule's Advanced options. Jo3ba shows a notice and waits 30 seconds, with **Stay open** to cancel. It quits Jo3ba only, never the computer.
+- **Download Selected** in Subscriptions checks the ticked channels and playlists and queues their new videos, skipping those set to Don't check or Don't download.
+
+### Changed
+- **Other limits at set hours** in Settings → Network replaces "Limit only between certain hours". Choose the hours and days (every day, weekdays, weekends or one day), a speed for those hours and how many downloads run at once. The number of downloads follows the hours while the queue runs. A saved "only between certain hours" limit becomes these limits at the same hours and speed.
+
 ## [0.3.52-beta] - 2026-12-17
 
 ### Added

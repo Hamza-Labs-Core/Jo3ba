@@ -157,13 +157,63 @@ public class SettingsValidatorTests
     }
 
     [Fact]
-    public void BandwidthSchedule_WithSameStartAndEnd_ShouldWarn()
+    public void TimedLimits_WithSameStartAndEnd_ShouldWarnThatTheyApplyAllDay()
     {
         var settings = Valid();
-        settings.Bandwidth.LimitEnabled = true;
-        settings.Bandwidth.ScheduleEnabled = true;
+        settings.Bandwidth.TimedLimitsEnabled = true;
 
         Validator().Validate(settings).Should().ContainSingle(p => p.Field == SettingsFields.BandwidthSchedule && !p.IsError);
+    }
+
+    [Fact]
+    public void TimedLimits_WhenOff_AreNotChecked()
+    {
+        var settings = Valid();
+        settings.Bandwidth.TimedLimitKbps = 1;
+
+        Validator().Validate(settings).Should().NotContain(p => p.Field == SettingsFields.BandwidthSchedule);
+    }
+
+    [Theory]
+    [InlineData(10, null)]
+    [InlineData(200000, null)]
+    [InlineData(512, 11)]
+    public void TimedLimits_OutOfRange_AreErrors(int kbps, int? downloads)
+    {
+        var settings = Valid();
+        settings.Bandwidth.TimedLimitsEnabled = true;
+        settings.Bandwidth.ScheduleStart = TimeSpan.FromHours(1);
+        settings.Bandwidth.ScheduleEnd = TimeSpan.FromHours(6);
+        settings.Bandwidth.TimedLimitKbps = kbps;
+        settings.Bandwidth.TimedMaxConcurrentDownloads = downloads;
+
+        Validator().Validate(settings).Should().ContainSingle(p => p.Field == SettingsFields.BandwidthSchedule && p.IsError);
+    }
+
+    [Fact]
+    public void ResetNetwork_RestoresTheTimedLimits()
+    {
+        var settings = Valid();
+        settings.Bandwidth.TimedLimitsEnabled = true;
+        settings.Bandwidth.ScheduleDays = TimedLimitDays.Weekends;
+        settings.Bandwidth.TimedLimitSpeed = false;
+        settings.Bandwidth.TimedLimitKbps = 900;
+        settings.Bandwidth.TimedMaxConcurrentDownloads = 5;
+
+        SettingsDefaults.Reset(settings, SettingsSection.Network);
+
+        settings.Bandwidth.Should().BeEquivalentTo(new BandwidthSettings());
+    }
+
+    [Fact]
+    public void ResetDownloads_TurnsQuittingWhenDownloadsFinishOff()
+    {
+        var settings = Valid();
+        settings.QuitWhenDownloadsFinish = true;
+
+        SettingsDefaults.Reset(settings, SettingsSection.Downloads);
+
+        settings.QuitWhenDownloadsFinish.Should().BeFalse();
     }
 }
 

@@ -344,12 +344,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         get
         {
-            if (Settings?.Bandwidth == null || !Settings.Bandwidth.LimitEnabled)
+            // The limit now: the timed limits' during their hours, else the usual one
+            if (Settings?.Bandwidth?.SpeedLimitKbpsAt(DateTime.Now) is not int kbps)
             {
                 return Loc.T("MainWindow.Unlimited");
             }
 
-            var kbps = Settings.Bandwidth.LimitKbps;
             if (kbps >= 1024)
             {
                 var mbps = kbps / 1024.0;

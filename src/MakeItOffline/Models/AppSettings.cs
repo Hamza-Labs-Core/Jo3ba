@@ -246,6 +246,13 @@ public partial class AppSettings : ObservableObject
     private bool _autoResumeEnabled = true;
 
     /// <summary>
+    /// Quit Jo3ba when all downloads have finished: nothing is queued or downloading any more (Tartube's "shut down
+    /// Tartube when downloads finish"). Quits the app only, never the computer. See <see cref="Services.QuitWhenDone"/>.
+    /// </summary>
+    [ObservableProperty]
+    private bool _quitWhenDownloadsFinish;
+
+    /// <summary>
     /// Keep partial download (.part) files when downloads fail or are cancelled
     /// If true, partial files are preserved for future resume attempts
     /// If false, partial files are cleaned up on failure/cancellation

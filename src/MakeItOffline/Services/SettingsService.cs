@@ -221,6 +221,9 @@ public class SettingsService : ISettingsService
             settings.Window.CloseToTrayDefaultApplied = true;
         }
 
+        if (settings.Bandwidth?.UpgradeLegacySchedule() == true)
+            _logger.LogInformation("Speed limit between certain hours moved to the timed limits: {Bandwidth}", settings.Bandwidth.GetDescription());
+
         if (settings.MapLegacyPaths(AppPaths.MapLegacy))
             _logger.LogInformation("Paths in the settings that name the Make-It-Offline data folder are used in the Jo3ba folder");
 

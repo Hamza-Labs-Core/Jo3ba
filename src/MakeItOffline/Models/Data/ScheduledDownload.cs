@@ -166,6 +166,12 @@ public class ScheduledDownload
     public int? LimitMinutes { get; set; }
 
     /// <summary>
+    /// Quit Jo3ba once a run has finished: its checks are done and the downloads have finished (Tartube's
+    /// "shut down Tartube" of a scheduled download). Quits the app only, never the computer.
+    /// </summary>
+    public bool QuitWhenFinished { get; set; }
+
+    /// <summary>
     /// Cron expression for custom schedules
     /// Example: "0 2 * * *" for daily at 2 AM
     /// Only used when ScheduleType is Custom

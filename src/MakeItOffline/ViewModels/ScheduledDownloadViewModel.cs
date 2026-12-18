@@ -163,6 +163,10 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     [ObservableProperty]
     private decimal? _limitMinutes;
 
+    /// <summary>Advanced: quit Jo3ba when a run has finished (its checks and downloads).</summary>
+    [ObservableProperty]
+    private bool _quitWhenFinished;
+
     [ObservableProperty]
     private DateTimeOffset? _newScheduleDate;
 
@@ -364,6 +368,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         LimitVideos = schedule.LimitVideos;
         LimitMegabytes = schedule.LimitMegabytes;
         LimitMinutes = schedule.LimitMinutes;
+        QuitWhenFinished = schedule.QuitWhenFinished;
         if (schedule.ScheduleType != ScheduleType.AtStartup)
         {
             var local = schedule.LocalNextRunTime;
@@ -390,6 +395,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         LimitVideos = null;
         LimitMegabytes = null;
         LimitMinutes = null;
+        QuitWhenFinished = false;
         NewScheduleDate = new DateTimeOffset(inAnHour.Date);
         NewScheduleTime = new TimeSpan(inAnHour.Hour, 0, 0);
         UseCronExpression = false;
@@ -549,6 +555,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         schedule.LimitVideos = ToLimit(LimitVideos);
         schedule.LimitMegabytes = ToLimit(LimitMegabytes);
         schedule.LimitMinutes = ToLimit(LimitMinutes);
+        schedule.QuitWhenFinished = QuitWhenFinished;
         schedule.NextRunTime = nextRun;
         // The queue has no download profiles, so schedules do not offer one
         schedule.DownloadProfileId = null;

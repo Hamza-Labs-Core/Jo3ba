@@ -119,6 +119,8 @@
                         <CheckBox Content="{DynamicResource Loc.SchedulesTab.UseACronExpressionInstead}" IsChecked="{Binding UseCronExpression}" />
                         <TextBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.CronExpression}" Text="{Binding NewScheduleCronExpression}"
                                  Watermark="{DynamicResource Loc.SchedulesTab.MinuteHourDayMonthWeekday}" IsEnabled="{Binding UseCronExpression}" />
+                        <CheckBox Content="{DynamicResource Loc.SchedulesTab.QuitWhenFinished}" IsChecked="{Binding QuitWhenFinished}"
+                                  ToolTip.Tip="{DynamicResource Loc.SchedulesTab.QuitWhenFinishedTip}" />
                         <Expander Header="{DynamicResource Loc.SchedulesTab.Limits}" HorizontalAlignment="Stretch" Margin="0,4,0,0">
                             <StackPanel Spacing="6">
                                 <TextBlock Classes="Meta" TextWrapping="Wrap"

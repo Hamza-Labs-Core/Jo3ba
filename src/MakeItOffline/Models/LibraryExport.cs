@@ -324,6 +324,9 @@ public class ExportScheduledDownload
     public int? LimitVideos { get; set; }
     public int? LimitMegabytes { get; set; }
     public int? LimitMinutes { get; set; }
+
+    /// <summary>Quit Jo3ba when a run has finished.</summary>
+    public bool QuitWhenFinished { get; set; }
 }
 
 /// <summary>
@@ -372,6 +375,7 @@ public class ExportDownloadProfile
     public int? PlaylistStart { get; set; }
     public int? PlaylistEnd { get; set; }
     public int? MaxNewDownloads { get; set; }
+    public PlaylistOrder PlaylistOrder { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }

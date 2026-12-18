@@ -23,6 +23,7 @@ public class SchedulerService : IDisposable
     private readonly Func<DateTime> _utcNow;
     private readonly ISubscriptionService? _subscriptions;
     private readonly AppSettings? _settings;
+    private readonly QuitWhenDone? _quitWhenDone;
     private int _startupSchedulesRan;
     private readonly ILoggerService _logger;
     private Timer? _timer;
@@ -41,6 +42,7 @@ public class SchedulerService : IDisposable
     /// <param name="onUi">Changes what the screen shows; on the UI thread by default.</param>
     /// <param name="subscriptions">The subscribed channels and playlists, for schedules that check all of them.</param>
     /// <param name="settings">The default batch limits; without settings, batches have no limits.</param>
+    /// <param name="quitWhenDone">Quits the app after a run of a schedule that says so.</param>
     public SchedulerService(
         IScheduledDownloadRepository repository,
         IDownloadQueueManager queueManager,
@@ -49,8 +51,10 @@ public class SchedulerService : IDisposable
         Func<DateTime>? utcNow = null,
         Func<Action, Task>? onUi = null,
         ISubscriptionService? subscriptions = null,
-        AppSettings? settings = null)
+        AppSettings? settings = null,
+        QuitWhenDone? quitWhenDone = null)
     {
+        _quitWhenDone = quitWhenDone;
         _subscriptions = subscriptions;
         _settings = settings;
         _repository = repository;
@@ -339,6 +343,15 @@ public class SchedulerService : IDisposable
 
             _logger.LogInformation("Schedule finished: {ScheduleName}: {Result}. Next run: {NextRunTime} (enabled: {IsEnabled})",
                 schedule.Name, result, schedule.NextRunTime, schedule.IsEnabled);
+            if (schedule.QuitWhenFinished)
+            {
+                // Not awaited: the count-down before quitting must not hold up the other schedules
+                if (_quitWhenDone != null)
+                    _ = _quitWhenDone.ScheduleFinishedAsync(schedule.Name);
+                else
+                    _logger.LogWarning("Schedule {ScheduleName} quits Jo3ba when finished, but nothing can quit it here", schedule.Name);
+            }
+
             return result;
         }
         catch (Exception ex)

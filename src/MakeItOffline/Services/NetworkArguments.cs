@@ -27,6 +27,8 @@ public static class NetworkArguments
     private static readonly string[] ExtractorRetriesFlags = ["--extractor-retries"];
     private static readonly string[] SourceAddressFlags = ["--source-address"];
     private static readonly string[] IpVersionFlags = ["-4", "--force-ipv4", "-6", "--force-ipv6"];
+    private static readonly string[] GeoBypassFlags = ["--geo-bypass", "--no-geo-bypass", "--geo-bypass-country", "--geo-bypass-ip-block", "--xff"];
+    private static readonly string[] UserAgentFlags = ["--user-agent"];
 
     /// <summary>
     /// Adds the options of <paramref name="network"/> that are set and that <paramref name="profileArguments"/>
@@ -80,7 +82,79 @@ public static class NetworkArguments
             }
         }
 
+        applied.AddRange(ApplySiteAccess(options, network, own));
         return applied;
+    }
+
+    /// <summary>
+    /// Adds the geo-restriction bypass and the user agent of <paramref name="network"/>, the options that also apply
+    /// to checks of channels and playlists, unless <paramref name="profileArguments"/> sets them itself. Returns what
+    /// was added, for the log.
+    /// </summary>
+    public static IReadOnlyList<string> ApplySiteAccess(OptionSet options, NetworkOptions? network, string? profileArguments = null) =>
+        network == null ? [] : ApplySiteAccess(options, network, ProfileFlags(profileArguments));
+
+    private static List<string> ApplySiteAccess(OptionSet options, NetworkOptions network, HashSet<string> own)
+    {
+        var applied = new List<string>();
+        bool Free(string[] flags) => !flags.Any(own.Contains);
+
+        if (Free(GeoBypassFlags))
+        {
+            switch (network.GeoBypass)
+            {
+                case GeoBypassMode.Always:
+                    options.AddCustomOption("--geo-bypass", true);
+                    applied.Add("--geo-bypass");
+                    break;
+                case GeoBypassMode.Never:
+                    options.AddCustomOption("--no-geo-bypass", true);
+                    applied.Add("--no-geo-bypass");
+                    break;
+                case GeoBypassMode.Country when NormalizeCountry(network.GeoBypassCountry) is { } country:
+                    options.AddCustomOption("--geo-bypass-country", country);
+                    applied.Add($"--geo-bypass-country {country}");
+                    break;
+            }
+        }
+
+        var userAgent = network.UserAgent?.Trim();
+        if (!string.IsNullOrEmpty(userAgent) && DescribeUserAgentProblem(userAgent) == null && Free(UserAgentFlags))
+        {
+            options.AddCustomOption("--user-agent", userAgent);
+            // The whole user agent is long and adds nothing to the log
+            applied.Add("--user-agent (set)");
+        }
+
+        return applied;
+    }
+
+    /// <summary>The country code in capitals ("US"), or null when it is not two letters.</summary>
+    public static string? NormalizeCountry(string? country)
+    {
+        var text = country?.Trim();
+        return text is { Length: 2 } && text.All(c => c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z'))
+            ? text.ToUpperInvariant()
+            : null;
+    }
+
+    /// <summary>What is wrong with the geo-restriction choice, in plain words, or null when it is fine.</summary>
+    public static string? DescribeGeoBypassProblem(NetworkOptions network) =>
+        network.GeoBypass == GeoBypassMode.Country && NormalizeCountry(network.GeoBypassCountry) == null
+            ? Loc.T("SettingsValidator.GeoBypassCountryInvalid")
+            : null;
+
+    /// <summary>What is wrong with a user agent, in plain words, or null when it is fine or empty.</summary>
+    public static string? DescribeUserAgentProblem(string? userAgent)
+    {
+        var text = userAgent?.Trim();
+        if (string.IsNullOrEmpty(text))
+            return null;
+        if (text.Length > NetworkOptions.MaxUserAgentLength)
+            return Loc.F("SettingsValidator.UserAgentTooLong", NetworkOptions.MaxUserAgentLength);
+        if (text.Any(char.IsControl))
+            return Loc.T("SettingsValidator.UserAgentOneLine");
+        return null;
     }
 
     /// <summary>

@@ -1,0 +1,149 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using FluentAssertions;
+using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
+using Moq;
+using Xunit;
+
+using DownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
+
+namespace MakeItOffline.Tests.ViewModels;
+
+/// <summary>
+/// Download Selected on the Subscriptions screen: checks the ticked channels and playlists and queues what each check
+/// finds, like Tartube's Download for the channels marked for downloading.
+/// </summary>
+public class SubscriptionDownloadSelectedTests
+{
+    private readonly Mock<ISubscriptionService> _subscriptions = new();
+    private readonly Mock<IDownloadQueueManager> _queue = new();
+    private readonly FindingRunner _runner = new();
+
+    /// <summary>Each check finds one new video, named after the channel or playlist.</summary>
+    private sealed class FindingRunner : IChannelCheckRunner
+    {
+        public ConcurrentBag<int> Channels { get; } = new();
+        public ConcurrentBag<int> Playlists { get; } = new();
+
+        private static ChannelCheckRun Found(string url)
+        {
+            var video = new Video { Url = url, Title = url };
+            var operation = new OperationHistoryEntry { OperationType = OperationType.Check, Title = "Check" };
+            operation.AddFoundVideos([video]);
+            return new ChannelCheckRun(operation, new ChannelCheckResult { Success = true, NewVideos = [video] });
+        }
+
+        public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger) =>
+            CheckChannelAsync(channelId, trigger, CancellationToken.None);
+
+        public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
+        {
+            Channels.Add(channelId);
+            return Task.FromResult(Found($"https://www.youtube.com/watch?v=c{channelId}"));
+        }
+
+        public Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger) =>
+            CheckPlaylistAsync(playlistId, trigger, CancellationToken.None);
+
+        public Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, CancellationToken cancellationToken)
+        {
+            Playlists.Add(playlistId);
+            return Task.FromResult(Found($"https://www.youtube.com/watch?v=p{playlistId}"));
+        }
+    }
+
+    private static Channel NewChannel(int id, bool ticked = true, bool dontCheck = false, bool dontDownload = false) => new()
+    {
+        Id = id,
+        Name = $"Channel {id}",
+        Url = $"https://www.youtube.com/@c{id}",
+        IsSubscribed = true,
+        DontCheck = dontCheck,
+        DontDownload = dontDownload,
+        IsCheckedForRun = ticked
+    };
+
+    private static Playlist NewPlaylist(int id, bool ticked = true) => new()
+    {
+        Id = id,
+        Name = $"Playlist {id}",
+        Url = $"https://www.youtube.com/playlist?list=p{id}",
+        IsSubscribed = true,
+        IsCheckedForRun = ticked
+    };
+
+    private SubscriptionsViewModel CreateViewModel(IReadOnlyList<Channel> channels, IReadOnlyList<Playlist> playlists)
+    {
+        _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(channels);
+        _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(playlists);
+        _subscriptions.Setup(s => s.GetSubscriptionStatsAsync()).ReturnsAsync(new SubscriptionStats());
+        var settings = new AppSettings();
+        var vm = new SubscriptionsViewModel(_subscriptions.Object, new BackgroundPollingService(_subscriptions.Object, settings), settings,
+            checkRunner: _runner, queue: _queue.Object);
+        vm.Channels.Clear();
+        foreach (var channel in channels)
+            vm.Channels.Add(channel);
+        vm.Playlists.Clear();
+        foreach (var playlist in playlists)
+            vm.Playlists.Add(playlist);
+        vm.SelectedCheckCount = 0;
+        foreach (var channel in channels)
+            vm.SelectedCheckCount += channel.IsCheckedForRun ? 1 : 0;
+        foreach (var playlist in playlists)
+            vm.SelectedCheckCount += playlist.IsCheckedForRun ? 1 : 0;
+        return vm;
+    }
+
+    [Fact]
+    public async Task DownloadSelected_ChecksTheTickedOnes_AndQueuesWhatTheyFind()
+    {
+        var vm = CreateViewModel([NewChannel(1), NewChannel(2, ticked: false)], [NewPlaylist(3)]);
+
+        await vm.DownloadSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().Equal(1);
+        _runner.Playlists.Should().Equal(3);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c1", DownloadPriority.Normal, null), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=p3", DownloadPriority.Normal, null), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadSelected_LeavesOutDontCheck_AndQueuesNothingForDontDownload()
+    {
+        var vm = CreateViewModel([NewChannel(1, dontCheck: true), NewChannel(2, dontDownload: true), NewChannel(3)], []);
+
+        await vm.DownloadSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().BeEquivalentTo([2, 3]);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c3", DownloadPriority.Normal, null), Times.Once);
+    }
+
+    [Fact]
+    public async Task CheckSelected_StillOnlyChecks()
+    {
+        var vm = CreateViewModel([NewChannel(1)], []);
+
+        await vm.CheckSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().Equal(1);
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadSelected_WithNothingTicked_DoesNothing()
+    {
+        var vm = CreateViewModel([NewChannel(1, ticked: false)], []);
+
+        vm.CanCheckSelected.Should().BeFalse();
+        await vm.DownloadSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().BeEmpty();
+    }
+}

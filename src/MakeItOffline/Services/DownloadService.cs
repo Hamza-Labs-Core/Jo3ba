@@ -2231,7 +2231,9 @@ public partial class DownloadService
     /// </summary>
     private void SyncThrottleCapacity()
     {
-        var desired = Math.Max(1, _settings.MaxConcurrentDownloads);
+        // The timed limits of Settings → Network may allow another number of downloads during their hours
+        var usual = Math.Max(1, _settings.MaxConcurrentDownloads);
+        var desired = Math.Max(1, _settings.Bandwidth?.MaxDownloadsAt(usual, DateTime.Now) ?? usual);
         lock (_throttleSync)
         {
             var delta = desired - _throttleCapacity;
