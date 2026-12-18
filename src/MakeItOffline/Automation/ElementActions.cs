@@ -286,14 +286,90 @@ public static class ElementActions
         foreach (var name in path)
         {
             var entries = level.ToList();
-            current = entries.FirstOrDefault(i => string.Equals(ElementFinder.GetItemText(i.Header ?? i), name, StringComparison.OrdinalIgnoreCase))
-                ?? throw new AutomationException(
-                    $"The menu has no '{name}'. It has: {string.Join(", ", entries.Select(i => ElementFinder.GetItemText(i.Header ?? i)))}");
+            current = entries.FirstOrDefault(i => ElementFinder.IsMenuItemLabel(ElementFinder.GetMenuItemLabel(i), name))
+                ?? throw new AutomationException($"The menu has no '{name}'. It has: {DescribeEntries(entries)}");
             level = current.Items.OfType<MenuItem>();
         }
 
         return current ?? throw new AutomationException("Which menu entry?");
     }
+
+    /// <summary>
+    /// The texts of a menu's entries, as a person reads them; an entry with no text yet is said to have none.
+    /// </summary>
+    public static string DescribeEntries(IEnumerable<MenuItem> entries)
+    {
+        return string.Join(", ", entries.Select(i => ElementFinder.GetMenuItemLabel(i) is { Length: > 0 } label ? label : "(no text)"));
+    }
+
+    /// <summary>
+    /// The texts of the entries of a control's menu.
+    /// </summary>
+    public static IReadOnlyList<string> GetMenuLabels(Control owner)
+    {
+        return GetMenuItems(owner).Where(i => i.IsVisible).Select(ElementFinder.GetMenuItemLabel).ToList();
+    }
+
+    public enum MenuState
+    {
+        /// <summary>The menu's entries show their text.</summary>
+        Ready,
+
+        /// <summary>The menu is open but its entries do not show their text yet.</summary>
+        Waiting,
+
+        /// <summary>The control the menu was opened for has left the window, as a row does when its list is rebuilt.</summary>
+        OwnerGone
+    }
+
+    /// <summary>
+    /// Whether the open menu of a control can be read. An entry's text comes from the window's resources or
+    /// from a binding, so it is there only once the entry has joined the window through the control. A control
+    /// that has left the window (its row was rebuilt) opens a menu whose entries never get their text.
+    /// With a name, the menu is ready once an entry has that text; without one, once every shown entry has text.
+    /// </summary>
+    public static MenuState GetMenuState(Control owner, string? name)
+    {
+        if (!IsInWindow(owner))
+        {
+            return MenuState.OwnerGone;
+        }
+
+        var entries = GetMenuItems(owner).ToList();
+        if (entries.Count == 0)
+        {
+            return MenuState.Ready;
+        }
+
+        if (!entries.All(e => ((ILogical)e).IsAttachedToLogicalTree))
+        {
+            return MenuState.Waiting;
+        }
+
+        var ready = name == null
+            ? entries.Where(e => e.IsVisible).All(e => ElementFinder.GetMenuItemLabel(e).Length > 0)
+            : entries.Any(e => ElementFinder.IsMenuItemLabel(ElementFinder.GetMenuItemLabel(e), name));
+        return ready ? MenuState.Ready : MenuState.Waiting;
+    }
+
+    /// <summary>
+    /// Waits until the open menu of a control can be read (see <see cref="GetMenuState"/>), until its control
+    /// has left the window, or until the deadline. Says which.
+    /// </summary>
+    public static async Task<MenuState> WaitForMenuAsync(Control owner, string? name, DateTime deadline)
+    {
+        var state = GetMenuState(owner, name);
+        while (state == MenuState.Waiting && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(50);
+            state = GetMenuState(owner, name);
+        }
+
+        return state;
+    }
+
+    private static bool IsInWindow(Control control) =>
+        control.GetVisualRoot() != null && ((ILogical)control).IsAttachedToLogicalTree;
 
     public static IEnumerable<MenuItem> GetMenuItems(Control owner)
     {
@@ -337,7 +413,8 @@ public static class ElementActions
     {
         var deadline = DateTime.UtcNow + Patience;
         var close = OpenMenu(owner);
-        while (!IsMenuShown(owner) && DateTime.UtcNow < deadline)
+        // A control that has left the window cannot show its menu: the caller finds it again
+        while (!IsMenuShown(owner) && IsInWindow(owner) && DateTime.UtcNow < deadline)
         {
             await Task.Delay(100);
             if (IsMenuShown(owner))
@@ -379,7 +456,7 @@ public static class ElementActions
     {
         if (!CanClick(item))
         {
-            throw new AutomationException($"{ElementFinder.GetItemText(item.Header)} cannot be used now");
+            throw new AutomationException($"{ElementFinder.GetMenuItemLabel(item)} cannot be used now");
         }
 
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
