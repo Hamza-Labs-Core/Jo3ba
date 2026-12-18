@@ -69,18 +69,31 @@ public sealed class LibraryRenameFolderTests : IDisposable
         await using var context = _factory.CreateDbContext();
         var channel = new Channel
         {
-            Url = $"https://www.youtube.com/@{name.Replace(" ", "")}", Name = name, CreatedAt = DateTime.UtcNow,
-            DownloadFolder = ownFolder ? folder : null, ThumbnailFilePath = Path.Combine(folder, "channel.jpg")
+            Url = $"https://www.youtube.com/@{name.Replace(" ", "")}",
+            Name = name,
+            CreatedAt = DateTime.UtcNow,
+            DownloadFolder = ownFolder ? folder : null,
+            ThumbnailFilePath = Path.Combine(folder, "channel.jpg")
         };
         var video = new Video
         {
-            Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa", Title = "Talk", Channel = channel, FilePath = media,
-            ThumbnailFilePath = thumb, InfoJsonPath = info, Status = DownloadStatus.Complete, CreatedAt = DateTime.UtcNow
+            Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+            Title = "Talk",
+            Channel = channel,
+            FilePath = media,
+            ThumbnailFilePath = thumb,
+            InfoJsonPath = info,
+            Status = DownloadStatus.Complete,
+            CreatedAt = DateTime.UtcNow
         };
         var shortVideo = new Video
         {
-            Url = "https://www.youtube.com/watch?v=bbbbbbbbbbb", Title = "Short", Channel = channel, FilePath = nested,
-            Status = DownloadStatus.Complete, CreatedAt = DateTime.UtcNow
+            Url = "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+            Title = "Short",
+            Channel = channel,
+            FilePath = nested,
+            Status = DownloadStatus.Complete,
+            CreatedAt = DateTime.UtcNow
         };
         context.AddRange(channel, video, shortVideo);
         context.SubtitleFiles.Add(new SubtitleFile { Video = video, LanguageCode = "en", FilePath = subtitle, Format = "vtt" });
