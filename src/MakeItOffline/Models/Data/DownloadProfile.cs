@@ -186,6 +186,26 @@ public class DownloadProfile
     public string? CustomArguments { get; set; }
 
     /// <summary>
+    /// A yt-dlp format string (<c>-f</c>), e.g. <c>bv*[height&lt;=720]+ba/b</c>, used instead of the quality choice.
+    /// Null or empty uses the quality (see <see cref="Services.ProfileValidator.ValidateFormatString"/>).
+    /// </summary>
+    public string? FormatString { get; set; }
+
+    /// <summary>The container the video is remuxed into while downloading (<c>--remux-video</c>), e.g. "mp4"; null keeps it.</summary>
+    public string? RemuxVideo { get; set; }
+
+    /// <summary>The format the video is re-encoded into while downloading (<c>--recode-video</c>); null keeps it.</summary>
+    public string? RecodeVideo { get; set; }
+
+    /// <summary>The format saved thumbnails are converted to (<c>--convert-thumbnails</c>); null keeps jpg as Settings do.</summary>
+    public string? ConvertThumbnails { get; set; }
+
+    /// <summary>
+    /// Fragments of one video downloaded at the same time (<c>-N</c>); null follows Settings → Downloads.
+    /// </summary>
+    public int? ConcurrentFragments { get; set; }
+
+    /// <summary>
     /// The playlist range of the channels and playlists that use this profile and have no range of their own: the
     /// first item a check reads (yt-dlp --playlist-start). See <see cref="Models.PlaylistRange"/>.
     /// </summary>
@@ -236,6 +256,12 @@ public class DownloadProfile
             // Audio-only options
             options.Add("-x"); // Extract audio
 
+            if (!string.IsNullOrWhiteSpace(FormatString))
+            {
+                options.Add("-f");
+                options.Add(FormatString.Trim());
+            }
+
             if (!string.IsNullOrEmpty(AudioFormat))
             {
                 options.Add("--audio-format");
@@ -251,7 +277,7 @@ public class DownloadProfile
         else
         {
             // Video options
-            var formatString = BuildFormatString();
+            var formatString = string.IsNullOrWhiteSpace(FormatString) ? BuildFormatString() : FormatString.Trim();
             if (!string.IsNullOrEmpty(formatString))
             {
                 options.Add("-f");
@@ -286,6 +312,30 @@ public class DownloadProfile
         if (EmbedMetadata)
         {
             options.Add("--embed-metadata");
+        }
+
+        if (!AudioOnly && !string.IsNullOrWhiteSpace(RemuxVideo))
+        {
+            options.Add("--remux-video");
+            options.Add(RemuxVideo.Trim());
+        }
+
+        if (!AudioOnly && !string.IsNullOrWhiteSpace(RecodeVideo))
+        {
+            options.Add("--recode-video");
+            options.Add(RecodeVideo.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(ConvertThumbnails))
+        {
+            options.Add("--convert-thumbnails");
+            options.Add(ConvertThumbnails.Trim());
+        }
+
+        if (ConcurrentFragments is > 1)
+        {
+            options.Add("-N");
+            options.Add(ConcurrentFragments.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         // Output template
@@ -397,7 +447,9 @@ public class DownloadProfile
             return string.Join(", ", parts);
         }
 
-        if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
+        if (!string.IsNullOrWhiteSpace(FormatString))
+            parts.Add($"format {FormatString.Trim()}");
+        else if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
             parts.Add($"{VideoQuality}p");
         else
             parts.Add("Best quality");
@@ -407,6 +459,11 @@ public class DownloadProfile
 
         if (EmbedThumbnail)
             parts.Add("with thumbnail");
+
+        if (!string.IsNullOrWhiteSpace(RecodeVideo))
+            parts.Add($"re-encoded to {RecodeVideo.Trim()}");
+        else if (!string.IsNullOrWhiteSpace(RemuxVideo))
+            parts.Add($"remuxed to {RemuxVideo.Trim()}");
 
         AddChoices(parts);
         return string.Join(", ", parts);
@@ -480,6 +537,11 @@ public class DownloadProfile
             Aria2Path = Aria2Path,
             StreamlinkPath = StreamlinkPath,
             CustomArguments = CustomArguments,
+            FormatString = FormatString,
+            RemuxVideo = RemuxVideo,
+            RecodeVideo = RecodeVideo,
+            ConvertThumbnails = ConvertThumbnails,
+            ConcurrentFragments = ConcurrentFragments,
             Description = Description,
             CreatedAt = DateTime.UtcNow
         };

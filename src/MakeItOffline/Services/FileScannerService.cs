@@ -326,6 +326,18 @@ public class FileScannerService
         return result;
     }
 
+    /// <summary>
+    /// The stem of the video a companion file belongs to: a file in a sub-folder (.thumbs, .data, .subs; see
+    /// <see cref="CompanionFilePlacer"/>) belongs to the video next to that folder.
+    /// </summary>
+    internal static string CompanionStem(string stem)
+    {
+        var folder = Path.GetDirectoryName(stem);
+        return folder != null && CompanionFilePlacer.IsSubFolderName(Path.GetFileName(folder)) && Path.GetDirectoryName(folder) is { } videoFolder
+            ? Path.Combine(videoFolder, Path.GetFileName(stem))
+            : stem;
+    }
+
     private static void Link(Video video, string file, DiskFiles disk)
     {
         var info = new FileInfo(file);
@@ -625,7 +637,7 @@ public class FileScannerService
 
                     if (file.EndsWith(".info.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        bucket.InfoJsons.Add((file[..^".info.json".Length], file));
+                        bucket.InfoJsons.Add((CompanionStem(file[..^".info.json".Length]), file));
                         continue;
                     }
 
@@ -649,7 +661,7 @@ public class FileScannerService
                         {
                             bucket.ThumbnailFiles++;
                             var folder = Path.GetDirectoryName(file) ?? string.Empty;
-                            var stem = Path.Combine(folder, Path.GetFileNameWithoutExtension(file));
+                            var stem = CompanionStem(Path.Combine(folder, Path.GetFileNameWithoutExtension(file)));
                             bucket.Thumbnails.Add((stem, file, priority));
                         }
                     }

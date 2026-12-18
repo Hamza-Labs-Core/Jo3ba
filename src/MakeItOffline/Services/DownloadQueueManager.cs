@@ -212,8 +212,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections, bool skipLibrary, string? saveFolder)
         => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder);
 
+    public Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections,
+        bool skipLibrary, string? saveFolder, string? formatString, string? fileName)
+        => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder, formatString, fileName);
+
     /// <returns>Whether it was added; false when it is already queued.</returns>
-    private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId, string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null)
+    private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId,
+        string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null, string? formatString = null, string? fileName = null)
     {
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("AddToQueueAsync started: URL={Url}, Priority={Priority}, ProfileId={ProfileId}", url, priority, profileId?.ToString() ?? "none");
@@ -236,6 +241,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 SkipLibrary = skipLibrary,
                 SaveFolder = saveFolder,
                 DownloadSections = string.IsNullOrWhiteSpace(downloadSections) ? null : downloadSections.Trim(),
+                FormatString = string.IsNullOrWhiteSpace(formatString) ? null : formatString.Trim(),
+                FileName = ChosenFileName.Normalize(fileName),
                 BatchId = batchId,
                 Domain = ExtractDomain(url),
                 Status = Models.DownloadStatus.Queued,
@@ -1214,6 +1221,19 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     // Being stopped is not a failure
                     item.CancellationTokenSource?.Token.ThrowIfCancellationRequested();
 
+                    // An error Settings ignore skips the video: no retry, and it is not counted as failed
+                    if (item.IgnoredError != null)
+                    {
+                        stopwatch.Stop();
+                        item.Status = Models.DownloadStatus.Cancelled;
+                        item.CompletedDate = DateTime.UtcNow;
+                        item.RetryCount = attempt - 1;
+                        item.NextRetryAt = null;
+                        _logger.LogInformation("Download skipped, its error is ignored in Settings: Title={Title}, QueueId={QueueId}, Error={Error}",
+                            item.Title, item.QueueId, item.IgnoredError);
+                        break;
+                    }
+
                     // Check if error is retryable
                     var errorType = item.ErrorType;
                     var isRetryable = DownloadService.IsRetryableError(errorType);
@@ -1352,6 +1372,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             VpnRoute = item.VpnRoute,
             ProfileId = item.ProfileId,
             DownloadSections = item.DownloadSections,
+            FormatString = item.FormatString,
+            FileName = item.FileName,
             SkipLibrary = item.SkipLibrary,
             SaveFolder = item.SaveFolder,
             Title = item.Title,
@@ -1418,6 +1440,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             VpnRoute = dbItem.VpnRoute,
             ProfileId = dbItem.ProfileId,
             DownloadSections = dbItem.DownloadSections,
+            FormatString = dbItem.FormatString,
+            FileName = dbItem.FileName,
             SkipLibrary = dbItem.SkipLibrary,
             SaveFolder = dbItem.SaveFolder,
             FilePath = dbItem.OutputFilePath,

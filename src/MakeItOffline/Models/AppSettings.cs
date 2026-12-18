@@ -213,6 +213,13 @@ public partial class AppSettings : ObservableObject
     private int _stopCheckAfterKnownVideos;
 
     /// <summary>
+    /// Also stop checking a playlist after <see cref="StopCheckAfterKnownVideos"/> videos already in the library in a
+    /// row. Off by default: most playlists are not newest first, so their new videos can come after known ones.
+    /// </summary>
+    [ObservableProperty]
+    private bool _stopPlaylistCheckAfterKnownVideos;
+
+    /// <summary>
     /// Log level for application logging
     /// Valid values: Debug, Verbose, Information, Warning, Error, Fatal
     /// Default: Information

@@ -575,6 +575,7 @@ public partial class DownloadService
         var stopwatch = Stopwatch.StartNew();
         var downloadId = Guid.NewGuid();
         var initialTitle = GetInitialTerminalTitle(item);
+        item.IgnoredError = null;
         profile ??= await FindChosenProfileAsync(item);
 
         var attempt = item.LatestAttempt;
@@ -788,8 +789,20 @@ public partial class DownloadService
                 ? await _videoRepository.GetPlaylistPlaceAsync(videoEntity.Id)
                 : null;
             var subscriptionFileNames = item.SkipLibrary ? null : videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
+            // A file name chosen in Add Download wins over every file-name rule
+            if (ChosenFileName.Rules(item.FileName) is { } chosenName)
+            {
+                subscriptionFileNames = chosenName;
+                _logger.LogInformation("File name chosen for the download: {FileName}, Url={Url}", item.FileName ?? string.Empty, item.Url);
+            }
+            else if (!string.IsNullOrWhiteSpace(item.FileName))
+            {
+                _logger.LogWarning("The file name chosen for {Url} is not used: {Problem}", item.Url, ChosenFileName.Validate(item.FileName) ?? string.Empty);
+            }
+
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
+            ApplyChosenFormat(options, item);
             login = await ApplyAuthenticationOptions(item.Url, options);
             output.Secret = login?.Secret;
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
@@ -1554,6 +1567,7 @@ public partial class DownloadService
                 DiscoverSidecarFiles(videoEntity, outputPath);
                 if (!runStreamlink && (_settings.Download?.DownloadDubs ?? true))
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
+                ArrangeCompanionFiles(videoEntity, outputPath, terminal);
 
                 // Use metadata if available
                 if (videoData != null)
@@ -1631,12 +1645,16 @@ public partial class DownloadService
                     _logger.LogInformation("Download completed successfully: DownloadId={DownloadId}, VideoId={VideoId}, Title={Title}, Duration={Duration}s, FileSize={FileSize}MB, DownloadTime={DownloadTime}s",
                         downloadId, videoEntity.Id, videoEntity.Title, durationSeconds, fileSizeBytes / 1024.0 / 1024.0, stopwatch.Elapsed.TotalSeconds);
 
-                    // What went wrong on the side stays visible as a note; it does not make the download a failure
-                    var warnings = DescribeWarnings(sideFileNotes, result.ErrorOutput);
+                    // What went wrong on the side stays visible as a note; it does not make the download a failure.
+                    // Lines with a text Settings ignore are not shown
+                    var ignored = IgnoredMessages.From(_settings.Download);
+                    var printed = ignored.Without(YtDlpDiagnostics.Clean(result.ErrorOutput));
+                    var shownNotes = ignored.Without(sideFileNotes);
+                    var warnings = DescribeWarnings(shownNotes, printed);
                     // Only something the user would miss (a subtitle, an error yt-dlp printed) changes the status text;
                     // yt-dlp's routine warnings stay in the collapsed Warnings section
-                    var notable = sideFileNotes.Count > 0 || YtDlpDiagnostics.DescribeSideFileProblems(result.ErrorOutput).Count > 0 ||
-                                  YtDlpDiagnostics.FatalErrors(result.ErrorOutput).Count > 0;
+                    var notable = shownNotes.Count > 0 || YtDlpDiagnostics.DescribeSideFileProblems(printed).Count > 0 ||
+                                  YtDlpDiagnostics.FatalErrors(printed).Count > 0;
                     if (notable)
                     {
                         _logger.LogWarning("Download completed with warnings: DownloadId={DownloadId}, Url={Url}, Warnings={Warnings}",
@@ -1690,6 +1708,28 @@ public partial class DownloadService
                 _logger.LogWarning("Download error classified: DownloadId={DownloadId}, ErrorType={ErrorType}, IsRetryable={IsRetryable}",
                     downloadId, errorType, isRetryable);
 
+                // An error Settings ignore skips the video instead of failing it (Tartube's "ignore errors")
+                if (!item.IsLiveRecording && IgnoredMessages.From(_settings.Download).Match(fatalLine) is { } ignoredText)
+                {
+                    stopwatch.Stop();
+                    videoEntity.Status = Models.Data.DownloadStatus.Cancelled;
+                    videoEntity.ErrorMessage = null;
+                    await SaveVideoAsync(item, videoEntity);
+
+                    _logger.LogInformation("Download skipped, its error is ignored in Settings: DownloadId={DownloadId}, URL={Url}, Ignored={Ignored}, Error={ErrorMessage}",
+                        downloadId, item.Url, ignoredText, errorMessage);
+                    item.IgnoredError = errorMessage;
+                    item.Status = Models.DownloadStatus.Cancelled;
+                    item.ErrorMessage = string.Empty;
+                    item.ErrorType = errorType;
+                    item.Warnings = errorMessage;
+                    item.ProgressInfo = Loc.T("Queue.SkippedIgnoredError");
+
+                    terminal.AppendLine(new string('-', 50));
+                    terminal.AppendLine($"Download skipped: the error has '{ignoredText}', which Settings ignore ({errorMessage})");
+                    return false;
+                }
+
                 videoEntity.Status = Models.Data.DownloadStatus.Failed;
                 if (errorType == YtDlpErrorType.VideoUnavailable)
                 {
@@ -1730,7 +1770,8 @@ public partial class DownloadService
                 videoEntity.ErrorMessage = $"[{errorType}] {errorMessage}";
                 await SaveVideoAsync(item, videoEntity);
 
-                var warningText = LoginConfigFiles.Redact(DescribeWarnings([], YtDlpDiagnostics.Warnings(result.ErrorOutput)), login?.Secret);
+                var warningText = LoginConfigFiles.Redact(DescribeWarnings([],
+                    IgnoredMessages.From(_settings.Download).Without(YtDlpDiagnostics.Warnings(result.ErrorOutput))), login?.Secret);
                 _logger.LogError("Download failed: DownloadId={DownloadId}, URL={Url}, Route={Route}, Duration={Duration}s, ErrorType={ErrorType}, Error={ErrorMessage}, KeptBytes={KeptBytes}, Warnings={Warnings}",
                     downloadId, item.Url, activeRoute ?? VpnRoutes.Direct, stopwatch.Elapsed.TotalSeconds, errorType, errorMessage, keptBytes, warningText);
 
@@ -1954,12 +1995,18 @@ public partial class DownloadService
         {
             options.Format = GetFormatForQuality(_settings.PreferredQuality);
             _logger.LogDebug("Using preferred quality: {Quality} -> {Format}", _settings.PreferredQuality, options.Format);
+            // Without a profile, Settings decide what is embedded in the file
+            if (_settings.Download?.EmbedThumbnail == true)
+                options.EmbedThumbnail = true;
+            if (_settings.Download?.EmbedMetadata == true)
+                options.EmbedMetadata = true;
         }
         else
         {
             ApplyProfileSettings(profile, options);
         }
 
+        ApplyConcurrentFragments(options, profile, _settings.Download, _logger);
         ApplyFileNames(options, profile, subscriptionFileNames, playlist);
 
         // Apply cookie authentication from settings (for YouTube bot detection bypass)
@@ -2760,7 +2807,23 @@ public partial class DownloadService
             }
         }
 
-        // Embedding subtitles is part of the profile's subtitle choice (GetSubtitleOptionsFromSettings)
+        // The profile's own format string wins over its quality choice
+        if (!string.IsNullOrWhiteSpace(profile.FormatString))
+        {
+            var problem = ProfileValidator.ValidateFormatString(profile.FormatString);
+            if (problem == null)
+            {
+                options.Format = profile.FormatString.Trim();
+                _logger.LogInformation("Profile '{ProfileName}' ({ProfileId}) format string: {Format}", profile.Name, profile.Id, options.Format);
+            }
+            else
+            {
+                _logger.LogWarning("Profile '{ProfileName}' ({ProfileId}) format string is not used: {Problem}", profile.Name, profile.Id, problem);
+            }
+        }
+
+        // Embedding subtitles is part of the profile's subtitle choice (GetSubtitleOptionsFromSettings). The
+        // profile decides embedding: Settings' embed switches are for downloads without a profile
         if (profile.EmbedThumbnail)
         {
             options.EmbedThumbnail = true;
@@ -2770,6 +2833,8 @@ public partial class DownloadService
         {
             options.EmbedMetadata = true;
         }
+
+        ApplyConversions(options, profile, _logger);
 
         // The profile's file names are applied with the channel's and Settings' (ApplyFileNames)
 
@@ -2781,6 +2846,88 @@ public partial class DownloadService
         {
             _logger.LogDebug("Applying cookie authentication: {CookieOptions}", string.Join(" ", cookieOptions));
         }
+    }
+
+    /// <summary>
+    /// A format string (-f) chosen in Add Download: used instead of the profile's or Settings' quality. One that is not
+    /// allowed is left out with a warning.
+    /// </summary>
+    internal void ApplyChosenFormat(OptionSet options, DownloadItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.FormatString))
+            return;
+        if (ProfileValidator.ValidateFormatString(item.FormatString) is { } problem)
+        {
+            _logger.LogWarning("The format chosen for {Url} is not used: {Problem}", item.Url, problem);
+            return;
+        }
+
+        options.Format = item.FormatString.Trim();
+        _logger.LogInformation("Format chosen for the download: {Format}, Url={Url}", options.Format, item.Url);
+    }
+
+    /// <summary>
+    /// The profile's remux, recode and thumbnail conversion (--remux-video, --recode-video, --convert-thumbnails). A
+    /// value that is not allowed (any more) is left out with a warning, and so is one the profile's extra arguments
+    /// already set. Remuxing and re-encoding are for videos: an audio-only profile leaves them out.
+    /// </summary>
+    internal static void ApplyConversions(OptionSet options, DownloadProfile profile, ILoggerService logger)
+    {
+        void Apply(string flag, string? value, Func<string?, string?> validate)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+            if (HasCustomArgument(profile, flag))
+            {
+                logger.LogInformation("Profile '{ProfileName}': {Flag} comes from its extra arguments", profile.Name, flag);
+                return;
+            }
+
+            if (validate(value) is { } problem)
+            {
+                logger.LogWarning("Profile '{ProfileName}': {Flag} {Value} is not used: {Problem}", profile.Name, flag, value, problem);
+                return;
+            }
+
+            options.AddCustomOption(flag, value.Trim().ToLowerInvariant());
+            logger.LogInformation("Profile '{ProfileName}': {Flag} {Value}", profile.Name, flag, value.Trim());
+        }
+
+        if (!profile.AudioOnly)
+        {
+            Apply("--remux-video", profile.RemuxVideo, ProfileValidator.ValidateRemuxVideo);
+            Apply("--recode-video", profile.RecodeVideo, ProfileValidator.ValidateRecodeVideo);
+        }
+
+        if (!string.IsNullOrWhiteSpace(profile.ConvertThumbnails) && !HasCustomArgument(profile, "--convert-thumbnails"))
+        {
+            if (ProfileValidator.ValidateConvertThumbnails(profile.ConvertThumbnails) is { } problem)
+            {
+                logger.LogWarning("Profile '{ProfileName}': thumbnail format {Value} is not used: {Problem}", profile.Name, profile.ConvertThumbnails, problem);
+            }
+            else
+            {
+                options.ConvertThumbnails = profile.ConvertThumbnails.Trim().ToLowerInvariant();
+                logger.LogInformation("Profile '{ProfileName}': thumbnails converted to {Format}", profile.Name, options.ConvertThumbnails);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fragments of one video downloaded at the same time (-N): the profile's number, else Settings'. 1 adds nothing,
+    /// and nor does a profile whose extra arguments set it.
+    /// </summary>
+    internal static void ApplyConcurrentFragments(OptionSet options, DownloadProfile? profile, DownloadSettings? download, ILoggerService logger)
+    {
+        if (profile != null && (HasCustomArgument(profile, "-N") || HasCustomArgument(profile, "--concurrent-fragments")))
+            return;
+        var fragments = profile?.ConcurrentFragments ?? download?.ConcurrentFragments ?? 1;
+        if (fragments <= 1)
+            return;
+        fragments = Math.Min(fragments, DownloadSettings.MaxConcurrentFragments);
+        options.ConcurrentFragments = fragments;
+        logger.LogDebug("Downloading {Fragments} fragments at the same time ({Source})", fragments,
+            profile?.ConcurrentFragments != null ? $"profile '{profile.Name}'" : "Settings");
     }
 
     /// <summary>
@@ -3997,6 +4144,32 @@ public partial class DownloadService
             videoEntity.FilePath ?? "(none)",
             videoEntity.ThumbnailFilePath ?? "(none)",
             videoEntity.InfoJsonPath ?? "(none)");
+    }
+
+    /// <summary>
+    /// Moves the thumbnail, description, video details and subtitles into their sub-folders, or deletes them, as
+    /// Settings → Downloads say (Tartube's "move to sub-folder" and "keep" options). Done after everything that
+    /// reads them during the download (embedding, dubbed tracks).
+    /// </summary>
+    private void ArrangeCompanionFiles(Video videoEntity, string outputPath, TerminalInstance terminal)
+    {
+        if (string.IsNullOrWhiteSpace(outputPath) || CompanionFilePlacer.AllNextToVideo(_settings.Download))
+            return;
+        try
+        {
+            var placed = CompanionFilePlacer.Arrange(videoEntity, outputPath, Data.MisplacedVideoMover.CompanionFiles(outputPath),
+                _settings.Download, _logger);
+            foreach (var file in placed)
+            {
+                terminal.AppendLine(file.To == null
+                    ? $"Deleted {Path.GetFileName(file.From)} (Settings: delete after the download)"
+                    : $"Moved {Path.GetFileName(file.From)} to {Path.GetFileName(Path.GetDirectoryName(file.To))}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Could not arrange the files saved with {OutputPath}: {Error}", outputPath, ex.Message);
+        }
     }
 
     private sealed class OutputCaptureProgress : IProgress<string>

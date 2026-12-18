@@ -96,6 +96,10 @@ Studio). **Theme** chooses one of seven color themes. Both change right away.
    - **Download profile** chooses quality and format. See [Download profiles](#download-profiles).
    - **Clip / Time Range** downloads only part of the video, for example from `0:30` to `2:15`. Leave one field
      empty to start at the beginning or run to the end.
+   - **Format** takes a yt-dlp format string, for example `137+140` or `bv*[height<=720]+ba/b`. It wins over the
+     profile's quality.
+   - **File name** names the downloaded file (without the extension, which yt-dlp chooses). Characters a file name
+     can't have are refused.
 4. Click **Download**.
 
 ### Other ways to add downloads
@@ -152,7 +156,9 @@ Download profiles**.
   **Audio Only (Best)**. **Clone** one to change it.
 - **New profile** opens the editor: name, audio only, video quality, container, audio format and quality, embed
   thumbnail and metadata, subtitles, SponsorBlock, chapters, file-name template, external downloader and extra
-  yt-dlp arguments, and a playlist range (see [Playlist ranges](#playlist-ranges)). Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+  yt-dlp arguments, and a playlist range (see [Playlist ranges](#playlist-ranges)). Under **Format and conversion**:
+  a format string (`-f`) used instead of the quality, **Remux video** and **Re-encode video** to another container
+  (needs FFmpeg), the thumbnail format, and fragments downloaded at the same time. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
 - **Chapters** (needs FFmpeg; without it the video downloads whole and a notice says why):
   - **Split into chapters** also saves one file per chapter, in a `<title> - chapters` folder next to the video,
     named `001 Chapter title.mp4` and so on. The video itself stays whole and is the item in the library. The
@@ -492,7 +498,8 @@ once when the app starts.
 In **Settings → Subscriptions**:
 
 - **Stop checking a channel after known videos**: stop after this many videos in a row that are already in the
-  library (0 checks all). Playlists are always checked in full.
+  library (0 checks all). Switch on **Also for playlists** to stop playlist checks the same way. Channels and
+  playlists download what their check found, so the limit also ends their downloads.
 - **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
   minutes.
 
@@ -554,7 +561,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Page | What is on it |
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels or clearing the queue |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks); keep unfinished files; yt-dlp download archive |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams |

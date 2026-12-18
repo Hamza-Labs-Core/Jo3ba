@@ -219,15 +219,15 @@ public sealed class MisplacedVideoMover
             if (!IsCompanionExtension(file))
                 continue;
             var folder = Path.GetDirectoryName(file)!;
-            var inThumbs = string.Equals(Path.GetFileName(folder), ".thumbs", StringComparison.OrdinalIgnoreCase);
-            var videoFolder = inThumbs ? Path.GetDirectoryName(folder)! : folder;
+            var inSubFolder = Services.CompanionFilePlacer.IsSubFolderName(Path.GetFileName(folder));
+            var videoFolder = inSubFolder ? Path.GetDirectoryName(folder)! : folder;
             var owner = OwnerName(Path.GetFileName(file), byName.ContainsKey);
             if (owner == null || HasTrackedVideoNamed(videoFolder, owner, trackedHere))
                 continue;
 
             var video = byName[owner];
             var target = Path.Combine(Path.GetDirectoryName(video.FilePath)!,
-                inThumbs ? Path.Combine(".thumbs", Path.GetFileName(file)) : Path.GetFileName(file));
+                inSubFolder ? Path.Combine(Path.GetFileName(folder), Path.GetFileName(file)) : Path.GetFileName(file));
             result.Add(new LeftoverFile(video.Id, video.Channel ?? "", file, target));
         }
 
@@ -241,7 +241,7 @@ public sealed class MisplacedVideoMover
         if (!File.Exists(leftover.FilePath))
             return "it is no longer there";
         var targetFolder = Path.GetDirectoryName(leftover.TargetPath)!;
-        var videoFolder = string.Equals(Path.GetFileName(targetFolder), ".thumbs", StringComparison.OrdinalIgnoreCase)
+        var videoFolder = Services.CompanionFilePlacer.IsSubFolderName(Path.GetFileName(targetFolder))
             ? Path.GetDirectoryName(targetFolder)!
             : targetFolder;
         if (!Directory.Exists(videoFolder))
@@ -354,9 +354,12 @@ public sealed class MisplacedVideoMover
                 .Select(Path.GetFileNameWithoutExtension)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             videoNames.Add(name);
-            var thumbs = Path.Combine(folder, ".thumbs");
+            // Also the sub-folders files can be put in (.thumbs, .data, .subs; see CompanionFilePlacer)
             var candidates = Directory.EnumerateFiles(folder)
-                .Concat(Directory.Exists(thumbs) ? Directory.EnumerateFiles(thumbs) : Array.Empty<string>());
+                .Concat(Services.CompanionFilePlacer.SubFolders
+                    .Select(sub => Path.Combine(folder, sub))
+                    .Where(Directory.Exists)
+                    .SelectMany(sub => Directory.EnumerateFiles(sub)));
             return candidates
                 .Where(f => !string.Equals(f, videoPath, StringComparison.OrdinalIgnoreCase) && IsCompanionExtension(f))
                 .Where(f => string.Equals(OwnerName(Path.GetFileName(f), n => videoNames.Contains(n!)), name, StringComparison.OrdinalIgnoreCase))

@@ -722,7 +722,12 @@ public class VideoPlayerService : IVideoPlayerService
             return [];
         var stem = Path.GetFileNameWithoutExtension(videoPath);
         var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Directory.EnumerateFiles(folder, stem + ".*"))
+        // Subtitles can also be in the .subs sub-folder (Settings → Downloads → Saved with each video)
+        var subtitleFolder = Path.Combine(folder, CompanionFilePlacer.SubtitleFolder);
+        var files = Directory.EnumerateFiles(folder, stem + ".*");
+        if (!requireLanguage && Directory.Exists(subtitleFolder))
+            files = files.Concat(Directory.EnumerateFiles(subtitleFolder, stem + ".*"));
+        foreach (var file in files)
         {
             if (string.Equals(file, videoPath, StringComparison.OrdinalIgnoreCase))
                 continue;

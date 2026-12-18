@@ -55,6 +55,42 @@
                             <CheckBox Content="{DynamicResource Loc.Settings.ProfileEditor.EmbedThumbnail}" IsChecked="{Binding EmbedThumbnail}"/>
                             <CheckBox Content="{DynamicResource Loc.Settings.ProfileEditor.EmbedMetadata}" IsChecked="{Binding EmbedMetadata}"/>
                         </StackPanel>
+                        <TextBlock Text="{DynamicResource Loc.Profile.EmbedHint}" Classes="Meta" TextWrapping="Wrap"/>
+
+                        <!-- Format string, remux, re-encode and thumbnail conversion while downloading, and fragments -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Loc.Profile.FormatAndConversion}" Classes="SectionHeader"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.FormatString}"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.FormatStringName}" Text="{Binding FormatString}"
+                                     FlowDirection="LeftToRight"
+                                     Watermark="{DynamicResource Loc.Profile.FormatStringExample}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.FormatStringHint}" Classes="Meta" TextWrapping="Wrap"/>
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Profile.RemuxVideo}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.RemuxVideoName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding RemuxChoices}" SelectedItem="{Binding RemuxVideo}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Profile.RecodeVideo}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.RecodeVideoName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding RecodeChoices}" SelectedItem="{Binding RecodeVideo}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Profile.ConvertThumbnails}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.ConvertThumbnailsName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding ThumbnailChoices}" SelectedItem="{Binding ConvertThumbnails}"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource Loc.Profile.ConversionHint}" Classes="Meta" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{DynamicResource Loc.Profile.ConcurrentFragments}" VerticalAlignment="Center"/>
+                                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.ConcurrentFragmentsName}" Width="140"
+                                               Minimum="1" Maximum="16" Increment="1" FormatString="0"
+                                               Watermark="{DynamicResource Loc.Settings.ProfileEditor.UseSettings}"
+                                               Value="{Binding ConcurrentFragments}"/>
+                            </StackPanel>
+                        </StackPanel>
 
                         <!-- Subtitles: as in Settings, none, or the profile's own languages and format -->
                         <StackPanel Spacing="6">

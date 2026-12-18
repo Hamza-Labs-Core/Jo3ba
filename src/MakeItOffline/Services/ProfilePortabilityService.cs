@@ -56,6 +56,11 @@ public static class ProfilePortabilityService
         public SponsorBlockMode? SponsorBlockMode { get; set; }
         public bool SplitChapters { get; set; }
         public string? RemoveChapters { get; set; }
+        public string? FormatString { get; set; }
+        public string? RemuxVideo { get; set; }
+        public string? RecodeVideo { get; set; }
+        public string? ConvertThumbnails { get; set; }
+        public int? ConcurrentFragments { get; set; }
         public int? PlaylistStart { get; set; }
         public int? PlaylistEnd { get; set; }
         public int? MaxNewDownloads { get; set; }
@@ -201,6 +206,11 @@ public static class ProfilePortabilityService
         SponsorBlockMode = p.SponsorBlockMode,
         SplitChapters = p.SplitChapters,
         RemoveChapters = p.RemoveChapters,
+        FormatString = p.FormatString,
+        RemuxVideo = p.RemuxVideo,
+        RecodeVideo = p.RecodeVideo,
+        ConvertThumbnails = p.ConvertThumbnails,
+        ConcurrentFragments = p.ConcurrentFragments,
         PlaylistStart = p.PlaylistStart,
         PlaylistEnd = p.PlaylistEnd,
         MaxNewDownloads = p.MaxNewDownloads,
@@ -233,6 +243,11 @@ public static class ProfilePortabilityService
         SponsorBlockMode = dto.SponsorBlockMode,
         SplitChapters = dto.SplitChapters,
         RemoveChapters = dto.RemoveChapters,
+        FormatString = dto.FormatString,
+        RemuxVideo = dto.RemuxVideo,
+        RecodeVideo = dto.RecodeVideo,
+        ConvertThumbnails = dto.ConvertThumbnails,
+        ConcurrentFragments = dto.ConcurrentFragments,
         PlaylistStart = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).Start,
         PlaylistEnd = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).End,
         MaxNewDownloads = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).MaxNew,

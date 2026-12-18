@@ -34,6 +34,14 @@ public interface IDownloadQueueManager
         => AddToQueueAsync(url, priority, vpnRoute, profileId);
 
     Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections, bool skipLibrary, string? saveFolder);
+
+    /// <summary>
+    /// Adds a download from Add Download with a format string (<c>-f</c>) and a file name of its own (without
+    /// extension); null for either uses the profile and the file-name rules. Both are kept across restarts.
+    /// </summary>
+    Task AddToQueueAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, string? downloadSections,
+        bool skipLibrary, string? saveFolder, string? formatString, string? fileName)
+        => AddToQueueAsync(url, priority, vpnRoute, profileId, downloadSections, skipLibrary, saveFolder);
     Task AddBatchToQueueAsync(IEnumerable<string> urls, Models.DownloadPriority priority = Models.DownloadPriority.Normal);
 
     /// <summary>

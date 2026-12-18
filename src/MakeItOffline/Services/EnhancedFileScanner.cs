@@ -111,6 +111,10 @@ public class EnhancedFileScanner
 
                 // Find info.json file
                 result.InfoJsonPath = FindRelatedFile(baseDirectory, baseFileName, new[] { ".info.json" });
+                // Tartube's "move to sub-folder" puts it in .data
+                var dataDir = Path.Combine(baseDirectory, CompanionFilePlacer.DataFolder);
+                if (string.IsNullOrEmpty(result.InfoJsonPath) && Directory.Exists(dataDir))
+                    result.InfoJsonPath = FindRelatedFile(dataDir, baseFileName, new[] { ".info.json" });
                 if (!string.IsNullOrEmpty(result.InfoJsonPath))
                 {
                     _logger?.LogInformation("✓ Found info.json: {Path}", Path.GetFileName(result.InfoJsonPath));

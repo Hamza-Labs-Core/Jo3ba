@@ -38,6 +38,12 @@
                            Minimum="0" Maximum="1000" Increment="1" FormatString="0"
                            Value="{Binding Settings.StopCheckAfterKnownVideos}"/>
         </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.AlsoForPlaylists}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.AlsoForPlaylistsDescription}"
+                             Keywords="check stop known videos playlist limit">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.AlsoForPlaylists}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.StopPlaylistCheckAfterKnownVideos}"/>
+        </settings:SettingRow>
 
         <!-- Batch limits: Download All, a schedule run or a rule's downloads stop as a whole -->
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Subscriptions.StopEachBatch}"/>

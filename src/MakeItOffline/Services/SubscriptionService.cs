@@ -424,10 +424,41 @@ public partial class SubscriptionService : ISubscriptionService
         _logger.LogInformation("Check of {ChannelName} (ID: {ChannelId}) stopped reading an address after {Limit} known videos in a row (setting)",
             channel.Name, channel.Id, limit.Limit);
 
-    /// <summary>Said once in a playlist check's output when the known-videos limit is on: playlists are not newest first.</summary>
-    private string? PlaylistLimitNote() => _settings.StopCheckAfterKnownVideos > 0
-        ? $"Playlists are not in date order, so 'stop after {_settings.StopCheckAfterKnownVideos} known videos' is not used"
-        : null;
+    /// <summary>
+    /// Said once in a playlist check's output when the known-videos limit is on: whether it is used for playlists
+    /// too (Settings → Subscriptions), since most playlists are not newest first.
+    /// </summary>
+    private string? PlaylistLimitNote() => _settings.StopCheckAfterKnownVideos <= 0
+        ? null
+        : _settings.StopPlaylistCheckAfterKnownVideos
+            ? $"Stops after {_settings.StopCheckAfterKnownVideos} known videos in a row (setting, also for playlists)"
+            : $"Playlists are not in date order, so 'stop after {_settings.StopCheckAfterKnownVideos} known videos' is not used";
+
+    /// <summary>
+    /// The known-videos limit of a playlist check: Settings' number when it is on for playlists too, else none.
+    /// </summary>
+    internal KnownVideoLimit PlaylistKnownVideoLimit() =>
+        new(_settings.StopPlaylistCheckAfterKnownVideos ? _settings.StopCheckAfterKnownVideos : 0);
+
+    /// <summary>
+    /// Counts the entry a playlist check just read: true when it reached the known-videos limit, so the check
+    /// stops reading. A new video starts the count again.
+    /// </summary>
+    private bool StopsPlaylistCheck(KnownVideoLimit limit, bool known, Playlist playlist, Action<string>? output)
+    {
+        if (!known)
+        {
+            limit.New();
+            return false;
+        }
+
+        if (!limit.Known())
+            return false;
+        _logger.LogInformation("Check of playlist {PlaylistName} (ID: {PlaylistId}) stopped after {Limit} known videos in a row (setting)",
+            playlist.Name, playlist.Id, limit.Limit);
+        output?.Invoke($"[{DateTime.Now:HH:mm:ss}] {limit.StoppedMessage}");
+        return true;
+    }
 
     /// <inheritdoc />
     public async Task<Channel> UpdateChannelUrlsAsync(int channelId, IEnumerable<string> urls)
@@ -1734,6 +1765,7 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     // Process each video entry from the playlist
                     var files = new SubscriptionFileCheck();
+                    var limit = PlaylistKnownVideoLimit();
                     foreach (var entry in entries.Take(MaxEntries(playlist)))
                     {
                         if (string.IsNullOrEmpty(entry.ID))
@@ -1784,6 +1816,9 @@ public partial class SubscriptionService : ISubscriptionService
                         {
                             newVideos.Add(video);
                         }
+
+                        if (StopsPlaylistCheck(limit, isDownloaded, playlist, null))
+                            break;
                     }
 
                     await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
@@ -1885,6 +1920,7 @@ public partial class SubscriptionService : ISubscriptionService
             var playlistVideoIds = new List<int>();
             int processed = 0;
             var files = new SubscriptionFileCheck();
+            var limit = PlaylistKnownVideoLimit();
             foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
                 processed++;
@@ -1952,6 +1988,12 @@ public partial class SubscriptionService : ISubscriptionService
                 if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(video);
+                }
+
+                if (StopsPlaylistCheck(limit, isDownloaded, playlist, result.ToolOutput.Add))
+                {
+                    result.StoppedEarly = true;
+                    break;
                 }
             }
 
@@ -2069,6 +2111,7 @@ public partial class SubscriptionService : ISubscriptionService
             var playlistVideoIds = new List<int>();
             int processed = 0;
             var files = new SubscriptionFileCheck();
+            var limit = PlaylistKnownVideoLimit();
             foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -2137,6 +2180,12 @@ public partial class SubscriptionService : ISubscriptionService
                 if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(video);
+                }
+
+                if (StopsPlaylistCheck(limit, isDownloaded, playlist, Log))
+                {
+                    result.StoppedEarly = true;
+                    break;
                 }
             }
 

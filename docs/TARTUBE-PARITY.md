@@ -4,11 +4,11 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 98 Done (64%), 31 Partial, 25 Missing.**
+**154 Tartube features checked: 106 Done (69%), 27 Partial, 21 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 38 | 10 | 10 | 66% |
+| [Downloading](#downloading) | 58 | 46 | 6 | 6 | 79% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 12 | 6 | 3 | 57% |
 | [Library and organisation](#library-and-organisation) | 30 | 18 | 5 | 7 | 60% |
 | [Search](#search) | 5 | 4 | 1 | 0 | 80% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **98** | **31** | **25** | **64%** |
+| **Total** | **154** | **106** | **27** | **21** | **69%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -66,7 +66,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL3 | Whole channel | `media.Channel` | Done | Check, then **Download All** in Subscriptions (`ViewModels/SubscriptionsViewModel.cs`) | |
 | DL4 | Quality and resolution choice | `options.py`: `video_format_list`; `mainapp.py`: `video_res_default` | Done | `DownloadService.GetFormatForQuality`; Settings → Quality & formats; profile editor | |
 | DL5 | Container, audio-only and audio format | `options.py`: `merge_output_format`, `extract_audio`, `audio_format`, `audio_quality` | Done | `DownloadService.cs` (extract audio, merge format); `Views/Settings/ProfileEditorDialog.axaml`; `tests/.../DownloadProfileTests.cs` | Only through a download profile. Containers: mp4, mkv, webm. |
-| DL6 | Custom format string and extra yt-dlp arguments | `options.py`: `extra_cmd_string`; `mainwin.ExtractorCodeDialogue` | Partial | `ApplyCustomArguments`; profile editor; `tests/.../ProfileValidatorTests.cs` | Extra arguments work. There's no field for a free-form format string, so `-f` must go in the extra arguments. |
+| DL6 | Custom format string and extra yt-dlp arguments | `options.py`: `extra_cmd_string`; `mainwin.ExtractorCodeDialogue` | Done | `ApplyCustomArguments`; `ProfileValidator.ValidateFormatString`; profile editor and Add Download (**Format**); `tests/.../DownloadParityOptionsTests.cs`, `DownloadParityLogicTests.cs` | A profile and the Add Download dialog take a free-form format string (`-f`), checked before it is used, next to the extra arguments. |
 | DL7 | Queue with priorities and reordering | Progress list menu **Download next**, **Download last** (`mainwin.py`) | Done | `Services/DownloadQueueManager.cs`; priority, Move Up/Down/Top/Bottom in `Views/QueueView.axaml`; `tests/.../QueueContextMenuTests.cs` | |
 | DL8 | Queue survives restarts | `mainapp.py`: `classic_pending_flag` (Classic Mode only) | Done | `DownloadQueueManager.LoadPersistedQueueAsync`; `tests/.../DownloadQueueManagerTests.cs` | |
 | DL9 | Stop now, stop after current videos, retry | Menus **Stop now**, **Stop after current videos**, **Re-download** (`mainwin.py`) | Done | Queue buttons and context menu; `tests/.../QueueViewModelTests.cs` | Jo3ba can also pause and resume. |
@@ -76,7 +76,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL13 | Alternative limits at certain hours and days | `mainapp.py`: `alt_bandwidth`, `alt_num_worker`, `alt_start_time`, `alt_stop_time`, `alt_day_string` | Partial | `BandwidthSettings.ScheduleStart/End`; Settings → Network | The window turns the one speed limit on or off. There's no second speed, no other number of downloads and no choice of days. It's checked only when a download starts. |
 | DL14 | Save thumbnail, `.info.json`, `.description` | `options.py`: `write_thumbnail`, `write_info`, `write_description` | Done | `DownloadService.cs`; Settings → Downloads; `tests/.../DownloadCompanionFilesTests.cs` | |
 | DL15 | Subtitles: languages, auto-generated, format, embed | `options.py`: `write_subs`, `write_auto_subs`, `subs_lang_list`, `subs_format`, `embed_subs` | Done | `ApplySubtitleArgs`; Settings → Subtitles; profile override; `tests/.../SubtitleSettingsTests.cs` | |
-| DL16 | Embed thumbnail and metadata | `options.py`: `embed_thumbnail`, `embed_metadata`, `add_metadata` | Partial | Profile editor (`EmbedThumbnail`, `EmbedMetadata`) | Profile only; there's no global setting. |
+| DL16 | Embed thumbnail and metadata | `options.py`: `embed_thumbnail`, `embed_metadata`, `add_metadata` | Done | Settings → Downloads (**Embed the thumbnail**, **Embed video details**); profile editor; `tests/.../DownloadParityOptionsTests.cs` | Settings decide for downloads without a profile; a profile decides for its own downloads. |
 | DL17 | Cookies from a browser or a cookies file | `options.py`: `cookies_from_browser`, `cookies_path`, `no_cookies` | Done | `CookiesFromBrowser`; `Services/BrowserDetector.cs`; Settings → Network; `tests/.../CookiesFileFinderTests.cs` | A cookies file is set per site login. |
 | DL18 | Site logins (user name and password) | `options.py`: `username`, `password` | Done | `Services/CredentialService.cs` (OS secret store); passed in a temporary yt-dlp config file; `Views/Settings/SiteLoginsPanel.axaml`; `tests/.../DownloadServiceAuthTests.cs` | Other login types: DL51. |
 | DL19 | Proxy (HTTP, HTTPS, SOCKS4/5) | `options.py`: `proxy` | Done | `Models/ProxySettings.cs`; Settings → Network; `tests/.../DownloadServiceProxyTests.cs` | |
@@ -91,7 +91,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL28 | Live chat as a subtitle track | `options.py`: `subs_lang_list` (`live_chat`) | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
 | DL29 | List formats and subtitles before downloading | Menus **Available formats**, **Available subtitles**; `mainwin.FormatsSubsDialogue` | Partial | `Services/FormatListingService.cs`; **List Formats** in Add Download; `tests/.../FormatListingServiceTests.cs` | Formats are read-only text you can't pick from. Nothing in the UI lists subtitles. |
 | DL30 | Refresh metadata without downloading again | Menu **Reload metadata** (`mainwin.py`) | Done | `Services/MetadataRefreshService.cs`; Library menus; `tests/.../MetadataRefreshServiceTests.cs` | |
-| DL31 | Stop a check after N known videos | `mainapp.py`: `operation_check_limit`, `operation_download_limit`, `operation_limit_flag` | Partial | `Services/KnownVideoLimit.cs`; Settings → Subscriptions; `tests/.../KnownVideoLimitTests.cs` | Channels only, not playlists. Checks only, not downloads. |
+| DL31 | Stop a check after N known videos | `mainapp.py`: `operation_check_limit`, `operation_download_limit`, `operation_limit_flag` | Done | `Services/KnownVideoLimit.cs`; `SubscriptionService.PlaylistKnownVideoLimit`; Settings → Subscriptions (**Also for playlists**); `tests/.../KnownVideoLimitTests.cs` | Channels, and playlists when switched on. Jo3ba downloads a channel or playlist from what its check found, so the limit also ends the download there. |
 | DL32 | yt-dlp download archive | `mainapp.py`: `allow_ytdl_archive_flag`; `options.py`: `force_write_archive` | Done | `--download-archive`; Settings → Downloads; `tests/.../DownloadArchiveTests.cs` | |
 | DL33 | External downloaders (aria2c, streamlink) | `options.py`: `external_downloader`, `external_arg_string`; `mainapp.py`: `streamlink_path` | Done | `Services/ExternalDownloaderDetector.cs`; Settings → Downloads, per profile | Streamlink falls back to yt-dlp when a login or clip is set. |
 | DL34 | Classic mode (save to a folder, not the library) | `mainapp.py`: `classic_dir_list`, `classic_pending_list`; menu **Classic Mode** | Done | `SkipLibrary` in `DownloadService.cs`; option in Add Download | |
@@ -107,18 +107,18 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL46 | Geo-restriction bypass | `options.py`: `geo_bypass`, `geo_bypass_country`, `geo_bypass_ip_block`, `geo_verification_proxy` | Missing | | VPN routes are the alternative. |
 | DL47 | User agent, referer, skip certificate checks | `options.py`: `user_agent`, `referer`, `no_check_certificate`, `prefer_insecure`, `force_encoding` | Missing | | |
 | DL48 | File-name rules: ASCII only, Windows-safe, trimmed, no overwriting, no server time | `options.py`: `restrict_filenames`, `windows_filenames`, `trim_filenames`, `no_overwrites`, `nomtime` | Partial | `Models/FileNameRules.cs`, `Services/FileNameTemplate.cs`; Settings → Downloads → File names, profile editor, a channel's or playlist's **Download profile…**; `tests/.../FileNameTemplateTests.cs` | ASCII only, Windows-safe, a maximum length and characters to replace, globally, per profile and per channel or playlist (channel or playlist, then profile, then Settings). No setting for no overwriting or for the server's file time. |
-| DL49 | Metadata files in sub-folders, or deleted after the download | `options.py`: `move_description`, `move_info`, `move_thumbnail`, `keep_description`, `keep_info`, `keep_thumbnail` | Missing | | Companion files are always saved next to the video. |
+| DL49 | Metadata files in sub-folders, or deleted after the download | `options.py`: `move_description`, `move_info`, `move_thumbnail`, `keep_description`, `keep_info`, `keep_thumbnail` | Done | `Services/CompanionFilePlacer.cs`; Settings → Downloads (**Where these files go**); scan, move, rename and player find the sub-folders; `tests/.../DownloadParityOptionsTests.cs`, `DownloadParityLogicTests.cs` | Video details, description, thumbnail and subtitles each stay next to the video, go in `.data`, `.thumbs` or `.subs`, or are deleted after the download. |
 | DL50 | Internet shortcut files (`.url`, `.webloc`, `.desktop`) | `options.py`: `write_link`, `write_url_link`, `write_webloc_link`, `write_desktop_link` | Missing | | |
 | DL51 | Other logins: two-factor code, video password, Adobe Pass, `.netrc`, yt-dlp's own config file | `options.py`: `two_factor`, `video_password`, `ap_mso`, `ap_username`, `net_rc`; `config.py`: `setup_advanced_configuration_tab` | Missing | | Jo3ba ignores yt-dlp's own config file. |
-| DL52 | Remux or recode while downloading, convert thumbnails | `options.py`: `remux_video`, `recode_video`, `convert_thumbnails`, `pp_args`, `keep_video`, `fixup_policy` | Partial | `ConvertThumbnails` for embedding in `DownloadService.cs`; **Convert format…** after the download (ST3) | No remux or recode option on a download. |
-| DL53 | Download fragments in parallel | `options.py`: `concurrent_fragments` | Missing | | |
-| DL54 | Ignore known errors and warnings | `mainapp.py`: `ignore_http_404_error_flag`, `ignore_yt_copyright_flag`, `ignore_yt_age_restrict_flag`, `ignore_custom_msg_list`, `ignore_custom_regex_flag` | Missing | | |
+| DL52 | Remux or recode while downloading, convert thumbnails | `options.py`: `remux_video`, `recode_video`, `convert_thumbnails`, `pp_args`, `keep_video`, `fixup_policy` | Done | `DownloadService.ApplyConversions`; profile editor (**Remux video**, **Re-encode video**, **Thumbnail format**); **Convert format…** after the download (ST3); `tests/.../DownloadParityOptionsTests.cs` | `pp_args`, `keep_video` and `fixup_policy` go in the extra arguments. |
+| DL53 | Download fragments in parallel | `options.py`: `concurrent_fragments` | Done | `DownloadService.ApplyConcurrentFragments`; Settings → Downloads (**Fragments at the same time**) and the profile editor; `tests/.../DownloadParityOptionsTests.cs` | 1 to 16; a profile overrides Settings. |
+| DL54 | Ignore known errors and warnings | `mainapp.py`: `ignore_http_404_error_flag`, `ignore_yt_copyright_flag`, `ignore_yt_age_restrict_flag`, `ignore_custom_msg_list`, `ignore_custom_regex_flag` | Done | `Services/IgnoredMessages.cs`; Settings → Downloads → **Advanced: errors and warnings to ignore**; `tests/.../DownloadParityOptionsTests.cs`, `DownloadParityLogicTests.cs` | A download with an ignored error is skipped, not failed or retried; ignored warnings are not shown. Text or regular expressions. |
 | DL55 | Restart stalled downloads | `mainapp.py`: `operation_auto_restart_flag`, `operation_auto_restart_time`, `operation_auto_restart_max` | Done | `DownloadService.RunStallWatchedAsync`; Settings → Downloads → Restart stalled downloads; `tests/.../DownloadStallRestartTests.cs` | On by default (Tartube: off): 5 minutes without progress, at most 3 restarts, then Failed with the part file kept. A download on a VPN route moves to another route instead. Live recordings and external downloaders aren't watched. |
 | DL56 | Update yt-dlp automatically | `mainapp.py`: `operation_auto_update_flag` | Done | `Settings.Update.AutoUpdateYtDlp`, `Services/InitializationService.cs`; Settings → Tools & updates | Jo3ba updates at startup; Tartube before a download. |
 | DL57 | Choose the JavaScript runtime yt-dlp uses (deno, node, bun, QuickJS) | `mainapp.py`: `js_runtime_flag`, `js_runtime_choice`, `js_runtime_path`; `config.py`: `setup_downloader_js_runtime_tab` | Partial | `DownloadService.ApplyJavaScriptRuntime` | Node.js is passed when yt-dlp supports it, and yt-dlp finds Deno itself. There's no choice or path. |
 | DL58 | Custom downloads: each video on its own, from an Invidious or other mirror, with delays, only with subtitles, livestream filters | `config.CustomDLEditWin`; `mainapp.py`: `custom_dl_reg_dict` | Missing | | Download profiles cover yt-dlp options, not these modes. |
 | DL59 | Drop zones in Classic Mode, each with its own download options | `mainwin.DropZoneBox`, `mainwin.AddDropZoneDialogue`; `mainapp.py`: `classic_dropzone_list` | Missing | | URLs can be dropped on the window (SY5), with one profile. |
-| DL60 | Download a video with a chosen file name | Menus **Download with name...**, **Re-download with name...**; `mainwin.OutputOverrideDialogue` | Missing | | |
+| DL60 | Download a video with a chosen file name | Menus **Download with name...**, **Re-download with name...**; `mainwin.OutputOverrideDialogue` | Done | `Services/ChosenFileName.cs`; Add Download (**File name**); `tests/.../DownloadParityOptionsTests.cs`, `DownloadParityLogicTests.cs` | Checked with the library's file-name rules. |
 
 ## Subscriptions, channels and playlists
 

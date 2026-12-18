@@ -17,6 +17,12 @@ public class DownloadQueueItem
 
     /// <summary>Optional yt-dlp <c>--download-sections</c> range (e.g. <c>*01:30-03:00</c>). Added by SchemaRepair.</summary>
     public string? DownloadSections { get; set; }
+
+    /// <summary>A yt-dlp format string (-f) chosen for this download; null uses the profile or Settings. Added by SchemaRepair.</summary>
+    public string? FormatString { get; set; }
+
+    /// <summary>The file name chosen for this download, without extension; null names it as usual. Added by SchemaRepair.</summary>
+    public string? FileName { get; set; }
     public bool SkipLibrary { get; set; }
     public string? SaveFolder { get; set; }
     public string? OutputFilePath { get; set; }

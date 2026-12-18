@@ -432,6 +432,32 @@
                                        FontSize="11" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
 
+                        <!-- A format string (-f) and a file name for this download only -->
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <TextBlock Text="{DynamicResource Loc.Download.FormatString}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBox Text="{Binding DownloadFormatString}"
+                                         FlowDirection="LeftToRight"
+                                         AutomationProperties.Name="{DynamicResource Loc.Download.FormatString}"
+                                         Watermark="{DynamicResource Loc.Download.FormatStringWatermark}"
+                                         ToolTip.Tip="{DynamicResource Loc.Download.FormatStringTip}"
+                                         Classes="DarkTextBox"
+                                         Height="32" FontSize="12"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock Text="{DynamicResource Loc.Download.FileName}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBox Text="{Binding DownloadFileName}"
+                                         AutomationProperties.Name="{DynamicResource Loc.Download.FileName}"
+                                         Watermark="{DynamicResource Loc.Download.FileNameWatermark}"
+                                         ToolTip.Tip="{DynamicResource Loc.Download.FileNameTip}"
+                                         Classes="DarkTextBox"
+                                         Height="32" FontSize="12"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding AddDownloadOptionsError}"
+                                   IsVisible="{Binding HasAddDownloadOptionsError}"
+                                   FontSize="11" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
+
                         <TextBlock Text="{DynamicResource Loc.Main.AppDefaultAutomaticallyRoutesVia}"
                                    FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
                     </StackPanel>

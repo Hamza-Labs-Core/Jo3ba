@@ -585,8 +585,87 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(DownloaderArgs));
     }
 
+    // ===== Saved with each video: where the files end up, and errors and warnings to ignore =====
+
+    /// <summary>Next to the video, in a sub-folder, or deleted after the download (see <see cref="CompanionPlacement"/>).</summary>
+    public IReadOnlyList<string> CompanionPlacementChoices { get; } =
+        [Loc.T("Settings.Downloads.PlacementNextToVideo"), Loc.T("Settings.Downloads.PlacementSubFolder"), Loc.T("Settings.Downloads.PlacementDelete")];
+
+    public int ThumbnailPlacementIndex
+    {
+        get => (int)Settings.Download.ThumbnailPlacement;
+        set => SetPlacement(value, Settings.Download.ThumbnailPlacement, p => Settings.Download.ThumbnailPlacement = p, "thumbnail");
+    }
+
+    public int DescriptionPlacementIndex
+    {
+        get => (int)Settings.Download.DescriptionPlacement;
+        set => SetPlacement(value, Settings.Download.DescriptionPlacement, p => Settings.Download.DescriptionPlacement = p, "description");
+    }
+
+    public int InfoJsonPlacementIndex
+    {
+        get => (int)Settings.Download.InfoJsonPlacement;
+        set => SetPlacement(value, Settings.Download.InfoJsonPlacement, p => Settings.Download.InfoJsonPlacement = p, "video details");
+    }
+
+    public int SubtitlePlacementIndex
+    {
+        get => (int)Settings.Download.SubtitlePlacement;
+        set => SetPlacement(value, Settings.Download.SubtitlePlacement, p => Settings.Download.SubtitlePlacement = p, "subtitles");
+    }
+
+    private void SetPlacement(int index, CompanionPlacement current, Action<CompanionPlacement> save, string what)
+    {
+        if (index < 0 || !Enum.IsDefined(typeof(CompanionPlacement), index) || (CompanionPlacement)index == current)
+            return;
+        save((CompanionPlacement)index);
+        _logger.LogInformation("Files saved with each video: {What} now {Placement}", what, (CompanionPlacement)index);
+        OnPropertyChanged(nameof(ThumbnailPlacementIndex));
+        OnPropertyChanged(nameof(DescriptionPlacementIndex));
+        OnPropertyChanged(nameof(InfoJsonPlacementIndex));
+        OnPropertyChanged(nameof(SubtitlePlacementIndex));
+    }
+
+    /// <summary>Errors and warnings to ignore, one per line (<see cref="Services.IgnoredMessages"/>).</summary>
+    public string? IgnoredMessages
+    {
+        get => Settings.Download.IgnoredMessages;
+        set
+        {
+            if (value == Settings.Download.IgnoredMessages) return;
+            Settings.Download.IgnoredMessages = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IgnoredMessagesProblem));
+        }
+    }
+
+    /// <summary>Read the ignored lines as regular expressions.</summary>
+    public bool IgnoredMessagesAreRegex
+    {
+        get => Settings.Download.IgnoredMessagesAreRegex;
+        set
+        {
+            if (value == Settings.Download.IgnoredMessagesAreRegex) return;
+            Settings.Download.IgnoredMessagesAreRegex = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IgnoredMessagesProblem));
+        }
+    }
+
+    /// <summary>A line of the list that is not a regular expression (it is left out), or null.</summary>
+    public string? IgnoredMessagesProblem =>
+        Services.IgnoredMessages.Validate(Settings.Download.IgnoredMessages, Settings.Download.IgnoredMessagesAreRegex);
+
     private void RefreshDownloader()
     {
+        OnPropertyChanged(nameof(ThumbnailPlacementIndex));
+        OnPropertyChanged(nameof(DescriptionPlacementIndex));
+        OnPropertyChanged(nameof(InfoJsonPlacementIndex));
+        OnPropertyChanged(nameof(SubtitlePlacementIndex));
+        OnPropertyChanged(nameof(IgnoredMessages));
+        OnPropertyChanged(nameof(IgnoredMessagesAreRegex));
+        OnPropertyChanged(nameof(IgnoredMessagesProblem));
         OnPropertyChanged(nameof(DownloaderChoice));
         OnPropertyChanged(nameof(HasDownloader));
         OnPropertyChanged(nameof(CanBrowseDownloader));
