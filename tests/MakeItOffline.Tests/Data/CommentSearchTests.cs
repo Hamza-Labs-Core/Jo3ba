@@ -136,7 +136,7 @@ public sealed class CommentSearchTests : IAsyncLifetime
         (await FindAsync("sourdough", SearchFields.Default | SearchFields.Comments)).Should().Equal("Bread", "Garden");
         (await FindAsync("roses", SearchFields.Comments)).Should().Equal("Garden");
         (await FindAsync("comments:crust")).Should().Equal("Bread");
-        (await FindAsync("comments:baker title:bread")).Should().Equal("Bread", "a comment's author is searched too");
+        (await FindAsync("comments:baker title:bread")).Should().Equal(new[] { "Bread" }, "a comment's author is searched too");
         (await FindAsync("sourdough -comments:roses", SearchFields.Default | SearchFields.Comments)).Should().Equal("Bread");
     }
 
@@ -169,7 +169,7 @@ public sealed class CommentSearchTests : IAsyncLifetime
 
         (await FindAsync("encore", SearchFields.Comments)).Should().Equal("Concert");
         await _index.UpdateIfChangedAsync(video, file, []);
-        (await FindAsync("encore", SearchFields.Comments)).Should().Equal(["Concert"], "the file did not change, so it is not kept again");
+        (await FindAsync("encore", SearchFields.Comments)).Should().Equal(new[] { "Concert" }, "the file did not change, so it is not kept again");
     }
 
     [Fact]

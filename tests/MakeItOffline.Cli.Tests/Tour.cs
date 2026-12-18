@@ -517,6 +517,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "#TidyInfoFileAction", "Leave as they are");
         await DoAsync("set", "#TidyThumbnailAction", "Leave as they are");
         await DoAsync("set", "#TidyDeleteAnnotations", "on");
+        await DoAsync("set", "#TidyCheckPlayable", "on");
+        await DoAsync("set", "#TidyCheckPlayable", "off");
         // Only the planned changes, so the tour's description is in sight
         await DoAsync("set", "#TidyCheckMissing", "off");
         await DoAsync("set", "#TidyCheckThumbnails", "off");

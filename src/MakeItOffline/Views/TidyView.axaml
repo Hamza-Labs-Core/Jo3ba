@@ -29,7 +29,6 @@
                           Content="{DynamicResource Loc.Tidy.CheckPlayable}"
                           AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckPlayable}"
                           ToolTip.Tip="{DynamicResource Loc.Tidy.CheckPlayableTip}"
-                          IsEnabled="{Binding CanCheckPlayable}"
                           IsChecked="{Binding CheckPlayable}"/>
                 <CheckBox x:Name="TidyCheckMissing"
                           Content="{DynamicResource Loc.Tidy.CheckMissingFiles}"
