@@ -4,12 +4,12 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**154 Tartube features checked: 109 Done (71%), 27 Partial, 18 Missing.**
+**154 Tartube features checked: 110 Done (71%), 26 Partial, 18 Missing.**
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 43 | 7 | 8 | 74% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 13 | 5 | 3 | 62% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 21 | 14 | 4 | 3 | 67% |
 | [Library and organisation](#library-and-organisation) | 30 | 22 | 5 | 3 | 73% |
 | [Search](#search) | 5 | 4 | 1 | 0 | 80% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 7 | 3 | 2 | 58% |
@@ -17,7 +17,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 8 | 4 | 0 | 67% |
 | [System integration](#system-integration) | 7 | 5 | 1 | 1 | 71% |
-| **Total** | **154** | **109** | **27** | **18** | **71%** |
+| **Total** | **154** | **110** | **26** | **18** | **71%** |
 
 This list has more rows than the earlier list of 143, so its Done share is lower than that list's 78%. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -27,11 +27,9 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Renaming a channel doesn't rename its folder on disk. | SU14 |
-| 2 | Library folders can't be exported on their own. | SU18 |
-| 3 | There are no download history graphs. | LI31 |
-| 4 | There's no livestream alarm sound. | SY9 |
-
+| 1 | There are no download history graphs. | LI31 |
+| 2 | There's no livestream alarm sound. | SY9 |
+| 3 | A single channel or playlist can't be exported on its own. | SU18 |
 
 ### How this was checked
 
@@ -41,7 +39,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
   - **Done:** working code that a user can reach from the UI, or that runs on its own.
   - **Partial:** works, but something a Tartube user would expect is missing (named in the table).
   - **Missing:** no code, or code nothing in the UI reaches.
-- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204), and cutting clips and removing slices from a downloaded video, with the Video clips view and editable timestamps (LI28, LI29, LI30, #205).. Then the playlist item list, referer and skipping certificate checks (DL44, DL47).
+- **Statuses are as on `main`.** Features merged after 0.3.50-beta were checked in the code and counted: background checks (SC1, #176), the proxy list and network options (DL20, DL21, #187), the Livestreams and Archived views, regex search, deleting files, an external player, Don't check and Don't download, exporting subscriptions and settings, renaming, and chapters (LI5, SE3, LI13, PL2, SU15, SU18, IE6, SU14, SU22, LI22, DL36, #189), the full interface translation (ST6, #190), and playlist ranges, waits between downloads and stall restarts (DL44, DL45, DL55, #196). Then reverse and random playlist order, geo-restriction bypass and user agent (DL44, DL46, DL47), quitting when downloads or a schedule finish (SC10), Download Selected (SU10), a second speed, number of downloads and days at set hours (DL13), the Temporary folder emptied at shutdown (LI25, #204), and picking a format and subtitles before downloading (DL29, #204), and cutting clips and removing slices from a downloaded video, with the Video clips view and editable timestamps (LI28, LI29, LI30, #205). Then renaming a channel's or playlist's folder on disk and exporting a library folder (SU14, SU18, #208), and the playlist item list, referer and skipping certificate checks (DL44, DL47, #207).
 - **Changes from the earlier list of 143.** That list was built from a written analysis of Tartube, not from its code.
   - 20 rows were removed because Tartube doesn't have the feature. They are listed in [Not in Tartube](#not-in-tartube).
   - 31 rows were added for Tartube features the list missed (DL44–DL60, SU22–SU24, LI28–LI33, SC12–SC14, PL7, ST13).
@@ -129,11 +127,11 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU10 | Tick channels for a run, save the set | `mainapp.py`: `profile_dict`; menus **Mark for checking/downloading**, **Create profile** | Done | Row checkboxes, Check Selected, **Download Selected**, saved check profiles; `SubscriptionsViewModel.DownloadSelectedAsync`; `tests/.../SubscriptionDownloadSelectedTests.cs` | Download Selected checks the ticked channels and playlists and queues the new videos, skipping Don't download. |
 | SU11 | Convert a channel to a playlist and back | `mainapp.TartubeApp.convert_remote_container` | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Partial | `Services/ChannelAvatarService.cs`; **Details…**; `tests/.../ChannelAvatarServiceTests.cs` | Channels have a Details dialog with avatar, banner and counts. Playlists have none. No download history (LI31) and no errors list. |
-| SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Partial | `Data/LibraryRename.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`; library folders in the folder tree; `tests/.../LibraryRenameTests.cs` | The new name shows in the app only. Tartube also renames the folder on disk; Jo3ba keeps it. |
+| SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Done | `Data/LibraryRename.cs`, `Data/LibraryRename.Folders.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`, with **Also rename its folder on disk**; library folders in the folder tree; `tests/.../LibraryRenameTests.cs`, `tests/.../LibraryRenameFolderTests.cs` | The folder on disk is renamed only when that box is ticked, and not while a check or a download of it runs. Library folders exist only in Jo3ba, so they have no folder on disk. |
 | SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Done | `Services/SubscriptionSwitches.cs`, `Channel.DontCheck`/`DontDownload`, `Playlist.DontCheck`/`DontDownload`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | **Don't check** skips the channel in Check All, schedules and background checks; its own Check still runs. **Don't download** checks but never downloads, like "Always simulate". Tartube's flags come in with the import. |
 | SU16 | Hide a folder | `media.Folder.hidden_flag`; menu **Hide folder** | Missing | | Tartube hides folders only, not channels. |
 | SU17 | Add a channel's playlists | `config.ChannelPlaylistEditWin.setup_assoc_playlist_tab` | Done | `Services/ChannelTabs.cs`, `Services/SubscriptionService.ChannelSources.cs`; checkboxes in **+ Add**, **Add its playlists, Shorts and Streams…** in a channel's menu; `tests/.../SubscriptionServiceChannelSourcesTests.cs`, `SubscriptionsChannelSourcesTests.cs` | Lists the channel's playlists like Tartube, and its Videos, Shorts and Live tabs too. Each one is its own playlist subscription under the channel, with the channel's settings; a video in several is one library item. YouTube channels only. |
-| SU18 | Export channels, playlists and folders, with or without videos (JSON, CSV, text) | `mainapp.TartubeApp.export_from_db`; `mainwin.ExportDialogue` | Partial | `Services/Import/SubscriptionListExporter.cs` (Subscriptions **Export…**, OPML or URL list); `Services/LibraryExportService.cs` (IE2); `tests/.../SubscriptionListExporterTests.cs` | All channels and playlists without videos, or the full library with videos. Library folders and a chosen set of channels can't be exported on their own. |
+| SU18 | Export channels, playlists and folders, with or without videos (JSON, CSV, text) | `mainapp.TartubeApp.export_from_db`; `mainwin.ExportDialogue` | Partial | `Services/Import/SubscriptionListExporter.cs` (Subscriptions **Export…**, OPML or URL list); `Services/LibraryExportService.cs` (IE2); `Services/LibraryFolderExport.cs` (**Export folder…** in a library folder's menu); `tests/.../SubscriptionListExporterTests.cs`, `tests/.../LibraryFolderExportTests.cs` | All channels and playlists without videos, the full library with videos, or one library folder with its videos (JSON, CSV or a URL list). A single channel or playlist can't be exported on its own. |
 | SU19 | Import subscriptions (YouTube Takeout CSV) | `wizwin.py`: Import YouTube subscriptions; menu **Import YouTube subscriptions...** | Done | `Services/Import/SubscriptionListParser.cs`; **Import…**; `tests/.../SubscriptionListParserTests.cs` | Jo3ba also reads OPML and URL lists. |
 | SU20 | Mark a channel's videos downloaded or not | Menus **Mark video** / **Mark videos** (`mainwin.py`) | Partial | `Services/VideoStateService.cs`; Library sidebar menu; `tests/.../MarkDownloadedTests.cs` | Only "Mark all as downloaded", channels only. |
 | SU21 | Find a channel's files already on disk | `refresh.py`; menu **Refresh database...** | Done | Scan, Scan All (`ViewModels/SubscriptionsViewModel.FileScan.cs`) | |

@@ -4,7 +4,7 @@
              x:Class="MakeItOffline.Avalonia.Views.Controls.RenameDialog"
              x:DataType="vm:RenameDialogViewModel">
 
-  <!-- Rename a channel, playlist or video. A video's file can be renamed with it. -->
+  <!-- Rename a channel, playlist or video. A video's file, or a channel's or playlist's folder, can be renamed with it. -->
   <Border x:Name="RenameOverlay"
           Background="{DynamicResource OverlayBackgroundBrush}"
           IsVisible="{Binding IsOpen}">
@@ -34,10 +34,12 @@
                    TextWrapping="Wrap"
                    FontSize="12"
                    Foreground="{DynamicResource TextSecondaryBrush}" />
-        <CheckBox Content="{DynamicResource Loc.Rename.AlsoFile}"
+        <CheckBox x:Name="RenameAlsoOnDisk"
+                  Content="{Binding AlsoRenameLabel}"
+                  AutomationProperties.Name="{Binding AlsoRenameLabel}"
                   IsChecked="{Binding RenameFile}"
                   IsVisible="{Binding CanRenameFile}"
-                  ToolTip.Tip="{DynamicResource Loc.Rename.AlsoFileHint}" />
+                  ToolTip.Tip="{Binding AlsoRenameTip}" />
         <TextBlock Text="{Binding Error}"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource ErrorBrush}"

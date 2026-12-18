@@ -378,6 +378,15 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#LibraryFolderDialog >> button:Cancel");
 
+        // Export folder…: the library folder on its own, in a file Import Data reads
+        var folderExport = Path.Combine(app.Root, "tour-library-folder.json");
+        await DoAsync("pick", folderExport);
+        await DoAsync("menu", "treeitem:Tour folder", "Export folder…");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(folderExport)), "the library folder is exported");
+        await DoAsync("wait", "button:Dismiss");
+        await LookAsync();
+        await DoAsync("click", "button:Dismiss");
+
         // Auto-delete… of a library folder: the note that it is off in Settings, the question (cancelled, then yes)
         await DoAsync("menu", "treeitem:Tour folder", "Auto-delete…");
         await DoAsync("wait", "Auto-delete this item");
@@ -905,7 +914,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Edit URLs…");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        // Rename…: the dialog with "Also rename its folder on disk" (ticked, then cancelled: nothing is renamed)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Rename…");
+        await DoAsync("wait", "checkbox:Also rename its folder on disk");
+        await DoAsync("click", "checkbox:Also rename its folder on disk");
         await LookAsync();
         await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
