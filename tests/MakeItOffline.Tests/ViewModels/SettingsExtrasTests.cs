@@ -33,6 +33,43 @@ public sealed class SettingsExtrasTests
     }
 
     [Fact]
+    public void AudioTracksIndex_ShouldFollowTheEnum_AndShowTheLanguagesOnlyWhenChosen()
+    {
+        var screen = Screen();
+
+        screen.AudioTrackChoices.Should().HaveCount(Enum.GetValues<AudioTrackChoice>().Length);
+        screen.ChoosesAudioLanguages.Should().BeFalse();
+        screen.AudioTracksIndex = (int)AudioTrackChoice.Languages;
+
+        _settings.Download.AudioTracks.Should().Be(AudioTrackChoice.Languages);
+        screen.ChoosesAudioLanguages.Should().BeTrue();
+        screen.AudioTracksIndex = 99;
+        _settings.Download.AudioTracks.Should().Be(AudioTrackChoice.Languages);
+        screen.AudioTracksIndex = (int)AudioTrackChoice.All;
+        screen.ChoosesAudioLanguages.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CookieKeyringIndex_ShouldSaveTheKeyring_AndAutomaticAsNone()
+    {
+        var screen = Screen();
+
+        screen.CookieKeyringChoices.Should().HaveCount(DownloadSettings.Keyrings.Count + 1);
+        screen.CookieKeyringIndex.Should().Be(0);
+        screen.CookieKeyringIndex = 5;
+
+        _settings.Download.CookiesKeyring.Should().Be("kwallet6");
+        screen.CookieKeyringIndex = 0;
+        _settings.Download.CookiesKeyring.Should().BeNull();
+        screen.CookieKeyringIndex = 42;
+        _settings.Download.CookiesKeyring.Should().BeNull();
+
+        // A keyring written by hand in another case is still shown
+        _settings.Download.CookiesKeyring = "GnomeKeyring";
+        screen.CookieKeyringIndex.Should().Be(2);
+    }
+
+    [Fact]
     public void JavaScriptRuntimeIndex_ShouldShowThePathOnlyForAChosenRuntime()
     {
         var screen = Screen();

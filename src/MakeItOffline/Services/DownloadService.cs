@@ -1055,6 +1055,29 @@ public partial class DownloadService
                 runStreamlink = false;
             }
             Volatile.Write(ref useStreamlink, runStreamlink);
+
+            // Settings → Downloads → Audio tracks: every language, or the chosen ones, merged into the video. A format
+            // picked in Add Download or written in the profile is the user's own choice and is left as it is
+            var mergedAudio = 0;
+            if (!runStreamlink && !item.IsLiveRecording && mirrorFirstUrl == null && string.IsNullOrWhiteSpace(item.FormatSelector) &&
+                profile is not { AudioOnly: true } && string.IsNullOrWhiteSpace(profile?.FormatString) &&
+                _settings.Download is { AudioTracks: not AudioTrackChoice.Best } audioSettings)
+            {
+                var tracks = MultiAudio.Apply(options, videoData, audioSettings);
+                mergedAudio = tracks.Count;
+                if (tracks.Count > 0)
+                {
+                    var languages = string.Join(", ", tracks.Select(t => t.Language));
+                    _logger.LogInformation("Audio tracks merged into the video: DownloadId={DownloadId}, Languages={Languages}, Format={Format}",
+                        downloadId, languages, options.Format);
+                    terminal.AppendLine($"Audio tracks: {languages}");
+                }
+                else
+                {
+                    _logger.LogInformation("Audio tracks setting is {Choice}, but the video has no other audio languages to add: DownloadId={DownloadId}",
+                        audioSettings.AudioTracks, downloadId);
+                }
+            }
             if (external != null && (!external.IsStreamlink || runStreamlink))
                 _logger.LogInformation("ExternalDownloader={ExternalDownloader}, Arguments={Arguments}",
                     external.Executable, string.IsNullOrEmpty(external.Arguments) ? "(none)" : "[redacted]");
@@ -1673,7 +1696,8 @@ public partial class DownloadService
                 videoEntity.FileSizeBytes = fileSizeBytes;
 
                 DiscoverSidecarFiles(videoEntity, outputPath);
-                if (!runStreamlink && (_settings.Download?.DownloadDubs ?? true))
+                // Dubbed tracks merged into the video are not saved again as files of their own
+                if (!runStreamlink && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
                 ArrangeCompanionFiles(videoEntity, outputPath, terminal);
 
@@ -2413,13 +2437,8 @@ public partial class DownloadService
             return false;
         }
 
-        // Build the cookies-from-browser value: "browser" or "browser:profile"
-        var cookiesBrowser = _settings.Download.CookiesFromBrowser;
-        if (!string.IsNullOrEmpty(_settings.Download.BrowserProfile))
-        {
-            cookiesBrowser = $"{cookiesBrowser}:{_settings.Download.BrowserProfile}";
-        }
-
+        // "browser", "browser:profile" or, with a Linux keyring, "browser+KEYRING:profile"
+        var cookiesBrowser = _settings.Download.CookiesFromBrowserValue()!;
         options.CookiesFromBrowser = cookiesBrowser;
         _logger.LogInformation("Cookie authentication enabled: {CookiesBrowser}", cookiesBrowser);
         return true;

@@ -1581,7 +1581,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "item:Downloads");
         await FileNamesAsync();
         await DoAsync("set", "expander:Advanced: unfinished files", "on");
+        await DoAsync("set", "expander:Advanced: failed downloads", "on");
         await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
+        // Audio tracks: the languages are typed only for chosen languages
+        await DoAsync("set", "Audio tracks", "Chosen languages");
+        await DoAsync("wait", "Audio languages");
+        await LookAsync();
+        await DoAsync("set", "Audio tracks", "One track (the best)");
+        await DoAsync("wait", "Audio languages", "--gone");
         await DoAsync("set", "expander:Advanced: errors and warnings to ignore", "on");
         // A list line that is not a regular expression shows its problem
         await DoAsync("set", "Lines are regular expressions", "on");
@@ -1650,6 +1657,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "item:Network");
         await DoAsync("set", "Browser Cookies", "Brave");
         await BrowserProfilesAsync();
+        // The Linux keyring of a Chromium browser's cookies
+        await DoAsync("set", "Keyring (Linux)", "KWallet 6");
+        await DoAsync("set", "Keyring (Linux)", "Automatic");
         await DoAsync("set", "Limit download speed", "on");
         await DoAsync("set", "Use other limits at set hours", "on");
         await DoAsync("set", "Use a proxy", "on");
