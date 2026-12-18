@@ -132,6 +132,7 @@ public partial class LibraryViewModel : ViewModelBase
         Downloaded = IsDownloadedFilter ? true : IsNotDownloadedFilter ? false : null,
         Status = StatusFilter,
         SearchText = string.IsNullOrWhiteSpace(SearchQuery) ? null : SearchQuery,
+        SearchIn = SearchIn,
         WatchState = WatchFilter
     }));
 
@@ -316,6 +317,7 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.ContentChanged += (_, _) => _ = LoadPageAsync(CurrentPage);
         FolderTreeViewModel.ExportRequested += (_, folder) => _ = ExportLibraryFolderAsync(folder);
         FolderTreeViewModel.ExportSourceRequested += (_, source) => _ = ExportLibraryFolderSourceAsync(source);
+        FolderTreeViewModel.HistoryRequested += (_, folder) => _ = ShowLibraryFolderHistoryAsync(folder);
 
         // Initialize batch operation service if not provided
         if (batchOperationService == null)
@@ -977,6 +979,28 @@ public partial class LibraryViewModel : ViewModelBase
             window.Show(owner);
             await dialog.FindCommand.ExecuteAsync(null);
         }
+    }
+
+    /// <summary>Shows the Tidy files window; replaced in tests.</summary>
+    internal Func<TidyViewModel, Task>? ShowTidyOverride { get; set; }
+
+    /// <summary>Library → Tools → Tidy files (LI24): check the downloaded files, and delete or move the files saved with them.</summary>
+    [RelayCommand]
+    private async Task TidyFilesAsync()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick, new { Action = "OpenTidyFiles" });
+        var settings = CurrentSettings ?? new AppSettings();
+        var dialog = new TidyViewModel(App.ServiceProvider?.GetService<LibraryTidyService>()
+                                       ?? new LibraryTidyService(_contextFactory, settings));
+        dialog.LibraryChanged += () => _ = RefreshAsync();
+        if (ShowTidyOverride != null)
+        {
+            await ShowTidyOverride(dialog);
+            return;
+        }
+
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+            new TidyView(dialog).Show(owner);
     }
 
     /// <summary>Inline Repair Split Downloads tab ViewModel (replaces the old popup window).</summary>

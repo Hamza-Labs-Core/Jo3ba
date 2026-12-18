@@ -1,0 +1,150 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+        xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="640"
+        x:Class="MakeItOffline.Avalonia.Views.TidyView"
+        x:DataType="vm:TidyViewModel"
+        Title="{DynamicResource Loc.Tidy.WindowTitle}"
+        Icon="/Assets/Brand/jo3ba.ico"
+        Width="900" Height="640"
+        MinWidth="640" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource SecondaryBackgroundBrush}">
+
+    <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto">
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+            <TextBlock Text="{DynamicResource Loc.Tidy.Heading}" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+            <TextBlock Text="{DynamicResource Loc.Tidy.Intro}" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,10">
+            <TextBlock Text="{DynamicResource Loc.Tidy.Check}" FontWeight="SemiBold"/>
+            <WrapPanel x:Name="TidyChecks" ItemSpacing="16" LineSpacing="4">
+                <CheckBox x:Name="TidyCheckPlayable"
+                          Content="{DynamicResource Loc.Tidy.CheckPlayable}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckPlayable}"
+                          ToolTip.Tip="{DynamicResource Loc.Tidy.CheckPlayableTip}"
+                          IsEnabled="{Binding CanCheckPlayable}"
+                          IsChecked="{Binding CheckPlayable}"/>
+                <CheckBox x:Name="TidyCheckMissing"
+                          Content="{DynamicResource Loc.Tidy.CheckMissingFiles}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckMissingFiles}"
+                          IsChecked="{Binding CheckMissingFiles}"/>
+                <CheckBox x:Name="TidyCheckThumbnails"
+                          Content="{DynamicResource Loc.Tidy.CheckThumbnails}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckThumbnails}"
+                          IsChecked="{Binding CheckThumbnails}"/>
+                <CheckBox x:Name="TidyCheckMetadata"
+                          Content="{DynamicResource Loc.Tidy.CheckMetadata}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckMetadata}"
+                          IsChecked="{Binding CheckMetadata}"/>
+            </WrapPanel>
+            <TextBlock Text="{DynamicResource Loc.Tidy.Files}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+            <Grid ColumnDefinitions="Auto,200,24,Auto,200" RowDefinitions="Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Tidy.Thumbnails}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Grid.Row="0" Grid.Column="1" x:Name="TidyThumbnailAction" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.Thumbnails}"
+                          ItemsSource="{Binding ActionChoices}" SelectedIndex="{Binding ThumbnailAction}"/>
+                <TextBlock Grid.Row="0" Grid.Column="3" Text="{DynamicResource Loc.Tidy.Descriptions}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Grid.Row="0" Grid.Column="4" x:Name="TidyDescriptionAction" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.Descriptions}"
+                          ItemsSource="{Binding ActionChoices}" SelectedIndex="{Binding DescriptionAction}"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Loc.Tidy.InfoFiles}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="TidyInfoFileAction" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.InfoFiles}"
+                          ItemsSource="{Binding ActionChoices}" SelectedIndex="{Binding InfoFileAction}"/>
+                <CheckBox Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2" x:Name="TidyDeleteAnnotations"
+                          Content="{DynamicResource Loc.Tidy.DeleteAnnotations}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.DeleteAnnotations}"
+                          IsChecked="{Binding DeleteAnnotations}"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="TidyScanButton" Content="{DynamicResource Loc.Tidy.Scan}"
+                        AutomationProperties.Name="{DynamicResource Loc.Tidy.Scan}"
+                        ToolTip.Tip="{DynamicResource Loc.Tidy.ScanTip}"
+                        Command="{Binding ScanCommand}" Classes="PrimaryButton" Padding="12,4"/>
+                <Button x:Name="TidyStopButton" Content="{DynamicResource Loc.Queue.Stop}"
+                        AutomationProperties.Name="{DynamicResource Loc.Tidy.StopScan}"
+                        Command="{Binding CancelScanCommand}" IsVisible="{Binding IsBusy}" Padding="12,4"/>
+                <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"/>
+        </StackPanel>
+
+        <ListBox Grid.Row="2"
+                 x:Name="TidyPreview"
+                 AutomationProperties.Name="{DynamicResource Loc.Tidy.Preview}"
+                 ItemsSource="{Binding Rows}"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel/>
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:TidyRow">
+                    <Grid ColumnDefinitions="Auto,140,*" ColumnSpacing="8">
+                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsChange}"
+                                  AutomationProperties.Name="{DynamicResource Loc.Tidy.ApplyThisChange}"
+                                  ToolTip.Tip="{DynamicResource Loc.Tidy.ApplyThisChange}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding What}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="2" Spacing="2" MinWidth="0">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Detail}" Classes="Meta" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Detail}"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Grid.Row="3" x:Name="TidyConfirm" Classes="CardCompact" Margin="0,8,0,0"
+                IsVisible="{Binding IsConfirmingApply}">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button x:Name="TidyCancelApply" Content="{DynamicResource Loc.Tidy.DontChange}"
+                            AutomationProperties.Name="{DynamicResource Loc.Tidy.DontChange}"
+                            Command="{Binding CancelApplyCommand}" Padding="12,4"/>
+                    <Button x:Name="TidyConfirmApply" Content="{DynamicResource Loc.Tidy.ConfirmChange}"
+                            AutomationProperties.Name="{DynamicResource Loc.Tidy.ConfirmChange}"
+                            Command="{Binding ConfirmApplyCommand}" Classes="Danger" Padding="12,4"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="TidySelectAll" Content="{DynamicResource Loc.Tidy.SelectAll}"
+                            AutomationProperties.Name="{DynamicResource Loc.Tidy.SelectAll}"
+                            Command="{Binding SelectAllChangesCommand}" Padding="10,4"/>
+                    <Button x:Name="TidySelectNone" Content="{DynamicResource Loc.Tidy.SelectNone}"
+                            AutomationProperties.Name="{DynamicResource Loc.Tidy.SelectNone}"
+                            Command="{Binding SelectNoChangesCommand}" Padding="10,4"/>
+                    <Button x:Name="TidyApplyButton" Content="{DynamicResource Loc.Tidy.Apply}"
+                            AutomationProperties.Name="{DynamicResource Loc.Tidy.Apply}"
+                            ToolTip.Tip="{DynamicResource Loc.Tidy.ApplyTip}"
+                            Command="{Binding ApplyCommand}" Classes="DangerButton" Padding="12,4"/>
+                </StackPanel>
+                <StackPanel Spacing="6" IsVisible="{Binding HasStatus}">
+                    <TextBlock Text="{Binding StatusText}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Tidy.CopyResult}"/>
+                </StackPanel>
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="TidyClose" Content="{DynamicResource Loc.Action.Close}"
+                    AutomationProperties.Name="{DynamicResource Loc.Tidy.CloseTidy}"
+                    Command="{Binding CloseCommand}" VerticalAlignment="Bottom" Padding="16,6"/>
+        </Grid>
+    </Grid>
+</Window>

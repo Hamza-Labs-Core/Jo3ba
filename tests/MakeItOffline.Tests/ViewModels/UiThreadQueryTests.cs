@@ -114,7 +114,7 @@ public sealed class UiThreadQueryTests
         var repository = new Mock<IVideoRepository>();
         using var release = new ManualResetEventSlim();
         var counts = new SystemViewCounts(7, 1, 0, 0, 0, 0, 7, 1, 0, 0, 0);
-        repository.Setup(r => r.GetSystemViewCountsAsync(It.IsAny<LibraryFilter?>())).Returns(() =>
+        repository.Setup(r => r.GetSystemViewCountsAsync(It.IsAny<LibraryFilter?>(), It.IsAny<DateTime?>())).Returns(() =>
         {
             release.Wait(Blocked);
             return Task.FromResult(counts);

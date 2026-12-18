@@ -9,11 +9,31 @@ namespace MakeItOffline.Avalonia.Services.Search;
 /// <summary>Which part of a video a search word must be found in.</summary>
 public enum SearchField
 {
-    /// <summary>Title, description or uploader.</summary>
+    /// <summary>Any of the parts chosen for the search box (<see cref="SearchFields"/>).</summary>
     Any,
     Title,
     Description,
-    Uploader
+    Uploader,
+
+    /// <summary>The saved comments (SE4).</summary>
+    Comments
+}
+
+/// <summary>The parts of a video that a word typed without a field name is looked for in, like Tartube's search choices.</summary>
+[Flags]
+public enum SearchFields
+{
+    None = 0,
+    Titles = 1,
+    Descriptions = 2,
+    Uploaders = 4,
+    Comments = 8,
+
+    /// <summary>The parts in the videos' own index.</summary>
+    VideoText = Titles | Descriptions | Uploaders,
+
+    /// <summary>What the search box looks in unless Settings says otherwise.</summary>
+    Default = VideoText
 }
 
 /// <summary>One word or phrase of a search.</summary>
@@ -45,6 +65,8 @@ public sealed class LibrarySearchQuery
         ["desc"] = SearchField.Description,
         ["uploader"] = SearchField.Uploader,
         ["channel"] = SearchField.Uploader,
+        ["comment"] = SearchField.Comments,
+        ["comments"] = SearchField.Comments,
         ["tag"] = null,
         ["tags"] = null
     };
@@ -85,6 +107,24 @@ public sealed class LibrarySearchQuery
     /// <summary>Why a pattern was left out, such as an unclosed bracket; none when every pattern is valid.</summary>
     public string? PatternError { get; private set; }
 
+    /// <summary>Where a word typed without a field name is looked for.</summary>
+    public SearchFields AnyFields { get; private set; } = SearchFields.Default;
+
+    /// <summary>The parts of a video a word or pattern with this field is looked for in.</summary>
+    public SearchFields FieldsOf(SearchField field) => field switch
+    {
+        SearchField.Title => SearchFields.Titles,
+        SearchField.Description => SearchFields.Descriptions,
+        SearchField.Uploader => SearchFields.Uploaders,
+        SearchField.Comments => SearchFields.Comments,
+        _ => AnyFields
+    };
+
+    /// <summary>Some word or pattern is looked for in the saved comments, which have their own index.</summary>
+    public bool UsesComments => _groups.SelectMany(g => g).Concat(_excluded).Select(t => t.Field)
+        .Concat(_patterns.Select(p => p.Field))
+        .Any(f => FieldsOf(f).HasFlag(SearchFields.Comments));
+
     /// <summary>Nothing to search for: every video matches.</summary>
     public bool IsEmpty => _groups.Count == 0 && _excluded.Count == 0 && _tags.Count == 0 && _excludedTags.Count == 0
         && _patterns.Count == 0;
@@ -93,20 +133,18 @@ public sealed class LibrarySearchQuery
     /// Whether a video passes every pattern: each one that is not excluded matches, and no excluded one does. A match
     /// that runs out of time counts as no match, so a slow pattern can never leave a video in.
     /// </summary>
-    public bool MatchesPatterns(string? title, string? uploader, string? description)
+    public bool MatchesPatterns(string? title, string? uploader, string? description, string? comments = null)
     {
         foreach (var pattern in _patterns)
         {
             bool found;
             try
             {
-                found = pattern.Field switch
-                {
-                    SearchField.Title => IsMatch(pattern.Regex, title),
-                    SearchField.Uploader => IsMatch(pattern.Regex, uploader),
-                    SearchField.Description => IsMatch(pattern.Regex, description),
-                    _ => IsMatch(pattern.Regex, title) || IsMatch(pattern.Regex, uploader) || IsMatch(pattern.Regex, description)
-                };
+                var fields = FieldsOf(pattern.Field);
+                found = (fields.HasFlag(SearchFields.Titles) && IsMatch(pattern.Regex, title))
+                        || (fields.HasFlag(SearchFields.Uploaders) && IsMatch(pattern.Regex, uploader))
+                        || (fields.HasFlag(SearchFields.Descriptions) && IsMatch(pattern.Regex, description))
+                        || (fields.HasFlag(SearchFields.Comments) && IsMatch(pattern.Regex, comments));
             }
             catch (RegexMatchTimeoutException)
             {
@@ -128,18 +166,47 @@ public sealed class LibrarySearchQuery
     /// </summary>
     public bool NeedsLikeSearch => _groups.SelectMany(g => g).Concat(_excluded).Any(t => t.Text.Any(IsCjk));
 
-    /// <summary>The full-text query that the found videos match, or none when no word must be found.</summary>
-    public string? MatchExpression => _groups.Count == 0
-        ? null
-        : string.Join(" AND ", _groups.Select(g => g.Count == 1 ? Render(g[0]) : "(" + string.Join(" OR ", g.Select(Render)) + ")"));
+    /// <summary>
+    /// The videos' full-text query that the found videos match, or none when no word must be found. Only for a search
+    /// that does not use comments (<see cref="UsesComments"/>); otherwise each group is matched on its own.
+    /// </summary>
+    public string? MatchExpression
+    {
+        get
+        {
+            var groups = _groups.Select(g => (Main: MainExpression(g), g.Count)).Where(g => g.Main != null)
+                .Select(g => g.Count > 1 ? "(" + g.Main + ")" : g.Main!)
+                .ToList();
+            return groups.Count == 0 ? null : string.Join(" AND ", groups);
+        }
+    }
 
-    /// <summary>The full-text query of the words that leave a video out, or none.</summary>
-    public string? ExcludeExpression => _excluded.Count == 0 ? null : string.Join(" OR ", _excluded.Select(Render));
+    /// <summary>The videos' full-text query of the words that leave a video out, or none.</summary>
+    public string? ExcludeExpression => MainExpression(_excluded);
+
+    /// <summary>The comments' full-text query of the words that leave a video out, or none.</summary>
+    public string? ExcludeCommentExpression => CommentExpression(_excluded);
+
+    /// <summary>The videos' full-text query for one group (any of its words), or none when no word is looked for there.</summary>
+    public string? MainExpression(IReadOnlyList<SearchTerm> group)
+    {
+        var parts = group.Select(RenderMain).OfType<string>().ToList();
+        return parts.Count == 0 ? null : string.Join(" OR ", parts);
+    }
+
+    /// <summary>The comments' full-text query for one group, or none when no word of it is looked for in comments.</summary>
+    public string? CommentExpression(IReadOnlyList<SearchTerm> group)
+    {
+        var parts = group.Select(RenderComment).OfType<string>().ToList();
+        return parts.Count == 0 ? null : string.Join(" OR ", parts);
+    }
 
     /// <summary>Reads what was typed. Never fails.</summary>
-    public static LibrarySearchQuery Parse(string? text)
+    /// <param name="text">What was typed.</param>
+    /// <param name="anyFields">Where words without a field name are looked for; the title, description and uploader when none.</param>
+    public static LibrarySearchQuery Parse(string? text, SearchFields anyFields = SearchFields.Default)
     {
-        var query = new LibrarySearchQuery();
+        var query = new LibrarySearchQuery { AnyFields = anyFields == SearchFields.None ? SearchFields.Default : anyFields };
         if (string.IsNullOrWhiteSpace(text))
         {
             return query;
@@ -324,20 +391,39 @@ public sealed class LibrarySearchQuery
         return (input[start..position], false);
     }
 
-    private static string Render(SearchTerm term)
+    /// <summary>The word quoted for the index, so no character can make the query fail; a word start unless a phrase.</summary>
+    private static string Quote(SearchTerm term)
     {
         var text = new StringBuilder("\"").Append(term.Text.Replace("\"", "\"\"")).Append('"');
         if (!term.IsPhrase)
             text.Append('*');
-
-        return term.Field switch
-        {
-            SearchField.Title => "Title : " + text,
-            SearchField.Description => "Description : " + text,
-            SearchField.Uploader => "Uploader : " + text,
-            _ => text.ToString()
-        };
+        return text.ToString();
     }
+
+    /// <summary>The word for the videos' index, limited to the columns it is looked for in; none when it is only for comments.</summary>
+    private string? RenderMain(SearchTerm term)
+    {
+        var fields = FieldsOf(term.Field) & SearchFields.VideoText;
+        if (fields == SearchFields.None)
+            return null;
+
+        var text = Quote(term);
+        if (fields == SearchFields.VideoText)
+            return text;
+
+        var columns = new List<string>();
+        if (fields.HasFlag(SearchFields.Titles))
+            columns.Add("Title");
+        if (fields.HasFlag(SearchFields.Descriptions))
+            columns.Add("Description");
+        if (fields.HasFlag(SearchFields.Uploaders))
+            columns.Add("Uploader");
+        return columns.Count == 1 ? columns[0] + " : " + text : "{" + string.Join(" ", columns) + "} : " + text;
+    }
+
+    /// <summary>The word for the comments' index, or none when it is not looked for in comments.</summary>
+    private string? RenderComment(SearchTerm term) =>
+        FieldsOf(term.Field).HasFlag(SearchFields.Comments) ? Quote(term) : null;
 
     private static bool IsCjk(char c) =>
         c is >= '぀' and <= 'ヿ'   // Hiragana and Katakana

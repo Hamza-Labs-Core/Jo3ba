@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Settings → General → Card size**: the gallery's cards and thumbnails tiny, small, medium, large or enormous, like Tartube's thumbnail sizes.
+- **Settings → General → Recent view shows the last … days**: how far back the Recent view goes (7 days at first). 0 shows only the videos downloaded since the latest download session started, like Tartube's Recent folder.
+- Drag videos from the Library into other apps: the file itself and, as text, its path, web address, name and thumbnail path, as **Settings → General → Dragging videos into other apps** chooses, with a line before each video if you like.
+- **Library → Tools → Tidy files…**, like Tartube's Tidy up files: finds files that cannot be played (ffprobe), videos whose file is gone, and missing thumbnails and `.info.json` files, and deletes or moves thumbnails, descriptions and info files (into or out of `.thumbs` and `.data`) and deletes `.annotations.xml` files. A scan shows every change first; each can be left out, and the rest happen only after a question. Only files inside the library's folders are touched; deleted files go to the Recycle Bin or Trash.
+- Search the saved comments: **Search in** in the search help chooses titles, descriptions, uploaders and comments, and `comments:word` looks in the comments. The comments are read from each video's `.info.json` once, into a full-text index of their own, when comments are first chosen; new downloads and **Get comments** keep them up to date.
+- More download history graphs: **Download history…** on a playlist, a library folder and a channel in the Library's sidebar, upload dates per day, week or month, file sizes and lengths in Tartube's ranges, and **Draw as** a line.
 - A format string (`-f`) in download profiles and in Add Download, next to the extra arguments. It is checked before it is used and wins over the quality; in Add Download it also wins over a format picked from the list.
 - **Remux video**, **Re-encode video** and the thumbnail format in download profiles (`--remux-video`, `--recode-video`, `--convert-thumbnails`).
 - **Fragments at the same time** (`-N`) in Settings → Downloads, with a per-profile override.
@@ -43,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Both copy the streams by default (quick and lossless, cutting at key frames); **Exact cuts (re-encode, slower)** cuts at the exact times.
 
 ### Changed
+- The gallery and continuous scroll make cards only for the rows on screen, so a library of 100,000 videos scrolls smoothly and uses little memory, and the gallery loads more videos as you scroll.
 - **Other limits at set hours** in Settings → Network replaces "Limit only between certain hours". Choose the hours and days (every day, weekdays, weekends or one day), a speed for those hours and how many downloads run at once. The number of downloads follows the hours while the queue runs. A saved "only between certain hours" limit becomes these limits at the same hours and speed.
 
 ### Fixed

@@ -82,6 +82,7 @@ internal sealed class Tour(AppFixture app)
         await LibraryFoldersAsync();
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
+        await TidyAsync();
         await RepairSplitDownloadsAsync();
 
         await DoAsync("click", "toggle:Select");
@@ -303,6 +304,12 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "Search videos...", "seeded");
         await DoAsync("click", "Search syntax help");
         await LookAsync();
+        // Search in: the comments too, then back to the video's own text
+        await DoAsync("set", "#SearchInCommentsBox", "on");
+        await DoAsync("set", "#SearchInTitlesBox", "off");
+        await LookAsync();
+        await DoAsync("set", "#SearchInTitlesBox", "on");
+        await DoAsync("set", "#SearchInCommentsBox", "off");
         await DoAsync("press", "Escape");
 
         await DoAsync("click", "button:Filters");
@@ -384,6 +391,10 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Dismiss");
 
+        // Download history… of the channel: its own window, each graph drawn as bars and as a line
+        await DoAsync("menu", "item:Seeded channel", "Download history…");
+        await HistoryWindowAsync();
+
         await DoAsync("vm", "run", "FolderTree.ExpandAll");
         await DoAsync("wait", "treeitem:Seeded channel");
         await DoAsync("contextmenu", "treeitem:Seeded channel");
@@ -413,6 +424,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "button:Dismiss");
         await LookAsync();
         await DoAsync("click", "button:Dismiss");
+
+        // Download history… of the library folder
+        await DoAsync("menu", "treeitem:Tour folder", "Download history…");
+        await HistoryWindowAsync();
 
         // Auto-delete… of a library folder: the note that it is off in Settings, the question (cancelled, then yes)
         await DoAsync("menu", "treeitem:Tour folder", "Auto-delete…");
@@ -464,6 +479,73 @@ internal sealed class Tour(AppFixture app)
     /// <summary>
     /// Library → Find duplicates with one group: its buttons, the question before deleting files, and the Stop button.
     /// </summary>
+    private async Task HistoryWindowAsync()
+    {
+        await DoAsync("wait", "button:Close download history");
+        await LookAsync();
+        await DoAsync("set", "Graph of", "File size");
+        await DoAsync("set", "Draw as", "Line");
+        await LookAsync();
+        await DoAsync("set", "Graph of", "Uploads");
+        await DoAsync("set", "Draw as", "Bars");
+        await DoAsync("click", "button:Close download history");
+        await DoAsync("wait", "button:Close download history", "--gone");
+    }
+
+    /// <summary>
+    /// Library → Tools → Tidy files: a scan that plans deleting a description, the preview with its choice, the question
+    /// before changing (answered no), and the busy state.
+    /// </summary>
+    private async Task TidyAsync()
+    {
+        var video = Path.Combine(app.Downloads, "Tour tidy.mp4");
+        var description = Path.Combine(app.Downloads, "Tour tidy.description");
+        await File.WriteAllTextAsync(video, "video");
+        await File.WriteAllTextAsync(description, "description");
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = "https://www.youtube.com/watch?v=tourtidy001", Title = "Tour tidy", FilePath = video, Status = DownloadStatus.Complete, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        await DoAsync("click", "button:Tools");
+        await DoAsync("click", "menuitem:Tidy files…");
+        await DoAsync("wait", "button:Close Tidy files", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("set", "#TidyDescriptionAction", "Delete");
+        await DoAsync("set", "#TidyThumbnailAction", "Move into a sub-folder");
+        await DoAsync("set", "#TidyInfoFileAction", "Leave as they are");
+        await DoAsync("set", "#TidyThumbnailAction", "Leave as they are");
+        await DoAsync("set", "#TidyDeleteAnnotations", "on");
+        // Only the planned changes, so the tour's description is in sight
+        await DoAsync("set", "#TidyCheckMissing", "off");
+        await DoAsync("set", "#TidyCheckThumbnails", "off");
+        await DoAsync("set", "#TidyCheckMetadata", "off");
+        await DoAsync("click", "button:Scan");
+        await DoAsync("wait", "text:Tour tidy", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "button:Choose no changes");
+        await DoAsync("click", "button:Choose all changes");
+        await DoAsync("click", "button:Apply the chosen changes");
+        await DoAsync("wait", "button:Don't change anything");
+        await LookAsync();
+        await DoAsync("click", "button:Don't change anything");
+        await DoAsync("vm", "set", "Tidy.IsBusy", "true");
+        await LookAsync();
+        await DoAsync("vm", "set", "Tidy.IsBusy", "false");
+        await DoAsync("click", "button:Close Tidy files");
+        await DoAsync("wait", "button:Close Tidy files", "--gone");
+
+        if (!File.Exists(description))
+            throw new InvalidOperationException("Tidy files changed a file although the question was answered no");
+        File.Delete(description);
+        File.Delete(video);
+        await using (var context = app.OpenDatabase())
+        {
+            await context.Videos.Where(v => v.Title == "Tour tidy").ExecuteDeleteAsync();
+        }
+    }
+
     private async Task DuplicatesAsync()
     {
         await using (var context = app.OpenDatabase())
@@ -1314,6 +1396,23 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "Check the clipboard all the time", "off");
         await DoAsync("set", "Watch the clipboard for video links", watching);
+
+        // Library cards: the card size, the Recent view's days and what a dragged video gives other apps
+        await DoAsync("set", "Card size", "Large");
+        await DoAsync("set", "Recent view shows the last", "0");
+        await DoAsync("set", "Give the video's web address", "on");
+        await DoAsync("set", "Give the video's name", "on");
+        await DoAsync("set", "Give the thumbnail's path", "on");
+        await DoAsync("set", "Put a line before each video", "on");
+        await DoAsync("set", "Give the video file", "off");
+        await LookAsync();
+        await DoAsync("set", "Give the video file", "on");
+        await DoAsync("set", "Put a line before each video", "off");
+        await DoAsync("set", "Give the thumbnail's path", "off");
+        await DoAsync("set", "Give the video's name", "off");
+        await DoAsync("set", "Give the video's web address", "off");
+        await DoAsync("set", "Recent view shows the last", "7");
+        await DoAsync("set", "Card size", "Small");
 
         // Playback: another player program shows its program, the players found and its arguments
         await DoAsync("set", "Play videos with", "Another program");

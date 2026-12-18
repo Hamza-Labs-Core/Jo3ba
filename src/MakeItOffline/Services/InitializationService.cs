@@ -699,6 +699,14 @@ public class InitializationService
                 Log.Information("BackgroundPollingService started successfully");
             }
 
+            // "Search in comments": read the saved comments of videos not read yet, now and after downloads
+            var commentIndex = _serviceProvider.GetService<CommentSearchIndex>();
+            if (commentIndex != null && appSettings != null)
+            {
+                commentIndex.Watch(appSettings, _serviceProvider.GetService<IDownloadQueueManager>());
+                Log.Information("Comment search index watching (search in comments: {On})", appSettings.SearchInComments);
+            }
+
             // Watch the upcoming and live streams the library knows of
             var livestreamMonitor = _serviceProvider.GetService<ILivestreamMonitorService>();
             if (livestreamMonitor != null)

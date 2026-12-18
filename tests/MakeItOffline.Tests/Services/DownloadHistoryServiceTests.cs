@@ -218,6 +218,124 @@ public sealed class DownloadHistoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OnePlaylist_ShouldCountOnlyItsVideos()
+    {
+        await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+        {
+            var playlist = new Playlist { Name = "Picks", Url = "https://www.youtube.com/playlist?list=picks", CreatedAt = Now };
+            context.Playlists.Add(playlist);
+            var picked = await context.Videos.Where(v => v.FileSizeBytes == 200 || v.FileSizeBytes == 50).ToListAsync();
+            foreach (var video in picked)
+                context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = video, AddedAt = Now });
+            await context.SaveChangesAsync();
+        }
+
+        await using var read = _factory.CreateDbContext();
+        var id = (await read.Playlists.SingleAsync()).Id;
+        var history = new DownloadHistoryService(_factory, () => Now, India);
+
+        var days = await history.GetAsync(HistoryScope.Playlist(id), HistoryGraph.Downloads, HistoryPeriod.Day);
+
+        days.Sum(b => b.Videos).Should().Be(2);
+        days.Sum(b => b.Bytes).Should().Be(250);
+    }
+
+    [Fact]
+    public async Task LibraryFolder_ShouldCountItsVideos_ItsSubfolders_AndItsChannels()
+    {
+        await SeedAsync();
+        int topId;
+        await using (var context = _factory.CreateDbContext())
+        {
+            var top = new Folder { Name = "Study" };
+            var sub = new Folder { Name = "Maths", ParentFolder = top };
+            context.Folders.AddRange(top, sub);
+            await context.SaveChangesAsync();
+            topId = top.Id;
+            var lectures = await context.Channels.SingleAsync(c => c.Name == "Lectures");
+            lectures.LibraryFolderId = sub.Id;
+            var loose = await context.Videos.SingleAsync(v => v.FileSizeBytes == 50);
+            loose.FolderId = top.Id;
+            await context.SaveChangesAsync();
+        }
+
+        var history = new DownloadHistoryService(_factory, () => Now, India);
+
+        var months = await history.GetAsync(HistoryScope.LibraryFolder(topId), HistoryGraph.Downloads, HistoryPeriod.Month);
+
+        months.Sum(b => b.Videos).Should().Be(4, "the three downloaded Lectures videos come through the subfolder, the Music one is filed in the folder");
+        months.Sum(b => b.Bytes).Should().Be(100 + 200 + 999 + 50);
+    }
+
+    [Fact]
+    public async Task Sizes_ShouldBeCountedInTartubesRanges()
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            var i = 0;
+            Video Make(long? size, int? seconds) => new()
+            {
+                Url = $"https://www.youtube.com/watch?v=size{++i:D4}",
+                Title = $"Video {i}",
+                Status = DownloadStatus.Complete,
+                FileSizeBytes = size,
+                DurationSeconds = seconds,
+                CreatedAt = Now
+            };
+            context.Videos.AddRange(Make(5_000_000, 5), Make(9_999_999, 59), Make(10_000_000, 60), Make(6_000_000_000, 20_000), Make(null, null));
+            await context.SaveChangesAsync();
+        }
+
+        var history = new DownloadHistoryService(_factory, () => Now, India);
+
+        var sizes = await history.GetAsync(HistoryScope.Library, HistoryGraph.FileSize, HistoryPeriod.Day);
+        var lengths = await history.GetAsync(HistoryScope.Library, HistoryGraph.Duration, HistoryPeriod.Day);
+
+        sizes.Should().HaveCount(HistoryCategories.SizeLimits.Count + 1);
+        sizes[0].Videos.Should().Be(2, "below 10 MB");
+        sizes[1].Videos.Should().Be(1, "10 MB is in the next range");
+        sizes[^1].Videos.Should().Be(1, "above 5 GB");
+        sizes.Sum(b => b.Videos).Should().Be(4, "a video without a size is left out");
+        sizes[0].Label.Should().Contain("10 MB");
+        lengths[0].Videos.Should().Be(1, "below 10 s");
+        lengths[1].Videos.Should().Be(1, "below a minute");
+        lengths[2].Videos.Should().Be(1, "a minute is in the next range");
+        lengths[^1].Videos.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Uploads_ShouldCountTheUploadDays()
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.Videos.AddRange(
+                new Video { Url = "https://www.youtube.com/watch?v=upload0001", Title = "A", UploadDate = new DateTime(2026, 12, 10), CreatedAt = Now },
+                new Video { Url = "https://www.youtube.com/watch?v=upload0002", Title = "B", UploadDate = new DateTime(2026, 12, 10), CreatedAt = Now },
+                new Video { Url = "https://www.youtube.com/watch?v=upload0003", Title = "C", UploadDate = new DateTime(2026, 12, 12), CreatedAt = Now });
+            await context.SaveChangesAsync();
+        }
+
+        var history = new DownloadHistoryService(_factory, () => Now, India);
+
+        var days = await history.GetAsync(HistoryScope.Library, HistoryGraph.Uploads, HistoryPeriod.Day);
+
+        days.Single(b => b.Start == new DateTime(2026, 12, 10)).Videos.Should().Be(2, "an upload date is a day on the site's calendar, not moved to India's time");
+        days.Single(b => b.Start == new DateTime(2026, 12, 12)).Videos.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(9_999_999, 0)]
+    [InlineData(10_000_000, 1)]
+    [InlineData(5_000_000_000, 9)]
+    [InlineData(long.MaxValue, 9)]
+    public void Category_ShouldBeTheFirstRangeBelowItsLimit(long bytes, int index)
+    {
+        HistoryCategories.IndexOf(bytes, HistoryCategories.SizeLimits).Should().Be(index);
+    }
+
+    [Fact]
     public void Bucket_ShouldSayWhatItHolds()
     {
         var bucket = new HistoryBucket(new DateTime(2026, 12, 14), HistoryPeriod.Week, 3, 2048);

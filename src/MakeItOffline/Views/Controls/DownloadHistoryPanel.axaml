@@ -4,10 +4,19 @@
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              x:Class="MakeItOffline.Avalonia.Views.Controls.DownloadHistoryPanel"
              x:DataType="vm:DownloadHistoryViewModel">
-    <!-- Download history: videos downloaded, or their size, per day, week or month. Read when first shown. -->
+    <!-- History: videos downloaded or uploaded per day, week or month, or per range of size or length. Read when first shown. -->
     <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.GraphOf}" Width="150"
+                      ItemsSource="{Binding Graphs}" SelectedItem="{Binding SelectedGraph}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryGraphOption">
+                        <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.BarsPer}" Width="150"
+                      IsVisible="{Binding HasPeriod}"
                       ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:HistoryPeriodOption">
@@ -23,12 +32,20 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.DrawAs}" Width="120"
+                      ItemsSource="{Binding Plots}" SelectedItem="{Binding SelectedPlot}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryPlotOption">
+                        <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
             <Button Content="{DynamicResource Loc.DownloadHistory.Refresh}" Classes="SecondaryButton" Padding="10,4"
                     Command="{Binding LoadCommand}" IsEnabled="{Binding !IsLoading}"
                     AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.RefreshHistory}" />
-        </StackPanel>
+        </WrapPanel>
         <Panel Height="170">
-            <controls:HistoryChart x:Name="Chart" Buckets="{Binding Buckets}" ShowsSize="{Binding ShowsSize}"
+            <controls:HistoryChart x:Name="Chart" Buckets="{Binding Buckets}" ShowsSize="{Binding ShowsSize}" IsLine="{Binding IsLine}"
                                    BarBrush="{DynamicResource AccentBrush}" HighlightBrush="{DynamicResource AccentHoverBrush}"
                                    AxisBrush="{DynamicResource BorderStrongBrush}" TextBrush="{DynamicResource TextTertiaryBrush}"
                                    AutomationProperties.Name="{DynamicResource Loc.DownloadHistory.Graph}" />

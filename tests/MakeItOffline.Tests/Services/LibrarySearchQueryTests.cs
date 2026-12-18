@@ -283,4 +283,95 @@ public sealed class LibrarySearchQueryTests : IAsyncLifetime
         query.MatchesPatterns(text, null, null).Should().BeFalse();
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
     }
+
+    [Fact]
+    public void CommentsField_ShouldBeLookedForOnlyInTheComments()
+    {
+        var query = LibrarySearchQuery.Parse("comments:\"great talk\" cats");
+
+        query.UsesComments.Should().BeTrue();
+        query.MatchExpression.Should().Be("\"cats\"*", "the comment words are matched in the comments' own index");
+        query.Groups.Should().HaveCount(2);
+        query.CommentExpression(query.Groups[0]).Should().Be("\"great talk\"");
+        query.MainExpression(query.Groups[0]).Should().BeNull();
+        query.CommentExpression(query.Groups[1]).Should().BeNull("comments are not chosen for words without a field");
+        LibrarySearchQuery.Parse("comment:x").UsesComments.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WordsWithoutAField_ShouldBeLookedForInTheChosenParts()
+    {
+        LibrarySearchQuery.Parse("cats", SearchFields.Titles).MatchExpression.Should().Be("Title : \"cats\"*");
+        LibrarySearchQuery.Parse("cats", SearchFields.Titles | SearchFields.Uploaders).MatchExpression.Should()
+            .Be("{Title Uploader} : \"cats\"*");
+        LibrarySearchQuery.Parse("cats", SearchFields.Default).MatchExpression.Should().Be("\"cats\"*");
+        LibrarySearchQuery.Parse("cats", SearchFields.None).MatchExpression.Should().Be("\"cats\"*", "nothing chosen searches the video's own text");
+        LibrarySearchQuery.Parse("title:cats", SearchFields.Comments).MatchExpression.Should().Be("Title : \"cats\"*", "a field name still picks its part");
+    }
+
+    [Fact]
+    public void CommentsChosen_ShouldLookForEveryWordInTheCommentsToo()
+    {
+        var query = LibrarySearchQuery.Parse("cats -dogs", SearchFields.Default | SearchFields.Comments);
+
+        query.UsesComments.Should().BeTrue();
+        query.MainExpression(query.Groups[0]).Should().Be("\"cats\"*");
+        query.CommentExpression(query.Groups[0]).Should().Be("\"cats\"*");
+        query.ExcludeExpression.Should().Be("\"dogs\"*");
+        query.ExcludeCommentExpression.Should().Be("\"dogs\"*");
+        LibrarySearchQuery.Parse("cats").UsesComments.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Patterns_ShouldLookInTheCommentsWhenChosen()
+    {
+        var any = LibrarySearchQuery.Parse("/fav(ou)?rite/", SearchFields.Default | SearchFields.Comments);
+        var comments = LibrarySearchQuery.Parse("comments:/fav(ou)?rite/");
+
+        any.MatchesPatterns("Intro", null, null, "my favourite part").Should().BeTrue();
+        comments.MatchesPatterns("favourite", null, null, "nothing").Should().BeFalse();
+        comments.MatchesPatterns(null, null, null, "favorite").Should().BeTrue();
+        comments.UsesComments.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("cats", SearchFields.Titles | SearchFields.Descriptions)]
+    [InlineData("\"a phrase\" OR b -c", SearchFields.Uploaders | SearchFields.Comments)]
+    [InlineData("comments:\"\" title:x", SearchFields.Titles)]
+    [InlineData("comment:'; DROP TABLE Videos; --", SearchFields.Default)]
+    public async Task ChosenParts_ShouldGiveValidQueries_ForBothIndexes(string input, SearchFields fields)
+    {
+        foreach (var sql in new[]
+                 {
+                     "CREATE TABLE VideoCommentTexts (VideoId INTEGER PRIMARY KEY, Text TEXT)",
+                     LibraryIndexSetup.CommentsSearchTableSql
+                 })
+        {
+            await using var command = _connection.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var query = LibrarySearchQuery.Parse(input, fields);
+        foreach (var group in query.Groups)
+        {
+            if (query.MainExpression(group) is { } main)
+                await MatchAsync(main);
+            if (query.CommentExpression(group) is { } comment)
+                await MatchCommentsAsync(comment);
+        }
+
+        if (query.ExcludeExpression is { } exclude)
+            await MatchAsync(exclude);
+        if (query.ExcludeCommentExpression is { } excludeComment)
+            await MatchCommentsAsync(excludeComment);
+    }
+
+    private async Task MatchCommentsAsync(string expression)
+    {
+        await using var command = _connection.CreateCommand();
+        command.CommandText = $"SELECT COUNT(*) FROM {LibraryIndexSetup.CommentsSearchTable} WHERE {LibraryIndexSetup.CommentsSearchTable} MATCH $q";
+        command.Parameters.AddWithValue("$q", expression);
+        await command.ExecuteScalarAsync();
+    }
 }

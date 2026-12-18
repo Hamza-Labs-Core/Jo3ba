@@ -30,6 +30,13 @@ public static class SettingsDefaults
                 settings.ConfirmBeforeClearQueue = defaults.ConfirmBeforeClearQueue;
                 settings.ContinuousScrollMode = defaults.ContinuousScrollMode;
                 settings.EnableHoverPreview = defaults.EnableHoverPreview;
+                settings.LibraryCardSize = defaults.LibraryCardSize;
+                settings.RecentViewDays = defaults.RecentViewDays;
+                settings.DragVideoFilePath = defaults.DragVideoFilePath;
+                settings.DragVideoUrl = defaults.DragVideoUrl;
+                settings.DragVideoName = defaults.DragVideoName;
+                settings.DragThumbnailPath = defaults.DragThumbnailPath;
+                settings.DragSeparator = defaults.DragSeparator;
                 settings.VideoPlayer = defaults.VideoPlayer;
                 settings.ExternalPlayerPath = defaults.ExternalPlayerPath;
                 settings.ExternalPlayerArguments = defaults.ExternalPlayerArguments;

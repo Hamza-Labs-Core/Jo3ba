@@ -235,6 +235,10 @@
                                   ToolTip.Tip="{DynamicResource Loc.SourceExport.ChannelTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ExportLibraryItemCommand}"
                                   CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.DownloadHistory.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.DownloadHistory.MenuItemChannelTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowLibraryItemHistoryCommand}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Channel.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                   ToolTip.Tip="{DynamicResource Loc.Library.ChooseWhetherNewVideosFrom2}"
@@ -398,6 +402,10 @@
                         <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
                                   ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ExportLibraryItemCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.DownloadHistory.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.DownloadHistory.MenuItemPlaylistTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowLibraryItemHistoryCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
@@ -630,6 +638,9 @@
               <MenuItem Header="{DynamicResource Loc.Library.FindDuplicates}"
                         Command="{Binding FindDuplicatesCommand}"
                         ToolTip.Tip="{DynamicResource Loc.Library.TheSameVideoMoreThan}" />
+              <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}"
+                        Command="{Binding TidyFilesCommand}"
+                        ToolTip.Tip="{DynamicResource Loc.Tidy.MenuItemTip}" />
               <MenuItem Header="{DynamicResource Loc.Library.RepairSplit}"
                         Command="{Binding RepairSplitDownloadsCommand}"
                         ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeDownloadsSplit}" />
@@ -739,6 +750,27 @@
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.WhileSearchingTheListIs}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.ChineseAndJapaneseAreSearched}" />
                 <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.FiltersUploaderLengthSizeDates}" />
+                <TextBlock TextWrapping="Wrap" Text="{DynamicResource Loc.Library.CommentsSearchHelp}" />
+                <TextBlock Text="{DynamicResource Loc.Library.SearchIn}" FontWeight="Bold" Margin="0,4,0,0" />
+                <WrapPanel x:Name="SearchInFields" ItemSpacing="12" LineSpacing="4">
+                  <CheckBox x:Name="SearchInTitlesBox"
+                            Content="{DynamicResource Loc.Library.SearchInTitles}"
+                            AutomationProperties.Name="{DynamicResource Loc.Library.SearchInTitles}"
+                            IsChecked="{Binding SearchInTitles}" />
+                  <CheckBox x:Name="SearchInDescriptionsBox"
+                            Content="{DynamicResource Loc.Library.SearchInDescriptions}"
+                            AutomationProperties.Name="{DynamicResource Loc.Library.SearchInDescriptions}"
+                            IsChecked="{Binding SearchInDescriptions}" />
+                  <CheckBox x:Name="SearchInUploadersBox"
+                            Content="{DynamicResource Loc.Library.SearchInUploaders}"
+                            AutomationProperties.Name="{DynamicResource Loc.Library.SearchInUploaders}"
+                            IsChecked="{Binding SearchInUploaders}" />
+                  <CheckBox x:Name="SearchInCommentsBox"
+                            Content="{DynamicResource Loc.Library.SearchInComments}"
+                            AutomationProperties.Name="{DynamicResource Loc.Library.SearchInComments}"
+                            ToolTip.Tip="{DynamicResource Loc.Library.SearchInCommentsTip}"
+                            IsChecked="{Binding SearchInComments}" />
+                </WrapPanel>
               </StackPanel>
             </Flyout>
           </Button.Flyout>
@@ -1772,10 +1804,20 @@
           <ScrollViewer.KeyBindings>
             <KeyBinding Gesture="Delete" Command="{Binding RemoveWithDeleteKeyCommand}" />
           </ScrollViewer.KeyBindings>
+          <!-- Rows of cards in a virtualising panel: only the rows on screen get controls, however many videos are loaded -->
+          <ItemsControl x:Name="GalleryRowsControl" ItemsSource="{Binding GalleryRows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:GalleryRow">
           <ItemsControl ItemsSource="{Binding Videos}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <WrapPanel />
+                <StackPanel Orientation="Horizontal" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
 
@@ -1783,9 +1825,9 @@
               <DataTemplate DataType="models:Video">
                 <!-- Gallery Card (Adapts cleanly to Cinema Vault A, Archival Deck B, and Studio C) -->
                 <Border Classes="VaultCard"
-                        Classes.Archival="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).IsArchivalDeckLayout}"
-                        Width="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).CardWidth}"
-                        Height="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).CardHeight}"
+                        Classes.Archival="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).IsArchivalDeckLayout}"
+                        Width="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).CardWidth}"
+                        Height="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).CardHeight}"
                         Padding="0"
                         Margin="0,0,12,12"
                         PointerPressed="GalleryCard_PointerPressed"
@@ -1805,24 +1847,24 @@
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenInMirrorCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenInMirrorCommand}"
                                 CommandParameter="{Binding}"
-                                IsVisible="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
+                                IsVisible="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Action.Rename}"
                                 ToolTip.Tip="{DynamicResource Loc.Rename.VideoTip}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RenameVideoCommand}"
                                 CommandParameter="{Binding}" />
                       <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
                                 CommandParameter="{Binding}" />
                       <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FolderId, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="{DynamicResource Loc.Library.Tags}"
@@ -1837,122 +1879,122 @@
                                 IsVisible="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).IsViewingCollection}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsWatched}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkWatchedCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkWatchedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsWatched}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsUnwatched}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkUnwatchedCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkUnwatchedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWatched}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotNew}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkNotNewCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkNotNewCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsNew}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsDownloaded}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkDownloadedCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkDownloadedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsDownloaded}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotDownloaded}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkNotDownloadedCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkNotDownloadedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsDownloaded}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Library.AddToWatchLater}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToWatchLaterCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).AddToWatchLaterCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding !IsWatchLater}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.TartubeCallsThisWaitingIt}" />
                       <MenuItem Header="{DynamicResource Loc.Library.RemoveFromWatchLater}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveFromWatchLaterCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveFromWatchLaterCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding IsWatchLater}" />
                       <MenuItem Header="{DynamicResource Loc.Library.Bookmark}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).BookmarkCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).BookmarkCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding !IsBookmarked}" />
                       <MenuItem Header="{DynamicResource Loc.Library.RemoveBookmark}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveBookmarkCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveBookmarkCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding IsBookmarked}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Action.RefreshMetadata}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
                       <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Comments.MenuCommentsTip}" />
                       <MenuItem Header="{DynamicResource Loc.Comments.GetComments}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).GetCommentsCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).GetCommentsCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="{DynamicResource Loc.Comments.GetCommentsTip}" />
                       <MenuItem Header="{DynamicResource Loc.Timestamps.MenuTimestamps}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ShowTimestampsCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowTimestampsCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Timestamps.MenuTimestampsTip}" />
                       <MenuItem Header="{DynamicResource Loc.Clips.MenuCreateClips}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).CreateClipsCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).CreateClipsCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="{DynamicResource Loc.Clips.MenuCreateClipsTip}" />
                       <MenuItem Header="{DynamicResource Loc.Clips.MenuRemoveSlices}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RemoveSlicesCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveSlicesCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="{DynamicResource Loc.Clips.MenuRemoveSlicesTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenConvertVideoCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.ConvertThisVideoToMP4}" />
                       <MenuItem Header="{DynamicResource Loc.Library.RecordLivestream}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RecordLivestreamCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RecordLivestreamCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWaitingLivestream}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ArchiveCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ArchiveCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsArchived}" />
                       <MenuItem Header="{DynamicResource Loc.Library.Unarchive}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).UnarchiveCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).UnarchiveCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsArchived}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MoveToTemporary}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MoveToTemporaryCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MoveToTemporaryCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding !IsTemporary}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.MoveToTemporaryTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.KeepTemporary}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).KeepTemporaryCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).KeepTemporaryCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsTemporary}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.KeepTemporaryTip}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsMissing}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).MarkMissingCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkMissingCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding !IsMissing}" />
                       <MenuItem Header="{DynamicResource Loc.Library.ClearMissingMark}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ClearMissingCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ClearMissingCommand}"
                                 CommandParameter="{Binding}"
                                 IsVisible="{Binding IsMissing}" />
                       <MenuItem Header="{DynamicResource Loc.Library.DownloadAgain}"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsFileRemoved}" />
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Library.RemoveFromLibraryMenu}"
                                 InputGesture="Delete"
-                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
                                 CommandParameter="{Binding}" />
                     </ContextMenu>
                   </Border.ContextMenu>
-                  <Grid RowDefinitions="126,*">
-                    <!-- Thumbnail Section with overlay trigger -->
-                    <Panel Grid.Row="0">
+                  <Grid RowDefinitions="Auto,*">
+                    <!-- Thumbnail Section with overlay trigger; its height follows the card size -->
+                    <Panel Grid.Row="0" Height="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).CardThumbnailHeight}">
                       <Border x:Name="ThumbnailSection"
                               Background="{DynamicResource SecondaryBackgroundBrush}"
                               ClipToBounds="True">
@@ -2146,7 +2188,7 @@
                                             HorizontalAlignment="Center"
                                             Spacing="0">
                                   <!-- Download -->
-                                  <Button Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
+                                  <Button Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                           CommandParameter="{Binding}"
                                           Background="Transparent"
                                           BorderThickness="0"
@@ -2161,7 +2203,7 @@
                                   </Button>
 
                                   <!-- Open in Browser -->
-                                  <Button Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
+                                  <Button Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                                           CommandParameter="{Binding}"
                                           Background="Transparent"
                                           BorderThickness="0"
@@ -2174,7 +2216,7 @@
                                   </Button>
 
                                   <!-- Open Folder -->
-                                  <Button Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenVideoFolderCommand}"
+                                  <Button Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenVideoFolderCommand}"
                                           CommandParameter="{Binding}"
                                           Background="Transparent"
                                           BorderThickness="0"
@@ -2188,7 +2230,7 @@
                                   </Button>
 
                                   <!-- Delete -->
-                                  <Button Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
+                                  <Button Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RequestDeleteVideoCommand}"
                                           CommandParameter="{Binding}"
                                           Background="Transparent"
                                           BorderThickness="0"
@@ -2215,7 +2257,7 @@
                               Padding="4"
                               CornerRadius="4"
                               Cursor="Hand"
-                              Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ToggleFavoriteCommand}"
+                              Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ToggleFavoriteCommand}"
                               CommandParameter="{Binding}"
                               ToolTip.Tip="{DynamicResource Loc.Library.ToggleFavorite2}">
                         <Panel>
@@ -2258,6 +2300,9 @@
                   </Grid>
 
                 </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

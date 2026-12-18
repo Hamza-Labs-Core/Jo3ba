@@ -554,6 +554,19 @@ public partial class LibraryViewModel
             ? SelectedVideos.Select(v => v.Id).ToList()
             : [video.Id];
 
+    /// <summary>What dragging these videos into another app gives it, from the choices in Settings (LI33).</summary>
+    public VideoDragPayload BuildDragPayload(IReadOnlyList<int> videoIds)
+    {
+        var videos = Videos.Concat(SelectedVideos)
+            .Where(v => videoIds.Contains(v.Id))
+            .DistinctBy(v => v.Id)
+            .ToList();
+        var payload = VideoDragPayload.Build(videos, VideoDragOptions.From(CurrentSettings));
+        _logger.LogInformation("Dragging {Count} videos out of Jo3ba: {Files} files, {Characters} characters of text",
+            videos.Count, payload.Files.Count, payload.Text.Length);
+        return payload;
+    }
+
     /// <summary>Adds dragged videos to a library folder, as "Add to library folder" does. Files on disk are not moved.</summary>
     public async Task DropVideosOnLibraryFolderAsync(IReadOnlyList<int> videoIds, FolderViewModel folder)
     {

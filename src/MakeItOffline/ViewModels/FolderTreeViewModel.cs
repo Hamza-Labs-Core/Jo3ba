@@ -418,6 +418,21 @@ public partial class FolderTreeViewModel : ViewModelBase
         ExportRequested?.Invoke(this, folder);
     }
 
+    /// <summary>Raised by Download history… in a library folder's menu; the Library shows the folder's history graphs.</summary>
+    public event EventHandler<FolderViewModel>? HistoryRequested;
+
+    /// <summary>Download history…: the history graphs of the library folder, its subfolders and what is in them.</summary>
+    [RelayCommand]
+    private void ShowFolderHistory(FolderViewModel? folder)
+    {
+        folder ??= SelectedFolder;
+        if (folder == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "ShowLibraryFolderHistory", FolderId = folder.Id, folder.Name });
+        HistoryRequested?.Invoke(this, folder);
+    }
+
     /// <summary>Raised by Export… in the menu of a channel or playlist in the tree; the Library asks where and writes the file.</summary>
     public event EventHandler<LibraryFolderSourceViewModel>? ExportSourceRequested;
 

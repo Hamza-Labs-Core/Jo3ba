@@ -17,9 +17,15 @@ public sealed class DownloadHistoryViewModelTests
     {
         public List<(int? Channel, HistoryPeriod Period)> Reads { get; } = [];
 
-        public Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default)
+        public List<(HistoryScope Scope, HistoryGraph Graph)> Graphs { get; } = [];
+
+        public Task<IReadOnlyList<HistoryBucket>> GetAsync(HistoryScope scope, HistoryGraph graph, HistoryPeriod period,
+            CancellationToken cancellationToken = default)
         {
-            Reads.Add((channelId, period));
+            Reads.Add((scope.Kind == HistoryScopeKind.Channel ? scope.Id : null, period));
+            Graphs.Add((scope, graph));
+            if (graph is HistoryGraph.FileSize or HistoryGraph.Duration)
+                return Task.FromResult(HistoryCategories.Build(graph, [(0, 3, 300L)]));
             IReadOnlyList<HistoryBucket> buckets = Enumerable.Range(0, DownloadHistoryBuckets.BarCount(period))
                 .Select(i => new HistoryBucket(new DateTime(2026, 1, 1).AddDays(i), period, i == 0 ? 2 : 0, i == 0 ? 1024 : 0))
                 .ToList();
@@ -70,6 +76,36 @@ public sealed class DownloadHistoryViewModelTests
 
         history.Reads.Should().BeEmpty();
         graph.IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AnotherGraph_ShouldReadIt_ForTheSameScope()
+    {
+        var history = new FakeHistory();
+        var graph = new DownloadHistoryViewModel(history, HistoryScope.Playlist(7));
+        await graph.EnsureLoadedAsync();
+
+        graph.SelectedGraph = graph.Graphs.Single(g => g.Graph == HistoryGraph.FileSize);
+        await AwaitReadsAsync(history, 2);
+        for (var i = 0; i < 100 && graph.IsLoading; i++)
+            await Task.Delay(10);
+
+        history.Graphs.Should().Equal((HistoryScope.Playlist(7), HistoryGraph.Downloads), (HistoryScope.Playlist(7), HistoryGraph.FileSize));
+        graph.HasPeriod.Should().BeFalse("sizes are counted over all the videos, not per day");
+        graph.Buckets.Should().HaveCount(HistoryCategories.SizeLimits.Count + 1);
+        graph.SummaryText.Should().Be($"3 videos, {DiskSpace.Format(300)}");
+    }
+
+    [Fact]
+    public void DrawAsLine_ShouldNotReadAgain()
+    {
+        var history = new FakeHistory();
+        var graph = new DownloadHistoryViewModel(history, HistoryScope.Library);
+
+        graph.SelectedPlot = graph.Plots.Single(p => p.IsLine);
+
+        graph.IsLine.Should().BeTrue();
+        history.Reads.Should().BeEmpty();
     }
 
     private static async Task AwaitReadsAsync(FakeHistory history, int count)

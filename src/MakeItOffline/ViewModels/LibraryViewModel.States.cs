@@ -75,6 +75,24 @@ public partial class LibraryViewModel
 
     private AppSettings? CurrentSettings => _settings ?? App.ServiceProvider?.GetService<AppSettings>();
 
+    /// <summary>The start of the Recent view now, from its days in Settings (LI5).</summary>
+    internal DateTime RecentSince() => CurrentSettings is { } settings
+        ? LibraryShowFilter.RecentSince(DateTime.UtcNow, settings.RecentViewDays, settings.LastDownloadSessionStartedAt)
+        : LibraryShowFilter.RecentSince(DateTime.UtcNow);
+
+    /// <summary>The Recent view's days or its download session changed: its tip, count and videos follow.</summary>
+    private void OnRecentRuleChanged()
+    {
+        var days = CurrentSettings?.RecentViewDays ?? LibraryShowFilter.DefaultRecentDays;
+        foreach (var view in SystemViews.Where(v => v.Show == LibraryShow.Recent))
+            view.Tip = LibraryShowFilter.RecentTip(days);
+
+        _logger.LogInformation("Recent view: {Days} days (0 = since the latest download session)", days);
+        _ = RefreshSystemViewCountsAsync();
+        if (Show == LibraryShow.Recent)
+            ChooseShow(LibraryShow.Recent);
+    }
+
     private async Task SaveSettingsAsync(AppSettings settings)
     {
         try
@@ -116,7 +134,7 @@ public partial class LibraryViewModel
     /// <summary>Sets the filters that "Show" choices had before the system views, so they stay in step.</summary>
     private void ApplyShowFlags(LibraryShow show)
     {
-        var filter = LibraryShowFilter.Apply(new LibraryFilter(), show, DateTime.UtcNow);
+        var filter = LibraryShowFilter.Apply(new LibraryFilter(), show, DateTime.UtcNow, RecentSince());
         IsFavoritesFilter = filter.FavoritesOnly;
         IsLivestreamsFilter = filter.LivestreamsOnly;
         IsArchivedFilter = filter.ArchivedOnly;
@@ -129,7 +147,7 @@ public partial class LibraryViewModel
     /// <summary>The parts of the filter that only the system views have: new, watch later, bookmarks, recent, unsorted.</summary>
     private LibraryFilter WithShowOnlyParts(LibraryFilter filter)
     {
-        var shown = LibraryShowFilter.Apply(new LibraryFilter(), Show, DateTime.UtcNow);
+        var shown = LibraryShowFilter.Apply(new LibraryFilter(), Show, DateTime.UtcNow, RecentSince());
         return filter with
         {
             NewOnly = shown.NewOnly,
@@ -173,7 +191,8 @@ public partial class LibraryViewModel
         {
             var version = ++_countsVersion;
             var scope = LibraryShowFilter.Apply(CurrentFilter, LibraryShow.All, DateTime.UtcNow);
-            var counts = await UiThread.QueryAsync("library view counts", () => _videoRepository.GetSystemViewCountsAsync(scope),
+            var recentSince = RecentSince();
+            var counts = await UiThread.QueryAsync("library view counts", () => _videoRepository.GetSystemViewCountsAsync(scope, recentSince),
                 IsOnUiThread) ?? SystemViewCounts.Empty;
             if (version != _countsVersion)
                 return;

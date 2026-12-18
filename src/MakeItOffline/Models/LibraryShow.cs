@@ -35,14 +35,18 @@ public enum LibraryShow
 /// </summary>
 public static class LibraryShowFilter
 {
-    /// <summary>"Recent" is what was downloaded in the last this many days.</summary>
-    public const int RecentDays = 7;
+    /// <summary>"Recent" is what was downloaded in the last this many days, unless Settings says otherwise.</summary>
+    public const int DefaultRecentDays = 7;
+
+    /// <summary>The most days the Recent view can cover.</summary>
+    public const int MaxRecentDays = 365;
 
     /// <summary>
     /// The filter with the Show parts set for <paramref name="show"/> and every other Show part cleared.
     /// Channel, playlist, library folder and search are kept.
     /// </summary>
-    public static LibraryFilter Apply(LibraryFilter filter, LibraryShow show, DateTime utcNow)
+    /// <param name="recentSince">The start of the Recent view (<see cref="RecentSince"/>); the default 7 days when null.</param>
+    public static LibraryFilter Apply(LibraryFilter filter, LibraryShow show, DateTime utcNow, DateTime? recentSince = null)
     {
         var cleared = filter with
         {
@@ -79,7 +83,7 @@ public static class LibraryShowFilter
             LibraryShow.New => cleared with { NewOnly = true },
             LibraryShow.WatchLater => cleared with { WatchLaterOnly = true },
             LibraryShow.Bookmarks => cleared with { BookmarksOnly = true },
-            LibraryShow.Recent => cleared with { DownloadedSince = RecentSince(utcNow) },
+            LibraryShow.Recent => cleared with { DownloadedSince = recentSince ?? RecentSince(utcNow) },
             LibraryShow.Unsorted => cleared with { UnsortedOnly = true },
             LibraryShow.Missing => cleared with { MissingOnly = true },
             LibraryShow.VideoClips => cleared with { ClipsOnly = true },
@@ -88,8 +92,23 @@ public static class LibraryShowFilter
         };
     }
 
-    /// <summary>The start of the "Recent" view.</summary>
-    public static DateTime RecentSince(DateTime utcNow) => utcNow.AddDays(-RecentDays);
+    /// <summary>
+    /// The start of the "Recent" view: <paramref name="days"/> days ago, or, when <paramref name="days"/> is 0, the start
+    /// of the latest download session (Tartube empties its Recent folder when a download operation starts). Before any
+    /// session, nothing is recent.
+    /// </summary>
+    public static DateTime RecentSince(DateTime utcNow, int days = DefaultRecentDays, DateTime? sessionStartUtc = null)
+    {
+        if (days > 0)
+            return utcNow.AddDays(-Math.Min(days, MaxRecentDays));
+
+        return sessionStartUtc is { } start && start <= utcNow ? start : utcNow;
+    }
+
+    /// <summary>The Recent view's tip for the days chosen in Settings.</summary>
+    public static string RecentTip(int days) => days > 0
+        ? Services.Loc.F("SystemViewItem.DownloadedInTheLastDays", Math.Min(days, MaxRecentDays))
+        : Services.Loc.T("SystemViewItem.DownloadedSinceSession");
 }
 
 /// <summary>
