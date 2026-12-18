@@ -56,6 +56,33 @@ public sealed partial class LibraryIndexSetup
             "INSERT INTO videos_fts(rowid, Title, Description, Uploader) VALUES (new.Id, new.Title, new.Description, new.Uploader); END")
     ];
 
+    /// <summary>The full-text index of the saved comments (SE4), kept apart so the videos' own index is never rebuilt for it.</summary>
+    public const string CommentsSearchTable = "video_comments_fts";
+
+    /// <summary>
+    /// The comments' full-text index: its rows are the rows of <c>VideoCommentTexts</c>, by video id, with the same
+    /// tokenizer and prefixes as the videos' index. If the columns or tokenizer change, it is made again on start.
+    /// </summary>
+    internal const string CommentsSearchTableSql =
+        "CREATE VIRTUAL TABLE video_comments_fts USING fts5(Text, content='VideoCommentTexts', content_rowid='VideoId', " +
+        "tokenize='unicode61 remove_diacritics 2', prefix='2 3')";
+
+    /// <summary>Keep the comments' index in step with <c>VideoCommentTexts</c>.</summary>
+    internal static IReadOnlyList<(string Name, string Sql)> CommentsSearchTriggers { get; } =
+    [
+        ("video_comments_fts_ai",
+            "CREATE TRIGGER IF NOT EXISTS video_comments_fts_ai AFTER INSERT ON VideoCommentTexts BEGIN " +
+            "INSERT INTO video_comments_fts(rowid, Text) VALUES (new.VideoId, new.Text); END"),
+        ("video_comments_fts_ad",
+            "CREATE TRIGGER IF NOT EXISTS video_comments_fts_ad AFTER DELETE ON VideoCommentTexts BEGIN " +
+            "INSERT INTO video_comments_fts(video_comments_fts, rowid, Text) VALUES ('delete', old.VideoId, old.Text); END"),
+        ("video_comments_fts_au",
+            "CREATE TRIGGER IF NOT EXISTS video_comments_fts_au AFTER UPDATE OF Text ON VideoCommentTexts " +
+            "WHEN old.Text IS NOT new.Text BEGIN " +
+            "INSERT INTO video_comments_fts(video_comments_fts, rowid, Text) VALUES ('delete', old.VideoId, old.Text); " +
+            "INSERT INTO video_comments_fts(rowid, Text) VALUES (new.VideoId, new.Text); END")
+    ];
+
     /// <summary>
     /// The indexes this adds. The migrations made some of them, but databases whose tables were added by
     /// <see cref="SchemaRepair"/> may lack them.
@@ -119,6 +146,19 @@ public sealed partial class LibraryIndexSetup
     /// <summary>After <see cref="RunAsync"/>: the search index is missing and should be built in the background.</summary>
     public bool SearchIndexPending { get; private set; }
 
+    /// <summary>Whether the comments' search index exists; until then searches of comments use LIKE.</summary>
+    public static async Task<bool> IsCommentsSearchIndexReadyAsync(MakeItOfflineDbContext context)
+    {
+        if (!context.Database.IsSqlite())
+            return false;
+
+        var count = await context.Database
+            .SqlQuery<int>($"SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name = {CommentsSearchTable}")
+            .SingleAsync()
+            .ConfigureAwait(false);
+        return count > 0;
+    }
+
     /// <summary>Whether the search index exists and is complete; until then searches use LIKE.</summary>
     public static async Task<bool> IsSearchIndexReadyAsync(MakeItOfflineDbContext context)
     {
@@ -164,6 +204,7 @@ public sealed partial class LibraryIndexSetup
             }
 
             await SetUpSearchIndexAsync(connection, created).ConfigureAwait(false);
+            await SetUpCommentsSearchIndexAsync(connection, created).ConfigureAwait(false);
         }
         finally
         {
@@ -225,6 +266,17 @@ public sealed partial class LibraryIndexSetup
             var videos = await CountVideosAsync(connection, transaction).ConfigureAwait(false);
             await transaction.CommitAsync().ConfigureAwait(false);
 
+            // The comments' index too: made again if missing, refilled otherwise
+            if (await HasExpectedTableAsync(connection, CommentsSearchTable, CommentsSearchTableSql).ConfigureAwait(false))
+            {
+                await ExecuteAsync(connection, "INSERT INTO video_comments_fts(video_comments_fts) VALUES ('rebuild')", noTimeout: true)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await SetUpCommentsSearchIndexAsync(connection, []).ConfigureAwait(false);
+            }
+
             _logger.LogInformation("Search index rebuilt in {Elapsed} ms: {Videos} videos", watch.ElapsedMilliseconds, videos);
             return new SearchIndexResult(true, videos, watch.ElapsedMilliseconds);
         }
@@ -259,6 +311,67 @@ public sealed partial class LibraryIndexSetup
             // Without the index, searches use LIKE as before
             _logger.LogError(ex, "Could not set up the search index: {Error}", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Makes the comments' index when it is missing or was made differently, filled from <c>VideoCommentTexts</c>, in one
+    /// transaction. Comments are only there once read, so this is quick on start.
+    /// </summary>
+    private async Task SetUpCommentsSearchIndexAsync(SqliteConnection connection, List<string> created)
+    {
+        try
+        {
+            if (!await ExistsAsync(connection, "table", "VideoCommentTexts").ConfigureAwait(false))
+            {
+                _logger.LogWarning("The comments' search index waits for the table VideoCommentTexts");
+                return;
+            }
+
+            if (await HasExpectedTableAsync(connection, CommentsSearchTable, CommentsSearchTableSql).ConfigureAwait(false)
+                && await AllExistAsync(connection, CommentsSearchTriggers).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            var watch = Stopwatch.StartNew();
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync().ConfigureAwait(false);
+            foreach (var trigger in CommentsSearchTriggers)
+                await ExecuteAsync(connection, "DROP TRIGGER IF EXISTS " + trigger.Name, transaction).ConfigureAwait(false);
+            await ExecuteAsync(connection, "DROP TABLE IF EXISTS " + CommentsSearchTable, transaction).ConfigureAwait(false);
+            await ExecuteAsync(connection, CommentsSearchTableSql, transaction).ConfigureAwait(false);
+            foreach (var trigger in CommentsSearchTriggers)
+                await ExecuteAsync(connection, trigger.Sql, transaction).ConfigureAwait(false);
+            await ExecuteAsync(connection, "INSERT INTO video_comments_fts(video_comments_fts) VALUES ('rebuild')", transaction, noTimeout: true)
+                .ConfigureAwait(false);
+            await transaction.CommitAsync().ConfigureAwait(false);
+            created.Add(CommentsSearchTable);
+            _logger.LogInformation("Comments' search index built in {Elapsed} ms", watch.ElapsedMilliseconds);
+        }
+        catch (SqliteException ex)
+        {
+            // Without it, searches of comments use LIKE
+            _logger.LogError(ex, "Could not set up the comments' search index: {Error}", ex.Message);
+        }
+    }
+
+    private static async Task<bool> AllExistAsync(SqliteConnection connection, IEnumerable<(string Name, string Sql)> triggers)
+    {
+        foreach (var trigger in triggers)
+        {
+            if (!await ExistsAsync(connection, "trigger", trigger.Name).ConfigureAwait(false))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static async Task<bool> HasExpectedTableAsync(SqliteConnection connection, string name, string expectedSql)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = $name";
+        command.Parameters.AddWithValue("$name", name);
+        var sql = await command.ExecuteScalarAsync().ConfigureAwait(false) as string;
+        return sql != null && Normalize(sql) == Normalize(expectedSql);
     }
 
     /// <summary>The table exists as this version makes it, with all its triggers.</summary>

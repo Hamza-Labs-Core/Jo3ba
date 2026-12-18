@@ -56,6 +56,7 @@ public partial class LibraryView : UserControl
                 viewModel.FiltersRestored += OnFiltersRestored;
                 viewModel.PageLoaded -= OnPageLoaded;
                 viewModel.PageLoaded += OnPageLoaded;
+                UpdateGalleryWidth();
             }
         };
         SetupDragAndDrop();
@@ -271,6 +272,10 @@ public partial class LibraryView : UserControl
             // Monitor scroll position for continuous scroll (Gallery view)
             _galleryScrollViewer.ScrollChanged -= OnScrollChanged;
             _galleryScrollViewer.ScrollChanged += OnScrollChanged;
+            // As many cards go in a gallery row as fit across
+            _galleryScrollViewer.SizeChanged -= OnGallerySizeChanged;
+            _galleryScrollViewer.SizeChanged += OnGallerySizeChanged;
+            UpdateGalleryWidth();
         }
     }
 
@@ -343,9 +348,9 @@ public partial class LibraryView : UserControl
         if (sender is not ScrollViewer scrollViewer || DataContext is not LibraryViewModel viewModel)
             return;
 
-        // Gallery view uses a non-virtualized WrapPanel; avoid unbounded auto-append there (user can click Load more).
-        if (ReferenceEquals(scrollViewer, _galleryScrollViewer))
-            return;
+        // The gallery's rows are virtualised like the list, so it loads more as it scrolls too
+        if (ReferenceEquals(scrollViewer, _galleryScrollViewer) && e.ViewportDelta.X != 0)
+            UpdateGalleryWidth();
 
         if (!viewModel.ContinuousScrollMode)
             return;
@@ -369,6 +374,19 @@ public partial class LibraryView : UserControl
         {
             _ = viewModel.LoadNextChunkAsync();
         }
+    }
+
+    private void OnGallerySizeChanged(object? sender, SizeChangedEventArgs e) => UpdateGalleryWidth();
+
+    /// <summary>Tells the Library how wide the gallery is, so its rows hold as many cards as fit.</summary>
+    private void UpdateGalleryWidth()
+    {
+        if (_galleryScrollViewer is not { } gallery || DataContext is not LibraryViewModel library)
+            return;
+
+        var width = gallery.Viewport.Width > 0 ? gallery.Viewport.Width : gallery.Bounds.Width;
+        if (width > 0)
+            library.SetGalleryWidth(width);
     }
 
     private void ThumbnailPanel_PointerEntered(object? sender, PointerEventArgs e)

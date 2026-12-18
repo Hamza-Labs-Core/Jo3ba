@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using FluentAssertions;
+using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace MakeItOffline.Tests.Services;
+
+/// <summary>
+/// Tidy files (LI24): a scan lists what it found and would change, nothing changes until applied, and nothing outside
+/// the library's folders is ever touched.
+/// </summary>
+public sealed class LibraryTidyServiceTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"tidy-{Guid.NewGuid():N}");
+    private readonly string _library;
+    private readonly string _channelFolder;
+    private readonly string _elsewhere;
+    private readonly SqliteConnection _connection;
+    private readonly TestDbContextFactory _factory;
+    private readonly FakeProbe _probe = new();
+    private readonly PermanentDelete _trash = new();
+
+    public LibraryTidyServiceTests()
+    {
+        _library = Path.Combine(_root, "Downloads");
+        _channelFolder = Path.Combine(_root, "Channels", "Lectures");
+        _elsewhere = Path.Combine(_root, "Elsewhere");
+        foreach (var folder in new[] { _library, _channelFolder, _elsewhere })
+            Directory.CreateDirectory(folder);
+
+        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        using (var context = new MakeItOfflineDbContext(options))
+            context.Database.EnsureCreated();
+        _factory = new TestDbContextFactory(options);
+    }
+
+    public void Dispose()
+    {
+        _connection.Dispose();
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private sealed class FakeProbe : IMediaDetailProbe
+    {
+        public HashSet<string> Broken { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<string> Probed { get; } = [];
+
+        public Task<MediaProbeDetail?> ProbeAsync(string filePath, double tailFromSeconds, CancellationToken cancellationToken)
+        {
+            Probed.Add(filePath);
+            return Task.FromResult(Broken.Contains(filePath)
+                ? null
+                : new MediaProbeDetail([new ProbedStream("video", false, 10), new ProbedStream("audio", false, 10)], 10, []));
+        }
+    }
+
+    private LibraryTidyService Service(bool probeAvailable = true) =>
+        new(_factory, () => _library, _probe, () => probeAvailable, _trash, null);
+
+    private static string Write(string path, string text = "x")
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private async Task<int> AddVideoAsync(string title, string? file, string? thumbnail = null, string? info = null)
+    {
+        await using var context = _factory.CreateDbContext();
+        var video = new Video
+        {
+            Url = $"https://www.youtube.com/watch?v={Guid.NewGuid():N}",
+            Title = title,
+            FilePath = file,
+            ThumbnailFilePath = thumbnail,
+            InfoJsonPath = info,
+            Status = file == null ? DownloadStatus.Queued : DownloadStatus.Complete,
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Videos.Add(video);
+        await context.SaveChangesAsync();
+        return video.Id;
+    }
+
+    private async Task AddChannelFolderAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        context.Channels.Add(new Channel { Name = "Lectures", Url = "https://www.youtube.com/@lectures", DownloadFolder = _channelFolder, CreatedAt = DateTime.UtcNow });
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Scan_ShouldFindMissingFilesThumbnailsAndInfoFiles_AndChangeNothing()
+    {
+        var complete = Write(Path.Combine(_library, "Complete.mp4"));
+        Write(Path.Combine(_library, "Complete.jpg"));
+        Write(Path.Combine(_library, "Complete.info.json"), "{}");
+        var bare = Write(Path.Combine(_library, "Bare.mp4"));
+        await AddVideoAsync("Complete", complete);
+        var bareId = await AddVideoAsync("Bare", bare);
+        var goneId = await AddVideoAsync("Gone", Path.Combine(_library, "Gone.mp4"));
+        await AddVideoAsync("Not downloaded", null);
+
+        var plan = await Service().ScanAsync(new TidyOptions());
+
+        plan.Videos.Should().Be(3);
+        plan.Items.Select(i => (i.Kind, i.VideoId)).Should().BeEquivalentTo(new[]
+        {
+            (TidyItemKind.NoThumbnail, bareId), (TidyItemKind.NoMetadata, bareId), (TidyItemKind.FileMissing, goneId)
+        });
+        plan.Items.Should().OnlyContain(i => !i.IsChange);
+        Directory.GetFiles(_library).Should().HaveCount(4, "a scan changes nothing");
+    }
+
+    [Fact]
+    public async Task Scan_ShouldPlanDeletingAndMoving_TheChosenKinds()
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        var thumbnail = Write(Path.Combine(_library, "Talk.webp"));
+        var description = Write(Path.Combine(_library, "Talk.description"));
+        var info = Write(Path.Combine(_library, CompanionFilePlacer.DataFolder, "Talk.info.json"), "{}");
+        var annotations = Write(Path.Combine(_library, "Talk.annotations.xml"));
+        var otherVideo = Write(Path.Combine(_library, "Talk.Part2.mp4"));
+        var otherThumbnail = Write(Path.Combine(_library, "Talk.Part2.webp"));
+        await AddVideoAsync("Talk", video, thumbnail, info);
+
+        var plan = await Service().ScanAsync(new TidyOptions
+        {
+            Thumbnails = TidyFileAction.MoveToSubFolder,
+            Descriptions = TidyFileAction.Delete,
+            InfoFiles = TidyFileAction.MoveNextToVideo,
+            DeleteAnnotations = true
+        });
+
+        plan.Items.Where(i => i.IsChange).Select(i => (i.Kind, i.Path, i.Destination)).Should().BeEquivalentTo(new (TidyItemKind, string, string?)[]
+        {
+            (TidyItemKind.MoveFile, thumbnail, Path.Combine(_library, CompanionFilePlacer.ThumbnailFolder, "Talk.webp")),
+            (TidyItemKind.DeleteFile, description, null),
+            (TidyItemKind.MoveFile, info, Path.Combine(_library, "Talk.info.json")),
+            (TidyItemKind.DeleteFile, annotations, null)
+        });
+        plan.Items.Should().NotContain(i => i.Path == otherThumbnail || i.Path == otherVideo, "Talk.Part2 is another video's");
+    }
+
+    [Fact]
+    public async Task Apply_ShouldMakeTheChanges_AndTheRecordsShouldFollowTheFiles()
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        var thumbnail = Write(Path.Combine(_library, "Talk.jpg"));
+        var info = Write(Path.Combine(_library, "Talk.info.json"), "{}");
+        var id = await AddVideoAsync("Talk", video, thumbnail, info);
+        var service = Service();
+        var plan = await service.ScanAsync(new TidyOptions { Thumbnails = TidyFileAction.MoveToSubFolder, InfoFiles = TidyFileAction.Delete });
+
+        var result = await service.ApplyAsync(plan.Items);
+
+        result.Deleted.Should().Be(1);
+        result.Moved.Should().Be(1);
+        result.Problems.Should().BeEmpty();
+        var moved = Path.Combine(_library, CompanionFilePlacer.ThumbnailFolder, "Talk.jpg");
+        File.Exists(moved).Should().BeTrue();
+        File.Exists(thumbnail).Should().BeFalse();
+        File.Exists(info).Should().BeFalse();
+        File.Exists(video).Should().BeTrue("the video itself is never changed");
+        await using var context = _factory.CreateDbContext();
+        var row = await context.Videos.SingleAsync(v => v.Id == id);
+        row.ThumbnailFilePath.Should().Be(moved);
+        row.InfoJsonPath.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task FilesOutsideTheLibrarysFolders_ShouldNeverBeTouched()
+    {
+        var outside = Write(Path.Combine(_elsewhere, "Stray.mp4"));
+        var outsideThumbnail = Write(Path.Combine(_elsewhere, "Stray.jpg"));
+        await AddVideoAsync("Stray", outside);
+        var service = Service();
+
+        var plan = await service.ScanAsync(new TidyOptions { Thumbnails = TidyFileAction.Delete });
+        var forged = new TidyItem(TidyItemKind.DeleteFile, 1, "Stray", outsideThumbnail);
+        var result = await service.ApplyAsync([forged]);
+
+        plan.Videos.Should().Be(0);
+        plan.Outside.Should().Be(1);
+        plan.Items.Should().BeEmpty();
+        result.Deleted.Should().Be(0);
+        result.Problems.Should().ContainSingle();
+        File.Exists(outsideThumbnail).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ChannelFolders_ShouldBeLibraryFolders()
+    {
+        await AddChannelFolderAsync();
+        var video = Write(Path.Combine(_channelFolder, "Lesson.mp4"));
+        var description = Write(Path.Combine(_channelFolder, "Lesson.description"));
+        await AddVideoAsync("Lesson", video);
+        var service = Service();
+
+        var folders = await service.GetFoldersAsync();
+        var plan = await service.ScanAsync(new TidyOptions { Descriptions = TidyFileAction.Delete, CheckThumbnails = false, CheckMetadata = false });
+
+        folders.Should().HaveCount(2);
+        plan.Items.Should().ContainSingle(i => i.Path == description && i.Kind == TidyItemKind.DeleteFile);
+    }
+
+    [Fact]
+    public async Task Playable_ShouldBeCheckedWithFfprobe_OnlyWhenChosen()
+    {
+        var good = Write(Path.Combine(_library, "Good.mp4"));
+        var broken = Write(Path.Combine(_library, "Broken.mp4"));
+        await AddVideoAsync("Good", good);
+        var brokenId = await AddVideoAsync("Broken", broken);
+        _probe.Broken.Add(broken);
+        var quiet = new TidyOptions { CheckThumbnails = false, CheckMetadata = false };
+
+        (await Service().ScanAsync(quiet)).Items.Should().BeEmpty();
+        _probe.Probed.Should().BeEmpty();
+
+        var plan = await Service().ScanAsync(quiet with { CheckPlayable = true });
+        plan.Items.Should().ContainSingle().Which.Should().Be(new TidyItem(TidyItemKind.Unplayable, brokenId, "Broken", broken));
+
+        _probe.Probed.Clear();
+        (await Service(probeAvailable: false).ScanAsync(quiet with { CheckPlayable = true })).Items.Should().BeEmpty();
+        _probe.Probed.Should().BeEmpty("without ffprobe nothing is said about the files");
+    }
+
+    [Fact]
+    public void Playable_ShouldNeedAPictureOrSound_NotOnlyCoverArt()
+    {
+        LibraryTidyService.IsPlayable(null).Should().BeFalse();
+        LibraryTidyService.IsPlayable(new MediaProbeDetail([new ProbedStream("video", true, null)], null, [])).Should().BeFalse();
+        LibraryTidyService.IsPlayable(new MediaProbeDetail([new ProbedStream("audio", false, 3)], 3, [])).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Apply_ShouldNotOverwrite_AndShouldListWhatItCouldNotDo()
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        var thumbnail = Write(Path.Combine(_library, "Talk.jpg"));
+        await AddVideoAsync("Talk", video, thumbnail);
+        var service = Service();
+        var plan = await service.ScanAsync(new TidyOptions { Thumbnails = TidyFileAction.MoveToSubFolder });
+        Write(Path.Combine(_library, CompanionFilePlacer.ThumbnailFolder, "Talk.jpg"), "already there");
+
+        var result = await service.ApplyAsync(plan.Items);
+
+        result.Moved.Should().Be(0);
+        result.Problems.Should().ContainSingle();
+        File.Exists(thumbnail).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Folders_ShouldBeEachOnce_AndLeaveOutOnesInsideOthers()
+    {
+        Directory.CreateDirectory(Path.Combine(_library, "Sub"));
+
+        var folders = LibraryTidyService.Folders([_library, _library + Path.DirectorySeparatorChar, Path.Combine(_library, "Sub"), _channelFolder,
+            Path.Combine(_root, "Not there"), null, ""]);
+
+        folders.Should().Equal(_library, _channelFolder);
+    }
+
+    [Fact]
+    public async Task ViewModel_ShouldPreviewThenApplyOnlyTheChosenChanges_AfterAsking()
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        var description = Write(Path.Combine(_library, "Talk.description"));
+        var annotations = Write(Path.Combine(_library, "Talk.annotations.xml"));
+        await AddVideoAsync("Talk", video);
+        var dialog = new TidyViewModel(Service()) { DescriptionAction = (int)TidyFileAction.Delete, DeleteAnnotations = true };
+        var changed = 0;
+        dialog.LibraryChanged += () => changed++;
+
+        await dialog.ScanCommand.ExecuteAsync(null);
+        dialog.Rows.Where(r => r.IsChange).Should().HaveCount(2);
+        dialog.Rows.Single(r => r.Item.Path == annotations).IsSelected = false;
+        dialog.ApplyCommand.Execute(null);
+
+        dialog.IsConfirmingApply.Should().BeTrue();
+        File.Exists(description).Should().BeTrue("nothing changes before the change is confirmed");
+        await dialog.ConfirmApplyCommand.ExecuteAsync(null);
+
+        File.Exists(description).Should().BeFalse();
+        File.Exists(annotations).Should().BeTrue("it was left out");
+        changed.Should().Be(1);
+        dialog.Rows.Should().NotContain(r => r.Item.Path == description);
+    }
+}

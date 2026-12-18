@@ -460,6 +460,57 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _enableHoverPreview = true;
 
+    /// <summary>How big the Library's gallery cards and their thumbnails are.</summary>
+    [ObservableProperty]
+    private CardSize _libraryCardSize = CardSize.Small;
+
+    /// <summary>
+    /// What the Library's Recent view shows: videos downloaded in the last this many days, or, when 0, the videos
+    /// downloaded since the latest download session started (Tartube empties its Recent folder then).
+    /// </summary>
+    [ObservableProperty]
+    private int _recentViewDays = LibraryShowFilter.DefaultRecentDays;
+
+    /// <summary>When the latest download session started: the queue began downloading after it had nothing to do.</summary>
+    [ObservableProperty]
+    private DateTime? _lastDownloadSessionStartedAt;
+
+    /// <summary>Dragging videos out of the Library gives their files (and their paths as text).</summary>
+    [ObservableProperty]
+    private bool _dragVideoFilePath = true;
+
+    /// <summary>Dragging videos out of the Library gives their web addresses as text.</summary>
+    [ObservableProperty]
+    private bool _dragVideoUrl;
+
+    /// <summary>Dragging videos out of the Library gives their names as text.</summary>
+    [ObservableProperty]
+    private bool _dragVideoName;
+
+    /// <summary>Dragging videos out of the Library gives the paths of their thumbnails as text.</summary>
+    [ObservableProperty]
+    private bool _dragThumbnailPath;
+
+    /// <summary>A line of dashes goes before each video's text when videos are dragged out of the Library.</summary>
+    [ObservableProperty]
+    private bool _dragSeparator;
+
+    /// <summary>The Library's search box looks in titles.</summary>
+    [ObservableProperty]
+    private bool _searchInTitles = true;
+
+    /// <summary>The Library's search box looks in descriptions.</summary>
+    [ObservableProperty]
+    private bool _searchInDescriptions = true;
+
+    /// <summary>The Library's search box looks in uploaders' names.</summary>
+    [ObservableProperty]
+    private bool _searchInUploaders = true;
+
+    /// <summary>The Library's search box looks in the saved comments.</summary>
+    [ObservableProperty]
+    private bool _searchInComments;
+
     /// <summary>What plays a video from Play, Play All and Shuffle. The built-in player by default.</summary>
     [ObservableProperty]
     private VideoPlayerChoice _videoPlayer = VideoPlayerChoice.BuiltIn;

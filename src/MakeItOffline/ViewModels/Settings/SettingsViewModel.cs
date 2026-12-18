@@ -465,6 +465,32 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The choices of "Card size", in the order of <see cref="CardSize"/> (LI27).</summary>
+    public IReadOnlyList<string> CardSizeChoices { get; } =
+    [
+        Loc.T("Settings.General.CardSizeTiny"), Loc.T("Settings.General.CardSizeSmall"), Loc.T("Settings.General.CardSizeMedium"),
+        Loc.T("Settings.General.CardSizeLarge"), Loc.T("Settings.General.CardSizeEnormous")
+    ];
+
+    /// <summary>The gallery's card size, as the text shown in "Card size".</summary>
+    public string CardSizeChoice
+    {
+        get
+        {
+            var index = (int)Settings.LibraryCardSize;
+            return index >= 0 && index < CardSizeChoices.Count ? CardSizeChoices[index] : CardSizeChoices[(int)CardSize.Small];
+        }
+        set
+        {
+            var index = CardSizeChoices.ToList().IndexOf(value);
+            if (index < 0 || (CardSize)index == Settings.LibraryCardSize)
+                return;
+            Settings.LibraryCardSize = (CardSize)index;
+            _logger.LogInformation("Gallery card size chosen: {CardSize}", Settings.LibraryCardSize);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>Whether a player program is chosen, which shows its path and arguments.</summary>
     public bool IsExternalPlayer => Settings.VideoPlayer == VideoPlayerChoice.External;
 
@@ -520,6 +546,7 @@ public partial class SettingsViewModel : ViewModelBase
 
     private void RefreshPlayer()
     {
+        OnPropertyChanged(nameof(CardSizeChoice));
         OnPropertyChanged(nameof(PlayerChoice));
         OnPropertyChanged(nameof(IsExternalPlayer));
         OnPropertyChanged(nameof(ExternalPlayerPath));

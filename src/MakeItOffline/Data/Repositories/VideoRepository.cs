@@ -636,7 +636,7 @@ public partial class VideoRepository : IVideoRepository
         }
 
         query = ApplyAdvancedFilters(query, filter);
-        var (searched, relevance) = await ApplySearchAsync(context, query, filter.SearchText, useSearchIndex);
+        var (searched, relevance) = await ApplySearchAsync(context, query, filter.SearchText, useSearchIndex, filter.SearchIn);
         query = searched;
 
         if (filter.NewOnly)
@@ -688,7 +688,7 @@ public partial class VideoRepository : IVideoRepository
             _ => query
         };
 
-        query = await ApplyPatternsAsync(query, filter.SearchText);
+        query = await ApplyPatternsAsync(context, query, filter.SearchText, filter.SearchIn);
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText) &&
             (filter.ChannelId != null || filter.PlaylistId != null || filter.LibraryFolderId != null || filter.CollectionId != null))
@@ -728,10 +728,10 @@ public partial class VideoRepository : IVideoRepository
         ) AS w ON w."VideoId" = v."Id"
         """;
 
-    public async Task<Models.SystemViewCounts> GetSystemViewCountsAsync(LibraryFilter? scope = null)
+    public async Task<Models.SystemViewCounts> GetSystemViewCountsAsync(LibraryFilter? scope = null, DateTime? recentSince = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var since = Models.LibraryShowFilter.RecentSince(DateTime.UtcNow);
+        var since = recentSince ?? Models.LibraryShowFilter.RecentSince(DateTime.UtcNow);
         if (scope is { IsEmpty: false })
         {
             // Use the same source, search and advanced predicates as paging, in one aggregate query.
@@ -755,12 +755,12 @@ public partial class VideoRepository : IVideoRepository
             )).SingleOrDefaultAsync() ?? Models.SystemViewCounts.Empty;
         }
 
-        var recentSince = new SqliteParameter("@recentSince", since);
+        var recentSinceParameter = new SqliteParameter("@recentSince", since);
         var complete = new SqliteParameter("@complete", (int)DownloadStatus.Complete);
         var upcoming = new SqliteParameter("@upcoming", (int)VideoLiveStatus.Upcoming);
         var live = new SqliteParameter("@live", (int)VideoLiveStatus.Live);
         var rows = await context.Database
-            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSince, complete, upcoming, live)
+            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSinceParameter, complete, upcoming, live)
             .ToListAsync();
         var row = rows.Single();
         return new Models.SystemViewCounts(row.All, row.New, row.ContinueWatching, row.WatchLater, row.Bookmarks,

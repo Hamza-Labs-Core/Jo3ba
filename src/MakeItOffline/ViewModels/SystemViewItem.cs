@@ -22,7 +22,9 @@ public partial class SystemViewItem : ObservableObject
 
     public string Name { get; }
 
-    public string Tip { get; }
+    /// <summary>What the view holds; the Recent view's changes with its days in Settings.</summary>
+    [ObservableProperty]
+    private string _tip = string.Empty;
 
     /// <summary>The name screen readers and the test harness use, apart from the "All Videos" button.</summary>
     public string AutomationName => $"{Name} view";
@@ -35,7 +37,7 @@ public partial class SystemViewItem : ObservableObject
     private bool _isSelected;
 
     /// <summary>The views in the order the sidebar shows them.</summary>
-    public static IReadOnlyList<SystemViewItem> CreateAll() =>
+    public static IReadOnlyList<SystemViewItem> CreateAll(int recentDays = LibraryShowFilter.DefaultRecentDays) =>
     [
         new(LibraryShow.All, Loc.T("SystemViewItem.AllVideos"), Loc.T("SystemViewItem.AllVideosInTheCurrent")),
         new(LibraryShow.NotDownloaded, Loc.T("Duplicates.NotDownloaded"), Loc.T("SystemViewItem.VideosWithoutALocalFile")),
@@ -45,7 +47,7 @@ public partial class SystemViewItem : ObservableObject
         new(LibraryShow.Bookmarks, Loc.T("Library.Bookmarks"), Loc.T("SystemViewItem.VideosYouSavedForReference")),
         new(LibraryShow.Favorites, Loc.T("Library.Favorites"), Loc.T("SystemViewItem.VideosYouLikedOrThat")),
         new(LibraryShow.Unwatched, Loc.T("Library.Unwatched"), Loc.T("SystemViewItem.VideosNotWatchedYet")),
-        new(LibraryShow.Recent, Loc.T("Library.Recent"), Loc.F("SystemViewItem.DownloadedInTheLastDays", LibraryShowFilter.RecentDays)),
+        new(LibraryShow.Recent, Loc.T("Library.Recent"), LibraryShowFilter.RecentTip(recentDays)),
         new(LibraryShow.Unsorted, Loc.T("Library.Unsorted"), Loc.T("SystemViewItem.VideosWithNoChannelAnd")),
         new(LibraryShow.Missing, Loc.T("Common.Missing"), Loc.T("SystemViewItem.VideosRemovedOnlineOrWhose")),
         new(LibraryShow.Livestreams, Loc.T("Common.Livestreams"), Loc.T("SystemViewItem.StreamsNotStartedOrLive")),

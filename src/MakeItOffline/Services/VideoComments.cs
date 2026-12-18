@@ -358,6 +358,9 @@ public sealed class VideoCommentsService : IVideoCommentsService
     private readonly Action<OptionSet> _siteAccess;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoCommentsService>();
 
+    /// <summary>Keeps the text of comments read here for "Search in comments" (SE4); none in tests.</summary>
+    public CommentSearchIndex? SearchIndex { get; set; }
+
     public VideoCommentsService(Data.Repositories.IVideoRepository videos, DownloadService downloads, Models.AppSettings settings)
         : this(videos, settings, null, downloads.ApplySiteAccessOptions)
     {
@@ -384,6 +387,8 @@ public sealed class VideoCommentsService : IVideoCommentsService
         var comments = bytes == null ? null : await Task.Run(() => VideoComments.Read(bytes), cancellationToken).ConfigureAwait(false);
         _logger.LogInformation("Comments loaded: VideoId={VideoId}, Count={Count}, File={File}",
             video.Id, comments?.Count.ToString(CultureInfo.InvariantCulture) ?? "(none saved)", path);
+        if (SearchIndex != null && bytes != null)
+            await SearchIndex.UpdateIfChangedAsync(video, path, comments, cancellationToken).ConfigureAwait(false);
         return comments;
     }
 
@@ -433,6 +438,8 @@ public sealed class VideoCommentsService : IVideoCommentsService
             _logger.LogInformation("Upload date filled from the comments' info file: VideoId={VideoId}, UploadDate={UploadDate:yyyy-MM-dd}", video.Id, date);
         }
 
+        if (SearchIndex != null)
+            await SearchIndex.UpdateIfChangedAsync(video, path, comments, cancellationToken).ConfigureAwait(false);
         _logger.LogInformation("Get comments finished: VideoId={VideoId}, Count={Count}, File={File}", video.Id, comments.Count, path);
         return new CommentFetchResult(true, comments, null);
     }

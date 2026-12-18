@@ -377,7 +377,14 @@ public partial class App : Application
         services.AddSingleton<ILivestreamMonitorService, LivestreamMonitorService>();
         services.AddSingleton<IDownloadHistoryService, DownloadHistoryService>();
         services.AddSingleton<IMetadataRefreshService, MetadataRefreshService>();
-        services.AddSingleton<IVideoCommentsService, VideoCommentsService>();
+        services.AddSingleton<CommentSearchIndex>();
+        services.AddSingleton(sp => new LibraryTidyService(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
+            sp.GetRequiredService<Models.AppSettings>()));
+        services.AddSingleton<IVideoCommentsService>(sp => new VideoCommentsService(sp.GetRequiredService<IVideoRepository>(),
+            sp.GetRequiredService<DownloadService>(), sp.GetRequiredService<Models.AppSettings>())
+        {
+            SearchIndex = sp.GetRequiredService<CommentSearchIndex>()
+        });
         services.AddSingleton<IVideoCutService>(sp => new VideoCutService(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
             sp.GetRequiredService<Models.AppSettings>(), sp.GetRequiredService<ISplitMediaTool>()));
         services.AddSingleton<IDownloadRuleService, DownloadRuleService>();

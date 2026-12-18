@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -17,6 +19,8 @@ namespace MakeItOffline.Avalonia.Views;
 /// Dragging videos (one, or the selection) or library folders onto a library folder in the sidebar.
 /// This uses the pointer events of the Library itself rather than the system's drag and drop, so it behaves the
 /// same on every platform and the command line's mouse can drive it. Nothing on disk is moved.
+/// Videos dragged out of the Library hand over to the system's drag and drop, so another app (a file manager, a
+/// player, a text box) gets their files, paths, web addresses or names, as Settings → General chooses (LI33).
 /// </summary>
 public partial class LibraryView
 {
@@ -68,6 +72,16 @@ public partial class LibraryView
             StartDrag(library);
         }
 
+        // Out of the Library: the videos go to another app
+        if (_pressedVideo != null && !new Rect(Bounds.Size).Contains(position))
+        {
+            var videoIds = _draggedVideoIds;
+            EndDrag();
+            e.Handled = true;
+            _ = DragOutOfJo3baAsync(e, library, videoIds);
+            return;
+        }
+
         ShowDropTarget(FindFolderItemAt(position), library);
         e.Handled = true;
     }
@@ -102,6 +116,40 @@ public partial class LibraryView
         catch (Exception ex)
         {
             _dragLogger.LogError(ex, "Error dropping on library folder {FolderId}", target.Id);
+        }
+    }
+
+    /// <summary>Hands the dragged videos to the system's drag and drop, for another app to take.</summary>
+    private async Task DragOutOfJo3baAsync(PointerEventArgs e, LibraryViewModel library, IReadOnlyList<int> videoIds)
+    {
+        try
+        {
+            var payload = library.BuildDragPayload(videoIds);
+            if (payload.IsEmpty)
+            {
+                _dragLogger.LogInformation("Nothing to drag out of Jo3ba: the chosen details are empty for {Count} videos", videoIds.Count);
+                return;
+            }
+
+            var transfer = new DataTransfer();
+            if (payload.Text.Length > 0)
+                transfer.Add(DataTransferItem.CreateText(payload.Text));
+
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is { } storage)
+            {
+                foreach (var path in payload.Files)
+                {
+                    if (await storage.TryGetFileFromPathAsync(path) is { } file)
+                        transfer.Add(DataTransferItem.CreateFile(file));
+                }
+            }
+
+            var effect = await DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Copy | DragDropEffects.Link);
+            _dragLogger.LogInformation("Videos dragged out of Jo3ba: {Count} videos, result {Effect}", videoIds.Count, effect);
+        }
+        catch (Exception ex)
+        {
+            _dragLogger.LogError(ex, "Could not drag {Count} videos out of Jo3ba", videoIds.Count);
         }
     }
 
@@ -180,7 +228,7 @@ public partial class LibraryView
             .Concat(source.GetSelfAndVisualAncestors()
                 .TakeWhile(v => !ReferenceEquals(v, this))
                 .OfType<Border>()
-                .Where(b => b.Classes.Contains("Card"))
+                .Where(b => b.Classes.Contains("Card") || b.Classes.Contains("VaultCard"))
                 .Select(b => b.DataContext))
             .OfType<Video>()
             .FirstOrDefault();

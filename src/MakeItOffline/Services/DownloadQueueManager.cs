@@ -28,6 +28,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     private readonly SemaphoreSlim _queueLock = new(1, 1);
     private readonly ConcurrentDictionary<Guid, DownloadItem> _activeDownloads = new();
     private readonly AppSettings _settings;
+
+    /// <summary>When the download sessions start and end, for the Library's Recent view.</summary>
+    internal DownloadSessionTracker Sessions { get; }
     private readonly RetryPolicy _retryPolicy;
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(4);
 
@@ -69,6 +72,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger = logger;
         _throttleService = throttleService;
         _settings = settings;
+        Sessions = new DownloadSessionTracker(settings);
         MaxConcurrentDownloads = settings.MaxConcurrentDownloads;
         _retryPolicy = new RetryPolicy(
             maxRetries: 3,
@@ -1064,7 +1068,11 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 .ToList();
 
             if (!queuedItems.Any())
+            {
+                if (_activeDownloads.IsEmpty && !QueueItems.Any(q => q.Status == Models.DownloadStatus.Queued))
+                    Sessions.QueueIdle();
                 return;
+            }
 
             // A recording does not wait for a site's download slots: it would block the queue for hours
             var recording = slots.Recording ? queuedItems.FirstOrDefault(q => q.IsLiveRecording) : null;
@@ -1126,6 +1134,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             }
 
             // Start download
+            Sessions.DownloadStarting(DateTime.UtcNow);
             nextItem.CancellationTokenSource = new CancellationTokenSource();
             _activeDownloads[nextItem.QueueId] = nextItem;
 
