@@ -1729,6 +1729,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (playlist == null)
             return;
 
+        // The Library hosts the playlist's details panel too: close it so it does not cover the videos
+        PlaylistDetails.IsOpen = false;
         NavigateToPlaylistVideos?.Invoke(playlist.Id, playlist.Name ?? "Playlist");
     }
 
@@ -1744,6 +1746,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "ShowChannelDetails", ChannelId = channel.Id, ChannelName = channel.Name });
 
+        PlaylistDetails.IsOpen = false;
         DetailsChannel = channel;
         DetailsStats = null;
         DetailsHistory = HistoryService is { } history ? new DownloadHistoryViewModel(history, channel.Id) : null;

@@ -49,7 +49,7 @@ public enum ScheduleType
 /// <summary>What a schedule checks.</summary>
 public enum ScheduleTargetKind
 {
-    /// <summary>The channels and playlists in <see cref="ScheduledDownload.Targets"/>.</summary>
+    /// <summary>The channels, playlists and library folders in <see cref="ScheduledDownload.Targets"/>.</summary>
     Chosen,
 
     /// <summary>Every subscribed channel and playlist, as they are when it runs.</summary>
@@ -83,7 +83,18 @@ public enum ScheduleWeekdays
     Saturday = 64
 }
 
-/// <summary>One channel or playlist a schedule checks.</summary>
+/// <summary>
+/// Which schedule goes first when several want the queue at once: their downloads are queued at this priority, and
+/// due schedules run from the highest one down (Tartube's "priority" join mode).
+/// </summary>
+public enum SchedulePriority
+{
+    Normal = 0,
+    High = 1,
+    Low = 2
+}
+
+/// <summary>One channel, playlist or library folder a schedule checks.</summary>
 public class ScheduledDownloadTarget
 {
     public int Id { get; set; }
@@ -100,8 +111,19 @@ public class ScheduledDownloadTarget
 
     public Playlist? Playlist { get; set; }
 
-    /// <summary>The channel's or playlist's name, or why there is none.</summary>
-    public string Name => Channel?.Name ?? Playlist?.Name ?? (ChannelId.HasValue ? "A removed channel" : "A removed playlist");
+    /// <summary>
+    /// The library folder checked: every channel and playlist in it and in its subfolders, as they are when the
+    /// schedule runs; null for a channel or playlist. Added by SchemaRepair; a removed folder is skipped.
+    /// </summary>
+    public int? FolderId { get; set; }
+
+    /// <summary>The library folder's name, filled in when schedules are read; null when it was removed. Not stored.</summary>
+    public string? FolderName { get; set; }
+
+    /// <summary>The channel's, playlist's or library folder's name, or why there is none.</summary>
+    public string Name => Channel?.Name ?? Playlist?.Name ?? (FolderId.HasValue
+        ? FolderName ?? "A removed library folder"
+        : ChannelId.HasValue ? "A removed channel" : "A removed playlist");
 }
 
 /// <summary>
@@ -141,7 +163,7 @@ public class ScheduledDownload
     /// </summary>
     public ScheduleType ScheduleType { get; set; }
 
-    /// <summary>What it checks: chosen channels and playlists, all of them, or a URL.</summary>
+    /// <summary>What it checks: chosen channels, playlists and library folders, all of them, or a URL.</summary>
     public ScheduleTargetKind TargetKind { get; set; }
 
     /// <summary>The channels and playlists it checks when <see cref="TargetKind"/> is Chosen.</summary>
@@ -167,6 +189,33 @@ public class ScheduledDownload
 
     /// <summary>Stop each of its batches this many minutes after it was queued; null uses Settings, 0 is no limit.</summary>
     public int? LimitMinutes { get; set; }
+
+    /// <summary>
+    /// The speed limit of the downloads it queues, in KB/s (yt-dlp --limit-rate), instead of the one in Settings →
+    /// Network; null follows Settings. Added by SchemaRepair.
+    /// </summary>
+    public int? SpeedLimitKbps { get; set; }
+
+    /// <summary>
+    /// At most this many of its downloads run at once (still within the queue's own number); null follows the
+    /// queue. Added by SchemaRepair.
+    /// </summary>
+    public int? MaxDownloadsAtOnce { get; set; }
+
+    /// <summary>The priority of its downloads, and of its runs when several schedules are due at once.</summary>
+    public SchedulePriority Priority { get; set; }
+
+    /// <summary>
+    /// When it is due while downloads are still running or waiting in the queue (another schedule's, say), it waits
+    /// for its next time instead of adding to them (Tartube's "skip" join mode).
+    /// </summary>
+    public bool SkipWhenBusy { get; set; }
+
+    /// <summary>
+    /// When several schedules are due in the same minute, only one exclusive schedule runs: the one with the highest
+    /// priority, then the earliest. The other exclusive ones wait for their next time (Tartube's exclusive flag).
+    /// </summary>
+    public bool Exclusive { get; set; }
 
     /// <summary>
     /// Quit Jo3ba once a run has finished: its checks are done and the downloads have finished (Tartube's
@@ -241,8 +290,11 @@ public class ScheduledDownload
     /// </summary>
     public IReadOnlyList<(int? ChannelId, int? PlaylistId)> ChosenTargets =>
         Targets.Count > 0
-            ? Targets.Select(t => (t.ChannelId, t.PlaylistId)).ToList()
+            ? Targets.Where(t => t.FolderId == null).Select(t => (t.ChannelId, t.PlaylistId)).ToList()
             : ChannelId is int channelId ? [(channelId, null)] : [];
+
+    /// <summary>The library folders it checks: every channel and playlist in each, and in its subfolders.</summary>
+    public IReadOnlyList<int> ChosenFolders => Targets.Where(t => t.FolderId != null).Select(t => t.FolderId!.Value).ToList();
 
     /// <summary>What it checks: the URL, all subscriptions, or the chosen ones.</summary>
     public ScheduleTargetKind EffectiveTargetKind => !string.IsNullOrWhiteSpace(Url) ? ScheduleTargetKind.Url
@@ -329,7 +381,7 @@ public class ScheduledDownload
     public bool IsValid()
     {
         // Must have a URL, all subscriptions, or something chosen
-        if (EffectiveTargetKind == ScheduleTargetKind.Chosen && ChosenTargets.Count == 0)
+        if (EffectiveTargetKind == ScheduleTargetKind.Chosen && ChosenTargets.Count == 0 && ChosenFolders.Count == 0)
             return false;
 
         // Custom schedules must have cron expression

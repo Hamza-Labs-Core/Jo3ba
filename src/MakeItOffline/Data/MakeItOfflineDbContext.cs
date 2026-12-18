@@ -613,6 +613,7 @@ public class MakeItOfflineDbContext : DbContext
         {
             entity.HasKey(t => t.Id);
             entity.Ignore(t => t.Name);
+            entity.Ignore(t => t.FolderName);
 
             entity.HasOne(t => t.Channel)
                 .WithMany()
@@ -627,6 +628,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasIndex(t => t.ScheduledDownloadId);
             entity.HasIndex(t => t.ChannelId);
             entity.HasIndex(t => t.PlaylistId);
+            entity.HasIndex(t => t.FolderId);
         });
 
         // DownloadRule configuration

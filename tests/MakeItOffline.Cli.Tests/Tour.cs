@@ -432,6 +432,22 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#LibraryFolderDialog >> button:Cancel");
 
+        // Details… of a library folder: its numbers, download history and the errors of its checks
+        await DoAsync("menu", "treeitem:Tour folder", "Details…");
+        await DoAsync("wait", "button:Close details");
+        await LookAsync();
+        await DoAsync("click", "tab:Errors and warnings");
+        await LookAsync();
+        await DoAsync("click", "button:Close details");
+
+        // Hide folder: out of the tree with its subfolder, then back with Show hidden folders
+        await DoAsync("menu", "treeitem:Tour folder", "Hide folder");
+        await DoAsync("wait", "treeitem:Tour folder", "--gone");
+        await DoAsync("wait", "button:Show hidden folders");
+        await LookAsync();
+        await DoAsync("click", "button:Show hidden folders");
+        await DoAsync("wait", "treeitem:Tour folder");
+
         // Export folder…: the library folder on its own, in a file Import Data reads
         var folderExport = Path.Combine(app.Root, "tour-library-folder.json");
         await DoAsync("pick", folderExport);
@@ -967,6 +983,15 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("press", "Escape");
         await LookInMenuAsync("row:Fake tourplay >> More actions for Fake tourplay");
+        // A playlist's Details: its numbers, download history and the errors of its checks
+        await DoAsync("menu", "row:Fake tourplay >> More actions for Fake tourplay", "Details…");
+        await DoAsync("wait", "button:Close details");
+        await LookAsync();
+        await DoAsync("click", "tab:Download history");
+        await LookAsync();
+        await DoAsync("click", "tab:Errors and warnings");
+        await LookAsync();
+        await DoAsync("click", "button:Close details");
         await ProfileDialogAsync("Fake tourplay");
         await AutoDeleteDialogAsync("Fake tourplay");
         await SourceExportAsync("Fake tourplay", "tour-subscriptions-playlist.json");
@@ -990,6 +1015,23 @@ internal sealed class Tour(AppFixture app)
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel-grid.csv");
         await LookInMenuAsync("More subscription actions");
+        // Reset names from metadata: the seeded channel's videos name another uploader; looked at, then cancelled
+        await DoAsync("menu", "More subscription actions", "Reset names from metadata…");
+        await DoAsync("wait", "#NameResetDialog >> checkbox:Rename this one[1]", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "#NameResetDialog >> button:Tick none");
+        await DoAsync("click", "#NameResetDialog >> button:Tick all");
+        await DoAsync("click", "#NameResetDialog >> button:Cancel name reset");
+        // Search and replace in URLs: a preview of what would change, closed without saving
+        await DoAsync("menu", "More subscription actions", "Search and replace in URLs…");
+        await DoAsync("type", "#UrlReplaceDialog >> textbox:Find", "@seeded");
+        await DoAsync("type", "#UrlReplaceDialog >> textbox:Replace with", "@seeded-tour");
+        await DoAsync("click", "#UrlReplaceDialog >> checkbox:Match case");
+        await DoAsync("click", "#UrlReplaceDialog >> button:Preview");
+        await DoAsync("wait", "#UrlReplaceDialog >> checkbox:Change this one[1]");
+        await LookAsync();
+        await DoAsync("click", "#UrlReplaceDialog >> checkbox:Regular expression");
+        await DoAsync("click", "#UrlReplaceDialog >> button:Close search and replace");
         await ExportSubscriptionsAsync();
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");

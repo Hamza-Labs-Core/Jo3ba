@@ -239,6 +239,28 @@ public partial class LibraryView : UserControl
         }
     }
 
+    /// <summary>Download and watch: queued first, then played while it downloads (or once it is downloaded).</summary>
+    private async void DownloadAndWatchFromMenu(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is not MenuItem { CommandParameter: Video video } || DataContext is not LibraryViewModel library ||
+                TopLevel.GetTopLevel(this) is not Window owner)
+                return;
+
+            var start = await library.DownloadAndWatchAsync(video);
+            if (start?.Stream is { } stream)
+                await PlayerWindow.ShowStreamAsync(owner, video, stream);
+            else if (start?.Downloaded is { } downloaded)
+                await PlayerWindow.ShowAsync(owner, downloaded);
+            await library.RefreshCurrentPageAsync();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Download and watch failed");
+        }
+    }
+
     private void OpenInDefaultPlayer(object? sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { CommandParameter: Video video })

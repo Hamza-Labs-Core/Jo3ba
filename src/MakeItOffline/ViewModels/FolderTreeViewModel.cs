@@ -135,14 +135,17 @@ public partial class FolderTreeViewModel : ViewModelBase
         try
         {
             var folders = await _folderRepository.GetFolderTreeAsync();
+            var shown = WithoutHidden(folders, out var hidden);
 
             RootFolders.Clear();
 
-            foreach (var folder in folders)
+            foreach (var folder in shown)
             {
                 var folderVm = new FolderViewModel(folder);
                 RootFolders.Add(folderVm);
             }
+
+            HiddenFolderCount = hidden;
 
             foreach (var folder in GetAllFolders())
             {
@@ -153,7 +156,8 @@ public partial class FolderTreeViewModel : ViewModelBase
             await RefreshCountsAsync();
 
             SelectedFolder = selectedId is { } id ? FindFolder(id) : null;
-            _logger.LogInformation("Loaded {Count} root library folders ({Total} in all)", RootFolders.Count, GetAllFolders().Count);
+            _logger.LogInformation("Loaded {Count} root library folders ({Total} in all, {Hidden} hidden)",
+                RootFolders.Count, GetAllFolders().Count, hidden);
         }
         catch (Exception ex)
         {
@@ -171,6 +175,131 @@ public partial class FolderTreeViewModel : ViewModelBase
         {
             SelectedFolderChanged?.Invoke(this, SelectedFolder);
         }
+    }
+
+    /// <summary>How many library folders are hidden (their subfolders are hidden with them, and not counted).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHiddenFolders), nameof(ShowHiddenFoldersLabel))]
+    private int _hiddenFolderCount;
+
+    public bool HasHiddenFolders => HiddenFolderCount > 0;
+
+    /// <summary>"Show hidden folders (2)".</summary>
+    public string ShowHiddenFoldersLabel => Loc.F("FolderTree.ShowHiddenFolders", HiddenFolderCount);
+
+    /// <summary>
+    /// The folders the tree shows: a hidden folder is left out with everything inside it, as in Tartube.
+    /// <paramref name="hidden"/> counts the hidden folders that would otherwise be shown.
+    /// </summary>
+    internal static List<Folder> WithoutHidden(IEnumerable<Folder> folders, out int hidden)
+    {
+        var count = 0;
+
+        List<Folder> Keep(IEnumerable<Folder> level)
+        {
+            var kept = new List<Folder>();
+            foreach (var folder in level)
+            {
+                if (folder.IsHidden)
+                {
+                    count++;
+                    continue;
+                }
+
+                if (folder.ChildFolders is { Count: > 0 } children)
+                {
+                    var keptChildren = Keep(children);
+                    children.Clear();
+                    foreach (var child in keptChildren)
+                        children.Add(child);
+                }
+
+                kept.Add(folder);
+            }
+
+            return kept;
+        }
+
+        var result = Keep(folders);
+        hidden = count;
+        return result;
+    }
+
+    /// <summary>"Hide folder" of the folder menu: takes it and its subfolders out of the tree. Its videos stay in the library.</summary>
+    [RelayCommand]
+    private async Task HideFolderAsync(FolderViewModel? folder)
+    {
+        folder ??= SelectedFolder;
+        if (folder == null)
+            return;
+
+        try
+        {
+            await _folderRepository.SetHiddenAsync(folder.Id, true);
+            _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+                new { Action = "HideLibraryFolder", FolderId = folder.Id });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error hiding library folder {FolderId}", folder.Id);
+            return;
+        }
+
+        // A hidden folder cannot stay chosen: the videos list goes back to all videos
+        var chosen = SelectedFolder;
+        if (chosen != null && (chosen.Id == folder.Id || folder.FindDescendant(chosen.Id) != null))
+            SelectedFolder = null;
+
+        await LoadFoldersAsync();
+        ContentChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>"Show hidden folders": every hidden library folder is shown again, as in Tartube.</summary>
+    [RelayCommand]
+    private async Task ShowHiddenFoldersAsync()
+    {
+        try
+        {
+            var shown = await _folderRepository.ShowAllHiddenAsync();
+            _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+                new { Action = "ShowHiddenLibraryFolders", Count = shown });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error showing hidden library folders");
+            return;
+        }
+
+        await LoadFoldersAsync();
+        ContentChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised by Details… in a library folder's menu; the Library shows its Details window.</summary>
+    public event EventHandler<FolderViewModel>? DetailsRequested;
+
+    [RelayCommand]
+    private void ShowFolderDetails(FolderViewModel? folder)
+    {
+        folder ??= SelectedFolder;
+        if (folder == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "ShowLibraryFolderDetails", FolderId = folder.Id });
+        DetailsRequested?.Invoke(this, folder);
+    }
+
+    /// <summary>Raised by Schedule checks… in a library folder's menu; the Library opens a new schedule for it.</summary>
+    public event EventHandler<FolderViewModel>? ScheduleRequested;
+
+    [RelayCommand]
+    private void ScheduleFolder(FolderViewModel? folder)
+    {
+        folder ??= SelectedFolder;
+        if (folder == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "ScheduleLibraryFolder", FolderId = folder.Id });
+        ScheduleRequested?.Invoke(this, folder);
     }
 
     /// <summary>Puts the channels and playlists of each library folder under it in the tree.</summary>

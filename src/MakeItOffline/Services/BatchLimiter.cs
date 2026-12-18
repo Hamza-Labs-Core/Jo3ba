@@ -14,11 +14,12 @@ public static class BatchLimiter
 {
     /// <summary>
     /// Whether one more video of the batch may start: with a video limit, finished and running videos together stay
-    /// within it, so running downloads never have to be stopped.
+    /// within it, so running downloads never have to be stopped; with a number at once, fewer of its videos run.
     /// </summary>
     public static bool MayStart(BatchLimits limits, IReadOnlyCollection<DownloadItem> batchItems) =>
-        limits.MaxVideos <= 0 ||
-        batchItems.Count(i => i.Status is DownloadStatus.Complete or DownloadStatus.Downloading) < limits.MaxVideos;
+        (limits.MaxVideos <= 0 ||
+         batchItems.Count(i => i.Status is DownloadStatus.Complete or DownloadStatus.Downloading) < limits.MaxVideos) &&
+        (limits.MaxAtOnce <= 0 || batchItems.Count(i => i.Status == DownloadStatus.Downloading) < limits.MaxAtOnce);
 
     /// <summary>The limit the batch reached, e.g. "20 videos", or null while it may go on.</summary>
     public static string? Reached(BatchLimits limits, IReadOnlyCollection<DownloadItem> batchItems, DateTime startedUtc, DateTime nowUtc)

@@ -101,7 +101,8 @@ how the app looks and behaves (including which player plays videos), Downloads f
 profiles and SponsorBlock, Subtitles for subtitles, Subscriptions for checks and livestreams, Network for
 sign-in, speed, proxy, VPN and mirrors, Library & storage for the database, backups and disk space, Tools &
 updates for yt-dlp, FFmpeg and app updates, and Advanced for logging and anything most people never change.
-Rules and schedules are tabs of the Subscriptions screen, not settings.
+Rules and schedules are tabs of the Subscriptions screen, not settings. A schedule's own speed limit, downloads at
+once and priority (its **Limits**) replace those of Settings → Network and Downloads for its downloads only.
 
 A new page needs a value in `SettingsSection` (the order of the enum is the order of the list), an entry in
 `SettingsViewModel.Categories`, a `SettingsPage` in `SettingsView.axaml`, a case in `SettingsDefaults.Reset`, and

@@ -14,17 +14,20 @@ using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-/// <summary>A channel or playlist that can be ticked as one of a schedule's targets.</summary>
+/// <summary>A channel, playlist or library folder that can be ticked as one of a schedule's targets.</summary>
 public partial class ScheduleTargetChoice : ObservableObject
 {
     public int? ChannelId { get; init; }
 
     public int? PlaylistId { get; init; }
 
+    /// <summary>A library folder: every channel and playlist in it and in its subfolders.</summary>
+    public int? FolderId { get; init; }
+
     public required string Name { get; init; }
 
-    /// <summary>"Channel: Seeded channel" or "Playlist: Lectures".</summary>
-    public string Label => $"{(ChannelId.HasValue ? "Channel" : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
+    /// <summary>"Channel: Seeded channel", "Playlist: Lectures" or "Library folder: Music".</summary>
+    public string Label => $"{(FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? "Channel" : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
 
     [ObservableProperty]
     private bool _isChosen;
@@ -60,6 +63,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     private readonly IScheduledDownloadRepository _repository;
     private readonly IChannelRepository _channelRepository;
     private readonly IPlaylistRepository? _playlistRepository;
+    private readonly IFolderRepository? _folderRepository;
     private readonly SchedulerService _schedulerService;
     private readonly ILoggerService _logger;
     private Task? _firstLoad;
@@ -170,6 +174,26 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     [ObservableProperty]
     private decimal? _limitMinutes;
 
+    /// <summary>Advanced > Limits: the speed limit of its downloads in KB/s; empty uses Settings → Network.</summary>
+    [ObservableProperty]
+    private decimal? _speedLimitKbps;
+
+    /// <summary>Advanced > Limits: at most this many of its downloads at once; empty uses the queue's number.</summary>
+    [ObservableProperty]
+    private decimal? _maxDownloadsAtOnce;
+
+    /// <summary>Advanced > Limits: the priority of its downloads, and of its runs when schedules are due together.</summary>
+    [ObservableProperty]
+    private FormChoice<SchedulePriority> _selectedPriority = Priorities[0];
+
+    /// <summary>Advanced > Limits: wait for its next time when downloads are still running or waiting.</summary>
+    [ObservableProperty]
+    private bool _skipWhenBusy;
+
+    /// <summary>Advanced > Limits: when exclusive schedules are due together, only one of them runs.</summary>
+    [ObservableProperty]
+    private bool _exclusive;
+
     /// <summary>Advanced: quit Jo3ba when a run has finished (its checks and downloads).</summary>
     [ObservableProperty]
     private bool _quitWhenFinished;
@@ -223,6 +247,14 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
     public static IReadOnlyList<string> IntervalUnits { get; } = ["minutes", "hours", "days"];
 
+    /// <summary>The priorities a schedule can have, normal first.</summary>
+    public static IReadOnlyList<FormChoice<SchedulePriority>> Priorities { get; } =
+    [
+        new(SchedulePriority.Normal, Loc.T("ScheduledDownload.PriorityNormal")),
+        new(SchedulePriority.High, Loc.T("ScheduledDownload.PriorityHigh")),
+        new(SchedulePriority.Low, Loc.T("ScheduledDownload.PriorityLow"))
+    ];
+
     // ===== Delete, run now =====
 
     [ObservableProperty]
@@ -245,12 +277,14 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         IScheduledDownloadRepository repository,
         IChannelRepository channelRepository,
         SchedulerService schedulerService,
-        IPlaylistRepository? playlistRepository = null)
+        IPlaylistRepository? playlistRepository = null,
+        IFolderRepository? folderRepository = null)
     {
         _logger = LoggerService.ForContext<ScheduledDownloadViewModel>();
         _repository = repository;
         _channelRepository = channelRepository;
         _playlistRepository = playlistRepository;
+        _folderRepository = folderRepository;
         _schedulerService = schedulerService;
     }
 
@@ -282,17 +316,37 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         }
     }
 
-    /// <summary>The channels and playlists to choose from, as they are now; ticks stay.</summary>
+    /// <summary>The channels, playlists and library folders to choose from, as they are now; ticks stay.</summary>
     private async Task LoadTargetChoicesAsync()
     {
         var channels = await _channelRepository.GetAllAsync();
         AvailableChannels = new ObservableCollection<Channel>(channels.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase));
         var playlists = _playlistRepository == null ? [] : await _playlistRepository.GetAllAsync();
-        var chosen = TargetChoices.Where(c => c.IsChosen).Select(c => (c.ChannelId, c.PlaylistId)).ToHashSet();
+        var folders = _folderRepository == null ? [] : await _folderRepository.GetAllAsync();
+        var chosen = TargetChoices.Where(c => c.IsChosen).Select(c => (c.ChannelId, c.PlaylistId, c.FolderId)).ToHashSet();
         TargetChoices = new ObservableCollection<ScheduleTargetChoice>(
-            AvailableChannels.Select(c => new ScheduleTargetChoice { ChannelId = c.Id, Name = c.Name, IsChosen = chosen.Contains((c.Id, null)) })
+            AvailableChannels.Select(c => new ScheduleTargetChoice { ChannelId = c.Id, Name = c.Name, IsChosen = chosen.Contains((c.Id, null, null)) })
                 .Concat(playlists.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(p => new ScheduleTargetChoice { PlaylistId = p.Id, Name = p.Name, IsChosen = chosen.Contains((null, p.Id)) })));
+                    .Select(p => new ScheduleTargetChoice { PlaylistId = p.Id, Name = p.Name, IsChosen = chosen.Contains((null, p.Id, null)) }))
+                .Concat(FolderChoices(folders, chosen)));
+    }
+
+    /// <summary>The library folders as choices, by their path ("Music/Rock"), in order.</summary>
+    private static IEnumerable<ScheduleTargetChoice> FolderChoices(IEnumerable<Folder> folders, HashSet<(int?, int?, int?)> chosen)
+    {
+        var byId = folders.ToDictionary(f => f.Id);
+        string PathOf(Folder folder)
+        {
+            var names = new List<string>();
+            var seen = new HashSet<int>();
+            for (Folder? current = folder; current != null && seen.Add(current.Id);
+                 current = current.ParentFolderId is int parent ? byId.GetValueOrDefault(parent) : null)
+                names.Insert(0, current.Name);
+            return string.Join("/", names);
+        }
+
+        return byId.Values.Select(f => new ScheduleTargetChoice { FolderId = f.Id, Name = PathOf(f), IsChosen = chosen.Contains((null, null, f.Id)) })
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
     }
 
     private async Task LoadSchedulesAsync()
@@ -340,6 +394,49 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         NewScheduleName = Loc.F("ScheduledDownload.Check", channel.Name);
     }
 
+    /// <summary>Opens the form to add a schedule for this playlist.</summary>
+    public async Task ShowAddForPlaylistAsync(Playlist playlist)
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "SchedulePlaylist", PlaylistId = playlist.Id, PlaylistName = playlist.Name });
+        await ShowAddForAsync(new ScheduleTargetChoice { PlaylistId = playlist.Id, Name = playlist.Name },
+            c => c.PlaylistId == playlist.Id);
+    }
+
+    /// <summary>Opens the form to add a schedule for this library folder: its channels and playlists, subfolders too.</summary>
+    public async Task ShowAddForFolderAsync(int folderId, string folderName)
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "ScheduleLibraryFolder", FolderId = folderId, FolderName = folderName });
+        await ShowAddForAsync(new ScheduleTargetChoice { FolderId = folderId, Name = folderName }, c => c.FolderId == folderId);
+    }
+
+    /// <summary>Opens a new form with one target ticked, listed first when it was not listed yet.</summary>
+    private async Task ShowAddForAsync(ScheduleTargetChoice target, Func<ScheduleTargetChoice, bool> isTarget)
+    {
+        await EnsureLoadedAsync();
+        try
+        {
+            // Added since the tab was first shown: it can be chosen too
+            await LoadTargetChoicesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not load the channels, playlists and library folders for the schedule form");
+        }
+
+        OpenForm(null);
+        var choice = TargetChoices.FirstOrDefault(isTarget);
+        if (choice == null)
+        {
+            choice = target;
+            TargetChoices.Insert(0, choice);
+        }
+
+        choice.IsChosen = true;
+        NewScheduleName = Loc.F("ScheduledDownload.Check", target.Name);
+    }
+
     [RelayCommand]
     private void ShowEditDialog(ScheduledDownload? schedule)
     {
@@ -354,7 +451,14 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         SelectedTargetKind = TargetKinds.First(k => k.Value == schedule.EffectiveTargetKind);
         foreach (var (channelId, playlistId) in schedule.ChosenTargets)
         {
-            var choice = TargetChoices.FirstOrDefault(c => c.ChannelId == channelId && c.PlaylistId == playlistId);
+            var choice = TargetChoices.FirstOrDefault(c => c.FolderId == null && c.ChannelId == channelId && c.PlaylistId == playlistId);
+            if (choice != null)
+                choice.IsChosen = true;
+        }
+
+        foreach (var folderId in schedule.ChosenFolders)
+        {
+            var choice = TargetChoices.FirstOrDefault(c => c.FolderId == folderId);
             if (choice != null)
                 choice.IsChosen = true;
         }
@@ -377,6 +481,11 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         LimitMinutes = schedule.LimitMinutes;
         QuitWhenFinished = schedule.QuitWhenFinished;
         StartDelayMinutes = schedule.StartDelayMinutes;
+        SpeedLimitKbps = schedule.SpeedLimitKbps;
+        MaxDownloadsAtOnce = schedule.MaxDownloadsAtOnce;
+        SelectedPriority = Priorities.FirstOrDefault(p => p.Value == schedule.Priority) ?? Priorities[0];
+        SkipWhenBusy = schedule.SkipWhenBusy;
+        Exclusive = schedule.Exclusive;
         if (schedule.ScheduleType != ScheduleType.AtStartup)
         {
             var local = schedule.LocalNextRunTime;
@@ -405,6 +514,11 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         LimitMinutes = null;
         QuitWhenFinished = false;
         StartDelayMinutes = 0;
+        SpeedLimitKbps = null;
+        MaxDownloadsAtOnce = null;
+        SelectedPriority = Priorities[0];
+        SkipWhenBusy = false;
+        Exclusive = false;
         NewScheduleDate = new DateTimeOffset(inAnHour.Date);
         NewScheduleTime = new TimeSpan(inAnHour.Hour, 0, 0);
         UseCronExpression = false;
@@ -535,7 +649,12 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
             Targets = ChosenTargets.Select(c => c.Label).ToArray(),
             Url = NewScheduleUrl,
             Type = UseCronExpression ? ScheduleType.Custom : NewScheduleType,
-            Mode = SelectedMode.Value
+            Mode = SelectedMode.Value,
+            SpeedLimitKbps,
+            MaxDownloadsAtOnce,
+            Priority = SelectedPriority.Value,
+            SkipWhenBusy,
+            Exclusive
         });
 
         var problem = Validate(DateTime.UtcNow, out var nextRun);
@@ -554,7 +673,13 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         schedule.ChannelId = null;
         schedule.Channel = null;
         schedule.Targets = kind == ScheduleTargetKind.Chosen
-            ? ChosenTargets.Select(c => new ScheduledDownloadTarget { ChannelId = c.ChannelId, PlaylistId = c.PlaylistId }).ToList()
+            ? ChosenTargets.Select(c => new ScheduledDownloadTarget
+            {
+                ChannelId = c.FolderId == null ? c.ChannelId : null,
+                PlaylistId = c.FolderId == null ? c.PlaylistId : null,
+                FolderId = c.FolderId,
+                FolderName = c.FolderId == null ? null : c.Name
+            }).ToList()
             : new List<ScheduledDownloadTarget>();
         schedule.Mode = kind == ScheduleTargetKind.Url ? ScheduleMode.CheckAndDownload : SelectedMode.Value;
         schedule.ScheduleType = UseCronExpression ? ScheduleType.Custom : NewScheduleType;
@@ -565,6 +690,11 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         schedule.LimitMegabytes = ToLimit(LimitMegabytes);
         schedule.LimitMinutes = ToLimit(LimitMinutes);
         schedule.QuitWhenFinished = QuitWhenFinished;
+        schedule.SpeedLimitKbps = ToLimit(SpeedLimitKbps) is int kbps && kbps > 0 ? kbps : null;
+        schedule.MaxDownloadsAtOnce = ToLimit(MaxDownloadsAtOnce) is int atOnce && atOnce > 0 ? atOnce : null;
+        schedule.Priority = SelectedPriority.Value;
+        schedule.SkipWhenBusy = SkipWhenBusy;
+        schedule.Exclusive = Exclusive;
         schedule.StartDelayMinutes = schedule.ScheduleType == ScheduleType.AtStartup
             ? (int)Math.Clamp(Math.Round(StartDelayMinutes ?? 0), 0, 1440)
             : 0;

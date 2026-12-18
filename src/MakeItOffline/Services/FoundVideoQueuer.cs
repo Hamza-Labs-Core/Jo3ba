@@ -102,7 +102,9 @@ public sealed class FoundVideoQueuer
             entry.BatchId = batch.Id;
             if (describe)
                 entry.Description = batch.Stop?.Message
-                    ?? $"Queued {batch.Queued} of {urls.Length} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}";
+                    ?? (limits.HasStopLimits
+                        ? $"Queued {batch.Queued} of {urls.Length} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}"
+                        : $"Queued {batch.Queued} of {urls.Length} videos{WaitingText(waitingStreams)}");
         }).ConfigureAwait(false);
         if (batch.Stop is { } already)
             await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
@@ -115,7 +117,8 @@ public sealed class FoundVideoQueuer
             entry.Title,
             entry.VpnRoute,
             BatchId = batch.Id,
-            Limits = limits.Describe()
+            Limits = limits.Describe(),
+            Running = limits.DescribeRunning()
         });
         return new QueuedVideos(batch.Queued, urls.Length, batch);
     }

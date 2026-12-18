@@ -24,6 +24,7 @@ public class SchedulerService : IDisposable
     private readonly ISubscriptionService? _subscriptions;
     private readonly AppSettings? _settings;
     private readonly QuitWhenDone? _quitWhenDone;
+    private readonly IFolderRepository? _folders;
     private int _startupSchedulesRan;
     private readonly ILoggerService _logger;
     private Timer? _timer;
@@ -43,6 +44,7 @@ public class SchedulerService : IDisposable
     /// <param name="subscriptions">The subscribed channels and playlists, for schedules that check all of them.</param>
     /// <param name="settings">The default batch limits; without settings, batches have no limits.</param>
     /// <param name="quitWhenDone">Quits the app after a run of a schedule that says so.</param>
+    /// <param name="folders">The library folders, for schedules that check the channels and playlists of one.</param>
     public SchedulerService(
         IScheduledDownloadRepository repository,
         IDownloadQueueManager queueManager,
@@ -52,9 +54,11 @@ public class SchedulerService : IDisposable
         Func<Action, Task>? onUi = null,
         ISubscriptionService? subscriptions = null,
         AppSettings? settings = null,
-        QuitWhenDone? quitWhenDone = null)
+        QuitWhenDone? quitWhenDone = null,
+        IFolderRepository? folders = null)
     {
         _quitWhenDone = quitWhenDone;
+        _folders = folders;
         _subscriptions = subscriptions;
         _settings = settings;
         _repository = repository;
@@ -221,9 +225,22 @@ public class SchedulerService : IDisposable
                 return;
             }
 
-            _logger.LogInformation("Processing {Count} due schedule(s)", scheduleCount);
+            var plan = ScheduleOverlap.Plan(dueSchedules);
+            _logger.LogInformation("Processing {Count} due schedule(s): {Order}", scheduleCount,
+                string.Join(", ", plan.Run.Select(s => $"{s.Name} ({s.Priority}{(s.Exclusive ? ", exclusive" : "")})")));
+            foreach (var waiting in plan.Skipped)
+            {
+                try
+                {
+                    await SkipRunAsync(waiting, Loc.T("Schedule.SkippedExclusive"));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not move schedule {ScheduleName} to its next time", waiting.Name);
+                }
+            }
 
-            foreach (var schedule in dueSchedules)
+            foreach (var schedule in plan.Run)
             {
                 try
                 {
@@ -322,6 +339,13 @@ public class SchedulerService : IDisposable
             return WaitingForUpdate;
         }
 
+        if (schedule.SkipWhenBusy && !runNow && ScheduleOverlap.IsQueueBusy(_queueManager.QueueItems.ToList()))
+        {
+            var skipped = Loc.T("Schedule.SkippedBusy");
+            await SkipRunAsync(schedule, skipped);
+            return skipped;
+        }
+
         try
         {
             _logger.LogInformation("Schedule started: {ScheduleName} (ID: {ScheduleId}, Type: {ScheduleType}, RunNow: {RunNow})",
@@ -331,7 +355,11 @@ public class SchedulerService : IDisposable
             var stops = new ScheduleStops(this, schedule);
             if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url)
             {
-                await _queueManager.AddToQueueAsync(schedule.Url!, Models.DownloadPriority.Normal);
+                var limits = LimitsFor(schedule);
+                if (limits.IsOff)
+                    await _queueManager.AddToQueueAsync(schedule.Url!, Models.DownloadPriority.Normal);
+                else
+                    stops.Watch(await _queueManager.AddBatchToQueueAsync([schedule.Url!], null, limits));
                 result = $"Queued {schedule.Url}";
                 _logger.LogInformation("Queued download for schedule: {ScheduleName}, URL: {Url}", schedule.Name, schedule.Url ?? "");
             }
@@ -418,11 +446,22 @@ public class SchedulerService : IDisposable
         if (schedule.Targets.Count > 0)
         {
             // A target whose channel or playlist was removed is skipped
-            return schedule.Targets.Where(t => t.Channel != null || t.Playlist != null)
+            var chosen = schedule.Targets.Where(t => t.FolderId == null && (t.Channel != null || t.Playlist != null))
                 .Select(t => new Target(t.ChannelId, t.PlaylistId, t.Name,
                     t.Channel?.DontCheck ?? t.Playlist?.DontCheck ?? false,
                     t.Channel?.DontDownload ?? t.Playlist?.DontDownload ?? false))
                 .ToList();
+            if (schedule.ChosenFolders.Count > 0)
+            {
+                // Each channel and playlist once, even when it is chosen and in a chosen folder too
+                foreach (var target in await ResolveFoldersAsync(schedule))
+                {
+                    if (!chosen.Any(c => c.ChannelId == target.ChannelId && c.PlaylistId == target.PlaylistId))
+                        chosen.Add(target);
+                }
+            }
+
+            return chosen;
         }
 
         return schedule.ChannelId is int channelId && schedule.Channel != null
@@ -430,10 +469,68 @@ public class SchedulerService : IDisposable
             : [];
     }
 
-    /// <summary>The batch limits of the schedule's downloads: its own, over the Settings default.</summary>
+    /// <summary>
+    /// The channels and playlists in the schedule's library folders and their subfolders, as they are now. A removed
+    /// folder adds nothing.
+    /// </summary>
+    private async Task<IReadOnlyList<Target>> ResolveFoldersAsync(ScheduledDownload schedule)
+    {
+        if (_folders == null || _subscriptions == null)
+        {
+            _logger.LogWarning("Schedule {ScheduleName} checks library folders, but the folders cannot be read here", schedule.Name);
+            return [];
+        }
+
+        var folders = (await _folders.GetAllAsync()).Select(f => (f.Id, f.ParentFolderId)).ToList();
+        var ids = new HashSet<int>();
+        foreach (var folderId in schedule.ChosenFolders)
+        {
+            var subtree = LibraryFolderTree.SubtreeIds(folders, folderId);
+            if (subtree.Count == 0)
+                _logger.LogInformation("Schedule {ScheduleName} skips library folder {FolderId}: it was removed", schedule.Name, folderId);
+            ids.UnionWith(subtree);
+        }
+
+        if (ids.Count == 0)
+            return [];
+
+        var channels = await _subscriptions.GetAllChannelSubscriptionsAsync();
+        var playlists = await _subscriptions.GetAllPlaylistSubscriptionsAsync();
+        var targets = channels.Where(c => c.LibraryFolderId is int id && ids.Contains(id))
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new Target(c.Id, null, c.Name, c.DontCheck, c.DontDownload))
+            .Concat(playlists.Where(p => p.LibraryFolderId is int id && ids.Contains(id))
+                .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(p => new Target(null, p.Id, p.Name, p.DontCheck, p.DontDownload)))
+            .ToList();
+        _logger.LogInformation("Schedule {ScheduleName}: {Folders} library folder(s) hold {Count} channel(s) and playlist(s)",
+            schedule.Name, ids.Count, targets.Count);
+        return targets;
+    }
+
+    /// <summary>
+    /// The batch limits of the schedule's downloads: its own, over the Settings default; with its own number at once,
+    /// speed limit and priority.
+    /// </summary>
     public BatchLimits LimitsFor(ScheduledDownload schedule) =>
         (_settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings))
-        .With(schedule.LimitVideos, schedule.LimitMegabytes, schedule.LimitMinutes);
+        .With(schedule.LimitVideos, schedule.LimitMegabytes, schedule.LimitMinutes)
+        .Running(schedule.MaxDownloadsAtOnce, schedule.SpeedLimitKbps, ScheduleOverlap.DownloadPriorityOf(schedule.Priority));
+
+    /// <summary>
+    /// The schedule does not run now: it waits for its next time, and says why. A one-time schedule stays due, so it
+    /// runs in a later cycle once nothing holds it back.
+    /// </summary>
+    private async Task SkipRunAsync(ScheduledDownload schedule, string why)
+    {
+        var now = _utcNow();
+        schedule.LastResult = why;
+        if (schedule.ScheduleType != ScheduleType.Once)
+            SetNextRun(schedule, now);
+        await _repository.UpdateAsync(schedule);
+        _logger.LogInformation("Schedule {ScheduleName} (ID: {ScheduleId}) skipped: {Why}. Next run: {NextRunTime}",
+            schedule.Name, schedule.Id, why, schedule.NextRunTime);
+    }
 
     /// <summary>
     /// Checks each channel and playlist as its own operation, one after another, never at once. Check and download
@@ -460,8 +557,8 @@ public class SchedulerService : IDisposable
 
         var limits = LimitsFor(schedule);
         var checkOnly = schedule.Mode == ScheduleMode.CheckOnly;
-        _logger.LogInformation("Schedule {ScheduleName} checks {Count} channel(s) and playlist(s), {Mode}, limits {Limits}",
-            schedule.Name, targets.Count, schedule.Mode, limits.Describe());
+        _logger.LogInformation("Schedule {ScheduleName} checks {Count} channel(s) and playlist(s), {Mode}, limits {Limits}, downloads {Running}",
+            schedule.Name, targets.Count, schedule.Mode, limits.Describe(), limits.DescribeRunning());
 
         int found = 0, queued = 0, failed = 0;
         string? lastError = null;

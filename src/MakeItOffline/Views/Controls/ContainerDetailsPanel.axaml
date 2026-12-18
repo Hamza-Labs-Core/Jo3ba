@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MakeItOffline.Avalonia.ViewModels"
+             xmlns:data="using:MakeItOffline.Avalonia.Models.Data"
+             xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.ContainerDetailsPanel"
+             x:DataType="vm:ContainerDetailsViewModel"
+             IsVisible="{Binding IsOpen, FallbackValue=False}">
+    <!-- The Details of a playlist or a library folder (Tartube's properties window): what it holds, its numbers,
+         its download history and the errors and warnings of its last checks. Every value can be selected and copied. -->
+    <UserControl.Styles>
+        <Style Selector="SelectableTextBlock">
+            <Setter Property="ContextFlyout">
+                <MenuFlyout>
+                    <MenuItem Header="{DynamicResource Loc.Common.Copy}" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
+                              InputGesture="Ctrl+C" />
+                    <MenuItem Header="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
+                              InputGesture="Ctrl+A" />
+                </MenuFlyout>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <Panel Background="{DynamicResource OverlayBackgroundBrush}">
+        <Border Classes="Dialog" Width="760" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center"
+                AutomationProperties.Name="{DynamicResource Loc.ContainerDetails.Title}">
+            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+                <!-- What it is -->
+                <StackPanel Grid.Row="0" Spacing="2">
+                    <TextBlock Text="{Binding KindText}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" />
+                    <SelectableTextBlock x:Name="ContainerDetailsName" Text="{Binding Title}" FontSize="18" FontWeight="Bold"
+                                         TextTrimming="CharacterEllipsis"
+                                         AutomationProperties.Name="{DynamicResource Loc.ContainerDetails.Name}" />
+                    <SelectableTextBlock Text="{Binding Url}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
+                                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}"
+                                         AutomationProperties.Name="{DynamicResource Loc.ContainerDetails.Address}"
+                                         IsVisible="{Binding IsPlaylist}" />
+                    <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding HasDownloadFolder}">
+                        <Run Text="{DynamicResource Loc.ChannelDetailsPanel.Folder}" Foreground="{DynamicResource TextTertiaryBrush}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding DownloadFolder}" />
+                    </SelectableTextBlock>
+                    <SelectableTextBlock Text="{Binding ContentsText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                         IsVisible="{Binding IsFolder}" />
+                    <TextBlock Text="{DynamicResource Loc.ContainerDetails.Loading}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
+                               IsVisible="{Binding IsLoading}" />
+                    <SelectableTextBlock Text="{Binding Error}" FontSize="12" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                                         IsVisible="{Binding HasError}" />
+                </StackPanel>
+
+                <!-- Its numbers -->
+                <StackPanel Grid.Row="1" Spacing="8" Margin="0,12,0,0"
+                            IsVisible="{Binding Statistics, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <UniformGrid Columns="4" Rows="2">
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,6,6">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.TotalVideos}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.TotalVideos, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,6,6">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.Common.Downloaded}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.DownloadedCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,6,6">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.Pending}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.PendingCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,0,6">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.Common.Missing}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.MissingCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,6,0">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.Favourites}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.FavoritesCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,6,0">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.Common.Watched}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.WatchedCount, StringFormat='{}{0:N0}'}" FontSize="15" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,6,0">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.DiskSize}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.TotalSizeFormatted}" FontSize="15" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="10,7" Margin="0,0,0,0">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{DynamicResource Loc.ChannelDetailsPanel.TotalDuration}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                <SelectableTextBlock Text="{Binding Statistics.TotalDurationFormatted}" FontSize="15" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                        <Run Text="{DynamicResource Loc.ContainerDetails.LastChecked}" Foreground="{DynamicResource TextTertiaryBrush}" />
+                        <Run Text="{Binding Statistics.LastCheckedFormatted}" FontWeight="SemiBold" />
+                    </SelectableTextBlock>
+                </StackPanel>
+
+                <!-- Its newest videos, its download history (read when its tab is opened), and its checks' problems -->
+                <TabControl Grid.Row="2" Grid.RowSpan="2" Padding="0" Margin="0,8,0,0">
+                    <TabItem Header="{DynamicResource Loc.ChannelDetailsPanel.RecentVideosInTheLibrary}" FontSize="14">
+                        <ScrollViewer MaxHeight="220" Margin="0,8,0,0">
+                            <ItemsControl ItemsSource="{Binding RecentVideos}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="data:Video">
+                                        <Border Classes="Card" Margin="0,0,14,8">
+                                            <Grid ColumnDefinitions="80,*">
+                                                <Border Grid.Column="0" Width="80" Height="45" CornerRadius="4" Background="{DynamicResource SecondaryBackgroundBrush}" ClipToBounds="True">
+                                                    <Image asyncImageLoader:ImageLoader.Source="{Binding ThumbnailUrl}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <SelectableTextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                                                        <SelectableTextBlock Text="{Binding Duration, StringFormat='{}{0:hh\\:mm\\:ss}'}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                                        <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SuccessBrush}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="{DynamicResource Loc.DownloadHistory.Title}" FontSize="14">
+                        <controls:DownloadHistoryPanel DataContext="{Binding History}" Margin="0,8,0,0" />
+                    </TabItem>
+                    <TabItem Header="{DynamicResource Loc.ChannelDetailsPanel.ErrorsAndWarnings}" FontSize="14">
+                        <ScrollViewer MaxHeight="220" Margin="0,8,0,0">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{DynamicResource Loc.VideoInfo.NoErrorsOrWarnings}" FontSize="12"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           IsVisible="{Binding !HasProblems}" />
+                                <SelectableTextBlock Text="{Binding ProblemsText}" FontSize="12" TextWrapping="Wrap"
+                                                     AutomationProperties.Name="{DynamicResource Loc.ContainerDetails.ErrorsAndWarningsOfItsChecks}"
+                                                     IsVisible="{Binding HasProblems}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,12,0,0">
+                    <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseDetailsCommand}"
+                            AutomationProperties.Name="{DynamicResource Loc.ContainerDetails.Close}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Panel>
+</UserControl>

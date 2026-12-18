@@ -240,6 +240,48 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         return LoadVideoInternalAsync(video, autoplay, ignoreSavedPosition: false);
     }
 
+    /// <summary>
+    /// Plays a video from the web while it downloads ("Download and watch"): the stream address yt-dlp gave, read by
+    /// LibVLC. The video's watch history is kept as for its file.
+    /// </summary>
+    public async Task LoadStreamAsync(Video video, Uri stream, bool autoplay = true)
+    {
+        CancelPendingVideoClick();
+        var stopVersion = _stopVersion;
+        _queue = new PlaybackQueue([video], startIndex: 0) { RepeatMode = RepeatMode };
+        SyncQueueState();
+        if (_isClosing || _isDisposed)
+            return;
+
+        try
+        {
+            _logger.LogInformation("Loading the stream of {Title} while it downloads", video.Title);
+            _currentVideo = video;
+            VideoTitle = video.Title;
+            HasError = false;
+            ErrorMessage = string.Empty;
+            _resumePosition = 0;
+            _lastKnownPosition = 0;
+            Position = 0;
+            _lastCaptionTrack = 1;
+            await RunTransportAsync(() => _playerService.LoadStream(stream));
+            if (_isClosing || _isDisposed)
+                return;
+            _playerService.Volume = Volume;
+            _playerService.PlaybackSpeed = PlaybackSpeed;
+            IsMuted = _playerService.IsMuted;
+            _watchHistoryUpdateTimer.Start();
+            if (autoplay && stopVersion == _stopVersion)
+                await PlayAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load the stream of {Title}", video.Title);
+            HasError = true;
+            ErrorMessage = Loc.F("VideoPlayer.FailedToLoadVideo", ex.Message);
+        }
+    }
+
     private async Task LoadVideoInternalAsync(Video video, bool autoplay, bool ignoreSavedPosition)
     {
         // A click on the previous video must not pause or play this one

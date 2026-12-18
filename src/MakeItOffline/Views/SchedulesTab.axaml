@@ -149,6 +149,34 @@
                                         <TextBlock Text="{DynamicResource Loc.Common.Minutes}" VerticalAlignment="Center" Classes="Meta" />
                                     </StackPanel>
                                 </WrapPanel>
+                                <!-- How its downloads run: their speed, how many at once, and its priority when schedules overlap -->
+                                <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="{DynamicResource Loc.SchedulesTab.ItsDownloadsRunHint}" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleSpeedLimit}" Value="{Binding SpeedLimitKbps}"
+                                                       Minimum="0" Maximum="10000000" Increment="100" FormatString="0" Width="120"
+                                                       ToolTip.Tip="{DynamicResource Loc.SchedulesTab.ScheduleSpeedLimitTip}" />
+                                        <TextBlock Text="{DynamicResource Loc.SchedulesTab.KBs}" VerticalAlignment="Center" Classes="Meta" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleDownloadsAtOnce}" Value="{Binding MaxDownloadsAtOnce}"
+                                                       Minimum="0" Maximum="100" Increment="1" FormatString="0" Width="110"
+                                                       ToolTip.Tip="{DynamicResource Loc.SchedulesTab.ScheduleDownloadsAtOnceTip}" />
+                                        <TextBlock Text="{DynamicResource Loc.SchedulesTab.AtOnce}" VerticalAlignment="Center" Classes="Meta" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                                        <TextBlock Text="{DynamicResource Loc.SchedulesTab.Priority}" VerticalAlignment="Center" />
+                                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.SchedulePriority}" MinWidth="110"
+                                                  ItemsSource="{x:Static vm:ScheduledDownloadViewModel.Priorities}"
+                                                  SelectedItem="{Binding SelectedPriority}"
+                                                  ToolTip.Tip="{DynamicResource Loc.SchedulesTab.SchedulePriorityTip}" />
+                                    </StackPanel>
+                                </WrapPanel>
+                                <CheckBox Content="{DynamicResource Loc.SchedulesTab.SkipWhenBusy}" IsChecked="{Binding SkipWhenBusy}"
+                                          ToolTip.Tip="{DynamicResource Loc.SchedulesTab.SkipWhenBusyTip}" />
+                                <CheckBox Content="{DynamicResource Loc.SchedulesTab.Exclusive}" IsChecked="{Binding Exclusive}"
+                                          ToolTip.Tip="{DynamicResource Loc.SchedulesTab.ExclusiveTip}" />
                             </StackPanel>
                         </Expander>
                     </StackPanel>

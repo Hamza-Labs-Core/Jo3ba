@@ -24,19 +24,22 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
     public async Task<ScheduledDownload?> GetByIdAsync(int id)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.ScheduledDownloads
+        var schedule = await context.ScheduledDownloads
             .AsNoTracking()
             .Include(s => s.Channel)
             .Include(s => s.DownloadProfile)
             .Include(s => s.Targets).ThenInclude(t => t.Channel)
             .Include(s => s.Targets).ThenInclude(t => t.Playlist)
             .FirstOrDefaultAsync(s => s.Id == id);
+        if (schedule != null)
+            await FillFolderNamesAsync(context, [schedule]);
+        return schedule;
     }
 
     public async Task<IEnumerable<ScheduledDownload>> GetAllAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.ScheduledDownloads
+        var schedules = await context.ScheduledDownloads
             .AsNoTracking()
             .Include(s => s.Channel)
             .Include(s => s.DownloadProfile)
@@ -44,12 +47,13 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
             .Include(s => s.Targets).ThenInclude(t => t.Playlist)
             .OrderBy(s => s.NextRunTime)
             .ToListAsync();
+        return await FillFolderNamesAsync(context, schedules);
     }
 
     public async Task<IEnumerable<ScheduledDownload>> GetEnabledAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.ScheduledDownloads
+        var schedules = await context.ScheduledDownloads
             .AsNoTracking()
             .Include(s => s.Channel)
             .Include(s => s.DownloadProfile)
@@ -58,13 +62,14 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
             .Where(s => s.IsEnabled)
             .OrderBy(s => s.NextRunTime)
             .ToListAsync();
+        return await FillFolderNamesAsync(context, schedules);
     }
 
     public async Task<IEnumerable<ScheduledDownload>> GetDueSchedulesAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var now = DateTime.UtcNow;
-        return await context.ScheduledDownloads
+        var schedules = await context.ScheduledDownloads
             .AsNoTracking()
             .Include(s => s.Channel)
             .Include(s => s.DownloadProfile)
@@ -73,12 +78,13 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
             .Where(s => s.IsEnabled && s.ScheduleType != ScheduleType.AtStartup && s.NextRunTime <= now)
             .OrderBy(s => s.NextRunTime)
             .ToListAsync();
+        return await FillFolderNamesAsync(context, schedules);
     }
 
     public async Task<IEnumerable<ScheduledDownload>> GetByChannelIdAsync(int channelId)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.ScheduledDownloads
+        var schedules = await context.ScheduledDownloads
             .AsNoTracking()
             .Include(s => s.Channel)
             .Include(s => s.DownloadProfile)
@@ -87,6 +93,7 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
             .Where(s => s.ChannelId == channelId)
             .OrderBy(s => s.NextRunTime)
             .ToListAsync();
+        return await FillFolderNamesAsync(context, schedules);
     }
 
     public async Task<ScheduledDownload> AddAsync(ScheduledDownload schedule)
@@ -100,11 +107,24 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
         return schedule;
     }
 
+    /// <summary>Gives each library folder target its folder's name; a removed folder keeps none.</summary>
+    private static async Task<List<ScheduledDownload>> FillFolderNamesAsync(MakeItOfflineDbContext context, List<ScheduledDownload> schedules)
+    {
+        var ids = schedules.SelectMany(s => s.Targets).Where(t => t.FolderId != null).Select(t => t.FolderId!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+            return schedules;
+
+        var names = await context.Folders.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.Name);
+        foreach (var target in schedules.SelectMany(s => s.Targets).Where(t => t.FolderId != null))
+            target.FolderName = names.GetValueOrDefault(target.FolderId!.Value);
+        return schedules;
+    }
+
     private static List<ScheduledDownloadTarget> TakeTargets(ScheduledDownload schedule)
     {
         var targets = schedule.Targets
-            .Where(t => t.ChannelId.HasValue || t.PlaylistId.HasValue)
-            .GroupBy(t => (t.ChannelId, t.PlaylistId))
+            .Where(t => t.ChannelId.HasValue || t.PlaylistId.HasValue || t.FolderId.HasValue)
+            .GroupBy(t => (t.ChannelId, t.PlaylistId, t.FolderId))
             .Select(g => g.First())
             .ToList();
         schedule.Targets = new List<ScheduledDownloadTarget>();
@@ -119,7 +139,8 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
         {
             ScheduledDownloadId = schedule.Id,
             ChannelId = t.ChannelId,
-            PlaylistId = t.PlaylistId
+            PlaylistId = t.PlaylistId,
+            FolderId = t.FolderId
         }).ToList();
         context.ScheduledDownloadTargets.AddRange(rows);
         await context.SaveChangesAsync();

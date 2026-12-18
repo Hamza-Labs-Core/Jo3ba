@@ -390,6 +390,8 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.Scan}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Scan}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Common.Details}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Details}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.OpenBrowser}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
@@ -418,6 +420,9 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditFolder}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditRoute}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}"
+                                  IsVisible="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.HasSchedules}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Schedule}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.Subscribe}"
                                   IsVisible="{Binding !IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Subscribe}" CommandParameter="{Binding}" />
@@ -1308,6 +1313,10 @@
                               AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatchFromMenu"
+                              ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
                               AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                               CommandParameter="{Binding}"
@@ -1843,6 +1852,10 @@
                                 AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatchFromMenu"
+                                ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
                                 AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                                 CommandParameter="{Binding}"
@@ -3083,5 +3096,10 @@
     <!-- Channel details from the Libraries menu: shown here, so closing them leaves the Library as it was -->
     <controls:ChannelDetailsPanel Grid.Column="0" Grid.ColumnSpan="3"
                                   DataContext="{Binding SubscriptionActions.Subscriptions}" />
+    <!-- Details of a playlist from the Libraries menu, and of a library folder from the folder tree -->
+    <controls:ContainerDetailsPanel Grid.Column="0" Grid.ColumnSpan="3"
+                                    DataContext="{Binding SubscriptionActions.Subscriptions.PlaylistDetails}" />
+    <controls:ContainerDetailsPanel Grid.Column="0" Grid.ColumnSpan="3"
+                                    DataContext="{Binding FolderDetails}" />
   </Grid>  <!-- End of Main Layout Grid -->
 </UserControl>
