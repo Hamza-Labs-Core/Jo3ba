@@ -153,11 +153,11 @@ public sealed class DownloadHistoryServiceTests : IDisposable
     public void SinceUtc_ShouldBeBeforeTheOldestBarInEveryTimeZone()
     {
         foreach (var zone in new[] { India, Nepal, Pacific, Paris, TimeZoneInfo.Utc })
-        foreach (var period in Enum.GetValues<HistoryPeriod>())
-        {
-            var first = DownloadHistoryBuckets.FirstStart(Now, period, zone, DayOfWeek.Monday);
-            DownloadHistoryBuckets.SinceUtc(Now, period, zone, DayOfWeek.Monday).Should().BeBefore(TimeZoneInfo.ConvertTimeToUtc(first, zone));
-        }
+            foreach (var period in Enum.GetValues<HistoryPeriod>())
+            {
+                var first = DownloadHistoryBuckets.FirstStart(Now, period, zone, DayOfWeek.Monday);
+                DownloadHistoryBuckets.SinceUtc(Now, period, zone, DayOfWeek.Monday).Should().BeBefore(TimeZoneInfo.ConvertTimeToUtc(first, zone));
+            }
     }
 
     private async Task SeedAsync()

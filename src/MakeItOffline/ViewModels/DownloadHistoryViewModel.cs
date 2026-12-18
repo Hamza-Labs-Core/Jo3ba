@@ -83,11 +83,11 @@ public partial class DownloadHistoryViewModel : ViewModelBase
 
     /// <summary>The totals of the time shown, under the graph.</summary>
     public string SummaryText => Loc.F(SelectedPeriod.Period switch
-        {
-            HistoryPeriod.Week => "DownloadHistory.SummaryWeeks",
-            HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
-            _ => "DownloadHistory.SummaryDays"
-        },
+    {
+        HistoryPeriod.Week => "DownloadHistory.SummaryWeeks",
+        HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
+        _ => "DownloadHistory.SummaryDays"
+    },
         Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
         DiskSpace.Format(Buckets.Sum(b => b.Bytes)),
         DownloadHistoryBuckets.BarCount(SelectedPeriod.Period));
