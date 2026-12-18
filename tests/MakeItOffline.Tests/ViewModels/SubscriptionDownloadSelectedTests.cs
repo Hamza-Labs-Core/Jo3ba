@@ -112,9 +112,10 @@ public class SubscriptionDownloadSelectedTests
 
         _runner.Channels.Should().Equal(1);
         _runner.Playlists.Should().Equal(3);
-        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c1", DownloadPriority.Normal, null), Times.Once);
-        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=p3", DownloadPriority.Normal, null), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c1", DownloadPriority.Normal), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=p3", DownloadPriority.Normal), Times.Once);
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>()), Times.Never);
     }
 
     [Fact]
@@ -126,7 +127,8 @@ public class SubscriptionDownloadSelectedTests
 
         _runner.Channels.Should().BeEquivalentTo([2, 3]);
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
-        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c3", DownloadPriority.Normal, null), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>()), Times.Never);
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c3", DownloadPriority.Normal), Times.Once);
     }
 
     [Fact]
@@ -138,6 +140,7 @@ public class SubscriptionDownloadSelectedTests
 
         _runner.Channels.Should().Equal(1);
         _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>()), Times.Never);
     }
 
     [Fact]
