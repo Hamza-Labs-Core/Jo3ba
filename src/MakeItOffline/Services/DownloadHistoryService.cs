@@ -116,7 +116,7 @@ public interface IDownloadHistoryService
     Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default);
 
     /// <summary>The download history of the videos in <paramref name="scope"/>: a playlist's or a library folder's.</summary>
-    Task<IReadOnlyList<HistoryBucket>> GetAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default) =>
+    Task<IReadOnlyList<HistoryBucket>> GetForScopeAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This download history reads channels only");
 }
 
@@ -169,9 +169,9 @@ public sealed class DownloadHistoryService : IDownloadHistoryService
     }
 
     public Task<IReadOnlyList<HistoryBucket>> GetAsync(int? channelId, HistoryPeriod period, CancellationToken cancellationToken = default) =>
-        GetAsync(channelId is int id ? VideoScope.Channel(id) : VideoScope.All, period, cancellationToken);
+        GetForScopeAsync(channelId is int id ? VideoScope.Channel(id) : VideoScope.All, period, cancellationToken);
 
-    public async Task<IReadOnlyList<HistoryBucket>> GetAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<HistoryBucket>> GetForScopeAsync(VideoScope scope, HistoryPeriod period, CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
         var zone = _zone ?? TimeZoneInfo.Local;

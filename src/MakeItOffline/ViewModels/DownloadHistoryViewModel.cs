@@ -131,7 +131,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         try
         {
             var buckets = _scope != null
-                ? await _history.GetAsync(_scope, SelectedPeriod.Period, loading.Token)
+                ? await _history.GetForScopeAsync(_scope, SelectedPeriod.Period, loading.Token)
                 : await _history.GetAsync(_channelId, SelectedPeriod.Period, loading.Token);
             if (!loading.IsCancellationRequested)
                 Buckets = buckets;

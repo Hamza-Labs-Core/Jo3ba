@@ -387,7 +387,7 @@ public sealed class ScheduleTargetsTests : IDisposable
         var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
 
         result.Should().Be("Checked 2 of 2: queued 6 of 6 videos");
-        batches.Should().HaveCount(2).And.OnlyContain(b => b.Limits == new BatchLimits(2, 0, 0));
+        batches.Should().HaveCount(2).And.OnlyContain(b => b.Limits == new BatchLimits(2, 0, 0, 0, 0, DownloadPriority.Normal));
 
         batches[0].TryBeginStop();
         batches[0].MarkStopped(new BatchStop("2 videos", 2, ["x"]));
