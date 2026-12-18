@@ -205,6 +205,25 @@ internal static class Program
             }
         }
 
+        // A "formats…" video lists formats and subtitles, as yt-dlp's -J does, for picking them before downloading
+        if (id.StartsWith("formats", StringComparison.Ordinal))
+        {
+            video["formats"] = new object[]
+            {
+                new Dictionary<string, object?> { ["format_id"] = "140", ["ext"] = "m4a", ["format_note"] = "medium", ["vcodec"] = "none", ["acodec"] = "mp4a.40.2", ["resolution"] = "audio only", ["filesize"] = 3440000 },
+                new Dictionary<string, object?> { ["format_id"] = "22", ["ext"] = "mp4", ["format_note"] = "720p", ["vcodec"] = "avc1.64001F", ["acodec"] = "mp4a.40.2", ["resolution"] = "1280x720", ["fps"] = 25 },
+                new Dictionary<string, object?> { ["format_id"] = "137", ["ext"] = "mp4", ["format_note"] = "1080p", ["vcodec"] = "avc1.640028", ["acodec"] = "none", ["resolution"] = "1920x1080", ["fps"] = 25 }
+            };
+            video["subtitles"] = new Dictionary<string, object?>
+            {
+                ["en"] = new object[] { new Dictionary<string, object?> { ["ext"] = "vtt", ["name"] = "English" } }
+            };
+            video["automatic_captions"] = new Dictionary<string, object?>
+            {
+                ["fr"] = new object[] { new Dictionary<string, object?> { ["ext"] = "vtt", ["name"] = "French" } }
+            };
+        }
+
         return video;
     }
 

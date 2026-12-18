@@ -88,10 +88,19 @@ Studio). **Theme** chooses one of seven color themes. Both change right away.
 1. Click **Add Download** (or press `Ctrl+N` or `Ctrl+D`).
 2. Paste a video, playlist or channel URL under **Video or Playlist URL**.
 3. Optionally:
-   - **List Formats** shows the formats the site offers.
+   - **List Formats** asks the site which formats and subtitles it has for this video. Then:
+     - **Format for this download** picks one format (best first, with its resolution, codecs and size). The first
+       entry, **Profile's quality**, keeps what the profile or Settings choose. A format with a picture but no sound
+       gets the best sound added.
+     - **Subtitles for this download** lists the written subtitles, then the auto-generated ones. Tick the
+       languages to save with this download. They are saved in the format Settings → Subtitles chooses. With none
+       ticked, the profile or Settings decides.
+     - Changing the URL clears both lists, so a pick never goes to another video.
    - **Save to** changes the folder for this download.
    - **Classic mode (don't add to library)** saves the file to the chosen folder only. It does not appear in the
      Library.
+   - **Temporary download (emptied when Jo3ba closes)** saves the video in the library's Temporary folder. See
+     [Temporary folder](#temporary-folder).
    - **VPN route** chooses how this download connects. See [VPN routes](features/vpn-routes.md).
    - **Download profile** chooses quality and format. See [Download profiles](#download-profiles).
    - **Clip / Time Range** downloads only part of the video, for example from `0:30` to `2:15`. Leave one field
@@ -202,7 +211,7 @@ and **Auto-delete…**.
 
 The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
 **Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted**, **Missing**,
-**Livestreams** and **Archived**. Each view shows how many videos it has.
+**Livestreams**, **Archived** and **Temporary**. Each view shows how many videos it has.
 
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
@@ -210,6 +219,23 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 - **Livestreams** lists streams that have not started yet or are live now.
 - **Archived** lists the videos you archived with **Archive (keep)** in a video's menu. Auto-delete keeps them.
   **Unarchive** takes a video out.
+- **Temporary** lists the videos in the Temporary folder. See [Temporary folder](#temporary-folder).
+
+### Temporary folder
+
+Like Tartube's Temporary Videos folder, the Temporary folder holds videos you only want for now. It is a folder
+named `Temporary Videos` inside the download folder.
+
+- To put a video in it, tick **Temporary download** in Add Download, or use **Move to Temporary folder** in a
+  video's menu (or **More marks** for the selected videos). Moving takes the video's file and its thumbnail,
+  subtitles and `.info.json` into the folder. A video that isn't downloaded is only marked.
+- **Keep (take out of Temporary)** keeps a video: it stops being temporary and its files move back to the download
+  folder.
+- When Jo3ba closes, the Temporary folder is emptied: its videos leave the library and their files in the folder
+  are deleted for good (not to the Recycle Bin or Trash). Files outside the folder are never touched. A temporary
+  video whose file is somewhere else stays in the library and stops being temporary.
+- To keep the folder's contents when Jo3ba closes, turn off **Settings → Library & storage → Empty the Temporary
+  folder when Jo3ba closes**.
 
 ### Search and filters
 
@@ -559,7 +585,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams |
 | Network | Browser cookies; site logins; speed limit; proxy; Proton VPN; mirrors |
-| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage and auto-delete |
+| Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete |
 | Tools & updates | yt-dlp program and updates; FFmpeg program and installer; app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
