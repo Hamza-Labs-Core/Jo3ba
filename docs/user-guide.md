@@ -995,7 +995,8 @@ Switching reloads the Library, Subscriptions and Queue.
   is checked against the release's checksums, and the replaced files are backed up so a failed update can be rolled
   back. **Check for
   a new version when the app starts** and **Include beta versions** control automatic checks. If the app's folder
-  cannot be written to, it offers to open the release page instead.
+  cannot be written to, it offers to open the release page instead. The **About** window (**⋯** → **About**) has the
+  same buttons under the version, and shows the same update: one started there also shows here.
 
 ---
 

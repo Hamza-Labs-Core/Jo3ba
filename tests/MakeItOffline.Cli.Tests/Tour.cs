@@ -1459,6 +1459,15 @@ internal sealed class Tour(AppFixture app)
                 await DoAsync("vm", "set", "Welcome.CanMigrateFromTartube", "true");
                 await LookAsync();
             }
+            else if (screen == "about")
+            {
+                // Its update buttons, shown when an update is available and when one is ready to install
+                await DoAsync("vm", "set", "MainWindow.IsAppUpdateAvailable", "true");
+                await DoAsync("vm", "set", "MainWindow.IsAppUpdateReadyToRestart", "true");
+                await LookAsync();
+                await DoAsync("vm", "set", "MainWindow.IsAppUpdateAvailable", "false");
+                await DoAsync("vm", "set", "MainWindow.IsAppUpdateReadyToRestart", "false");
+            }
             else if (screen == "error")
             {
                 await DoAsync("click", "expander:Technical Details");
