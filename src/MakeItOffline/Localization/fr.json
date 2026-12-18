@@ -3516,5 +3516,9 @@
   "Tidy.KindNoMetadata": "Pas de fichier d'informations",
   "Tidy.KindDelete": "Supprimer",
   "Tidy.KindMove": "Déplacer",
-  "Tidy.MoveDetail": "{0} → {1}"
+  "Tidy.MoveDetail": "{0} → {1}",
+  "Tidy.PlayableUnavailable": "FFmpeg (ffprobe) est introuvable : les fichiers ne peuvent pas être vérifiés. Installez FFmpeg ou indiquez son emplacement dans Paramètres → Outils et mises à jour.",
+  "Tidy.OpenFFmpegSettings": "Ouvrir les paramètres FFmpeg",
+  "Tidy.OpenFFmpegSettingsTip": "Ouvre Paramètres → Outils et mises à jour, où FFmpeg peut être installé ou indiqué",
+  "Tidy.PlayableSkipped": "Les fichiers n'ont pas été vérifiés : FFmpeg (ffprobe) est introuvable. Installez FFmpeg ou indiquez son emplacement dans Paramètres → Outils et mises à jour."
 }

@@ -3516,5 +3516,9 @@
   "Tidy.KindNoMetadata": "بلا ملف معلومات",
   "Tidy.KindDelete": "حذف",
   "Tidy.KindMove": "نقل",
-  "Tidy.MoveDetail": "{0} → {1}"
+  "Tidy.MoveDetail": "{0} → {1}",
+  "Tidy.PlayableUnavailable": "لم يُعثر على FFmpeg (ffprobe)، لذا لا يمكن التحقق من أن الملفات قابلة للتشغيل. ثبّت FFmpeg أو حدّد مكانه في الإعدادات ← الأدوات والتحديثات.",
+  "Tidy.OpenFFmpegSettings": "فتح إعدادات FFmpeg",
+  "Tidy.OpenFFmpegSettingsTip": "يفتح الإعدادات ← الأدوات والتحديثات، حيث يمكن تثبيت FFmpeg أو تحديد مكانه",
+  "Tidy.PlayableSkipped": "لم يُتحقق من أن الملفات قابلة للتشغيل: لم يُعثر على FFmpeg (ffprobe). ثبّت FFmpeg أو حدّد مكانه في الإعدادات ← الأدوات والتحديثات."
 }

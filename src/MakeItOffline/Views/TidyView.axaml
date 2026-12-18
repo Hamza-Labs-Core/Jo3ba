@@ -29,6 +29,7 @@
                           Content="{DynamicResource Loc.Tidy.CheckPlayable}"
                           AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckPlayable}"
                           ToolTip.Tip="{DynamicResource Loc.Tidy.CheckPlayableTip}"
+                          IsEnabled="{Binding CanCheckPlayable}"
                           IsChecked="{Binding CheckPlayable}"/>
                 <CheckBox x:Name="TidyCheckMissing"
                           Content="{DynamicResource Loc.Tidy.CheckMissingFiles}"
@@ -43,6 +44,28 @@
                           AutomationProperties.Name="{DynamicResource Loc.Tidy.CheckMetadata}"
                           IsChecked="{Binding CheckMetadata}"/>
             </WrapPanel>
+            <!-- ffprobe (FFmpeg) not found: why the playable check is off, and the way to install or locate it -->
+            <Border x:Name="TidyFFmpegMissing"
+                    IsVisible="{Binding PlayableCheckUnavailable}"
+                    Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource WarningBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Text="{DynamicResource Loc.Tidy.PlayableUnavailable}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource WarningBrush}"/>
+                    <Button Grid.Column="1" x:Name="TidyOpenFFmpegSettings"
+                            Content="{DynamicResource Loc.Tidy.OpenFFmpegSettings}"
+                            AutomationProperties.Name="{DynamicResource Loc.Tidy.OpenFFmpegSettings}"
+                            ToolTip.Tip="{DynamicResource Loc.Tidy.OpenFFmpegSettingsTip}"
+                            Command="{Binding OpenFFmpegSettingsCommand}"
+                            VerticalAlignment="Center" Padding="12,4"/>
+                </Grid>
+            </Border>
             <TextBlock Text="{DynamicResource Loc.Tidy.Files}" FontWeight="SemiBold" Margin="0,4,0,0"/>
             <Grid ColumnDefinitions="Auto,200,24,Auto,200" RowDefinitions="Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Tidy.Thumbnails}" VerticalAlignment="Center" Margin="0,0,8,0"/>

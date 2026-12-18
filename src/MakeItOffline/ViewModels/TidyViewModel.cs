@@ -63,14 +63,24 @@ public sealed partial class TidyViewModel : ObservableObject
             Loc.T("Tidy.ActionMoveToSubFolder"),
             Loc.T("Tidy.ActionMoveNextToVideo")
         ];
-        CanCheckPlayable = tidy.CanCheckPlayable;
+        _canCheckPlayable = tidy.CanCheckPlayable;
+        if (!_canCheckPlayable)
+        {
+            _logger.LogWarning(
+                "Tidy files: ffprobe (FFmpeg) was not found, so the playable check is turned off and the window points to Settings → Tools & updates");
+        }
     }
 
     /// <summary>The choices for each kind of file, in the order of <see cref="TidyFileAction"/>.</summary>
     public IReadOnlyList<string> ActionChoices { get; }
 
-    /// <summary>ffprobe is there: the playable check can be chosen.</summary>
-    public bool CanCheckPlayable { get; }
+    /// <summary>ffprobe is there: the playable check can be chosen. Without it the check is off and the window says why.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayableCheckUnavailable))]
+    private bool _canCheckPlayable;
+
+    /// <summary>ffprobe was not found: the window shows why the playable check is off, and a way to Settings.</summary>
+    public bool PlayableCheckUnavailable => !CanCheckPlayable;
 
     [ObservableProperty]
     private bool _checkPlayable;
@@ -127,9 +137,15 @@ public sealed partial class TidyViewModel : ObservableObject
     /// <summary>Records of videos changed: the library shows them again.</summary>
     public event Action? LibraryChanged;
 
+    /// <summary>Settings → Tools & updates opens, where FFmpeg can be installed or located.</summary>
+    public event Action? OpenFFmpegSettingsRequested;
+
+    /// <summary>
+    /// The playable check is asked for as chosen; the scan says when it was skipped because ffprobe was not found.
+    /// </summary>
     internal TidyOptions Options => new()
     {
-        CheckPlayable = CheckPlayable && CanCheckPlayable,
+        CheckPlayable = CheckPlayable,
         CheckMissingFiles = CheckMissingFiles,
         CheckThumbnails = CheckThumbnails,
         CheckMetadata = CheckMetadata,
@@ -154,6 +170,7 @@ public sealed partial class TidyViewModel : ObservableObject
         IsConfirmingApply = false;
         StatusText = string.Empty;
         Rows.Clear();
+        CanCheckPlayable = _tidy.CanCheckPlayable;
         var progress = new Progress<TidyProgress>(p => ProgressText = Loc.F("Tidy.Progress", p.Checked, p.Total));
         try
         {
@@ -170,6 +187,11 @@ public sealed partial class TidyViewModel : ObservableObject
                 ? Loc.T("Tidy.NoFolders")
                 : Loc.F("Tidy.ScanResult", plan.Videos, found, changes) +
                   (plan.Outside > 0 ? " " + Loc.F("Tidy.ScanOutside", plan.Outside) : string.Empty);
+            if (plan.PlayableSkipped)
+            {
+                CanCheckPlayable = false;
+                StatusText += Environment.NewLine + Loc.T("Tidy.PlayableSkipped");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -186,6 +208,26 @@ public sealed partial class TidyViewModel : ObservableObject
             IsBusy = false;
             ApplyCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    /// <summary>
+    /// Checks for ffprobe again when the window is shown again, so FFmpeg installed or located in Settings turns the
+    /// playable check on. Only turns it on: a scan finds out when it is gone.
+    /// </summary>
+    public void RefreshPlayableCheck()
+    {
+        if (CanCheckPlayable || !_tidy.CanCheckPlayable)
+            return;
+        _logger.LogInformation("Tidy files: ffprobe (FFmpeg) is found now, so the playable check can be chosen");
+        CanCheckPlayable = true;
+    }
+
+    /// <summary>Opens Settings → Tools & updates, where FFmpeg can be installed or located.</summary>
+    [RelayCommand]
+    private void OpenFFmpegSettings()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "TidyOpenFFmpegSettings" });
+        OpenFFmpegSettingsRequested?.Invoke();
     }
 
     [RelayCommand]

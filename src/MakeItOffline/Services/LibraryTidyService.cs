@@ -87,7 +87,11 @@ public sealed record TidyItem(TidyItemKind Kind, int VideoId, string Title, stri
 /// <param name="Videos">The downloaded videos checked.</param>
 /// <param name="Outside">Downloaded videos left alone because their file is outside the library's folders.</param>
 /// <param name="Folders">The library's folders.</param>
-public sealed record TidyPlan(IReadOnlyList<TidyItem> Items, int Videos, int Outside, IReadOnlyList<string> Folders);
+/// <param name="PlayableSkipped">
+/// The playable check was asked for but not made, because ffprobe (FFmpeg) was not found: the window says so.
+/// </param>
+public sealed record TidyPlan(IReadOnlyList<TidyItem> Items, int Videos, int Outside, IReadOnlyList<string> Folders,
+    bool PlayableSkipped = false);
 
 /// <summary>What applying the changes did.</summary>
 public sealed record TidyResult(int Deleted, int Moved, IReadOnlyList<string> Problems);
@@ -204,25 +208,30 @@ public sealed class LibraryTidyService
         // Paths are compared here, in memory, never in SQL (stored paths can differ in casing and slashes)
         var inside = videos.Where(v => IsInLibrary(v.FilePath, folders)).ToList();
         var outside = videos.Count - inside.Count;
-        var plan = await Task.Run(() => ScanVideosAsync(inside, folders, options, progress, cancellationToken), cancellationToken)
+        var probe = options.CheckPlayable && CanCheckPlayable ? _probe : null;
+        var playableSkipped = options.CheckPlayable && probe == null;
+        if (playableSkipped)
+        {
+            _logger.LogWarning(
+                "Tidy files: ffprobe (FFmpeg) was not found, so the playable check of {Videos} videos is skipped; the window tells the user to install or locate FFmpeg in Settings",
+                inside.Count);
+        }
+
+        var plan = await Task.Run(() => ScanVideosAsync(inside, folders, options, probe, progress, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
         _logger.LogInformation(
             "Tidy files: scanned {Videos} videos ({Outside} outside the library's folders) in {Elapsed} ms: {Found} found, {Changes} changes",
             inside.Count, outside, watch.ElapsedMilliseconds, plan.Count(i => !i.IsChange), plan.Count(i => i.IsChange));
-        return new TidyPlan(plan, inside.Count, outside, folders);
+        return new TidyPlan(plan, inside.Count, outside, folders, playableSkipped);
     }
 
     private sealed record TidyVideo(int Id, string Title, string FilePath, string? ThumbnailFilePath, string? InfoJsonPath, int? DurationSeconds);
 
     private async Task<List<TidyItem>> ScanVideosAsync(IReadOnlyList<TidyVideo> videos, IReadOnlyList<string> folders,
-        TidyOptions options, IProgress<TidyProgress>? progress, CancellationToken cancellationToken)
+        TidyOptions options, IMediaDetailProbe? probe, IProgress<TidyProgress>? progress, CancellationToken cancellationToken)
     {
         var items = new List<TidyItem>();
-        var probe = options.CheckPlayable && CanCheckPlayable ? _probe : null;
-        if (options.CheckPlayable && probe == null)
-            _logger.LogWarning("Tidy files: ffprobe was not found, so the files are not checked for being playable");
-
         var done = 0;
         // Each folder is listed once, whatever the number of videos in it
         foreach (var group in videos.GroupBy(v => Path.GetDirectoryName(Path.GetFullPath(v.FilePath)) ?? string.Empty,

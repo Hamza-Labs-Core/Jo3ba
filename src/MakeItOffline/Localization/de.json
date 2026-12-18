@@ -3516,5 +3516,9 @@
   "Tidy.KindNoMetadata": "Keine Infodatei",
   "Tidy.KindDelete": "Löschen",
   "Tidy.KindMove": "Verschieben",
-  "Tidy.MoveDetail": "{0} → {1}"
+  "Tidy.MoveDetail": "{0} → {1}",
+  "Tidy.PlayableUnavailable": "FFmpeg (ffprobe) wurde nicht gefunden, daher kann nicht geprüft werden, ob Dateien abspielbar sind. Installiere FFmpeg oder lege es unter Einstellungen → Tools und Updates fest.",
+  "Tidy.OpenFFmpegSettings": "FFmpeg-Einstellungen öffnen",
+  "Tidy.OpenFFmpegSettingsTip": "Öffnet Einstellungen → Tools und Updates, wo FFmpeg installiert oder festgelegt werden kann",
+  "Tidy.PlayableSkipped": "Es wurde nicht geprüft, ob Dateien abspielbar sind: FFmpeg (ffprobe) wurde nicht gefunden. Installiere FFmpeg oder lege es unter Einstellungen → Tools und Updates fest."
 }

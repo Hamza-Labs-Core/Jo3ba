@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 using Xunit;
 
 namespace MakeItOffline.Tests.Services;
@@ -69,6 +70,9 @@ public sealed class LibraryTidyServiceTests : IDisposable
 
     private LibraryTidyService Service(bool probeAvailable = true) =>
         new(_factory, () => _library, _probe, () => probeAvailable, _trash, null);
+
+    private LibraryTidyService Service(Func<bool> probeAvailable, ILoggerService? logger = null) =>
+        new(_factory, () => _library, _probe, probeAvailable, _trash, logger);
 
     private static string Write(string path, string text = "x")
     {
@@ -298,5 +302,71 @@ public sealed class LibraryTidyServiceTests : IDisposable
         File.Exists(annotations).Should().BeTrue("it was left out");
         changed.Should().Be(1);
         dialog.Rows.Should().NotContain(r => r.Item.Path == description);
+    }
+
+    [Fact]
+    public async Task Scan_ShouldSayThePlayableCheckWasSkipped_AndLogIt_WhenFfprobeIsNotFound()
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        await AddVideoAsync("Talk", video);
+        var quiet = new TidyOptions { CheckThumbnails = false, CheckMetadata = false, CheckPlayable = true };
+        var logger = new Mock<ILoggerService>();
+
+        var plan = await Service(() => false, logger.Object).ScanAsync(quiet);
+
+        plan.PlayableSkipped.Should().BeTrue();
+        _probe.Probed.Should().BeEmpty();
+        logger.Verify(l => l.LogWarning(It.Is<string>(m => m.Contains("ffprobe") && m.Contains("skipped")), It.IsAny<object[]>()),
+            Times.Once());
+        (await Service().ScanAsync(quiet)).PlayableSkipped.Should().BeFalse("ffprobe is there");
+        (await Service(probeAvailable: false).ScanAsync(quiet with { CheckPlayable = false })).PlayableSkipped
+            .Should().BeFalse("the check was not asked for");
+    }
+
+    [Fact]
+    public void ViewModel_WithoutFfprobe_ShouldTurnThePlayableCheckOff_AndPointToSettings()
+    {
+        var available = false;
+        var dialog = new TidyViewModel(Service(() => available));
+        var opened = 0;
+        dialog.OpenFFmpegSettingsRequested += () => opened++;
+
+        dialog.CanCheckPlayable.Should().BeFalse();
+        dialog.PlayableCheckUnavailable.Should().BeTrue("the window says why the check is off before any scan");
+        dialog.OpenFFmpegSettingsCommand.Execute(null);
+        opened.Should().Be(1);
+
+        available = true;
+        dialog.RefreshPlayableCheck();
+        dialog.CanCheckPlayable.Should().BeTrue("FFmpeg installed in Settings turns the check on");
+        dialog.PlayableCheckUnavailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ViewModel_ShouldSayThePlayableCheckWasSkipped_WhenFfprobeIsGoneAtTheScan()
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        await AddVideoAsync("Talk", video);
+        var available = true;
+        var dialog = new TidyViewModel(Service(() => available))
+        {
+            CheckPlayable = true,
+            CheckThumbnails = false,
+            CheckMetadata = false
+        };
+        dialog.CanCheckPlayable.Should().BeTrue();
+
+        available = false;
+        await dialog.ScanCommand.ExecuteAsync(null);
+
+        dialog.StatusText.Should().Contain(Loc.T("Tidy.PlayableSkipped"));
+        dialog.CanCheckPlayable.Should().BeFalse();
+        dialog.PlayableCheckUnavailable.Should().BeTrue();
+        _probe.Probed.Should().BeEmpty();
+
+        available = true;
+        await dialog.ScanCommand.ExecuteAsync(null);
+        dialog.StatusText.Should().NotContain(Loc.T("Tidy.PlayableSkipped"));
+        dialog.CanCheckPlayable.Should().BeTrue();
     }
 }
