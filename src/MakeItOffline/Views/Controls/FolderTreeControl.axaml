@@ -133,6 +133,10 @@
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.DetailsTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ShowFolderDetailsCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}"
+                              ToolTip.Tip="{DynamicResource Loc.CustomDownloads.FolderMenuItemTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CustomDownloadFolderCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ScheduleChecksTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ScheduleFolderCommand}"

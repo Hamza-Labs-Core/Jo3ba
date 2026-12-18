@@ -187,6 +187,10 @@
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadSelectedFormat}"
                     ToolTip.Tip="{DynamicResource Loc.Subscriptions.DownloadSelectedTip}"
                     IsEnabled="{Binding CanCheckSelected}" Command="{Binding DownloadSelectedCommand}" />
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.CustomDownloads.SelectedButton}"
+                    ToolTip.Tip="{DynamicResource Loc.CustomDownloads.SelectedTip}"
+                    AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.SelectedName}"
+                    IsEnabled="{Binding CanCheckSelected}" Command="{Binding StartCustomDownloadForSelectedCommand}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ExportSelectedFormat}"
                     ToolTip.Tip="{DynamicResource Loc.Subscriptions.ExportSelectedTip}"
                     AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ExportSelected}"
@@ -295,6 +299,7 @@
                                         <Border.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
@@ -438,6 +443,7 @@
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInBrowserCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
@@ -508,6 +514,7 @@
                                         <Border.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).CheckChannelForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ScanChannelFilesCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ViewChannelVideosCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
@@ -617,6 +624,7 @@
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                             <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                                                       Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ToggleChannelAutoDownloadCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelDetailsCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInBrowserCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenChannelInMirrorCommand}" CommandParameter="{Binding}"
@@ -684,6 +692,7 @@
                                         <Border.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
@@ -814,6 +823,7 @@
                                                     <Button.Flyout>
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                             <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInBrowserCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />
@@ -878,6 +888,7 @@
                                         <Border.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).CheckPlaylistForVideosCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Scan}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ScanPlaylistFilesCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ViewVideos}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ViewPlaylistVideosCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.OpenFolder2}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).OpenPlaylistFolderCommand}" CommandParameter="{Binding}" />
@@ -983,6 +994,7 @@
                                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                             <MenuItem Header="{Binding AutoDownload, Converter={StaticResource AutoDownloadButtonConverter}}"
                                                                       Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).TogglePlaylistAutoDownloadCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}" ToolTip.Tip="{DynamicResource Loc.CustomDownloads.MenuItemTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).StartCustomDownloadCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInBrowserCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).OpenPlaylistInMirrorCommand}" CommandParameter="{Binding}"
                                                                       IsVisible="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).HasConfiguredMirror}" />

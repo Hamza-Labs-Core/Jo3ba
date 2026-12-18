@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
+
+namespace MakeItOffline.Avalonia.Services;
+
+/// <summary>What a custom download runs on: channels, playlists and library folders (with their subfolders).</summary>
+public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadOnlyList<int> PlaylistIds, IReadOnlyList<int> FolderIds)
+{
+    public static CustomDownloadTargets Channel(int id) => new([id], [], []);
+
+    public static CustomDownloadTargets Playlist(int id) => new([], [id], []);
+
+    public static CustomDownloadTargets Folder(int id) => new([], [], [id]);
+
+    public bool IsEmpty => ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0;
+}
+
+/// <summary>What one run of a custom download did.</summary>
+/// <param name="Sources">The channels and playlists it ran on.</param>
+/// <param name="Checked">How many of them were checked for new videos first.</param>
+/// <param name="Queued">How many videos were queued.</param>
+/// <param name="AlreadyQueued">Videos that were already in the queue (also those a download rule queued during the check).</param>
+/// <param name="NotDownloaded">Channels and playlists left out because "Don't download" is on.</param>
+public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued, int AlreadyQueued, int NotDownloaded);
+
+/// <summary>
+/// Runs a custom download (Tartube's custom downloads) on channels, playlists and library folders: each is checked
+/// for new videos first when the set says so, then every video it has that is not downloaded is queued as a download
+/// of its own, with the set's profile and the set itself kept with the download (its mirror, waits and filters apply
+/// when the video downloads, see <see cref="CustomDownloads"/>).
+/// </summary>
+public sealed class CustomDownloadRunner
+{
+    private readonly ISubscriptionService _subscriptions;
+    private readonly IChannelCheckRunner? _checks;
+    private readonly IDownloadQueueManager _queue;
+    private readonly IFolderRepository? _folders;
+    private readonly ILoggerService _logger;
+
+    public CustomDownloadRunner(ISubscriptionService subscriptions, IChannelCheckRunner? checks, IDownloadQueueManager queue,
+        IFolderRepository? folders, ILoggerService? logger = null)
+    {
+        _subscriptions = subscriptions;
+        _checks = checks;
+        _queue = queue;
+        _folders = folders;
+        _logger = logger ?? LoggerService.ForContext<CustomDownloadRunner>();
+    }
+
+    private sealed record Source(int? ChannelId, int? PlaylistId, string Name, bool DontCheck, bool DontDownload);
+
+    public async Task<CustomDownloadOutcome> RunAsync(CustomDownload set, CustomDownloadTargets targets, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation(
+            "Custom download {Name} ({Id}) starts: Channels={Channels}, Playlists={Playlists}, Folders={Folders}, CheckFirst={CheckFirst}, " +
+            "Profile={Profile}, FromMirror={FromMirror}, Mirror={Mirror}, Waits={Min}-{Max}s, OnlyWithSubtitles={Subtitles} ({Languages}), Livestreams={Livestreams}",
+            set.Name, set.Id, string.Join(",", targets.ChannelIds), string.Join(",", targets.PlaylistIds), string.Join(",", targets.FolderIds),
+            set.CheckFirst, set.ProfileId?.ToString() ?? "(own)", set.FromMirror, set.MirrorId ?? "(active)", set.MinWaitSeconds ?? 0,
+            set.MaxWaitSeconds ?? 0, set.OnlyWithSubtitles, set.SubtitleLanguages ?? "any", set.Livestreams);
+
+        var sources = await ResolveAsync(targets).ConfigureAwait(false);
+        var checkedCount = 0;
+        var queued = 0;
+        var already = 0;
+        var notDownloaded = 0;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var choices = new DownloadChoices(CustomDownloadId: set.Id);
+
+        foreach (var source in sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (source.DontDownload)
+            {
+                notDownloaded++;
+                _logger.LogInformation("Custom download {Name} leaves out {Source}: Don't download is on", set.Name, source.Name);
+                continue;
+            }
+
+            if (set.CheckFirst)
+            {
+                if (source.DontCheck)
+                    _logger.LogInformation("Custom download {Name} does not check {Source}: Don't check is on; its known videos are queued", set.Name, source.Name);
+                else if (_checks == null)
+                    _logger.LogWarning("Custom download {Name} cannot check {Source} here; its known videos are queued", set.Name, source.Name);
+                else
+                {
+                    var run = source.ChannelId is int channelId
+                        ? await _checks.CheckChannelAsync(channelId, CheckTrigger.User, cancellationToken).ConfigureAwait(false)
+                        : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, CheckTrigger.User, cancellationToken).ConfigureAwait(false);
+                    checkedCount++;
+                    _logger.LogInformation("Custom download {Name} checked {Source}: Success={Success}, New={New}",
+                        set.Name, source.Name, run.Result.Success, run.Result.NewVideos.Count);
+                }
+            }
+
+            var pending = await _subscriptions.GetPendingDownloadsAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false);
+            var active = (_queue.QueueItems ?? [])
+                .Where(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
+                .Select(q => q.Url)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in pending)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!seen.Add(item.Url))
+                    continue;
+                if (active.Contains(item.Url))
+                {
+                    already++;
+                    continue;
+                }
+
+                try
+                {
+                    // One at a time: the queue's database work must not overlap
+                    await _queue.AddToQueueAsync(item.Url, DownloadPriority.Normal, item.VpnRoute, set.ProfileId ?? item.ProfileId,
+                        null, false, null, choices).ConfigureAwait(false);
+                    queued++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Custom download {Name} could not queue {Url}", set.Name, item.Url);
+                }
+            }
+        }
+
+        var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded);
+        _logger.LogInformation("Custom download {Name} ({Id}) done: {@Outcome}", set.Name, set.Id, outcome);
+        return outcome;
+    }
+
+    /// <summary>
+    /// The channels and playlists to run on: those chosen, then those in the chosen library folders and their
+    /// subfolders, each once. Removed ones are left out.
+    /// </summary>
+    private async Task<IReadOnlyList<Source>> ResolveAsync(CustomDownloadTargets targets)
+    {
+        var channels = (await _subscriptions.GetAllChannelSubscriptionsAsync().ConfigureAwait(false)).ToList();
+        var playlists = (await _subscriptions.GetAllPlaylistSubscriptionsAsync().ConfigureAwait(false)).ToList();
+
+        var folderIds = new HashSet<int>();
+        if (targets.FolderIds.Count > 0)
+        {
+            if (_folders == null)
+            {
+                _logger.LogWarning("Custom download: library folders cannot be read here; {Count} folder(s) left out", targets.FolderIds.Count);
+            }
+            else
+            {
+                var folders = (await _folders.GetAllAsync().ConfigureAwait(false)).Select(f => (f.Id, f.ParentFolderId)).ToList();
+                foreach (var folderId in targets.FolderIds)
+                    folderIds.UnionWith(LibraryFolderTree.SubtreeIds(folders, folderId));
+            }
+        }
+
+        var chosenChannels = targets.ChannelIds.ToHashSet();
+        var chosenPlaylists = targets.PlaylistIds.ToHashSet();
+        var sources = channels
+            .Where(c => chosenChannels.Contains(c.Id) || c.LibraryFolderId is int id && folderIds.Contains(id))
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new Source(c.Id, null, c.DisplayName, c.DontCheck, c.DontDownload))
+            .Concat(playlists
+                .Where(p => chosenPlaylists.Contains(p.Id) || p.LibraryFolderId is int id && folderIds.Contains(id))
+                .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(p => new Source(null, p.Id, p.DisplayName, p.DontCheck, p.DontDownload)))
+            .ToList();
+
+        var missing = targets.ChannelIds.Count(id => channels.All(c => c.Id != id)) + targets.PlaylistIds.Count(id => playlists.All(p => p.Id != id));
+        if (missing > 0)
+            _logger.LogInformation("Custom download: {Missing} chosen channel(s) or playlist(s) are gone and are left out", missing);
+        return sources;
+    }
+}

@@ -59,6 +59,12 @@ public partial class DownloadItem : ObservableObject
     public bool AutoSubtitles { get; init; }
 
     /// <summary>
+    /// The custom download that queued it (<see cref="CustomDownload.Id"/>): its mirror, waits and filters apply when it
+    /// downloads. Null for any other download. Kept across restarts.
+    /// </summary>
+    public string? CustomDownloadId { get; init; }
+
+    /// <summary>
     /// Its own speed limit in KB/s, from the schedule that queued it, used instead of the one in Settings → Network;
     /// null follows Settings. Kept across restarts.
     /// </summary>
