@@ -251,7 +251,7 @@ public sealed class StorageTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("vm", "run", "Library.GoToPage", "1");
             await app.RunAsync("type", "Search videos...", "Old auto-delete");
             await app.RunAsync("wait", "#VideoListBox >> row:Old auto-delete video", "--timeout", "30");
-            (await app.RunAsync("text", "#VideoListBox >> row:Old auto-delete video")).Should().Contain("Removed (auto-delete)");
+            (await app.RunAsync("text", "#VideoListBox >> row:Old auto-delete video")).Should().Contain("File deleted");
             await app.RunAsync("menu", "#VideoListBox >> row:Old auto-delete video", "Download again");
             await AppFixture.EventuallyAsync(async () =>
             {
