@@ -8,8 +8,8 @@ using YoutubeDLSharp.Options;
 namespace MakeItOffline.Tests.Services;
 
 /// <summary>
-/// Settings → Network → geo-restriction bypass and user agent (Tartube's geo_bypass, no_geo_bypass,
-/// geo_bypass_country and user_agent), turned into yt-dlp options.
+/// Settings → Network → geo-restriction bypass, user agent, referer and certificate checks (Tartube's geo_bypass,
+/// no_geo_bypass, geo_bypass_country, user_agent, referer and no_check_certificate), turned into yt-dlp options.
 /// </summary>
 public class SiteAccessArgumentsTests
 {
@@ -25,6 +25,81 @@ public class SiteAccessArgumentsTests
         YtDlpArgs.Count(options, GeoFlags).Should().Be(0);
         YtDlpArgs.Values(options, "--geo-bypass-country").Should().BeEmpty();
         YtDlpArgs.Values(options, "--user-agent").Should().BeEmpty();
+        YtDlpArgs.Values(options, "--referer").Should().BeEmpty();
+        YtDlpArgs.Count(options, "--no-check-certificates").Should().Be(0);
+    }
+
+    [Fact]
+    public void Referer_IsAddedTrimmed_AndKeptOutOfTheLog()
+    {
+        var options = new OptionSet();
+
+        var applied = NetworkArguments.ApplySiteAccess(options, new NetworkOptions { Referer = " https://example.com/watch/123 " });
+
+        YtDlpArgs.Values(options, "--referer").Should().Equal("https://example.com/watch/123");
+        applied.Should().Equal("--referer (set)");
+    }
+
+    [Theory]
+    [InlineData("example.com/page")]
+    [InlineData("ftp://example.com/file")]
+    [InlineData("https://example.com/a page")]
+    [InlineData("https://example.com/\nX-Other: 1")]
+    [InlineData("not a url")]
+    public void Referer_ThatIsNotAWebAddress_IsLeftOut_AndTheValidatorSaysWhy(string referer)
+    {
+        var network = new NetworkOptions { Referer = referer };
+        var options = new OptionSet();
+
+        NetworkArguments.ApplySiteAccess(options, network).Should().BeEmpty();
+
+        YtDlpArgs.Values(options, "--referer").Should().BeEmpty();
+        NetworkArguments.DescribeRefererProblem(network.Referer).Should().Be("Enter a web address that starts with http:// or https://, without spaces.");
+        var settings = new AppSettings { DownloadFolder = System.IO.Path.GetTempPath(), Network = network };
+        new SettingsValidator(_ => true, _ => true).Validate(settings)
+            .Should().Contain(p => p.Field == SettingsFields.Referer && p.IsError);
+    }
+
+    [Fact]
+    public void Referer_TooLong_IsLeftOut()
+    {
+        var network = new NetworkOptions { Referer = "https://example.com/" + new string('a', NetworkOptions.MaxRefererLength) };
+
+        NetworkArguments.ApplySiteAccess(new OptionSet(), network).Should().BeEmpty();
+        NetworkArguments.DescribeRefererProblem(network.Referer).Should().Be("The referer is too long: at most 2000 characters.");
+    }
+
+    [Fact]
+    public void SkipCertificateChecks_AddsTheSwitch_WithAWarning()
+    {
+        var network = new NetworkOptions { SkipCertificateChecks = true };
+        var options = new OptionSet();
+
+        NetworkArguments.ApplySiteAccess(options, network).Should().Equal("--no-check-certificates");
+
+        YtDlpArgs.Count(options, "--no-check-certificates").Should().Be(1);
+        var settings = new AppSettings { DownloadFolder = System.IO.Path.GetTempPath(), Network = network };
+        new SettingsValidator(_ => true, _ => true).Validate(settings)
+            .Should().Contain(p => p.Field == SettingsFields.SkipCertificateChecks && !p.IsError);
+        new SettingsValidator(_ => true, _ => true).Validate(new AppSettings { DownloadFolder = System.IO.Path.GetTempPath() })
+            .Should().NotContain(p => p.Field == SettingsFields.SkipCertificateChecks || p.Field == SettingsFields.Referer);
+    }
+
+    [Theory]
+    [InlineData("--referer https://other.example/", true, false)]
+    [InlineData("--referer=https://other.example/", true, false)]
+    [InlineData("--no-check-certificate", false, true)]
+    [InlineData("--check-certificates", false, true)]
+    [InlineData("--retries 3", false, false)]
+    public void ProfileExtraArguments_WinOverTheRefererAndCertificateChoice(string profileArguments, bool refererLeftOut, bool certificatesLeftOut)
+    {
+        var options = new OptionSet();
+        var network = new NetworkOptions { Referer = "https://example.com/", SkipCertificateChecks = true };
+
+        NetworkArguments.Apply(options, network, profileArguments);
+
+        YtDlpArgs.Values(options, "--referer").Should().HaveCount(refererLeftOut ? 0 : 1);
+        YtDlpArgs.Count(options, "--no-check-certificates").Should().Be(certificatesLeftOut ? 0 : 1);
     }
 
     [Theory]
@@ -145,11 +220,15 @@ public class SiteAccessArgumentsTests
         settings.Network.GeoBypass = GeoBypassMode.Never;
         settings.Network.GeoBypassCountry = "US";
         settings.Network.UserAgent = "Agent/1";
+        settings.Network.Referer = "https://example.com/";
+        settings.Network.SkipCertificateChecks = true;
 
         SettingsDefaults.Reset(settings, SettingsSection.Network);
 
         settings.Network.GeoBypass.Should().Be(GeoBypassMode.Default);
         settings.Network.GeoBypassCountry.Should().BeEmpty();
         settings.Network.UserAgent.Should().BeEmpty();
+        settings.Network.Referer.Should().BeEmpty();
+        settings.Network.SkipCertificateChecks.Should().BeFalse();
     }
 }

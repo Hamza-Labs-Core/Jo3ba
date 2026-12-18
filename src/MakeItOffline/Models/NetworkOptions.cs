@@ -33,7 +33,8 @@ public enum GeoBypassMode
 
 /// <summary>
 /// Settings → Network → timeouts, retries and IP, like Tartube's socket_timeout, retries, extractor_retries,
-/// source_address, force_ipv4 and force_ipv6, and the site options geo_bypass, geo_bypass_country and user_agent.
+/// source_address, force_ipv4 and force_ipv6, and the site options geo_bypass, geo_bypass_country, user_agent, referer
+/// and no_check_certificate.
 /// An empty value keeps yt-dlp's own default.
 /// A download profile's extra arguments win over these (see <see cref="Services.NetworkArguments"/>).
 /// </summary>
@@ -80,4 +81,21 @@ public partial class NetworkOptions : ObservableObject
     /// <summary>The user agent yt-dlp sends to sites (<c>--user-agent</c>). Empty keeps yt-dlp's own.</summary>
     [ObservableProperty]
     private string _userAgent = string.Empty;
+
+    /// <summary>The longest referer allowed, in characters.</summary>
+    public const int MaxRefererLength = 2000;
+
+    /// <summary>
+    /// The web page yt-dlp says it came from (<c>--referer</c>), for sites that only play a video embedded in their
+    /// own pages. Empty sends none.
+    /// </summary>
+    [ObservableProperty]
+    private string _referer = string.Empty;
+
+    /// <summary>
+    /// Don't check the sites' security certificates (<c>--no-check-certificates</c>), for a site whose certificate
+    /// has expired or a network that inspects secure connections. Off by default: on, a fake site is not noticed.
+    /// </summary>
+    [ObservableProperty]
+    private bool _skipCertificateChecks;
 }

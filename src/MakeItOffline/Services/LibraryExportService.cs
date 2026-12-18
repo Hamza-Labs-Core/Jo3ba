@@ -900,6 +900,7 @@ public class LibraryExportService : ILibraryExportService
             PlaylistStart = profile.PlaylistStart,
             PlaylistEnd = profile.PlaylistEnd,
             MaxNewDownloads = profile.MaxNewDownloads,
+            PlaylistItems = profile.PlaylistItems,
             PlaylistOrder = profile.PlaylistOrder,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
@@ -1124,6 +1125,7 @@ public class LibraryExportService : ILibraryExportService
         profile.PlaylistStart = export.PlaylistStart;
         profile.PlaylistEnd = export.PlaylistEnd;
         profile.MaxNewDownloads = export.MaxNewDownloads;
+        profile.PlaylistItems = PlaylistRange.ImportedItems(export.PlaylistStart, export.PlaylistEnd, export.PlaylistItems);
         profile.PlaylistOrder = Enum.IsDefined(export.PlaylistOrder) ? export.PlaylistOrder : PlaylistOrder.Normal;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;

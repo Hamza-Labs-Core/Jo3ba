@@ -275,6 +275,21 @@
                              Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
                              Text="{Binding Settings.Network.UserAgent}"/>
                 </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.Referer}"
+                                     Description="{DynamicResource Loc.Settings.Network.RefererDescription}"
+                                     Keywords="referer referrer embedded page header origin"
+                                     Problem="{Binding SettingsScreen.Problems.Referer}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.Referer}"
+                             Watermark="{DynamicResource Loc.Settings.Network.RefererExample}"
+                             Text="{Binding Settings.Network.Referer}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.SkipCertificateChecks}"
+                                     Description="{DynamicResource Loc.Settings.Network.SkipCertificateChecksDescription}"
+                                     Keywords="certificate ssl tls https insecure check expired"
+                                     Problem="{Binding SettingsScreen.Problems.SkipCertificateChecks}">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.SkipCertificateChecks}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Network.SkipCertificateChecks}"/>
+                </settings:SettingRow>
                 <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
                            Text="{DynamicResource Loc.Settings.Network.NetworkOptionsNote}"/>
             </StackPanel>

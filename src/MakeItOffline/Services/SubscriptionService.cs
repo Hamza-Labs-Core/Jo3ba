@@ -103,8 +103,10 @@ public partial class SubscriptionService : ISubscriptionService
         };
         range.ApplyTo(options, MaxVideosToCheck);
         if (!range.IsEmpty)
-            _logger.LogInformation("Check reads a playlist range: {Range} (--playlist-start {Start} --playlist-end {End})",
-                range.Describe(), range.FirstItem, range.LastItem(MaxVideosToCheck));
+            _logger.LogInformation("Check reads a playlist range: {Range} ({Arguments})",
+                range.Describe(), range.Arguments(MaxVideosToCheck));
+        if (range.HasItems)
+            _logger.LogInformation("Check reads an item list ({Items}); stop after known videos is not used", range.Items!);
         PlaylistOrders.ApplyTo(options, order);
         if (order != PlaylistOrder.Normal)
             _logger.LogInformation("Check reads the items in {Order} order ({Flag}); stop after known videos is not used",
@@ -437,6 +439,14 @@ public partial class SubscriptionService : ISubscriptionService
         return true;
     }
 
+    /// <summary>
+    /// The "stop after N known videos" limit a check of <paramref name="channel"/> uses: the setting, off when its
+    /// items come in another order (<see cref="PlaylistOrders.KnownVideoLimit"/>) or it reads an item list
+    /// (<see cref="PlaylistRange.KnownVideoLimit"/>).
+    /// </summary>
+    internal int KnownVideoLimitFor(Channel channel) =>
+        PlaylistRange.For(channel).KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)));
+
     private void LogStoppedEarly(Channel channel, KnownVideoLimit limit) =>
         _logger.LogInformation("Check of {ChannelName} (ID: {ChannelId}) stopped reading an address after {Limit} known videos in a row (setting)",
             channel.Name, channel.Id, limit.Limit);
@@ -566,7 +576,7 @@ public partial class SubscriptionService : ISubscriptionService
 
     private static void ValidateRange(PlaylistRange range)
     {
-        if (PlaylistRange.Validate(range.Start, range.End, range.MaxNew) is { } problem)
+        if (PlaylistRange.Validate(range.Start, range.End, range.MaxNew, range.Items) is { } problem)
             throw new ArgumentException(problem, nameof(range));
     }
 
@@ -1323,7 +1333,7 @@ public partial class SubscriptionService : ISubscriptionService
                 else
                 {
                     // Process each video entry from the channel
-                    var limit = new KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)), starts);
+                    var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
                     var index = -1;
                     var files = new SubscriptionFileCheck();
                     foreach (var entry in entries.Take(MaxEntries(channel)))
@@ -1471,7 +1481,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             // Process each video entry from the channel
             int processed = 0;
-            var limit = new KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)), starts);
+            var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
@@ -1630,7 +1640,7 @@ public partial class SubscriptionService : ISubscriptionService
             Log($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
             int processed = 0;
-            var limit = new KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)), starts);
+            var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var files = new SubscriptionFileCheck();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {

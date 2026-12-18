@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Or only these items** in **Playlist range…** and in a download profile's playlist range: an item list such as `1,3,5-7` (yt-dlp `--playlist-items`) read instead of From item and To item. The dialog explains a list it can't use. "At most N new videos" and the playlist order work with it; "stop after N known videos" is not used with a list.
+- **Referer** and **Don't check security certificates** in Settings → Network → Advanced, used for downloads and checks like the user agent. Turning certificate checks off shows a warning. A download profile's extra arguments win over both.
 - Playlist order in download profiles: normal, reversed (oldest first) or random, used when a channel or playlist is checked. With reversed or random order, "stop after N known videos" is not used, since known videos no longer come first.
 - **Geo-restriction bypass** and **User agent** in Settings → Network → Advanced. Leave yt-dlp's default, always or never bypass, or pretend to be in a country (a two-letter code). Both are used for downloads and checks; a download profile's extra arguments win over them.
 - **Quit Jo3ba when all downloads finish** in Settings → Downloads, and **Quit Jo3ba when this run finishes** in a schedule's Advanced options. Jo3ba shows a notice and waits 30 seconds, with **Stay open** to cancel. It quits Jo3ba only, never the computer.
