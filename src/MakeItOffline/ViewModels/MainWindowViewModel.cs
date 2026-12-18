@@ -866,6 +866,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Wire up navigation events
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
         _subscriptionsViewModel.NavigateToPlaylistVideos += OnNavigateToPlaylistVideos;
+        HookCustomDownloads(subscriptionService, checkRunner);
 
         // Initialize queue view model
         var batchImportService = new Services.BatchImportService(_logger);
@@ -1024,6 +1025,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
         _subscriptionsViewModel.NavigateToPlaylistVideos += OnNavigateToPlaylistVideos;
+        HookCustomDownloads(subscriptionService, null);
         InitializeDataTransfer(_contextFactory, new BackupService(Settings, _logger));
 
         // Initialize queue view model (requires DownloadQueueManager)
@@ -1646,6 +1648,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SettingsScreen.Open();
         _ = SiteLogins.LoadAsync();
         RefreshDropZones();
+        RefreshCustomDownloads();
         OnPropertyChanged(nameof(IsTrayMissing));
         IsSettingsOverlayVisible = true;
         _ = RefreshProtonServerSummaryAsync();

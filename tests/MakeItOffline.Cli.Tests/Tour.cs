@@ -432,6 +432,12 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#LibraryFolderDialog >> button:Cancel");
 
+        // Custom download… of a library folder: the chooser for its channels and playlists, then closed
+        await DoAsync("menu", "treeitem:Tour folder", "Custom download…");
+        await DoAsync("wait", "#CustomDownloadDialog >> button:Close the custom download");
+        await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
+        await DoAsync("wait", "#CustomDownloadDialog", "--gone");
+
         // Details… of a library folder: its numbers, download history and the errors of its checks
         await DoAsync("menu", "treeitem:Tour folder", "Details…");
         await DoAsync("wait", "button:Close details");
@@ -1007,6 +1013,12 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "tab:Channels");
         await LookAsync();
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        // Custom download… of a channel: the chooser, before any custom download is made, then closed
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Custom download…");
+        await DoAsync("wait", "#CustomDownloadDialog >> button:Run custom download");
+        await LookAsync();
+        await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
+        await DoAsync("wait", "#CustomDownloadDialog", "--gone");
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
@@ -1514,6 +1526,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("vm", "set", "MainWindow.IsUrlDragOver", "false");
         await DoAsync("click", "button:Remove this drop zone");
         await DoAsync("wait", "Zone name", "--gone");
+        // Custom downloads: one added, its options looked at with the mirror on, then removed
+        await DoAsync("click", "button:Add a custom download");
+        await DoAsync("wait", "Custom download name");
+        await LookAsync();
+        await DoAsync("set", "Download YouTube videos from a mirror first", "on");
+        await DoAsync("set", "Only videos with subtitles", "on");
+        await LookAsync();
+        await DoAsync("click", "button:Remove this custom download");
+        await DoAsync("wait", "Custom download name", "--gone");
         await DoAsync("set", "Use yt-dlp download archive", "on");
         await DoAsync("click", "button:aria2c (8 connections)");
         await LookAsync();

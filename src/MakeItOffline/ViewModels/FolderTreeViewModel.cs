@@ -288,6 +288,21 @@ public partial class FolderTreeViewModel : ViewModelBase
         DetailsRequested?.Invoke(this, folder);
     }
 
+    /// <summary>Raised by Custom download… in a library folder's menu; the main window opens its chooser.</summary>
+    public event EventHandler<FolderViewModel>? CustomDownloadRequested;
+
+    /// <summary>Runs a custom download on the channels and playlists of the folder and its subfolders.</summary>
+    [RelayCommand]
+    private void CustomDownloadFolder(FolderViewModel? folder)
+    {
+        folder ??= SelectedFolder;
+        if (folder == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "CustomDownloadLibraryFolder", FolderId = folder.Id });
+        CustomDownloadRequested?.Invoke(this, folder);
+    }
+
     /// <summary>Raised by Schedule checks… in a library folder's menu; the Library opens a new schedule for it.</summary>
     public event EventHandler<FolderViewModel>? ScheduleRequested;
 

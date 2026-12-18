@@ -823,7 +823,24 @@ public partial class DownloadService
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
             ApplyOwnSpeedLimit(options, item, _logger);
-            login = await ApplyAuthenticationOptions(item.Url, options);
+            // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
+            var customDownload = CustomDownloads.Find(_settings, item.CustomDownloadId);
+            if (item.CustomDownloadId != null && customDownload == null)
+                _logger.LogWarning("The custom download {CustomDownloadId} that queued {Url} was removed; it downloads as usual", item.CustomDownloadId, item.Url);
+            if (customDownload != null && CustomDownloads.ApplyWaits(options, customDownload, profile?.CustomArguments) is { Count: > 0 } customWaits)
+                _logger.LogInformation("Custom download {Name}: waits {Waits}", customDownload.Name, string.Join(" ", customWaits));
+            var mirrorFirstUrl = MirrorFirstUrl(customDownload, item);
+            AuthOptions? strippedAuth = null;
+            if (mirrorFirstUrl == null)
+            {
+                login = await ApplyAuthenticationOptions(item.Url, options);
+            }
+            else
+            {
+                // Logins and cookies never go to a mirror: they are put back if YouTube is tried after it
+                strippedAuth = AuthOptions.Take(options);
+                StripThirdPartyAuth(options);
+            }
             output.Secret = login?.Secret;
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
             var vpnGateways = _settings.VpnGateways;
@@ -909,6 +926,8 @@ public partial class DownloadService
             VpnRoutes.Apply(fetchOptions, vpnGateways, activeRoute);
             fetchOptions.Format = options.Format;
             login?.ApplyTo(fetchOptions);
+            if (mirrorFirstUrl != null)
+                StripThirdPartyAuth(fetchOptions);
             var routed = activeRoute != null && !VpnRoutes.IsDirect(activeRoute);
             bool IsRouteFailure(RunResult<VideoData>? fetched) =>
                 routed && fetched is { Success: false } &&
@@ -916,11 +935,20 @@ public partial class DownloadService
             bool IsRouteFailedRun(RunResult<string> run) =>
                 routed && !run.Success && ParseYtDlpError(run.ErrorOutput, item.Url) == YtDlpErrorType.VpnRouteUnavailable;
 
-            var metadataResult = await FetchMetadataAsync(item.Url, fetchOptions, activeRoute, cancellationToken);
+            // The address yt-dlp downloads from: the video's own, or a mirror's when a custom download says so
+            var downloadUrl = mirrorFirstUrl ?? item.Url;
+            if (mirrorFirstUrl != null)
+            {
+                _logger.LogInformation("Custom download {Name}: downloading from the mirror first: DownloadId={DownloadId}, OriginalUrl={Url}, MirrorUrl={MirrorUrl}",
+                    customDownload!.Name, downloadId, item.Url, mirrorFirstUrl);
+                terminal.AppendLine($"Custom download \"{customDownload.Name}\": downloading from the mirror first: {mirrorFirstUrl}");
+            }
+
+            var metadataResult = await FetchMetadataAsync(downloadUrl, fetchOptions, activeRoute, cancellationToken);
             VideoData? videoData = metadataResult?.Data;
             // The video this download is for, from the request's own address. A file is only ever checked against it:
             // metadata a fallback client or a mirror returns later never redefines what the file must be
-            var expectedVideo = videoData;
+            var expectedVideo = mirrorFirstUrl == null ? videoData : null;
             // Later metadata named another video (another ID, or another length): no failed run is accepted any more
             string? identityConflict = null;
 
@@ -980,6 +1008,29 @@ public partial class DownloadService
                     _logger.LogDebug("Tracked expected partial file path: PartialFilePath={PartialFilePath}",
                         expectedPartialPath);
                 }
+            }
+
+            // A custom download's filters: a video without the subtitles it asks for, or of the wrong livestream kind,
+            // is skipped (not failed), and stays not downloaded
+            if (customDownload is { HasFilters: true } && !item.IsLiveRecording && routeFailedEarly == null &&
+                CustomDownloads.WhyLeftOut(customDownload, videoData) is { } leftOut)
+            {
+                stopwatch.Stop();
+                videoEntity.Status = Models.Data.DownloadStatus.Cancelled;
+                videoEntity.ErrorMessage = null;
+                videoEntity.PartialFilePath = null;
+                await SaveVideoAsync(item, videoEntity);
+
+                _logger.LogInformation("Download skipped by its custom download: DownloadId={DownloadId}, URL={Url}, CustomDownload={Name}, Reason={Reason}",
+                    downloadId, item.Url, customDownload.Name, leftOut);
+                item.IgnoredError = leftOut;
+                item.Status = Models.DownloadStatus.Cancelled;
+                item.ErrorMessage = string.Empty;
+                item.Warnings = leftOut;
+                item.ProgressInfo = Loc.T("Queue.SkippedByCustomDownload");
+                terminal.AppendLine(new string('-', 50));
+                terminal.AppendLine($"Download skipped: {leftOut}");
+                return false;
             }
 
             _logger.LogInformation("Starting video download: DownloadId={DownloadId}, Title={Title}, OutputFolder={OutputFolder}",
@@ -1368,12 +1419,12 @@ public partial class DownloadService
                 routeAttempt.TransferStarted = true;
             var result = routeFailedEarly ?? (runStreamlink
                 ? await external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger)
-                : await RunDownloadAsync(item.Url, options));
+                : await RunDownloadAsync(downloadUrl, options));
             // Fallbacks below go through the same route: no use when the route itself failed
             bool RouteFailed() => IsRouteFailedRun(result);
 
             var usedFallback = false;
-            if (!useStreamlink && !result.Success && !item.KeepUnprovenFiles && !RouteFailed() && IsYouTube(item.Url) && YtDlpOutput.IsForbidden(result.ErrorOutput))
+            if (!useStreamlink && !result.Success && !item.KeepUnprovenFiles && !RouteFailed() && IsYouTube(downloadUrl) && YtDlpOutput.IsForbidden(result.ErrorOutput))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 _logger.LogWarning("YouTube refused the download, trying the fallback client: DownloadId={DownloadId}, URL={Url}",
@@ -1403,7 +1454,7 @@ public partial class DownloadService
                 }
             }
 
-            var activeUrl = item.Url;
+            var activeUrl = downloadUrl;
             var usedMirrorFallback = false;
 
             // FFmpeg could not merge the video and audio. Either the container cannot take this mix (e.g. AV1
@@ -1444,7 +1495,43 @@ public partial class DownloadService
                 result = await RunDownloadAsync(activeUrl, options);
             }
 
-            if (!runStreamlink && !result.Success && !item.KeepUnprovenFiles && !item.StopRecordingRequested && !RouteFailed() && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
+            // The mirror a custom download tried first failed: YouTube itself is tried, with the logins and cookies
+            if (mirrorFirstUrl != null && !runStreamlink && !result.Success && !item.KeepUnprovenFiles && !item.StopRecordingRequested && !RouteFailed())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _logger.LogWarning("Mirror download failed; trying YouTube: DownloadId={DownloadId}, MirrorUrl={MirrorUrl}, Url={Url}",
+                    downloadId, mirrorFirstUrl, item.Url);
+                terminal.AppendLine($"The mirror could not download it. Trying YouTube: {item.Url}");
+                foreach (var file in output.FindUnfinishedFiles())
+                {
+                    CleanupPartialFile(file, "The mirror failed; downloading from YouTube");
+                }
+
+                strippedAuth?.PutBack(options);
+                login = await ApplyAuthenticationOptions(item.Url, options);
+                output.Secret = login?.Secret;
+                var youTubeFetchOptions = BuildFetchOptions();
+                ApplyListProxy(youTubeFetchOptions, item);
+                VpnRoutes.Apply(youTubeFetchOptions, vpnGateways, activeRoute);
+                youTubeFetchOptions.Format = options.Format;
+                login?.ApplyTo(youTubeFetchOptions);
+                activeUrl = item.Url;
+                var youTubeMetadata = await FetchMetadataAsync(item.Url, youTubeFetchOptions, activeRoute, cancellationToken);
+                CompareIdentity(youTubeMetadata?.Data, "YouTube", sameAddress: true);
+                videoData = youTubeMetadata?.Data ?? videoData;
+                if (IsRouteFailure(youTubeMetadata))
+                {
+                    result = new RunResult<string>(false, youTubeMetadata!.ErrorOutput, null!);
+                }
+                else
+                {
+                    downloadStartUtc = DateTime.UtcNow;
+                    result = await RunDownloadAsync(item.Url, options);
+                }
+
+                _logger.LogInformation("YouTube after the mirror: DownloadId={DownloadId}, Success={Success}", downloadId, result.Success);
+            }
+            else if (mirrorFirstUrl == null && !runStreamlink && !result.Success && !item.KeepUnprovenFiles && !item.StopRecordingRequested && !RouteFailed() && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorDownloadUrl)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var primaryResult = result;
@@ -3082,6 +3169,47 @@ public partial class DownloadService
                 options.Cookies = CookiesFile;
                 options.CookiesFromBrowser = null;
             }
+        }
+    }
+
+    /// <summary>
+    /// The mirror a custom download downloads from first, for this download; null when it does not (no custom
+    /// download, it does not ask for one, a livestream recording, not a YouTube address, or no usable mirror).
+    /// </summary>
+    internal string? MirrorFirstUrl(CustomDownload? set, DownloadItem item)
+    {
+        if (set is not { FromMirror: true } || item.IsLiveRecording)
+            return null;
+
+        var mirror = set.MirrorId == null
+            ? _mirrorService.GetActiveMirror()
+            : _settings.Mirror?.Instances?.FirstOrDefault(m => m.Id == set.MirrorId);
+        if (mirror == null)
+        {
+            _logger.LogWarning("Custom download {Name} downloads from a mirror, but {Mirror} is not set up in Settings → Network; downloading from the video's own address",
+                set.Name, set.MirrorId ?? "the active mirror");
+            return null;
+        }
+
+        var url = _mirrorService.TryGetMirrorUrl(item.Url, mirror);
+        return url == null || string.Equals(url, item.Url, StringComparison.Ordinal) ? null : url;
+    }
+
+    /// <summary>
+    /// The login and cookie options of a download, kept while it goes to a mirror, to put back for YouTube (the
+    /// login config files are made again by <see cref="ApplyAuthenticationOptions"/>).
+    /// </summary>
+    private sealed record AuthOptions(string? Cookies, string? CookiesFromBrowser, string? Username, string? Password)
+    {
+        public static AuthOptions Take(OptionSet options) =>
+            new(options.Cookies, options.CookiesFromBrowser, options.Username, options.Password);
+
+        public void PutBack(OptionSet options)
+        {
+            options.Cookies = Cookies;
+            options.CookiesFromBrowser = CookiesFromBrowser;
+            options.Username = Username;
+            options.Password = Password;
         }
     }
 

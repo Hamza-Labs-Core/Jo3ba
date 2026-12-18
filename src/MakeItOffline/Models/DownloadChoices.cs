@@ -10,16 +10,18 @@ namespace MakeItOffline.Avalonia.Models;
 /// <param name="SubtitleLanguages">Subtitle languages to save, comma-separated; null follows the profile or Settings.</param>
 /// <param name="AutoSubtitles">Whether a picked language is only auto-generated.</param>
 /// <param name="FileName">The file name, without extension (see <see cref="Services.ChosenFileName"/>); null names the file with the file-name rules.</param>
+/// <param name="CustomDownloadId">The custom download that queued it (<see cref="CustomDownload"/>): its mirror, waits and filters apply.</param>
 public sealed record DownloadChoices(
     bool IsTemporary = false,
     string? FormatSelector = null,
     string? SubtitleLanguages = null,
     bool AutoSubtitles = false,
-    string? FileName = null)
+    string? FileName = null,
+    string? CustomDownloadId = null)
 {
     /// <summary>Nothing picked: the download follows its profile and Settings.</summary>
     public static readonly DownloadChoices None = new();
 
     public bool IsEmpty => !IsTemporary && string.IsNullOrWhiteSpace(FormatSelector) && string.IsNullOrWhiteSpace(SubtitleLanguages) &&
-                           string.IsNullOrWhiteSpace(FileName);
+                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId);
 }

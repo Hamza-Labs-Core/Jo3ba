@@ -123,6 +123,26 @@ Studio). **Theme** chooses one of seven color themes. Both change right away.
 - **Drop zones**: make them in **Settings → Downloads → Drop zones**, each with a name, a download profile and a
   folder. While you drag links over the window, the zones show; links dropped on a zone are queued with its profile
   and folder.
+
+### Custom downloads
+
+A custom download is a named way of downloading channels, playlists and library folders, like Tartube's custom
+downloads. Make them in **Settings → Downloads → Custom downloads** with **Add a custom download**. Each has:
+
+- a **name** and a **download profile** (**Use settings** keeps each channel's or playlist's own profile);
+- **Check for new videos first**: off queues only the videos the library already knows and has not downloaded;
+- **Download YouTube videos from a mirror first**: the active mirror of **Settings → Network**, or one you pick. When
+  the mirror can't download a video, YouTube itself is tried. Logins and cookies are never sent to the mirror;
+- **Wait before each video**: a number of seconds, or a random wait between two numbers;
+- **Only videos with subtitles**: only videos with subtitles made by their creator (auto-generated captions don't
+  count), optionally in the languages you type (`en, fr`);
+- **Livestreams**: all videos, leave out livestreams, or only livestreams.
+
+To run one, choose **Custom download…** in the menu of a channel, a playlist or a library folder (a folder takes its
+subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. Pick
+the custom download and click **Run custom download**. Each video is queued as a download of its own. A video that the
+subtitle or livestream choice leaves out shows **Skipped by its custom download** in the queue and stays not
+downloaded. Channels and playlists with **Don't download** on are left out.
 - **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
   Vimeo or Dailymotion link, the app offers to download it. **Add copied links to the queue without asking**
   skips the question.
@@ -719,7 +739,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Page | What is on it |
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |

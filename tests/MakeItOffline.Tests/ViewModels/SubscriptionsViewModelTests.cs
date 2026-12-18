@@ -395,4 +395,42 @@ public class SubscriptionsViewModelTests
         _viewModel.AddResultSummary.Should().Contain("database is locked");
         _viewModel.HasAddResult.Should().BeTrue();
     }
+
+    // ===== DL58: Custom download… of a channel, a playlist or the ticked ones =====
+
+    [Fact]
+    public void StartCustomDownload_ShouldAskForTheChooserWithTheChannelOrPlaylist()
+    {
+        var asked = new List<(CustomDownloadTargets Targets, string Name)>();
+        _viewModel.CustomDownloadRequested += (targets, name) => asked.Add((targets, name));
+
+        _viewModel.StartCustomDownloadCommand.Execute(new Channel { Id = 3, Name = "Three", Url = "c3" });
+        _viewModel.StartCustomDownloadCommand.Execute(new Playlist { Id = 5, Name = "Five", Url = "p5" });
+        _viewModel.StartCustomDownloadCommand.Execute("not a subscription");
+
+        asked.Should().HaveCount(2);
+        asked[0].Targets.ChannelIds.Should().Equal(3);
+        asked[0].Name.Should().Be("Three");
+        asked[1].Targets.PlaylistIds.Should().Equal(5);
+    }
+
+    [Fact]
+    public void StartCustomDownloadForSelected_ShouldTakeTheTickedOnes_AndNothingWhenNoneIsTicked()
+    {
+        var asked = new List<CustomDownloadTargets>();
+        _viewModel.CustomDownloadRequested += (targets, _) => asked.Add(targets);
+        var ticked = new Channel { Id = 1, Name = "Ticked", Url = "c1", IsCheckedForRun = true };
+        _viewModel.Channels.Add(ticked);
+        _viewModel.Channels.Add(new Channel { Id = 2, Name = "Not ticked", Url = "c2" });
+        _viewModel.Playlists.Add(new Playlist { Id = 7, Name = "Ticked list", Url = "p7", IsCheckedForRun = true });
+
+        _viewModel.StartCustomDownloadForSelectedCommand.Execute(null);
+        ticked.IsCheckedForRun = false;
+        _viewModel.Playlists[0].IsCheckedForRun = false;
+        _viewModel.StartCustomDownloadForSelectedCommand.Execute(null);
+
+        asked.Should().ContainSingle();
+        asked[0].ChannelIds.Should().Equal(1);
+        asked[0].PlaylistIds.Should().Equal(7);
+    }
 }
