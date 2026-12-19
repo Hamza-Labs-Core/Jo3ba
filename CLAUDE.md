@@ -79,7 +79,7 @@ The original Phases 1-3 (foundation, essential features, advanced features) have
 - **docs/settings.md**: Which settings page each setting belongs on
 - **docs/LOGGING-GUIDE.md**: The two logs (`app-*.log` with personal details hidden, `jo3ba-*.log` full)
 - **CLI.md**: The `mio` command line that drives the app's windows
-- **.github/copilot-instructions.md** and **.github/agents/**: AI assistant role definitions
+- **.github/copilot-instructions.md**: Instructions for GitHub Copilot
 
 ## Development Workflow
 
@@ -238,7 +238,6 @@ Jo3ba/
 ├── tools/                          # convert_tartube_db.py (shipped with the app)
 ├── scripts/                        # Version bump and helper scripts
 ├── docs/                           # User and developer docs; docs/releases = release notes
-├── poc/                            # Proof of concept code (archived)
 ├── MakeItOffline.sln              # Visual Studio solution
 └── *.md                            # Documentation
 ```

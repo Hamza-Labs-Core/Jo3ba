@@ -39,7 +39,7 @@ tests/FakeYtDlp/              A stand-in yt-dlp for tests
 tests/playback/               Release-build playback check
 tools/convert_tartube_db.py   Reads tartube.db for the Tartube import (shipped with the app)
 docs/                         User and developer docs; docs/releases holds release notes
-.github/                      CI workflows, issue forms, copilot-instructions.md and agents/ (AI assistant roles)
+.github/                      CI workflows, issue forms, and copilot-instructions.md
 ```
 
 ## Rules for code
