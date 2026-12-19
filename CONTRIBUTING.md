@@ -86,7 +86,7 @@ Tests run in parallel on busy machines, so none of them may depend on how fast t
 |---|---|---|
 | `pr.yml` | Pull requests to `main` | Format check, Release build, unit tests and UI view-model tests with coverage (`check`); the `mio` CLI suite on Linux (`mio`); title bar and tray tests with real input on Windows (`windows-title-bar`) |
 | `build.yml` | Pushes to `main` | Release build and unit tests |
-| `release.yml` | `v*` tags | Self-contained single-file builds for Windows x64, Linux x64 and macOS arm64, a start-up check of each build with `mio`, a playback check on Windows and macOS, `SHA256SUMS.txt`, and a GitHub Release |
+| `release.yml` | `v*` tags | Self-contained single-file builds for Windows x64, Linux x64 and macOS arm64, a start-up check of each build with `mio`, a playback check on Windows and macOS, signing of `Jo3ba.exe` (see Signing), `SHA256SUMS.txt`, and a GitHub Release |
 
 ## Pull requests
 
@@ -103,6 +103,10 @@ Tests run in parallel on busy machines, so none of them may depend on how fast t
 3. Add the release notes as `docs/releases/v<version>.md`. The release workflow uses this file as the release text, and the release fails without it.
 4. Merge to `main`, then tag `v<version>` and push the tag.
 5. Check that the release has the three `Jo3ba-*` archives and that `SHA256SUMS.txt` lists them (`sha256sum -c SHA256SUMS.txt`).
+
+### Signing
+
+The Windows build signs `Jo3ba.exe` with Certum's open-source code signing certificate (cloud, SimplySign), before the archive and the checksums are made. It uses two secrets of the Hamza-Labs-Core organisation: `CERTUM_USERNAME` (the SimplySign login) and `CERTUM_TOTP_SECRET` (the base32 seed of the SimplySign phone code, the `secret=` part of the QR from **Regain access** in the Certum portal). Without them the signing steps are skipped and the build is unsigned. The certificate is for open-source software only and expires on 2027-12-19; signatures are timestamped, so signed releases stay valid after that. To check a build on Windows: `Get-AuthenticodeSignature Jo3ba.exe` shows `Valid` and the signer "Open Source Developer Mahmoud Darwish". The macOS build is not signed.
 
 [VERSIONING.md](VERSIONING.md) describes the version numbers.
 
