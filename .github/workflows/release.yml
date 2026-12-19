@@ -10,6 +10,9 @@ jobs:
   build-and-release:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      # Signing runs only when the Certum secrets are set (CONTRIBUTING.md, "Signing")
+      CERTUM_CONFIGURED: ${{ secrets.CERTUM_USERNAME != '' && secrets.CERTUM_TOTP_SECRET != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +63,34 @@ jobs:
             -p:PublishSingleFile=true \
             -p:EnableCompressionInSingleFile=true \
             --output publish/${{ matrix.runtime }}
+
+      # Certum's SimplySign Desktop logs in with the account and its phone code, then signs Jo3ba.exe.
+      # Before the smoke test, so the tests run the signed program
+      - name: Log in to Certum SimplySign
+        id: certum
+        if: runner.os == 'Windows' && env.CERTUM_CONFIGURED == 'true'
+        uses: jay0lee/certum-cloud-code-sign@a3324503499c49090869856eeeecfe95fb613d87
+        with:
+          username: ${{ secrets.CERTUM_USERNAME }}
+          totp_secret: ${{ secrets.CERTUM_TOTP_SECRET }}
+
+      - name: Sign Jo3ba.exe
+        if: runner.os == 'Windows' && env.CERTUM_CONFIGURED == 'true'
+        shell: pwsh
+        env:
+          SIGNTOOL: ${{ steps.certum.outputs.signtool-path }}
+          THUMBPRINT: ${{ steps.certum.outputs.cert-thumbprint }}
+        run: |
+          $exe = "publish/${{ matrix.runtime }}/${{ matrix.exe }}"
+          & $env:SIGNTOOL sign /sha1 $env:THUMBPRINT /fd SHA256 /tr http://time.certum.pl /td SHA256 `
+            /d "Jo3ba" /du "https://hamza-labs-core.github.io/Jo3ba/" $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:SIGNTOOL verify /pa /v $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Log out of Certum SimplySign
+        if: always() && steps.certum.outcome != 'skipped' && runner.os == 'Windows' && env.CERTUM_CONFIGURED == 'true'
+        uses: jay0lee/certum-cloud-code-sign/teardown@a3324503499c49090869856eeeecfe95fb613d87
 
       # Video playback needs the files of VLC. On Linux they come from the system
       - name: Check the video player files
