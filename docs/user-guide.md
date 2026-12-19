@@ -1137,7 +1137,8 @@ Install Python 3 and make sure `python3` or `python` runs in a terminal, then re
 
 ### System warnings when starting the app
 
-- **Windows**: SmartScreen may warn about an unknown app. Click **More info → Run anyway**, or before extracting,
+- **Windows**: `Jo3ba.exe` is signed, with the publisher "Open Source Developer Mahmoud Darwish". SmartScreen may still warn while
+  the certificate is new. Click **More info → Run anyway**, or before extracting,
   open the zip's **Properties** and tick **Unblock**.
 - **macOS**: if macOS refuses to open the app, run `xattr -dr com.apple.quarantine` on the extracted folder.
 - **Linux**: if it does not start, make the program file executable with `chmod +x`.

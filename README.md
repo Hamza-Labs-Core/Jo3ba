@@ -67,7 +67,7 @@ Get the latest release from the [Jo3ba website](https://hamza-labs-core.github.i
 
 `SHA256SUMS.txt` holds the checksum of each file. There's no installer: each archive contains one self-contained program (no .NET install needed). Unpack it into a folder you can write to and run the program in it (the `.exe` file on Windows).
 
-- **Windows:** if SmartScreen warns about an unknown app, choose *More info → Run anyway*.
+- **Windows:** `Jo3ba.exe` is signed (publisher "Open Source Developer Mahmoud Darwish"). SmartScreen may still warn while the certificate is new; choose *More info → Run anyway*.
 - **macOS:** the build isn't signed. If macOS blocks it, run `xattr -dr com.apple.quarantine <folder>` once.
 - **Linux:** make the program file executable with `chmod +x`. The player uses the system's VLC libraries, so install VLC (for example `libvlc` and `vlc-plugin-base` on Debian/Ubuntu).
 
