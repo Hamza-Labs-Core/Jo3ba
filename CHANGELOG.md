@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.2] - 2026-12-19
+
 ### Changed
 - `Jo3ba.exe` on Windows is now signed with a code signing certificate, so Windows shows the publisher "Open Source Developer Mahmoud Darwish" instead of an unknown one.
 
