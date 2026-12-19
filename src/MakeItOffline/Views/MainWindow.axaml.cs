@@ -391,7 +391,8 @@ public partial class MainWindow : Window
         var updateService = App.ServiceProvider?.GetService<IUpdateService>();
         var settings = App.ServiceProvider?.GetService<Models.AppSettings>();
 
-        var aboutViewModel = new AboutDialogViewModel(updateService, settings);
+        // The About window checks for and installs updates with the same state as Settings → Tools & updates
+        var aboutViewModel = new AboutDialogViewModel(updateService, settings) { Updates = DataContext as MainWindowViewModel };
         var aboutDialog = new AboutDialog(aboutViewModel);
 
         await aboutDialog.ShowDialog(this);

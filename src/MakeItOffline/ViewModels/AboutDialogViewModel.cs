@@ -85,6 +85,15 @@ public partial class AboutDialogViewModel : ViewModelBase
         _ = LoadSystemInfoAsync();
     }
 
+    /// <summary>
+    /// Jo3ba's own update: checking, downloading and Restart &amp; Update. It is the main window's, the same as in
+    /// Settings → Tools &amp; updates, so an update started in one shows in the other. Null when there is no main window.
+    /// </summary>
+    public MainWindowViewModel? Updates { get; init; }
+
+    /// <summary>True when the About window can check for and install updates.</summary>
+    public bool CanUpdate => Updates != null;
+
     /// <summary>Jo3ba's version, the tools with their versions and paths, the OS and the folders (SY8).</summary>
     public ObservableCollection<SystemInfoItem> SystemInformation { get; } = [];
 

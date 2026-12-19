@@ -47,6 +47,43 @@ public sealed class AppUpdateTests(AppFixture app)
     }
 
     [Fact]
+    public async Task SelfUpdate_ShouldCheckDownloadAndStageFromTheAboutWindow_AndSettingsShowsTheSame()
+    {
+        var assetName = AppUpdateService.GetPlatformAssetName()!;
+        var exeName = AppUpdateService.GetExecutableName();
+        var archiveBytes = CreatePlatformArchive(assetName, exeName, "staged-from-about-v9.9.9-beta");
+        var sha = Convert.ToHexString(SHA256.HashData(archiveBytes)).ToLowerInvariant();
+
+        await using var server = StartMockReleaseServer(assetName, archiveBytes, $"{sha}  {assetName}\n", "v9.9.9-beta");
+        await using var other = await app.StartOtherAsync(
+            settings =>
+            {
+                settings.Update.CheckForAppUpdatesOnStartup = false;
+                settings.Update.IncludePrereleases = true;
+            },
+            new Dictionary<string, string?>
+            {
+                [AppUpdateService.ReleasesApiOverrideVariable] = server.ReleasesUrl
+            });
+
+        await other.RunAsync("menu", "More options", "About");
+        await other.RunAsync("click", "button:Check for App Updates");
+        await AppFixture.EventuallyAsync(
+            async () => (await other.RunAsync("text")).Contains("v9.9.9-beta"),
+            "About shows v9.9.9-beta update available");
+
+        await other.RunAsync("click", "button:Download Update");
+        await AppFixture.EventuallyAsync(
+            async () => (await other.RunAsync("text")).Contains("Restart & Update"),
+            "the update is verified and staged, and About offers Restart & Update");
+        await other.RunAsync("click", "button:Close");
+
+        // Settings shares the same update, so it offers Restart & Update too
+        await other.RunAsync("open", "settings", "Tools");
+        (await other.RunAsync("text")).Should().Contain("Restart & Update");
+    }
+
+    [Fact]
     public async Task SelfUpdate_WhenChecksumMismatches_ShouldShowErrorToastAndTerminalOutput()
     {
         var assetName = AppUpdateService.GetPlatformAssetName()!;
