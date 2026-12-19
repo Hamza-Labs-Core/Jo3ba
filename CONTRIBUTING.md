@@ -101,7 +101,7 @@ Tests run in parallel on busy machines, so none of them may depend on how fast t
 2. Write the `CHANGELOG.md` section for the version.
 3. Add the release notes as `docs/releases/v<version>.md`. The release workflow uses this file as the release text, and the release fails without it.
 4. Merge to `main`, then tag `v<version>` and push the tag.
-5. Check that the release has both the `Jo3ba-*` archives and the `MakeItOffline-*` archives with the old name, and that `SHA256SUMS.txt` lists all of them. [VERSIONING.md](VERSIONING.md#release-archives) says when the old names can go.
+5. Check that the release has the three `Jo3ba-*` archives and that `SHA256SUMS.txt` lists them (`sha256sum -c SHA256SUMS.txt`).
 
 [VERSIONING.md](VERSIONING.md) describes the version numbers.
 

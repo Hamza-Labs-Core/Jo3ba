@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta] - 2026-12-19
+
+### Changed
+- The version is now 1.0.0-beta, the last beta before 1.0.0. Nothing else changed since 0.3.56-beta.
+
 ## [0.3.56-beta] - 2026-12-18
 
 ### Added
