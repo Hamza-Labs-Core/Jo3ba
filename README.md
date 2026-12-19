@@ -57,7 +57,7 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 
 ## Download and install
 
-Get the latest release from [GitHub Releases](https://github.com/Hamza-Labs-Core/Jo3ba/releases):
+Get the latest release from the [Jo3ba website](https://hamza-labs-core.github.io/Jo3ba/) or [GitHub Releases](https://github.com/Hamza-Labs-Core/Jo3ba/releases):
 
 | System | File |
 |---|---|
