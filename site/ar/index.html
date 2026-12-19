@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="../assets/jo3ba-icon-64.png">
+  <meta property="og:title" content="Jo3ba">
+  <meta property="og:description" content="نزّل الفيديوهات باستخدام yt-dlp واحتفظ بها في مكتبة للمشاهدة دون اتصال. مجاني ومفتوح المصدر لويندوز ولينكس وماك.">
+  <meta property="og:locale" content="ar">
+  <link rel="alternate" hreflang="en" href="https://hamza-labs-core.github.io/Jo3ba/">
+  <link rel="alternate" hreflang="ar" href="https://hamza-labs-core.github.io/Jo3ba/ar/">
+  <meta property="og:image" content="https://hamza-labs-core.github.io/Jo3ba/assets/pouch.jpg">
+  <title>جعبة Jo3ba: احفظ الفيديوهات وشاهدها في أي مكان</title>
+  <meta name="description" content="Jo3ba (جعبة) تطبيق مجاني ومفتوح المصدر لتنزيل الفيديوهات وبناء مكتبتك للمشاهدة دون اتصال. مبني على yt-dlp ويعمل على ويندوز ولينكس وماك.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&family=Newsreader:opsz,wght@6..72,400&family=Noto+Naskh+Arabic:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('js-motion');
+    }
+  </script>
+  <style>
+    :root {
+      --bg-page: #10110f;
+      --bg-header: #141513;
+      --bg-hero-top: #161714;
+      --bg-video: #10130f;
+
+      --gold-brand: #e0b13c;
+      --gold-cream: #f8dfa0;
+      --gold-intro-h: #d6a83d;
+      --gold-feat-h: #c99f36;
+      --gold-feat-p: #b3923f;
+      --gold-tartube-h: #c7a955;
+      --gold-tartube-p: #9f873f;
+      --gold-step-label: #a48a3b;
+      --gold-how-h: #8f7a36;
+
+      --ink-main: #d7d6cc;
+      --ink-platform: #ddd9cc;
+
+      --surface-card: #272825;
+      --surface-card-hover: #242522;
+      --surface-btn-hover: #272724;
+      --surface-video-edge: #2b2c28;
+
+      --line-intro: #3b3c36;
+      --line-how: #34352f;
+      --line-outline: #3a3b34;
+      --line-outline-hover: #4a4b43;
+
+      --muted-label: #8a8b80;
+      --muted-license: #96978b;
+
+      --font-serif: 'Newsreader', Georgia, serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg-page);
+      color: var(--ink-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--ink-main);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    .measure {
+      width: 100%;
+      max-width: 1080px;
+      margin-inline: auto;
+    }
+
+    .measure-wide {
+      width: 100%;
+      max-width: 1180px;
+      margin-inline: auto;
+    }
+
+    /* Header */
+    .site-header {
+      background-color: var(--bg-header);
+      padding: 18px 0;
+      position: relative;
+      z-index: 2;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: var(--font-sans);
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: 0.01em;
+      color: var(--gold-brand);
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .header-nav a {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-main);
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      transition: color 150ms ease;
+    }
+
+    .header-nav a:hover,
+    .header-nav a:focus-visible {
+      color: var(--gold-cream);
+      outline: none;
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      min-height: 760px;
+      padding-top: 104px;
+      padding-bottom: 120px;
+      background: linear-gradient(180deg, var(--bg-hero-top) 0%, var(--bg-page) 100%);
+      overflow: hidden;
+    }
+
+    .hero-dome {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      width: 960px;
+      height: 620px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(
+        ellipse 52% 48% at 50% 48%,
+        rgba(224, 177, 60, 0.24) 0%,
+        rgba(176, 132, 34, 0.13) 34%,
+        rgba(92, 70, 18, 0.05) 62%,
+        rgba(16, 17, 15, 0) 100%
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 120px;
+    }
+
+    .hero-left {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .hero-title {
+      font-family: var(--font-serif);
+      font-size: 68px;
+      line-height: 71px;
+      font-weight: 400;
+      letter-spacing: -0.035em;
+      color: var(--gold-cream);
+    }
+
+    .line-mask {
+      display: block;
+      overflow: hidden;
+      padding-bottom: 0.06em;
+      margin-bottom: -0.06em;
+    }
+
+    .line-inner {
+      display: block;
+    }
+
+    .hero-subline {
+      margin-top: 26px;
+      max-width: 390px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 23px;
+      font-weight: 400;
+      color: var(--ink-main);
+    }
+
+    .hero-cta-wrap {
+      margin-top: 38px;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background-color: var(--gold-brand);
+      color: var(--bg-page);
+      border-radius: 8px;
+      padding: 12px 18px;
+      min-height: 40px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      border: 1px solid transparent;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease;
+    }
+
+    .btn-download svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      transition: transform 180ms var(--ease-out);
+    }
+
+    .btn-download:hover,
+    .btn-download:focus-visible {
+      background-color: var(--surface-btn-hover);
+      color: var(--gold-cream);
+      border-color: var(--line-outline-hover);
+      outline: none;
+    }
+
+    .btn-download:hover svg,
+    .btn-download:focus-visible svg {
+      transform: translateY(2px);
+    }
+
+    .btn-download:active {
+      transform: translateY(1px);
+    }
+
+    .hero-platforms {
+      width: 280px;
+      flex: 0 0 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-top: 10px;
+    }
+
+    .platform-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      line-height: 18px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-platform);
+      transition: color 150ms ease;
+    }
+
+    .platform-link svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: currentColor;
+    }
+
+    .platform-link:hover,
+    .platform-link:focus-visible {
+      color: var(--gold-cream);
+      outline: none;
+    }
+
+    /* Introduction */
+    .intro-section {
+      border-top: 1px solid var(--line-intro);
+      padding-top: 110px;
+      padding-bottom: 80px;
+    }
+
+    .intro-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 520px) minmax(0, 480px);
+      justify-content: space-between;
+      align-items: center;
+      gap: 96px;
+    }
+
+    .intro-heading {
+      font-family: var(--font-serif);
+      font-size: 42px;
+      line-height: 46px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--gold-intro-h);
+      max-width: 520px;
+    }
+
+    .intro-copy {
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 400;
+      color: var(--gold-brand);
+      max-width: 480px;
+    }
+
+    /* Video Panel */
+    .video-section {
+      padding-bottom: 56px;
+    }
+
+    .video-panel {
+      position: relative;
+      width: 100%;
+      max-width: 1080px;
+      height: 608px;
+      margin-inline: auto;
+      background-color: var(--bg-video);
+      border: 1px solid var(--surface-video-edge);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .video-scene {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse 64% 64% at 50% 50%,
+        rgba(16, 19, 15, 0) 35%,
+        rgba(16, 19, 15, 0.72) 100%
+      );
+      pointer-events: none;
+    }
+
+    .play-button {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--bg-page);
+      transition: transform 200ms var(--ease-out), background-color 200ms ease;
+    }
+
+    .play-button svg {
+      width: 16px;
+      height: 16px;
+      margin-left: 2px;
+    }
+
+    .play-button:hover,
+    .play-button:focus-visible {
+      transform: translate(-50%, -50%) scale(1.06);
+      background-color: rgba(255, 255, 255, 0.92);
+      outline: none;
+    }
+
+    /* Tartube */
+    .tartube-section {
+      padding-top: 24px;
+      padding-bottom: 110px;
+      text-align: center;
+    }
+
+    .tartube-heading {
+      font-family: var(--font-serif);
+      font-size: 52px;
+      line-height: 56px;
+      font-weight: 400;
+      letter-spacing: -0.025em;
+      color: var(--gold-tartube-h);
+    }
+
+    .tartube-copy {
+      margin: 28px auto 0;
+      max-width: 560px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 400;
+      color: var(--gold-tartube-p);
+    }
+
+    .tartube-cta-wrap {
+      margin-top: 36px;
+    }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 18px;
+      border: 1px solid var(--line-outline);
+      border-radius: 7px;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-main);
+      transition: border-color 150ms ease, color 150ms ease;
+    }
+
+    .btn-outline:hover,
+    .btn-outline:focus-visible {
+      border-color: var(--line-outline-hover);
+      color: var(--gold-cream);
+      outline: none;
+    }
+
+    /* Features */
+    .features-section {
+      padding-bottom: 112px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .feature-card {
+      background-color: var(--surface-card);
+      border-radius: 18px;
+      min-height: 284px;
+      padding: 32px 26px 30px;
+      transition: background-color 200ms ease;
+    }
+
+    .feature-card:hover {
+      background-color: var(--surface-card-hover);
+    }
+
+    .feature-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .feature-quote {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      line-height: 28px;
+      color: var(--gold-feat-h);
+      flex-shrink: 0;
+    }
+
+    .feature-title {
+      font-family: var(--font-serif);
+      font-size: 23px;
+      line-height: 28px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--gold-feat-h);
+    }
+
+    .feature-body {
+      margin-top: 18px;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 19.5px;
+      font-weight: 400;
+      color: var(--gold-feat-p);
+    }
+
+    /* How it works */
+    .how-section {
+      padding-top: 88px;
+      padding-bottom: 96px;
+    }
+
+    .how-rule {
+      height: 1px;
+      background-color: var(--line-how);
+      border: 0;
+      width: 100%;
+      transform-origin: center;
+    }
+
+    .how-heading {
+      margin-top: 56px;
+      text-align: center;
+      font-family: var(--font-serif);
+      font-size: 36px;
+      line-height: 41px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--gold-how-h);
+    }
+
+    .how-steps {
+      margin-top: 48px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 64px;
+    }
+
+    .step-label {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 18px;
+      font-weight: 400;
+      color: var(--gold-step-label);
+    }
+
+    .step-copy {
+      margin-top: 18px;
+      max-width: 290px;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 21px;
+      font-weight: 400;
+      color: var(--gold-brand);
+    }
+
+    /* Footer */
+    .site-footer {
+      padding-top: 52px;
+      padding-bottom: 56px;
+    }
+
+    .footer-inner {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 40px;
+      align-items: start;
+    }
+
+    .footer-right {
+      justify-self: end;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .footer-columns {
+      display: flex;
+      gap: 24px;
+    }
+
+    .footer-col {
+      min-width: 132px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .footer-col-label {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 22px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted-label);
+      margin-bottom: 4px;
+    }
+
+    .footer-link {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 22px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-brand);
+      transition: color 150ms ease;
+    }
+
+    .footer-link:hover,
+    .footer-link:focus-visible {
+      color: var(--gold-cream);
+      outline: none;
+    }
+
+    .footer-sublinks {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 32px;
+    }
+
+    .footer-legal-link { color: inherit; text-decoration: none; }
+    .footer-legal-link:hover { text-decoration: underline; }
+
+    .footer-legal {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 32px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 400;
+      color: var(--muted-license);
+    }
+
+    /* Motion states (only active when .js-motion is present) */
+    .js-motion .hero-dome {
+      opacity: 0;
+      transition: opacity 1200ms var(--ease-out);
+    }
+
+    .js-motion.is-loaded .hero-dome {
+      opacity: 1;
+    }
+
+    .js-motion .hero-title .line-inner {
+      transform: translateY(108%);
+      transition: transform 700ms var(--ease-out);
+    }
+
+    .js-motion .hero-title .line-mask:nth-child(1) .line-inner {
+      transition-delay: 200ms;
+    }
+
+    .js-motion .hero-title .line-mask:nth-child(2) .line-inner {
+      transition-delay: 320ms;
+    }
+
+    .js-motion.is-loaded .hero-title .line-inner {
+      transform: translateY(0);
+    }
+
+    .js-motion .hero-subline,
+    .js-motion .hero-cta-wrap {
+      opacity: 0;
+      transition: opacity 500ms ease 450ms;
+    }
+
+    .js-motion.is-loaded .hero-subline,
+    .js-motion.is-loaded .hero-cta-wrap {
+      opacity: 1;
+    }
+
+    .js-motion .platform-link {
+      opacity: 0;
+      transition: opacity 450ms ease, color 150ms ease;
+    }
+
+    .js-motion .platform-link:nth-child(1) { transition-delay: 650ms, 0ms; }
+    .js-motion .platform-link:nth-child(2) { transition-delay: 720ms, 0ms; }
+    .js-motion .platform-link:nth-child(3) { transition-delay: 790ms, 0ms; }
+
+    .js-motion.is-loaded .platform-link {
+      opacity: 1;
+    }
+
+    /* Scroll reveals */
+    .js-motion .video-scene {
+      transform: scale(1.04);
+      transition: transform 1000ms var(--ease-out);
+    }
+
+    .js-motion .video-panel.in-view .video-scene {
+      transform: scale(1);
+    }
+
+    .js-motion .tartube-heading .line-inner {
+      transform: translateY(108%);
+      transition: transform 700ms var(--ease-out);
+    }
+
+    .js-motion .tartube-section.in-view .tartube-heading .line-inner {
+      transform: translateY(0);
+    }
+
+    .js-motion .tartube-copy,
+    .js-motion .tartube-cta-wrap {
+      opacity: 0;
+      transition: opacity 550ms ease 180ms;
+    }
+
+    .js-motion .tartube-section.in-view .tartube-copy,
+    .js-motion .tartube-section.in-view .tartube-cta-wrap {
+      opacity: 1;
+    }
+
+    .js-motion .feature-card {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out), background-color 200ms ease;
+    }
+
+    .js-motion .features-grid.in-view .feature-card {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .js-motion .features-grid.in-view .feature-card:nth-child(1) { transition-delay: 0ms, 0ms, 0ms; }
+    .js-motion .features-grid.in-view .feature-card:nth-child(2) { transition-delay: 90ms, 90ms, 0ms; }
+    .js-motion .features-grid.in-view .feature-card:nth-child(3) { transition-delay: 180ms, 180ms, 0ms; }
+    .js-motion .features-grid.in-view .feature-card:nth-child(4) { transition-delay: 240ms, 240ms, 0ms; }
+    .js-motion .features-grid.in-view .feature-card:nth-child(5) { transition-delay: 330ms, 330ms, 0ms; }
+    .js-motion .features-grid.in-view .feature-card:nth-child(6) { transition-delay: 420ms, 420ms, 0ms; }
+
+    .js-motion .how-rule {
+      transform: scaleX(0);
+      transition: transform 800ms var(--ease-out);
+    }
+
+    .js-motion .how-section.in-view .how-rule {
+      transform: scaleX(1);
+    }
+
+    .js-motion .how-step {
+      opacity: 0;
+      transition: opacity 550ms ease;
+    }
+
+    .js-motion .how-section.in-view .how-step {
+      opacity: 1;
+    }
+
+    .js-motion .how-section.in-view .how-step:nth-child(1) { transition-delay: 150ms; }
+    .js-motion .how-section.in-view .how-step:nth-child(2) { transition-delay: 250ms; }
+    .js-motion .how-section.in-view .how-step:nth-child(3) { transition-delay: 350ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 150ms !important;
+        transition-delay: 0ms !important;
+      }
+      .hero-dome,
+      .hero-title .line-inner,
+      .hero-subline,
+      .hero-cta-wrap,
+      .platform-link,
+      .video-scene,
+      .tartube-heading .line-inner,
+      .tartube-copy,
+      .tartube-cta-wrap,
+      .feature-card,
+      .how-rule,
+      .how-step {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 1220px) {
+      .measure,
+      .measure-wide {
+        padding-inline: 48px;
+      }
+    }
+
+    @media (max-width: 1100px) {
+      .hero-inner {
+        gap: 48px;
+      }
+
+      .intro-grid {
+        gap: 48px;
+      }
+
+      .how-steps {
+        gap: 32px;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .measure,
+      .measure-wide {
+        padding-inline: 24px;
+      }
+
+      .hero-title {
+        font-size: 54px;
+        line-height: 58px;
+      }
+
+      .intro-heading {
+        font-size: 34px;
+        line-height: 38px;
+      }
+
+      .video-panel {
+        height: 440px;
+      }
+
+      .tartube-heading {
+        font-size: 42px;
+        line-height: 46px;
+      }
+
+      .feature-card {
+        padding: 28px;
+      }
+
+      .feature-title {
+        font-size: 21px;
+        line-height: 26px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .measure,
+      .measure-wide {
+        padding-inline: 20px;
+      }
+
+      .site-header {
+        padding: 16px 0;
+      }
+
+      .header-nav {
+        gap: 14px;
+      }
+
+      .hero {
+        min-height: auto;
+        padding-top: 72px;
+        padding-bottom: 84px;
+      }
+
+      .hero-inner {
+        flex-direction: column;
+        gap: 0;
+      }
+
+      .hero-title {
+        font-size: 42px;
+        line-height: 46px;
+      }
+
+      .hero-platforms {
+        width: 100%;
+        flex: none;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+        margin-top: 32px;
+        padding-top: 0;
+      }
+
+      .platform-link {
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      .intro-section {
+        padding-top: 72px;
+        padding-bottom: 56px;
+      }
+
+      .intro-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+
+      .video-panel {
+        height: 260px;
+        border-radius: 14px;
+      }
+
+      .tartube-section {
+        padding-bottom: 72px;
+      }
+
+      .tartube-heading {
+        font-size: 34px;
+        line-height: 38px;
+      }
+
+      .features-section {
+        padding-bottom: 72px;
+      }
+
+      .features-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+
+      .feature-card {
+        min-height: auto;
+      }
+
+      .how-section {
+        padding-top: 48px;
+        padding-bottom: 64px;
+      }
+
+      .how-steps {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .step-copy {
+        max-width: none;
+      }
+
+      .footer-inner {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+
+      .footer-right {
+        justify-self: start;
+      }
+
+      .footer-columns {
+        flex-wrap: wrap;
+        gap: 24px;
+      }
+    }
+
+    /* Arabic */
+    :root {
+      --font-serif: 'Noto Naskh Arabic', 'Newsreader', Georgia, serif;
+      --font-sans: 'IBM Plex Sans Arabic', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Sans Arabic', 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body * { letter-spacing: 0 !important; text-transform: none !important; }
+    .hero-title, .intro-heading, .tartube-heading, .how-heading, .feature-title { line-height: 1.45; }
+    .latin { direction: ltr; unicode-bidi: isolate; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="measure header-inner">
+      <a href="#top" class="brand" aria-label="الصفحة الرئيسية لجعبة">
+        <img
+          src="../assets/jo3ba-icon-256.png"
+          alt="أيقونة جعبة: جعبة مخملية سوداء بلون ذهبي"
+          class="brand-mark"
+          width="42"
+          height="42"
+          data-img="0"
+        >
+        <span class="brand-name">جعبة</span>
+      </a>
+      <nav class="header-nav" aria-label="القائمة الرئيسية">
+        <a href="#download">تنزيل</a>
+        <a href="https://github.com/Hamza-Labs-Core/Jo3ba/blob/main/docs/user-guide.md">الدليل</a>
+        <a href="https://github.com/Hamza-Labs-Core/Jo3ba">GitHub</a>
+        <a href="../" hreflang="en" lang="en">English</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="download" aria-labelledby="hero-heading">
+      <div class="hero-dome" aria-hidden="true"></div>
+      <div class="measure-wide hero-inner">
+        <div class="hero-left">
+          <h1 class="hero-title" id="hero-heading">
+            <span class="line-mask"><span class="line-inner">احفظ الفيديوهات.</span></span>
+            <span class="line-mask"><span class="line-inner">وشاهدها في أي مكان.</span></span>
+          </h1>
+          <p class="hero-subline">طريقة مجانية ومفتوحة المصدر لتنزيل الفيديوهات وبناء مكتبتك للمشاهدة دون اتصال.</p>
+          <div class="hero-cta-wrap">
+            <a href="#platforms" class="btn-download">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <line x1="12" y1="7.5" x2="12" y2="15.5"></line>
+                <polyline points="8.5 12.5 12 16 15.5 12.5"></polyline>
+              </svg>
+              <span>احصل على جعبة</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="hero-platforms" id="platforms" aria-label="التنزيل حسب النظام">
+          <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases/latest/download/Jo3ba-Windows-x64.zip" class="platform-link">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="3" width="8" height="8" rx="1"></rect>
+              <rect x="13" y="3" width="8" height="8" rx="1"></rect>
+              <rect x="3" y="13" width="8" height="8" rx="1"></rect>
+              <rect x="13" y="13" width="8" height="8" rx="1"></rect>
+            </svg>
+            <span>ويندوز <span class="latin">.zip</span></span>
+          </a>
+          <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases/latest/download/Jo3ba-Linux-x64.tar.gz" class="platform-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3.5c-2.6 0-4.2 2-4.2 5.2 0 1.8-.8 3.6-1.8 5.3-1 1.7-.4 4 1.6 4.8 1.2.5 2.7.7 4.4.7s3.2-.2 4.4-.7c2-.8 2.6-3.1 1.6-4.8-1-1.7-1.8-3.5-1.8-5.3 0-3.2-1.6-5.2-4.2-5.2z"></path>
+              <circle cx="10.2" cy="8.2" r="0.7" fill="currentColor" stroke="none"></circle>
+              <circle cx="13.8" cy="8.2" r="0.7" fill="currentColor" stroke="none"></circle>
+              <path d="M10.3 10.6c.6.6 2.8.6 3.4 0"></path>
+              <path d="M8.5 19.5l-1.5 1.5"></path>
+              <path d="M15.5 19.5l1.5 1.5"></path>
+            </svg>
+            <span>لينكس <span class="latin">.tar.gz</span></span>
+          </a>
+          <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases/latest/download/Jo3ba-macOS-arm64.tar.gz" class="platform-link">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M16.4 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.2 1 8.3.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.2-.8-2.2-3.4zM14.3 6.3c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"></path>
+            </svg>
+            <span>ماك <span class="latin">.tar.gz</span></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="intro-section" aria-labelledby="intro-heading">
+      <div class="measure-wide intro-grid">
+        <h2 class="intro-heading" id="intro-heading">مكتبة كاملة لفيديوهاتك المحفوظة، مبنية على المحرك الذي يشغّلها كلها.</h2>
+        <p class="intro-copy">جعبة مبنية على yt-dlp، فتعمل مع يوتيوب ومع كل موقع آخر يدعمه. الصق رابطًا لتنزيل فيديو. أو اشترك في قناة، وستفحصها جعبة بحثًا عن فيديوهات جديدة وتنزّلها لك. وكل ما تنزّله يصل إلى مكتبة يمكنك البحث فيها وترتيبها وتشغيلها.</p>
+      </div>
+    </section>
+
+    <section class="video-section" aria-label="صورة جعبة">
+      <div class="measure">
+        <div class="video-panel" data-reveal>
+          <img
+            src="../assets/pouch.jpg"
+            alt="جعبة سوداء عليها رمز تشغيل ذهبي وعملة ذهبية عليها سهم تنزيل"
+            class="video-scene"
+            width="1080"
+            height="608"
+            data-img="1"
+            data-ref-image="1"
+          >
+          <div class="video-vignette" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tartube-section" id="tartube" data-reveal aria-labelledby="tartube-heading">
+      <div class="measure">
+        <h2 class="tartube-heading" id="tartube-heading">
+          <span class="line-mask"><span class="line-inner">قادم من Tartube؟</span></span>
+        </h2>
+        <p class="tartube-copy">جعبة إعادة تصور كاملة لـ Tartube، مبنية من الصفر. كل ما تعرفه في Tartube موجود هنا، وقاعدة بياناتك تنتقل معك.</p>
+        <div class="tartube-cta-wrap">
+          <a href="https://github.com/Hamza-Labs-Core/Jo3ba/blob/main/docs/user-guide.md#move-from-tartube" class="btn-outline">تعرّف على طريقة الانتقال</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section" id="features" aria-label="المزايا">
+      <div class="measure">
+        <div class="features-grid" data-reveal>
+          <article class="feature-card">
+            <div class="feature-head">
+              <span class="feature-quote" aria-hidden="true">&ldquo;</span>
+              <h3 class="feature-title">نزّل أي شيء</h3>
+            </div>
+            <p class="feature-body">مبنية على yt-dlp، فتنزّل جعبة من يوتيوب ومن المواقع الأخرى التي يدعمها yt-dlp. احفظ فيديو أو مقطعًا صوتيًا أو بثًا مباشرًا بالجودة التي تريدها، مع الترجمات، وأزل مقاطع SponsorBlock حيث تختار.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-head">
+              <span class="feature-quote" aria-hidden="true">&ldquo;</span>
+              <h3 class="feature-title">رتّب مكتبتك</h3>
+            </div>
+            <p class="feature-body">تصل الفيديوهات المحفوظة إلى مكتبة مصممة للجمع. ابحث فورًا، ورتّب وصفِّ، ونظّمها في مجلدات ووسوم، واعثر على المكرر، واحتفظ بنسخة احتياطية من مكتبتك.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-head">
+              <span class="feature-quote" aria-hidden="true">&ldquo;</span>
+              <h3 class="feature-title">لا يفوتك أي فيديو جديد</h3>
+            </div>
+            <p class="feature-body">اشترك في القنوات وقوائم التشغيل. تفحصها جعبة حسب جدولك، وتتخطى ما لديك، وتحفظ الجديد. انقل قائمتك كلها من YouTube Takeout أو OPML أو قائمة روابط بسيطة.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-head">
+              <span class="feature-quote" aria-hidden="true">&ldquo;</span>
+              <h3 class="feature-title">تحكّم في كل تنزيل</h3>
+            </div>
+            <p class="feature-body">قائمة انتظار تبقى بعد إعادة التشغيل، مع الأولويات والإيقاف المؤقت والاستئناف وإعادة المحاولة. ملفات تنزيل للجودة والصوت فقط والترجمات. حدود للسرعة ومسارات VPN اختيارية لكل تنزيل أو لكل قناة.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-head">
+              <span class="feature-quote" aria-hidden="true">&ldquo;</span>
+              <h3 class="feature-title">شاهد دون اتصال</h3>
+            </div>
+            <p class="feature-body">مشغّل مدمج مبني على VLC يشغّل كل ما تحفظه، ويكمل من حيث توقفت، مع الترجمات والمسارات الصوتية. سجّل البث المباشر أثناء حدوثه واحصل على تنبيه عند بدايته.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-head">
+              <span class="feature-quote" aria-hidden="true">&ldquo;</span>
+              <h3 class="feature-title">اجعله على ذوقك</h3>
+            </div>
+            <p class="feature-body">سبعة مظاهر فاتحة وداكنة. الواجهة بالعربية والإنجليزية والإسبانية والفرنسية والألمانية. والتحديثات تُثبَّت من داخل التطبيق.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="how-section" id="how-it-works" data-reveal aria-labelledby="how-heading">
+      <div class="measure">
+        <hr class="how-rule" aria-hidden="true">
+        <h2 class="how-heading" id="how-heading">كيف تعمل</h2>
+        <div class="how-steps">
+          <div class="how-step">
+            <p class="step-label">١. احفظ</p>
+            <p class="step-copy">الصق رابطًا أو اشترك في قناة. تنزّل جعبة الفيديو أو الصوت أو البث بالجودة التي تختارها.</p>
+          </div>
+          <div class="how-step">
+            <p class="step-label">٢. نظّم</p>
+            <p class="step-copy">يصل كل شيء إلى مكتبة واحدة. ابحث وصفِّ وأضف الوسوم والمجلدات، وشغّل دون اتصال بمشغّل VLC المدمج.</p>
+          </div>
+          <div class="how-step">
+            <p class="step-label">٣. دعها تكبر</p>
+            <p class="step-copy">تُفحص الاشتراكات حسب جدولك ويُحفظ الجديد. استورد من YouTube Takeout أو OPML أو قائمة روابط.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="measure footer-inner">
+      <a href="#top" class="brand" aria-label="الصفحة الرئيسية لجعبة">
+        <img
+          src="../assets/jo3ba-icon-256.png"
+          alt="أيقونة جعبة: جعبة مخملية سوداء بلون ذهبي"
+          class="brand-mark"
+          width="42"
+          height="42"
+          data-img="0"
+        >
+        <span class="brand-name">جعبة</span>
+      </a>
+
+      <div class="footer-right">
+        <div class="footer-columns">
+          <div class="footer-col">
+            <span class="footer-col-label">تنزيل</span>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases/latest/download/Jo3ba-Windows-x64.zip" class="footer-link">ويندوز</a>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases/latest/download/Jo3ba-Linux-x64.tar.gz" class="footer-link">لينكس</a>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases/latest/download/Jo3ba-macOS-arm64.tar.gz" class="footer-link">ماك</a>
+          </div>
+          <div class="footer-col">
+            <span class="footer-col-label">تعلّم</span>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba/blob/main/docs/user-guide.md" class="footer-link">دليل المستخدم</a>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba/releases" class="footer-link">ملاحظات الإصدارات</a>
+          </div>
+          <div class="footer-col">
+            <span class="footer-col-label">المشروع</span>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba" class="footer-link">GitHub</a>
+            <a href="https://github.com/Hamza-Labs-Core/Jo3ba/issues" class="footer-link">المشكلات</a>
+          </div>
+        </div>
+
+        <div class="footer-sublinks">
+          <a href="https://github.com/Hamza-Labs-Core/Jo3ba/blob/main/docs/user-guide.md#move-from-tartube" class="footer-link">دليل الانتقال</a>
+        </div>
+
+        <div class="footer-legal">
+          <a href="https://github.com/Hamza-Labs-Core/Jo3ba/blob/main/LICENSE" class="footer-legal-link">مرخّص بموجب رخصة MIT</a>
+          <span>مبني باستخدام yt-dlp وFFmpeg</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        if (!root.classList.contains('js-motion')) return;
+
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            root.classList.add('is-loaded');
+          });
+        });
+
+        var targets = document.querySelectorAll('[data-reveal]');
+        if (!('IntersectionObserver' in window)) {
+          targets.forEach(function (el) { el.classList.add('in-view'); });
+          return;
+        }
+
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in-view');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, {
+          threshold: 0.14,
+          rootMargin: '0px 0px -40px 0px'
+        });
+
+        targets.forEach(function (el) {
+          observer.observe(el);
+        });
+      } catch (e) {
+        document.documentElement.classList.remove('js-motion');
+      }
+    })();
+  </script>
+</body>
+</html>
