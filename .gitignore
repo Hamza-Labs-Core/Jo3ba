@@ -100,3 +100,9 @@ yarn-error.log*
 *.ear
 run.log
 Make-It-Offline-0.1.0-alpha-win-x64.zip
+
+# Screenshots from browser tools
+.playwright-mcp/
+
+# Local AI tool settings
+.serena/

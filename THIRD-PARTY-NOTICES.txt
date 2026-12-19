@@ -229,7 +229,5 @@ Users must download and install FFmpeg separately.
 For complete and up-to-date license information for all dependencies,
 please refer to:
 - NuGet package licenses: https://www.nuget.org/packages/
-- Project repository: https://github.com/meywd/Make-It-Offline
+- Project repository: https://github.com/Hamza-Labs-Core/Jo3ba
 
-Last Updated: 2025-10-15
-Version: 0.2.0-beta
