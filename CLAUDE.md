@@ -238,6 +238,7 @@ Jo3ba/
 ├── tools/                          # convert_tartube_db.py (shipped with the app)
 ├── scripts/                        # Version bump and helper scripts
 ├── docs/                           # User and developer docs; docs/releases = release notes
+├── site/                           # The website on GitHub Pages (.github/workflows/pages.yml)
 ├── MakeItOffline.sln              # Visual Studio solution
 └── *.md                            # Documentation
 ```

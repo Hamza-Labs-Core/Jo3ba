@@ -38,6 +38,7 @@ tests/MakeItOffline.Cli.Tests/ Tests that run the real app through `mio`
 tests/FakeYtDlp/              A stand-in yt-dlp for tests
 tests/playback/               Release-build playback check
 tools/convert_tartube_db.py   Reads tartube.db for the Tartube import (shipped with the app)
+site/                         The website (GitHub Pages): index.html and its Arabic copy ar/index.html; change both
 docs/                         User and developer docs; docs/releases holds release notes
 .github/                      CI workflows, issue forms, and copilot-instructions.md
 ```
