@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 0.3.55-beta.
+This guide covers Jo3ba 0.3.56-beta.
 
 ## Contents
 

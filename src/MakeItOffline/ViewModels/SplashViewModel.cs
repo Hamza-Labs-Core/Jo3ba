@@ -36,7 +36,7 @@ public partial class SplashViewModel : ViewModelBase
         // Get version from assembly
         var version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion ?? "0.3.55-beta";
+            .InformationalVersion ?? "0.3.56-beta";
 
         // Clean up version string (remove commit hash if present)
         var plusIndex = version.IndexOf('+');

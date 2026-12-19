@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.56-beta] - 2026-12-18
+
 ### Added
 - The **About** window can update Jo3ba: **Check for App Updates** under the version, then **Download Update** and **Restart & Update**, as in Settings → Tools & updates. Both show the same update, so one started in About also shows in Settings.
 
