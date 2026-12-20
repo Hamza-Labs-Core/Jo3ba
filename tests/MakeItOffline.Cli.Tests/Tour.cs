@@ -1,3 +1,4 @@
+using FluentAssertions;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -239,11 +240,22 @@ internal sealed class Tour(AppFixture app)
             await LookAsync();
             await DoAsync("click", "button:Close Rename files");
             await DoAsync("wait", "button:Close Rename files", "--gone");
+
+            // Remove from library… asks first: Cancel keeps the playlist, Remove takes it out
+            await DoAsync("menu", row, "Remove from library…");
+            await DoAsync("wait", "button:Remove");
+            await LookAsync();
+            await DoAsync("click", "button:Cancel");
+            await DoAsync("wait", row);
+            (await db.Playlists.AnyAsync(p => p.Id == playlist.Id)).Should().BeTrue("Cancel keeps the playlist");
+            await DoAsync("menu", row, "Remove from library…");
+            await DoAsync("click", "button:Remove");
+            await DoAsync("wait", row, "--gone");
+            (await db.Playlists.AnyAsync(p => p.Id == playlist.Id)).Should().BeFalse("Remove takes the playlist out of the library");
         }
         finally
         {
-            db.Playlists.Remove(playlist);
-            await db.SaveChangesAsync();
+            await db.Playlists.Where(p => p.Id == playlist.Id).ExecuteDeleteAsync();
             await DoAsync("open", "library");
             await DoAsync("click", "Refresh library");
         }
