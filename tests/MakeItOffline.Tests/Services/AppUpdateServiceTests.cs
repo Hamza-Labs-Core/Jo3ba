@@ -342,6 +342,59 @@ public class AppUpdateServiceTests : IDisposable
         Directory.Exists(oldStaging).Should().BeFalse();
     }
 
+    [Theory]
+    // A success left from an earlier update (the updater writes it once the new version is up, so it can wait on disk
+    // until a later start): this version is not the one it names
+    [InlineData(true, "0.3.54-beta", "0.3.53-beta")]
+    // A failure whose previous version is not the one that runs now
+    [InlineData(false, "0.3.55-beta", "0.3.54-beta")]
+    public void ConsumePendingUpdateResult_FromAnEarlierUpdate_IsRemovedAndNotReported(bool success, string target, string from)
+    {
+        var markerPath = WriteMarker(success, target, from);
+        var service = CreateServiceForVersion("1.0.0-beta.2");
+
+        service.ConsumePendingUpdateResult(updatePending: false).Should().BeNull();
+        File.Exists(markerPath).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true, "1.0.0-beta.2", "0.3.54-beta")]
+    [InlineData(true, "v1.0.0-beta.2", "0.3.54-beta")]
+    [InlineData(false, "1.0.0-beta.3", "1.0.0-beta.2")]
+    public void ConsumePendingUpdateResult_ForTheVersionThatRuns_IsReported(bool success, string target, string from)
+    {
+        WriteMarker(success, target, from);
+        var service = CreateServiceForVersion("1.0.0-beta.2");
+
+        var result = service.ConsumePendingUpdateResult(updatePending: false);
+
+        result.Should().NotBeNull();
+        result!.Success.Should().Be(success);
+    }
+
+    private string WriteMarker(bool success, string target, string from)
+    {
+        var markerPath = Path.Combine(_updatesRoot, AppUpdateService.ResultMarkerFileName);
+        File.WriteAllText(markerPath, JsonSerializer.Serialize(new AppUpdateApplyResult
+        {
+            Success = success,
+            TargetVersion = target,
+            FromVersion = from,
+            ErrorMessage = success ? null : "failed",
+            TimestampUtc = DateTime.UtcNow
+        }));
+        return markerPath;
+    }
+
+    private AppUpdateService CreateServiceForVersion(string version) => new(
+        new AppSettings(),
+        httpClient: null,
+        currentVersionProvider: () => version,
+        assetNameProvider: () => "Jo3ba-Windows-x64.zip",
+        executableNameProvider: () => "Jo3ba.exe",
+        installDirectoryProvider: () => _installDir,
+        updatesRootProvider: () => _updatesRoot);
+
     [Fact]
     public void ConsumePendingUpdateResult_WhileTheUpdaterWaitsForThisStart_KeepsItsStagingAndBackups()
     {
