@@ -4,10 +4,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.Services;
@@ -97,7 +99,7 @@ public sealed class MarkDownloadedTests : IDisposable
     }
 
     [Fact]
-    public async Task MarkChannelDownloadedAsync_MarksOnlyTargetChannelsUndownloadedVideos()
+    public async Task MarkAllAsync_MarksOnlyTargetChannelsUndownloadedVideos()
     {
         int channelAId;
         int channelBId;
@@ -120,7 +122,7 @@ public sealed class MarkDownloadedTests : IDisposable
         }
 
         var service = new VideoStateService(_factory);
-        var changed = await service.MarkChannelDownloadedAsync(channelAId);
+        var changed = await service.MarkAllAsync(new LibraryFilter { ChannelId = channelAId }, VideoMark.Downloaded, true);
         changed.Should().Be(2);
 
         await using var verify = await _factory.CreateDbContextAsync();
@@ -132,7 +134,7 @@ public sealed class MarkDownloadedTests : IDisposable
     }
 
     [Fact]
-    public async Task SetAllDownloadedAsync_ShouldMarkAPlaylistsVideosEitherWay_AndLeaveOthers()
+    public async Task MarkAllAsync_ShouldMarkAPlaylistsVideosEitherWay_AndLeaveOthers()
     {
         int playlistId;
         await using (var ctx = await _factory.CreateDbContextAsync())
@@ -153,7 +155,7 @@ public sealed class MarkDownloadedTests : IDisposable
 
         var service = new VideoStateService(_factory);
 
-        (await service.SetAllDownloadedAsync(null, playlistId, true)).Should().Be(1, "a running download keeps its state");
+        (await service.MarkAllAsync(new LibraryFilter { PlaylistId = playlistId }, VideoMark.Downloaded, true)).Should().Be(1, "a running download keeps its state");
         await using (var verify = await _factory.CreateDbContextAsync())
         {
             (await verify.Videos.SingleAsync(v => v.Title == "In")).Status.Should().Be(DownloadStatus.Complete);
@@ -161,7 +163,7 @@ public sealed class MarkDownloadedTests : IDisposable
             (await verify.Videos.SingleAsync(v => v.Title == "Out")).Status.Should().Be(DownloadStatus.Queued);
         }
 
-        (await service.SetAllDownloadedAsync(null, playlistId, false)).Should().Be(2);
+        (await service.MarkAllAsync(new LibraryFilter { PlaylistId = playlistId }, VideoMark.Downloaded, false)).Should().Be(2);
         await using (var verify = await _factory.CreateDbContextAsync())
         {
             var inPlaylist = await verify.Videos.Where(v => v.Title == "In" || v.Title == "Done").ToListAsync();
@@ -170,7 +172,7 @@ public sealed class MarkDownloadedTests : IDisposable
     }
 
     [Fact]
-    public async Task SetAllDownloadedAsync_NotDownloaded_ShouldOnlyTouchTheChannelsDownloadedVideos()
+    public async Task MarkAllAsync_NotDownloaded_ShouldOnlyTouchTheChannelsDownloadedVideos()
     {
         int channelId;
         await using (var ctx = await _factory.CreateDbContextAsync())
@@ -187,7 +189,7 @@ public sealed class MarkDownloadedTests : IDisposable
             await ctx.SaveChangesAsync();
         }
 
-        var changed = await new VideoStateService(_factory).SetAllDownloadedAsync(channelId, null, false);
+        var changed = await new VideoStateService(_factory).MarkAllAsync(new LibraryFilter { ChannelId = channelId }, VideoMark.Downloaded, false);
 
         changed.Should().Be(1);
         await using var check = await _factory.CreateDbContextAsync();

@@ -437,16 +437,28 @@ public static class ElementActions
     /// <summary>
     /// Clicks a menu entry once it can be used. A menu that has just opened binds its entries' commands as it
     /// joins the window, so an entry can be disabled for a moment: wait for it as a click waits for a button.
+    /// The submenus above the entry are opened first, as a person does: the entries of a closed submenu do not
+    /// find out whether their commands can run.
     /// </summary>
     public static async Task ClickMenuItemAsync(MenuItem item)
     {
-        var deadline = DateTime.UtcNow + Patience;
-        while (!CanClick(item) && DateTime.UtcNow < deadline)
+        var submenus = item.GetLogicalAncestors().OfType<MenuItem>().Where(parent => !parent.IsSubMenuOpen).Reverse().ToList();
+        submenus.ForEach(parent => parent.IsSubMenuOpen = true);
+        try
         {
-            await Task.Delay(50);
-        }
+            var deadline = DateTime.UtcNow + Patience;
+            while (!CanClick(item) && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(50);
+            }
 
-        ClickMenuItem(item);
+            ClickMenuItem(item);
+        }
+        finally
+        {
+            submenus.Reverse();
+            submenus.ForEach(parent => parent.IsSubMenuOpen = false);
+        }
     }
 
     private static bool CanClick(MenuItem item) =>

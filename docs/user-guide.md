@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.4.
+This guide covers Jo3ba 1.0.0-beta.5.
 
 ## Contents
 
@@ -281,7 +281,7 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
   brackets in its name (it was renamed), the library points at that file instead and the video is not missing.
   Unfinished pieces and files another video of the library uses are never taken.
 - **Livestreams** lists streams that have not started yet or are live now.
-- **Archived** lists the videos you archived with **Archive (keep)** in a video's menu. Auto-delete keeps them.
+- **Archived** lists the videos you archived with **More → Archive (keep)** in a video's menu. Auto-delete keeps them.
   **Unarchive** takes a video out.
 - **Video clips** lists the clips you cut from downloaded videos with **Create clips…** (see
   [Timestamps, clips and slices](#timestamps-clips-and-slices)), like Tartube's Video Clips folder.
@@ -563,7 +563,7 @@ happened to each URL. A URL of a channel you already have is added to that chann
 
 A YouTube channel has tabs: **Videos**, **Shorts** and **Live**, and often playlists too. When you paste one YouTube
 channel into **+ Add**, **Also add from this channel** offers **Videos tab**, **Shorts tab**, **Live tab** and **Its
-playlists**. For a channel you already have, choose **Add its playlists, Shorts and Streams…** in its **⋯** menu or
+playlists**. For a channel you already have, choose **More → Add its playlists, Shorts and Streams…** in its **⋯** menu or
 right-click menu. Jo3ba lists what the channel has, ticks nothing, and greys out the ones you already subscribe to.
 Tick what you want (**Select All** and **Select None** help) and click **Add chosen**.
 
@@ -623,10 +623,16 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
 ### A channel's menu
 
 The **⋯** menu of a row has, among others: **Details…**, **Download folder…** (folders can be shared by several
-channels), **Edit URLs…** (extra addresses the channel's own checks read too), **Add its playlists, Shorts and
-Streams…** (see [A channel's tabs and playlists](#a-channels-tabs-and-playlists)), **Download profile…**, **VPN route…**,
-**Playlist range…**, **Library folder…**, **Auto-delete…**, **Schedule checks…**, **Refresh metadata of all videos…**, **Convert to
-playlist** or **Convert to channel**, **Open via mirror**, **Unsubscribe** and **Remove from library…**.
+channels), **Edit URLs…** (extra addresses the channel's own checks read too), **Download profile…**, **VPN route…**,
+**Library folder…**, **Auto-delete…**, **Schedule checks…**, **Mark all videos as**, **Unsubscribe** and
+**Remove from library…**. Under **More** are **Add its playlists, Shorts and Streams…** (see
+[A channel's tabs and playlists](#a-channels-tabs-and-playlists)), **Playlist range…**, **Refresh metadata of all
+videos…**, **Convert to playlist** or **Convert to channel**, **Download history…**, **Repair split downloads…** and
+**Rename files to the file-name format…**. The right-click menu has the same entries, and also **Open in browser** and
+**Open via mirror**; so does the right-click menu of a channel or playlist in the Library sidebar.
+
+A library folder's menu has **Check for new videos** and **Download pending videos**, for every channel and playlist in
+it and its subfolders.
 
 Removing a channel removes it and its videos from the library. Downloaded files stay on disk.
 
@@ -643,8 +649,9 @@ already there, while a check runs, or while a download of the channel or playlis
 or is paused. If a file in the folder is open in another program, the folder can't be renamed and nothing changes.
 
 Mark a channel or playlist **★ Favourite**, or a library folder with **Mark as favourite** in its menu, to mark its new
-videos as favourites (a folder's subfolders count too). In the Library, a channel's or playlist's menu has **Mark all as
-downloaded** and **Mark all as not downloaded**; files are not touched.
+videos as favourites (a folder's subfolders count too). **Mark all videos as** in
+the menu of a channel, playlist or library folder gives every video in it the same mark (downloaded, watched, new,
+favourite, watch later, bookmarked, archived, missing) or clears it; files are not touched.
 
 A playlist's menus have **Details…** and **Schedule checks…** too. **More** (the **⋯** button next to **Import**) has
 **Reset names from metadata…**, which lists the channels and playlists whose downloaded videos' info files (or, for a
@@ -721,7 +728,7 @@ In **Settings → Subscriptions**:
 
 ### Playlist ranges
 
-**Playlist range…** in the **⋯** menu of a channel or playlist limits what a check reads and takes:
+**More → Playlist range…** in the **⋯** menu of a channel or playlist limits what a check reads and takes:
 
 - **From item** and **To item**: read only items N to M of the list (yt-dlp's `--playlist-start` and
   `--playlist-end`). Item 1 is the newest video of a channel. Leave **To item** empty for no end.

@@ -278,7 +278,7 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
         await SubscribeAsync("https://www.youtube.com/@rangechan", "Fake rangechan");
         try
         {
-            await app.RunAsync("menu", "row:Fake rangechan >> More actions for Fake rangechan", "Playlist range…");
+            await app.RunAsync("menu", "row:Fake rangechan >> More actions for Fake rangechan", "More", "Playlist range…");
             await app.RunAsync("set", "Playlist range from item", "2");
             await app.RunAsync("set", "Playlist range to item", "3");
             await app.RunAsync("set", "Playlist range most new videos per check", "1");
@@ -531,12 +531,12 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
             const string move = "Move its videos into its folder…";
 
             // Cancelling moves nothing
-            await app.RunAsync("menu", more, move);
+            await app.RunAsync("menu", more, "More", move);
             await app.RunAsync("wait", "text:Misplaced speaker → " + folder + " (1)");
             await app.RunAsync("click", "button:Cancel");
             File.Exists(file).Should().BeTrue();
 
-            await app.RunAsync("menu", more, move);
+            await app.RunAsync("menu", more, "More", move);
             await app.RunAsync("click", "button:Move");
             await app.RunAsync("wait", "text:Moved 1 of 1 video(s).", "--timeout", "30");
 
@@ -561,7 +561,7 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
             (await context.Videos.SingleAsync(v => v.Title == "Misplaced speaker talk")).FilePath.Should().Be(moved);
 
             // Nothing is left to move
-            await app.RunAsync("menu", more, move);
+            await app.RunAsync("menu", more, "More", move);
             await app.RunAsync("wait", "text:Misplaced speaker: nothing to move");
         }
         finally

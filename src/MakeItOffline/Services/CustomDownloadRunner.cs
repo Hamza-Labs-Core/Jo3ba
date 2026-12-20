@@ -11,13 +11,18 @@ namespace MakeItOffline.Avalonia.Services;
 /// <summary>What a custom download runs on: channels, playlists and library folders (with their subfolders).</summary>
 public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadOnlyList<int> PlaylistIds, IReadOnlyList<int> FolderIds)
 {
+    /// <summary>The addresses of single videos, downloaded or not: the person chose each of them.</summary>
+    public IReadOnlyList<string> VideoUrls { get; init; } = [];
+
+    public static CustomDownloadTargets ForVideos(IEnumerable<string> urls) => new([], [], []) { VideoUrls = urls.Distinct(StringComparer.OrdinalIgnoreCase).ToList() };
+
     public static CustomDownloadTargets Channel(int id) => new([id], [], []);
 
     public static CustomDownloadTargets Playlist(int id) => new([], [id], []);
 
     public static CustomDownloadTargets Folder(int id) => new([], [], [id]);
 
-    public bool IsEmpty => ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0;
+    public bool IsEmpty => ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0 && VideoUrls.Count == 0;
 }
 
 /// <summary>What one run of a custom download did.</summary>
@@ -26,7 +31,11 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
 /// <param name="Queued">How many videos were queued.</param>
 /// <param name="AlreadyQueued">Videos that were already in the queue (also those a download rule queued during the check).</param>
 /// <param name="NotDownloaded">Channels and playlists left out because "Don't download" is on.</param>
-public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued, int AlreadyQueued, int NotDownloaded);
+public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued, int AlreadyQueued, int NotDownloaded)
+{
+    /// <summary>How many single videos it ran on.</summary>
+    public int Videos { get; init; }
+}
 
 /// <summary>
 /// Runs a custom download (Tartube's custom downloads) on channels, playlists and library folders: each is checked
@@ -99,11 +108,22 @@ public sealed class CustomDownloadRunner
             }
 
             var pending = await _subscriptions.GetPendingDownloadsAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false);
+            await QueueAsync(pending).ConfigureAwait(false);
+        }
+
+        await QueueAsync(targets.VideoUrls.Select(url => new PendingDownload(url, null, null))).ConfigureAwait(false);
+
+        var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded) { Videos = targets.VideoUrls.Count };
+        _logger.LogInformation("Custom download {Name} ({Id}) done: {@Outcome}", set.Name, set.Id, outcome);
+        return outcome;
+
+        async Task QueueAsync(IEnumerable<PendingDownload> items)
+        {
             var active = (_queue.QueueItems ?? [])
                 .Where(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
                 .Select(q => q.Url)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in pending)
+            foreach (var item in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!seen.Add(item.Url))
@@ -127,10 +147,6 @@ public sealed class CustomDownloadRunner
                 }
             }
         }
-
-        var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded);
-        _logger.LogInformation("Custom download {Name} ({Id}) done: {@Outcome}", set.Name, set.Id, outcome);
-        return outcome;
     }
 
     /// <summary>

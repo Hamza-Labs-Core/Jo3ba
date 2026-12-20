@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+             xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              mc:Ignorable="d" d:DesignWidth="250" d:DesignHeight="400"
              x:Class="MakeItOffline.Avalonia.Views.Controls.FolderTreeControl"
              x:DataType="vm:FolderTreeViewModel">
@@ -106,6 +107,15 @@
                 <!-- Context Menu -->
                 <Border.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.CheckTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CheckFolderCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.DownloadTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).DownloadFolderCommand}"
+                              CommandParameter="{Binding}" />
+                    <Separator />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.NewSubfolder}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CreateFolderCommand}"
                               CommandParameter="{Binding Id}">
@@ -142,6 +152,7 @@
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ScheduleChecksTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ScheduleFolderCommand}"
                               CommandParameter="{Binding}" />
+                    <controls:MarkAllMenuItem MarkCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).MarkAllCommand}" />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.HideFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.HideFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).HideFolderCommand}"
@@ -198,6 +209,17 @@
                 </Grid>
                 <Border.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.Check}"
+                              CommandParameter="{Binding Entry}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.DownloadPending}"
+                              CommandParameter="{Binding Entry}" />
+                    <MenuItem Header="{DynamicResource Loc.Common.Details}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.Details}"
+                              CommandParameter="{Binding Entry}" />
+                    <controls:MarkAllMenuItem MarkCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).MarkAllCommand}" />
+                    <Separator />
                     <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ItsVideosAndFilesStay}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RemoveSourceCommand}"

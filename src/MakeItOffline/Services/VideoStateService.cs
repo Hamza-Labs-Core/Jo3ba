@@ -10,6 +10,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.Services;
 
+/// <summary>The marks a whole channel, playlist or library folder can be given at once.</summary>
+public enum VideoMark
+{
+    Downloaded,
+    Watched,
+    New,
+    Favourite,
+    WatchLater,
+    Bookmarked,
+    Archived,
+    Missing
+}
+
 /// <summary>
 /// What a user marks on videos in the Library, such as watched. Each call uses its own short-lived database context.
 /// </summary>
@@ -33,17 +46,18 @@ public interface IVideoStateService
     /// <summary>Bookmarks the videos or removes their bookmarks. Returns how many changed.</summary>
     Task<int> SetBookmarkedAsync(IReadOnlyCollection<int> videoIds, bool bookmarked);
 
+    /// <summary>Makes the videos favourites or not. Returns how many changed.</summary>
+    Task<int> SetFavoriteAsync(IReadOnlyCollection<int> videoIds, bool favorite);
+
     /// <summary>Marks the videos as downloaded (<see cref="DownloadStatus.Complete"/>) or not downloaded (<see cref="DownloadStatus.Queued"/>) without touching files on disk. Returns how many changed.</summary>
     Task<int> SetDownloadedAsync(IReadOnlyCollection<int> videoIds, bool downloaded);
 
-    /// <summary>Marks every undownloaded video of <paramref name="channelId"/> as downloaded without touching files on disk. Returns how many changed.</summary>
-    Task<int> MarkChannelDownloadedAsync(int channelId);
-
     /// <summary>
-    /// Marks every video of the channel, or of the playlist, as downloaded or not downloaded without touching files on
-    /// disk. Exactly one of the ids is given. Returns how many changed.
+    /// Sets or clears one mark on every video <paramref name="scope"/> shows: a channel, a playlist, or a library folder
+    /// with its subfolders (Tartube's Mark videos). A video being downloaded keeps its downloaded state. Returns how
+    /// many changed; files are never touched.
     /// </summary>
-    Task<int> SetAllDownloadedAsync(int? channelId, int? playlistId, bool downloaded);
+    Task<int> MarkAllAsync(Models.LibraryFilter scope, VideoMark mark, bool on);
 
     /// <summary>Marks videos as missing (removed online or missing on disk) or clears the missing flag. Returns how many changed.</summary>
     Task<int> SetMissingAsync(IReadOnlyCollection<int> videoIds, bool isMissing, string? reason = null);
@@ -171,47 +185,56 @@ public sealed class VideoStateService : IVideoStateService
         return changed;
     }
 
-    public Task<int> MarkChannelDownloadedAsync(int channelId) => SetAllDownloadedAsync(channelId, null, true);
-
-    public async Task<int> SetAllDownloadedAsync(int? channelId, int? playlistId, bool downloaded)
+    public async Task<int> MarkAllAsync(Models.LibraryFilter scope, VideoMark mark, bool on)
     {
-        if (channelId == null == (playlistId == null))
-            throw new ArgumentException("Give a channel or a playlist, not both");
-
-        var state = downloaded ? "downloaded" : "not downloaded";
-        var id = channelId ?? playlistId ?? 0;
-        _logger.LogInformation("Marking all videos of {Kind} {Id} as {State}",
-            channelId != null ? "channel" : "playlist", id, state);
-        await using var context = await _contextFactory.CreateDbContextAsync();
-        var query = channelId is int channel
-            ? context.Videos.Where(v => v.ChannelId == channel)
-            : context.Videos.Where(v => v.PlaylistVideos.Any(pv => pv.PlaylistId == playlistId));
-        // A video that is being downloaded keeps its state
-        var videos = downloaded
-            ? await query.Where(v => v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading).ToListAsync()
-            : await query.Where(v => v.Status == DownloadStatus.Complete).ToListAsync();
-
-        var now = DateTime.UtcNow;
-        foreach (var video in videos)
+        List<int> ids;
+        await using (var context = await _contextFactory.CreateDbContextAsync())
         {
-            if (downloaded)
-            {
-                video.Status = DownloadStatus.Complete;
-                video.DownloadedAt ??= now;
-                video.ErrorMessage = null;
-            }
-            else
-            {
-                video.Status = DownloadStatus.Queued;
-                video.DownloadedAt = null;
-            }
+            var query = await Data.Repositories.VideoRepository.QueryAsync(context, scope);
+            if (mark == VideoMark.Downloaded)
+                query = query.Where(v => v.Status != DownloadStatus.Downloading);
+            ids = await query.Select(v => v.Id).ToListAsync();
         }
 
-        await context.SaveChangesAsync();
-        _logger.LogInformation("Marked {Count} videos of {Kind} {Id} as {State}",
-            videos.Count, channelId != null ? "channel" : "playlist", id, state);
-        return videos.Count;
+        _logger.LogInformation("Marking all {Count} videos of {Scope}: {Mark}={On}", ids.Count, scope, mark, on);
+        var changed = 0;
+        // In parts, so a channel with many thousands of videos does not hold them all in memory
+        foreach (var part in ids.Chunk(500))
+        {
+            changed += mark switch
+            {
+                VideoMark.Downloaded => await SetDownloadedAsync(part, on),
+                VideoMark.Watched => await SetWatchedAsync(part, on),
+                VideoMark.New => await SetNewAsync(part, on),
+                VideoMark.Favourite => await SetFavoriteAsync(part, on),
+                VideoMark.WatchLater => await SetWatchLaterAsync(part, on),
+                VideoMark.Bookmarked => await SetBookmarkedAsync(part, on),
+                VideoMark.Archived => await SetMarkAsync(part, on ? "archived" : "not archived", (video, now) =>
+                {
+                    if (video.IsArchived == on)
+                        return false;
+                    video.IsArchived = on;
+                    video.ArchivedAt = on ? now : null;
+                    return true;
+                }),
+                VideoMark.Missing => await SetMissingAsync(part, on),
+                _ => throw new ArgumentOutOfRangeException(nameof(mark), mark, null)
+            };
+        }
+
+        _logger.LogInformation("Marked {Changed} of {Count} videos: {Mark}={On}", changed, ids.Count, mark, on);
+        return changed;
     }
+
+    public Task<int> SetFavoriteAsync(IReadOnlyCollection<int> videoIds, bool favorite) =>
+        SetMarkAsync(videoIds, favorite ? "favourite" : "not favourite", (video, now) =>
+        {
+            if (video.IsFavorite == favorite)
+                return false;
+            video.IsFavorite = favorite;
+            video.FavoriteChangedAt = now;
+            return true;
+        });
 
     public async Task<int> SetMissingAsync(IReadOnlyCollection<int> videoIds, bool isMissing, string? reason = null)
     {

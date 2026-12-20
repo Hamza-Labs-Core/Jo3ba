@@ -279,7 +279,9 @@ public partial class SubscriptionsViewModel
 
         try
         {
-            var items = await _subscriptionService.GetPendingDownloadsAsync(channelId, playlistId);
+            var items = row is FolderRows folder
+                ? await GetPendingOfFolderAsync(folder)
+                : await _subscriptionService.GetPendingDownloadsAsync(channelId, playlistId);
             ct.ThrowIfCancellationRequested();
 
             var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);

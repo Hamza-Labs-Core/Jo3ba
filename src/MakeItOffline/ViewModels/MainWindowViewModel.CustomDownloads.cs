@@ -116,6 +116,7 @@ public partial class MainWindowViewModel
         _customDownloadSubscriptions = subscriptions;
         _customDownloadChecks = checks;
         _subscriptionsViewModel.CustomDownloadRequested += OpenCustomDownload;
+        _libraryViewModel.CustomDownloadRequested += OpenCustomDownload;
         if (_libraryViewModel.FolderTreeViewModel is { } tree)
             tree.CustomDownloadRequested += (_, folder) => OpenCustomDownload(CustomDownloadTargets.Folder(folder.Id), folder.Name);
     }
@@ -176,9 +177,11 @@ public partial class MainWindowViewModel
 
     private static string DescribeCustomDownload(CustomDownloadOutcome outcome, CustomDownload set)
     {
-        if (outcome.Sources == 0)
+        if (outcome.Sources + outcome.Videos == 0)
             return Loc.T("CustomDownloads.NothingToRunOn");
-        var text = Loc.F("CustomDownloads.Queued", outcome.Queued, outcome.Sources, set.Name);
+        var text = outcome.Videos > 0
+            ? Loc.F("CustomDownloads.QueuedVideos", outcome.Queued, outcome.Videos, set.Name)
+            : Loc.F("CustomDownloads.Queued", outcome.Queued, outcome.Sources, set.Name);
         if (outcome.AlreadyQueued > 0)
             text += " " + Loc.F("CustomDownloads.AlreadyQueued", outcome.AlreadyQueued);
         if (outcome.NotDownloaded > 0)

@@ -127,7 +127,7 @@ public partial class Channel : ObservableObject
     private bool _isFavorite;
 
     [NotMapped]
-    public string FavoriteMenuHeader => IsFavorite ? "Remove from favourites" : "Mark as favourite";
+    public string FavoriteMenuHeader => Services.Loc.T(IsFavorite ? "Common.RemoveFromFavourites" : "Common.MarkAsFavourite");
 
     /// <summary>
     /// More addresses of the same channel, one per line (e.g. its new handle after a rename, or its shorts tab).

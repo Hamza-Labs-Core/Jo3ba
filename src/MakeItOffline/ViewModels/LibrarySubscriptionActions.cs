@@ -26,6 +26,17 @@ public sealed class LibrarySubscriptionActions
     public IAsyncRelayCommand Schedule { get; }
     public IAsyncRelayCommand Subscribe { get; }
     public IAsyncRelayCommand Unsubscribe { get; }
+    public IAsyncRelayCommand CustomDownload { get; }
+    public IAsyncRelayCommand OpenMirror { get; }
+    public IAsyncRelayCommand ToggleDontCheck { get; }
+    public IAsyncRelayCommand ToggleDontDownload { get; }
+    public IAsyncRelayCommand PlaylistRange { get; }
+    public IAsyncRelayCommand LibraryFolder { get; }
+    public IAsyncRelayCommand AutoDelete { get; }
+    public IAsyncRelayCommand Convert { get; }
+    public IAsyncRelayCommand AddSources { get; }
+    public IAsyncRelayCommand RefreshMetadata { get; }
+    public IAsyncRelayCommand MoveVideos { get; }
     public bool HasSchedules { get; }
 
     private readonly Action _openSubscriptions;
@@ -51,6 +62,18 @@ public sealed class LibrarySubscriptionActions
         Schedule = Route(vm.ScheduleChannelCommand, vm.SchedulePlaylistCommand, show: true);
         Subscribe = Route(vm.SubscribeLibraryItemCommand, show: true, reload: true);
         Unsubscribe = Route(vm.UnsubscribeChannelCommand, vm.UnsubscribePlaylistCommand, reload: true);
+        CustomDownload = Route(vm.StartCustomDownloadCommand);
+        OpenMirror = Route(vm.OpenChannelInMirrorCommand, vm.OpenPlaylistInMirrorCommand);
+        ToggleDontCheck = Route(vm.ToggleChannelDontCheckCommand, vm.TogglePlaylistDontCheckCommand, reload: true);
+        ToggleDontDownload = Route(vm.ToggleChannelDontDownloadCommand, vm.TogglePlaylistDontDownloadCommand, reload: true);
+        PlaylistRange = Route(vm.EditPlaylistRangeCommand, show: true);
+        LibraryFolder = Route(vm.ChooseChannelLibraryFolderCommand, vm.ChoosePlaylistLibraryFolderCommand, show: true);
+        AutoDelete = Route(vm.AutoDeleteChannelCommand, vm.AutoDeletePlaylistCommand, reload: true);
+        Convert = Route(vm.ConvertChannelToPlaylistCommand, vm.ConvertPlaylistToChannelCommand, show: true, reload: true, refresh: true);
+        // Channels only: the playlist menus do not have these
+        AddSources = Route(vm.ShowChannelSourcesCommand, show: true);
+        RefreshMetadata = Route(vm.RefreshChannelMetadataCommand, show: true, refresh: true);
+        MoveVideos = Route(vm.FindMisplacedChannelVideosCommand, show: true);
 
         IAsyncRelayCommand Route(ICommand command, ICommand? playlistCommand = null,
             bool show = false, bool reload = false, bool refresh = false) =>
@@ -90,5 +113,12 @@ public sealed class LibrarySubscriptionActions
     {
         _openSubscriptions();
         await Subscriptions.ScheduleFolderAsync(folderId, folderName);
+    }
+
+    /// <summary>Check for new videos, or download the pending ones, of a library folder; Subscriptions shows the progress.</summary>
+    public async Task RunFolderAsync(int folderId, string folderName, bool download)
+    {
+        _openSubscriptions();
+        await Subscriptions.RunLibraryFolderAsync(folderId, folderName, download);
     }
 }

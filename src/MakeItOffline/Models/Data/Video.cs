@@ -148,6 +148,10 @@ public class Video
     public bool IsFavorite { get; set; } = false;
     public DateTime? FavoriteChangedAt { get; set; }
 
+    /// <summary>"Mark as favourite", or "Remove from favourites" when it is one.</summary>
+    [NotMapped]
+    public string FavoriteMenuHeader => Services.Loc.T(IsFavorite ? "Common.RemoveFromFavourites" : "Common.MarkAsFavourite");
+
     // Archive status
     public bool IsArchived { get; set; } = false;
     public DateTime? ArchivedAt { get; set; }
