@@ -240,6 +240,23 @@ public sealed class LibraryRenameTests : IDisposable
     }
 
     [Fact]
+    public async Task RenameVideoFile_ShouldRenameItsDubbedAudioAndSubtitlesInEveryLanguage()
+    {
+        var media = Write("Old talk.mp4");
+        var files = new[] { "Old talk.es.m4a", "Old talk.en-US.webm", "Old talk.ar.vtt", "Old talk.zh-Hans.srt", Path.Combine(".subs", "Old talk.fr.vtt") }
+            .Select(Write).ToList();
+        var video = AddVideo("Old talk", media);
+        await _context.SaveChangesAsync();
+
+        var result = await Rename().RenameVideoAsync(video.Id, "New talk", renameFile: true);
+
+        result.FilesRenamed.Should().Be(6);
+        files.Should().OnlyContain(f => !File.Exists(f));
+        foreach (var name in new[] { "New talk.es.m4a", "New talk.en-US.webm", "New talk.ar.vtt", "New talk.zh-Hans.srt", Path.Combine(".subs", "New talk.fr.vtt") })
+            File.Exists(Path.Combine(_folder, name)).Should().BeTrue(name);
+    }
+
+    [Fact]
     public async Task RenameVideoFile_WhenAFileOfTheNewNameIsThere_ShouldChangeNothing()
     {
         var media = Write("Old.mp4");

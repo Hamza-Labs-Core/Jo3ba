@@ -262,11 +262,9 @@ public sealed class LibraryTidyService
         try
         {
             foreach (var file in Directory.EnumerateFiles(folder))
-            {
                 files.Add(file);
-                if (VideoExtensions.Contains(Path.GetExtension(file)))
-                    names.Add(Path.GetFileNameWithoutExtension(file));
-            }
+            // A dubbed audio track ("Talk.es.m4a") is part of its video, not a video of its own
+            names.UnionWith(LanguageFiles.VideoNames(files.Where(f => VideoExtensions.Contains(Path.GetExtension(f)))));
 
             foreach (var sub in CompanionFilePlacer.SubFolders.Select(s => Path.Combine(folder, s)).Where(Directory.Exists))
                 files.UnionWith(Directory.EnumerateFiles(sub));

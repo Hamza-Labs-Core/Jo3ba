@@ -759,14 +759,13 @@ public class VideoPlayerService : IVideoPlayerService
             ? (fullPath.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + fullPath[2..] : @"\\?\" + fullPath)
             : fullPath;
 
-    private static readonly string[] AudioExtensions = [".m4a", ".webm", ".opus", ".ogg", ".mp3", ".aac", ".mka", ".flac", ".wav"];
 
     /// <summary>
     /// Dubbed audio saved next to the video as "Title.lang.ext" (e.g. Title.es.webm), offered as extra
     /// audio tracks. Leftover download parts (Title.f251.webm, Title.temp.webm) are not dubs.
     /// </summary>
     internal static IReadOnlyList<string> FindDubbedAudioFiles(string videoPath) =>
-        FindCompanionFiles(videoPath, AudioExtensions, requireLanguage: true);
+        FindCompanionFiles(videoPath, Data.LanguageFiles.AudioExtensions, requireLanguage: true);
 
     private static readonly string[] SubtitleExtensions = [".srt", ".vtt", ".ass", ".ssa", ".sub"];
 
@@ -777,9 +776,6 @@ public class VideoPlayerService : IVideoPlayerService
     /// </summary>
     internal static IReadOnlyList<string> FindSubtitleFiles(string videoPath) =>
         FindCompanionFiles(videoPath, SubtitleExtensions, requireLanguage: false);
-
-    private static readonly System.Text.RegularExpressions.Regex LanguageTag =
-        new(@"^[a-z]{2,3}(-[A-Za-z0-9]{1,8}){0,2}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static IReadOnlyList<string> FindCompanionFiles(string videoPath, string[] extensions, bool requireLanguage)
     {
@@ -806,7 +802,7 @@ public class VideoPlayerService : IVideoPlayerService
                 continue;
             var language = middle.Length > stem.Length ? middle[(stem.Length + 1)..] : string.Empty;
             // "ar", "en-US", "ar-orig"; anything else is another video's title or a download part like f251
-            if (language.Length == 0 ? requireLanguage : !LanguageTag.IsMatch(language))
+            if (language.Length == 0 ? requireLanguage : !Data.LanguageFiles.IsLanguageTag(language))
                 continue;
             if (!found.TryGetValue(language, out var existing) ||
                 rank < Array.FindIndex(extensions, candidate => candidate.Equals(Path.GetExtension(existing), StringComparison.OrdinalIgnoreCase)))

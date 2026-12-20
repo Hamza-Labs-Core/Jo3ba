@@ -692,6 +692,8 @@ public class FileScannerService
             }
         }
 
+        // A dubbed audio track ("Talk.es.m4a" beside "Talk.mp4") is part of its video, never a video of its own
+        videoFiles = Data.LanguageFiles.WithoutDubs(videoFiles);
         videoFiles.Sort(StringComparer.OrdinalIgnoreCase);
 
         // Extract IDs from .info.json files and normalize stems in parallel, then merge in deterministic order.
