@@ -1519,6 +1519,64 @@ public partial class LibraryViewModel : ViewModelBase
         }
     }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRemovePlaylistConfirmOpen))]
+    private Playlist? _playlistPendingRemoval;
+
+    public bool IsRemovePlaylistConfirmOpen => PlaylistPendingRemoval != null;
+
+    /// <summary>Ask before removing a playlist from the library unless confirmation prompts are disabled in Settings.</summary>
+    [RelayCommand]
+    private async Task RequestRemovePlaylistAsync(Playlist? playlist)
+    {
+        if (playlist == null)
+            return;
+
+        if (_settings?.ConfirmBeforeRemoveChannel != false)
+        {
+            PlaylistPendingRemoval = playlist;
+            return;
+        }
+
+        _logger.LogInformation("Removing playlist from library (confirmation skipped): {PlaylistId} {Name}", playlist.Id, playlist.Name);
+        await RemovePlaylistCoreAsync(playlist);
+    }
+
+    [RelayCommand]
+    private void CancelRemovePlaylist() => PlaylistPendingRemoval = null;
+
+    /// <summary>Removes the playlist and its video entries from the library. Files on disk are kept.</summary>
+    [RelayCommand]
+    private async Task ConfirmRemovePlaylistAsync()
+    {
+        var playlist = PlaylistPendingRemoval;
+        PlaylistPendingRemoval = null;
+        if (playlist == null)
+            return;
+
+        _logger.LogInformation("Removing playlist from library: {PlaylistId} {Name}", playlist.Id, playlist.Name);
+        await RemovePlaylistCoreAsync(playlist);
+    }
+
+    private async Task RemovePlaylistCoreAsync(Playlist playlist)
+    {
+        try
+        {
+            await new LibraryRemoval(_contextFactory, _logger).RemovePlaylistAsync(playlist.Id);
+            if (PlaylistFilter?.Id == playlist.Id)
+                PlaylistFilter = null;
+            var row = StandalonePlaylists.FirstOrDefault(p => p.Id == playlist.Id);
+            if (row != null)
+                StandalonePlaylists.Remove(row);
+            RebuildAllLibraries();
+            await LoadPageAsync(1);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to remove playlist {PlaylistId} from library", playlist.Id);
+        }
+    }
+
     partial void OnSelectedVideoChanged(Video? value)
     {
         // Update command states when selection changes

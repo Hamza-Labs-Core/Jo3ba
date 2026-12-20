@@ -17,163 +17,71 @@
         <converters:PriorityToColorConverter x:Key="PriorityToColorConverter" />
     </UserControl.Resources>
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <UserControl.Styles>
+        <!-- Every tab has the same action bar, right under the tab strip -->
+        <Style Selector="Border.TabActions">
+            <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="0,6,14,6"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <!-- The buttons of every tab's action bar look like the toolbar buttons (AppStyles, Button.ToolbarButton) -->
+        <Style Selector="Border.TabActions Button:not(.ToolbarButton)">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.TabActions Button:not(.ToolbarButton):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Border.TabActions Button:not(.ToolbarButton):pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+        </Style>
+        <Style Selector="Border.TabActions Button:not(.ToolbarButton):disabled">
+            <Setter Property="Opacity" Value="0.38"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Border.TabActions Button:not(.ToolbarButton):disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+        </Style>
+        <Style Selector="Border.TabActions ToggleButton">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="Border.TabActions TextBlock.TabDescription">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto">
         <!-- Header Band -->
         <Border Grid.Row="0" Classes="ToolbarBand">
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Loc.Queue.Title}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
-                <!-- Concurrent Downloads Control (Downloads tab only) -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
-                            IsVisible="{Binding IsDownloadsTabSelected}">
-                    <TextBlock Text="{DynamicResource Loc.Queue.Concurrent}"
-                              FontSize="12"
-                              VerticalAlignment="Center"
-                              Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    <NumericUpDown Value="{Binding MaxConcurrentDownloads}"
-                                  Minimum="1"
-                                  Maximum="10"
-                                  Width="112"
-                                  MinHeight="28" Height="28"
-                                  FormatString="0"
-                                  Increment="1"/>
-                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Toolbar - Scoped to Downloads tab, with explicit labels & honest enabled states -->
-        <Border Grid.Row="1" Classes="ToolbarBand" Background="{DynamicResource AppBackgroundBrush}" Padding="14,6"
-                IsVisible="{Binding IsDownloadsTabSelected}">
-            <!-- Groups wrap onto the next line in a narrow window instead of drawing over each other -->
-            <WrapPanel Orientation="Horizontal">
-                <!-- Left: Add Actions -->
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2">
-                    <Button x:Name="AddUrlButton"
-                           Classes="ToolbarButton Accent"
-                           Command="{Binding ShowAddUrlDialogCommand}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.Url}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.Url}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
-                                      Width="14" Height="14"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Url}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding ShowAddMultipleDialogCommand}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.AddMultipleURLs2}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.AddMultipleURLs2}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"
-                                      Width="14" Height="14"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Multiple}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding ImportUrlsFromFileCommand}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.ImportURLsFromFile}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.ImportURLsFromFile}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-6-2l4-4h-3v-3h-2v3H8l4 4z"
-                                      Width="14" Height="14"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Import}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-
-                <!-- Center: Queue Controls -->
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,16,2">
-                    <Button x:Name="StartQueueButton"
-                           Classes="ToolbarButton"
-                           Command="{Binding StartQueueCommand}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.StartQueue}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.StartQueue}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M8 5v14l11-7z"
-                                      Width="14" Height="14"
-                                      Foreground="{DynamicResource SuccessBrush}"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Start}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding StopQueueCommand}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.StopQueue}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.StopQueue}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M6 6h12v12H6z"
-                                      Width="12" Height="12"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Stop}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Rectangle Width="1" Height="18" Fill="{DynamicResource BorderBrush}" Margin="6,0" VerticalAlignment="Center"/>
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding PauseAllCommand}"
-                           IsEnabled="{Binding HasActiveDownloads}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.PauseAll}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.PauseAll}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
-                                      Width="13" Height="13"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Pause}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding ResumeAllCommand}"
-                           IsEnabled="{Binding HasPausedDownloads}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.ResumeAll}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.ResumeAll}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"
-                                      Width="14" Height="14"
-                                      Foreground="{DynamicResource SuccessBrush}"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Resume}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-
-                <!-- Right: Cleanup & Retry -->
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,2">
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding RetryAllFailedCommand}"
-                           IsEnabled="{Binding HasFailedDownloads}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.RetryAllFailed2}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.RetryAllFailed2}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
-                                      Width="14" Height="14"
-                                      Foreground="{DynamicResource WarningBrush}"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Retry}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="ToolbarButton"
-                           Command="{Binding ClearCompletedCommand}"
-                           IsEnabled="{Binding HasCompletedDownloads}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.ClearCompleted}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.ClearCompleted}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M5 13h14v-2H5v2zm-2 4h14v-2H3v2zM7 7v2h14V7H7z"
-                                      Width="14" Height="14"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Done}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="ToolbarButton Danger"
-                           Command="{Binding ShowClearAllConfirmDialogCommand}"
-                           IsEnabled="{Binding HasQueueItems}"
-                           ToolTip.Tip="{DynamicResource Loc.Queue.ClearEntireQueue2}"
-                           AutomationProperties.Name="{DynamicResource Loc.Queue.ClearEntireQueue2}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
-                                      Width="14" Height="14"/>
-                            <TextBlock Text="{DynamicResource Loc.Queue.Clear}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </WrapPanel>
-        </Border>
-
         <!-- Tabbed Content: Downloads and Operations -->
-        <TabControl Grid.Row="2" Padding="0" SelectedIndex="{Binding SelectedTabIndex}">
+        <TabControl Grid.Row="1" Padding="0" SelectedIndex="{Binding SelectedTabIndex}">
             <!-- Downloads Tab -->
             <TabItem>
                 <TabItem.Header>
@@ -184,10 +92,151 @@
                         </Border>
                     </StackPanel>
                 </TabItem.Header>
-                <Border>
-                    <Grid>
+                <Grid RowDefinitions="Auto,*">
+                    <!-- Groups wrap onto the next line in a narrow window instead of drawing over each other -->
+                    <Border Grid.Row="0" Classes="TabActions">
+                            <WrapPanel Orientation="Horizontal">
+                                <!-- Left: Add Actions -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2">
+                                    <Button x:Name="AddUrlButton"
+                                           Classes="ToolbarButton Accent"
+                                           Command="{Binding ShowAddUrlDialogCommand}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.Url}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.Url}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
+                                                      Width="14" Height="14"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Url}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding ShowAddMultipleDialogCommand}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.AddMultipleURLs2}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.AddMultipleURLs2}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"
+                                                      Width="14" Height="14"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Multiple}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding ImportUrlsFromFileCommand}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.ImportURLsFromFile}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.ImportURLsFromFile}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-6-2l4-4h-3v-3h-2v3H8l4 4z"
+                                                      Width="14" Height="14"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Import}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Center: Queue Controls -->
+                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,16,2">
+                                    <Button x:Name="StartQueueButton"
+                                           Classes="ToolbarButton"
+                                           Command="{Binding StartQueueCommand}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.StartQueue}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.StartQueue}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M8 5v14l11-7z"
+                                                      Width="14" Height="14"
+                                                      Foreground="{DynamicResource SuccessBrush}"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Start}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding StopQueueCommand}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.StopQueue}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.StopQueue}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M6 6h12v12H6z"
+                                                      Width="12" Height="12"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Stop}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Rectangle Width="1" Height="18" Fill="{DynamicResource BorderBrush}" Margin="6,0" VerticalAlignment="Center"/>
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding PauseAllCommand}"
+                                           IsEnabled="{Binding HasActiveDownloads}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.PauseAll}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.PauseAll}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
+                                                      Width="13" Height="13"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Pause}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding ResumeAllCommand}"
+                                           IsEnabled="{Binding HasPausedDownloads}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.ResumeAll}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.ResumeAll}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"
+                                                      Width="14" Height="14"
+                                                      Foreground="{DynamicResource SuccessBrush}"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Resume}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Right: Cleanup & Retry -->
+                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,16,2">
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding RetryAllFailedCommand}"
+                                           IsEnabled="{Binding HasFailedDownloads}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.RetryAllFailed2}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.RetryAllFailed2}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
+                                                      Width="14" Height="14"
+                                                      Foreground="{DynamicResource WarningBrush}"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Retry}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ToolbarButton"
+                                           Command="{Binding ClearCompletedCommand}"
+                                           IsEnabled="{Binding HasCompletedDownloads}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.ClearCompleted}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.ClearCompleted}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M5 13h14v-2H5v2zm-2 4h14v-2H3v2zM7 7v2h14V7H7z"
+                                                      Width="14" Height="14"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Done}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ToolbarButton Danger"
+                                           Command="{Binding ShowClearAllConfirmDialogCommand}"
+                                           IsEnabled="{Binding HasQueueItems}"
+                                           ToolTip.Tip="{DynamicResource Loc.Queue.ClearEntireQueue2}"
+                                           AutomationProperties.Name="{DynamicResource Loc.Queue.ClearEntireQueue2}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
+                                                      Width="14" Height="14"/>
+                                            <TextBlock Text="{DynamicResource Loc.Queue.Clear}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            <!-- How many downloads run at once -->
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,2" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Loc.Queue.Concurrent}"
+                                          FontSize="12"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <NumericUpDown Value="{Binding MaxConcurrentDownloads}"
+                                              Minimum="1"
+                                              Maximum="10"
+                                              Width="112"
+                                              MinHeight="28" Height="28"
+                                              FormatString="0"
+                                              Increment="1"/>
+                            </StackPanel>
+                            </WrapPanel>
+                    </Border>
+                    <Grid Grid.Row="1">
                         <ScrollViewer>
-                            <ItemsControl x:Name="QueueItemsControl" ItemsSource="{Binding QueueItems}" Margin="0,8,14,0">
+                            <ItemsControl x:Name="QueueItemsControl" ItemsSource="{Binding QueueItems}" Margin="0,0,14,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="models:DownloadItem">
                                         <!-- Queue Item Card - Compact -->
@@ -481,7 +530,7 @@
                                    FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
                                    IsVisible="{Binding !QueueItems.Count}"/>
                     </Grid>
-                </Border>
+                </Grid>
             </TabItem>
 
             <!-- Operations Tab -->
@@ -494,19 +543,17 @@
                         </Border>
                     </StackPanel>
                 </TabItem.Header>
-                <Border Padding="0,8,0,0">
-                    <Grid RowDefinitions="Auto,*">
-                        <!-- Header with Clear buttons -->
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-                            <TextBlock Text="{DynamicResource Loc.Queue.BackgroundOperationsChecksImportsEtc}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <Grid RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Classes="TabActions">
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                             <Button Content="{DynamicResource Loc.Queue.ClearAll}" Command="{Binding ClearOperationsHistoryCommand}"
-                                    Padding="10,4" FontSize="12"
                                     IsEnabled="{Binding OperationsHistory.Count}"/>
                             <Button Content="{DynamicResource Loc.Queue.Done}" Command="{Binding ClearCompletedHistoryCommand}"
-                                    Padding="10,4" FontSize="12"
                                     IsEnabled="{Binding OperationsHistory.Count}"/>
                             <controls:LogActions/>
-                        </StackPanel>
+                            <TextBlock Classes="TabDescription" Text="{DynamicResource Loc.Queue.BackgroundOperationsChecksImportsEtc}"/>
+                        </WrapPanel>
+                    </Border>
 
                         <!-- Operations list -->
                         <Grid Grid.Row="1">
@@ -623,8 +670,7 @@
                                        FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"
                                        IsVisible="{Binding !OperationsHistory.Count}"/>
                         </Grid>
-                    </Grid>
-                </Border>
+                </Grid>
             </TabItem>
 
             <!-- Terminal Tab -->
@@ -637,42 +683,33 @@
                         </Border>
                     </StackPanel>
                 </TabItem.Header>
-                <Border Background="{DynamicResource TerminalBackgroundBrush}" CornerRadius="4">
-                    <Grid RowDefinitions="Auto,*">
-                        <!-- Terminal Header with controls -->
-                        <Border Grid.Row="0" Background="{DynamicResource SecondaryBackgroundBrush}" Padding="10,6"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Queue.ToolOutputTerminals}"
-                                           FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                    <Button Content="{Binding TerminalState.SelectedTerminal.GoToOwnerLabel}"
-                                            Command="{Binding GoToTerminalOwnerCommand}"
-                                            IsVisible="{Binding TerminalState.SelectedTerminal.HasOwner, FallbackValue=False}"
-                                            ToolTip.Tip="{DynamicResource Loc.Queue.BackToTheDownloadOr}"
-                                            AutomationProperties.Name="{Binding TerminalState.SelectedTerminal.GoToOwnerLabel}"
-                                            Padding="10,4" FontSize="12"/>
-                                    <ToggleButton Content="{DynamicResource Loc.Queue.WrapLines}"
-                                                  IsChecked="{Binding WrapTerminalOutput}"
-                                                  ToolTip.Tip="{DynamicResource Loc.Queue.WrapLongLinesInTerminal}"
-                                                  AutomationProperties.Name="{DynamicResource Loc.Queue.WrapLines}"
-                                                  Padding="10,4" FontSize="12"/>
-                                    <Button x:Name="CopyTerminalOutputButton"
-                                            Content="{DynamicResource Loc.Queue.CopyOutput}"
-                                            Click="CopyTerminalOutput_Click"
-                                            IsEnabled="{Binding TerminalState.SelectedTerminal, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                            ToolTip.Tip="{DynamicResource Loc.Queue.CopySelectedTerminalOutput}"
-                                            AutomationProperties.Name="{DynamicResource Loc.Queue.CopyOutput}"
-                                            Padding="10,4" FontSize="12"/>
-                                    <Button Content="{DynamicResource Loc.Queue.ClearFinished}" Command="{Binding ClearCompletedTerminalsCommand}"
-                                            Padding="10,4" FontSize="12"/>
-                                    <controls:LogActions/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                <Grid RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Classes="TabActions">
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
+                            <Button Content="{Binding TerminalState.SelectedTerminal.GoToOwnerLabel}"
+                                    Command="{Binding GoToTerminalOwnerCommand}"
+                                    IsVisible="{Binding TerminalState.SelectedTerminal.HasOwner, FallbackValue=False}"
+                                    ToolTip.Tip="{DynamicResource Loc.Queue.BackToTheDownloadOr}"
+                                    AutomationProperties.Name="{Binding TerminalState.SelectedTerminal.GoToOwnerLabel}"/>
+                            <ToggleButton Content="{DynamicResource Loc.Queue.WrapLines}"
+                                          IsChecked="{Binding WrapTerminalOutput}"
+                                          ToolTip.Tip="{DynamicResource Loc.Queue.WrapLongLinesInTerminal}"
+                                          AutomationProperties.Name="{DynamicResource Loc.Queue.WrapLines}"/>
+                            <Button x:Name="CopyTerminalOutputButton"
+                                    Content="{DynamicResource Loc.Queue.CopyOutput}"
+                                    Click="CopyTerminalOutput_Click"
+                                    IsEnabled="{Binding TerminalState.SelectedTerminal, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    ToolTip.Tip="{DynamicResource Loc.Queue.CopySelectedTerminalOutput}"
+                                    AutomationProperties.Name="{DynamicResource Loc.Queue.CopyOutput}"/>
+                            <Button Content="{DynamicResource Loc.Queue.ClearFinished}" Command="{Binding ClearCompletedTerminalsCommand}"/>
+                            <controls:LogActions/>
+                            <TextBlock Classes="TabDescription" Text="{DynamicResource Loc.Queue.ToolOutputTerminals}"/>
+                        </WrapPanel>
+                    </Border>
 
+                    <Border Grid.Row="1" Background="{DynamicResource TerminalBackgroundBrush}" CornerRadius="4">
                         <!-- Terminal Tabs -->
-                        <Grid Grid.Row="1">
+                        <Grid>
                             <TabControl ItemsSource="{Binding TerminalState.Sessions}"
                                         SelectedItem="{Binding TerminalState.SelectedTerminal}"
                                         IsVisible="{Binding TerminalState.Sessions.Count}">
@@ -729,8 +766,8 @@
                                            Foreground="{DynamicResource TextTertiaryBrush}"/>
                             </StackPanel>
                         </Grid>
-                    </Grid>
-                </Border>
+                    </Border>
+                </Grid>
             </TabItem>
 
             <!-- Errors & Warnings Tab -->
@@ -743,20 +780,19 @@
                         </Border>
                     </StackPanel>
                 </TabItem.Header>
-                <Border Padding="0,8,0,0">
-                    <Grid RowDefinitions="Auto,*">
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-                            <TextBlock Text="{DynamicResource Loc.Queue.FailedDownloadsAndBackgroundOperation2}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                <Grid RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Classes="TabActions">
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                             <Button Content="{DynamicResource Loc.Queue.RetryAllFailed}" Command="{Binding RetryAllFailedCommand}"
-                                    Padding="10,4" FontSize="12"
                                     IsEnabled="{Binding HasFailedDownloads}"
                                     AutomationProperties.Name="{DynamicResource Loc.Queue.RetryAllFailedDownloads}"/>
                             <Button Content="{DynamicResource Loc.Queue.ClearErrors2}" Command="{Binding ClearErrorsCommand}"
-                                    Padding="10,4" FontSize="12"
                                     IsEnabled="{Binding ErrorEntries.Count}"
                                     AutomationProperties.Name="{DynamicResource Loc.Queue.ClearErrors}"/>
                             <controls:LogActions/>
-                        </StackPanel>
+                            <TextBlock Classes="TabDescription" Text="{DynamicResource Loc.Queue.FailedDownloadsAndBackgroundOperation2}"/>
+                        </WrapPanel>
+                    </Border>
 
                         <Grid Grid.Row="1">
                             <ScrollViewer>
@@ -829,13 +865,12 @@
                                            Foreground="{DynamicResource TextTertiaryBrush}"/>
                             </StackPanel>
                         </Grid>
-                    </Grid>
-                </Border>
+                </Grid>
             </TabItem>
         </TabControl>
 
         <!-- Statistics Bar - Compact Horizontal (Downloads tab only) -->
-        <Border Grid.Row="3" Classes="Panel" Padding="10" Margin="0,8,0,0"
+        <Border Grid.Row="2" Classes="Panel" Padding="10" Margin="0,8,0,0"
                 IsVisible="{Binding IsDownloadsTabSelected}">
             <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
                 <!-- Total -->
@@ -879,7 +914,7 @@
         <!-- Add URL Dialog (Overlay) - Compact -->
         <Border Grid.Row="0"
                x:Name="AddUrlDialog"
-               Grid.RowSpan="4"
+               Grid.RowSpan="3"
                Background="{DynamicResource OverlayBackgroundBrush}"
                IsVisible="{Binding IsAddUrlDialogOpen}">
             <Border Classes="Dialog"
@@ -1037,7 +1072,7 @@
 
         <!-- Add Multiple URLs Dialog (Overlay) - Compact -->
         <Border Grid.Row="0"
-               Grid.RowSpan="4"
+               Grid.RowSpan="3"
                Background="{DynamicResource OverlayBackgroundBrush}"
                IsVisible="{Binding IsAddMultipleDialogOpen}">
             <Border Classes="Dialog"
@@ -1096,7 +1131,7 @@
         <!-- Clear All Queue Confirmation Dialog (Overlay) -->
         <Border Grid.Row="0"
                x:Name="ClearAllConfirmDialog"
-               Grid.RowSpan="4"
+               Grid.RowSpan="3"
                Background="{DynamicResource OverlayBackgroundBrush}"
                IsVisible="{Binding IsClearAllConfirmDialogOpen}">
             <Border Classes="Dialog"
@@ -1130,7 +1165,7 @@
             </Border>
         </Border>
         <!-- Download Details Dialog: full error and the download's own tool output -->
-        <Border Grid.Row="0" Grid.RowSpan="4"
+        <Border Grid.Row="0" Grid.RowSpan="3"
                 Background="{DynamicResource OverlayBackgroundBrush}"
                 IsVisible="{Binding IsDetailsOpen}">
             <Border Classes="Dialog" Width="760" MaxHeight="600" VerticalAlignment="Center">

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.4] - 2026-12-20
+
+### Added
+- In the Library, a playlist's menu now has **Remove from library…**, as a channel's has: it asks first, removes the playlist and its videos from the library and stops checking it. Downloaded files stay on disk. Before, playlists could only be removed from Subscriptions.
+
+### Changed
+- The four tabs of the Queue (Downloads, Operations, Terminal, Errors) have their buttons in the same place, a bar right under the tabs, with the same look. The Downloads buttons were above the tabs and the others below them. **Concurrent downloads** is now in the Downloads bar, so the tabs no longer move when you switch between them.
+
 ## [1.0.0-beta.3] - 2026-12-20
 
 ### Fixed
