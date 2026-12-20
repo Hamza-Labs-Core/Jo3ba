@@ -284,7 +284,7 @@ public sealed class MisplacedVideoMover
     private static readonly HashSet<string> CompanionExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".webp", ".gif",
-        ".vtt", ".srt", ".ass", ".ssa", ".lrc", ".ttml", ".srv1", ".srv2", ".srv3", ".json3",
+        ".vtt", ".srt", ".ass", ".ssa", ".sub", ".lrc", ".ttml", ".srv1", ".srv2", ".srv3", ".json3",
         ".json", ".description", ".xml", ".part", ".ytdl",
         // A livestream recording kept beside the finished video
         ".ts"
@@ -295,8 +295,12 @@ public sealed class MisplacedVideoMover
         ".mp4", ".webm", ".mkv", ".mov", ".avi", ".flv", ".m4v", ".m4a", ".mp3", ".opus", ".ogg", ".wav", ".aac", ".3gp"
     };
 
-    /// <summary>Whether a file is a thumbnail, subtitle, info file or unfinished download, by its extension.</summary>
-    internal static bool IsCompanionExtension(string file) => CompanionExtensions.Contains(Path.GetExtension(file));
+    /// <summary>
+    /// Whether a file is a thumbnail, subtitle, info file or unfinished download, by its extension, or a dubbed audio
+    /// track by its name ("Talk.es.m4a", see <see cref="LanguageFiles"/>).
+    /// </summary>
+    internal static bool IsCompanionExtension(string file) =>
+        CompanionExtensions.Contains(Path.GetExtension(file)) || LanguageFiles.IsDubName(file);
 
     /// <summary>
     /// The video name a companion file belongs to: its name with endings taken off one by one ("Talk.en.vtt" →
@@ -337,8 +341,8 @@ public sealed class MisplacedVideoMover
     }
 
     /// <summary>
-    /// Files next to a video (and in .thumbs beside it) that belong to it by name: thumbnails, subtitles,
-    /// info files and unfinished downloads. A file belongs to the longest video name it starts with, so the
+    /// Files next to a video (and in .thumbs beside it) that belong to it by name: thumbnails, subtitles and dubbed
+    /// audio tracks in every language, info files and unfinished downloads. A file belongs to the longest video name it starts with, so the
     /// files of "Talk.Part2.mp4" never go with "Talk.mp4".
     /// </summary>
     internal static IEnumerable<string> CompanionFiles(string videoPath)
@@ -349,10 +353,9 @@ public sealed class MisplacedVideoMover
         var name = Path.GetFileNameWithoutExtension(videoPath);
         try
         {
-            var videoNames = Directory.EnumerateFiles(folder)
-                .Where(f => VideoExtensions.Contains(Path.GetExtension(f)))
-                .Select(Path.GetFileNameWithoutExtension)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // A dubbed track ("Talk.es.m4a") is part of its video, not a video of its own
+            var videoNames = LanguageFiles.VideoNames(Directory.EnumerateFiles(folder)
+                .Where(f => VideoExtensions.Contains(Path.GetExtension(f))));
             videoNames.Add(name);
             // Also the sub-folders files can be put in (.thumbs, .data, .subs; see CompanionFilePlacer)
             var candidates = Directory.EnumerateFiles(folder)

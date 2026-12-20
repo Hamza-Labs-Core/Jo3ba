@@ -217,6 +217,30 @@ public sealed class MisplacedVideoMoverTests : IDisposable
     }
 
     [Fact]
+    public async Task Move_ShouldTakeAlongTheDubbedAudioAndSubtitlesInEveryLanguage()
+    {
+        var target = Path.Combine(_library, "Speaker");
+        Directory.CreateDirectory(target);
+        var channel = AddChannel("Speaker", target);
+        var source = Path.Combine(_appFolder, "Speaker");
+        AddVideo(channel, File(source, "Talk.webm"));
+        var names = new[] { "Talk.es.m4a", "Talk.pt-BR.webm", "Talk.ja.vtt", Path.Combine(".subs", "Talk.fr.srt") };
+        foreach (var name in names)
+            File(source, name);
+        await _context.SaveChangesAsync();
+        var mover = Mover();
+
+        var result = await mover.MoveAsync(await mover.FindAsync(_appFolder, null), _appFolder);
+
+        result.Moved.Should().Be(1);
+        foreach (var name in names)
+        {
+            System.IO.File.Exists(Path.Combine(target, name)).Should().BeTrue(name);
+            System.IO.File.Exists(Path.Combine(source, name)).Should().BeFalse(name);
+        }
+    }
+
+    [Fact]
     public async Task Leftovers_OfVideosAlreadyInTheirFolder_ShouldMoveOnTheirOwnAndBeRecorded()
     {
         var target = Path.Combine(_library, "Speaker");

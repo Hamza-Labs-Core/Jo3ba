@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.5.
+This guide covers Jo3ba 1.0.0-beta.6.
 
 ## Contents
 
@@ -385,6 +385,13 @@ videos with that tag.
 watch later, bookmarked, watched) and press **Save properties**, or use **Change file…** to pick the file on disk that
 is this video (nothing is moved; the video becomes downloaded with that file). **Errors and warnings** shows what went
 wrong in its last download, also marked ⚠ on its row; a successful download or **Clear errors and warnings** clears it.
+**Audio tracks and subtitles** lists the dubbed audio tracks and subtitles saved as files with the video, in every
+language, with each file's name.
+
+Dubbed audio tracks (`Talk.es.m4a`) and subtitles (`Talk.ar.vtt`, also in the `.subs` sub-folder) are part of their
+video in every language: renaming the video's file renames them, moving its videos into a channel's folder moves them,
+and removing the video with its files, or auto-delete, deletes them. **Scan** never takes a dubbed track for the
+video itself.
 
 **Download and watch** queues the video to download first, then plays it in the built-in player while it
 downloads, from the address yt-dlp gives for a single file with picture and sound. When there is no such address, the

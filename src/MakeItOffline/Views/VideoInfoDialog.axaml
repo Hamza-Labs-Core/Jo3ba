@@ -306,6 +306,35 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Dubbed audio tracks and subtitles saved with the video -->
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="16"
+                        IsVisible="{Binding HasAudioAndSubtitleFiles}">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Loc.VideoInfo.AudioAndSubtitles}"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,0,0,8"/>
+                        <ItemsControl ItemsSource="{Binding AudioAndSubtitleFiles}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LanguageFileRow">
+                                    <Grid ColumnDefinitions="110,140,*" Margin="0,2">
+                                        <TextBlock Grid.Column="0" Text="{Binding Kind}" FontSize="12"
+                                                   Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Language}" FontSize="12"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <SelectableTextBlock Grid.Column="2" Text="{Binding FileName}" FontSize="12"
+                                                             TextWrapping="Wrap" ToolTip.Tip="{Binding Path}"
+                                                             Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <!-- URL -->
                 <Border Background="{DynamicResource SurfaceBrush}"
                         CornerRadius="8"

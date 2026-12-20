@@ -1,6 +1,8 @@
 using MakeItOffline.Avalonia.Services;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -233,6 +235,38 @@ public partial class VideoInfoDialogViewModel : ObservableObject
         : "Unknown";
 
     public bool HasFilePath => !string.IsNullOrEmpty(Video.FilePath);
+
+    /// <summary>
+    /// The dubbed audio tracks and subtitles saved as files with the video, in every language (they move, are renamed
+    /// and are deleted with it). Read from its folder each time the file changes.
+    /// </summary>
+    public IReadOnlyList<LanguageFileRow> AudioAndSubtitleFiles => ReadAudioAndSubtitleFiles(Video.FilePath);
+
+    public bool HasAudioAndSubtitleFiles => AudioAndSubtitleFiles.Count > 0;
+
+    internal static IReadOnlyList<LanguageFileRow> ReadAudioAndSubtitleFiles(string? videoPath)
+    {
+        if (string.IsNullOrEmpty(videoPath) || !SafeFileExists(videoPath))
+            return [];
+        try
+        {
+            return Data.LanguageFiles.Of(videoPath, Data.MisplacedVideoMover.CompanionFiles(videoPath))
+                .Select(entry => new LanguageFileRow(
+                    Loc.T(entry.IsSubtitles ? "VideoInfo.Subtitles" : "VideoInfo.DubbedAudio"),
+                    entry.Language == "und"
+                        ? Loc.T("VideoInfo.LanguageNotGiven")
+                        : PlayerTrackLabels.Language(entry.Language) ?? entry.Language,
+                    Path.GetFileName(entry.Path),
+                    entry.Path))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            LoggerService.ForContext<VideoInfoDialogViewModel>().LogWarning(
+                "Could not list the audio tracks and subtitles of {Path}: {Error}", videoPath, ex.Message);
+            return [];
+        }
+    }
     public bool FileExists => !string.IsNullOrEmpty(Video.FilePath) && SafeFileExists(Video.FilePath);
     public bool HasUrl => !string.IsNullOrEmpty(Video.Url);
     public string? MirrorUrl => string.IsNullOrEmpty(Video.Url) ? null : _mirrorService?.TryGetMirrorUrl(Video.Url);
@@ -424,3 +458,6 @@ public partial class VideoInfoDialogViewModel : ObservableObject
         return $"{len:0.##} {sizes[order]}";
     }
 }
+
+/// <summary>One dubbed audio track or subtitle file of a video, as its details list it.</summary>
+public sealed record LanguageFileRow(string Kind, string Language, string FileName, string Path);

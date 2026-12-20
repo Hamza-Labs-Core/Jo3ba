@@ -281,6 +281,21 @@ public class FileScannerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Scan_ShouldLinkTheVideoAndNeverOneOfItsDubbedAudioTracks()
+    {
+        var video = AddVideo("CCCCCCCCCC3", "A talk about patience");
+        await _context.SaveChangesAsync();
+        await WriteAsync("A talk about patience (2019).es.m4a", new string('a', 50));
+        await WriteAsync("A talk about patience (2019).de.webm", new string('a', 50));
+        var file = await WriteAsync("A talk about patience (2019).mp4", new string('v', 300));
+
+        var result = await new FileScannerService(_context).ScanAndMatchFilesAsync(_downloadsDir);
+
+        result.MatchedVideos.Should().Be(1);
+        video.FilePath.Should().Be(file);
+    }
+
+    [Fact]
     public async Task Scan_ShouldMatchByTheIdInSquareBracketsAtTheEndOfTheName()
     {
         var video = AddVideo("dQw4w9WgXcQ", "Something else entirely");

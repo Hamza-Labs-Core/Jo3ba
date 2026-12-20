@@ -37,7 +37,7 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
         return new(main, languages);
     }
 
-    private static string? Language(string? tag)
+    internal static string? Language(string? tag)
     {
         if (string.IsNullOrWhiteSpace(tag) || tag is "und" or "mul" || tag.Length > 24)
             return null;

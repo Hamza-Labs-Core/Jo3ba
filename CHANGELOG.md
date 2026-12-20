@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.6] - 2026-12-20
+
+### Changed
+- Dubbed audio tracks and subtitles saved as files of their own, in every language, are part of their video. Renaming
+  the video's file renames them, **Move its videos into its folder** moves them, and removing the video with its
+  files or auto-delete deletes them. Before, dubbed tracks were left behind, and after a rename the built-in player no
+  longer found them.
+- A video's **Details…** lists its dubbed audio tracks and subtitles, with the language and file name of each.
+- **Scan** never takes a dubbed audio track for a video.
+
 ## [1.0.0-beta.5] - 2026-12-20
 
 ### Added

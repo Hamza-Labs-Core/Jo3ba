@@ -145,6 +145,29 @@ public sealed class LibraryVideoRemoverTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveWithFiles_ShouldAlsoDeleteItsDubbedAudioAndSubtitlesInEveryLanguage()
+    {
+        var file = MakeFile("Talk.mp4", 1000);
+        var own = new[]
+        {
+            file, MakeFile("Talk.es.m4a", 10), MakeFile("Talk.en-US.webm", 10), MakeFile("Talk.ar.vtt", 10),
+            MakeFile(Path.Combine(".subs", "Talk.de.srt"), 10)
+        };
+        var others = new[] { MakeFile("Talk Part 2.mp4"), MakeFile("Talk Part 2.es.m4a") };
+        var video = await AddAsync("Talk", file);
+
+        var plan = await _remover.PlanAsync([video.Id]);
+        plan.FileCount.Should().Be(5);
+        plan.TotalBytes.Should().Be(1040);
+
+        var result = await _remover.RemoveAsync([video.Id], deleteFiles: true);
+
+        result.FilesTrashed.Should().Be(5);
+        own.Should().OnlyContain(f => !File.Exists(f));
+        others.Should().OnlyContain(f => File.Exists(f));
+    }
+
+    [Fact]
     public async Task FileOfAnotherLibraryVideo_ShouldBeKept()
     {
         var file = MakeFile("Shared.mp4");
