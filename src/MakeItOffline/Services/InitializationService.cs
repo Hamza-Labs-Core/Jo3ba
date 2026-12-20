@@ -495,6 +495,44 @@ public class InitializationService
         }
     }
 
+    private static void ReportPendingAppUpdateResult(IAppUpdateService appUpdateService, INotificationService? notificationService)
+    {
+        var pendingResult = appUpdateService.ConsumePendingUpdateResult();
+        if (pendingResult == null)
+            return;
+
+        if (pendingResult.Success)
+        {
+            notificationService?.ShowSuccess(
+                Loc.T("Initialization.Jo3baUpdated"),
+                Loc.F("Initialization.SuccessfullyUpdatedToVersion", pendingResult.TargetVersion),
+                autoDismissSeconds: 10);
+            return;
+        }
+
+        var logDir = !string.IsNullOrWhiteSpace(pendingResult.LogPath)
+            ? System.IO.Path.GetDirectoryName(pendingResult.LogPath)
+            : AppLog.Folder;
+        notificationService?.Show(new Models.AppNotification
+        {
+            Type = Models.NotificationType.Error,
+            Title = Loc.T("Initialization.AppUpdateFailed"),
+            Message = Loc.F("Initialization.UpdateToFailedAndWas", pendingResult.TargetVersion, pendingResult.ErrorMessage),
+            ActionText = Loc.T("Initialization.ViewUpdateLogs"),
+            OnAction = () =>
+            {
+                if (!string.IsNullOrWhiteSpace(logDir) && System.IO.Directory.Exists(logDir))
+                {
+                    SystemShell.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = logDir,
+                        UseShellExecute = true
+                    });
+                }
+            }
+        });
+    }
+
     private async Task CheckAppUpdatesAsync()
     {
         try
@@ -507,41 +545,30 @@ public class InitializationService
                 return;
             }
 
-            // First, report any pending result from an out-of-process self-update and clean old staging folders
-            var pendingResult = appUpdateService.ConsumePendingUpdateResult();
-            if (pendingResult != null)
+            // Report the result of an update that the updater finished, and clean old staging folders. On a start by
+            // the updater, its result is written only after this window is up and the updater has counted the update
+            // as done: wait for that in the background, so the notification names this update in this session and
+            // not at a later start
+            if (UpdateHealth.IsHandshakeStart)
             {
-                if (pendingResult.Success)
+                _ = Task.Run(async () =>
                 {
-                    notificationService?.ShowSuccess(
-                        Loc.T("Initialization.Jo3baUpdated"),
-                        Loc.F("Initialization.SuccessfullyUpdatedToVersion", pendingResult.TargetVersion),
-                        autoDismissSeconds: 10);
-                }
-                else
-                {
-                    var logDir = !string.IsNullOrWhiteSpace(pendingResult.LogPath)
-                        ? System.IO.Path.GetDirectoryName(pendingResult.LogPath)
-                        : AppLog.Folder;
-                    notificationService?.Show(new Models.AppNotification
+                    try
                     {
-                        Type = Models.NotificationType.Error,
-                        Title = Loc.T("Initialization.AppUpdateFailed"),
-                        Message = Loc.F("Initialization.UpdateToFailedAndWas", pendingResult.TargetVersion, pendingResult.ErrorMessage),
-                        ActionText = Loc.T("Initialization.ViewUpdateLogs"),
-                        OnAction = () =>
-                        {
-                            if (!string.IsNullOrWhiteSpace(logDir) && System.IO.Directory.Exists(logDir))
-                            {
-                                SystemShell.Start(new System.Diagnostics.ProcessStartInfo
-                                {
-                                    FileName = logDir,
-                                    UseShellExecute = true
-                                });
-                            }
-                        }
-                    });
-                }
+                        if (await UpdateHealth.WaitUntilCommittedAsync(StartupRegistrationService.UpdaterFinishWait))
+                            ReportPendingAppUpdateResult(appUpdateService, notificationService);
+                        else
+                            Log.Information("The update result is reported at a later start: the updater still runs");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Error reporting the update result");
+                    }
+                });
+            }
+            else
+            {
+                ReportPendingAppUpdateResult(appUpdateService, notificationService);
             }
 
             var settings = _serviceProvider.GetService<Models.AppSettings>();

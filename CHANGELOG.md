@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.3] - 2026-12-20
+
+### Fixed
+- After an update, the "Jo3ba updated" notification named the version from the update before (for example 0.3.54 after updating to 1.0.0-beta.2), and only at the next start. It now names the version you updated to, as soon as the update is done. A leftover notice from an earlier update is no longer shown.
+
 ## [1.0.0-beta.2] - 2026-12-19
 
 ### Changed

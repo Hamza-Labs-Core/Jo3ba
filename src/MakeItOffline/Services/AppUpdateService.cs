@@ -701,6 +701,13 @@ public class AppUpdateService : IAppUpdateService
                     TryDeleteFile(markerPath);
                 }
 
+                if (result != null && !IsForThisVersion(result))
+                {
+                    // Left from an earlier update: reporting it would name a version that does not run now
+                    Log.Information("Update result for another version removed without a notification: {@Data}", result);
+                    result = null;
+                }
+
                 if (result != null)
                 {
                     Log.Information("Event: {Event}, Data: {@Data}",
@@ -720,6 +727,21 @@ public class AppUpdateService : IAppUpdateService
             CleanupOldStagingDirectories(updatesRoot);
         return result;
     }
+
+    /// <summary>
+    /// Is this result about the version that runs now: a success names it as the target, a failure (rolled back)
+    /// names it as the version the update started from. A result without that version counts as this one's.
+    /// </summary>
+    private bool IsForThisVersion(AppUpdateApplyResult result)
+    {
+        var expected = result.Success ? result.TargetVersion : result.FromVersion;
+        return string.IsNullOrWhiteSpace(expected) || SameVersion(expected, GetCurrentVersion());
+    }
+
+    internal static bool SameVersion(string a, string b) =>
+        SemanticVersion.TryParse(a, out var left) && SemanticVersion.TryParse(b, out var right)
+            ? left!.Equals(right)
+            : string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     internal static void ShowAppUpdateFailure(INotificationService? notifications, IAppUpdateService updater, string? message = null)
     {
