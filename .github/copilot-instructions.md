@@ -44,7 +44,7 @@ As a tester, you are responsible for:
 Jo3ba is a modern replacement for Tartube, designed to provide an efficient solution for downloading and managing video content for offline viewing.
 
 ### Current Status
-- **Version**: 1.0.0-beta.3, a public beta for Windows, Linux and macOS (Apple Silicon)
+- **Version**: 1.0.0-beta.4, a public beta for Windows, Linux and macOS (Apple Silicon)
 - **Technology Stack**: Avalonia 11 + C# .NET 9, MVVM with CommunityToolkit.Mvvm
 - **Status of features**: `docs/TARTUBE-PARITY.md` lists what is done, partial and missing compared with Tartube
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -125,6 +126,43 @@ public class ConfirmationPromptSettingsTests : IDisposable
         {
             (await verifyDb.Channels.FindAsync(channel.Id)).Should().BeNull();
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RequestRemovePlaylist_FromTheLibrarySidebar_RemovesThePlaylistAndKeepsNoRow(bool confirm)
+    {
+        var playlist = new Playlist
+        {
+            Name = "Temp Playlist",
+            Url = "https://youtube.com/playlist?list=PLtemp"
+        };
+        await using (var db = await _contextFactory.CreateDbContextAsync())
+        {
+            db.Playlists.Add(playlist);
+            await db.SaveChangesAsync();
+        }
+
+        var settings = new AppSettings { ConfirmBeforeRemoveChannel = confirm };
+        var vm = new LibraryViewModel(_repository, _contextFactory, settings: settings);
+        await vm.RefreshCurrentPageAsync();
+        await TestWait.ForIdleAsync(vm);
+        var row = vm.StandalonePlaylists.Single(p => p.Id == playlist.Id);
+
+        await vm.RequestRemovePlaylistCommand.ExecuteAsync(row);
+        if (confirm)
+        {
+            vm.IsRemovePlaylistConfirmOpen.Should().BeTrue();
+            vm.PlaylistPendingRemoval.Should().BeSameAs(row);
+            await vm.ConfirmRemovePlaylistCommand.ExecuteAsync(null);
+        }
+
+        vm.IsRemovePlaylistConfirmOpen.Should().BeFalse();
+        vm.StandalonePlaylists.Should().NotContain(p => p.Id == playlist.Id);
+        vm.FilteredLibraries.Should().NotContain(i => i.Playlist != null && i.Playlist.Id == playlist.Id);
+        await using var verifyDb = await _contextFactory.CreateDbContextAsync();
+        (await verifyDb.Playlists.FindAsync(playlist.Id)).Should().BeNull();
     }
 
     [Fact]

@@ -460,6 +460,10 @@
                                   ToolTip.Tip="{DynamicResource Loc.Library.MarkAllAsNotDownloadedTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkPlaylistNotDownloadedCommand}"
                                   CommandParameter="{Binding Playlist}" />
+                        <Separator />
+                        <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestRemovePlaylistCommand}"
+                                  CommandParameter="{Binding Playlist}" />
                       </ContextMenu>
                     </Grid.ContextMenu>
                     <Border Grid.Column="0"
@@ -2780,6 +2784,40 @@
             <Button Content="{DynamicResource Loc.Common.Remove}"
                     Classes="DangerButton"
                     Command="{Binding ConfirmRemoveChannelCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Remove Playlist Confirmation Dialog -->
+    <Border Grid.Column="0" Grid.ColumnSpan="3"
+            Background="{DynamicResource OverlayBackgroundBrush}"
+            IsVisible="{Binding IsRemovePlaylistConfirmOpen}">
+      <Border Classes="Dialog"
+              Width="440"
+              VerticalAlignment="Center"
+              HorizontalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{DynamicResource Loc.Subscriptions.RemovePlaylistFromLibrary}"
+                     FontSize="17"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding PlaylistPendingRemoval.DisplayName}"
+                     FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{DynamicResource Loc.Subscriptions.ThisRemovesItAndIts}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8"
+                      Margin="0,6,0,0">
+            <Button Content="{DynamicResource Loc.Action.Cancel}"
+                    Command="{Binding CancelRemovePlaylistCommand}" />
+            <Button Content="{DynamicResource Loc.Common.Remove}"
+                    Classes="DangerButton"
+                    Command="{Binding ConfirmRemovePlaylistCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>
