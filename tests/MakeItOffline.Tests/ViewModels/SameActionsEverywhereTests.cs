@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Xml.Linq;
+using FluentAssertions;
+using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Helpers;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Moq;
+using Xunit;
+using DownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
+using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
+
+namespace MakeItOffline.Tests.ViewModels;
+
+/// <summary>
+/// A channel, a playlist and a video have the same actions wherever the app shows them (the Library, Subscriptions and
+/// library folders), as in Tartube; and the actions that were missing from one of them work there.
+/// </summary>
+public sealed class SameActionsEverywhereTests : IDisposable
+{
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly TestDbContextFactory _factory;
+    private readonly Mock<IDownloadQueueManager> _queue = new();
+    private readonly Mock<ISubscriptionService> _service = new();
+
+    public SameActionsEverywhereTests()
+    {
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        using (var context = new MakeItOfflineDbContext(options))
+            context.Database.EnsureCreated();
+        _factory = new TestDbContextFactory(options);
+        _service.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(Array.Empty<Channel>());
+        _service.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(Array.Empty<Playlist>());
+        _service.Setup(s => s.GetSubscriptionStatsAsync()).ReturnsAsync(new SubscriptionStats());
+        _service.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>())).ReturnsAsync([]);
+    }
+
+    public void Dispose() => _connection.Dispose();
+
+    // ===== The menus =====
+
+    /// <summary>In Subscriptions a ticked row or a button does it, or it names the place the person is already in.</summary>
+    private static readonly string[] OnlyInLibrary = ["Common.Subscribe", "Library.AddChannelToLibraryFolder", "Library.RemoveChannelFromLibraryFolder"];
+
+    /// <summary>The Library shows the videos when the row is clicked, and has its own entry for the library folder of a channel.</summary>
+    private static readonly string[] OnlyInSubscriptions = ["Subscriptions.ViewVideos", "Subscriptions.LibraryFolder"];
+
+    [Theory]
+    [InlineData("LibrarySidebarItem:Channel", "ChannelsListControl")]
+    [InlineData("LibrarySidebarItem:Channel", "ChannelsGridControl")]
+    [InlineData("LibrarySidebarItem:Playlist", "PlaylistsListControl")]
+    [InlineData("LibrarySidebarItem:Playlist", "PlaylistsGridControl")]
+    public void TheRightClickMenus_OfTheLibraryAndSubscriptions_ShouldHaveTheSameActions(string libraryRow, string subscriptionsList)
+    {
+        var kind = libraryRow.Split(':')[1];
+        var library = Menus("LibraryView.axaml").Single(m => m.Contains($"{kind}.FavoriteMenuHeader") && m.Contains("Common.Unsubscribe"));
+        var subscriptions = Menus("SubscriptionsView.axaml").Single(m => m.Any(e => e == "#" + subscriptionsList));
+
+        var inLibrary = library.Select(e => e.Replace(kind + ".", "")).Where(e => !e.StartsWith('#')).ToHashSet();
+        var inSubscriptions = subscriptions.Where(e => !e.StartsWith('#')).ToHashSet();
+
+        inLibrary.Except(inSubscriptions).Except(OnlyInLibrary).Should().BeEmpty("Subscriptions must offer what the Library does");
+        inSubscriptions.Except(inLibrary).Except(OnlyInSubscriptions).Should().BeEmpty("the Library must offer what Subscriptions does");
+    }
+
+    [Fact]
+    public void TheVideoMenus_OfTheListAndTheGallery_ShouldHaveTheSameActions()
+    {
+        var menus = Menus("LibraryView.axaml").Where(m => m.Contains("Library.RemoveFromLibraryMenu")).ToList();
+
+        menus.Should().HaveCount(2);
+        menus[0].Should().Equal(menus[1]);
+        menus[0].Should().Contain(["Library.DownloadVideo", "CustomDownloads.MenuItem", "Common.OpenFolder2", "Common.CopyURL", "Common.Details", "FavoriteMenuHeader"]);
+    }
+
+    /// <summary>The entries of every right-click menu of a view: their text keys or bound headers, and "#Name" for the list they are in.</summary>
+    private static List<List<string>> Menus(string view)
+    {
+        var file = Path.Combine(Root(), "src", "MakeItOffline", "Views", view);
+        return XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "ContextMenu").Select(menu =>
+        {
+            var entries = menu.Descendants().Where(e => e.Name.LocalName is "MenuItem" or "MarkAllMenuItem").ToList();
+            var names = entries.Select(e => e.Name.LocalName == "MarkAllMenuItem" ? "MarkAll" : Header((string?)e.Attribute("Header") ?? "")).ToList();
+            names.AddRange(entries.Select(e => Regex.Match((string?)e.Attribute("Command") ?? "", @"#\w+").Value).Where(n => n.Length > 0).Distinct());
+            return names;
+        }).ToList();
+
+        static string Header(string text) => Regex.Match(text, @"Loc\.([\w.]+)\}|Binding ([\w.]+)") is { Success: true } m
+            ? m.Groups[1].Value + m.Groups[2].Value
+            : text;
+    }
+
+    private static string Root()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "MakeItOffline.sln")))
+                return folder.FullName;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate the repository root.");
+    }
+
+    // ===== Mark all videos as =====
+
+    public static TheoryData<VideoMark> Marks => new(Enum.GetValues<VideoMark>());
+
+    [Theory]
+    [MemberData(nameof(Marks))]
+    public async Task MarkAll_ShouldSetAndClearEachMark_OnlyOnTheChannelsVideos(VideoMark mark)
+    {
+        var (channelId, _, _) = await SeedAsync();
+        var service = new VideoStateService(_factory);
+        var scope = new LibraryFilter { ChannelId = channelId };
+        // Start from cleared, so what the seed has does not matter
+        await service.MarkAllAsync(scope, mark, false);
+
+        (await service.MarkAllAsync(scope, mark, true)).Should().Be(2);
+        (await MarkedAsync(mark)).Should().BeEquivalentTo(["In channel 1", "In channel 2"]);
+        (await service.MarkAllAsync(scope, mark, true)).Should().Be(0, "nothing is left to change");
+        (await service.MarkAllAsync(scope, mark, false)).Should().Be(2);
+        (await MarkedAsync(mark)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MarkAll_OfALibraryFolder_ShouldReachItsChannelsAndSubfolders()
+    {
+        var (_, _, folderId) = await SeedAsync();
+        var library = await LibraryAsync();
+        var folder = library.FolderTreeViewModel!.FindFolder(folderId)!;
+
+        await library.MarkAllCommand.ExecuteAsync(Request(folder, VideoMark.Bookmarked, true));
+
+        (await MarkedAsync(VideoMark.Bookmarked)).Should().BeEquivalentTo(["In channel 1", "In channel 2", "In playlist"]);
+        library.ActionResult.Should().Be("Talks: 3 video(s) changed to \"Bookmarked\".");
+        await library.MarkAllCommand.ExecuteAsync(Request(folder, VideoMark.Bookmarked, true));
+        library.ActionResult.Should().Be("Talks: every video is already \"Bookmarked\".");
+    }
+
+    [Fact]
+    public async Task MarkAll_FromSubscriptions_ShouldMarkAndSayIt()
+    {
+        var (_, playlistId, _) = await SeedAsync();
+        var library = await LibraryAsync();
+        var subscriptions = Attach(library);
+
+        await subscriptions.LibraryActions!.MarkAllCommand.ExecuteAsync(
+            Request(new Playlist { Id = playlistId, Name = "List", Url = "list" }, VideoMark.Favourite, true));
+
+        (await MarkedAsync(VideoMark.Favourite)).Should().Equal("In playlist");
+        subscriptions.CheckStatusMessage.Should().Contain("List").And.Contain("Favourite");
+    }
+
+    [Fact]
+    public void MarkChoices_ShouldOfferEveryMarkAndItsOpposite_WithText()
+    {
+        VideoMarkChoice.All.Select(c => (c.Mark, c.On)).Should().BeEquivalentTo(
+            Enum.GetValues<VideoMark>().SelectMany(m => new[] { (m, true), (m, false) }));
+        VideoMarkChoice.All.Should().OnlyContain(c => Loc.T(c.TextKey) != c.TextKey);
+        new VideoMarkRequest("something else", VideoMarkChoice.All[0]).Target().Should().BeNull();
+    }
+
+    // ===== Library folders =====
+
+    [Fact]
+    public async Task DownloadPending_OfALibraryFolder_ShouldQueueEachVideoOnce_WithoutDontDownload()
+    {
+        var (channelId, playlistId, folderId) = await SeedAsync();
+        _service.Setup(s => s.GetPendingDownloadsAsync(channelId, null)).ReturnsAsync([new("https://y/shared", "West", 4)]);
+        _service.Setup(s => s.GetPendingDownloadsAsync(null, playlistId)).ReturnsAsync([new("https://y/shared", null, null), new("https://y/own", null, null)]);
+        _service.Setup(s => s.GetPendingDownloadsAsync(99, null)).ReturnsAsync([new("https://y/refused", null, null)]);
+        await using var context = _factory.CreateDbContext();
+        var channel = await context.Channels.AsNoTracking().SingleAsync(c => c.Id == channelId);
+        var playlist = await context.Playlists.AsNoTracking().SingleAsync();
+        var library = await LibraryAsync();
+        var subscriptions = Attach(library);
+        subscriptions.Channels.Add(channel);
+        subscriptions.Channels.Add(new Channel { Id = 99, Name = "No download", Url = "x", LibraryFolderId = folderId, DontDownload = true });
+        subscriptions.Playlists.Add(playlist);
+
+        await library.SubscriptionActions!.RunFolderAsync(folderId, "Talks", download: true);
+
+        _queue.Verify(q => q.AddToQueueAsync("https://y/shared", DownloadPriority.Normal, "West", 4), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://y/own", DownloadPriority.Normal, null, null), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://y/refused", It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Check_OfALibraryFolderWithNothingInIt_ShouldSaySo()
+    {
+        var (_, _, folderId) = await SeedAsync();
+        var subscriptions = Attach(await LibraryAsync());
+
+        await subscriptions.RunLibraryFolderAsync(folderId, "Talks", download: false);
+
+        subscriptions.CheckStatusMessage.Should().Contain("\"Talks\" has no channels or playlists");
+    }
+
+    // ===== The Library's routes to Subscriptions =====
+
+    [Fact]
+    public async Task LibraryMenu_ShouldReachTheActionsItWasMissing_OnTheRowOfSubscriptions()
+    {
+        var subscriptions = Subscriptions();
+        var playlist = new Playlist { Id = 8, Name = "Playlist", Url = "playlist", IsSubscribed = true };
+        subscriptions.Playlists.Add(playlist);
+        (CustomDownloadTargets Targets, string Name)? custom = null;
+        subscriptions.CustomDownloadRequested += (targets, name) => custom = (targets, name);
+        var opened = 0;
+        var actions = new LibrarySubscriptionActions(subscriptions, () => opened++, () => Task.CompletedTask, () => Task.CompletedTask);
+        var entry = new LibrarySidebarItem(new Playlist { Id = 8, Name = "Detached", Url = "x" });
+
+        await actions.CustomDownload.ExecuteAsync(entry);
+        custom!.Value.Targets.PlaylistIds.Should().Equal(8);
+        custom.Value.Name.Should().Be("Playlist");
+        opened.Should().Be(0, "the chooser opens over the Library");
+
+        await actions.PlaylistRange.ExecuteAsync(entry);
+        opened.Should().Be(1, "the range dialog is in Subscriptions");
+        subscriptions.SelectedTabIndex.Should().Be(SubscriptionsViewModel.PlaylistsTab);
+    }
+
+    // ===== Videos =====
+
+    [Fact]
+    public async Task DownloadSelected_ShouldQueueOnlyVideosNotDownloaded()
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        foreach (var video in library.Videos)
+            library.SelectedVideos.Add(video);
+
+        await library.DownloadSelectedCommand.ExecuteAsync(null);
+
+        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c2", DownloadPriority.Normal), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c1", It.IsAny<DownloadPriority>()), Times.Never, "it is downloaded");
+        library.SelectedVideos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReDownloadSelected_ShouldAddTheVideosToTheDownloadQueue()
+    {
+        // It only marked them as not downloaded, so nothing was downloaded
+        await SeedAsync();
+        var library = await LibraryAsync();
+        library.SelectedVideos.Add(library.Videos.Single(v => v.Title == "In channel 1"));
+
+        await library.ReDownloadSelectedCommand.ExecuteAsync(null);
+
+        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c1", DownloadPriority.Normal), Times.Once);
+        library.ActionResult.Should().Be("Queued 1 of 1 video(s).");
+    }
+
+    [Fact]
+    public async Task VideoMenu_ShouldCopyTheUrl_AndRunACustomDownload()
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        string? copied = null;
+        library.CopyTextAsync = text =>
+        {
+            copied = text;
+            return Task.FromResult(true);
+        };
+        (CustomDownloadTargets Targets, string Name)? custom = null;
+        library.CustomDownloadRequested += (targets, name) => custom = (targets, name);
+        var video = library.Videos.Single(v => v.Title == "In playlist");
+
+        await library.CopyVideoUrlCommand.ExecuteAsync(video);
+        library.StartCustomDownloadCommand.Execute(video);
+
+        copied.Should().Be(video.Url);
+        custom!.Value.Targets.VideoUrls.Should().Equal(video.Url);
+        custom.Value.Targets.IsEmpty.Should().BeFalse();
+        custom.Value.Name.Should().Be("In playlist");
+    }
+
+    [Fact]
+    public async Task CustomDownload_OfVideos_ShouldQueueThemWithTheSet()
+    {
+        var set = new CustomDownload { Name = "Mine", ProfileId = 3 };
+
+        var outcome = await new CustomDownloadRunner(_service.Object, null, _queue.Object, null)
+            .RunAsync(set, CustomDownloadTargets.ForVideos(["https://y/1", "https://y/1", "https://y/2"]));
+
+        outcome.Should().Be(new CustomDownloadOutcome(0, 0, 2, 0, 0) { Videos = 2 });
+        _queue.Verify(q => q.AddToQueueAsync("https://y/1", DownloadPriority.Normal, null, 3, null, false, null,
+            It.Is<DownloadChoices>(c => c.CustomDownloadId == set.Id)), Times.Once);
+    }
+
+    // ===== Helpers =====
+
+    private static VideoMarkRequest Request(object source, VideoMark mark, bool on) =>
+        new(source, VideoMarkChoice.All.Single(c => c.Mark == mark && c.On == on));
+
+    private SubscriptionsViewModel Subscriptions()
+    {
+        var settings = new AppSettings();
+        return new SubscriptionsViewModel(_service.Object, new BackgroundPollingService(_service.Object, settings), settings,
+            folderRepository: new FolderRepository(_factory), queue: _queue.Object);
+    }
+
+    private SubscriptionsViewModel Attach(LibraryViewModel library)
+    {
+        var subscriptions = Subscriptions();
+        library.AttachSubscriptions(subscriptions, () => { });
+        return subscriptions;
+    }
+
+    private async Task<LibraryViewModel> LibraryAsync()
+    {
+        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory),
+            videoStateService: new VideoStateService(_factory))
+        { WatchQueue = () => _queue.Object };
+        await TestWait.ForIdleAsync(library);
+        await library.FolderTreeViewModel!.LoadFoldersCommand.ExecuteAsync(null);
+        return library;
+    }
+
+    private async Task<List<string>> MarkedAsync(VideoMark mark)
+    {
+        await using var context = _factory.CreateDbContext();
+        var watched = await context.WatchHistories.Where(w => w.IsWatched).Select(w => w.VideoId).ToListAsync();
+        return (await context.Videos.AsNoTracking().ToListAsync()).Where(v => mark switch
+        {
+            VideoMark.Downloaded => v.Status == DownloadStatus.Complete,
+            VideoMark.Watched => watched.Contains(v.Id),
+            VideoMark.New => v.IsNew,
+            VideoMark.Favourite => v.IsFavorite,
+            VideoMark.WatchLater => v.IsWatchLater,
+            VideoMark.Bookmarked => v.IsBookmarked,
+            VideoMark.Archived => v.IsArchived,
+            _ => v.IsMissing
+        }).Select(v => v.Title).ToList();
+    }
+
+    /// <summary>A library folder with a channel of two videos, and a subfolder with a playlist of one; one video is elsewhere.</summary>
+    private async Task<(int ChannelId, int PlaylistId, int FolderId)> SeedAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        var folder = new Folder { Name = "Talks", CreatedAt = DateTime.UtcNow };
+        context.Folders.Add(folder);
+        await context.SaveChangesAsync();
+        var subfolder = new Folder { Name = "Old", ParentFolderId = folder.Id, CreatedAt = DateTime.UtcNow };
+        context.Folders.Add(subfolder);
+        await context.SaveChangesAsync();
+        var channel = new Channel { Name = "Channel", Url = "channel", LibraryFolderId = folder.Id, CreatedAt = DateTime.UtcNow };
+        var playlist = new Playlist { Name = "List", Url = "list", LibraryFolderId = subfolder.Id, CreatedAt = DateTime.UtcNow };
+        context.AddRange(channel, playlist);
+        await context.SaveChangesAsync();
+        var inPlaylist = Video("In playlist", "p1", null);
+        context.Videos.AddRange(Video("In channel 1", "c1", channel.Id, DownloadStatus.Complete), Video("In channel 2", "c2", channel.Id),
+            inPlaylist, Video("Elsewhere", "e1", null));
+        await context.SaveChangesAsync();
+        context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = inPlaylist });
+        await context.SaveChangesAsync();
+        return (channel.Id, playlist.Id, folder.Id);
+
+        static Video Video(string title, string id, int? channelId, DownloadStatus status = DownloadStatus.Queued) => new()
+        {
+            Title = title,
+            Url = $"https://example.com/{id}",
+            ChannelId = channelId,
+            Status = status,
+            CreatedAt = DateTime.UtcNow
+        };
+    }
+}

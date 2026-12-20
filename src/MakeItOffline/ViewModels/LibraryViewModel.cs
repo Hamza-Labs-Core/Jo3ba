@@ -320,6 +320,8 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.DetailsRequested += (_, folder) => _ = ShowLibraryFolderDetailsAsync(folder);
         FolderTreeViewModel.ScheduleRequested += (_, folder) => _ = ScheduleLibraryFolderAsync(folder);
         FolderTreeViewModel.HistoryRequested += (_, folder) => _ = ShowLibraryFolderHistoryAsync(folder);
+        FolderTreeViewModel.RunRequested += (folder, download) => _ = RunLibraryFolderAsync(folder, download);
+        FolderTreeViewModel.MarkAllRequested += request => _ = MarkAllAsync(request);
 
         // Initialize batch operation service if not provided
         if (batchOperationService == null)
@@ -1253,7 +1255,8 @@ public partial class LibraryViewModel : ViewModelBase
             video.FileSizeBytes = null;
             await _videoRepository.UpdateAsync(video);
 
-            _logger.LogInformation("Video {Title} queued for re-download", video.Title);
+            _logger.LogInformation("Video {Title} marked for re-download; adding it to the download queue", video.Title);
+            await QueueVideosAsync([video]);
         }
         catch (Exception ex)
         {
@@ -1943,68 +1946,6 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand]
     private Task MarkNotDownloadedAsync(Video? video) => SetDownloadedAsync(video, false);
 
-    /// <summary>Marks every undownloaded video in a channel as downloaded without modifying files.</summary>
-    [RelayCommand]
-    private async Task MarkChannelDownloadedAsync(Channel? channel)
-    {
-        if (channel == null)
-            return;
-
-        try
-        {
-            var changed = await _videoStateService.MarkChannelDownloadedAsync(channel.Id);
-            ShowResult(changed == 0
-                ? Loc.F("Library.AllVideosInAreAlready", channel.DisplayName)
-                : changed == 1
-                    ? Loc.F("Library.MarkedOneVideoDownloadedIn", channel.DisplayName)
-                    : Loc.F("Library.MarkedVideosDownloadedIn", changed, channel.DisplayName));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error marking channel {ChannelId} videos as downloaded", channel.Id);
-            ShowResult(Loc.F("Library.CouldNotMarkChannelVideos", ex.Message), isError: true);
-        }
-
-        await LoadPageAsync(CurrentPage);
-    }
-
-    /// <summary>Marks every downloaded video in a channel as not downloaded, without touching files.</summary>
-    [RelayCommand]
-    private Task MarkChannelNotDownloadedAsync(Channel? channel) =>
-        channel == null ? Task.CompletedTask : SetAllDownloadedAsync(channel.Id, null, channel.DisplayName, false);
-
-    /// <summary>Marks every video in a playlist as downloaded, without touching files.</summary>
-    [RelayCommand]
-    private Task MarkPlaylistDownloadedAsync(Playlist? playlist) =>
-        playlist == null ? Task.CompletedTask : SetAllDownloadedAsync(null, playlist.Id, playlist.DisplayName, true);
-
-    /// <summary>Marks every downloaded video in a playlist as not downloaded, without touching files.</summary>
-    [RelayCommand]
-    private Task MarkPlaylistNotDownloadedAsync(Playlist? playlist) =>
-        playlist == null ? Task.CompletedTask : SetAllDownloadedAsync(null, playlist.Id, playlist.DisplayName, false);
-
-    private async Task SetAllDownloadedAsync(int? channelId, int? playlistId, string name, bool downloaded)
-    {
-        try
-        {
-            var changed = await _videoStateService.SetAllDownloadedAsync(channelId, playlistId, downloaded);
-            ShowResult(downloaded
-                ? changed == 0 ? Loc.F("Library.AllVideosInAreAlready", name)
-                    : changed == 1 ? Loc.F("Library.MarkedOneVideoDownloadedIn", name)
-                    : Loc.F("Library.MarkedVideosDownloadedIn", changed, name)
-                : changed == 0 ? Loc.F("Library.NoVideosInAreDownloaded", name)
-                    : Loc.F("Library.MarkedVideosNotDownloadedIn", changed, name));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error marking the videos of channel {ChannelId} / playlist {PlaylistId} as downloaded={Downloaded}",
-                channelId, playlistId, downloaded);
-            ShowResult(Loc.F("Library.CouldNotMarkVideos", ex.Message), isError: true);
-        }
-
-        await LoadPageAsync(CurrentPage);
-    }
-
     /// <summary>Makes a playlist a favourite, or not: new videos a check finds in it are marked as favourites.</summary>
     [RelayCommand]
     private async Task TogglePlaylistFavoriteAsync(Playlist? playlist)
@@ -2151,9 +2092,12 @@ public partial class LibraryViewModel : ViewModelBase
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();
+            var videos = SelectedVideos.ToList();
             var queuedCount = await _batchOperationService.ReDownloadVideosAsync(videoIds, progress);
 
-            _logger.LogInformation("Batch re-download queued: {QueuedCount} videos queued", queuedCount);
+            // That only marks them as not downloaded: the downloads start from the queue
+            _logger.LogInformation("Batch re-download: {QueuedCount} videos marked; adding them to the download queue", queuedCount);
+            await QueueVideosAsync(videos);
             SelectedVideos.Clear();
         }
         catch (Exception ex)
@@ -2179,6 +2123,7 @@ public partial class LibraryViewModel : ViewModelBase
         MoveToFolderCommand.NotifyCanExecuteChanged();
         ExportSelectedCommand.NotifyCanExecuteChanged();
         ReDownloadSelectedCommand.NotifyCanExecuteChanged();
+        DownloadSelectedCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsSelectionModeChanged(bool value)

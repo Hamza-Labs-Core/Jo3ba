@@ -88,6 +88,12 @@ public class UiRedesignRenderTests : AvaloniaTestBase, IDisposable
                 check.Command.Should().BeSameAs(vm.SubscriptionActions!.Check);
                 check.CommandParameter.Should().BeSameAs(row.DataContext);
                 var entry = (LibrarySidebarItem)row.DataContext!;
+                var marks = menu.Items.OfType<MakeItOffline.Avalonia.Views.Controls.MarkAllMenuItem>().Single();
+                marks.Header.Should().Be("Mark all videos as");
+                var choices = marks.Items.OfType<MenuItem>().ToList();
+                choices.Should().HaveCount(VideoMarkChoice.All.Count);
+                choices.Should().OnlyContain(c => ReferenceEquals(c.Command, vm.MarkAllCommand));
+                ((VideoMarkRequest)choices[0].CommandParameter!).Should().Be(new VideoMarkRequest(entry, VideoMarkChoice.All[0]));
                 menu.Items.OfType<MenuItem>().Single(i => i.Header?.ToString() == "Subscribe").IsVisible.Should().Be(!entry.IsSubscribed);
                 menu.Items.OfType<MenuItem>().Single(i => i.Header?.ToString() == "Unsubscribe").IsVisible.Should().Be(entry.IsSubscribed);
                 close();

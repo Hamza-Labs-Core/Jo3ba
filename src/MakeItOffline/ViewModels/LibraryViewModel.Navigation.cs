@@ -59,9 +59,12 @@ public partial class LibraryViewModel
 {
     public LibrarySubscriptionActions? SubscriptionActions { get; private set; }
 
-    internal void AttachSubscriptions(SubscriptionsViewModel subscriptions, Action openSubscriptions)
+    internal void AttachSubscriptions(SubscriptionsViewModel subscriptions, Action openSubscriptions, Action? openLibrary = null)
     {
         SubscriptionActions = new LibrarySubscriptionActions(subscriptions, openSubscriptions, LoadChannelsAsync, RefreshCurrentPageAsync);
+        subscriptions.LibraryActions = ActionsForSubscriptions(subscriptions, openLibrary ?? (() => { }));
+        if (FolderTreeViewModel != null)
+            FolderTreeViewModel.SubscriptionActions = SubscriptionActions;
         OnPropertyChanged(nameof(SubscriptionActions));
     }
 

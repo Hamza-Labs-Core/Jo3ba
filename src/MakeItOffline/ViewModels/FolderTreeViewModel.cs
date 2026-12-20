@@ -303,6 +303,39 @@ public partial class FolderTreeViewModel : ViewModelBase
         CustomDownloadRequested?.Invoke(this, folder);
     }
 
+    /// <summary>The actions of a channel or playlist inside a library folder; null until Subscriptions is attached.</summary>
+    [ObservableProperty]
+    private LibrarySubscriptionActions? _subscriptionActions;
+
+    /// <summary>Raised by Check for new videos (false) and Download pending videos (true) in a library folder's menu.</summary>
+    public event Action<FolderViewModel, bool>? RunRequested;
+
+    /// <summary>Raised by Mark all videos as, in the menu of a library folder or of a channel or playlist in it.</summary>
+    public event Action<VideoMarkRequest>? MarkAllRequested;
+
+    /// <summary>Checks the channels and playlists of the folder and its subfolders for new videos.</summary>
+    [RelayCommand]
+    private void CheckFolder(FolderViewModel? folder)
+    {
+        if ((folder ?? SelectedFolder) is { } chosen)
+            RunRequested?.Invoke(chosen, false);
+    }
+
+    /// <summary>Queues the videos not downloaded yet of the channels and playlists of the folder and its subfolders.</summary>
+    [RelayCommand]
+    private void DownloadFolder(FolderViewModel? folder)
+    {
+        if ((folder ?? SelectedFolder) is { } chosen)
+            RunRequested?.Invoke(chosen, true);
+    }
+
+    [RelayCommand]
+    private void MarkAll(VideoMarkRequest? request)
+    {
+        if (request != null)
+            MarkAllRequested?.Invoke(request);
+    }
+
     /// <summary>Raised by Schedule checks… in a library folder's menu; the Library opens a new schedule for it.</summary>
     public event EventHandler<FolderViewModel>? ScheduleRequested;
 
