@@ -37,6 +37,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("press", "Escape");
     }
 
+    /// <summary>Opens the menu of a menu button and its More entry, looks at the entries in it, and closes both.</summary>
+    private async Task LookInMoreOfButtonAsync(string button)
+    {
+        await DoAsync("click", button);
+        await DoAsync("click", "menuitem:More");
+        await DoAsync("wait", "menuitem:Download history…");
+        await LookAsync();
+        await DoAsync("press", "Escape");
+        await DoAsync("press", "Escape");
+    }
+
     /// <summary>Opens the right-click menu and its More entry, looks at the entries in it, and closes both.</summary>
     private async Task LookInMoreMenuAsync(string selector)
     {
@@ -1113,6 +1124,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "tab:Channels");
         await LookAsync();
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        await LookInMoreMenuAsync("row:Seeded channel");
+        await LookInMoreOfButtonAsync("row:Seeded channel >> More actions for Seeded channel");
         // Custom download… of a channel: the chooser, before any custom download is made, then closed
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Custom download…");
         await DoAsync("wait", "#CustomDownloadDialog >> button:Run custom download");
@@ -1125,6 +1138,8 @@ internal sealed class Tour(AppFixture app)
         await SelectionExportAsync();
         await DoAsync("click", "Toggle List/Grid view");
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        await LookInMoreMenuAsync("row:Seeded channel");
+        await LookInMoreOfButtonAsync("row:Seeded channel >> More actions for Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel-grid.csv");
         await LookInMenuAsync("More subscription actions");
         // Reset names from metadata: the seeded channel's videos name another uploader; looked at, then cancelled
