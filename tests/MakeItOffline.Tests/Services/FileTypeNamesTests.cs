@@ -87,6 +87,19 @@ public sealed class FileTypeNamesTests
         options.Output.Should().Be(output);
     }
 
+    [Theory]
+    [InlineData("Talk.Part2.cc-lesson.ar.srt")]
+    [InlineData("Talk.Part2.cc-lesson.en.sub")]
+    [InlineData("Talk.Part2.art-poster.jpg")]
+    [InlineData("Talk.Part2.info-extra.info.json")]
+    [InlineData("Talk.Part2.desc-summary.description")]
+    [InlineData("Talk.Part2.notes-extra.annotations.xml")]
+    public void MissingVideo_DoesNotTransferItsCompanionsToAShorterTitle(string file)
+    {
+        MisplacedVideoMover.OwnerName(file, name => name == "Talk").Should().BeNull();
+        MisplacedVideoMover.OwnerName(file, name => name is "Talk" or "Talk.Part2").Should().Be("Talk.Part2");
+    }
+
     [Fact]
     public void Subtitles_PreserveLanguagesInPlaybackAndDetailsAndRespectTheLongestVideoName()
     {
@@ -105,6 +118,7 @@ public sealed class FileTypeNamesTests
             var zh = Add("Talk.cc-2026.12.21.zh-Hans.srt");
             Add("Talk.cc-other.mp4");
             Add("Talk.cc-other.en.srt");
+            Add("Talk.Part2.cc-lesson.fr.srt");
             var files = MisplacedVideoMover.CompanionFiles(main).ToList();
             files.Should().BeEquivalentTo([ar, zh]);
             VideoPlayerService.FindSubtitleFiles(main).Should().BeEquivalentTo([ar, zh]);

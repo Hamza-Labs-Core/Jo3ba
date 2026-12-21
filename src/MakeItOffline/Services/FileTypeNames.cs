@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO;
 using System.Linq;
 using MakeItOffline.Avalonia.Models;
 using YoutubeDLSharp.Options;
@@ -29,22 +30,24 @@ internal static class FileTypeNames
 
     internal static bool IsCompanion(string type) => Outputs[type].Marker != null;
 
-    // Look past the usual four extensions only as far as the label, never into a shorter
-    // unrelated video's name. Avoid scanning ordinary names at all.
-    internal static int MarkerPosition(string name)
+    // Only a marker for this file's type sets a lower bound on the video name.
+    internal static int? MarkerPosition(string name)
     {
         if (!name.Contains('-'))
-            return int.MaxValue;
-        var first = int.MaxValue;
-        foreach (var output in Outputs.Values)
+            return null;
+        var type = CompanionFilePlacer.KindOf(name) switch
         {
-            if (output.Marker == null)
-                continue;
-            var index = name.IndexOf("." + output.Marker, StringComparison.OrdinalIgnoreCase);
-            if (index > 0)
-                first = Math.Min(first, index);
-        }
-        return first;
+            _ when Data.LanguageFiles.SubtitleExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase) => "subtitle",
+            CompanionFilePlacer.Kind.Thumbnail => "thumbnail",
+            CompanionFilePlacer.Kind.InfoJson => "infojson",
+            CompanionFilePlacer.Kind.Description => "description",
+            _ when name.EndsWith(".annotations.xml", StringComparison.OrdinalIgnoreCase) => "annotation",
+            _ => null
+        };
+        if (type == null)
+            return null;
+        var index = name.IndexOf("." + Outputs[type].Marker, StringComparison.OrdinalIgnoreCase);
+        return index > 0 ? index : null;
     }
 
     internal static string Label(string type) => Loc.T(Outputs[type].LabelKey);

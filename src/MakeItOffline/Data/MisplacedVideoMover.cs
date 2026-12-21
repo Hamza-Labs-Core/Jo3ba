@@ -309,13 +309,12 @@ public sealed class MisplacedVideoMover
     internal static string? OwnerName(string fileName, Func<string, bool> isVideoName)
     {
         var name = Path.GetFileNameWithoutExtension(fileName);
-        // A custom companion label can itself contain dots, e.g. Talk.cc-2026.12.21.ar.srt.
-        var marker = 0;
+        // Labels can contain dots. Stop at the marker even if the video is missing, so
+        // Talk.Part2.cc-lesson.ar.srt never becomes a companion of Talk.mp4.
+        var marker = Services.FileTypeNames.MarkerPosition(fileName);
         for (var i = 0; !string.IsNullOrEmpty(name); i++)
         {
-            if (i == 4)
-                marker = Services.FileTypeNames.MarkerPosition(fileName);
-            if (name.Length < marker)
+            if (marker is int boundary ? name.Length < boundary : i >= 4)
                 return null;
             if (isVideoName(name))
                 return name;
