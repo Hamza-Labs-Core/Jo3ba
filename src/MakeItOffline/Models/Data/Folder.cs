@@ -11,6 +11,11 @@ public class Folder
 {
     public int Id { get; set; }
 
+    /// <summary>Defaults for downloads in this library folder and its descendants.</summary>
+    public int? DownloadProfileId { get; set; }
+    public DownloadProfile? DownloadProfile { get; set; }
+    public string? VpnRoute { get; set; }
+
     /// <summary>
     /// Name of the folder (e.g., "Music Videos", "Tutorials")
     /// </summary>

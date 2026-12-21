@@ -137,6 +137,11 @@ internal sealed class Tour(AppFixture app)
 
         await LookInMoreMenuAsync("#VideoListBox >> row:1");
 
+        await DoAsync("menu", "#VideoListBox >> row:1", "Download options…");
+        await DoAsync("wait", "#LibraryDownloadOptionsDialog");
+        await LookAsync();
+        await DoAsync("click", "#LibraryDownloadOptionsDialog >> button:Cancel");
+
         await DoAsync("click", "#VideoListBox >> row:1 >> Remove from library");
         await DoAsync("wait", "#DeleteFilesSummary");
         await LookAsync();
@@ -442,6 +447,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("contextmenu", "treeitem:Tour folder");
         await LookAsync();
         await DoAsync("press", "Escape");
+        await DoAsync("menu", "treeitem:Tour folder", "Download options…");
+        await DoAsync("wait", "#LibraryDownloadOptionsDialog");
+        await LookAsync();
+        await DoAsync("click", "#LibraryDownloadOptionsDialog >> button:Cancel");
+
         await DoAsync("menu", "treeitem:Tour folder", "New subfolder…");
         await DoAsync("type", "Library folder name", "Tour subfolder");
         await DoAsync("click", "#LibraryFolderDialog >> button:Save");

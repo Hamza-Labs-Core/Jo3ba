@@ -8,6 +8,8 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Services;
+using MakeItOffline.Avalonia.ViewModels;
 using Xunit;
 using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
@@ -41,6 +43,66 @@ public class VideoRepositoryTests : IDisposable
     {
         _context.Dispose();
         _connection.Dispose();
+    }
+
+    [Fact]
+    public async Task LibraryDownloadOptions_ShouldInheritEachChoiceAndAllowClearingAVideoOverride()
+    {
+        var parent = new Folder { Name = "Parent" };
+        var child = new Folder { Name = "Child", ParentFolder = parent, VpnRoute = "Direct" };
+        var video = new Video { Url = "https://example.org/item", Title = "Item", Folder = child };
+        _context.AddRange(video, new DownloadProfile { Name = "Audio" }, new DownloadProfile { Name = "HD" });
+        await _context.SaveChangesAsync();
+        var editor = new LibraryDownloadOptionsViewModel(_contextFactory, new TestLoggerService(), () => null);
+
+        await editor.EditCommand.ExecuteAsync(new FolderViewModel(parent));
+        editor.Profile = editor.Profiles.Single(p => p.Name == "Audio");
+        await editor.SaveCommand.ExecuteAsync(null);
+        editor.IsOpen.Should().BeFalse();
+        var inherited = await _repository.GetDownloadDefaultsAsync(video.Url);
+        inherited!.FolderProfile!.Name.Should().Be("Audio");
+        inherited.Route.Should().Be("Direct");
+
+        await editor.EditCommand.ExecuteAsync(video);
+        editor.Profile = editor.Profiles.Single(p => p.Name == "HD");
+        await editor.SaveCommand.ExecuteAsync(null);
+        var own = await _repository.GetDownloadDefaultsAsync(video.Url);
+        own!.ProfileName.Should().Be("HD");
+        own.FolderProfile.Should().BeNull();
+        own.Route.Should().Be("Direct");
+
+        await editor.EditCommand.ExecuteAsync(video);
+        editor.Profile!.Name.Should().Be("HD");
+        editor.Profile = editor.Profiles[0];
+        await editor.SaveCommand.ExecuteAsync(null);
+        (await _repository.GetDownloadDefaultsAsync(video.Url))!.ProfileName.Should().Be("Audio");
+        (await _repository.GetByIdAsync(video.Id))!.FolderId.Should().Be(child.Id);
+    }
+
+    [Fact]
+    public async Task LibraryDownloadOptions_ShouldFollowTheFoldersOfSubscriptionsAndPreferMoreSpecificChoices()
+    {
+        var root = new Folder { Name = "Root", VpnRoute = "North", DownloadProfile = new DownloadProfile { Name = "HD" } };
+        _context.Add(root);
+        await _context.SaveChangesAsync();
+        var channel = new Channel { Url = "https://example.org/c", Name = "Channel", LibraryFolderId = root.Id };
+        var video = new Video { Url = "https://example.org/v", Title = "Talk", Channel = channel };
+        var playlist = new Playlist { Url = "https://example.org/list", Name = "List", LibraryFolderId = root.Id };
+        var other = new Video { Url = "https://example.org/p", Title = "In playlist" };
+        _context.Add(video);
+        _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = other });
+        await _context.SaveChangesAsync();
+
+        (await _repository.GetDownloadDefaultsAsync(video.Url))!.Route.Should().Be("North");
+        (await _repository.GetDownloadDefaultsAsync(other.Url))!.FolderProfile!.Name.Should().Be("HD");
+        channel.VpnRoute = "Direct";
+        playlist.DownloadProfile = new DownloadProfile { Name = "Music" };
+        await _context.SaveChangesAsync();
+        (await _repository.GetDownloadDefaultsAsync(video.Url))!.Route.Should().Be("Direct");
+        (await _repository.GetDownloadDefaultsAsync(other.Url))!.ProfileName.Should().Be("Music");
+        video.VpnRoute = "South";
+        await _context.SaveChangesAsync();
+        (await _repository.GetDownloadDefaultsAsync(video.Url))!.Route.Should().Be("South");
     }
 
     [Fact]

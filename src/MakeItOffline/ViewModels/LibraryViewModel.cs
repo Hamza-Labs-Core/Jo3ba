@@ -281,6 +281,8 @@ public partial class LibraryViewModel : ViewModelBase
     {
     }
 
+    public LibraryDownloadOptionsViewModel DownloadOptions { get; }
+
     public LibraryViewModel(
         IVideoRepository? videoRepository = null,
         IDbContextFactory<MakeItOfflineDbContext>? contextFactory = null,
@@ -308,7 +310,8 @@ public partial class LibraryViewModel : ViewModelBase
         _folderRepository = folderRepository;
         _tagRepository = tagRepository ?? new TagRepository(_contextFactory);
         _collectionRepository = collectionRepository ?? new CollectionRepository(_contextFactory);
-        FolderTreeViewModel = new FolderTreeViewModel(folderRepository);
+        DownloadOptions = new LibraryDownloadOptionsViewModel(_contextFactory, _logger, () => CurrentSettings?.VpnGateways);
+        FolderTreeViewModel = new FolderTreeViewModel(folderRepository) { DownloadOptions = DownloadOptions };
         ConvertDialog = new ConvertVideoDialogViewModel(() =>
             App.ServiceProvider?.GetService<IConversionService>()
             ?? new ConversionService(_settings ?? new AppSettings(), _videoRepository, _logger));

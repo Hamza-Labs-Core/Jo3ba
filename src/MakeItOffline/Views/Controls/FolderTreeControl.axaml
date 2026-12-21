@@ -144,6 +144,9 @@
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.DetailsTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ShowFolderDetailsCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).DownloadOptions.EditCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}"
                               ToolTip.Tip="{DynamicResource Loc.CustomDownloads.FolderMenuItemTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CustomDownloadFolderCommand}"

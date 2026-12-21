@@ -590,6 +590,39 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LibraryDownloadOptions_ShouldSaveForOneFolderAndCancelForOneVideo()
+    {
+        const string name = "Options folder";
+        await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Download options…");
+        await app.RunAsync("wait", "#LibraryDownloadOptionsDialog >> button:Save");
+        await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> Profile for downloads", "Audio Only (MP3)");
+        await app.RunAsync("click", "#LibraryDownloadOptionsDialog >> button:Cancel");
+        await app.RunAsync("click", "toggle:Organize");
+        await app.RunAsync("click", "button:New library folder");
+        await app.RunAsync("type", "Library folder name", name);
+        await app.RunAsync("click", "#LibraryFolderDialog >> button:Save");
+        await app.RunAsync("wait", $"treeitem:{name}");
+        try
+        {
+            await app.RunAsync("menu", $"treeitem:{name}", "Download options…");
+            await app.RunAsync("wait", "#LibraryDownloadOptionsDialog >> button:Save");
+            await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> Profile for downloads", "Audio Only (MP3)");
+            await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> VPN route", "Direct");
+            await app.RunAsync("click", "#LibraryDownloadOptionsDialog >> button:Save");
+            await app.RunAsync("wait", "#LibraryDownloadOptionsDialog", "--gone");
+            await using var context = app.OpenDatabase();
+            var folder = context.Folders.Single(f => f.Name == name);
+            folder.VpnRoute.Should().Be("Direct");
+            folder.DownloadProfileId.Should().Be(context.DownloadProfiles.Single(p => p.Name == "Audio Only (MP3)").Id);
+        }
+        finally
+        {
+            await DeleteFoldersAsync(name);
+            await app.RunAsync("click", "toggle:Organize");
+        }
+    }
+
+    [Fact]
     public async Task LibraryFolders_ShouldBeCreatedRenamedAndDeleted()
     {
         await app.RunAsync("click", "toggle:Organize");

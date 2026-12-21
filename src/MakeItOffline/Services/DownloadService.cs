@@ -221,6 +221,7 @@ public partial class DownloadService
 
             _logger.LogInformation("Fetching video metadata: URL={Url}", item.Url);
 
+            await LoadLibraryDefaultsAsync(item);
             var route = VpnRoutes.IsDirect(item.VpnRoute) ? null : item.VpnRoute;
             var pool = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId).Select(candidate => candidate.Name).ToList()
@@ -334,9 +335,7 @@ public partial class DownloadService
     {
         try
         {
-            var source = item.SkipLibrary ? null : await _videoRepository.GetSourceAsync(item.Url);
-            if (source != null)
-                item.Source = source;
+            await LoadLibraryDefaultsAsync(item);
         }
         catch (Exception ex)
         {
@@ -344,6 +343,18 @@ public partial class DownloadService
         }
 
         await FillProfileNameAsync(item);
+    }
+
+    private async Task LoadLibraryDefaultsAsync(DownloadItem item)
+    {
+        if (item.SkipLibrary || item.LibraryDefaults != null)
+            return;
+
+        item.LibraryDefaults = await _videoRepository.GetDownloadDefaultsAsync(item.Url);
+        if (item.LibraryDefaults?.Source is { } source)
+            item.Source = source;
+        if (item.ProfileId == null)
+            item.ProfileName = item.LibraryDefaults?.ProfileName;
     }
 
     /// <summary>
@@ -458,6 +469,7 @@ public partial class DownloadService
                 return false;
             }
 
+            await LoadLibraryDefaultsAsync(item);
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();
@@ -687,10 +699,8 @@ public partial class DownloadService
                 _logger.LogInformation("Updating existing video entity: VideoId={VideoId}, PreviousStatus={PreviousStatus}, IsResuming={IsResuming}",
                     videoEntity.Id, videoEntity.Status, isResuming);
                 videoEntity.Status = Models.Data.DownloadStatus.Downloading;
-                if (profile != null)
-                {
+                if (profile != null && videoEntity.DownloadProfileId == null)
                     videoEntity.DownloadProfileId = profile.Id;
-                }
                 videoEntity = await _videoRepository.UpdateAsync(videoEntity);
             }
 
@@ -710,6 +720,12 @@ public partial class DownloadService
                         profile = playlistProfile.Profile;
                         from = $"playlist '{playlistProfile.PlaylistName}'";
                     }
+                }
+
+                if (profile == null && item.LibraryDefaults?.FolderProfile is { } folderProfile)
+                {
+                    profile = folderProfile;
+                    from = "library folder";
                 }
 
                 if (profile != null)

@@ -210,7 +210,8 @@ public class Video
     /// </summary>
     public string? Timestamps { get; set; }
 
-    // Download profile
+    // Download options
+    public string? VpnRoute { get; set; }
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }
 

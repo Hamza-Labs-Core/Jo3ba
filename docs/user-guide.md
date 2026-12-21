@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.8.
+This guide covers Jo3ba 1.0.0-beta.9.
 
 ## Contents
 
@@ -444,6 +444,13 @@ exact time; the parts are then encoded again. Both need FFmpeg (Settings → Too
 video while downloading it, use **Clip / Time Range** in Add Download instead.
 
 ### Removing videos
+
+Right-click a video or library folder and choose **Download options…** to set a download profile and VPN route.
+Choose **Inherit** for either setting to clear that choice. A choice supplied when queueing takes priority.
+Otherwise Jo3ba uses the video’s choice, then its channel, then its playlists in name order. Folder defaults
+come next, starting with the video’s own folder and its parents, then the channel’s and playlists’ folders.
+If none apply, Jo3ba follows Settings. Folder options apply to downloads, including future videos.
+They leave subscription checks and the location of files unchanged.
 
 Remove a video with its row's bin button, **Remove from library…** in its menu, or the `Delete` key in the video
 list. In **Select** mode, **Remove…** and the `Delete` key remove all ticked videos.

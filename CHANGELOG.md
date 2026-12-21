@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.9] - 2026-12-21
+
+### Added
+
+- Right-click a video or library folder and choose **Download options…** to set a download profile and VPN
+  route. Subfolders inherit these choices. Choose **Inherit** for either setting to clear its override.
+
 ## [1.0.0-beta.8] - 2026-12-20
 
 ### Added

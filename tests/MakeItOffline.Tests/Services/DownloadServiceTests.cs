@@ -1304,6 +1304,28 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_ShouldUseInheritedOptionsWithoutPinningTheFolderProfileToTheVideo()
+    {
+        var video = ExistingVideo(64);
+        var repository = CreateDefaultVideoRepositoryMock(video);
+        var profile = Mp3Profile();
+        repository.Setup(r => r.GetDownloadDefaultsAsync(video.Url))
+            .ReturnsAsync(new LibraryDownloadDefaults(null, "Direct", profile.Name, profile));
+        var item = new DownloadItem { Url = video.Url, Title = video.Title };
+
+        var options = await DownloadAsync(video, repository, item: item);
+
+        options.ExtractAudio.Should().BeTrue();
+        item.VpnRoute.Should().Be("Direct");
+        item.ProfileName.Should().Be(profile.Name);
+        video.DownloadProfileId.Should().BeNull();
+
+        var explicitItem = new DownloadItem { Url = video.Url, VpnRoute = "My choice" };
+        await CreateService(videoRepository: repository.Object).FillSourceAsync(explicitItem);
+        explicitItem.VpnRoute.Should().Be("My choice");
+    }
+
+    [Fact]
     public async Task Download_WhenOnlyItsPlaylistHasAProfile_ShouldUseThePlaylistsProfile()
     {
         var video = ExistingVideo(20, new Channel { Id = 8, Name = "No profile", Url = "https://www.youtube.com/@noprofile" });
