@@ -884,10 +884,112 @@ public class SubscriptionServiceTests : IDisposable
     {
         var gateways = "Proton 1=socks5h://127.0.0.1:18120\nProton 2=socks5h://127.0.0.1:18121\nProton 3=socks5h://127.0.0.1:18122\nProton 4=socks5h://127.0.0.1:18123";
 
-        SubscriptionService.CheckRoutes(null, gateways).Should().HaveCount(3).And.OnlyContain(route => route!.StartsWith("Proton "));
+        SubscriptionService.CheckRoutes(null, gateways).Should().HaveCount(4).And.OnlyHaveUniqueItems().And.OnlyContain(route => route!.StartsWith("Proton "));
         SubscriptionService.CheckRoutes(null, "").Should().Equal([null], "without gateways a check is direct");
         SubscriptionService.CheckRoutes("Proton 2", gateways).Should().Equal("Proton 2");
         SubscriptionService.CheckRoutes(VpnRoutes.Direct, gateways).Should().Equal(VpnRoutes.Direct);
+    }
+
+    [Fact]
+    public async Task Check_OneProtonConnectionRetriesWithAReplacementServer()
+    {
+        var vpn = SingleProtonConnection();
+        vpn.SetupSequence(v => v.CheckRouteHealthAsync("Proton 1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Could not establish a proxy tunnel")
+            .ReturnsAsync((string?)null);
+        var channel = await AddChannelAsync();
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true,
+                ["WARNING: SocksHTTPSConnectionPool: Read timed out. Retrying (1/1)..."], ChannelPage("abc12345678")))
+        };
+        var service = new SubscriptionService(_channelRepository, _playlistRepository, _videoRepository, _settings, runner, vpn.Object);
+
+        var result = await service.CheckChannelForNewVideosWithDetailsAsync(channel.Id);
+
+        result.Success.Should().BeTrue();
+        result.NewVideos.Should().ContainSingle();
+        runner.FetchCalls.Should().ContainSingle().Which.Options!.Proxy.Should().Be("socks5h://127.0.0.1:18120");
+        vpn.Verify(v => v.RotateRouteAsync("Proton 1", false, nameof(YtDlpErrorType.VpnRouteUnavailable), It.IsAny<CancellationToken>()), Times.Once);
+        var saved = (await _channelRepository.GetByIdAsync(channel.Id))!;
+        saved.LastCheckError.Should().BeNull();
+        saved.LastCheckWarnings.Should().Contain("Read timed out");
+        saved.IsSourceMissing.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Check_PinnedProtonConnectionStopsAfterThreeFailuresAndKeepsDiagnostics()
+    {
+        var vpn = SingleProtonConnection();
+        _settings.VpnGateways += "\nOther=socks5h://127.0.0.1:18121";
+        var playlist = await AddPlaylistAsync();
+        playlist.VpnRoute = "Proton 1";
+        await _playlistRepository.UpdateAsync(playlist);
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(false, ["ERROR: Socks5Error: Host unreachable"], null!))
+        };
+        var service = new SubscriptionService(_channelRepository, _playlistRepository, _videoRepository, _settings, runner, vpn.Object);
+
+        var result = await service.CheckPlaylistForNewVideosStreamingAsync(playlist.Id, _ => { });
+
+        result.Success.Should().BeFalse();
+        runner.FetchCalls.Should().HaveCount(3).And.OnlyContain(c => c.Options!.Proxy == "socks5h://127.0.0.1:18120");
+        var saved = (await _playlistRepository.GetByIdAsync(playlist.Id))!;
+        saved.LastCheckError.Should().Contain("Host unreachable");
+        saved.IsSourceMissing.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Check_MissingAddressDoesNotRotateTheServer()
+    {
+        var vpn = SingleProtonConnection();
+        var channel = await AddChannelAsync();
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(false,
+                ["WARNING: Socks5Error: Host unreachable", "ERROR: [youtube:tab] @gone/videos: Unable to download API page: HTTP Error 404: Not Found"], null!))
+        };
+        var service = new SubscriptionService(_channelRepository, _playlistRepository, _videoRepository, _settings, runner, vpn.Object);
+
+        await service.CheckChannelForNewVideosAsync(channel.Id);
+
+        runner.FetchCalls.Should().ContainSingle();
+        (await _channelRepository.GetByIdAsync(channel.Id))!.IsSourceMissing.Should().BeTrue();
+        vpn.Verify(v => v.RotateRouteAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private Mock<IVpnGatewayManager> SingleProtonConnection()
+    {
+        _settings.VpnGateways = "Proton 1=socks5h://127.0.0.1:18120";
+        _settings.ManagedVpnRoutes = [new ManagedVpnRoute { Name = "Proton 1", IsProtonPool = true }];
+        var vpn = new Mock<IVpnGatewayManager>();
+        vpn.Setup(v => v.LeaseRouteAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> candidates, CancellationToken _) => new RouteLease(candidates[0], () => { }));
+        vpn.Setup(v => v.EnsureRouteRunningAsync("Proton 1", It.IsAny<CancellationToken>())).ReturnsAsync((true, (string?)null));
+        return vpn;
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("ERROR: VPN route unavailable: 'Proton 1'. No answer.", false)]
+    [InlineData("ERROR: [youtube:tab] HTTP Error 429: Too Many Requests", false)]
+    [InlineData("ERROR: [youtube] abc: HTTP Error 404: Not Found", false)]
+    [InlineData("ERROR: [youtube:tab] Unable to download thumbnail: HTTP Error 404", false)]
+    [InlineData("ERROR: This playlist is private", false)]
+    [InlineData("ERROR: This channel does not exist\nERROR: VPN route unavailable", false)]
+    [InlineData("ERROR: This channel does not exist", true)]
+    [InlineData("ERROR: This playlist has been deleted", true)]
+    [InlineData("ERROR: [youtube:tab] HTTP Error 410: Gone", true)]
+    public void LibraryBadge_OnlyMarksMissingSources(string? error, bool missing)
+    {
+        const string warning = "WARNING: [youtube:tab] HTTP Error 404: Not Found. Retrying...";
+        var channel = new Channel { Name = "Channel", Url = "https://youtube.com/@test", LastCheckError = error, LastCheckWarnings = warning };
+        var playlist = new Playlist { Name = "Playlist", Url = "https://youtube.com/playlist?list=test", LastCheckError = error, LastCheckWarnings = warning };
+        channel.IsSourceMissing.Should().Be(missing);
+        playlist.IsSourceMissing.Should().Be(missing);
+        channel.CheckProblemsText.Should().Contain(warning);
+        playlist.CheckProblemsText.Should().Contain(warning);
     }
 
     [Fact]

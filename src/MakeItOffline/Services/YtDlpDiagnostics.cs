@@ -14,6 +14,33 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public static partial class YtDlpDiagnostics
 {
+    /// <summary>Library badges describe the source itself. Keep connection and individual video
+    /// failures in the check details. For multiple addresses require all failures to agree.</summary>
+    public static bool IsMissingSource(string? lastCheckError)
+    {
+        if (string.IsNullOrWhiteSpace(lastCheckError))
+            return false;
+
+        var errors = NonWarnings([lastCheckError]);
+        return errors.Count > 0 && errors.All(line =>
+        {
+            if (IsSideFileError(line) || IsProxyFailure(line))
+                return false;
+            var text = line.ToLowerInvariant();
+            if (text.Contains("channel does not exist") || text.Contains("playlist does not exist") ||
+                text.Contains("channel not found") || text.Contains("playlist not found") ||
+                text.Contains("channel has been deleted") || text.Contains("playlist has been deleted") ||
+                text.Contains("channel was deleted") || text.Contains("channel has been terminated") ||
+                text.Contains("channel has been removed") || text.Contains("playlist has been removed"))
+                return true;
+
+            // A 404 on an individual video, thumbnail or fragment says nothing about its parent.
+            return text.Contains("[youtube:tab]") &&
+                (text.Contains("http error 404") || text.Contains("http error 410") ||
+                 text.Contains("requested entity was not found"));
+        });
+    }
+
     /// <summary>The lines without colour codes and surrounding spaces, empty lines dropped.</summary>
     public static IReadOnlyList<string> Clean(IEnumerable<string>? lines) =>
         (lines ?? [])

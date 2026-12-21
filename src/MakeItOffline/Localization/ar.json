@@ -3411,7 +3411,7 @@
   "Library.FavouritePlaylist": "قائمة تشغيل مفضّلة",
   "Library.CouldNotMarkVideos": "تعذّر تعليم الفيديوهات: {0}",
   "Library.ErrorsAndWarnings": "أخطاء وتحذيرات",
-  "Library.CheckErrorsAndWarnings": "أخطاء وتحذيرات من آخر فحص",
+  "Library.SourceNotFound": "لم يتم العثور على المصدر في هذا العنوان.",
   "Subscriptions.CheckWarnings": "⚠ تحذيرات في آخر فحص",
   "SystemInfo.SystemInformation": "معلومات النظام",
   "SystemInfo.Checking": "جارٍ فحص الأدوات…",

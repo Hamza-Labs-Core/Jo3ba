@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.18] - 2026-12-21
+
+### Fixed
+
+- Library warnings now say **Source not found at this address** when a channel or playlist address is missing.
+  Connection failures and temporary warnings remain available in check details.
+- Subscription checks can retry a replacement Proton server even when only one Proton connection is configured.
+  Checks stay on the selected route and stop after a limited number of attempts.
+
 ## [1.0.0-beta.17] - 2026-12-21
 
 ### Added

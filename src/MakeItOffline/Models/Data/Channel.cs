@@ -159,11 +159,15 @@ public partial class Channel : ObservableObject
     /// <summary>The warnings yt-dlp printed during its last check; null when there were none. The next check replaces them.</summary>
     public string? LastCheckWarnings { get; set; }
 
-    /// <summary>Whether its row shows the error and warning marker: its last check failed or printed warnings.</summary>
+    /// <summary>Only a missing source warrants a warning in the library tree.</summary>
+    [NotMapped]
+    public bool IsSourceMissing => YtDlpDiagnostics.IsMissingSource(LastCheckError);
+
+    /// <summary>Full check diagnostics are still available in Details.</summary>
     [NotMapped]
     public bool HasCheckProblems => !string.IsNullOrWhiteSpace(LastCheckError) || !string.IsNullOrWhiteSpace(LastCheckWarnings);
 
-    /// <summary>Its last check's error and warnings, for the marker's tooltip and its details.</summary>
+    /// <summary>Its last check's error and warnings, for its details.</summary>
     [NotMapped]
     public string? CheckProblemsText => HasCheckProblems
         ? string.Join("\n\n", new[] { LastCheckError, LastCheckWarnings }.Where(t => !string.IsNullOrWhiteSpace(t)))
