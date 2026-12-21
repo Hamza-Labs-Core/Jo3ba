@@ -399,6 +399,7 @@ public class ExportDownloadProfile
     public int? MaxFileNameLength { get; set; }
     public string? ReplaceCharacters { get; set; }
     public string? ReplaceCharactersWith { get; set; }
+    public string? FileTypeTemplates { get; set; }
     public string? CustomArguments { get; set; }
     public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }

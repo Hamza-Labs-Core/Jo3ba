@@ -127,6 +127,8 @@ public static partial class FileNameTemplate
         ["extractor"] = "youtube",
         ["extractor_key"] = "Youtube",
         ["webpage_url_domain"] = "youtube.com",
+        ["section_number"] = "1",
+        ["section_title"] = "Introduction",
         ["language"] = "en"
     };
 
@@ -271,7 +273,7 @@ public static partial class FileNameTemplate
     {
         if (rules == null)
             return null;
-        var problem = Validate(rules.Template);
+        var problem = Validate(rules.Template) ?? FileTypeNames.Validate(rules);
         if (problem != null)
             return problem;
         if (rules.MaxLength is int length && length != 0 && length is < MinMaxLength or > MaxMaxLength)
@@ -377,8 +379,10 @@ public static partial class FileNameTemplate
                 logger.LogWarning("File-name length limit {Length} is not used: it must be between {Min} and {Max}", length, MinMaxLength, MaxMaxLength);
         }
 
-        ApplyReplacement(options, rules, template, logger);
-        ApplyPlaylistFields(options, template, playlist, logger);
+        var allTemplates = FileTypeNames.Validate(rules) == null && rules.NormalizedTemplates() is { } types
+            ? string.Join(" ", types.Values.Prepend(template)) : template;
+        ApplyReplacement(options, rules, allTemplates, logger);
+        ApplyPlaylistFields(options, allTemplates, playlist, logger);
         return template;
     }
 

@@ -230,6 +230,11 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("type", "File-name template", "%(nosuchfield)s.%(ext)s");
             (await app.RunAsync("text")).Should().Contain("nosuchfield");
             await app.RunAsync("click", "button:Title [ID]");
+            await app.RunAsync("type", "Template for selected file type", "lesson.%(ext)s");
+            (await app.RunAsync("text")).Should().Contain(".cc-lesson.en.srt");
+            await app.RunAsync("set", "Names by file type", "Thumbnail");
+            await app.RunAsync("type", "Template for selected file type", "poster.%(ext)s");
+            (await app.RunAsync("text")).Should().Contain(".art-poster.jpg");
             await app.RunAsync("check", "Only plain letters, digits, - and _ (no spaces or accents)");
             await app.RunAsync("set", "Maximum file-name length", "60");
             (await app.RunAsync("text")).Should().Contain("How_To_Build_Offline_Archives [dQw4w9WgXcQ].mp4");
@@ -237,6 +242,8 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
 
             var names = app.ReadSettings().Download.FileNames;
             names.Template.Should().Be("%(title)s [%(id)s].%(ext)s");
+            names.TypeTemplates!["subtitle"].Should().Be("lesson.%(ext)s");
+            names.TypeTemplates["thumbnail"].Should().Be("poster.%(ext)s");
             names.RestrictToAscii.Should().BeTrue();
             names.MaxLength.Should().Be(60);
 
@@ -244,6 +251,8 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await DownloadAsync(id);
             var line = await WaitForYtDlpAsync(id, "%(title)s [%(id)s].%(ext)s");
             line.Should().Contain("--restrict-filenames").And.Contain("--trim-filenames 60");
+            line.Should().Contain("subtitle:").And.Contain(".cc-lesson.%(ext)s");
+            line.Should().Contain("thumbnail:").And.Contain(".art-poster.%(ext)s");
 
             // The library keeps the path yt-dlp reports, so a file named by the template is found
             await AppFixture.EventuallyAsync(() =>
@@ -259,6 +268,10 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("home");
             await app.RunAsync("open", "settings", "Downloads");
             await app.RunAsync("clear", "File-name template");
+            await app.RunAsync("set", "Names by file type", "Thumbnail");
+            await app.RunAsync("clear", "Template for selected file type");
+            await app.RunAsync("set", "Names by file type", "Subtitles");
+            await app.RunAsync("clear", "Template for selected file type");
             await app.RunAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
             await app.RunAsync("set", "Maximum file-name length", "0");
             await SaveAsync();

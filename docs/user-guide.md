@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.18.
+This guide covers Jo3ba 1.0.0-beta.19.
 
 ## Contents
 
@@ -250,6 +250,17 @@ channel or playlist with **Download profile…** → **Its own file names** in i
   A sample name shows the result. The template sets the file name only; the folder is always the download folder
   or the channel's or playlist's folder, so `/`, `\` and `..` are refused, as are unknown fields and a template
   without `%(ext)s`.
+- Under **Names by file type**, select a type, enter a template and check the preview. Switch types to set more
+  names. Clear an entry to restore that type's default. Leave the main template and any custom template ending
+  in `.%(ext)s`. A template only changes the name when yt-dlp creates that file.
+  - For subtitles, `lesson.%(ext)s` gives `Talk.cc-lesson.ar.srt` for an Arabic SRT next to `Talk.mp4`.
+    The language and extension come from the subtitle track. The preview uses English SRT as an example.
+  - Thumbnails, descriptions, video metadata and annotations also keep the video name, followed by
+    `art-`, `desc-`, `info-` or `notes-` and the name you entered. This keeps the files together in the library.
+  - For chapters, use a number such as `%(section_number)03d - %(section_title)s.%(ext)s`.
+    Turn on chapter splitting in the profile. Chapters stay in the video's chapters folder.
+  - Playlist thumbnails, descriptions and metadata can have independent names. A download of one video from
+    a playlist usually creates only video files and their companions.
 - **Only plain letters, digits, - and _**: no spaces, accents or other characters (yt-dlp's `--restrict-filenames`).
 - **Names that also work on Windows**: replaces characters Windows can't use, also on Linux and macOS
   (`--windows-filenames`).

@@ -49,7 +49,7 @@ internal static class CompanionFiles
                     : "und";
                 video.SubtitleFiles.Add(new SubtitleFile
                 {
-                    LanguageCode = language,
+                    LanguageCode = LanguageFiles.SubtitleTag(language),
                     Format = extension.TrimStart('.').ToLowerInvariant(),
                     FilePath = file,
                     FileSizeBytes = File.Exists(file) ? new FileInfo(file).Length : 0,

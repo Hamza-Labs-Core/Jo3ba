@@ -74,6 +74,7 @@ public static class ProfilePortabilityService
         public int? MaxFileNameLength { get; set; }
         public string? ReplaceCharacters { get; set; }
         public string? ReplaceCharactersWith { get; set; }
+        public string? FileTypeTemplates { get; set; }
         public string? CustomArguments { get; set; }
     }
 
@@ -226,6 +227,7 @@ public static class ProfilePortabilityService
         MaxFileNameLength = p.MaxFileNameLength,
         ReplaceCharacters = p.ReplaceCharacters,
         ReplaceCharactersWith = p.ReplaceCharactersWith,
+        FileTypeTemplates = p.FileTypeTemplates,
         CustomArguments = p.CustomArguments
     };
 
@@ -265,6 +267,7 @@ public static class ProfilePortabilityService
         MaxFileNameLength = dto.MaxFileNameLength,
         ReplaceCharacters = dto.ReplaceCharacters,
         ReplaceCharactersWith = dto.ReplaceCharactersWith,
+        FileTypeTemplates = dto.FileTypeTemplates,
         CustomArguments = dto.CustomArguments,
         IsBuiltIn = false,
         IsDefault = false,
