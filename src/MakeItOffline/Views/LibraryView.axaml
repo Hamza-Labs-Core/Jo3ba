@@ -3244,7 +3244,17 @@
                      Foreground="{DynamicResource TextTertiaryBrush}" />
 
           <StackPanel Spacing="4">
-            <TextBlock Text="{DynamicResource Loc.Library.OutputPreset}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsEnabled="{Binding !IsConverting}">
+              <TextBlock Text="{DynamicResource Loc.Library.OutputPreset}" FontSize="12" VerticalAlignment="Center"
+                         TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <Button Grid.Column="1" Classes="ChipButton" Content="{DynamicResource Loc.Subscriptions.Import}"
+                      AutomationProperties.Name="{DynamicResource Loc.OptionFile.ImportFFmpeg}"
+                      ToolTip.Tip="{DynamicResource Loc.OptionFile.ImportFFmpeg}" Command="{Binding ImportOptionSetCommand}"/>
+              <Button Grid.Column="2" Classes="ChipButton" Content="{DynamicResource Loc.Common.Export}"
+                      AutomationProperties.Name="{DynamicResource Loc.OptionFile.ExportFFmpeg}"
+                      ToolTip.Tip="{DynamicResource Loc.OptionFile.ExportFFmpeg}" Command="{Binding ExportOptionSetCommand}"
+                      IsVisible="{Binding IsOptionSetSelected}"/>
+            </Grid>
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.ConversionPreset}"
                       HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Presets}"

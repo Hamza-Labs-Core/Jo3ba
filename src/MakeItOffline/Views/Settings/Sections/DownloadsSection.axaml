@@ -301,9 +301,16 @@
                                         Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RemoveCustomDownloadCommand}"
                                         CommandParameter="{Binding}"/>
                             </Grid>
-                            <CheckBox Content="{DynamicResource Loc.CustomDownloads.CheckFirst}" IsChecked="{Binding CheckFirst}"
-                                      AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.CheckFirst}"
-                                      ToolTip.Tip="{DynamicResource Loc.CustomDownloads.CheckFirstTip}"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <CheckBox Content="{DynamicResource Loc.CustomDownloads.CheckFirst}" IsChecked="{Binding CheckFirst}"
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.CheckFirst}"
+                                          ToolTip.Tip="{DynamicResource Loc.CustomDownloads.CheckFirstTip}"/>
+                                <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Export}" Classes="SecondaryButton"
+                                        AutomationProperties.Name="{DynamicResource Loc.OptionFile.ExportCustom}"
+                                        ToolTip.Tip="{DynamicResource Loc.OptionFile.ExportCustom}"
+                                        Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).ExportCustomDownloadCommand}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <CheckBox Content="{DynamicResource Loc.CustomDownloads.FromMirror}" IsChecked="{Binding FromMirror}"
                                           AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.FromMirror}"
@@ -347,9 +354,16 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Content="{DynamicResource Loc.CustomDownloads.Add}" Classes="SecondaryButton" HorizontalAlignment="Left"
-                AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Add}"
-                Command="{Binding AddCustomDownloadCommand}"/>
+        <WrapPanel>
+            <Button Content="{DynamicResource Loc.CustomDownloads.Add}" Classes="SecondaryButton" Margin="0,0,8,0"
+                    AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Add}"
+                    Command="{Binding AddCustomDownloadCommand}"/>
+            <Button Content="{DynamicResource Loc.Subscriptions.Import}" Classes="SecondaryButton"
+                    AutomationProperties.Name="{DynamicResource Loc.OptionFile.ImportCustom}"
+                    ToolTip.Tip="{DynamicResource Loc.OptionFile.ImportCustom}" Command="{Binding ImportCustomDownloadCommand}"/>
+        </WrapPanel>
+        <TextBlock Text="{Binding CustomFileMessage}" TextWrapping="Wrap" Classes="SettingsNote"
+                   IsVisible="{Binding CustomFileMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
         <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedIgnoredErrors}">
             <StackPanel>

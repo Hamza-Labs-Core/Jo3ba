@@ -34,11 +34,62 @@ public partial class MainWindowViewModel
     /// <summary>Reads the custom downloads from Settings again (when Settings opens).</summary>
     internal void RefreshCustomDownloads()
     {
+        CustomFileMessage = null;
         CustomDownloadMirrors = [MirrorChoice.Active, .. (Settings.Mirror?.Instances ?? []).Select(m => new MirrorChoice(m.Id, m.Name))];
         CustomDownloadRows.Clear();
         foreach (var set in Settings.CustomDownloads ?? [])
             CustomDownloadRows.Add(new CustomDownloadRow(this, set));
         _ = LoadCustomDownloadProfilesAsync();
+    }
+
+    [ObservableProperty]
+    private string? _customFileMessage;
+
+    [RelayCommand]
+    private async Task ExportCustomDownloadAsync(CustomDownloadRow? row)
+    {
+        if (row == null || FindCustomDownload(row.Id) is not { } set)
+            return;
+        CustomFileMessage = null;
+        try
+        {
+            var profiles = await ProfileChoice.LoadAsync(_profilesService, _logger);
+            var json = SavedOptionFiles.Export(set, profiles.FirstOrDefault(p => p.Id == set.ProfileId)?.Name,
+                Settings.Mirror?.Instances?.FirstOrDefault(m => m.Id == set.MirrorId)?.Name);
+            var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ExportCustom"), "custom-download.json");
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            await SavedOptionFiles.SaveAsync(path, json);
+            CustomFileMessage = Loc.F("OptionFile.Exported", set.Name);
+        }
+        catch (Exception ex)
+        {
+            CustomFileMessage = Loc.F("Library.ExportFailed", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportCustomDownloadAsync()
+    {
+        CustomFileMessage = null;
+        try
+        {
+            var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ImportCustom"));
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            var json = await SavedOptionFiles.LoadAsync(path);
+            await LoadCustomDownloadProfilesAsync();
+            var set = SavedOptionFiles.ImportCustom(json, Settings, CustomDownloadProfiles);
+            Settings.CustomDownloads ??= [];
+            Settings.CustomDownloads.Add(set);
+            CustomDownloadRows.Add(new CustomDownloadRow(this, set));
+            await SettingsScreen.CheckForChangesAsync();
+            CustomFileMessage = Loc.F("OptionFile.Imported", set.Name);
+        }
+        catch (Exception ex)
+        {
+            CustomFileMessage = Loc.F("DataTransfer.TheImportFailed", ex.Message);
+        }
     }
 
     private async Task LoadCustomDownloadProfilesAsync()

@@ -133,15 +133,25 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         await ExportProfilesToPathAsync(path);
     }
 
-    internal async Task ExportProfilesToPathAsync(string filePath)
+    [RelayCommand]
+    private async Task ExportProfileAsync(DownloadProfileRow? row)
+    {
+        if (row == null)
+            return;
+        var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ExportProfile"), "download-profile.json");
+        if (!string.IsNullOrWhiteSpace(path))
+            await ExportProfilesToPathAsync(path, row.Profile);
+    }
+
+    internal async Task ExportProfilesToPathAsync(string filePath, DownloadProfile? selected = null)
     {
         ClearMessages();
         try
         {
-            var all = (await _profiles.GetAllProfilesAsync()).ToList();
-            await ProfilePortabilityService.ExportToFileAsync(all, filePath);
-            StatusMessage = Loc.F("DownloadProfiles.ExportedProfileSTo", all.Count, Path.GetFileName(filePath));
-            _logger.LogInformation("Exported {Count} download profiles to {FilePath}", all.Count, filePath);
+            var profiles = selected == null ? (await _profiles.GetAllProfilesAsync()).ToList() : [selected];
+            await ProfilePortabilityService.ExportToFileAsync(profiles, filePath);
+            StatusMessage = Loc.F("DownloadProfiles.ExportedProfileSTo", profiles.Count, Path.GetFileName(filePath));
+            _logger.LogInformation("Exported {Count} download profiles to {FilePath}", profiles.Count, filePath);
         }
         catch (Exception ex)
         {

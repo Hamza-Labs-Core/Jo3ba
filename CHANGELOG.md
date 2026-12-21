@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.17] - 2026-12-21
+
+### Added
+
+- Export one download profile with the arrow on its row in **Settings → Quality & formats**.
+- Share a custom download from **Settings → Downloads → Custom downloads**. Matching profiles and mirrors
+  are looked up by name on the destination installation.
+- Import or export a saved FFmpeg preset in **Convert format…**. Shared files support basic encoding arguments.
+  Imports add a numbered copy when a name is already taken.
+
 ## [1.0.0-beta.16] - 2026-12-21
 
 ### Added
