@@ -72,11 +72,15 @@ public sealed class LibraryVideoRemover
     }
 
     /// <summary>How many files removing these videos with their files would delete, and their size.</summary>
-    public Task<VideoFilesPlan> PlanAsync(IReadOnlyCollection<int> videoIds, CancellationToken cancellationToken = default) =>
+    public async Task<VideoFilesPlan> PlanAsync(IReadOnlyCollection<int> videoIds, CancellationToken cancellationToken = default) =>
+        (await PreviewAsync(videoIds, cancellationToken).ConfigureAwait(false)).Summary;
+
+    internal Task<(VideoFilesPlan Summary, Dictionary<string, long> Paths)> PreviewAsync(
+        IReadOnlyCollection<int> videoIds, CancellationToken cancellationToken) =>
         Task.Run(async () =>
         {
             var (videos, usedElsewhere) = await LoadAsync(videoIds, cancellationToken).ConfigureAwait(false);
-            var files = 0;
+            var paths = new Dictionary<string, long>(StringComparer.Ordinal);
             var shared = 0;
             long bytes = 0;
             var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -86,26 +90,31 @@ public sealed class LibraryVideoRemover
                 var owned = FilesOf(video, _downloadFolder());
                 foreach (var file in owned.Files.Where(counted.Add))
                 {
-                    if (usedElsewhere.Contains(file))
+                    if (usedElsewhere.Contains(file) || (owned.VideoFile != null && usedElsewhere.Contains(owned.VideoFile)))
                     {
                         shared++;
                         continue;
                     }
 
-                    files++;
-                    bytes += SizeOf(file);
+                    paths[file] = SizeOf(file);
+                    bytes += paths[file];
                 }
             }
 
-            return new VideoFilesPlan(videos.Count, files, bytes, shared);
+            return (new VideoFilesPlan(videos.Count, paths.Count, bytes, shared), paths);
         }, cancellationToken);
 
     /// <summary>Removes the videos from the library; with <paramref name="deleteFiles"/> also their files.</summary>
-    public async Task<VideoRemovalResult> RemoveAsync(
+    public Task<VideoRemovalResult> RemoveAsync(
         IReadOnlyCollection<int> videoIds,
         bool deleteFiles,
         IProgress<BatchOperationProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RemoveAsync(videoIds, deleteFiles, progress, cancellationToken, null);
+
+    internal async Task<VideoRemovalResult> RemoveAsync(
+        IReadOnlyCollection<int> videoIds, bool deleteFiles, IProgress<BatchOperationProgress>? progress,
+        CancellationToken cancellationToken, IReadOnlyDictionary<string, long>? confirmedFiles)
     {
         _logger.LogInformation("Removing {Count} videos from the library: DeleteFiles={DeleteFiles}", videoIds.Count, deleteFiles);
         var (videos, usedElsewhere) = await LoadAsync(videoIds, cancellationToken).ConfigureAwait(false);
@@ -128,7 +137,7 @@ public sealed class LibraryVideoRemover
 
             if (deleteFiles)
             {
-                var outcome = await Task.Run(() => DeleteFiles(video, usedElsewhere), cancellationToken).ConfigureAwait(false);
+                var outcome = await Task.Run(() => DeleteFiles(video, usedElsewhere, confirmedFiles), cancellationToken).ConfigureAwait(false);
                 trashed += outcome.Trashed;
                 deleted += outcome.Deleted;
                 freed += outcome.Bytes;
@@ -362,13 +371,16 @@ public sealed class LibraryVideoRemover
         // A file another library video still uses (the same download listed twice) is never deleted
         var idSet = ids.ToHashSet();
         var others = await context.Videos.AsNoTracking()
-            .Where(v => !idSet.Contains(v.Id) && (v.FilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null))
-            .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath })
+            .Where(v => !idSet.Contains(v.Id) && (v.FilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.PartialFilePath != null))
+            .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var downloadFolder = _downloadFolder();
+        var subtitles = await context.SubtitleFiles.AsNoTracking().Where(s => !idSet.Contains(s.VideoId))
+            .Select(s => s.FilePath).ToListAsync(cancellationToken).ConfigureAwait(false);
         var usedElsewhere = others
-            .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath })
+            .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath })
+            .Concat(subtitles)
             .Select(p => FullPath(p, downloadFolder))
             .Where(p => p != null)
             .Select(p => p!)
@@ -407,11 +419,17 @@ public sealed class LibraryVideoRemover
 
     private sealed record FileOutcome(string? Problem, int Trashed, int Deleted, long Bytes);
 
-    private FileOutcome DeleteFiles(Video video, HashSet<string> usedElsewhere)
+    private FileOutcome DeleteFiles(Video video, HashSet<string> usedElsewhere, IReadOnlyDictionary<string, long>? confirmedFiles)
     {
         var (videoFile, files, problem) = FilesOf(video, _downloadFolder());
+        if (videoFile != null && usedElsewhere.Contains(videoFile))
+            return new FileOutcome(null, 0, 0, 0);
         if (problem != null)
             return new FileOutcome(problem, 0, 0, 0);
+
+        if (confirmedFiles != null && files.Any(file => !usedElsewhere.Contains(file) &&
+            (!confirmedFiles.TryGetValue(file, out var expected) || expected != SizeOf(file))))
+            return new FileOutcome(Loc.T("Library.SourceChanged"), 0, 0, 0);
 
         int trashed = 0, deleted = 0;
         long bytes = 0;
@@ -433,6 +451,8 @@ public sealed class LibraryVideoRemover
             try
             {
                 var size = SizeOf(file);
+                if (confirmedFiles != null && (!confirmedFiles.TryGetValue(file, out var expected) || expected != size))
+                    return new FileOutcome(Loc.T("Library.SourceChanged"), trashed, deleted, bytes);
                 var outcome = _trash.Delete(file);
                 bytes += size;
                 if (outcome == TrashOutcome.Trashed)
@@ -446,12 +466,13 @@ public sealed class LibraryVideoRemover
             {
                 failures.Add($"{Path.GetFileName(file)}: {ex.Message}");
                 _logger.LogWarning("Could not delete {File} of VideoId={VideoId}: {Error}", file, video.Id, ex.Message);
+                if (file == videoFile)
+                    break;
             }
         }
 
-        // The video file is what matters: while it is there the video stays in the library
-        if (videoFile != null && File.Exists(videoFile) && !usedElsewhere.Contains(videoFile) &&
-            (_mayDelete == null || _mayDelete(videoFile)))
+        if (failures.Count != 0 || (videoFile != null && File.Exists(videoFile) &&
+            (_mayDelete == null || _mayDelete(videoFile))))
             return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
 
         return new FileOutcome(null, trashed, deleted, bytes);

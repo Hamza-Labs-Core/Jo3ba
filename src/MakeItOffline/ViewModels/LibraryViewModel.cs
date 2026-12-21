@@ -1440,6 +1440,18 @@ public partial class LibraryViewModel : ViewModelBase
 
     public bool IsRemoveChannelConfirmOpen => ChannelPendingRemoval != null;
 
+    private SourceRemovalViewModel? _sourceRemoval;
+    public SourceRemovalViewModel SourceRemoval => _sourceRemoval ??= new(
+        () => _contextFactory, _logger, () => DownloadService.AppDownloadFolder(CurrentSettings), async (source, removed) =>
+        {
+            if (removed && source is Channel channel && SelectedChannel?.Id == channel.Id)
+                SelectedChannel = null;
+            if (removed && source is Playlist playlist && PlaylistFilter?.Id == playlist.Id)
+                PlaylistFilter = null;
+            await LoadChannelsAsync();
+            await LoadPageAsync(1);
+        });
+
     /// <summary>Ask before removing a channel from the library unless confirmation prompts are disabled in Settings.</summary>
     [RelayCommand]
     private async Task RequestRemoveChannelAsync(Channel? channel)

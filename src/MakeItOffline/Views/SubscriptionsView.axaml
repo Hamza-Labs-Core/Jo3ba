@@ -348,6 +348,7 @@
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
@@ -511,6 +512,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.RemoveItAndItsVideos}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -586,6 +588,7 @@
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <StackPanel Spacing="6">
@@ -705,6 +708,7 @@
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemoveChannelCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -783,6 +787,7 @@
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
@@ -932,6 +937,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Subscriptions.RemoveItAndItsVideos}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -1003,6 +1009,7 @@
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <StackPanel Spacing="6">
@@ -1120,6 +1127,7 @@
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RequestRemovePlaylistCommand}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).SourceRemoval.RequestCommand}" CommandParameter="{Binding}" />
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
@@ -1719,6 +1727,7 @@
         </Panel>
 
         <!-- Channel Details Dialog -->
+        <controls:SourceRemovalPanel Grid.RowSpan="6" DataContext="{Binding SourceRemoval}" />
         <!-- Remove From Library Confirmation -->
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsRemoveConfirmOpen}"
                Background="{DynamicResource OverlayBackgroundBrush}">

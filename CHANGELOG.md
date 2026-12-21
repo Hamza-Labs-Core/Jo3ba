@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.7] - 2026-12-20
+
+### Added
+
+- Choose **Remove and delete files…** for a channel or playlist in **Subscriptions** or the **Library** sidebar.
+  Check how many videos and files will go and how much space the files take before confirming. **Remove from
+  library…** still keeps the files.
+- Shared videos, their dubbed tracks and subtitles, and unrelated files are kept. If a file is in use, the
+  channel or playlist stays in the library so you can try again.
+
 ## [1.0.0-beta.6] - 2026-12-20
 
 ### Changed

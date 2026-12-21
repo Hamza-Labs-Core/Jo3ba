@@ -679,6 +679,10 @@ public partial class SubscriptionsViewModel : ViewModelBase
         ? Loc.T("Subscriptions.RemovePlaylistFromLibrary")
         : Loc.T("Library.RemoveChannelFromLibrary");
 
+    private SourceRemovalViewModel? _sourceRemoval;
+    public SourceRemovalViewModel SourceRemoval => _sourceRemoval ??= new(
+        () => DbFactory, _logger, () => AppDownloadFolder, (_, _) => RefreshAsync());
+
     [RelayCommand]
     private async Task RequestRemoveChannelAsync(Channel? channel)
     {

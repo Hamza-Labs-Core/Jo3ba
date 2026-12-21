@@ -248,6 +248,25 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemoveWithFiles_ShouldPreviewBeforeRemovingASubscription()
+    {
+        await SubscribeAsync("https://www.youtube.com/@confirmfiles", "Fake confirmfiles");
+        const string menu = "row:Fake confirmfiles >> More actions for Fake confirmfiles";
+        await app.RunAsync("menu", menu, "Remove and delete files…");
+        await app.RunAsync("wait", "button:Remove and delete files", "--enabled");
+        (await app.RunAsync("text")).Should().Contain("Files to delete").And.Contain("permanently deleted");
+        await app.RunAsync("click", "button:Cancel");
+        await app.RunAsync("wait", "row:Fake confirmfiles");
+
+        await app.RunAsync("menu", menu, "Remove and delete files…");
+        await app.RunAsync("wait", "button:Remove and delete files", "--enabled");
+        await app.RunAsync("click", "button:Remove and delete files");
+        await app.RunAsync("wait", "row:Fake confirmfiles", "--gone");
+        await using var db = app.OpenDatabase();
+        (await db.Channels.AnyAsync(c => c.Name == "Fake confirmfiles")).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task RemoveFromLibrary_ShouldAskFirstThenRemoveTheChannel()
     {
         await SubscribeAsync("https://www.youtube.com/@removeme", "Fake removeme");
