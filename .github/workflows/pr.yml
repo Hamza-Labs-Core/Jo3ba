@@ -21,6 +21,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check Tartube comparison rows and totals
+        run: python3 scripts/check_tartube_parity.py
+
       - name: Setup .NET 9
         uses: actions/setup-dotnet@v4
         with:

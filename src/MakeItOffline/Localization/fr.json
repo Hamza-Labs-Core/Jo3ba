@@ -3453,6 +3453,8 @@
   "ContainerDetails.Playlist": "Playlist",
   "ContainerDetails.Loading": "Lecture…",
   "ContainerDetails.NoLongerExists": "Il n'est plus dans la bibliothèque.",
+  "Action.PlayOnline": "Lire en ligne",
+  "VideoPlayer.OnlineUnavailable": "Aucun flux lisible trouvé. Faites un clic droit sur la vidéo dans la bibliothèque et choisissez Ouvrir dans le navigateur.",
   "DownloadAndWatch.MenuItem": "Télécharger et regarder",
   "DownloadAndWatch.MenuTip": "Le télécharger et commencer à le lire dans le lecteur intégré pendant le téléchargement",
   "DownloadAndWatch.NoAddress": "Cette vidéo n'a pas d'adresse web à télécharger.",

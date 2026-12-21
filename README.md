@@ -13,11 +13,11 @@
 [![Build](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml)
 [![PR Checks](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml)
 [![Release](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.14-blue)](docs/releases/v1.0.0-beta.14.md)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.15-blue)](docs/releases/v1.0.0-beta.15.md)
 
 Jo3ba (جعبة, a quiver or pouch) is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 
-**Coming from Tartube?** Jo3ba covers the same ground: channels and playlists you follow, checks for new videos, a download queue and a local video database. It can import your Tartube database. [docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) lists, feature by feature, what's done, what's partial and what's still missing.
+**Coming from Tartube?** Jo3ba can import your Tartube database. Check the [feature comparison](docs/TARTUBE-PARITY.md) for differences in playback, livestreams, file handling and settings.
 
 **New to this kind of app?** Paste a link to download a video. Or subscribe to a channel, and the app checks it for new videos and downloads them for you. Everything you download lands in a library you can search, sort and play.
 
