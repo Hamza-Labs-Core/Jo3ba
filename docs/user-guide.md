@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.16.
+This guide covers Jo3ba 1.0.0-beta.17.
 
 ## Contents
 
@@ -138,6 +138,13 @@ downloads. Make them in **Settings → Downloads → Custom downloads** with **A
   count), optionally in the languages you type (`en, fr`);
 - **Livestreams**: all videos, leave out livestreams, or only livestreams.
 
+Choose **Export…** on a custom download to save just that set as a Jo3ba JSON file. On the other
+installation, use **Import…** next to **Add a custom download**. The file keeps the rules and names of
+linked profiles and mirrors. It leaves out database IDs, mirror addresses and credentials. Each named
+profile or mirror must have one match on the destination. Import the profile or set up the mirror first
+if needed. The imported set gets a new ID and a numbered name if the old name is taken. This leaves
+existing queued downloads alone.
+
 To run one, choose **Custom download…** in the menu of a channel, a playlist or a library folder (a folder takes its
 subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. Pick
 the custom download and click **Run custom download**. Each video is queued as a download of its own. A video that the
@@ -226,7 +233,8 @@ Download profiles**.
   - To cut sponsor reads and other SponsorBlock segments, choose **Remove segments** under SponsorBlock. Removing
     chapters or segments changes the file itself.
 - **File names** set how downloaded files are named. See [File names](#file-names).
-- **Export…** and **Import…** save profiles to a JSON file and read them back.
+- The export arrow on a profile row saves just that profile. **Export…** above the list saves all profiles.
+  Use **Import…** to read either JSON file.
 
 Without a profile, downloads follow **Settings → Quality & formats → Video quality** and the other settings.
 Choose a profile when adding a download, or give a channel or playlist its own with **Download profile…** in its
@@ -375,6 +383,16 @@ Right-click a video for **Play** or **Play online**, **Open in built-in player**
 **Create clips…** and **Remove slices…** (both need FFmpeg), **Mark as downloaded**
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
 **Remove from library…**.
+
+To share one saved FFmpeg preset, open **Convert format…**, choose the saved preset, and click **Export…**
+beside **Output preset**. Save any changes before exporting. Use **Import…** there to load a Jo3ba preset.
+It is selected for review. Conversion starts only when you request it. Name conflicts produce numbered
+copies. The preset includes its codecs, quality settings, speed and file-name ending. Portable arguments
+are limited to encoder presets, fast start, deadline, CRF, CPU use, audio and video quality, thread count
+and bitrates. Other arguments cause an error so you can save a separate preset without them.
+
+Jo3ba accepts its own custom download and FFmpeg JSON files up to 64 KiB. Tartube JSON files use a
+different format.
 
 **Tag with** works like marks of your own (Tartube's Mark video menu, with your own marks): it lists your tags, the
 video's own ticked, and a click ticks or unticks one. It lists the video's tags and your most used ones, up to 15; use

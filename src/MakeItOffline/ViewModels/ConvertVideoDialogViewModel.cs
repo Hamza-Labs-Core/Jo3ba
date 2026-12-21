@@ -185,6 +185,62 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         StatusText = Loc.F("ConvertVideoDialog.OptionSetSaved", set.Name);
     }
 
+    [RelayCommand]
+    private async Task ExportOptionSetAsync()
+    {
+        if (SelectedOptionSet is not { } set || IsConverting)
+            return;
+        try
+        {
+            var json = SavedOptionFiles.Export(set);
+            var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ExportFFmpeg"), "ffmpeg-options.json");
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            await SavedOptionFiles.SaveAsync(path, json);
+            IsError = false;
+            StatusText = Loc.F("OptionFile.Exported", set.Name);
+        }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusText = Loc.F("Library.ExportFailed", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportOptionSetAsync()
+    {
+        if (GetSettings() is not { } settings || IsConverting)
+            return;
+        try
+        {
+            var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ImportFFmpeg"));
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            var set = SavedOptionFiles.ImportFFmpeg(await SavedOptionFiles.LoadAsync(path), settings);
+            settings.FFmpegOptionSets ??= [];
+            settings.FFmpegOptionSets.Add(set);
+            try
+            {
+                await SaveSettings(settings);
+            }
+            catch
+            {
+                settings.FFmpegOptionSets.Remove(set);
+                throw;
+            }
+            Presets.Add(set.ToPreset());
+            SelectedPreset = Presets[^1];
+            IsError = false;
+            StatusText = Loc.F("OptionFile.Imported", set.Name);
+        }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusText = Loc.F("DataTransfer.TheImportFailed", ex.Message);
+        }
+    }
+
     /// <summary>Deletes the chosen saved option set.</summary>
     [RelayCommand(CanExecute = nameof(IsOptionSetSelected))]
     private async Task DeleteOptionSetAsync()
