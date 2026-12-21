@@ -121,6 +121,42 @@ public sealed class BatchLimiterTests : IAsyncLifetime
     }
 
     [Fact]
+    public void ReservedWorker_ShouldCountAgainstBothLimitsBeforeItsTerminalIsReady()
+    {
+        var reserved = Item(DownloadStatus.Queued);
+        var waiting = Item(DownloadStatus.Queued);
+        DownloadItem[] items = [Item(DownloadStatus.Complete), reserved, waiting];
+        bool IsReserved(DownloadItem item) => item == reserved;
+
+        BatchLimiter.MayStart(new BatchLimits(MaxVideos: 2), items, IsReserved).Should().BeFalse();
+        BatchLimiter.MayStart(new BatchLimits(MaxAtOnce: 1), items, IsReserved).Should().BeFalse();
+        BatchLimiter.MayStart(new BatchLimits(MaxVideos: 2), items, _ => false).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Queue_ShouldKeepTheLimitWhenAnEarlyItemFinishesBeforeTheBatchIsFullyQueued()
+    {
+        Task? earlyCheck = null;
+        _queue.QueueItems.CollectionChanged += (_, _) =>
+        {
+            if (earlyCheck != null || _queue.QueueItems.Count != 1)
+                return;
+
+            // Simulate a completion and the processor's limit check between two inserts.
+            _queue.QueueItems[0].Status = DownloadStatus.Complete;
+            earlyCheck = _queue.EnforceBatchLimitsAsync();
+        };
+
+        var urls = new[] { "https://example.com/first", "https://example.com/second" };
+        var batch = await _queue.AddBatchToQueueAsync(urls, null, new BatchLimits(MaxVideos: 1));
+        await earlyCheck!;
+
+        batch.Queued.Should().Be(2);
+        batch.Stop!.RemovedUrls.Should().Equal(urls[1]);
+        _queue.QueueItems.Should().ContainSingle().Which.Url.Should().Be(urls[0]);
+    }
+
+    [Fact]
     public async Task Queue_AtTheLimit_ShouldRemoveTheBatchsWaitingVideosAndSayItOnce()
     {
         var other = await _queue.AddBatchToQueueAsync(["https://example.com/other1", "https://example.com/other2"], null, new BatchLimits(MaxVideos: 5));

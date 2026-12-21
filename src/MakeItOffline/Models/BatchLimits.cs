@@ -109,6 +109,9 @@ public sealed class DownloadBatch
 {
     private int _stopping;
 
+    // The processor may run between any two inserts, even before the first one.
+    internal volatile bool IsQueueing;
+
     public DownloadBatch(BatchLimits limits, DateTime startedUtc)
     {
         Limits = limits;

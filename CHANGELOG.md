@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   address. Existing videos, the download folder and playlist settings stay in place. Jo3ba checks for invalid
   addresses and warns if another playlist already uses the address.
 
+### Fixed
+
+- Scheduled downloads now keep each channel’s video limit when downloads finish while the queue is still
+  filling or a download is waiting for a terminal.
+
 ## [1.0.0-beta.7] - 2026-12-20
 
 ### Added
