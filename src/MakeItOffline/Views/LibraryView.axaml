@@ -1428,6 +1428,10 @@
                     <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadOptions.EditCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.FormatsAndSubtitles}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ChooseFormatsCommand}"
+                              CommandParameter="{Binding}"
+                              IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).StartCustomDownloadCommand}"
                               CommandParameter="{Binding}"
@@ -2000,6 +2004,10 @@
                       <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadOptions.EditCommand}"
                                 CommandParameter="{Binding}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.FormatsAndSubtitles}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ChooseFormatsCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).StartCustomDownloadCommand}"
                                 CommandParameter="{Binding}"

@@ -13,7 +13,7 @@
 [![Build](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml)
 [![PR Checks](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml)
 [![Release](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.10-blue)](docs/releases/v1.0.0-beta.10.md)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.11-blue)](docs/releases/v1.0.0-beta.11.md)
 
 Jo3ba (جعبة, a quiver or pouch) is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 

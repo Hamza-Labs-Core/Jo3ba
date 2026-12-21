@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.11] - 2026-12-21
+
+### Added
+
+- Right-click a video in the library list or gallery and choose **Formats and subtitles…** to see available
+  formats and subtitle languages. You can pick a format and written or auto-generated subtitles for one download.
+
+### Fixed
+
+- **Download anyway** now keeps your choices when Jo3ba detects a duplicate.
+
 ## [1.0.0-beta.10] - 2026-12-21
 
 ### Added

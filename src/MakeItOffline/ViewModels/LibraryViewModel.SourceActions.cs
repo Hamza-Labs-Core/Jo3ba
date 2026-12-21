@@ -18,6 +18,17 @@ public partial class LibraryViewModel
     /// <summary>Copies text; replaced in tests so they never touch the clipboard.</summary>
     internal Func<string?, Task<bool>> CopyTextAsync { get; set; } = AppLog.CopyAsync;
 
+    internal event Action<string>? FormatPickerRequested;
+
+    [RelayCommand]
+    private void ChooseFormats(Video? video)
+    {
+        if (Uri.TryCreate(video?.Url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+            FormatPickerRequested?.Invoke(video!.Url);
+        else
+            ShowResult(Loc.T("MainWindow.EnterAVideoURLFirst"), isError: true);
+    }
+
     /// <summary>Raised with the videos to run a custom download on, and their name for the chooser.</summary>
     public event Action<CustomDownloadTargets, string>? CustomDownloadRequested;
 

@@ -4,13 +4,13 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 148 Done (95%), 7 Partial, 0 Missing.**
+**155 Tartube features checked: 149 Done (96%), 6 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 56 | 2 | 0 | 97% |
+| [Downloading](#downloading) | 58 | 57 | 1 | 0 | 98% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 22 | 0 | 0 | 100% |
 | [Library and organisation](#library-and-organisation) | 30 | 30 | 0 | 0 | 100% |
 | [Search](#search) | 5 | 5 | 0 | 0 | 100% |
@@ -19,7 +19,7 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
 | [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **148** | **7** | **0** | **95%** |
+| **Total** | **155** | **149** | **6** | **0** | **96%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,12 +29,11 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
-| 2 | Watching in another player doesn't mark a video as watched | PL4 |
-| 3 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
-| 4 | No log viewer in the app | ST10 |
-| 5 | No file-name template per file type | ST4 |
-| 6 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
+| 1 | Watching in another player doesn't mark a video as watched | PL4 |
+| 2 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
+| 3 | No log viewer in the app | ST10 |
+| 4 | No file-name template per file type | ST4 |
+| 5 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
 
 ### How this was checked
 
@@ -88,7 +87,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL26 | SponsorBlock (mark or remove) | `mainapp.py`: `sblock_fetch_flag`, `custom_sblock_mirror`; `media.Video.slice_list` | Done | `DownloadService.cs`; Settings → Quality & formats, per profile; `tests/.../DownloadSponsorBlockTests.cs` | Needs FFmpeg. |
 | DL27 | Download comments | `options.py`: `check_fetch_comments`, `dl_fetch_comments`, `store_comments_in_db` | Done | `--write-comments` with `--extractor-args youtube:max_comments=N` (`Services/VideoComments.cs`); Settings → Downloads (Video comments, Most comments per video); **Get comments** in a video's menu; `tests/.../CommentsAndExportTests.cs`, `tests/.../VideoCommentsTests.cs` | Saved in the `.info.json` next to the video, like `dl_fetch_comments`; shown by LI26. Off by default; 500 per video by default (0 = all). Not stored in the database (`store_comments_in_db`): the file goes with the video. |
 | DL28 | Live chat as a subtitle track | `options.py`: `subs_lang_list` (`live_chat`) | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
-| DL29 | List formats and subtitles before downloading | Menus **Available formats**, **Available subtitles**; `mainwin.FormatsSubsDialogue` | Partial | `Services/FormatListingService.cs` (yt-dlp `-J`); **List Formats** in Add Download → **Format for this download** and **Subtitles for this download**; `DownloadService.ApplyPickedChoices`; `tests/.../FormatListingServiceTests.cs`; `tests/MakeItOffline.Cli.Tests/AddDownloadChoiceTests.cs` | Pick one format (a picture without sound gets the best sound) and tick written or auto-generated subtitle languages, for that download only, ahead of its profile. Kept across restarts with the queued download. In Add Download only, not from a video in the library. |
+| DL29 | List formats and subtitles before downloading | Menus **Available formats**, **Available subtitles**; `mainwin.FormatsSubsDialogue` | Done | `Services/FormatListingService.cs`, `Views/LibraryView.axaml`, `DownloadService.ApplyPickedChoices`, `tests/MakeItOffline.Cli.Tests/AddDownloadChoiceTests.cs`, `DuplicateTests.cs` | Use **List Formats** in Add Download or **Formats and subtitles…** on a library video. Picks override the profile for one download and survive duplicate confirmation and queue restarts. Video-only formats get the best available audio. |
 | DL30 | Refresh metadata without downloading again | Menu **Reload metadata** (`mainwin.py`) | Done | `Services/MetadataRefreshService.cs`; Library menus; `tests/.../MetadataRefreshServiceTests.cs` | |
 | DL31 | Stop a check after N known videos | `mainapp.py`: `operation_check_limit`, `operation_download_limit`, `operation_limit_flag` | Done | `Services/KnownVideoLimit.cs`; `SubscriptionService.PlaylistKnownVideoLimit`; Settings → Subscriptions (**Also for playlists**); `tests/.../KnownVideoLimitTests.cs` | Channels, and playlists when switched on. Jo3ba downloads a channel or playlist from what its check found, so the limit also ends the download there. |
 | DL32 | yt-dlp download archive | `mainapp.py`: `allow_ytdl_archive_flag`; `options.py`: `force_write_archive` | Done | `--download-archive`; Settings → Downloads; `tests/.../DownloadArchiveTests.cs` | |

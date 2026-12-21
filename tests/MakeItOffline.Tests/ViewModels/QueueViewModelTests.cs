@@ -463,6 +463,25 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public async Task LibraryFormats_DuplicateConfirmationKeepsOnlyTheCurrentDownloadsChoices()
+    {
+        var vm = WithDuplicates(Duplicate("C:/x/Known.mp4"));
+        var choices = new DownloadChoices(FormatSelector: "137+bestaudio/137", SubtitleLanguages: "fr", AutoSubtitles: true);
+        const string url = "https://youtu.be/known000001";
+        (await vm.WarnIfDuplicateAsync(url, VpnRoutes.Direct, null, choices, "chosen")).Should().BeTrue();
+        await vm.DownloadAnywayCommand.ExecuteAsync(null);
+        _mockQueueManager.Verify(q => q.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Direct, null,
+            null, false, "chosen", choices), Times.Once);
+
+        await vm.WarnIfDuplicateAsync(url, VpnRoutes.Direct, null, choices, "chosen");
+        vm.NewUrl = "https://youtu.be/other000001";
+        vm.HasDuplicateWarning.Should().BeFalse();
+        await vm.AddUrlCommand.ExecuteAsync(null);
+        await vm.DownloadAnywayCommand.ExecuteAsync(null);
+        _mockQueueManager.Verify(q => q.AddToQueueAsync("https://youtu.be/other000001", DownloadPriority.Normal, VpnRoutes.Direct), Times.Once);
+    }
+
+    [Fact]
     public async Task DownloadAnyway_ShouldQueueIt()
     {
         var viewModel = WithDuplicates(Duplicate("C:/x/Known.mp4"));

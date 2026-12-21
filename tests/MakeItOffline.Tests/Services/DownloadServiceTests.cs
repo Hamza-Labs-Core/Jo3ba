@@ -79,6 +79,21 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LibraryFormats_UnavailableInheritedRouteShouldStopBeforeListing()
+    {
+        var repo = new Mock<IVideoRepository>();
+        var item = new DownloadItem { Url = "https://example.invalid/library" };
+        repo.Setup(r => r.GetDownloadDefaultsAsync(item.Url)).ReturnsAsync(new LibraryDownloadDefaults("Channel", "Unavailable", null, null));
+        var service = CreateService(videoRepository: repo.Object);
+
+        var (choices, error) = await service.ListFormatsAsync(item, CancellationToken.None);
+
+        choices.Formats.Should().BeEmpty();
+        error.Should().Contain("Unavailable");
+        item.ActiveVpnRoute.Should().Be("Unavailable");
+    }
+
+    [Fact]
     public async Task ClassicDownload_FailureNeverReadsOrWritesLibrary()
     {
         var repo = new Mock<IVideoRepository>(MockBehavior.Strict);
