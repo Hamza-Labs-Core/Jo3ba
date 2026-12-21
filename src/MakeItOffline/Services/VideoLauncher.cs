@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 
@@ -14,8 +15,8 @@ namespace MakeItOffline.Avalonia.Services;
 /// Settings → General → Playback. The built-in player is opened by the view (<c>Views/VideoPlayback</c>).
 /// </summary>
 /// <remarks>
-/// Jo3ba can't see how far a video was watched in another program, so it doesn't mark it watched or save where
-/// you stopped. Each method returns a message for the person when the video could not be played, or null.
+/// A successful launch marks only the first playable library video watched. Another program cannot tell
+/// Jo3ba where playback stopped or whether the rest of a playlist played.
 /// </remarks>
 public sealed class VideoLauncher
 {
@@ -23,6 +24,7 @@ public sealed class VideoLauncher
     public static string ErrorTitle => Loc.T("Player.CouldNotPlayTitle");
 
     private readonly AppSettings _settings;
+    private readonly IVideoStateService _videoState;
     private readonly ILoggerService _logger;
     private readonly Func<string, bool> _fileExists;
     private readonly Func<string, bool> _directoryExists;
@@ -30,12 +32,14 @@ public sealed class VideoLauncher
 
     public VideoLauncher(
         AppSettings settings,
+        IVideoStateService videoState,
         ILoggerService? logger = null,
         Func<string, bool>? fileExists = null,
         Func<string, bool>? directoryExists = null,
         Action<ProcessStartInfo>? start = null)
     {
         _settings = settings;
+        _videoState = videoState;
         _logger = logger ?? LoggerService.ForContext<VideoLauncher>();
         _fileExists = fileExists ?? File.Exists;
         _directoryExists = directoryExists ?? Directory.Exists;
@@ -59,10 +63,13 @@ public sealed class VideoLauncher
     /// whole list in random order for Shuffle. Videos whose file is missing are left out.
     /// </summary>
     /// <remarks>At most <see cref="MaxFiles"/> files, and fewer when their paths together pass <see cref="MaxCommandLength"/>.</remarks>
-    public IReadOnlyList<string> FilesFor(IReadOnlyList<Video> videos, int startIndex, bool shuffle, Random? random = null)
+    public IReadOnlyList<string> FilesFor(IReadOnlyList<Video> videos, int startIndex, bool shuffle, Random? random = null) =>
+        PrepareFiles(videos, startIndex, shuffle, random).Files;
+
+    private (IReadOnlyList<string> Files, int FirstId) PrepareFiles(IReadOnlyList<Video> videos, int startIndex, bool shuffle, Random? random = null)
     {
         if (videos.Count == 0)
-            return [];
+            return ([], 0);
 
         IEnumerable<Video> order;
         if (shuffle)
@@ -77,6 +84,7 @@ public sealed class VideoLauncher
         }
 
         var files = new List<string>();
+        var firstId = 0;
         var length = 0;
         foreach (var video in order)
         {
@@ -85,11 +93,13 @@ public sealed class VideoLauncher
                 continue;
             if (files.Count > 0 && (files.Count >= MaxFiles || length + path.Length + 3 > MaxCommandLength))
                 break;
+            if (files.Count == 0)
+                firstId = video.Id;
             files.Add(path);
             length += path.Length + 3;
         }
 
-        return files;
+        return (files, firstId);
     }
 
     /// <summary>
@@ -98,39 +108,47 @@ public sealed class VideoLauncher
     /// program gets the list, so Play All and Shuffle work in players that take several files; the default app
     /// always gets one video.
     /// </summary>
-    public string? Play(IReadOnlyList<Video> videos, int startIndex = 0, bool shuffle = false, bool playAll = false)
+    public Task<string?> PlayAsync(IReadOnlyList<Video> videos, int startIndex = 0, bool shuffle = false, bool playAll = false) =>
+        LaunchAsync(Choice, videos, startIndex, shuffle, playAll);
+
+    /// <summary>Opens one video in the app the system uses for video files.</summary>
+    public Task<string?> OpenWithDefaultAppAsync(Video video) =>
+        LaunchAsync(VideoPlayerChoice.SystemDefault, [video], 0, false, false);
+
+    private async Task<string?> LaunchAsync(VideoPlayerChoice player, IReadOnlyList<Video> videos, int startIndex, bool shuffle, bool playAll)
     {
         if (videos.Count == 0)
             return MissingFileMessage;
 
         var whole = playAll || shuffle;
         var list = whole ? videos : new[] { videos[Math.Clamp(startIndex, 0, videos.Count - 1)] };
-        var files = FilesFor(list, whole ? startIndex : 0, shuffle);
+        var (files, firstId) = PrepareFiles(list, whole ? startIndex : 0, shuffle);
         if (files.Count == 0)
         {
             _logger.LogWarning("Nothing to play: no video file found for {Count} video(s)", videos.Count);
             return MissingFileMessage;
         }
 
-        return Choice switch
+        var error = player switch
         {
             VideoPlayerChoice.SystemDefault => OpenFileWithDefaultApp(files[0]),
             VideoPlayerChoice.External => OpenWithPlayerProgram(files),
             _ => Loc.T("Player.BuiltInOpensInWindow")
         };
-    }
+        if (error != null || firstId <= 0)
+            return error;
 
-    /// <summary>Opens one video in the app the system uses for video files.</summary>
-    public string? OpenWithDefaultApp(Video video)
-    {
-        var path = VideoPlayerService.ResolveVideoFilePath(video.FilePath, _settings.DownloadFolder);
-        if (path == null || !_fileExists(path))
+        try
         {
-            _logger.LogWarning("Video file not found for {VideoId}", video.Id);
-            return MissingFileMessage;
+            await _videoState.SetWatchedAsync([firstId], true);
+        }
+        catch (Exception ex)
+        {
+            // The player is already running. A history failure must never cause a second launch.
+            _logger.LogError(ex, "Could not mark externally opened video {VideoId} watched", firstId);
         }
 
-        return OpenFileWithDefaultApp(path);
+        return null;
     }
 
     private static string MissingFileMessage => Loc.T("Player.VideoFileMissing");

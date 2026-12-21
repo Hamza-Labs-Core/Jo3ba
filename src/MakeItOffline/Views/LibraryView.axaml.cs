@@ -292,12 +292,6 @@ public partial class LibraryView : UserControl
         }
     }
 
-    private void OpenInDefaultPlayer(object? sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { CommandParameter: Video video })
-            VideoPlayback.OpenWithDefaultApp(video);
-    }
-
     private void OnAttachedToLogicalTree(object? sender, LogicalTreeAttachmentEventArgs e)
     {
         // Find the ListBox and ScrollViewers in the visual tree

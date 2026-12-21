@@ -2562,7 +2562,7 @@
   "Subscriptions.Export": "Exportar…",
   "General.Playback": "Reproducción",
   "General.Player": "Reproducir vídeos con",
-  "General.PlayerHint": "Lo que se abre al pulsar Reproducir, Reproducir todo o Aleatorio. Solo el reproductor integrado guarda dónde te quedaste y marca los vídeos como vistos.",
+  "General.PlayerHint": "El reproductor integrado guarda la posición y marca el vídeo como visto al llegar al 90 %. Con otro reproductor, se marca al abrirlo. En Reproducir todo o Aleatorio solo se marca el primer vídeo.",
   "General.PlayerProgram": "Programa reproductor",
   "General.PlayerProgramHint": "El programa que reproduce los vídeos, como mpv, VLC, MPC-HC o IINA.",
   "General.PlayersFound": "Reproductores encontrados en este equipo",

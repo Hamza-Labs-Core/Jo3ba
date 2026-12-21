@@ -1591,6 +1591,8 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Check all subscriptions, each as its own operation, as the Subscriptions screen does (for the tray).</summary>
     public Task CheckAllSubscriptionsAsync() => _subscriptionsViewModel.CheckAllNowCommand.ExecuteAsync(null);
 
+    internal Task RefreshLibraryAfterPlaybackAsync() => _libraryViewModel.RefreshCurrentPageAsync();
+
     [RelayCommand]
     private void NavigateToLibrary()
     {

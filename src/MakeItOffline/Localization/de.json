@@ -2562,7 +2562,7 @@
   "Subscriptions.Export": "Exportieren…",
   "General.Playback": "Wiedergabe",
   "General.Player": "Videos abspielen mit",
-  "General.PlayerHint": "Was sich bei Abspielen, Alle abspielen oder Zufällig öffnet. Nur der eingebaute Player merkt sich die Stelle und markiert Videos als gesehen.",
+  "General.PlayerHint": "Der integrierte Player speichert die Position und markiert das Video ab 90 % als gesehen. Bei anderen Playern geschieht das beim Öffnen. Bei Alle abspielen oder Zufällig wird dann nur das erste Video markiert.",
   "General.PlayerProgram": "Player-Programm",
   "General.PlayerProgramHint": "Das Programm, das Videos abspielt, etwa mpv, VLC, MPC-HC oder IINA.",
   "General.PlayersFound": "Auf diesem Computer gefundene Player",

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MakeItOffline.Avalonia.Views;
@@ -32,17 +33,15 @@ public static class VideoPlayback
             return;
         }
 
-        Report(launcher.Play(videos, startIndex, shuffle, playAll));
+        Report(await launcher.PlayAsync(videos, startIndex, shuffle, playAll));
     }
 
-    /// <summary>Plays one video with the chosen player.</summary>
-    public static Task PlayAsync(Window owner, Video video) => PlayAsync(owner, [video]);
-
-    /// <summary>Opens one video in the system's default app, whatever player is chosen.</summary>
-    public static void OpenWithDefaultApp(Video video)
+    /// <summary>Queue and Find Duplicates play a single video outside the library view.</summary>
+    public static async Task PlayAsync(Window owner, Video video)
     {
-        if (CreateLauncher() is { } launcher)
-            Report(launcher.OpenWithDefaultApp(video));
+        await PlayAsync(owner, [video]);
+        if (video.Id > 0 && (owner.DataContext as MainWindowViewModel ?? owner.Owner?.DataContext as MainWindowViewModel) is { } main)
+            await main.RefreshLibraryAfterPlaybackAsync();
     }
 
     /// <summary>
@@ -62,7 +61,7 @@ public static class VideoPlayback
     {
         var services = App.ServiceProvider;
         return services?.GetService<AppSettings>() is { } settings
-            ? new VideoLauncher(settings, services.GetService<ILoggerService>())
+            ? new VideoLauncher(settings, services.GetRequiredService<IVideoStateService>(), services.GetService<ILoggerService>())
             : null;
     }
 

@@ -4,7 +4,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 149 Done (96%), 6 Partial, 0 Missing.**
+**155 Tartube features checked: 150 Done (97%), 5 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
@@ -15,11 +15,11 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Library and organisation](#library-and-organisation) | 30 | 30 | 0 | 0 | 100% |
 | [Search](#search) | 5 | 5 | 0 | 0 | 100% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 12 | 0 | 0 | 100% |
-| [Playback](#playback) | 4 | 3 | 1 | 0 | 75% |
+| [Playback](#playback) | 4 | 4 | 0 | 0 | 100% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
 | [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **149** | **6** | **0** | **96%** |
+| **Total** | **155** | **150** | **5** | **0** | **97%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,11 +29,10 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | Watching in another player doesn't mark a video as watched | PL4 |
-| 2 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
-| 3 | No log viewer in the app | ST10 |
-| 4 | No file-name template per file type | ST4 |
-| 5 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
+| 1 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
+| 2 | No log viewer in the app | ST10 |
+| 3 | No file-name template per file type | ST4 |
+| 4 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
 
 ### How this was checked
 
@@ -212,7 +211,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | ID | Feature | Tartube | Status | Jo3ba evidence | Missing / notes |
 |---|---|---|---|---|---|
 | PL1 | Play in the system's default player | `mainapp.TartubeApp.watch_video_in_player` | Done | **Play videos with** → System default app (Settings → General → Playback); **Open with default app** in Library menus | Doesn't record watch progress. Another program: see PL2 in [Not in Tartube](#not-in-tartube). |
-| PL4 | Watching a video marks it as watched | `mainwin.py`: **Play video** calls `mark_video_new(video, False)` | Partial | Marks watched at 90%; resumes; Continue watching view; `tests/.../WatchHistoryRepositoryTests.cs` | Only in the built-in player: a video opened in another program is not marked, as Tartube does. |
+| PL4 | Watching a video marks it as watched | `mainwin.py`: **Play video** calls `mark_video_new(video, False)` | Done | `Services/VideoLauncher.cs`, `Services/VideoStateService.cs`, `tests/.../ExternalPlayerTests.cs`, `InteractionTests.cs` | The built-in player marks watched at 90%. A successful external launch marks the first playable video watched and preserves the built-in resume position. |
 | PL6 | Watch online, on Invidious, HookTube or another front-end | Menus **Watch on website**, **Watch on Invidious**, **Watch on HookTube**; `mainapp.py`: `custom_invidious_mirror` | Done | `Services/MirrorService.cs`; Settings → Network; `tests/.../MirrorServiceTests.cs` | |
 | PL7 | Download and watch | Menu **Download and watch**; `mainapp.py`: `watch_after_dl_list` | Done | `Services/DownloadAndWatch.cs`; **Download and watch** in a video's menu in the Library; `tests/.../DownloadAndWatchTests.cs` | Queues the download first, then plays the stream yt-dlp gives in the built-in player while it downloads. Without a stream address the file plays when the download ends, as in Tartube. |
 
