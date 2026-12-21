@@ -34,6 +34,10 @@ public partial class SubscriptionService : ISubscriptionService
     private readonly IChannelAvatarService _avatarService;
     private readonly LivestreamBrowser? _livestreamBrowser;
     private readonly ILivestreamAlarm? _livestreamAlarm;
+    private readonly VideoThumbnailSaver _thumbnails;
+
+    /// <summary>The VPN route a check last succeeded on. Only a hint for which route to fetch pictures through.</summary>
+    private volatile string? _workingRoute;
 
     private string DownloadFolder => string.IsNullOrWhiteSpace(_settings.DownloadFolder)
         ? AppPaths.DefaultDownloadFolder
@@ -71,8 +75,10 @@ public partial class SubscriptionService : ISubscriptionService
         IChannelAvatarService? avatarService = null,
         IFolderRepository? folderRepository = null,
         LivestreamBrowser? livestreamBrowser = null,
-        ILivestreamAlarm? livestreamAlarm = null)
+        ILivestreamAlarm? livestreamAlarm = null,
+        VideoThumbnailSaver? thumbnails = null)
     {
+        _thumbnails = thumbnails ?? new VideoThumbnailSaver(settings, vpnGatewayManager);
         _livestreamBrowser = livestreamBrowser;
         _livestreamAlarm = livestreamAlarm;
         _folders = folderRepository;
@@ -110,8 +116,8 @@ public partial class SubscriptionService : ISubscriptionService
         {
             // Use Android player client to bypass YouTube's n-parameter JavaScript challenge
             ExtractorArgs = "youtube:player_client=android,web"
-            // Note: We don't use FlatPlaylist because we need full metadata
-            // (title, description, thumbnail, duration) for new videos
+            // YoutubeDLSharp reads the list with --flat-playlist: one quick request for all videos, whose entries
+            // have no single thumbnail, only a list of sizes (see VideoThumbnailSaver.PictureUrl)
         };
         range.ApplyTo(options, MaxVideosToCheck);
         if (!range.IsEmpty)
@@ -216,7 +222,10 @@ public partial class SubscriptionService : ISubscriptionService
             _logger.LogInformation("Checking through route: Route={Route}, URL={Url}", route ?? VpnRoutes.Direct, url);
             var result = await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: createOptions(route), ct: cancellationToken);
             if (result.Success && result.Data != null)
+            {
+                _workingRoute = route;
                 return result;
+            }
 
             last = result;
             var errorType = DownloadService.ParseYtDlpError(result.ErrorOutput, url);
@@ -1272,7 +1281,7 @@ public partial class SubscriptionService : ISubscriptionService
                 // Update playlist with metadata
                 playlist.Name = data.Title ?? playlist.Name;
                 playlist.Description = data.Description;
-                playlist.ThumbnailUrl = playlist.VpnRoute == null ? data.Thumbnail : null;
+                playlist.ThumbnailUrl = DirectPictureUrl(data, playlist.VpnRoute);
 
                 // Link to channel if available
                 if (!string.IsNullOrEmpty(data.ChannelID))
@@ -1396,6 +1405,7 @@ public partial class SubscriptionService : ISubscriptionService
                     var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
                     var index = -1;
                     var files = await StartFileCheckAsync();
+                    var pictures = new List<(Video Video, VideoData Entry)>();
                     foreach (var entry in entries.Take(MaxEntries(channel)))
                     {
                         index++;
@@ -1417,7 +1427,8 @@ public partial class SubscriptionService : ISubscriptionService
                             if (ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name))
                                 break;
                             limit.New();
-                            var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: false);
+                            var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
+                            pictures.Add((video, entry));
                             if (isNew)
                             {
                                 addedCount++;
@@ -1429,6 +1440,8 @@ public partial class SubscriptionService : ISubscriptionService
                             }
                         }
                     }
+
+                    await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
                 }
             }
 
@@ -1544,6 +1557,7 @@ public partial class SubscriptionService : ISubscriptionService
             int processed = 0;
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var files = await StartFileCheckAsync();
+            var pictures = new List<(Video Video, VideoData Entry)>();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
                 processed++;
@@ -1577,16 +1591,18 @@ public partial class SubscriptionService : ISubscriptionService
                 if (ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, result.ToolOutput.Add))
                     break;
                 limit.New();
-                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
+                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
+                pictures.Add((video, entry));
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                 }
 
                 var label = LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? (isNew ? "NEW" : "KNOWN");
-                var thumbStatus = video.ThumbnailFilePath != null ? "📷" : "";
-                result.ToolOutput.Add($"  [{processed}/{totalToProcess}] {label}{thumbStatus}: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                result.ToolOutput.Add($"  [{processed}/{totalToProcess}] {label}: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
             }
+
+            await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
             result.Success = true;
@@ -1704,6 +1720,7 @@ public partial class SubscriptionService : ISubscriptionService
             int processed = 0;
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var files = await StartFileCheckAsync();
+            var pictures = new List<(Video Video, VideoData Entry)>();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1738,16 +1755,18 @@ public partial class SubscriptionService : ISubscriptionService
                 if (ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, Log))
                     break;
                 limit.New();
-                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
+                var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
+                pictures.Add((video, entry));
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                 }
 
                 var label = LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? (isNew ? "NEW" : "KNOWN");
-                var thumbStatus = video.ThumbnailFilePath != null ? "📷" : "";
-                Log($"  [{processed}/{totalToProcess}] {label}{thumbStatus}: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                Log($"  [{processed}/{totalToProcess}] {label}: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
             }
+
+            await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -1825,6 +1844,7 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     // Process each video entry from the playlist
                     var files = await StartFileCheckAsync();
+                    var pictures = new List<(Video Video, VideoData Entry)>();
                     var limit = PlaylistKnownVideoLimit();
                     foreach (var entry in entries.Take(MaxEntries(playlist)))
                     {
@@ -1850,7 +1870,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 Url = videoUrl,
                                 Title = entry.Title ?? "Untitled",
                                 Description = entry.Description,
-                                ThumbnailUrl = playlist.VpnRoute == null ? entry.Thumbnail : null,
+                                ThumbnailUrl = DirectPictureUrl(entry, playlist.VpnRoute),
                                 Duration = entry.Duration.HasValue ? TimeSpan.FromSeconds(entry.Duration.Value) : null,
                                 UploadDate = entry.UploadDate,
                                 Uploader = entry.Uploader,
@@ -1873,6 +1893,8 @@ public partial class SubscriptionService : ISubscriptionService
                         }
 
                         playlistVideoIds.Add(video.Id);
+                        if (isNewVideo)
+                            pictures.Add((video, entry));
 
                         if (isNewVideo && newVideos.All(v => v.Id != video.Id))
                         {
@@ -1884,6 +1906,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
+                    await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
                 }
             }
 
@@ -1983,6 +2006,7 @@ public partial class SubscriptionService : ISubscriptionService
             var playlistVideoIds = new List<int>();
             int processed = 0;
             var files = await StartFileCheckAsync();
+            var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = PlaylistKnownVideoLimit();
             foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
@@ -2006,18 +2030,12 @@ public partial class SubscriptionService : ISubscriptionService
 
                 if (existingVideo == null)
                 {
-                    // Download thumbnail first
-                    var thumbnailPath = playlist.VpnRoute == null
-                        ? await DownloadThumbnailAsync(entry.Thumbnail, entry.ID, entry.Uploader ?? playlist.Name)
-                        : null;
-
                     video = new Video
                     {
                         Url = videoUrl,
                         Title = entry.Title ?? "Untitled",
                         Description = entry.Description,
-                        ThumbnailUrl = playlist.VpnRoute == null ? entry.Thumbnail : null,
-                        ThumbnailFilePath = thumbnailPath,
+                        ThumbnailUrl = DirectPictureUrl(entry, playlist.VpnRoute),
                         Duration = entry.Duration.HasValue ? TimeSpan.FromSeconds(entry.Duration.Value) : null,
                         UploadDate = entry.UploadDate,
                         Uploader = entry.Uploader,
@@ -2033,8 +2051,7 @@ public partial class SubscriptionService : ISubscriptionService
                     };
 
                     video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
-                    var thumbStatus = thumbnailPath != null ? "📷" : "";
-                    result.ToolOutput.Add($"  [{processed}/{totalToProcess}] NEW{thumbStatus} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                    result.ToolOutput.Add($"  [{processed}/{totalToProcess}] NEW (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
                 }
                 else if (isDownloaded)
                 {
@@ -2049,6 +2066,8 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 playlistVideoIds.Add(video.Id);
+                if (isNewVideo)
+                    pictures.Add((video, entry));
 
                 if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
                 {
@@ -2063,6 +2082,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
+            await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2177,6 +2197,7 @@ public partial class SubscriptionService : ISubscriptionService
             var playlistVideoIds = new List<int>();
             int processed = 0;
             var files = await StartFileCheckAsync();
+            var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = PlaylistKnownVideoLimit();
             foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
@@ -2201,18 +2222,12 @@ public partial class SubscriptionService : ISubscriptionService
 
                 if (existingVideo == null)
                 {
-                    // Download thumbnail first
-                    var thumbnailPath = playlist.VpnRoute == null
-                        ? await DownloadThumbnailAsync(entry.Thumbnail, entry.ID, entry.Uploader ?? playlist.Name)
-                        : null;
-
                     video = new Video
                     {
                         Url = videoUrl,
                         Title = entry.Title ?? "Untitled",
                         Description = entry.Description,
-                        ThumbnailUrl = playlist.VpnRoute == null ? entry.Thumbnail : null,
-                        ThumbnailFilePath = thumbnailPath,
+                        ThumbnailUrl = DirectPictureUrl(entry, playlist.VpnRoute),
                         Duration = entry.Duration.HasValue ? TimeSpan.FromSeconds(entry.Duration.Value) : null,
                         UploadDate = entry.UploadDate,
                         Uploader = entry.Uploader,
@@ -2228,8 +2243,7 @@ public partial class SubscriptionService : ISubscriptionService
                     };
 
                     video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(video, playlist.IsFavorite, playlist.LibraryFolderId));
-                    var thumbStatus = thumbnailPath != null ? "📷" : "";
-                    Log($"  [{processed}/{totalToProcess}] {LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? "NEW"}{thumbStatus} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
+                    Log($"  [{processed}/{totalToProcess}] {LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? "NEW"} (not in DB): {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
                 }
                 else if (isDownloaded)
                 {
@@ -2244,6 +2258,8 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 playlistVideoIds.Add(video.Id);
+                if (isNewVideo)
+                    pictures.Add((video, entry));
 
                 if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
                 {
@@ -2258,6 +2274,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
+            await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2483,8 +2500,7 @@ public partial class SubscriptionService : ISubscriptionService
     private async Task<(Video Video, bool IsNew)> GetOrAddChannelVideoAsync(
         VideoData entry,
         Channel channel,
-        Video? existing,
-        bool downloadThumbnail)
+        Video? existing)
     {
         var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
 
@@ -2497,30 +2513,15 @@ public partial class SubscriptionService : ISubscriptionService
             existing = await GiveChannelIfMissingAsync(existing, channel.Id);
             existing = await ApplyLiveStatusAsync(existing, entry);
 
-            if (downloadThumbnail && string.IsNullOrEmpty(existing.ThumbnailFilePath))
-            {
-                var existingThumbnail = await DownloadThumbnailAsync(entry.Thumbnail, entry.ID, channel.Name);
-                if (existingThumbnail != null)
-                {
-                    existing.ThumbnailFilePath = existingThumbnail;
-                    await _videoRepository.UpdateAsync(existing);
-                }
-            }
-
             return (existing, false);
         }
-
-        var thumbnailPath = downloadThumbnail
-            ? await DownloadThumbnailAsync(entry.Thumbnail, entry.ID, channel.Name)
-            : null;
 
         var newVideo = ApplyChannelFavoriteDefaults(new Video
         {
             Url = videoUrl,
             Title = entry.Title ?? "Untitled",
             Description = entry.Description,
-            ThumbnailUrl = channel.VpnRoute == null ? entry.Thumbnail : null,
-            ThumbnailFilePath = thumbnailPath,
+            ThumbnailUrl = DirectPictureUrl(entry, channel.VpnRoute),
             Duration = entry.Duration.HasValue ? TimeSpan.FromSeconds(entry.Duration.Value) : null,
             UploadDate = entry.UploadDate,
             Uploader = entry.Uploader ?? channel.Name,
@@ -2574,64 +2575,65 @@ public partial class SubscriptionService : ISubscriptionService
     }
 
     /// <summary>
-    /// Downloads a thumbnail from URL and saves it locally.
-    /// Returns the local file path or null if download failed.
+    /// The picture address to store for a video or playlist. The window loads a stored address directly, so a source
+    /// that uses a VPN route (its own, or the pool of App default) stores none and gets a picture file instead.
     /// </summary>
-    private async Task<string?> DownloadThumbnailAsync(string? thumbnailUrl, string videoId, string? channelName)
-    {
-        if (string.IsNullOrEmpty(thumbnailUrl))
-            return null;
+    private string? DirectPictureUrl(VideoData entry, string? vpnRoute) =>
+        VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways) ? null : VideoThumbnailSaver.PictureUrl(entry);
 
+    /// <summary>
+    /// Gives the videos of a check that are not downloaded and have no picture yet the one the check found: videos
+    /// found now, and those an earlier check stored without one. Never fails the check.
+    /// </summary>
+    /// <param name="folderName">The folder under .thumbs for a video's picture.</param>
+    /// <param name="background">Store only the address when the window can load it; a VPN source always needs the file.</param>
+    private async Task SavePicturesAsync(
+        List<(Video Video, VideoData Entry)> found,
+        string? vpnRoute,
+        Func<VideoData, string> folderName,
+        bool background = false,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
         try
         {
-            // Create .thumbs folder in download directory
-            var thumbsFolder = Path.Combine(DownloadFolder, ".thumbs");
-            if (!string.IsNullOrEmpty(channelName))
+            var missing = found
+                .Where(item => string.IsNullOrEmpty(item.Video.ThumbnailFilePath))
+                .Select(item => (item.Video, item.Entry, Url: VideoThumbnailSaver.PictureUrl(item.Entry)))
+                .Where(item => item.Url != null)
+                .DistinctBy(item => item.Video.Id)
+                .ToList();
+            if (missing.Count == 0)
+                return;
+
+            var usesVpn = VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways);
+            IReadOnlyDictionary<int, string> files = new Dictionary<int, string>();
+            if (usesVpn || !background)
             {
-                // Organize thumbnails by channel
-                var sanitizedChannel = SanitizeFolderName(channelName);
-                thumbsFolder = Path.Combine(thumbsFolder, sanitizedChannel);
+                var folder = Path.Combine(DownloadFolder, ".thumbs");
+                var requests = missing.Select(item => new ThumbnailRequest(item.Video.Id, item.Url!,
+                    Path.Combine(folder, SanitizeFolderName(folderName(item.Entry)), SanitizeFolderName(item.Entry.ID)))).ToList();
+                files = await _thumbnails.SaveAsync(requests, vpnRoute, _workingRoute, cancellationToken);
+                log?.Invoke($"[{DateTime.Now:HH:mm:ss}] Saved {files.Count} of {missing.Count} missing video pictures");
             }
 
-            // Determine file extension from URL or default to .webp
-            var extension = ".webp";
-            if (thumbnailUrl.Contains(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                thumbnailUrl.Contains(".jpeg", StringComparison.OrdinalIgnoreCase))
-                extension = ".jpg";
-            else if (thumbnailUrl.Contains(".png", StringComparison.OrdinalIgnoreCase))
-                extension = ".png";
-
-            var fileName = $"{videoId}{extension}";
-            var filePath = Path.Combine(thumbsFolder, fileName);
-
-            // Skip if already exists
-            if (File.Exists(filePath))
+            var updates = new List<(int VideoId, string? Url, string? FilePath)>();
+            foreach (var (video, _, url) in missing)
             {
-                _logger.LogDebug("Thumbnail already exists: {Path}", filePath);
-                return filePath;
+                var file = files.GetValueOrDefault(video.Id);
+                var address = usesVpn || !string.IsNullOrEmpty(video.ThumbnailUrl) ? null : url;
+                if (file == null && address == null)
+                    continue;
+                video.ThumbnailFilePath = file ?? video.ThumbnailFilePath;
+                video.ThumbnailUrl = address ?? video.ThumbnailUrl;
+                updates.Add((video.Id, address, file));
             }
 
-            // Download thumbnail
-            var response = await _httpClient.GetAsync(thumbnailUrl);
-            if (response.IsSuccessStatusCode)
-            {
-                var bytes = await response.Content.ReadAsByteArrayAsync();
-                Directory.CreateDirectory(thumbsFolder);
-                await File.WriteAllBytesAsync(filePath, bytes);
-                _logger.LogDebug("Downloaded thumbnail: {Path} ({Size} bytes)", filePath, bytes.Length);
-                return filePath;
-            }
-            else
-            {
-                _logger.LogWarning("Failed to download thumbnail: {Url}, Status={Status}",
-                    thumbnailUrl, response.StatusCode);
-                return null;
-            }
+            await _videoRepository.SetThumbnailsIfMissingAsync(updates);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning("Error downloading thumbnail: {Url}, Error={Error}", thumbnailUrl, ex.Message);
-            return null;
+            _logger.LogWarning("Could not save the pictures of a check: Error={Error}", ex.Message);
         }
     }
 

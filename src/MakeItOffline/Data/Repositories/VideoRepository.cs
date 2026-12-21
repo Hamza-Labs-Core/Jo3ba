@@ -1101,6 +1101,32 @@ public partial class VideoRepository : IVideoRepository
         return changed > 0;
     }
 
+    public async Task<int> SetThumbnailsIfMissingAsync(IReadOnlyCollection<(int VideoId, string? Url, string? FilePath)> thumbnails)
+    {
+        if (thumbnails.Count == 0)
+            return 0;
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var changed = 0;
+        foreach (var (videoId, url, filePath) in thumbnails)
+        {
+            if (!string.IsNullOrEmpty(url))
+                changed += await context.Videos
+                    .Where(v => v.Id == videoId && (v.ThumbnailUrl == null || v.ThumbnailUrl == ""))
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.ThumbnailUrl, url));
+            if (!string.IsNullOrEmpty(filePath))
+                changed += await context.Videos
+                    .Where(v => v.Id == videoId && (v.ThumbnailFilePath == null || v.ThumbnailFilePath == ""))
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.ThumbnailFilePath, filePath));
+        }
+
+        await transaction.CommitAsync();
+        if (changed > 0)
+            _cacheService?.InvalidateGroup("videos");
+        return changed;
+    }
+
     public async Task SetLiveRecordingAsync(int videoId, LiveRecordingState state)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.22.
+This guide covers Jo3ba 1.0.0-beta.23.
 
 ## Contents
 
@@ -1018,6 +1018,7 @@ All in **Settings → Network**.
   are left out, because they would stop yt-dlp from reaching the route.
 - **Proton VPN**: route downloads through Proton VPN servers without changing your system VPN. See
   [VPN routes](features/vpn-routes.md). This is experimental.
+  Thumbnails that checks find for a channel or playlist on a VPN route are fetched through that route too.
 - **Mirrors (Invidious / Piped)**: use a YouTube mirror for **Open in browser** and, optionally, as a fallback when
   YouTube blocks a download. Other sites are never rewritten.
 

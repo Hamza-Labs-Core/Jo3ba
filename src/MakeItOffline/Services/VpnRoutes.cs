@@ -38,6 +38,18 @@ internal static class VpnRoutes
     public static string? Endpoint(string? configuration, string? name) =>
         Read(configuration).FirstOrDefault(route => route.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Endpoint;
 
+    /// <summary>
+    /// The proxy address of a route for the app's own web requests, or null when the route is not one valid local
+    /// gateway. .NET knows socks5 (which already resolves names at the proxy), not yt-dlp's socks5h.
+    /// </summary>
+    public static Uri? ProxyAddress(string? configuration, string? name)
+    {
+        var matches = Read(configuration).Where(route => route.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.Count == 1 && IsValidEndpoint(matches[0].Endpoint)
+            ? new UriBuilder(matches[0].Endpoint) { Scheme = "socks5" }.Uri
+            : null;
+    }
+
     public static string DescribeError(string? route, string error)
     {
         if (!string.IsNullOrWhiteSpace(route) && !IsDirect(route) &&
