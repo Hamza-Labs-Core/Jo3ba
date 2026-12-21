@@ -136,6 +136,21 @@ public class Video
     public DateTime? LiveStatusChangedAt { get; set; }
     public LiveRecordingState LiveRecording { get; set; }
 
+    /// <summary>Null follows the global livestream alarm setting.</summary>
+    public bool? LiveAlarmOverride { get; set; }
+
+    [NotMapped]
+    public bool IsUpcoming => LiveStatus == VideoLiveStatus.Upcoming;
+
+    [NotMapped]
+    public bool UsesDefaultAlarm => LiveAlarmOverride == null;
+
+    [NotMapped]
+    public bool HasAlarm => LiveAlarmOverride == true;
+
+    [NotMapped]
+    public bool IsAlarmMuted => LiveAlarmOverride == false;
+
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live"; null for an ordinary video.</summary>
     [NotMapped]
     public string? LiveBadge => Services.LiveStatusText.Badge(LiveStatus, LiveStartsAt);

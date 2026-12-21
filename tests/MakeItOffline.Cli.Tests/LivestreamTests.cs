@@ -124,6 +124,33 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpcomingStream_AlarmCanBeSetMutedAndResetInTheLibrary()
+    {
+        const string id = "upcomingalm";
+        await LiveSeeds.AddLivestreamAsync(app, id, VideoLiveStatus.Upcoming);
+        try
+        {
+            await ShowInLibraryAsync(id);
+            await app.RunAsync("menu", $"{List} >> row:{id}", "Stream alarm", "Sound an alarm");
+            await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id))?.LiveAlarmOverride == true,
+                "the list enables just this stream's alarm");
+            await app.RunAsync("click", "Toggle between list and gallery view");
+            await app.RunAsync("wait", $"#GalleryScrollViewer >> row:{id}");
+            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{id}", "Stream alarm", "Mute this stream");
+            await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id))?.LiveAlarmOverride == false,
+                "the gallery mutes the alarm");
+            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{id}", "Stream alarm", "Use global setting");
+            await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id)) is { LiveAlarmOverride: null },
+                "the stream follows the global alarm again");
+        }
+        finally
+        {
+            await app.RunAsync("vm", "set", "Library.CurrentViewMode", "List");
+            await LiveSeeds.ForgetVideosAtAsync(app, id);
+        }
+    }
+
+    [Fact]
     public async Task Watcher_ShouldTellWhenAStreamStartsAndEnds()
     {
         await app.RunAsync("open", "settings", "Subscriptions");

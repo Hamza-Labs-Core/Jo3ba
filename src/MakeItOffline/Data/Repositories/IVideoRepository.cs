@@ -163,13 +163,16 @@ public interface IVideoRepository
 
     // Livestreams
 
+    /// <summary>Sets or clears the alarm override only if the stream is still upcoming.</summary>
+    Task<bool> SetLivestreamAlarmAsync(int videoId, bool? enabled);
+
     /// <summary>
     /// Saves what a check or the livestream watcher saw of a video's stream. Only the live columns are written, so a
     /// check and the watcher updating the same video at once do not undo each other's other changes (the last
     /// status wins). An upcoming stream without a start time keeps the one it had.
     /// </summary>
-    /// <returns>Whether the status changed.</returns>
-    Task<bool> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt);
+    /// <returns>Whether the status changed and the alarm choice read at update time.</returns>
+    Task<(bool Changed, bool? AlarmOverride)> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt);
 
     /// <summary>
     /// Stores the upload date of a video that has none yet (a check or an info file found it). Returns false when the

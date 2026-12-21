@@ -175,10 +175,56 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StartAlarm_UsesTheLastChoiceEvenIfItChangedDuringTheCheck()
+    {
+        _settings.Livestreams.AlarmOnStart = false;
+        _settings.Livestreams.NotifyOnStart = false;
+        var chosen = await AddStreamAsync(VideoLiveStatus.Upcoming, "alarm000002");
+        var other = await AddStreamAsync(VideoLiveStatus.Upcoming, "alarm000003");
+        var player = new LivestreamAlarmTests.FakePlayer();
+        var alarm = new LivestreamAlarm(player, () => _folder);
+        using var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object,
+            _recorder.Object, _queue.Object, _settings, () => _now, title => new RecordingLog(title, _operations), Browser(), alarm);
+        Answer(other, LiveStatus.IsLive);
+        _subscriptions.Setup(s => s.FetchVideoAsync(chosen.Url, It.IsAny<string?>())).Returns(async () =>
+        {
+            await _videos.SetLivestreamAlarmAsync(chosen.Id, true);
+            return new RunResult<VideoData>(true, [], new VideoData { LiveStatus = LiveStatus.IsLive });
+        });
+
+        (await monitor.CheckNowAsync()).WentLive.Should().Be(2);
+        await monitor.CheckNowAsync();
+        player.Played.Should().ContainSingle();
+        _shown.Should().BeEmpty();
+        _settings.Livestreams.AlarmOnStart.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task MutedStream_ShouldStillNotifyWithoutPlayingTheGlobalAlarm()
+    {
+        _settings.Livestreams.AlarmOnStart = true;
+        var muted = await AddStreamAsync(VideoLiveStatus.Upcoming, "alarm000004");
+        await _videos.SetLivestreamAlarmAsync(muted.Id, false);
+        Answer(muted, LiveStatus.IsLive);
+        var player = new LivestreamAlarmTests.FakePlayer();
+        using var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object,
+            _recorder.Object, _queue.Object, _settings, () => _now, title => new RecordingLog(title, _operations),
+            Browser(), new LivestreamAlarm(player, () => _folder));
+
+        await monitor.CheckNowAsync();
+        _shown.Should().ContainSingle();
+        player.Played.Should().BeEmpty();
+        _settings.Livestreams.AlarmOnStart.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ChannelCheckThatSeesTheStartFirst_SharesTheWatchersBrowser()
     {
         _settings.Livestreams.OpenInBrowserOnStart = true;
         var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000002");
+        await _videos.SetLivestreamAlarmAsync(video.Id, true);
+        var player = new LivestreamAlarmTests.FakePlayer();
+        var alarm = new LivestreamAlarm(player, () => _folder);
         var browser = Browser();
         var runner = new FakeYtDlpRunner
         {
@@ -189,14 +235,17 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
             }))
         };
         var service = new SubscriptionService(_channels, Mock.Of<IPlaylistRepository>(), _videos, _settings, runner,
-            livestreamBrowser: browser);
+            livestreamBrowser: browser, livestreamAlarm: alarm);
 
         await service.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        player.Played.Should().ContainSingle();
         _opened.Should().Equal(video.Url);
         await _videos.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Upcoming, null);
         Answer(video, LiveStatus.IsLive);
-        using var monitor = Monitor(browser);
+        using var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object,
+            _recorder.Object, _queue.Object, _settings, () => _now, title => new RecordingLog(title, _operations), browser, alarm);
         await monitor.CheckNowAsync();
+        player.Played.Should().ContainSingle();
         _opened.Should().Equal(video.Url);
     }
 
@@ -254,10 +303,10 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
 
         public List<int> Started { get; } = [];
 
-        public bool StreamStarted(int videoId, LivestreamSettings settings)
+        public bool StreamStarted(int videoId, LivestreamSettings settings, bool? alarmOverride = null)
         {
             Started.Add(videoId);
-            return _real.StreamStarted(videoId, settings);
+            return _real.StreamStarted(videoId, settings, alarmOverride);
         }
 
         public bool PlayChosen(LivestreamSettings settings) => _real.PlayChosen(settings);

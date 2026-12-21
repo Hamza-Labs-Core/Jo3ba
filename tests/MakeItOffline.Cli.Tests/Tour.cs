@@ -2148,10 +2148,23 @@ internal sealed class Tour(AppFixture app)
     /// </summary>
     private async Task LivestreamsAndRefreshAsync()
     {
+        const string upcoming = "upcomingtr1";
+        await LiveSeeds.AddLivestreamAsync(app, upcoming, MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.Upcoming);
         const string live = "livenowtour";
         await LiveSeeds.AddLivestreamAsync(app, live, MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.Live);
         await DoAsync("home");
         await DoAsync("set", "Show", "All Videos");
+        await DoAsync("type", "Search videos...", upcoming);
+        await DoAsync("wait", $"#VideoListBox >> row:{upcoming}", "--timeout", "30");
+        await DoAsync("contextmenu", $"#VideoListBox >> row:{upcoming}");
+        await LookAsync();
+        await DoAsync("click", "menuitem:Stream alarm");
+        await DoAsync("wait", "menuitem:Use global setting");
+        await LookAsync();
+        await DoAsync("press", "Escape");
+        await DoAsync("press", "Escape");
+        await DoAsync("clear", "Search videos...");
+        await LiveSeeds.ForgetVideosAtAsync(app, upcoming);
         await DoAsync("type", "Search videos...", live);
         await DoAsync("wait", $"#VideoListBox >> row:{live}", "--timeout", "30");
         await DoAsync("click", $"#VideoListBox >> row:{live} >> Add to download queue");

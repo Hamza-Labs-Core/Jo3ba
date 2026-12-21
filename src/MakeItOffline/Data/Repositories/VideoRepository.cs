@@ -427,6 +427,8 @@ public partial class VideoRepository : IVideoRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         context.Entry(video).State = EntityState.Modified;
+        // A check or metadata update may have loaded this video before the alarm was changed.
+        context.Entry(video).Property(v => v.LiveAlarmOverride).IsModified = false;
 
         if (video.SubtitleFiles != null && video.SubtitleFiles.Count > 0)
         {
@@ -1055,17 +1057,28 @@ public partial class VideoRepository : IVideoRepository
         _cacheService?.InvalidateGroup("counts");
     }
 
-    public async Task<bool> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt)
+    public async Task<bool> SetLivestreamAlarmAsync(int videoId, bool? enabled)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Videos
+            .Where(v => v.Id == videoId && v.LiveStatus == VideoLiveStatus.Upcoming)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.LiveAlarmOverride, enabled));
+        if (changed > 0)
+            _cacheService?.InvalidateGroup("videos");
+        return changed > 0;
+    }
+
+    public async Task<(bool Changed, bool? AlarmOverride)> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var video = await context.Videos.FirstOrDefaultAsync(v => v.Id == videoId);
         if (video == null)
-            return false;
+            return (false, null);
 
         var changed = video.LiveStatus != status;
         var start = startsAt ?? video.LiveStartsAt;
         if (!changed && video.LiveStartsAt == start)
-            return false;
+            return (false, video.LiveAlarmOverride);
 
         video.LiveStatus = status;
         video.LiveStartsAt = start;
@@ -1074,7 +1087,7 @@ public partial class VideoRepository : IVideoRepository
         await context.SaveChangesAsync();
 
         _cacheService?.InvalidateGroup("videos");
-        return changed;
+        return (changed, video.LiveAlarmOverride);
     }
 
     public async Task<bool> SetUploadDateIfMissingAsync(int videoId, DateTime uploadDate)
