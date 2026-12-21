@@ -2876,7 +2876,6 @@
       </Border>
     </Border>
 
-    <!-- Remove Channel Confirmation Dialog -->
     <Panel x:Name="LibraryDownloadOptionsDialog" Grid.ColumnSpan="3" IsVisible="{Binding DownloadOptions.IsOpen}" Background="{DynamicResource OverlayBackgroundBrush}">
       <Border Classes="Dialog" MaxWidth="510" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="10">
@@ -2889,6 +2888,11 @@
           <TextBlock Text="{DynamicResource Loc.Library.RouteLabel}" />
           <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.RouteLabel}" HorizontalAlignment="Stretch"
                     ItemsSource="{Binding DownloadOptions.Routes}" SelectedItem="{Binding DownloadOptions.Route}" />
+          <WrapPanel>
+            <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DownloadOptions.DontCheck}" Margin="0,0,18,0" />
+            <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" />
+          </WrapPanel>
+          <TextBlock Text="{DynamicResource Loc.Library.SwitchesHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Text="{Binding DownloadOptions.Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                      IsVisible="{Binding DownloadOptions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">

@@ -40,22 +40,25 @@ public sealed class FoundVideoQueuer
     /// <param name="limits">The batch's limits; null or none queues them without a batch.</param>
     /// <returns>How many were queued.</returns>
     public async Task<int> QueueAsync(OperationHistoryEntry entry, BatchLimits? limits = null) =>
-        (await QueueFoundAsync(entry, limits).ConfigureAwait(false)).Added;
+        (await QueueFoundAsync(entry, limits, manual: true).ConfigureAwait(false)).Added;
 
-    /// <summary><see cref="QueueAsync"/>, also returning the batch.</summary>
-    public async Task<QueuedVideos> QueueFoundAsync(OperationHistoryEntry entry, BatchLimits? limits)
+    /// <summary>Schedules and subscription checks leave protected videos available for the manual Download All button.</summary>
+    public async Task<QueuedVideos> QueueFoundAsync(OperationHistoryEntry entry, BatchLimits? limits, bool manual = false)
     {
         Video[] videos = [];
         var streams = 0;
         await _onUi(() =>
         {
             // Upcoming and live streams cannot be downloaded yet; the livestream watcher takes care of them
-            var found = entry.FoundVideos.Where(v => !string.IsNullOrEmpty(v.Url)).ToList();
+            var found = entry.FoundVideos.Where(v => !string.IsNullOrEmpty(v.Url) && (manual || !v.SkipAutomaticDownload)).ToList();
             streams = found.Count(v => v.IsWaitingLivestream);
             videos = found.Where(v => !v.IsWaitingLivestream).ToArray();
             if (videos.Length == 0 && streams == 0)
                 return;
+            var protectedVideos = entry.FoundVideos.Where(v => !manual && v.SkipAutomaticDownload).ToList();
             entry.ClearFoundVideos();
+            if (protectedVideos.Count > 0)
+                entry.AddFoundVideos(protectedVideos);
             entry.Description = $"Queueing {videos.Length} videos...";
         }).ConfigureAwait(false);
 

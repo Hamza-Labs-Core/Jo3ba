@@ -1,12 +1,12 @@
 # Roadmap
 
-Where Jo3ba is and what comes next. Updated for **1.0.0-beta.9**. The release history is in [CHANGELOG.md](CHANGELOG.md).
+Where Jo3ba is and what comes next. Updated for **1.0.0-beta.10**. The release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Where things stand
 
 The desktop app for Windows, Linux and macOS (Apple Silicon) is in beta. The original plan's phases 1–3 have shipped: download queue and profiles, subscriptions with checks, schedules and rules, the library with search, folders, tags and collections, Tartube import, the built-in player, backups, tray and notifications, and in-app updates.
 
-[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 155 Tartube features, 147 are done and 8 are partial: they work, but something Tartube has is missing. None is missing altogether.
+[docs/TARTUBE-PARITY.md](docs/TARTUBE-PARITY.md) is the detailed status, checked against Tartube's source code. Of 155 Tartube features, 148 are done and 7 are partial: they work, but something Tartube has is missing. None is missing altogether.
 
 ## Next: keep up with Tartube
 

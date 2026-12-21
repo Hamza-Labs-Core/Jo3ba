@@ -26,6 +26,8 @@ public partial class LibraryDownloadOptionsViewModel(
     [ObservableProperty] private ProfileChoice? _profile;
     [ObservableProperty] private List<string> _routes = [];
     [ObservableProperty] private string? _route;
+    [ObservableProperty] private bool _dontCheck;
+    [ObservableProperty] private bool _dontDownload;
 
     [RelayCommand]
     private async Task EditAsync(object? item)
@@ -43,11 +45,13 @@ public partial class LibraryDownloadOptionsViewModel(
         {
             await using var db = await factory.CreateDbContextAsync();
             var current = _folder
-                ? await db.Folders.Where(f => f.Id == _id).Select(f => new { f.DownloadProfileId, f.VpnRoute }).SingleOrDefaultAsync()
-                : await db.Videos.Where(v => v.Id == _id).Select(v => new { v.DownloadProfileId, v.VpnRoute }).SingleOrDefaultAsync();
+                ? await db.Folders.Where(f => f.Id == _id).Select(f => new { f.DownloadProfileId, f.VpnRoute, f.DontCheck, f.DontDownload }).SingleOrDefaultAsync()
+                : await db.Videos.Where(v => v.Id == _id).Select(v => new { v.DownloadProfileId, v.VpnRoute, v.DontCheck, v.DontDownload }).SingleOrDefaultAsync();
             if (current == null)
                 throw new InvalidOperationException(Loc.T("ContainerDetails.NoLongerExists"));
 
+            DontCheck = current.DontCheck;
+            DontDownload = current.DontDownload;
             var choices = await db.DownloadProfiles.OrderByDescending(p => p.IsBuiltIn).ThenBy(p => p.Name)
                 .Select(p => new ProfileChoice(p.Id, p.Name)).ToListAsync();
             var inherit = Loc.T("Library.InheritOptions");
@@ -92,9 +96,11 @@ public partial class LibraryDownloadOptionsViewModel(
 
             var changed = _folder
                 ? await db.Folders.Where(f => f.Id == _id).ExecuteUpdateAsync(u => u
-                    .SetProperty(f => f.DownloadProfileId, profile).SetProperty(f => f.VpnRoute, route))
+                    .SetProperty(f => f.DownloadProfileId, profile).SetProperty(f => f.VpnRoute, route)
+                    .SetProperty(f => f.DontCheck, DontCheck).SetProperty(f => f.DontDownload, DontDownload))
                 : await db.Videos.Where(v => v.Id == _id).ExecuteUpdateAsync(u => u
-                    .SetProperty(v => v.DownloadProfileId, profile).SetProperty(v => v.VpnRoute, route));
+                    .SetProperty(v => v.DownloadProfileId, profile).SetProperty(v => v.VpnRoute, route)
+                    .SetProperty(v => v.DontCheck, DontCheck).SetProperty(v => v.DontDownload, DontDownload));
             if (changed == 0)
                 throw new InvalidOperationException(Loc.T("ContainerDetails.NoLongerExists"));
             // A later rename or other edit can save the same detached library row.
@@ -102,12 +108,16 @@ public partial class LibraryDownloadOptionsViewModel(
             {
                 video.DownloadProfileId = profile;
                 video.VpnRoute = route;
+                video.DontCheck = DontCheck;
+                video.DontDownload = DontDownload;
             }
             else if (_target is FolderViewModel folder)
             {
                 var row = folder.ToModel();
                 row.DownloadProfileId = profile;
                 row.VpnRoute = route;
+                row.DontCheck = DontCheck;
+                row.DontDownload = DontDownload;
             }
             logger.LogInformation("Saved download options: Folder={IsFolder}, Id={Id}, ProfileId={ProfileId}, Route={Route}",
                 _folder, _id, profile, route);

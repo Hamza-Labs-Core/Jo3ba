@@ -306,6 +306,8 @@ public class TartubeDataMapper
         var video = new Video
         {
             // Basic info
+            DontCheck = source.DownloadDisabled == true,
+            DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             Url = source.Source ?? string.Empty,
             Title = source.Nickname ?? source.Name ?? "Unknown Video",
             Description = source.Description ?? source.ShortDescription,

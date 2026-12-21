@@ -59,7 +59,7 @@ public class SchedulerServiceTests : IDisposable
         {
             action();
             return Task.CompletedTask;
-        });
+        }, folders: new FolderRepository(_contextFactory));
 
     private async Task<Channel> AddChannelAsync(string name = "Test Channel", string? route = null)
     {
@@ -455,6 +455,34 @@ public class SchedulerServiceTests : IDisposable
 
         // The channel loaded with the schedule was not saved over
         (await _context.Channels.AsNoTracking().SingleAsync(c => c.Id == channel.Id)).VpnRoute.Should().Be("Channel gateway");
+    }
+
+    [Fact]
+    public async Task LibrarySwitches_ScheduleOfOneChannelUsesItsParentFolderSwitches()
+    {
+        var channel = await AddChannelAsync();
+        var folder = new Folder { Name = "Folder", DontCheck = true };
+        _context.Folders.Add(folder);
+        await _context.SaveChangesAsync();
+        channel.LibraryFolderId = folder.Id;
+        await _context.SaveChangesAsync();
+        GivenCheckFinds(channel.Id, null, "new1");
+        var schedule = await _scheduledDownloadRepository.AddAsync(new ScheduledDownload
+        {
+            Name = "Single channel",
+            ChannelId = channel.Id,
+            ScheduleType = ScheduleType.Daily,
+            NextRunTime = _now.AddMinutes(-1),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Contain("Nothing to check");
+        folder.DontCheck = false;
+        folder.DontDownload = true;
+        await _context.SaveChangesAsync();
+        (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Be("Queued 0 of 1 videos");
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockQueueManager.VerifyNoOtherCalls();
     }
 
     [Fact]

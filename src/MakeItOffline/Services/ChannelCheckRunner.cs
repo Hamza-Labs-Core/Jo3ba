@@ -292,10 +292,13 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
 
         try
         {
-            var applied = await _rules.ApplyToFoundVideosAsync(result.NewVideos, source.ChannelId, source.PlaylistId).ConfigureAwait(false);
+            var eligible = result.NewVideos.Where(v => !v.SkipAutomaticDownload).ToList();
+            if (eligible.Count == 0)
+                return null;
+            var applied = await _rules.ApplyToFoundVideosAsync(eligible, source.ChannelId, source.PlaylistId).ConfigureAwait(false);
             foreach (var note in applied.Notes)
                 write($"  {note}");
-            result.NewVideos = applied.Unmatched.ToList();
+            result.NewVideos = applied.Unmatched.Concat(result.NewVideos.Where(v => v.SkipAutomaticDownload)).ToList();
             result.SkippedByRules = applied.Skipped.Count;
             result.QueuedByRules = applied.ToDownload.Count;
             return applied;

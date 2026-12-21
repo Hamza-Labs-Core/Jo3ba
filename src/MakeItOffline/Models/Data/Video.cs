@@ -212,6 +212,13 @@ public class Video
 
     // Download options
     public string? VpnRoute { get; set; }
+
+    public bool DontCheck { get; set; }
+    public bool DontDownload { get; set; }
+
+    // Applies only to this check. Moving the video or changing a parent must not set its own switch.
+    [NotMapped] internal bool FolderBlocksDownload { get; set; }
+    [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload;
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }
 

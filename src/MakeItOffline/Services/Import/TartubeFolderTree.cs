@@ -10,7 +10,11 @@ namespace MakeItOffline.Avalonia.Services.Import;
 /// <param name="Name">Its name.</param>
 /// <param name="ParentDbId">The nearest Tartube folder above it that is imported too; null at the top.</param>
 /// <param name="SortOrder">Its place among the folders next to it, as in Tartube.</param>
-public sealed record TartubeFolderNode(int DbId, string Name, int? ParentDbId, int SortOrder);
+public sealed record TartubeFolderNode(int DbId, string Name, int? ParentDbId, int SortOrder)
+{
+    public bool DontCheck { get; init; }
+    public bool DontDownload { get; init; }
+}
 
 /// <summary>
 /// The folders of a Tartube database and what is inside them: which become library folders, which library folder
@@ -127,7 +131,11 @@ public sealed class TartubeFolderTree
                 {
                     if ((item.FixedFlag == true || item.PrivFlag == true) && !KeptFixedFolders.Contains(name))
                         flagged.Add(name);
-                    folders.Add(new TartubeFolderNode(item.DbId, name, importedParent, order++));
+                    folders.Add(new TartubeFolderNode(item.DbId, name, importedParent, order++)
+                    {
+                        DontCheck = item.DownloadDisabled == true,
+                        DontDownload = item.DownloadDisabled == true || item.DlSimFlag == true
+                    });
                     parentForChildren = item.DbId;
                 }
 

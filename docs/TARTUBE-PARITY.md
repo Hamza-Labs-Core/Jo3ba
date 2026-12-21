@@ -4,14 +4,14 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 147 Done (95%), 8 Partial, 0 Missing.**
+**155 Tartube features checked: 148 Done (95%), 7 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 56 | 2 | 0 | 97% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 21 | 1 | 0 | 95% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 22 | 0 | 0 | 100% |
 | [Library and organisation](#library-and-organisation) | 30 | 30 | 0 | 0 | 100% |
 | [Search](#search) | 5 | 5 | 0 | 0 | 100% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 12 | 0 | 0 | 100% |
@@ -19,7 +19,7 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
 | [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **147** | **8** | **0** | **95%** |
+| **Total** | **155** | **148** | **7** | **0** | **95%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,13 +29,12 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | A library folder or a single video can't have its own "Don't check" or "Don't download" | SU15 |
-| 2 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
-| 3 | Watching in another player doesn't mark a video as watched | PL4 |
-| 4 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
-| 5 | No log viewer in the app | ST10 |
-| 6 | No file-name template per file type | ST4 |
-| 7 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
+| 1 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
+| 2 | Watching in another player doesn't mark a video as watched | PL4 |
+| 3 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
+| 4 | No log viewer in the app | ST10 |
+| 5 | No file-name template per file type | ST4 |
+| 6 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
 
 ### How this was checked
 
@@ -135,7 +134,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU11 | Convert a channel to a playlist and back | `mainapp.TartubeApp.convert_remote_container` | Done | `Services/SubscriptionConversionService.cs`; `tests/.../SubscriptionConversionTests.cs` | |
 | SU12 | Channel and playlist properties: statistics, download history, errors | `config.ChannelPlaylistEditWin` (`general`, `history`, `errors_warnings` tabs) | Done | `Services/ContainerDetailsService.cs`, `ViewModels/ContainerDetailsViewModel.cs`, `Views/Controls/ContainerDetailsPanel.axaml`; **Details…** of channels, playlists and library folders; `tests/.../ContainerToolsTests.cs` | Channels, playlists and library folders each have a Details window: counts, size and length, newest videos, a download history graph (LI31) and the errors and warnings of their last checks. A folder counts its subfolders, channels and playlists. |
 | SU14 | Rename a channel, playlist or folder | `mainapp.TartubeApp.rename_container`; `mainwin.RenameContainerDialogue` | Done | `Data/LibraryRename.cs`, `Data/LibraryRename.Folders.cs`, `Channel.CustomName`, `Playlist.CustomName`; **Rename…** in Subscriptions and the Library sidebar, `F2`, with **Also rename its folder on disk**; library folders in the folder tree; `tests/.../LibraryRenameTests.cs`, `tests/.../LibraryRenameFolderTests.cs` | The folder on disk is renamed only when that box is ticked, and not while a check or a download of it runs. Library folders exist only in Jo3ba, so they have no folder on disk. |
-| SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Partial | `Services/SubscriptionSwitches.cs`, `Channel.DontCheck`/`DontDownload`, `Playlist.DontCheck`/`DontDownload`; row menu, Details and a row label; `tests/.../SubscriptionSwitchesViewModelTests.cs` | **Don't check** skips the channel in Check All, schedules and background checks; its own Check still runs. **Don't download** checks but never downloads, like "Always simulate". Tartube's flags come in with the import. Not for a library folder or a single video, as Tartube has. |
+| SU15 | "Disable checking/downloading", "Just disable downloading", "Always simulate" | `media.GenericContainer.dl_disable_flag`, `dl_sim_flag`; `config.ChannelPlaylistEditWin.setup_general_tab` | Done | `Services/SubscriptionSwitches.cs`, `Services/FolderSwitches.cs`, `LibraryDownloadOptionsViewModel.cs`, `tests/.../SubscriptionServiceTests.cs` | Channels, playlists, folders and videos support both switches. Folder restrictions apply to descendants. Checks can add discoveries without automatically downloading them. Tartube imports retain the switches. |
 | SU16 | Hide a folder | `media.Folder.hidden_flag`; menu **Hide folder** | Done | `FolderTreeViewModel.HideFolderAsync`, `ShowHiddenFoldersAsync`; `Folder.IsHidden`; `tests/.../ContainerToolsTests.cs` | **Hide folder** in a library folder's menu takes it and its subfolders out of the tree; its videos stay in the library. **Show hidden folders** shows them all again, as Tartube does. |
 | SU17 | Add a channel's playlists | `config.ChannelPlaylistEditWin.setup_assoc_playlist_tab` | Done | `Services/ChannelTabs.cs`, `Services/SubscriptionService.ChannelSources.cs`; checkboxes in **+ Add**, **Add its playlists, Shorts and Streams…** in a channel's menu; `tests/.../SubscriptionServiceChannelSourcesTests.cs`, `SubscriptionsChannelSourcesTests.cs` | Lists the channel's playlists like Tartube, and its Videos, Shorts and Live tabs too. Each one is its own playlist subscription under the channel, with the channel's settings; a video in several is one library item. YouTube channels only. |
 | SU18 | Export channels, playlists and folders, with or without videos (JSON, CSV, text) | `mainapp.TartubeApp.export_from_db`; `mainwin.ExportDialogue` | Done | `Services/Import/SubscriptionListExporter.cs` (Subscriptions **Export…**, OPML or URL list); `Services/LibraryExportService.cs` (IE2); `Services/LibraryFolderExport.cs` (**Export folder…** in a library folder's menu; **Export…** in a channel's or playlist's menu in Subscriptions, the Library's sidebar and the library folder tree); `tests/.../SubscriptionListExporterTests.cs`, `tests/.../LibraryFolderExportTests.cs`, `tests/.../LibrarySourceExportTests.cs` | All channels and playlists without videos, the full library with videos, one library folder with its videos, or one channel (its videos and playlists) or playlist (its videos), with the tags, collections and download profiles they use (JSON that Import Data reads, CSV or a URL list). Rules, schedules, settings and logins stay out. |

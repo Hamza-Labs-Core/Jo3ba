@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.10] - 2026-12-21
+
+### Added
+
+- Right-click a library folder or video and open **Download options…** to turn on **Don't check** or
+  **Don't download**. Folder switches apply to subfolders. You can keep discovering videos without
+  downloading them automatically and still download individual videos by hand.
+
 ## [1.0.0-beta.9] - 2026-12-21
 
 ### Added

@@ -122,6 +122,8 @@ public class ExportMetadata
 /// </summary>
 public class ExportVideo
 {
+    public bool DontCheck { get; set; }
+    public bool DontDownload { get; set; }
     public required string Url { get; set; }
     public required string Title { get; set; }
     public string? Description { get; set; }
@@ -263,6 +265,8 @@ public class ExportPlaylist
 /// <summary>A library folder; <see cref="Path"/> is "Parent/Child", which is how videos refer to it.</summary>
 public class ExportFolder
 {
+    public bool DontCheck { get; set; }
+    public bool DontDownload { get; set; }
     public required string Path { get; set; }
     public required string Name { get; set; }
     public string? Description { get; set; }

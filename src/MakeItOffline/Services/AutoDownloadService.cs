@@ -65,7 +65,7 @@ public class AutoDownloadService
         {
             // Rules decide first: Skip matches are never queued, Download matches are queued even without auto-download
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            var list = videos.ToList();
+            var list = videos.Where(v => !v.SkipAutomaticDownload).ToList();
             if (_rules != null && list.Count > 0)
             {
                 var applied = await _rules.ApplyToFoundVideosAsync(list, null, null);

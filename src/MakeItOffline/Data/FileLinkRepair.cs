@@ -13,6 +13,10 @@ namespace MakeItOffline.Avalonia.Data;
 /// <summary>Reuses the channel directory map for one channel or playlist check.</summary>
 public sealed class SubscriptionFileCheck
 {
+    internal FolderSwitches Switches { get; init; } = new([]);
+
+    internal bool SkipCheck(Video video) => video.DontCheck || Switches.SkipCheck(video.FolderId);
+
     internal ChannelFileFolders? Folders { get; set; }
 
     internal bool IsUnverified(Video video) =>

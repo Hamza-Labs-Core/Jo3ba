@@ -27,26 +27,28 @@ public static class SubscriptionSwitches
     public static string DontDownloadMenuHeader(bool on) => on ? Loc.T("Subscriptions.AllowDownloads") : DontDownloadLabel;
 
     /// <summary>The channels a check of many runs on: those with "Don't check" are left out and logged.</summary>
-    public static List<Channel> Checkable(IEnumerable<Channel> channels, string check, ILoggerService logger)
+    public static List<Channel> Checkable(IEnumerable<Channel> channels, string check, ILoggerService logger, IReadOnlySet<int>? blocked = null)
     {
+        bool Skip(Channel row) => row.DontCheck || (row.LibraryFolderId is int id && blocked?.Contains(id) == true);
         var list = channels.ToList();
-        foreach (var skipped in list.Where(c => c.DontCheck))
+        foreach (var skipped in list.Where(Skip))
         {
             logger.LogInformation("{Check} skips channel {Name} (Id={Id}): Don't check is on", check, skipped.Name, skipped.Id);
         }
 
-        return list.Where(c => !c.DontCheck).ToList();
+        return list.Where(c => !Skip(c)).ToList();
     }
 
     /// <summary>The playlists a check of many runs on: those with "Don't check" are left out and logged.</summary>
-    public static List<Playlist> Checkable(IEnumerable<Playlist> playlists, string check, ILoggerService logger)
+    public static List<Playlist> Checkable(IEnumerable<Playlist> playlists, string check, ILoggerService logger, IReadOnlySet<int>? blocked = null)
     {
+        bool Skip(Playlist row) => row.DontCheck || (row.LibraryFolderId is int id && blocked?.Contains(id) == true);
         var list = playlists.ToList();
-        foreach (var skipped in list.Where(p => p.DontCheck))
+        foreach (var skipped in list.Where(Skip))
         {
             logger.LogInformation("{Check} skips playlist {Name} (Id={Id}): Don't check is on", check, skipped.Name, skipped.Id);
         }
 
-        return list.Where(p => !p.DontCheck).ToList();
+        return list.Where(p => !Skip(p)).ToList();
     }
 }

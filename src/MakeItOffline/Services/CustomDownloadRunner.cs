@@ -158,6 +158,8 @@ public sealed class CustomDownloadRunner
         var channels = (await _subscriptions.GetAllChannelSubscriptionsAsync().ConfigureAwait(false)).ToList();
         var playlists = (await _subscriptions.GetAllPlaylistSubscriptionsAsync().ConfigureAwait(false)).ToList();
 
+        var rows = _folders == null ? [] : await _folders.GetAllAsync().ConfigureAwait(false);
+        var switches = new FolderSwitches(rows);
         var folderIds = new HashSet<int>();
         if (targets.FolderIds.Count > 0)
         {
@@ -167,7 +169,7 @@ public sealed class CustomDownloadRunner
             }
             else
             {
-                var folders = (await _folders.GetAllAsync().ConfigureAwait(false)).Select(f => (f.Id, f.ParentFolderId)).ToList();
+                var folders = rows.Select(f => (f.Id, f.ParentFolderId)).ToList();
                 foreach (var folderId in targets.FolderIds)
                     folderIds.UnionWith(LibraryFolderTree.SubtreeIds(folders, folderId));
             }
@@ -178,11 +180,13 @@ public sealed class CustomDownloadRunner
         var sources = channels
             .Where(c => chosenChannels.Contains(c.Id) || c.LibraryFolderId is int id && folderIds.Contains(id))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new Source(c.Id, null, c.DisplayName, c.DontCheck, c.DontDownload))
+            .Select(c => new Source(c.Id, null, c.DisplayName, c.DontCheck || switches.SkipCheck(c.LibraryFolderId),
+                    c.DontDownload || switches.SkipDownload(c.LibraryFolderId)))
             .Concat(playlists
                 .Where(p => chosenPlaylists.Contains(p.Id) || p.LibraryFolderId is int id && folderIds.Contains(id))
                 .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(p => new Source(null, p.Id, p.DisplayName, p.DontCheck, p.DontDownload)))
+                .Select(p => new Source(null, p.Id, p.DisplayName, p.DontCheck || switches.SkipCheck(p.LibraryFolderId),
+                    p.DontDownload || switches.SkipDownload(p.LibraryFolderId))))
             .ToList();
 
         var missing = targets.ChannelIds.Count(id => channels.All(c => c.Id != id)) + targets.PlaylistIds.Count(id => playlists.All(p => p.Id != id));

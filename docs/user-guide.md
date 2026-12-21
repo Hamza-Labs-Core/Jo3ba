@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.9.
+This guide covers Jo3ba 1.0.0-beta.10.
 
 ## Contents
 
@@ -449,8 +449,14 @@ Right-click a video or library folder and choose **Download options…** to set 
 Choose **Inherit** for either setting to clear that choice. A choice supplied when queueing takes priority.
 Otherwise Jo3ba uses the video’s choice, then its channel, then its playlists in name order. Folder defaults
 come next, starting with the video’s own folder and its parents, then the channel’s and playlists’ folders.
-If none apply, Jo3ba follows Settings. Folder options apply to downloads, including future videos.
-They leave subscription checks and the location of files unchanged.
+If none apply, Jo3ba follows Settings. These choices leave the location of files unchanged.
+
+The same dialog has two independent switches. **Don't check** skips a folder’s channels and playlists in
+group and scheduled checks. You can still check a channel or playlist directly. For a video, the switch
+leaves its details alone when the video appears in a listing and stops livestream polling.
+**Don't download** keeps new videos in the library and leaves them out of automatic downloads, recordings
+and pending batches. You can still download them manually. Both switches apply to subfolders. Clearing
+a parent’s switch preserves the choices you made on individual items.
 
 Remove a video with its row's bin button, **Remove from library…** in its menu, or the `Delete` key in the video
 list. In **Select** mode, **Remove…** and the `Delete` key remove all ticked videos.

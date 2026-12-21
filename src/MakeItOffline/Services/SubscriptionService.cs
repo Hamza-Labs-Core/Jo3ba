@@ -22,6 +22,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public partial class SubscriptionService : ISubscriptionService
 {
+    private readonly IFolderRepository? _folders;
     private readonly IChannelRepository _channelRepository;
     private readonly IPlaylistRepository _playlistRepository;
     private readonly IVideoRepository _videoRepository;
@@ -47,8 +48,9 @@ public partial class SubscriptionService : ISubscriptionService
         IVideoRepository videoRepository,
         AppSettings settings,
         IVpnGatewayManager? vpnGatewayManager = null,
-        IChannelAvatarService? avatarService = null)
-        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService)
+        IChannelAvatarService? avatarService = null,
+        IFolderRepository? folderRepository = null)
+        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository)
     {
     }
 
@@ -62,8 +64,10 @@ public partial class SubscriptionService : ISubscriptionService
         AppSettings settings,
         IYtDlpRunner? ytDlpRunner,
         IVpnGatewayManager? vpnGatewayManager = null,
-        IChannelAvatarService? avatarService = null)
+        IChannelAvatarService? avatarService = null,
+        IFolderRepository? folderRepository = null)
     {
+        _folders = folderRepository;
         _vpnGatewayManager = vpnGatewayManager;
         _logger = LoggerService.ForContext<SubscriptionService>();
         _channelRepository = channelRepository;
@@ -1297,6 +1301,9 @@ public partial class SubscriptionService : ISubscriptionService
 
     #region Check for New Videos
 
+    private async Task<SubscriptionFileCheck> StartFileCheckAsync() =>
+        new() { Switches = await FolderSwitches.LoadAsync(_folders) };
+
     private static string DescribeSavedVideo(Video video, string id, SubscriptionFileCheck files)
     {
         if (video.IsFileRemoved)
@@ -1323,6 +1330,12 @@ public partial class SubscriptionService : ISubscriptionService
         var placeholder = string.Equals(title, "[Deleted video]", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(title, "[Private video]", StringComparison.OrdinalIgnoreCase);
         var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder, files);
+        if (existing != null && files.SkipCheck(existing))
+        {
+            playlistVideoIds?.Add(existing.Id);
+            log?.Invoke($"  Don't check is on, skipped video: {entry.ID}");
+            return (existing, true);
+        }
         if (!placeholder && existing?.IsMissing != true)
             return (existing, false);
 
@@ -1379,7 +1392,7 @@ public partial class SubscriptionService : ISubscriptionService
                     // Process each video entry from the channel
                     var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
                     var index = -1;
-                    var files = new SubscriptionFileCheck();
+                    var files = await StartFileCheckAsync();
                     foreach (var entry in entries.Take(MaxEntries(channel)))
                     {
                         index++;
@@ -1409,7 +1422,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                             if (newVideos.All(v => v.Id != video.Id))
                             {
-                                newVideos.Add(video);
+                                newVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                             }
                         }
                     }
@@ -1527,7 +1540,7 @@ public partial class SubscriptionService : ISubscriptionService
             // Process each video entry from the channel
             int processed = 0;
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
-            var files = new SubscriptionFileCheck();
+            var files = await StartFileCheckAsync();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
                 processed++;
@@ -1564,7 +1577,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
-                    result.NewVideos.Add(video);
+                    result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                 }
 
                 var label = LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? (isNew ? "NEW" : "KNOWN");
@@ -1687,7 +1700,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             int processed = 0;
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
-            var files = new SubscriptionFileCheck();
+            var files = await StartFileCheckAsync();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1725,7 +1738,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo, downloadThumbnail: channel.VpnRoute == null);
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
-                    result.NewVideos.Add(video);
+                    result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                 }
 
                 var label = LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? (isNew ? "NEW" : "KNOWN");
@@ -1808,7 +1821,7 @@ public partial class SubscriptionService : ISubscriptionService
                 else
                 {
                     // Process each video entry from the playlist
-                    var files = new SubscriptionFileCheck();
+                    var files = await StartFileCheckAsync();
                     var limit = PlaylistKnownVideoLimit();
                     foreach (var entry in entries.Take(MaxEntries(playlist)))
                     {
@@ -1860,7 +1873,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                         if (isNewVideo && newVideos.All(v => v.Id != video.Id))
                         {
-                            newVideos.Add(video);
+                            newVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
                         }
 
                         if (StopsPlaylistCheck(limit, isDownloaded, playlist, null))
@@ -1966,7 +1979,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
-            var files = new SubscriptionFileCheck();
+            var files = await StartFileCheckAsync();
             var limit = PlaylistKnownVideoLimit();
             foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
@@ -2036,7 +2049,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                 if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
                 {
-                    result.NewVideos.Add(video);
+                    result.NewVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
                 }
 
                 if (StopsPlaylistCheck(limit, isDownloaded, playlist, result.ToolOutput.Add))
@@ -2160,7 +2173,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
-            var files = new SubscriptionFileCheck();
+            var files = await StartFileCheckAsync();
             var limit = PlaylistKnownVideoLimit();
             foreach (var entry in entryList.Take(MaxEntries(playlist)))
             {
@@ -2231,7 +2244,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                 if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
                 {
-                    result.NewVideos.Add(video);
+                    result.NewVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
                 }
 
                 if (StopsPlaylistCheck(limit, isDownloaded, playlist, Log))
@@ -2323,7 +2336,8 @@ public partial class SubscriptionService : ISubscriptionService
         {
             // Check all subscribed channels
             // "Don't check" leaves a subscription out of every check of many; each one left out is logged
-            var channels = SubscriptionSwitches.Checkable(await _channelRepository.GetSubscribedAsync(), "Check of all subscriptions", _logger);
+            var switches = await FolderSwitches.LoadAsync(_folders);
+            var channels = SubscriptionSwitches.Checkable(await _channelRepository.GetSubscribedAsync(), "Check of all subscriptions", _logger, switches.NoChecks);
             var channelCount = channels.Count();
             _logger.LogDebug("Found {Count} subscribed channels to check", channelCount);
 
@@ -2334,7 +2348,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             // Check all subscribed playlists
-            var playlists = SubscriptionSwitches.Checkable(await _playlistRepository.GetSubscribedAsync(), "Check of all subscriptions", _logger);
+            var playlists = SubscriptionSwitches.Checkable(await _playlistRepository.GetSubscribedAsync(), "Check of all subscriptions", _logger, switches.NoChecks);
             var playlistCount = playlists.Count();
             _logger.LogDebug("Found {Count} subscribed playlists to check", playlistCount);
 

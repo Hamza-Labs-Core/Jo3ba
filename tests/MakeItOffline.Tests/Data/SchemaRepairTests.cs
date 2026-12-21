@@ -34,6 +34,31 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task LibrarySwitches_UpgradeKeepsExistingVideosAndFoldersEnabled()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var old = Open())
+        {
+            old.Videos.Add(new Video { Title = "Existing video", Url = "https://example.org/video", Folder = new Folder { Name = "Existing folder" } });
+            await old.SaveChangesAsync();
+            await old.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE Videos DROP COLUMN DontCheck;
+                ALTER TABLE Videos DROP COLUMN DontDownload;
+                ALTER TABLE Folders DROP COLUMN DontCheck;
+                ALTER TABLE Folders DROP COLUMN DontDownload;
+                """);
+        }
+
+        await new DatabaseService(_path).InitializeAsync();
+        await using var upgraded = Open();
+        var video = await upgraded.Videos.Include(v => v.Folder).SingleAsync();
+        video.DontCheck.Should().BeFalse();
+        video.DontDownload.Should().BeFalse();
+        video.Folder!.DontCheck.Should().BeFalse();
+        video.Folder.DontDownload.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ClassicDownload_UpgradesOldQueueAndProfilesWithoutChangingDefaults()
     {
         await new DatabaseService(_path).InitializeAsync();
