@@ -72,6 +72,9 @@ public partial class LivestreamSettings : ObservableObject
     private bool _notifyOnStart = true;
 
     [ObservableProperty]
+    private bool _openInBrowserOnStart;
+
+    [ObservableProperty]
     private bool _notifyOnEnd = true;
 
     /// <summary>Sound an alarm when a watched stream starts, beside the notification (Tartube's livestream alarm).</summary>

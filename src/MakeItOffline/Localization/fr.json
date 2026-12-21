@@ -3300,6 +3300,8 @@
   "DownloadHistory.DayOf": "{0} : {1} vidéos, {2}",
   "DownloadHistory.WeekOf": "Semaine du {0} : {1} vidéos, {2}",
   "DownloadHistory.MonthOf": "{0} : {1} vidéos, {2}",
+  "Settings.Subscriptions.OpenInBrowserOnStart": "Ouvrir les directs dans le navigateur dès leur début",
+  "Settings.Subscriptions.OpenInBrowserOnStartDescription": "Ouvre chaque direct prévu une seule fois quand une vérification détecte son démarrage, même si les notifications sont désactivées.",
   "Settings.Subscriptions.SoundAnAlarm": "Sonner une alarme quand un direct commence",
   "Settings.Subscriptions.SoundAnAlarmDescription": "Joue un son en plus de la notification, pour l’entendre de loin.",
   "Settings.Subscriptions.AlarmSound": "Son de l’alarme",

@@ -4,13 +4,13 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 150 Done (97%), 5 Partial, 0 Missing.**
+**155 Tartube features checked: 151 Done (97%), 4 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
-| [Downloading](#downloading) | 58 | 57 | 1 | 0 | 98% |
+| [Downloading](#downloading) | 58 | 58 | 0 | 0 | 100% |
 | [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 22 | 0 | 0 | 100% |
 | [Library and organisation](#library-and-organisation) | 30 | 30 | 0 | 0 | 100% |
 | [Search](#search) | 5 | 5 | 0 | 0 | 100% |
@@ -19,7 +19,7 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
 | [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **150** | **5** | **0** | **97%** |
+| **Total** | **155** | **151** | **4** | **0** | **97%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,7 +29,7 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
+| 1 | An alarm can't be set for one stream only | SY9 |
 | 2 | No log viewer in the app | ST10 |
 | 3 | No file-name template per file type | ST4 |
 | 4 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
@@ -82,7 +82,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | DL22 | Update yt-dlp from the app | `updates.py`; `mainapp.py`: `ytdl_update_dict` | Done | `Services/UpdateService.cs`; Settings → Tools & updates; `tests/.../UpdateServiceTests.cs` | |
 | DL23 | Install or update FFmpeg | Menu **Install FFmpeg...** (`mainwin.py`, MS Windows) | Done | `Services/FFmpegInstallerService.cs`; Settings → Tools & updates; `tests/.../FFmpegInstallerServiceTests.cs` | |
 | DL24 | Choose the downloader (yt-dlp, youtube-dl, forks) and its path | `mainapp.py`: `ytdl_fork`, `ytdl_path`, `ytdl_path_custom_flag` | Done | `Services/DownloaderChoice.cs`; presets and custom path in Settings → Tools & updates; `SettingsValidator`; `DownloadService.DownloadVideoAsync`; `tests/.../DownloadSetupParityTests.cs` | Any yt-dlp build or path can be chosen. youtube-dl and yt-dlc lack options every download uses, so they are not offered, Settings warns about them, and a download refuses to start with a plain message instead of failing in yt-dlp. |
-| DL25 | Livestreams: detect, wait, record, notify | `mainapp.py`: `enable_livestreams_flag`, `livestream_max_days`, `livestream_auto_notify_flag`, `livestream_auto_dl_start_flag`, `livestream_auto_dl_stop_flag`, `livestream_dl_mode` | Partial | `Services/LivestreamMonitorService.cs`, `Services/LiveRecording.cs`; Settings → Subscriptions; `tests/.../LivestreamMonitorServiceTests.cs` | Tartube can also open the stream in the browser when it starts (`livestream_auto_open_flag`); Jo3ba can't. |
+| DL25 | Livestreams: detect, wait, record, notify, open in browser | `mainapp.py`: `enable_livestreams_flag`, `livestream_max_days`, `livestream_auto_notify_flag`, `livestream_auto_open_flag`, `livestream_auto_dl_start_flag`, `livestream_auto_dl_stop_flag`, `livestream_dl_mode` | Done | `Services/LivestreamMonitorService.cs`, `Services/LivestreamBrowser.cs`, `Services/SubscriptionService.cs`, `Services/LiveRecording.cs`, `tests/.../LivestreamMonitorServiceTests.cs` | **Settings → Subscriptions → Livestreams → Open streams in the browser when they start** opens each upcoming stream when a check finds it live. |
 | DL26 | SponsorBlock (mark or remove) | `mainapp.py`: `sblock_fetch_flag`, `custom_sblock_mirror`; `media.Video.slice_list` | Done | `DownloadService.cs`; Settings → Quality & formats, per profile; `tests/.../DownloadSponsorBlockTests.cs` | Needs FFmpeg. |
 | DL27 | Download comments | `options.py`: `check_fetch_comments`, `dl_fetch_comments`, `store_comments_in_db` | Done | `--write-comments` with `--extractor-args youtube:max_comments=N` (`Services/VideoComments.cs`); Settings → Downloads (Video comments, Most comments per video); **Get comments** in a video's menu; `tests/.../CommentsAndExportTests.cs`, `tests/.../VideoCommentsTests.cs` | Saved in the `.info.json` next to the video, like `dl_fetch_comments`; shown by LI26. Off by default; 500 per video by default (0 = all). Not stored in the database (`store_comments_in_db`): the file goes with the video. |
 | DL28 | Live chat as a subtitle track | `options.py`: `subs_lang_list` (`live_chat`) | Done | `Models/SubtitleSettings.cs`; Settings → Subtitles; `tests/.../LiveChatSubtitleTests.cs` | |
@@ -197,7 +197,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SC3 | Choose what a schedule runs on | `media.Scheduled.media_list`; `config.ScheduledEditWin.setup_media_tab` | Done | Chosen channels, playlists and library folders, all, or a URL; **Schedule checks…** in channel, playlist and library folder menus; `tests/.../ScheduleTargetsTests.cs` | A library folder checks the channels and playlists in it and its subfolders as they are when the schedule runs. |
 | SC4 | Per-schedule stop limits and check-only mode | `media.Scheduled.autostop_time_flag`, `autostop_videos_flag`, `autostop_size_flag`, `dl_mode` | Done | Videos, MB and minutes limits; `tests/.../SchedulerServiceTests.cs` | |
 | SC5 | Download filters: title text or regex, dates, views, file size, age limit | `options.py`: `match_title_list`, `reject_title_list`, `date_after`, `date_before`, `min_views`, `max_views`, `min_filesize`, `max_filesize`, `age_limit`, `match_filter` | Done | `Services/DownloadRuleService.cs`, `Services/RuleEvaluator.cs`; Subscriptions → Rules; `tests/.../DownloadRulesViewModelTests.cs`, `RuleApplyTests.cs` | Rules cover title, uploader, duration, dates, views, resolution, subtitles, file size (estimated from yt-dlp's formats before the download) and age limit. |
-| SC6 | Livestream alerts and recording | `mainapp.py`: `livestream_auto_notify_flag`, `livestream_auto_dl_start_flag`, `scheduled_livestream_flag` | Done | `Services/LivestreamMonitorService.cs`; `tests/.../LivestreamMonitorServiceTests.cs` | |
+| SC6 | Livestream alerts and recording | `mainapp.py`: `livestream_auto_notify_flag`, `livestream_auto_open_flag`, `livestream_auto_dl_start_flag`, `scheduled_livestream_flag` | Done | `Services/LivestreamMonitorService.cs`; `tests/.../LivestreamMonitorServiceTests.cs` | |
 | SC8 | Auto-delete or remove old downloads | `mainapp.py`: `auto_delete_flag`, `auto_delete_days`, `auto_delete_watched_flag`, `auto_delete_type_flag`, `auto_remove_flag`, `auto_remove_days` | Done | `Services/AutoDeleteService.cs`; per channel, playlist, folder; `tests/.../AutoDeleteServiceTests.cs` | By days since download or since upload, with "only watched" and "keep favourites"; can remove from the library and keep the files. |
 | SC9 | Stop downloads when disk space is low | `mainapp.py`: `disk_space_stop_flag`, `disk_space_stop_limit` | Done | `DownloadQueueManager.cs`; Settings → Library & storage; `tests/.../DriveSpaceTests.cs` | |
 | SC10 | Quit the app when downloads or a scheduled download finish | `mainapp.py`: `halt_after_operation_flag`; `media.Scheduled.shutdown_flag` | Done | `Services/QuitWhenDone.cs`; Settings → Downloads → **Quit Jo3ba when all downloads finish**; schedule form → Advanced → **Quit Jo3ba when this run finishes**; `tests/.../QuitWhenDoneTests.cs` | Quits Jo3ba, never the computer, after a 30-second notice with **Stay open**. |

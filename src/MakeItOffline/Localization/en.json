@@ -3300,6 +3300,8 @@
   "DownloadHistory.DayOf": "{0}: {1} videos, {2}",
   "DownloadHistory.WeekOf": "Week of {0}: {1} videos, {2}",
   "DownloadHistory.MonthOf": "{0}: {1} videos, {2}",
+  "Settings.Subscriptions.OpenInBrowserOnStart": "Open streams in the browser when they start",
+  "Settings.Subscriptions.OpenInBrowserOnStartDescription": "Opens each upcoming stream once when a check finds it live, even if notifications are off.",
   "Settings.Subscriptions.SoundAnAlarm": "Sound an alarm when a stream starts",
   "Settings.Subscriptions.SoundAnAlarmDescription": "Plays a sound as well as the notification, so you hear it from across the room.",
   "Settings.Subscriptions.AlarmSound": "Alarm sound",

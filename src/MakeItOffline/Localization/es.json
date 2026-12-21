@@ -3300,6 +3300,8 @@
   "DownloadHistory.DayOf": "{0}: {1} vídeos, {2}",
   "DownloadHistory.WeekOf": "Semana del {0}: {1} vídeos, {2}",
   "DownloadHistory.MonthOf": "{0}: {1} vídeos, {2}",
+  "Settings.Subscriptions.OpenInBrowserOnStart": "Abrir las emisiones en el navegador cuando empiecen",
+  "Settings.Subscriptions.OpenInBrowserOnStartDescription": "Abre cada emisión programada una vez cuando una comprobación detecta que ya está en directo, incluso si las notificaciones están desactivadas.",
   "Settings.Subscriptions.SoundAnAlarm": "Hacer sonar una alarma cuando empiece una emisión",
   "Settings.Subscriptions.SoundAnAlarmDescription": "Reproduce un sonido además de la notificación, para que lo oigas desde lejos.",
   "Settings.Subscriptions.AlarmSound": "Sonido de la alarma",

@@ -374,6 +374,7 @@ public partial class App : Application
         services.AddSingleton<AutoDownloadService>();
         services.AddSingleton<ILivestreamRecorder, LivestreamRecorder>();
         services.AddSingleton<ILivestreamAlarm, LivestreamAlarm>();
+        services.AddSingleton<LivestreamBrowser>();
         services.AddSingleton<ILivestreamMonitorService, LivestreamMonitorService>();
         services.AddSingleton<IDownloadHistoryService, DownloadHistoryService>();
         services.AddSingleton<IMetadataRefreshService, MetadataRefreshService>();

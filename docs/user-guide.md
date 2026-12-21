@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.12.
+This guide covers Jo3ba 1.0.0-beta.13.
 
 ## Contents
 
@@ -793,6 +793,9 @@ auto-download or **Download All**.
 - **Settings → Subscriptions → Livestreams** watches upcoming and live streams (every 5 minutes by default) and
   tells you when one starts or ends. **Sound an alarm when a stream starts** also plays a sound: a chime, a bell,
   beeps or a sound file of your own. **Play** lets you hear it.
+- Turn on **Open streams in the browser when they start** to open an upcoming stream when a check first finds
+  it live. This works with notifications off and uses your browser mirror if you selected one. Streams already
+  live when added stay closed. The setting is off by default.
 - **Record livestream** in a video's menu records a live stream, or waits for an upcoming one. **Record
   automatically when a stream starts** records streams of auto-download channels. **Recordings at once** limits
   parallel recordings (2 by default).

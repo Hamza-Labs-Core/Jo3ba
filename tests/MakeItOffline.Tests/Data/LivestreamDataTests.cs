@@ -199,6 +199,7 @@ public sealed class LivestreamDataTests : IDisposable
         settings.Watch.Should().BeTrue();
         settings.CheckIntervalMinutes.Should().Be(5);
         settings.NotifyOnStart.Should().BeTrue();
+        settings.OpenInBrowserOnStart.Should().BeFalse();
         settings.NotifyOnEnd.Should().BeTrue();
         settings.GiveUpHours.Should().Be(24);
         settings.AutoRecord.Should().Be(AutoRecordMode.AutoDownloadChannels);
@@ -214,12 +215,14 @@ public sealed class LivestreamDataTests : IDisposable
         var service = new SettingsService(file);
         var settings = new AppSettings();
         settings.Livestreams.CheckIntervalMinutes = 1;
+        settings.Livestreams.OpenInBrowserOnStart = true;
         settings.Livestreams.AutoRecord = AutoRecordMode.AllChannels;
         settings.Livestreams.WhenStreamEnds = StreamEndAction.DownloadIfInterrupted;
         await service.SaveSettingsAsync(settings);
 
         var read = await new SettingsService(file).LoadSettingsAsync();
         read.Livestreams.CheckIntervalMinutes.Should().Be(1);
+        read.Livestreams.OpenInBrowserOnStart.Should().BeTrue();
         read.Livestreams.AutoRecord.Should().Be(AutoRecordMode.AllChannels);
         read.Livestreams.WhenStreamEnds.Should().Be(StreamEndAction.DownloadIfInterrupted);
         (await File.ReadAllTextAsync(file)).Should().Contain("AllChannels", "the choice is saved by name");
