@@ -82,61 +82,39 @@ public partial class LibraryView : UserControl
             CancelActiveHoverPreview();
     }
 
-    private async void PlayVideo(object? sender, RoutedEventArgs e)
+    private async void PlayVideo(object? sender, RoutedEventArgs e) =>
+        await PlayLibraryVideoAsync((sender as Button)?.DataContext as Video);
+
+    private async void PlayFeaturedVideo(object? sender, RoutedEventArgs e) =>
+        await PlayLibraryVideoAsync((DataContext as LibraryViewModel)?.FeaturedVideo);
+
+    private async void PlayInspectorVideo(object? sender, RoutedEventArgs e) =>
+        await PlayLibraryVideoAsync((DataContext as LibraryViewModel)?.InspectorVideo);
+
+    private async Task PlayLibraryVideoAsync(Video? video, bool builtIn = false)
     {
+        if (video is not { CanPlay: true } || DataContext is not LibraryViewModel library ||
+            TopLevel.GetTopLevel(this) is not Window owner)
+            return;
         try
         {
-            if (sender is Button { DataContext: Video video } && TopLevel.GetTopLevel(this) is Window owner)
+            if (video.PlayOnline)
             {
-                if (DataContext is LibraryViewModel library)
-                {
-                    var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                    await VideoPlayback.PlayAsync(owner, queue, startIndex);
-                    await library.RefreshCurrentPageAsync();
-                }
+                await PlayerWindow.ShowOnlineAsync(owner, video);
+            }
+            else
+            {
+                var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
+                if (builtIn)
+                    await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
                 else
-                {
-                    await VideoPlayback.PlayAsync(owner, video);
-                }
+                    await VideoPlayback.PlayAsync(owner, queue, startIndex);
             }
+            await library.RefreshCurrentPageAsync();
         }
         catch (Exception ex)
         {
-            Serilog.Log.Error(ex, "Failed to play video");
-        }
-    }
-
-    private async void PlayFeaturedVideo(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (DataContext is LibraryViewModel { FeaturedVideo: { } video } library && TopLevel.GetTopLevel(this) is Window owner)
-            {
-                var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                await VideoPlayback.PlayAsync(owner, queue, startIndex);
-                await library.RefreshCurrentPageAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "Failed to play featured video");
-        }
-    }
-
-    private async void PlayInspectorVideo(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (DataContext is LibraryViewModel { InspectorVideo: { } video } library && TopLevel.GetTopLevel(this) is Window owner)
-            {
-                var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                await VideoPlayback.PlayAsync(owner, queue, startIndex);
-                await library.RefreshCurrentPageAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "Failed to play inspected video");
+            Serilog.Log.Error(ex, "Failed to play library video {VideoId}", video.Id);
         }
     }
 
@@ -237,38 +215,11 @@ public partial class LibraryView : UserControl
             .ToList();
     }
 
-    /// <summary>Play in a video's menu: the player chosen in Settings, like the Play button.</summary>
-    private async void PlayFromMenu(object? sender, RoutedEventArgs e)
-    {
-        await PlayFromMenuAsync(sender, builtIn: false);
-    }
+    private async void PlayFromMenu(object? sender, RoutedEventArgs e) =>
+        await PlayLibraryVideoAsync((sender as MenuItem)?.CommandParameter as Video);
 
-    /// <summary>Open in built-in player: Jo3ba's own player, whatever player Settings chose.</summary>
-    private async void OpenInBuiltInPlayer(object? sender, RoutedEventArgs e)
-    {
-        await PlayFromMenuAsync(sender, builtIn: true);
-    }
-
-    private async Task PlayFromMenuAsync(object? sender, bool builtIn)
-    {
-        try
-        {
-            if (sender is MenuItem { CommandParameter: Video video } && DataContext is LibraryViewModel library &&
-                TopLevel.GetTopLevel(this) is Window owner)
-            {
-                var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
-                if (builtIn)
-                    await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
-                else
-                    await VideoPlayback.PlayAsync(owner, queue, startIndex);
-                await library.RefreshCurrentPageAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "Failed to play video from its menu (BuiltIn={BuiltIn})", builtIn);
-        }
-    }
+    private async void OpenInBuiltInPlayer(object? sender, RoutedEventArgs e) =>
+        await PlayLibraryVideoAsync((sender as MenuItem)?.CommandParameter as Video, builtIn: true);
 
     /// <summary>Download and watch: queued first, then played while it downloads (or once it is downloaded).</summary>
     private async void DownloadAndWatchFromMenu(object? sender, RoutedEventArgs e)

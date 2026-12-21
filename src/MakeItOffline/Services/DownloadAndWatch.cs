@@ -76,40 +76,50 @@ public sealed class DownloadAndWatch
     /// </summary>
     public async Task<WatchPlan> PlanAsync(string url, CancellationToken cancellationToken = default)
     {
-        var program = _ytDlp();
-        if (string.IsNullOrWhiteSpace(program))
-        {
-            _logger.LogWarning("Download and watch: yt-dlp was not found, so the video plays when it is downloaded");
-            return new WatchPlan(WatchWay.AfterDownload, null);
-        }
+        var stream = await ResolveAsync(ArgumentsFor(url), cancellationToken);
+        return new WatchPlan(stream == null ? WatchWay.AfterDownload : WatchWay.Stream, stream);
+    }
 
+    /// <summary>Play online must not run download or post-processing options from a local config.</summary>
+    public Task<Uri?> ResolveStreamAsync(string url, CancellationToken cancellationToken = default) =>
+        ResolveAsync(["--ignore-config", "--simulate", .. ArgumentsFor(url)], cancellationToken);
+
+    private async Task<Uri?> ResolveAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ResolveTimeout);
         var watch = Stopwatch.StartNew();
         try
         {
-            var (code, output) = await _run(program, ArgumentsFor(url), timeout.Token);
+            var program = await Task.Run(_ytDlp, timeout.Token);
+            if (string.IsNullOrWhiteSpace(program))
+            {
+                _logger.LogWarning("Stream lookup: yt-dlp was not found");
+                return null;
+            }
+            timeout.Token.ThrowIfCancellationRequested();
+            var (code, output) = await _run(program, arguments, timeout.Token);
             var stream = code == 0 ? FirstWebAddress(output) : null;
             if (stream == null)
             {
-                _logger.LogInformation("Download and watch: no stream address (exit code {Code}) after {Ms} ms; the video plays when it is downloaded",
+                _logger.LogInformation("Stream lookup: no stream address (exit code {Code}) after {Ms} ms",
                     code, watch.ElapsedMilliseconds);
-                return new WatchPlan(WatchWay.AfterDownload, null);
+                return null;
             }
 
-            _logger.LogInformation("Download and watch: streaming from {Host} while it downloads ({Ms} ms)", stream.Host, watch.ElapsedMilliseconds);
-            return new WatchPlan(WatchWay.Stream, stream);
+            _logger.LogInformation("Stream lookup: resolved {Host} ({Ms} ms)", stream.Host, watch.ElapsedMilliseconds);
+            return stream;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning("Download and watch: yt-dlp gave no stream address within {Seconds} s; the video plays when it is downloaded",
+            _logger.LogWarning("Stream lookup: yt-dlp gave no stream address within {Seconds} s",
                 ResolveTimeout.TotalSeconds);
-            return new WatchPlan(WatchWay.AfterDownload, null);
+            return null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning("Download and watch: could not ask yt-dlp for a stream address ({Error}); the video plays when it is downloaded", ex.Message);
-            return new WatchPlan(WatchWay.AfterDownload, null);
+            _logger.LogWarning("Stream lookup: could not ask yt-dlp for a stream address ({Error})", ex.Message);
+            return null;
         }
     }
 

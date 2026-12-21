@@ -35,6 +35,9 @@ public static class PlayerWindow
             : player.LoadVideoAsync(videos[clampedStart], autoplay: true));
     }
 
+    public static Task ShowOnlineAsync(Window owner, Video video) =>
+        ShowPlayerAsync(owner, video.Title, player => player.LoadOnlineAsync(video));
+
     /// <summary>"Download and watch": plays the video from the web while it downloads.</summary>
     public static Task ShowStreamAsync(Window owner, Video video, Uri stream) =>
         ShowPlayerAsync(owner, video.Title, player => player.LoadStreamAsync(video, stream, autoplay: true));

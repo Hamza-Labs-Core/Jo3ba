@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.14.
+This guide covers Jo3ba 1.0.0-beta.15.
 
 ## Contents
 
@@ -367,7 +367,7 @@ their metadata, mark them downloaded or not downloaded, **Remove…** them, or *
 
 ### A video's menu
 
-Right-click a video for, among others: **Play**, **Open in built-in player**, **Open with default app**, **Download and watch**,
+Right-click a video for **Play** or **Play online**, **Open in built-in player**, **Open with default app**, **Download and watch**,
 **Open in browser**, **Open via mirror**,
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tag with**, **Tags…**,
 **Convert format…** (needs FFmpeg; choose a preset, an encoder speed and a file-name ending such as `_small`, and
@@ -392,6 +392,12 @@ Dubbed audio tracks (`Talk.es.m4a`) and subtitles (`Talk.ar.vtt`, also in the `.
 video in every language: renaming the video's file renames them, moving its videos into a channel's folder moves them,
 and removing the video with its files, or auto-delete, deletes them. **Scan** never takes a dubbed track for the
 video itself.
+
+**Play online** opens an undownloaded video in Jo3ba without saving it or adding it to Downloads. Click
+the triangle on its thumbnail or right-click the video in the list or gallery. Playback uses your regular
+internet connection, independently of download VPN routes and profiles. It needs a combined audio and
+video stream. If none is available, choose **Open in browser**. Upcoming streams must start first.
+**Play All** and **Shuffle** still use local files.
 
 **Download and watch** queues the video to download first, then plays it in the built-in player while it
 downloads, from the address yt-dlp gives for a single file with picture and sound. When there is no such address, the

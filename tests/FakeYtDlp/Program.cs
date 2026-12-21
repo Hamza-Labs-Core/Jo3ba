@@ -81,6 +81,10 @@ internal static class Program
             return 1;
         }
 
+        // Stream lookups never write media or contact an external host in the app tests.
+        if (args.Contains("--get-url"))
+            return 1;
+
         if (args.Any(a => a is "-J" or "--dump-single-json" or "-j" or "--dump-json"))
         {
             Console.WriteLine(Describe(url));

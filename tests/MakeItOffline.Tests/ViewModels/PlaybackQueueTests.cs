@@ -42,6 +42,78 @@ public sealed class PlaybackQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task PlayOnline_UsesAStreamAndRepeatsItWithoutLookingForAFile()
+    {
+        var (vm, player) = CreatePlayer(100);
+        var video = new Video { Id = 21, Title = "Online", Url = "https://example.org/watch/21" };
+        var uri = new Uri("https://example.org/stream.mp4");
+        var resolver = new DownloadAndWatch(() => "yt-dlp", (_, args, _) =>
+        {
+            args.Should().Contain("--simulate").And.Contain("--get-url").And.Contain(video.Url);
+            return Task.FromResult((0, uri.AbsoluteUri));
+        });
+
+        video.CanPlay.Should().BeTrue();
+        video.PlayMenuLabel.Should().Be("Play online");
+        await vm.LoadOnlineAsync(video, resolver);
+        vm.HasError.Should().BeFalse();
+        vm.IsLoading.Should().BeFalse();
+        player.Verify(p => p.LoadStream(uri), Times.Once);
+        player.Verify(p => p.Play(), Times.Once);
+        vm.CycleRepeatModeCommand.Execute(null);
+        vm.CycleRepeatModeCommand.Execute(null);
+        player.Raise(p => p.EndReached += null, EventArgs.Empty);
+        await WaitUntilAsync(() => player.Invocations.Count(i => i.Method.Name == nameof(IVideoPlayerService.LoadStream)) == 2);
+        player.Verify(p => p.LoadMedia(It.IsAny<string>()), Times.Never);
+        video.FilePath.Should().BeNull();
+        video.IsDownloaded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PlayOnline_NoStreamGivesBrowserInstructionsWithoutStartingPlayback()
+    {
+        var (vm, player) = CreatePlayer(0);
+        var video = new Video { Title = "Live", Url = "https://example.org/live", LiveStatus = VideoLiveStatus.Live };
+        var resolver = new DownloadAndWatch(() => "yt-dlp", (_, _, _) => Task.FromResult((1, "unavailable")));
+        await vm.LoadOnlineAsync(video, resolver);
+        vm.HasError.Should().BeTrue();
+        vm.ErrorMessage.Should().Contain("Open in browser");
+        player.Verify(p => p.Play(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ClosingPlayer_CancelsPendingOnlineLookup()
+    {
+        var (vm, player) = CreatePlayer(0);
+        var video = new Video { Title = "Online", Url = "https://example.org/watch/21" };
+        var resolver = new DownloadAndWatch(() => "yt-dlp", async (_, _, token) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(20), token);
+            return (0, "https://example.org/late.mp4");
+        });
+        var pending = vm.LoadOnlineAsync(video, resolver);
+        vm.IsLoading.Should().BeTrue();
+        await vm.StopAndSaveAsync();
+        await pending.WaitAsync(TimeSpan.FromSeconds(3));
+        vm.HasError.Should().BeFalse();
+        player.Verify(p => p.LoadStream(It.IsAny<Uri>()), Times.Never);
+    }
+
+    [Fact]
+    public void PlayOnline_LeavesLocalVideosOfflineAndDisablesUpcomingOrInvalidAddresses()
+    {
+        var video = MakeVideo(1, "Local", "movie.mp4");
+        video.PlayOnline.Should().BeFalse();
+        video.CanPlay.Should().BeTrue();
+        video.FilePath = null;
+        video.LiveStatus = VideoLiveStatus.Upcoming;
+        video.CanPlay.Should().BeFalse();
+        video.LiveStatus = VideoLiveStatus.NotLive;
+        video.Url = "file:///private";
+        video.CanPlay.Should().BeFalse();
+    }
+
+    [Fact]
     public void PlaybackQueue_SequentialAndRepeatModes_WorkAsExpected()
     {
         var videos = MakeVideos(3);

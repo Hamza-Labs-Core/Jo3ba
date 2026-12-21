@@ -1310,7 +1310,7 @@
                     ToolTip.Tip="{DynamicResource Loc.Library.PlayFeaturedVideo}"
                     Padding="14,7"
                     CornerRadius="7"
-                    IsEnabled="{Binding FeaturedVideo.FilePath, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    IsEnabled="{Binding FeaturedVideo.CanPlay}">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <PathIcon Data="M8 5v14l11-7z" Width="13" Height="13"/>
                 <TextBlock Text="{Binding FeaturedCtaLabel}" FontSize="12"/>
@@ -1384,14 +1384,14 @@
                       RenderOptions.BitmapInterpolationMode="LowQuality">
                 <Border.ContextMenu>
                   <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
-                    <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
-                              AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
+                    <MenuItem Header="{Binding PlayMenuLabel}" Click="PlayFromMenu"
+                              AutomationProperties.Name="{Binding PlayMenuLabel}"
                               CommandParameter="{Binding}"
-                              IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                              IsEnabled="{Binding CanPlay}" />
                     <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
                               AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
                               CommandParameter="{Binding}"
-                              IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                              IsVisible="{Binding !PlayOnline}" IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatchFromMenu"
                               ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
                               CommandParameter="{Binding}"
@@ -1681,8 +1681,8 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 Cursor="Hand"
-                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                ToolTip.Tip="{DynamicResource Loc.Action.PlayVideo}">
+                                IsEnabled="{Binding CanPlay}"
+                                ToolTip.Tip="{Binding PlayTip}">
                           <Border Background="{DynamicResource OverlayBackgroundBrush}" CornerRadius="20" Padding="10">
                             <PathIcon Data="M8 5v14l11-7z"
                                       Width="20"
@@ -1975,14 +1975,14 @@
                         ClipToBounds="True">
                   <Border.ContextMenu>
                     <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
-                      <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayFromMenu"
-                                AutomationProperties.Name="{DynamicResource Loc.Action.Play}"
+                      <MenuItem Header="{Binding PlayMenuLabel}" Click="PlayFromMenu"
+                                AutomationProperties.Name="{Binding PlayMenuLabel}"
                                 CommandParameter="{Binding}"
-                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                IsEnabled="{Binding CanPlay}" />
                       <MenuItem Header="{DynamicResource Loc.Action.OpenBuiltInPlayer}" Click="OpenInBuiltInPlayer"
                                 AutomationProperties.Name="{DynamicResource Loc.Action.OpenBuiltInPlayer}"
                                 CommandParameter="{Binding}"
-                                IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                IsVisible="{Binding !PlayOnline}" IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatchFromMenu"
                                 ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
                                 CommandParameter="{Binding}"
@@ -2361,8 +2361,8 @@
                                       HorizontalAlignment="Center"
                                       VerticalAlignment="Center"
                                       Cursor="Hand"
-                                      IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                      ToolTip.Tip="{DynamicResource Loc.Action.PlayVideo}">
+                                      IsEnabled="{Binding CanPlay}"
+                                      ToolTip.Tip="{Binding PlayTip}">
                                 <Button.Styles>
                                   <Style Selector="Button:pointerover /template/ ContentPresenter">
                                     <Setter Property="Background" Value="Transparent"/>
@@ -2734,16 +2734,16 @@
                        IsVisible="{Binding InspectorVideo.Uploader, Converter={x:Static ObjectConverters.IsNotNull}}"/>
           </StackPanel>
 
-          <!-- Primary Offline Playback Actions -->
+          <!-- Primary playback actions -->
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
             <Button Grid.Column="0"
                     Classes="PrimaryButton"
                     Click="PlayInspectorVideo"
                     HorizontalAlignment="Stretch"
-                    IsEnabled="{Binding InspectorVideo.FilePath, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    IsEnabled="{Binding InspectorVideo.CanPlay}">
               <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
                 <PathIcon Data="M8 5v14l11-7z" Width="13" Height="13"/>
-                <TextBlock Text="{DynamicResource Loc.Action.PlayOffline}" FontSize="12"/>
+                <TextBlock Text="{Binding InspectorVideo.PlaybackLabel}" FontSize="12"/>
               </StackPanel>
             </Button>
             <Button Grid.Column="1"

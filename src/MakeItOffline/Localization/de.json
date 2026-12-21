@@ -3453,6 +3453,8 @@
   "ContainerDetails.Playlist": "Playlist",
   "ContainerDetails.Loading": "Wird gelesen…",
   "ContainerDetails.NoLongerExists": "Es ist nicht mehr in der Bibliothek.",
+  "Action.PlayOnline": "Online abspielen",
+  "VideoPlayer.OnlineUnavailable": "Kein abspielbarer Stream gefunden. Klicken Sie in der Bibliothek mit der rechten Maustaste auf das Video und wählen Sie „Im Browser öffnen“.",
   "DownloadAndWatch.MenuItem": "Herunterladen und ansehen",
   "DownloadAndWatch.MenuTip": "Herunterladen und schon während des Downloads im eingebauten Player abspielen",
   "DownloadAndWatch.NoAddress": "Dieses Video hat keine Webadresse zum Herunterladen.",

@@ -159,6 +159,22 @@ public class Video
     [NotMapped]
     public bool IsWaitingLivestream => LiveStatus is VideoLiveStatus.Upcoming or VideoLiveStatus.Live;
 
+    // Choose playback from the stored path without probing a potentially disconnected drive on the UI thread.
+    [NotMapped]
+    public bool PlayOnline => string.IsNullOrWhiteSpace(FilePath) && Services.DownloadAndWatch.CanWatch(this);
+
+    [NotMapped]
+    public bool CanPlay => !string.IsNullOrWhiteSpace(FilePath) || (PlayOnline && !IsUpcoming);
+
+    [NotMapped]
+    public string PlayMenuLabel => Loc.T(PlayOnline ? "Action.PlayOnline" : "Action.Play");
+
+    [NotMapped]
+    public string PlayTip => Loc.T(PlayOnline ? "Action.PlayOnline" : "Action.PlayVideo");
+
+    [NotMapped]
+    public string PlaybackLabel => Loc.T(PlayOnline ? "Action.PlayOnline" : "Action.PlayOffline");
+
     // Favorites
     public bool IsFavorite { get; set; } = false;
     public DateTime? FavoriteChangedAt { get; set; }

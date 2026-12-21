@@ -3453,6 +3453,8 @@
   "ContainerDetails.Playlist": "Playlist",
   "ContainerDetails.Loading": "Reading…",
   "ContainerDetails.NoLongerExists": "It is no longer in the library.",
+  "Action.PlayOnline": "Play online",
+  "VideoPlayer.OnlineUnavailable": "No playable stream was found. Right-click the video in the library and choose Open in browser.",
   "DownloadAndWatch.MenuItem": "Download and watch",
   "DownloadAndWatch.MenuTip": "Download it, and start playing it in the built-in player while it downloads",
   "DownloadAndWatch.NoAddress": "This video has no web address to download.",

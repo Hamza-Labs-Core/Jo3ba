@@ -133,6 +133,40 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PlayOnline_ResolvesWithoutQueueingFromTheListAndGallery()
+    {
+        const string id = "online00001";
+        var title = await LiveSeeds.AddLivestreamAsync(app, id, VideoLiveStatus.NotLive);
+        try
+        {
+            await app.RunAsync("type", "Search videos...", id);
+            await app.RunAsync("wait", $"{List} >> row:{title}");
+            await app.RunAsync("menu", $"{List} >> row:{title}", "Play online");
+            await AppFixture.EventuallyAsync(async () =>
+                (await app.ReadYtDlpLogAsync()).Any(l => l.Contains(id) && l.Contains("--get-url")),
+                "the menu requests a stream address");
+            await app.RunAsync("close", title);
+            await app.RunAsync("click", "Toggle between list and gallery view");
+            await app.RunAsync("wait", $"{Gallery} >> row:{title}");
+            await app.RunAsync("click", $"{Gallery} >> row:{title} >> Play online");
+            await AppFixture.EventuallyAsync(async () =>
+                (await app.ReadYtDlpLogAsync()).Count(l => l.Contains(id) && l.Contains("--get-url")) == 2,
+                "the gallery play button requests a stream address");
+            await app.RunAsync("close", title);
+            await using var db = app.OpenDatabase();
+            db.DownloadQueue.Any(q => q.Url.Contains(id)).Should().BeFalse();
+            db.Videos.Single(v => v.Url.Contains(id)).FilePath.Should().BeNull();
+        }
+        finally
+        {
+            if ((await app.RunAsync("windows")).Contains(title))
+                await app.RunAsync("close", title);
+            await app.RunAsync("vm", "set", "Library.CurrentViewMode", "List");
+            await LiveSeeds.ForgetVideosAtAsync(app, id);
+        }
+    }
+
+    [Fact]
     public async Task Gallery_ShouldOfferAllActionsOnHover()
     {
         await app.RunAsync("click", "Toggle between list and gallery view");

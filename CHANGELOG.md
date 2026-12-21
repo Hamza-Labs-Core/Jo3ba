@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.15] - 2026-12-21
+
+### Changed
+
+- Choose **Play online** on a library video without a local file, or click its thumbnail play button.
+  The built-in player streams the video without queuing a download. **Download and watch** still saves a copy.
+- The Tartube comparison now lists specific gaps, including actions for multiple videos and livestreams.
+  It no longer reports a completion percentage.
+
 ## [1.0.0-beta.14] - 2026-12-21
 
 ### Added

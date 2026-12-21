@@ -3453,6 +3453,8 @@
   "ContainerDetails.Playlist": "Lista de reproducción",
   "ContainerDetails.Loading": "Leyendo…",
   "ContainerDetails.NoLongerExists": "Ya no está en la biblioteca.",
+  "Action.PlayOnline": "Reproducir en línea",
+  "VideoPlayer.OnlineUnavailable": "No se encontró una transmisión reproducible. Haz clic derecho en el vídeo de la biblioteca y elige Abrir en el navegador.",
   "DownloadAndWatch.MenuItem": "Descargar y ver",
   "DownloadAndWatch.MenuTip": "Descárgalo y empieza a verlo en el reproductor integrado mientras se descarga",
   "DownloadAndWatch.NoAddress": "Este vídeo no tiene una dirección web para descargar.",

@@ -240,10 +240,52 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         return LoadVideoInternalAsync(video, autoplay, ignoreSavedPosition: false);
     }
 
-    /// <summary>
-    /// Plays a video from the web while it downloads ("Download and watch"): the stream address yt-dlp gave, read by
-    /// LibVLC. The video's watch history is kept as for its file.
-    /// </summary>
+    private CancellationTokenSource? _streamLookup;
+    private Uri? _playingStream;
+
+    /// <summary>Resolve the web stream after opening the player so closing it cancels the lookup.</summary>
+    internal async Task LoadOnlineAsync(Video video, DownloadAndWatch? resolver = null)
+    {
+        if (_isClosing || _isDisposed)
+            return;
+
+        using var lookup = new CancellationTokenSource();
+        _streamLookup?.Cancel();
+        _streamLookup = lookup;
+        VideoTitle = video.Title;
+        IsLoading = true;
+        HasError = false;
+        try
+        {
+            resolver ??= DownloadAndWatch.For(_settings);
+            var stream = video is { PlayOnline: true, CanPlay: true }
+                ? await resolver.ResolveStreamAsync(video.Url, lookup.Token)
+                : null;
+            if (lookup.IsCancellationRequested || _isClosing || _isDisposed)
+                return;
+            if (stream == null)
+            {
+                ErrorMessage = Loc.T("VideoPlayer.OnlineUnavailable");
+                HasError = true;
+                return;
+            }
+            IsLoading = false;
+            await LoadStreamAsync(video, stream);
+        }
+        catch (OperationCanceledException) when (lookup.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_streamLookup, lookup))
+            {
+                _streamLookup = null;
+                IsLoading = false;
+            }
+        }
+    }
+
+    /// <summary>Plays a web stream in LibVLC and keeps watch history on the library video.</summary>
     public async Task LoadStreamAsync(Video video, Uri stream, bool autoplay = true)
     {
         CancelPendingVideoClick();
@@ -255,7 +297,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
         try
         {
-            _logger.LogInformation("Loading the stream of {Title} while it downloads", video.Title);
+            _logger.LogInformation("Loading the stream of {Title}", video.Title);
+            _playingStream = stream;
             _currentVideo = video;
             VideoTitle = video.Title;
             HasError = false;
@@ -305,6 +348,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
         try
         {
+            _playingStream = null;
             _logger.LogInformation("Loading video: {Title} ({FilePath})", video.Title, resolvedPath);
 
             _currentVideo = video;
@@ -475,6 +519,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         _logger.LogDebug("Stop command");
         CancelPendingVideoClick();
         _stopVersion++;
+        _streamLookup?.Cancel();
         var save = UpdateWatchHistoryAsync();
         _resumePosition = 0;
         await Task.WhenAll(save, RunTransportAsync(_playerService.Stop, stopping: true));
@@ -822,7 +867,10 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
                 if (same != null)
                 {
                     _logger.LogInformation("Repeat One: replaying {Title} from start", same.Title);
-                    await LoadVideoInternalAsync(same, autoplay: true, ignoreSavedPosition: true);
+                    if (_playingStream is { } stream)
+                        await LoadStreamAsync(same, stream);
+                    else
+                        await LoadVideoInternalAsync(same, autoplay: true, ignoreSavedPosition: true);
                 }
                 return;
             }
@@ -912,6 +960,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             return;
 
         _logger.LogDebug("Disposing VideoPlayerViewModel");
+        _streamLookup?.Cancel();
 
         CancelPendingVideoClick();
         _watchHistoryUpdateTimer.Stop();

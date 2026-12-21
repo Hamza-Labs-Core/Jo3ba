@@ -74,6 +74,7 @@ public partial class LibraryViewModel
         FeaturedVideo?.IsPartlyWatched == true ? Loc.T("Library.CONTINUEWATCHING") : Loc.T("Library.FEATUREDINVAULT");
 
     public string FeaturedCtaLabel =>
+        FeaturedVideo?.PlayOnline == true ? Loc.T("Action.PlayOnline") :
         FeaturedVideo?.IsPartlyWatched == true ? Loc.T("Library.ResumeOffline") : Loc.T("Action.PlayOffline");
 
     public string LibrarySummaryText =>
