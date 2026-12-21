@@ -373,6 +373,92 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LibrarySwitches_ParentSkipsBothSourcesButOwnCheckStillRuns()
+    {
+        var parent = new Folder { Name = "Paused", DontCheck = true };
+        var child = new Folder { Name = "Child", ParentFolder = parent };
+        _context.Folders.Add(child);
+        await _context.SaveChangesAsync();
+        var channel = await AddChannelAsync();
+        var playlist = await AddPlaylistAsync();
+        await _context.Channels.ExecuteUpdateAsync(u => u.SetProperty(c => c.LibraryFolderId, child.Id));
+        await _context.Playlists.ExecuteUpdateAsync(u => u.SetProperty(p => p.LibraryFolderId, child.Id));
+        var service = CreateServiceReturning("aaaaaaaaaaa");
+
+        (await service.CheckAllSubscriptionsForNewVideosAsync()).Should().BeEmpty();
+        (await _context.Videos.CountAsync()).Should().Be(0);
+        (await service.CheckChannelForNewVideosAsync(channel.Id)).Should().ContainSingle();
+        (await service.CheckPlaylistForNewVideosAsync(playlist.Id)).Should().ContainSingle();
+        (await _channelRepository.GetByIdAsync(channel.Id))!.DontCheck.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(ChannelCheck.Background)]
+    [InlineData(ChannelCheck.Details)]
+    [InlineData(ChannelCheck.Streaming)]
+    public async Task LibrarySwitches_VideoCanSkipChecksOrRemainInLibraryWithoutQueuing(ChannelCheck check)
+    {
+        var channel = await AddChannelAsync();
+        var playlist = await AddPlaylistAsync();
+        var folder = new Folder { Name = "Quiet", DontCheck = true };
+        var skipped = new Video { Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa", Title = "Skipped", DontCheck = true };
+        var held = new Video { Url = "https://www.youtube.com/watch?v=bbbbbbbbbbb", Title = "Held", DontDownload = true };
+        var inherited = new Video { Url = "https://www.youtube.com/watch?v=ccccccccccc", Title = "Inherited", Folder = folder };
+        _context.AddRange(skipped, held, inherited);
+        await _context.SaveChangesAsync();
+        var service = CreateServiceReturning("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd");
+
+        var channelVideos = await RunCheckAsync(service, check, channel.Id);
+        var playlistVideos = await RunPlaylistCheckAsync(service, check, playlist.Id);
+        foreach (var videos in new[] { channelVideos, playlistVideos })
+        {
+            videos.Should().HaveCount(2);
+            videos.Single(v => v.Id == held.Id).SkipAutomaticDownload.Should().BeTrue();
+            videos.Single(v => v.Url.EndsWith("ddddddddddd")).SkipAutomaticDownload.Should().BeFalse();
+        }
+        (await _context.PlaylistVideos.CountAsync()).Should().Be(4);
+        (await _context.Videos.CountAsync()).Should().Be(4);
+        (await _videoRepository.GetByIdAsync(skipped.Id))!.ChannelId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LibrarySwitches_PendingAndAutoDownloadsRespectTheCurrentFolderAndVideo()
+    {
+        var parent = new Folder { Name = "Check only", DontDownload = true };
+        var child = new Folder { Name = "Child", ParentFolder = parent };
+        _context.Folders.Add(child);
+        await _context.SaveChangesAsync();
+        var channel = await AddChannelAsync();
+        var playlist = await AddPlaylistAsync();
+        await _context.Channels.ExecuteUpdateAsync(u => u.SetProperty(c => c.LibraryFolderId, child.Id).SetProperty(c => c.AutoDownload, true));
+        await _context.Playlists.ExecuteUpdateAsync(u => u.SetProperty(p => p.LibraryFolderId, child.Id).SetProperty(p => p.AutoDownload, true));
+        var service = CreateServiceReturning("aaaaaaaaaaa");
+        var video = (await service.CheckChannelForNewVideosAsync(channel.Id)).Single();
+        await service.CheckPlaylistForNewVideosAsync(playlist.Id);
+        var queue = new Mock<IDownloadQueueManager>();
+        var automatic = new AutoDownloadService(service, queue.Object, _playlistRepository);
+
+        (await automatic.QueueVideosForAutoDownloadAsync([video])).Should().Be(0);
+        queue.VerifyNoOtherCalls();
+        (await service.GetPendingDownloadsAsync(null, null)).Should().BeEmpty();
+        (await service.GetSubscriptionStatsAsync()).TotalPendingDownloads.Should().Be(0);
+        (await service.GetAllChannelSubscriptionsAsync()).Single().PendingDownloadCount.Should().Be(0);
+        (await service.GetAllPlaylistSubscriptionsAsync()).Single().PendingDownloadCount.Should().Be(0);
+        (await service.GetPendingDownloadsAsync(channel.Id, null)).Should().BeEmpty();
+        (await service.GetPendingDownloadsAsync(null, playlist.Id)).Should().BeEmpty();
+        (await _playlistRepository.GetAutoDownloadPlaylistForVideoAsync(video.Id)).Should().BeNull();
+        (await _videoRepository.GetByIdAsync(video.Id))!.DontDownload.Should().BeFalse();
+
+        child.ParentFolder = null;
+        child.ParentFolderId = null;
+        await _context.SaveChangesAsync();
+        (await service.GetPendingDownloadsAsync(null, null)).Should().ContainSingle();
+        (await service.GetSubscriptionStatsAsync()).TotalPendingDownloads.Should().Be(1);
+        await _context.Videos.ExecuteUpdateAsync(u => u.SetProperty(v => v.DontDownload, true));
+        (await service.GetPendingDownloadsAsync(null, null)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task PendingDownloads_OfAllSubscriptions_ShouldLeaveOutDontDownload()
     {
         var off = new Channel { Name = "Off", Url = "off", IsSubscribed = true, DontDownload = true };
@@ -790,7 +876,7 @@ public class SubscriptionServiceTests : IDisposable
         };
 
         return new SubscriptionService(
-            _channelRepository, _playlistRepository, _videoRepository, _settings, runner);
+            _channelRepository, _playlistRepository, _videoRepository, _settings, runner, folderRepository: new FolderRepository(_contextFactory));
     }
 
     [Fact]

@@ -179,6 +179,28 @@ public class ChannelCheckRunnerTests
     }
 
     [Fact]
+    public async Task LibrarySwitches_AutomaticQueueLeavesHeldVideosForAnExplicitDownload()
+    {
+        var queue = new Mock<IDownloadQueueManager>();
+        var entry = new OperationHistoryEntry();
+        var held = Found("held");
+        held.DontDownload = true;
+        entry.AddFoundVideos([held, Found("normal")]);
+        var queuer = new FoundVideoQueuer(queue.Object, action =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
+
+        (await queuer.QueueFoundAsync(entry, null)).Added.Should().Be(1);
+        entry.FoundVideos.Should().Equal(held);
+        queue.Verify(q => q.AddToQueueAsync(held.Url, DownloadPriority.Normal), Times.Never);
+        (await queuer.QueueAsync(entry)).Should().Be(1);
+        queue.Verify(q => q.AddToQueueAsync(held.Url, DownloadPriority.Normal), Times.Once);
+        entry.HasFoundVideos.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task FoundVideoQueuer_WithoutARoute_ShouldUseTheAppDefault()
     {
         var queue = new Mock<IDownloadQueueManager>();

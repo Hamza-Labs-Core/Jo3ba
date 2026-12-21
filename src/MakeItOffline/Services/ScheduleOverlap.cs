@@ -73,14 +73,17 @@ public static class LibraryFolderTree
     /// </summary>
     public static IReadOnlySet<int> SubtreeIds(IEnumerable<(int Id, int? ParentId)> folders, int rootId)
     {
-        var list = folders.ToList();
-        if (list.All(f => f.Id != rootId))
-            return new HashSet<int>();
+        return SubtreeIds(folders.ToList(), [rootId]);
+    }
+
+    internal static HashSet<int> SubtreeIds(IReadOnlyList<(int Id, int? ParentId)> list, IEnumerable<int> roots)
+    {
+        var ids = list.Select(f => f.Id).Intersect(roots).ToHashSet();
+        if (ids.Count == 0)
+            return ids;
 
         var children = list.Where(f => f.ParentId != null).ToLookup(f => f.ParentId!.Value, f => f.Id);
-        var ids = new HashSet<int> { rootId };
-        var waiting = new Queue<int>();
-        waiting.Enqueue(rootId);
+        var waiting = new Queue<int>(ids);
         while (waiting.Count > 0)
         {
             foreach (var child in children[waiting.Dequeue()])

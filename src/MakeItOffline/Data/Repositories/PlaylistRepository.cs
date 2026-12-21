@@ -275,11 +275,18 @@ public class PlaylistRepository : IPlaylistRepository
     public async Task<Playlist?> GetAutoDownloadPlaylistForVideoAsync(int videoId)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.PlaylistVideos.AsNoTracking()
-            .Where(link => link.VideoId == videoId && link.Playlist.IsSubscribed && link.Playlist.AutoDownload && !link.Playlist.DontDownload)
+        var candidates = await context.PlaylistVideos.AsNoTracking()
+            .Where(link => link.VideoId == videoId && !link.Video.DontDownload &&
+                link.Playlist.IsSubscribed && link.Playlist.AutoDownload && !link.Playlist.DontDownload)
             .OrderBy(link => link.PlaylistId)
-            .Select(link => link.Playlist)
-            .FirstOrDefaultAsync();
+            .Select(link => new { link.Playlist, link.Video.FolderId })
+            .ToListAsync();
+        if (candidates.Count == 0)
+            return null;
+        if (candidates[0].FolderId == null && candidates[0].Playlist.LibraryFolderId == null)
+            return candidates[0].Playlist;
+        var switches = await FolderSwitches.LoadAsync(context);
+        return candidates.FirstOrDefault(c => !switches.SkipDownload(c.FolderId) && !switches.SkipDownload(c.Playlist.LibraryFolderId))?.Playlist;
     }
 
     public async Task<IReadOnlyDictionary<int, int>> GetVideoCountsAsync()

@@ -16,6 +16,9 @@ public class Folder
     public DownloadProfile? DownloadProfile { get; set; }
     public string? VpnRoute { get; set; }
 
+    public bool DontCheck { get; set; }
+    public bool DontDownload { get; set; }
+
     /// <summary>
     /// Name of the folder (e.g., "Music Videos", "Tutorials")
     /// </summary>

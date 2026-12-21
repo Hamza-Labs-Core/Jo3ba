@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Models.Import;
@@ -35,7 +36,7 @@ public sealed class TartubeDataMapperTests
     [InlineData(true, null, false, true)]
     [InlineData(null, true, true, true)]
     [InlineData(true, true, true, true)]
-    public void ChannelAndPlaylist_ShouldKeepTartubesCheckAndDownloadSwitches(bool? simulate, bool? disabled, bool dontCheck, bool dontDownload)
+    public void LibraryItems_ShouldKeepTartubesCheckAndDownloadSwitches(bool? simulate, bool? disabled, bool dontCheck, bool dontDownload)
     {
         TartubeMediaObject Container(string type) => new()
         {
@@ -51,6 +52,11 @@ public sealed class TartubeDataMapperTests
 
         var channel = mapper.MapChannel(Container("channel"));
         var playlist = mapper.MapPlaylist(Container("playlist"));
+        var video = mapper.MapVideo(Container("video"), null);
+        var folder = TartubeFolderTree.Build(new() { ["9"] = Container("folder") }).Folders.Single();
+
+        video.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload });
+        folder.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload });
 
         channel.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
         playlist.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });

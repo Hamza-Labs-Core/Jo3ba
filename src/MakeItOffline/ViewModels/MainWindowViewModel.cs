@@ -842,7 +842,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var avatarService = App.ServiceProvider?.GetService<IChannelAvatarService>() ?? new ChannelAvatarService();
         var subscriptionService = App.ServiceProvider?.GetService<ISubscriptionService>()
             ?? new Services.SubscriptionService(channelRepository, playlistRepository, _videoRepository, Settings,
-                App.ServiceProvider?.GetService<IVpnGatewayManager>(), avatarService);
+                App.ServiceProvider?.GetService<IVpnGatewayManager>(), avatarService, new FolderRepository(_contextFactory));
         // The running service, so the next check time shown in Settings is the real one
         var pollingService = App.ServiceProvider?.GetService<BackgroundPollingService>()
             ?? new Services.BackgroundPollingService(subscriptionService, Settings);
@@ -1013,7 +1013,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Initialize subscriptions view model
         var channelRepo = new Data.Repositories.ChannelRepository(_contextFactory);
         var playlistRepo = new Data.Repositories.PlaylistRepository(_contextFactory);
-        var subscriptionService = new Services.SubscriptionService(channelRepo, playlistRepo, _videoRepository, Settings);
+        var subscriptionService = new Services.SubscriptionService(channelRepo, playlistRepo, _videoRepository, Settings, folderRepository: new FolderRepository(_contextFactory));
         var pollingService = new Services.BackgroundPollingService(subscriptionService, Settings);
         _pollingService = pollingService;
         HookBackgroundCheckStatus();

@@ -885,6 +885,8 @@ public class LibraryExportService : ILibraryExportService
             CreatedAt = video.CreatedAt,
             DownloadedAt = video.DownloadedAt,
             ErrorMessage = video.ErrorMessage,
+            DontCheck = video.DontCheck,
+            DontDownload = video.DontDownload,
             IsFavorite = video.IsFavorite,
             FavoriteChangedAt = video.FavoriteChangedAt,
             IsArchived = video.IsArchived,
@@ -1067,6 +1069,8 @@ public class LibraryExportService : ILibraryExportService
         video.CreatedAt = export.CreatedAt;
         video.DownloadedAt = export.DownloadedAt;
         video.ErrorMessage = export.ErrorMessage;
+        video.DontCheck = export.DontCheck;
+        video.DontDownload = export.DontDownload;
         video.IsFavorite = export.IsFavorite;
         video.FavoriteChangedAt = export.FavoriteChangedAt;
         video.IsArchived = export.IsArchived;
@@ -1127,6 +1131,8 @@ public class LibraryExportService : ILibraryExportService
             existing.FavoriteChangedAt = export.FavoriteChangedAt;
         }
 
+        existing.DontCheck |= export.DontCheck;
+        existing.DontDownload |= export.DontDownload;
         MergeMarks(export, existing);
 
         // Don't overwrite successful downloads with failures
@@ -1311,6 +1317,8 @@ public class LibraryExportService : ILibraryExportService
             .Select(f => new ExportFolder
             {
                 Path = paths[f.Id],
+                DontCheck = f.DontCheck,
+                DontDownload = f.DontDownload,
                 Name = f.Name,
                 Description = f.Description,
                 Color = f.Color,
@@ -1622,6 +1630,8 @@ public class LibraryExportService : ILibraryExportService
                     Description = info?.Description,
                     Color = info?.Color,
                     Icon = info?.Icon,
+                    DontCheck = info?.DontCheck ?? false,
+                    DontDownload = info?.DontDownload ?? false,
                     SortOrder = info?.SortOrder ?? 0,
                     CreatedAt = info?.CreatedAt is { } created && created != default ? created : DateTime.UtcNow
                 };

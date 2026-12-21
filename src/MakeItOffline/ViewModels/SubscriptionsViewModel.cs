@@ -198,7 +198,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var videoRepo = new VideoRepository(factory);
         var settings = new AppSettings();
 
-        _subscriptionService = new SubscriptionService(channelRepo, playlistRepo, videoRepo, settings);
+        _folderRepository = new FolderRepository(factory);
+        _subscriptionService = new SubscriptionService(channelRepo, playlistRepo, videoRepo, settings, folderRepository: _folderRepository);
         _pollingService = new BackgroundPollingService(_subscriptionService, settings);
         _avatarService = new ChannelAvatarService();
         _checkRunner = new ChannelCheckRunner(_subscriptionService);
@@ -2005,8 +2006,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         // "Don't check" leaves a channel or playlist out of Check All and of ticked checks; only its own Check runs it
         var askedFor = channelsList.Count + playlistsList.Count;
-        channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger);
-        playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger);
+        var switches = await FolderSwitches.LoadAsync(_folderRepository);
+        if (IsCheckingSubscriptions || IsCheckingInProgress)
+            return;
+        channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger, switches.NoChecks);
+        playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger, switches.NoChecks);
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));

@@ -267,7 +267,7 @@ public sealed class LibraryExportFormatTests : IDisposable
         var since = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
         await using (var context = _source.Open())
         {
-            var music = new Folder { Name = "Music" };
+            var music = new Folder { Name = "Music", DontCheck = true };
             context.Folders.Add(music);
             await context.SaveChangesAsync();
             var channel = new Channel { Url = "https://www.youtube.com/@band", Name = "Band", LibraryFolderId = music.Id, CreatedAt = DateTime.UtcNow };
@@ -278,6 +278,7 @@ public sealed class LibraryExportFormatTests : IDisposable
             {
                 Url = "https://www.youtube.com/watch?v=bbbbbbbbbbb",
                 Title = "Song",
+                DontDownload = true,
                 Channel = channel,
                 Status = DownloadStatus.Complete,
                 CreatedAt = DateTime.UtcNow,
@@ -304,6 +305,10 @@ public sealed class LibraryExportFormatTests : IDisposable
         (await target.Channels.SingleAsync()).LibraryFolderId.Should().Be(folder.Id);
         (await target.Playlists.SingleAsync()).LibraryFolderId.Should().Be(folder.Id);
         var imported = await target.Videos.Include(v => v.Tags).Include(v => v.Collections).SingleAsync();
+        folder.DontCheck.Should().BeTrue();
+        folder.DontDownload.Should().BeFalse();
+        imported.DontDownload.Should().BeTrue();
+        imported.DontCheck.Should().BeFalse();
         imported.IsNew.Should().BeTrue();
         imported.NewSince.Should().Be(since);
         imported.IsWatchLater.Should().BeTrue();

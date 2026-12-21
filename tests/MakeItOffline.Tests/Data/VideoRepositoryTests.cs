@@ -46,6 +46,37 @@ public class VideoRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task LibrarySwitches_EditorKeepsVideoAndFolderSwitchesIndependentForLivestreams()
+    {
+        var folder = new Folder { Name = "Streams" };
+        var video = new Video { Url = "https://example.org/live", Title = "Stream", LiveStatus = VideoLiveStatus.Live };
+        _context.AddRange(folder, video);
+        await _context.SaveChangesAsync();
+        var playlist = new Playlist { Url = "list", Name = "Streams", LibraryFolderId = folder.Id };
+        _context.PlaylistVideos.Add(new PlaylistVideo { Video = video, Playlist = playlist });
+        await _context.SaveChangesAsync();
+        var editor = new LibraryDownloadOptionsViewModel(_contextFactory, new TestLoggerService(), () => null);
+        await editor.EditCommand.ExecuteAsync(new FolderViewModel(folder));
+        editor.DontDownload = true;
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        var watched = (await _repository.GetWatchedLivestreamsAsync(10)).Single();
+        watched.SkipAutomaticDownload.Should().BeTrue();
+        watched.DontDownload.Should().BeFalse();
+        await editor.EditCommand.ExecuteAsync(video);
+        editor.DontDownload.Should().BeFalse();
+        editor.DontCheck = true;
+        await editor.SaveCommand.ExecuteAsync(null);
+        (await _repository.GetWatchedLivestreamsAsync(10)).Should().BeEmpty();
+
+        await editor.EditCommand.ExecuteAsync(video);
+        editor.DontCheck.Should().BeTrue();
+        editor.DontCheck = false;
+        editor.CancelCommand.Execute(null);
+        (await _repository.GetByIdAsync(video.Id))!.DontCheck.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task LibraryDownloadOptions_ShouldInheritEachChoiceAndAllowClearingAVideoOverride()
     {
         var parent = new Folder { Name = "Parent" };

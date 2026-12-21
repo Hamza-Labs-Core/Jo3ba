@@ -430,6 +430,8 @@ public class SchedulerService : IDisposable
     /// </summary>
     private async Task<IReadOnlyList<Target>> ResolveTargetsAsync(ScheduledDownload schedule)
     {
+        var folders = _folders == null ? [] : await _folders.GetAllAsync();
+        var switches = new FolderSwitches(folders);
         if (schedule.EffectiveTargetKind == ScheduleTargetKind.All)
         {
             if (_subscriptions == null)
@@ -437,9 +439,11 @@ public class SchedulerService : IDisposable
             var channels = await _subscriptions.GetAllChannelSubscriptionsAsync();
             var playlists = await _subscriptions.GetAllPlaylistSubscriptionsAsync();
             return channels.Where(c => c.IsSubscribed).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(c => new Target(c.Id, null, c.Name, c.DontCheck, c.DontDownload))
+                .Select(c => new Target(c.Id, null, c.Name, c.DontCheck || switches.SkipCheck(c.LibraryFolderId),
+                    c.DontDownload || switches.SkipDownload(c.LibraryFolderId)))
                 .Concat(playlists.Where(p => p.IsSubscribed).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(p => new Target(null, p.Id, p.Name, p.DontCheck, p.DontDownload)))
+                    .Select(p => new Target(null, p.Id, p.Name, p.DontCheck || switches.SkipCheck(p.LibraryFolderId),
+                    p.DontDownload || switches.SkipDownload(p.LibraryFolderId))))
                 .ToList();
         }
 
@@ -448,13 +452,13 @@ public class SchedulerService : IDisposable
             // A target whose channel or playlist was removed is skipped
             var chosen = schedule.Targets.Where(t => t.FolderId == null && (t.Channel != null || t.Playlist != null))
                 .Select(t => new Target(t.ChannelId, t.PlaylistId, t.Name,
-                    t.Channel?.DontCheck ?? t.Playlist?.DontCheck ?? false,
-                    t.Channel?.DontDownload ?? t.Playlist?.DontDownload ?? false))
+                    (t.Channel?.DontCheck ?? t.Playlist?.DontCheck ?? false) || switches.SkipCheck(t.Channel?.LibraryFolderId ?? t.Playlist?.LibraryFolderId),
+                    (t.Channel?.DontDownload ?? t.Playlist?.DontDownload ?? false) || switches.SkipDownload(t.Channel?.LibraryFolderId ?? t.Playlist?.LibraryFolderId)))
                 .ToList();
             if (schedule.ChosenFolders.Count > 0)
             {
                 // Each channel and playlist once, even when it is chosen and in a chosen folder too
-                foreach (var target in await ResolveFoldersAsync(schedule))
+                foreach (var target in await ResolveFoldersAsync(schedule, folders, switches))
                 {
                     if (!chosen.Any(c => c.ChannelId == target.ChannelId && c.PlaylistId == target.PlaylistId))
                         chosen.Add(target);
@@ -465,7 +469,8 @@ public class SchedulerService : IDisposable
         }
 
         return schedule.ChannelId is int channelId && schedule.Channel != null
-            ? [new Target(channelId, null, schedule.Channel.Name, schedule.Channel.DontCheck, schedule.Channel.DontDownload)]
+            ? [new Target(channelId, null, schedule.Channel.Name, schedule.Channel.DontCheck || switches.SkipCheck(schedule.Channel.LibraryFolderId),
+                    schedule.Channel.DontDownload || switches.SkipDownload(schedule.Channel.LibraryFolderId))]
             : [];
     }
 
@@ -473,7 +478,7 @@ public class SchedulerService : IDisposable
     /// The channels and playlists in the schedule's library folders and their subfolders, as they are now. A removed
     /// folder adds nothing.
     /// </summary>
-    private async Task<IReadOnlyList<Target>> ResolveFoldersAsync(ScheduledDownload schedule)
+    private async Task<IReadOnlyList<Target>> ResolveFoldersAsync(ScheduledDownload schedule, IEnumerable<Folder> rows, FolderSwitches switches)
     {
         if (_folders == null || _subscriptions == null)
         {
@@ -481,7 +486,7 @@ public class SchedulerService : IDisposable
             return [];
         }
 
-        var folders = (await _folders.GetAllAsync()).Select(f => (f.Id, f.ParentFolderId)).ToList();
+        var folders = rows.Select(f => (f.Id, f.ParentFolderId)).ToList();
         var ids = new HashSet<int>();
         foreach (var folderId in schedule.ChosenFolders)
         {
@@ -498,10 +503,12 @@ public class SchedulerService : IDisposable
         var playlists = await _subscriptions.GetAllPlaylistSubscriptionsAsync();
         var targets = channels.Where(c => c.LibraryFolderId is int id && ids.Contains(id))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new Target(c.Id, null, c.Name, c.DontCheck, c.DontDownload))
+            .Select(c => new Target(c.Id, null, c.Name, c.DontCheck || switches.SkipCheck(c.LibraryFolderId),
+                    c.DontDownload || switches.SkipDownload(c.LibraryFolderId)))
             .Concat(playlists.Where(p => p.LibraryFolderId is int id && ids.Contains(id))
                 .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(p => new Target(null, p.Id, p.Name, p.DontCheck, p.DontDownload)))
+                .Select(p => new Target(null, p.Id, p.Name, p.DontCheck || switches.SkipCheck(p.LibraryFolderId),
+                    p.DontDownload || switches.SkipDownload(p.LibraryFolderId))))
             .ToList();
         _logger.LogInformation("Schedule {ScheduleName}: {Folders} library folder(s) hold {Count} channel(s) and playlist(s)",
             schedule.Name, ids.Count, targets.Count);

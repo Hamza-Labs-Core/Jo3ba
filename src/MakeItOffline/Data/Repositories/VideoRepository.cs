@@ -1103,9 +1103,14 @@ public partial class VideoRepository : IVideoRepository
     public async Task<IReadOnlyList<Video>> GetWatchedLivestreamsAsync(int limit)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.Videos
+        var switches = await FolderSwitches.LoadAsync(context);
+        var blocked = switches.NoChecks;
+        var watched = await context.Videos
             .AsNoTracking()
             .Include(v => v.Channel)
+            .Where(v => !v.DontCheck && (v.FolderId == null || !blocked.Contains(v.FolderId.Value)) &&
+                (v.Channel == null || v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)) &&
+                !v.PlaylistVideos.Any(link => link.Playlist.LibraryFolderId != null && blocked.Contains(link.Playlist.LibraryFolderId.Value)))
             .Where(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live ||
                         v.LiveStatus == VideoLiveStatus.PostLive)
             .OrderBy(v => v.LiveStartsAt == null)
@@ -1113,6 +1118,18 @@ public partial class VideoRepository : IVideoRepository
             .ThenBy(v => v.Id)
             .Take(limit)
             .ToListAsync();
+        foreach (var video in watched)
+            switches.ForQueue(video, video.Channel?.LibraryFolderId);
+        if (watched.Count > 0 && switches.NoDownloads.Count > 0)
+        {
+            var ids = watched.Select(v => v.Id).ToArray();
+            var held = await context.PlaylistVideos.Where(link => ids.Contains(link.VideoId) && link.Playlist.LibraryFolderId != null &&
+                    switches.NoDownloads.Contains(link.Playlist.LibraryFolderId.Value))
+                .Select(link => link.VideoId).ToHashSetAsync();
+            foreach (var video in watched.Where(v => held.Contains(v.Id)))
+                video.FolderBlocksDownload = true;
+        }
+        return watched;
     }
 
     public async Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update)

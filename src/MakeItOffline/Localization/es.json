@@ -2547,6 +2547,7 @@
   "Library.RemoveHint": "Quitar saca los vídeos de la biblioteca. No se puede deshacer.",
   "Library.OptionsMenu": "Opciones de descarga…",
   "Library.OptionsTitle": "Opciones de descarga",
+  "Library.SwitchesHint": "Omite comprobaciones o impide descargas automáticas. Las restricciones se aplican a todo el contenido de la carpeta, incluidas las subcarpetas. Aún puedes descargar un vídeo manualmente.",
   "Library.OptionsHint": "Se aplica a futuras descargas. Los vídeos heredan los ajustes del canal o la lista, luego los de su carpeta y las carpetas superiores.",
   "Library.InheritOptions": "Heredar",
   "Library.RouteLabel": "Ruta VPN",
