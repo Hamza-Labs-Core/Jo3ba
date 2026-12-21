@@ -307,6 +307,8 @@ public partial class FolderTreeViewModel : ViewModelBase
     [ObservableProperty]
     private LibrarySubscriptionActions? _subscriptionActions;
 
+    public LibraryDownloadOptionsViewModel? DownloadOptions { get; init; }
+
     /// <summary>Raised by Check for new videos (false) and Download pending videos (true) in a library folder's menu.</summary>
     public event Action<FolderViewModel, bool>? RunRequested;
 

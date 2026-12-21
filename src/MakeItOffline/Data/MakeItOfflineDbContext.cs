@@ -444,6 +444,11 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(f => f.Color).HasMaxLength(7); // #RRGGBB format
             entity.Property(f => f.Icon).HasMaxLength(50);
 
+            entity.HasOne(f => f.DownloadProfile)
+                .WithMany()
+                .HasForeignKey(f => f.DownloadProfileId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             // Self-referencing relationship for hierarchical structure
             entity.HasOne(f => f.ParentFolder)
                 .WithMany(f => f.ChildFolders)

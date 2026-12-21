@@ -1425,6 +1425,9 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding ShowDownloadAction}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadOptions.EditCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).StartCustomDownloadCommand}"
                               CommandParameter="{Binding}"
@@ -1994,6 +1997,9 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding ShowDownloadAction}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadOptions.EditCommand}"
+                                CommandParameter="{Binding}" />
                       <MenuItem Header="{DynamicResource Loc.CustomDownloads.MenuItem}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).StartCustomDownloadCommand}"
                                 CommandParameter="{Binding}"
@@ -2871,6 +2877,27 @@
     </Border>
 
     <!-- Remove Channel Confirmation Dialog -->
+    <Panel x:Name="LibraryDownloadOptionsDialog" Grid.ColumnSpan="3" IsVisible="{Binding DownloadOptions.IsOpen}" Background="{DynamicResource OverlayBackgroundBrush}">
+      <Border Classes="Dialog" MaxWidth="510" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{DynamicResource Loc.Library.OptionsTitle}" FontSize="17" FontWeight="Bold" />
+          <TextBlock Text="{Binding DownloadOptions.Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{DynamicResource Loc.Library.OptionsHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <TextBlock Text="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" />
+          <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding DownloadOptions.Profiles}" SelectedItem="{Binding DownloadOptions.Profile}" />
+          <TextBlock Text="{DynamicResource Loc.Library.RouteLabel}" />
+          <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.RouteLabel}" HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding DownloadOptions.Routes}" SelectedItem="{Binding DownloadOptions.Route}" />
+          <TextBlock Text="{Binding DownloadOptions.Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                     IsVisible="{Binding DownloadOptions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding DownloadOptions.CancelCommand}" />
+            <Button Content="{DynamicResource Loc.Action.Save}" Classes="PrimaryButton" Command="{Binding DownloadOptions.SaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
     <controls:SourceRemovalPanel Grid.ColumnSpan="3" DataContext="{Binding SourceRemoval}" />
     <Border Grid.Column="0" Grid.ColumnSpan="3"
             Background="{DynamicResource OverlayBackgroundBrush}"

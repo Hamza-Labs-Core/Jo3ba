@@ -36,6 +36,9 @@ public enum VideoSortBy
 /// </summary>
 public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profile);
 
+/// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
+public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile);
+
 /// <summary>
 /// Repository interface for Video entity operations
 /// </summary>
@@ -83,6 +86,7 @@ public interface IVideoRepository
     /// (for example "Channel: Speaker · Playlist: Lectures"), or null when it belongs to none or is not in the library.
     /// </summary>
     Task<string?> GetSourceAsync(string url);
+    Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
 
     /// <summary>
     /// Library videos whose address contains this video ID (at most 50), each with its channel and playlists as

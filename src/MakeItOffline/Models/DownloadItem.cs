@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -24,7 +25,10 @@ public partial class DownloadItem : ObservableObject
     [ObservableProperty]
     private string _url = string.Empty;
 
-    public string? VpnRoute { get; init; }
+    private readonly string? _chosenRoute;
+    public string? VpnRoute { get => _chosenRoute ?? LibraryDefaults?.Route; init => _chosenRoute = value; }
+
+    internal LibraryDownloadDefaults? LibraryDefaults { get; set; }
 
     /// <summary>The download profile chosen when the download was added, or null to follow Settings.</summary>
     public int? ProfileId { get; init; }

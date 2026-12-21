@@ -152,6 +152,63 @@ public partial class VideoRepository : IVideoRepository
         return folder;
     }
 
+    public async Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var source = await context.Videos.AsNoTracking().Where(v => v.Url == url)
+            .Select(v => new
+            {
+                v.FolderId,
+                v.VpnRoute,
+                ProfileName = v.DownloadProfile != null ? v.DownloadProfile.Name : null,
+                Channel = v.Channel == null ? null : v.Channel.Name,
+                ChannelFolder = v.Channel == null ? null : v.Channel.LibraryFolderId,
+                ChannelRoute = v.Channel == null ? null : v.Channel.VpnRoute,
+                ChannelProfile = v.Channel == null || v.Channel.DownloadProfile == null ? null : v.Channel.DownloadProfile.Name,
+                Playlists = v.PlaylistVideos.OrderBy(pv => pv.Playlist.Name).ThenBy(pv => pv.PlaylistId)
+                    .Select(pv => new
+                    {
+                        pv.Playlist.Name,
+                        pv.Playlist.LibraryFolderId,
+                        pv.Playlist.VpnRoute,
+                        Profile = pv.Playlist.DownloadProfile == null ? null : pv.Playlist.DownloadProfile.Name
+                    }).ToList()
+            }).FirstOrDefaultAsync();
+        if (source == null)
+            return null;
+
+        var route = source.VpnRoute ?? source.ChannelRoute ?? source.Playlists.Select(p => p.VpnRoute).FirstOrDefault(r => r != null);
+        var profile = source.ProfileName ?? source.ChannelProfile ?? source.Playlists.Select(p => p.Profile).FirstOrDefault(p => p != null);
+        DownloadProfile? folderProfile = null;
+        // A video can be in a folder itself and also belong to filed subscriptions.
+        // Resolve the two options independently, walking up each branch at most once.
+        var seen = new HashSet<int>();
+        var roots = new[] { source.FolderId, source.ChannelFolder }.Concat(source.Playlists.Select(p => p.LibraryFolderId));
+        foreach (var root in roots)
+        {
+            var current = root;
+            while ((profile == null || route == null) && current is int id && seen.Add(id))
+            {
+                var folder = await context.Folders.AsNoTracking().Where(f => f.Id == id)
+                    .Select(f => new { f.ParentFolderId, f.VpnRoute, f.DownloadProfile }).SingleOrDefaultAsync();
+                if (folder == null)
+                    break;
+                route ??= folder.VpnRoute;
+                if (profile == null && folder.DownloadProfile != null)
+                {
+                    folderProfile = folder.DownloadProfile;
+                    profile = folderProfile.Name;
+                }
+                current = folder.ParentFolderId;
+            }
+        }
+        return new LibraryDownloadDefaults(DescribeSource(source.Channel, source.Playlists.Select(p => p.Name).ToList()),
+            route, profile, folderProfile);
+    }
+
     public async Task<string?> GetSourceAsync(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
