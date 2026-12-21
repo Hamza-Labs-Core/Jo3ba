@@ -71,6 +71,17 @@ public static class DownloadExtras
     /// </summary>
     public static void ApplyJavaScriptRuntime(OptionSet options, AppSettings settings, ILoggerService? logger = null)
     {
+        foreach (var (option, value) in RuntimeOptions(settings, logger))
+        {
+            if (value == null)
+                options.AddCustomOption(option, true);
+            else
+                options.AddCustomOption(option, value);
+        }
+    }
+
+    internal static IEnumerable<(string Option, string? Value)> RuntimeOptions(AppSettings settings, ILoggerService? logger = null)
+    {
         var supported = YtDlpOutput.SupportsJavaScriptRuntimes(settings.Update?.InstalledYtDlpVersion);
         var value = JavaScriptRuntimeValue(settings.JavaScriptRuntime, settings.JavaScriptRuntimePath, supported);
         if (value == null)
@@ -78,12 +89,12 @@ public static class DownloadExtras
             if (settings.JavaScriptRuntime != JavaScriptRuntime.Automatic)
                 logger?.LogWarning("JavaScript runtime {Runtime} not passed: yt-dlp {Version} has no --js-runtimes",
                     settings.JavaScriptRuntime, settings.Update?.InstalledYtDlpVersion ?? "(unknown)");
-            return;
+            yield break;
         }
 
         if (settings.JavaScriptRuntime is not (JavaScriptRuntime.Automatic or JavaScriptRuntime.Deno))
-            options.AddCustomOption("--no-js-runtimes", true);
-        options.AddCustomOption("--js-runtimes", value);
+            yield return ("--no-js-runtimes", null);
+        yield return ("--js-runtimes", value);
     }
 
     /// <summary>

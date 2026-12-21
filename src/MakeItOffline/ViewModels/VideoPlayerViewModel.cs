@@ -80,6 +80,27 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private string _errorMessage = string.Empty;
 
     [ObservableProperty]
+    private string? _streamErrorDetails;
+
+    [ObservableProperty]
+    private string _copyDetailsLabel = Loc.T("Queue.CopyDetails");
+
+    [RelayCommand]
+    private async Task CopyStreamErrorAsync()
+    {
+        CopyDetailsLabel = await AppLog.CopyAsync(StreamErrorDetails)
+            ? Loc.T("Subscriptions.Copied") : Loc.T("LogActions.NothingToCopy");
+        await Task.Delay(1500);
+        CopyDetailsLabel = Loc.T("Queue.CopyDetails");
+    }
+
+    partial void OnHasErrorChanged(bool value)
+    {
+        if (!value)
+            StreamErrorDetails = null;
+    }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsVideoSurfaceVisible))]
     private bool _hasError;
 
@@ -258,19 +279,20 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         try
         {
             resolver ??= DownloadAndWatch.For(_settings);
-            var stream = video is { PlayOnline: true, CanPlay: true }
-                ? await resolver.ResolveStreamAsync(video.Url, lookup.Token)
+            var result = video is { PlayOnline: true, CanPlay: true }
+                ? await resolver.LookupStreamAsync(video.Url, lookup.Token)
                 : null;
             if (lookup.IsCancellationRequested || _isClosing || _isDisposed)
                 return;
-            if (stream == null)
+            if (result?.Stream == null)
             {
                 ErrorMessage = Loc.T("VideoPlayer.OnlineUnavailable");
+                StreamErrorDetails = result?.Details;
                 HasError = true;
                 return;
             }
             IsLoading = false;
-            await LoadStreamAsync(video, stream);
+            await LoadStreamAsync(video, result.Stream);
         }
         catch (OperationCanceledException) when (lookup.IsCancellationRequested)
         {

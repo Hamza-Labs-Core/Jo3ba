@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.19.
+This guide covers Jo3ba 1.0.0-beta.20.
 
 ## Contents
 
@@ -424,8 +424,11 @@ video itself.
 
 **Play online** opens an undownloaded video in Jo3ba without saving it or adding it to Downloads. Click
 the triangle on its thumbnail or right-click the video in the list or gallery. Playback uses your regular
-internet connection, independently of download VPN routes and profiles. It needs a combined audio and
-video stream. If none is available, choose **Open in browser**. Upcoming streams must start first.
+internet connection, independently of download VPN routes and profiles. Jo3ba uses the JavaScript runtime from
+**Settings → Tools & updates** and asks yt-dlp to check for a working stream with both picture and sound.
+If lookup fails, **Copy details** copies the error shown in the player, including the video ID when known,
+the exit code when available and recent warnings. The full app log keeps the same details. You can also
+choose **Open in browser**. Upcoming streams must start first.
 **Play All** and **Shuffle** still use local files.
 
 **Download and watch** queues the video to download first, then plays it in the built-in player while it

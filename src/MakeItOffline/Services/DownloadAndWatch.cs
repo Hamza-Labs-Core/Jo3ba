@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -23,6 +24,8 @@ public enum WatchWay
 /// <summary>What "Download and watch" decided: the way, and the stream address when there is one.</summary>
 public sealed record WatchPlan(WatchWay Way, Uri? Stream);
 
+internal sealed record StreamLookup(Uri? Stream, string? Details);
+
 /// <summary>
 /// "Download and watch", as Tartube's: the video is queued to download first, and plays in the built-in player while
 /// it downloads, from the stream address yt-dlp gives (a single file with sound and picture, so LibVLC can read it
@@ -36,15 +39,17 @@ public sealed class DownloadAndWatch
     /// <summary>How long yt-dlp may take to give the address.</summary>
     internal static readonly TimeSpan ResolveTimeout = TimeSpan.FromSeconds(45);
 
-    /// <summary>Runs a program with its arguments; returns its exit code and what it wrote.</summary>
+    /// <summary>Runs a program with its arguments; returns stdout on success and stderr on failure.</summary>
     public delegate Task<(int ExitCode, string Output)> ProgramRunner(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
 
     private readonly Func<string?> _ytDlp;
     private readonly ProgramRunner _run;
     private readonly ILoggerService _logger;
+    private readonly AppSettings? _settings;
 
-    public DownloadAndWatch(Func<string?> ytDlpPath, ProgramRunner? run = null, ILoggerService? logger = null)
+    public DownloadAndWatch(Func<string?> ytDlpPath, ProgramRunner? run = null, ILoggerService? logger = null, AppSettings? settings = null)
     {
+        _settings = settings;
         _ytDlp = ytDlpPath;
         _run = run ?? RunAsync;
         _logger = logger ?? LoggerService.ForContext<DownloadAndWatch>();
@@ -52,11 +57,26 @@ public sealed class DownloadAndWatch
 
     /// <summary>yt-dlp as Settings name it, else from PATH.</summary>
     public static DownloadAndWatch For(AppSettings? settings) =>
-        new(() => FfmpegSplitMediaTool.ResolveExecutable(settings?.YtDlpPath, "yt-dlp"));
+        new(() => FfmpegSplitMediaTool.ResolveExecutable(settings?.YtDlpPath, "yt-dlp"), settings: settings);
 
     /// <summary>The arguments that ask yt-dlp for the stream address of a video, without downloading it.</summary>
-    internal static IReadOnlyList<string> ArgumentsFor(string url) =>
-        ["--get-url", "--format", StreamFormat, "--no-playlist", "--no-warnings", "--", url];
+    internal static IReadOnlyList<string> ArgumentsFor(string url, AppSettings? settings = null)
+    {
+        // Check availability before handing a signed address to LibVLC. Some formats resolve but return HTTP 403.
+        var args = new List<string> { "--get-url", "--format", StreamFormat, "--check-formats", "--no-playlist" };
+        if (settings != null)
+        {
+            foreach (var (option, value) in DownloadExtras.RuntimeOptions(settings))
+            {
+                args.Add(option);
+                if (value != null)
+                    args.Add(value);
+            }
+        }
+        args.Add("--");
+        args.Add(url);
+        return args;
+    }
 
     /// <summary>The first web address yt-dlp wrote, or null.</summary>
     internal static Uri? FirstWebAddress(string? output) =>
@@ -76,51 +96,76 @@ public sealed class DownloadAndWatch
     /// </summary>
     public async Task<WatchPlan> PlanAsync(string url, CancellationToken cancellationToken = default)
     {
-        var stream = await ResolveAsync(ArgumentsFor(url), cancellationToken);
-        return new WatchPlan(stream == null ? WatchWay.AfterDownload : WatchWay.Stream, stream);
+        var result = await ResolveAsync(url, ArgumentsFor(url, _settings), cancellationToken);
+        return new WatchPlan(result.Stream == null ? WatchWay.AfterDownload : WatchWay.Stream, result.Stream);
     }
 
-    /// <summary>Play online must not run download or post-processing options from a local config.</summary>
-    public Task<Uri?> ResolveStreamAsync(string url, CancellationToken cancellationToken = default) =>
-        ResolveAsync(["--ignore-config", "--simulate", .. ArgumentsFor(url)], cancellationToken);
+    public async Task<Uri?> ResolveStreamAsync(string url, CancellationToken cancellationToken = default) =>
+        (await LookupStreamAsync(url, cancellationToken)).Stream;
 
-    private async Task<Uri?> ResolveAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    /// <summary>Play online must not run download or post-processing options from a local config.</summary>
+    internal Task<StreamLookup> LookupStreamAsync(string url, CancellationToken cancellationToken = default) =>
+        ResolveAsync(url, ["--ignore-config", "--simulate", .. ArgumentsFor(url, _settings)], cancellationToken);
+
+    private async Task<StreamLookup> ResolveAsync(string url, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ResolveTimeout);
         var watch = Stopwatch.StartNew();
+        StreamLookup Failed(string reason, string? error = null)
+        {
+            var video = DuplicateDetectionService.ExtractId(url) ?? (Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : "unknown");
+            var details = $"yt-dlp ({video}) {reason}";
+            if (!string.IsNullOrWhiteSpace(error))
+                details += Environment.NewLine + SafeError(error);
+            _logger.LogWarning("Stream lookup failed after {Ms} ms. {Details}", watch.ElapsedMilliseconds, details);
+            return new(null, details);
+        }
+
         try
         {
             var program = await Task.Run(_ytDlp, timeout.Token);
             if (string.IsNullOrWhiteSpace(program))
-            {
-                _logger.LogWarning("Stream lookup: yt-dlp was not found");
-                return null;
-            }
+                return Failed("executable not found");
+
             timeout.Token.ThrowIfCancellationRequested();
             var (code, output) = await _run(program, arguments, timeout.Token);
-            var stream = code == 0 ? FirstWebAddress(output) : null;
+            timeout.Token.ThrowIfCancellationRequested();
+            if (code != 0)
+                return Failed($"exit code {code}", output);
+
+            var stream = FirstWebAddress(output);
             if (stream == null)
-            {
-                _logger.LogInformation("Stream lookup: no stream address (exit code {Code}) after {Ms} ms",
-                    code, watch.ElapsedMilliseconds);
-                return null;
-            }
+                return Failed("returned no stream address");
 
             _logger.LogInformation("Stream lookup: resolved {Host} ({Ms} ms)", stream.Host, watch.ElapsedMilliseconds);
-            return stream;
+            return new(stream, null);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning("Stream lookup: yt-dlp gave no stream address within {Seconds} s",
-                ResolveTimeout.TotalSeconds);
-            return null;
+            return Failed($"timed out after {ResolveTimeout.TotalSeconds} s");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning("Stream lookup: could not ask yt-dlp for a stream address ({Error})", ex.Message);
-            return null;
+            return Failed(ex.GetType().Name, ex.Message);
         }
+    }
+
+    // Keep the fatal error and recent warnings. Never copy a stream URL, credential header or local path.
+    private static readonly Regex Credentials = new(
+        @"\b(?:authorization|cookie|password|passwd|token|api[-_]?key|bearer|signature|sig)\b\s*[:=\s].*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
+    internal static string SafeError(string error)
+    {
+        var lines = YtDlpDiagnostics.Clean([error]);
+        var fatal = YtDlpDiagnostics.FatalLine(lines);
+        var selected = fatal == null ? lines.TakeLast(4) : lines.Where(line => line != fatal).TakeLast(3).Prepend(fatal);
+        return string.Join(Environment.NewLine, selected.Select(line =>
+        {
+            var text = AppHealthLog.HideDetails(Credentials.Replace(line, AppHealthLog.Hidden));
+            return text.Length > 512 ? text[..512] + "…" : text;
+        }));
     }
 
     /// <summary>
@@ -186,7 +231,7 @@ public sealed class DownloadAndWatch
             throw;
         }
 
-        await errors;
-        return (process.ExitCode, await output);
+        await Task.WhenAll(output, errors);
+        return (process.ExitCode, process.ExitCode == 0 ? await output : await errors);
     }
 }

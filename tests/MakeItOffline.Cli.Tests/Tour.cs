@@ -2232,6 +2232,9 @@ internal sealed class Tour(AppFixture app)
             {
                 await DoAsync("vm", "set", "VideoPlayer.HasError", "true");
                 await LookAsync();
+                await DoAsync("vm", "set", "VideoPlayer.StreamErrorDetails", "ERROR: Requested format is not available.");
+                await DoAsync("wait", "button:Copy details");
+                await LookAsync();
             }
 
             await DoAsync("close");
