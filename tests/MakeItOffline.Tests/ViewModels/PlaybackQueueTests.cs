@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -103,16 +104,26 @@ public sealed class PlaybackQueueTests : IDisposable
         var online = new Video { Title = "Stream", Url = "https://example.org/watch" };
         var local = MakeVideos(1).Single();
         var attempts = 0;
+        var retryStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var resolver = new DownloadAndWatch(() => "yt-dlp", async (_, _, token) =>
         {
             if (++attempts > 1)
-                await Task.Delay(System.Threading.Timeout.Infinite, token);
+            {
+                retryStarted.SetResult(token);
+                await Task.Delay(Timeout.Infinite, token);
+            }
             return (0, "https://media.example/stream");
         });
         await vm.SelectVideoAsync(p => p.LoadOnlineAsync(online, resolver));
         player.Raise(p => p.ErrorOccurred += null, new PlayerErrorEventArgs { Message = "it ended before playing" });
-        await WaitUntilAsync(() => attempts == 2);
-        await vm.SelectVideoAsync(p => p.LoadVideoAsync(local, autoplay: true)).WaitAsync(TestWait.Timeout);
+        await WaitUntilAsync(() => retryStarted.Task.IsCompleted);
+        var retryToken = await retryStarted.Task;
+        var switching = vm.SelectVideoAsync(p => p.LoadVideoAsync(local, autoplay: true));
+        // The cancelled retry resumes on Avalonia's dispatcher to release the selection lock.
+        await WaitUntilAsync(() => switching.IsCompleted);
+        await switching;
+        retryToken.IsCancellationRequested.Should().BeTrue();
+        attempts.Should().Be(2);
         vm.VideoTitle.Should().Be(local.Title);
         vm.HasError.Should().BeFalse();
         vm.StreamErrorDetails.Should().BeNull();
