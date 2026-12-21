@@ -16,10 +16,29 @@ public static class BatchLimiter
     /// Whether one more video of the batch may start: with a video limit, finished and running videos together stay
     /// within it, so running downloads never have to be stopped; with a number at once, fewer of its videos run.
     /// </summary>
-    public static bool MayStart(BatchLimits limits, IReadOnlyCollection<DownloadItem> batchItems) =>
-        (limits.MaxVideos <= 0 ||
-         batchItems.Count(i => i.Status is DownloadStatus.Complete or DownloadStatus.Downloading) < limits.MaxVideos) &&
-        (limits.MaxAtOnce <= 0 || batchItems.Count(i => i.Status == DownloadStatus.Downloading) < limits.MaxAtOnce);
+    public static bool MayStart(BatchLimits limits, IReadOnlyCollection<DownloadItem> batchItems,
+        Func<DownloadItem, bool>? isReserved = null)
+    {
+        if (limits.MaxVideos <= 0 && limits.MaxAtOnce <= 0)
+            return true;
+
+        int complete = 0, running = 0;
+        foreach (var item in batchItems)
+        {
+            switch (item.Status)
+            {
+                case DownloadStatus.Complete:
+                    complete++;
+                    break;
+                case DownloadStatus.Downloading:
+                case DownloadStatus.Queued when isReserved?.Invoke(item) == true:
+                    running++;
+                    break;
+            }
+        }
+        return (limits.MaxVideos <= 0 || complete + running < limits.MaxVideos) &&
+               (limits.MaxAtOnce <= 0 || running < limits.MaxAtOnce);
+    }
 
     /// <summary>The limit the batch reached, e.g. "20 videos", or null while it may go on.</summary>
     public static string? Reached(BatchLimits limits, IReadOnlyCollection<DownloadItem> batchItems, DateTime startedUtc, DateTime nowUtc)

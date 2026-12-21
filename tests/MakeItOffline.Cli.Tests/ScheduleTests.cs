@@ -285,12 +285,19 @@ public sealed class ScheduleTests(AppFixture app) : IAsyncLifetime
                 var schedule = await context.ScheduledDownloads.SingleAsync(s => s.Name == "Two with a limit");
                 return schedule.LastResult?.Contains("stopped at limit (2 videos)") == true;
             }, "the schedule's last result says it stopped at its limit", seconds: 90);
+            var lastQueue = "";
             await AppFixture.EventuallyAsync(async () =>
             {
                 await using var context = app.OpenDatabase();
-                return await context.DownloadQueue.CountAsync(q => q.Url.Contains("limit") && q.Status == DownloadStatus.Complete) == 4
-                       && await context.DownloadQueue.CountAsync(q => q.Url.Contains("limit") && q.Status != DownloadStatus.Complete) == 0;
-            }, "two of each channel's videos are downloaded and the rest are no longer queued", seconds: 90);
+                var rows = await context.DownloadQueue
+                    .Where(q => q.Url.Contains("limitone") || q.Url.Contains("limittwo"))
+                    .Select(q => new { q.Url, q.Status }).ToListAsync();
+                lastQueue = string.Join(Environment.NewLine, rows.Select(q => $"{q.Url} {q.Status}"));
+                return rows.Count == 4 && rows.All(q => q.Status == DownloadStatus.Complete)
+                       && rows.Count(q => q.Url.Contains("limitone")) == 2
+                       && rows.Count(q => q.Url.Contains("limittwo")) == 2;
+            }, "two of each channel's videos are downloaded and the rest are no longer queued", seconds: 90,
+                explain: () => Task.FromResult(lastQueue));
 
             await app.RunAsync("open", "queue");
             await app.RunAsync("click", "tab:Operations");

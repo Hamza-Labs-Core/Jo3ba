@@ -248,6 +248,33 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PlaylistAddress_ShouldValidateSaveAndReopenWithTheNewUrl()
+    {
+        const string original = "https://www.youtube.com/playlist?list=editlist";
+        const string changed = "https://www.youtube.com/playlist?list=newlist";
+        const string menu = "row:Fake editlist >> More actions for Fake editlist";
+        await SubscribeAsync(original, "Fake editlist", "Playlists");
+        await app.RunAsync("menu", menu, "Edit URL…");
+        await app.RunAsync("wait", "textbox:Playlist URL", "--value", original);
+        await app.RunAsync("type", "textbox:Playlist URL", "invalid");
+        await app.RunAsync("click", "button:Save");
+        await app.RunAsync("wait", "text:Enter one playlist URL");
+        await app.RunAsync("type", "textbox:Playlist URL", changed);
+        await app.RunAsync("click", "button:Save");
+        await app.RunAsync("wait", "textbox:Playlist URL", "--gone");
+
+        await app.RunAsync("open", "library");
+        await app.RunAsync("click", "Refresh library");
+        await app.RunAsync("wait", "item:Fake editlist");
+        await app.RunAsync("menu", "item:Fake editlist", "Edit URL…");
+        await app.RunAsync("wait", "textbox:Playlist URL", "--value", changed);
+        await app.RunAsync("click", "button:Cancel");
+        await using var db = app.OpenDatabase();
+        (await db.Playlists.SingleAsync(p => p.Name == "Fake editlist")).PlaylistId.Should().Be("newlist");
+        await app.RunAsync("menu", menu, "Unsubscribe");
+    }
+
+    [Fact]
     public async Task RemoveWithFiles_ShouldPreviewBeforeRemovingASubscription()
     {
         await SubscribeAsync("https://www.youtube.com/@confirmfiles", "Fake confirmfiles");

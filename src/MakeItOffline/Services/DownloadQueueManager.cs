@@ -324,7 +324,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits)
     {
-        var batch = new DownloadBatch(limits, UtcNow());
+        var batch = new DownloadBatch(limits, UtcNow()) { IsQueueing = true };
         _batches[batch.Id] = batch;
         _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}, Running={Running}",
             items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
@@ -344,6 +344,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             }
         }
 
+        batch.IsQueueing = false;
         _logger.LogInformation("Batch {BatchId} queued: {Queued} of {Count} videos", batch.Id, batch.Queued, items.Count);
         await EnforceBatchLimitsAsync();
         return batch;
@@ -352,10 +353,21 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     private List<DownloadItem> ItemsOf(Guid batchId) => QueueItems.ToList().Where(q => q.BatchId == batchId).ToList();
 
     /// <summary>Whether this queued item may start now: its batch's video limit counts running downloads too.</summary>
-    private bool BatchAllowsStart(DownloadItem item) =>
-        item.BatchId is not Guid batchId ||
-        !_batches.TryGetValue(batchId, out var batch) ||
-        BatchLimiter.MayStart(batch.Limits, ItemsOf(batchId));
+    private bool BatchAllowsStart(DownloadItem item)
+    {
+        if (item.BatchId is not Guid batchId || !_batches.TryGetValue(batchId, out var batch))
+            return true;
+
+        var items = ItemsOf(batchId);
+        // Time and byte limits still apply while final cleanup is deferred.
+        if ((batch.Limits.MaxMinutes > 0 || batch.Limits.MaxBytes > 0) &&
+            BatchLimiter.Reached(batch.Limits, items, batch.StartedUtc, UtcNow()) != null)
+            return false;
+        return BatchLimiter.MayStart(batch.Limits, items, IsReserved);
+    }
+
+    // A worker owns a slot while it waits for a terminal, before its status changes to Downloading.
+    private bool IsReserved(DownloadItem item) => _activeDownloads.ContainsKey(item.QueueId);
 
     /// <summary>
     /// Stops every batch that reached a limit: its waiting videos are taken off the queue and its Stopped event fires
@@ -370,6 +382,11 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         {
             foreach (var batch in _batches.Values)
             {
+                // An empty or completed prefix is not the whole batch. Keep tracking it until all
+                // inserts finish so the stop includes every waiting video, including later arrivals.
+                if (batch.IsQueueing)
+                    continue;
+
                 var items = ItemsOf(batch.Id);
                 var reason = BatchLimiter.Reached(batch.Limits, items, batch.StartedUtc, UtcNow());
                 if (reason == null)
@@ -383,10 +400,12 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     continue;
                 }
 
-                if (!batch.TryBeginStop())
+                // A worker may still return its item to the queue if no terminal is available.
+                // Wait for that decision before taking the remaining items off the queue.
+                var waiting = BatchLimiter.Waiting(items);
+                if (waiting.Any(IsReserved) || !batch.TryBeginStop())
                     continue;
 
-                var waiting = BatchLimiter.Waiting(items);
                 foreach (var item in waiting)
                 {
                     await RemoveFromQueueAsync(item.QueueId);
