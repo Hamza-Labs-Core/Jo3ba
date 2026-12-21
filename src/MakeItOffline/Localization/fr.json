@@ -3496,6 +3496,7 @@
   "ContainerDetails.Loading": "Lecture…",
   "ContainerDetails.NoLongerExists": "Il n'est plus dans la bibliothèque.",
   "Action.PlayOnline": "Lire en ligne",
+  "VideoPlayer.StreamFailed": "Impossible de lire le flux en ligne. Réessayez ou ouvrez la vidéo dans votre navigateur.",
   "VideoPlayer.OnlineUnavailable": "Aucun flux lisible trouvé. Faites un clic droit sur la vidéo dans la bibliothèque et choisissez Ouvrir dans le navigateur.",
   "DownloadAndWatch.MenuItem": "Télécharger et regarder",
   "DownloadAndWatch.MenuTip": "Le télécharger et commencer à le lire dans le lecteur intégré pendant le téléchargement",

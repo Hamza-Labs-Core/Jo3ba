@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.22] - 2026-12-21
+
+### Fixed
+
+- **Play online** now detects a stream that reports a duration but ends before playback starts. Jo3ba
+  requests a fresh address once. It leaves playback alone if you switch videos or close the player.
+- Online playback errors now show **Copy details** with the video ID when known, the stream host
+  and the reason playback failed. The player no longer suggests replacing a damaged local file for a stream.
+
 ## [1.0.0-beta.21] - 2026-12-21
 
 ### Changed
