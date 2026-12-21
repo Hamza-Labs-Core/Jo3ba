@@ -1384,7 +1384,7 @@
                       RenderOptions.BitmapInterpolationMode="LowQuality">
                 <Border.ContextMenu>
                   <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
-                    <MenuItem Header="{Binding PlayMenuLabel}" Click="PlayFromMenu"
+                    <MenuItem x:Name="ListPlayMenuItem" Header="{Binding PlayMenuLabel}" Click="PlayFromMenu"
                               AutomationProperties.Name="{Binding PlayMenuLabel}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding CanPlay}" />
@@ -1675,7 +1675,7 @@
                       <!-- Hover overlay with play button -->
                       <Border Background="{DynamicResource OverlayBackgroundBrush}"
                               IsVisible="{Binding #ListThumbnailPanel.IsPointerOver}">
-                        <Button Click="PlayVideo"
+                        <Button x:Name="ListPlayButton" Click="PlayVideo"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 HorizontalAlignment="Center"
@@ -1975,7 +1975,7 @@
                         ClipToBounds="True">
                   <Border.ContextMenu>
                     <ContextMenu Opening="VideoContextMenu_Opening" Opened="VideoContextMenu_Opened">
-                      <MenuItem Header="{Binding PlayMenuLabel}" Click="PlayFromMenu"
+                      <MenuItem x:Name="GalleryPlayMenuItem" Header="{Binding PlayMenuLabel}" Click="PlayFromMenu"
                                 AutomationProperties.Name="{Binding PlayMenuLabel}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding CanPlay}" />
@@ -2355,7 +2355,7 @@
                                   IsVisible="{Binding #ThumbnailPanel.IsPointerOver}">
                             <Grid>
                               <!-- Center play button -->
-                              <Button Click="PlayVideo"
+                              <Button x:Name="GalleryPlayButton" Click="PlayVideo"
                                       Background="Transparent"
                                       BorderThickness="0"
                                       HorizontalAlignment="Center"
@@ -2736,7 +2736,7 @@
 
           <!-- Primary playback actions -->
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-            <Button Grid.Column="0"
+            <Button x:Name="InspectorPlayButton" Grid.Column="0"
                     Classes="PrimaryButton"
                     Click="PlayInspectorVideo"
                     HorizontalAlignment="Stretch"
