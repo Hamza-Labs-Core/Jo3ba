@@ -101,20 +101,27 @@
               CornerRadius="8"
               Padding="30"
               MaxWidth="500">
-        <StackPanel Spacing="15">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
           <TextBlock Text="{DynamicResource Loc.VideoPlayer.PlaybackError}"
                      FontSize="18"
                      FontWeight="Bold"
                      Foreground="{DynamicResource ErrorBrush}"
                      HorizontalAlignment="Center" />
-          <TextBlock Text="{Binding ErrorMessage}"
-                     Foreground="{DynamicResource TextPrimaryBrush}"
-                     TextWrapping="Wrap"
-                     HorizontalAlignment="Center" />
-          <Button Content="{DynamicResource Loc.Action.Close}"
-                  Command="{Binding CloseCommand}"
-                  HorizontalAlignment="Center" />
-        </StackPanel>
+          <ScrollViewer Grid.Row="1" MaxHeight="200" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource TextPrimaryBrush}"
+                         TextWrapping="Wrap" HorizontalAlignment="Center" />
+              <SelectableTextBlock Text="{Binding StreamErrorDetails}" IsVisible="{Binding StreamErrorDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                   FlowDirection="LeftToRight" FontSize="12" />
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+            <Button Content="{Binding CopyDetailsLabel}" Command="{Binding CopyStreamErrorCommand}"
+                    IsVisible="{Binding StreamErrorDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseCommand}" />
+          </StackPanel>
+        </Grid>
       </Border>
 
     </Grid>

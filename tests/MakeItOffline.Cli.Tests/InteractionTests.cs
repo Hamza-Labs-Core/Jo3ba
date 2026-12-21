@@ -145,6 +145,14 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
             await AppFixture.EventuallyAsync(async () =>
                 (await app.ReadYtDlpLogAsync()).Any(l => l.Contains(id) && l.Contains("--get-url")),
                 "the menu requests a stream address");
+            if (!AppFixture.IsVisible)
+            {
+                // Only use the isolated headless clipboard.
+                await app.RunAsync("wait", "button:Copy details", "--window", title);
+                await app.RunAsync("click", "button:Copy details", "--window", title);
+                (await app.RunAsync("clipboard")).Should().Contain(id).And.Contain("exit code 1")
+                    .And.Contain("Requested format is not available").And.NotContain("sig=private");
+            }
             await app.RunAsync("close", title);
             await app.RunAsync("click", "Toggle between list and gallery view");
             await app.RunAsync("wait", $"{Gallery} >> row:{title}");

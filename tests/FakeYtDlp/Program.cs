@@ -83,7 +83,10 @@ internal static class Program
 
         // Stream lookups never write media or contact an external host in the app tests.
         if (args.Contains("--get-url"))
+        {
+            await Console.Error.WriteLineAsync("ERROR: Requested format is not available. https://example.invalid/video?sig=private");
             return 1;
+        }
 
         if (args.Any(a => a is "-J" or "--dump-single-json" or "-j" or "--dump-json"))
         {

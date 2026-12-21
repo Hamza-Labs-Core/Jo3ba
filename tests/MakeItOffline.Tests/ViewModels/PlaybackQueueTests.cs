@@ -78,7 +78,14 @@ public sealed class PlaybackQueueTests : IDisposable
         await vm.LoadOnlineAsync(video, resolver);
         vm.HasError.Should().BeTrue();
         vm.ErrorMessage.Should().Contain("Open in browser");
+        vm.StreamErrorDetails.Should().Contain("exit code 1").And.Contain("unavailable");
+        vm.CopyDetailsLabel.Should().Be("Copy details");
         player.Verify(p => p.Play(), Times.Never);
+
+        await vm.LoadOnlineAsync(video, new DownloadAndWatch(() => "yt-dlp", (_, _, _) =>
+            Task.FromResult((0, "https://example.org/movie.mp4"))));
+        vm.StreamErrorDetails.Should().BeNull();
+        vm.HasError.Should().BeFalse();
     }
 
     [Fact]

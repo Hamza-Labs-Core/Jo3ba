@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.20] - 2026-12-21
+
+### Fixed
+
+- **Play online** and **Download and watch** now use the JavaScript runtime selected in Settings
+  and check that the stream is available before starting playback.
+- When a stream lookup fails, **Copy details** in the player copies the yt-dlp error, recent warnings,
+  video ID and exit code when available. The full log records the same details.
+
 ## [1.0.0-beta.19] - 2026-12-21
 
 ### Added

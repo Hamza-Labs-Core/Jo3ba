@@ -25,9 +25,67 @@ public class DownloadAndWatchTests
 
         arguments.Should().ContainInOrder("--get-url", "--format", DownloadAndWatch.StreamFormat);
         arguments.Should().Contain("--no-playlist");
+        arguments.Should().Contain("--check-formats").And.NotContain("--no-warnings");
         arguments[^2].Should().Be("--", "a URL is never read as an option");
         arguments[^1].Should().Be(Url);
         DownloadAndWatch.StreamFormat.Should().StartWith("best[acodec!=none][vcodec!=none]");
+    }
+
+    [Theory]
+    [InlineData(JavaScriptRuntime.Automatic, "node", false)]
+    [InlineData(JavaScriptRuntime.Node, @"node:C:\My tools\js.exe", true)]
+    [InlineData(JavaScriptRuntime.Deno, @"deno:C:\My tools\js.exe", false)]
+    public async Task BothStreamLookups_UseTheConfiguredRuntime(JavaScriptRuntime runtime, string value, bool exclusive)
+    {
+        var settings = new AppSettings { JavaScriptRuntime = runtime, JavaScriptRuntimePath = @"C:\My tools\js.exe" };
+        settings.Update.InstalledYtDlpVersion = "2026.01.01";
+        var calls = new List<IReadOnlyList<string>>();
+        var resolver = new DownloadAndWatch(() => "yt-dlp", (_, args, _) =>
+        {
+            calls.Add(args);
+            return Task.FromResult((0, "https://stream.example/movie"));
+        }, settings: settings);
+
+        (await resolver.ResolveStreamAsync(Url)).Should().NotBeNull();
+        (await resolver.PlanAsync(Url)).Way.Should().Be(WatchWay.Stream);
+        calls.Should().HaveCount(2);
+        calls[0].Should().StartWith(new[] { "--ignore-config", "--simulate" });
+        foreach (var args in calls)
+        {
+            args.Should().ContainInOrder("--check-formats", "--js-runtimes", value, "--", Url);
+            if (exclusive)
+                args.Should().ContainInOrder("--no-js-runtimes", "--js-runtimes");
+            else
+                args.Should().NotContain("--no-js-runtimes");
+        }
+        settings.Update.InstalledYtDlpVersion = "2024.03.01";
+        DownloadAndWatch.ArgumentsFor(Url, settings).Should().NotContain("--js-runtimes").And.NotContain("--no-js-runtimes");
+    }
+
+    [Fact]
+    public async Task LookupFailure_LogsExactlyTheCopyableDetailsWithoutSecrets()
+    {
+        const string error = "WARNING: No supported JavaScript runtime could be found.\n" +
+            "Authorization: Bearer private-token\nCookie: SID=private-cookie\n" +
+            "ERROR: Requested format is not available. https://user:password@media.example/video?sig=secret";
+        var logger = new Mock<ILoggerService>();
+        var resolver = new DownloadAndWatch(() => "yt-dlp", (_, _, _) => Task.FromResult((1, error)), logger.Object);
+        var result = await resolver.LookupStreamAsync(Url + "&token=private-query");
+
+        result.Stream.Should().BeNull();
+        result.Details.Should().Contain("watchme0001").And.Contain("exit code 1")
+            .And.Contain("Requested format is not available").And.Contain("No supported JavaScript runtime")
+            .And.NotContain("private-").And.NotContain("media.example").And.NotContain("secret").And.NotContain("password");
+        logger.Verify(l => l.LogWarning(It.IsAny<string>(), It.Is<object[]>(a => (string)a[1] == result.Details)), Times.Once);
+    }
+
+    [Fact]
+    public async Task LookupFailure_ShowsMissingToolAndTimeoutWithoutReusingPreviousErrors()
+    {
+        var missing = new DownloadAndWatch(() => null);
+        (await missing.LookupStreamAsync(Url)).Details.Should().Contain("executable not found");
+        var timeout = new DownloadAndWatch(() => "yt-dlp", (_, _, _) => throw new OperationCanceledException());
+        (await timeout.LookupStreamAsync(Url)).Details.Should().Contain("timed out");
     }
 
     [Theory]
