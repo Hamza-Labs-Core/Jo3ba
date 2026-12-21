@@ -359,8 +359,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             _logger.LogInformation("Not notifying: notifications for started streams are off");
         }
 
-        // The alarm is its own setting: it sounds with or without the notification
-        if (_alarm.StreamStarted(video.Id, Settings))
+        if (_alarm.StreamStarted(video.Id, Settings, video.LiveAlarmOverride))
             tick.Lines.Add($"  ALARM: {video.Title}");
 
         if (record)
@@ -417,7 +416,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
     private async Task SaveStatusAsync(Video video, VideoLiveStatus status, DateTime? startsAt)
     {
-        await _videos.UpdateLiveStatusAsync(video.Id, status, startsAt);
+        // The alarm may have changed while the watcher was fetching this batch.
+        var update = await _videos.UpdateLiveStatusAsync(video.Id, status, startsAt);
+        video.LiveAlarmOverride = update.AlarmOverride;
         video.LiveStatus = status;
         video.LiveStartsAt = startsAt ?? video.LiveStartsAt;
     }
@@ -513,7 +514,7 @@ internal sealed class SilentAlarm : ILivestreamAlarm
 {
     public static readonly SilentAlarm Instance = new();
 
-    public bool StreamStarted(int videoId, LivestreamSettings settings) => false;
+    public bool StreamStarted(int videoId, LivestreamSettings settings, bool? alarmOverride = null) => false;
 
     public bool PlayChosen(LivestreamSettings settings) => false;
 }

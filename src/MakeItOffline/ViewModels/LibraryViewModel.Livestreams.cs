@@ -102,6 +102,47 @@ public partial class LibraryViewModel
         LivestreamToQueue = null;
     }
 
+    [RelayCommand]
+    private Task EnableStreamAlarmAsync(Video video) => SetStreamAlarmAsync(video, true);
+
+    [RelayCommand]
+    private Task MuteStreamAlarmAsync(Video video) => SetStreamAlarmAsync(video, false);
+
+    [RelayCommand]
+    private Task ResetStreamAlarmAsync(Video video) => SetStreamAlarmAsync(video, null);
+
+    private async Task SetStreamAlarmAsync(Video video, bool? enabled)
+    {
+        if (video == null)
+            return;
+
+        try
+        {
+            var saved = await _videoRepository.SetLivestreamAlarmAsync(video.Id, enabled);
+            var current = await _videoRepository.GetByIdAsync(video.Id);
+            var index = Videos.IndexOf(video);
+            if (current != null && index >= 0)
+                Videos[index] = current;
+
+            if (!saved)
+                ShowResult(Loc.T("Library.AlarmNoLongerUpcoming"), isError: true);
+            else if (enabled == true && (video.DontCheck || CurrentSettings?.Livestreams.Watch == false))
+                ShowResult(Loc.T("Library.AlarmNeedsChecks"));
+            else
+                ShowResult(Loc.T(enabled switch
+                {
+                    true => "Library.AlarmEnabled",
+                    false => "Library.AlarmMuted",
+                    null => "Library.AlarmReset"
+                }));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not change the alarm for video {VideoId}", video.Id);
+            ShowResult(Loc.T("Library.AlarmSaveFailed"), isError: true);
+        }
+    }
+
     /// <summary>Record (live) or Record when it starts (upcoming), from the video's menu.</summary>
     [RelayCommand]
     private async Task RecordLivestreamAsync(Video? video)

@@ -107,8 +107,8 @@ public sealed class LivestreamDataTests : IDisposable
         var start = new DateTime(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc);
         var video = await repository.AddAsync(Stream("upcoming002", VideoLiveStatus.Upcoming, start));
 
-        (await repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Upcoming, null)).Should().BeFalse();
-        (await repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.WasLive, null)).Should().BeTrue();
+        (await repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Upcoming, null)).Changed.Should().BeFalse();
+        (await repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.WasLive, null)).Changed.Should().BeTrue();
 
         var saved = (await repository.GetByIdAsync(video.Id))!;
         saved.LiveStatus.Should().Be(VideoLiveStatus.WasLive);

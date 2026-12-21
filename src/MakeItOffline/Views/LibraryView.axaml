@@ -1545,6 +1545,20 @@
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsWaitingLivestream}"
                               ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.StreamAlarm}" IsVisible="{Binding IsUpcoming}">
+                      <MenuItem Header="{DynamicResource Loc.Library.AlarmDefault}"
+                                ToggleType="Radio" IsChecked="{Binding UsesDefaultAlarm, Mode=OneWay}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ResetStreamAlarmCommand}"
+                                CommandParameter="{Binding}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.AlarmOn}"
+                                ToggleType="Radio" IsChecked="{Binding HasAlarm, Mode=OneWay}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).EnableStreamAlarmCommand}"
+                                CommandParameter="{Binding}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.AlarmOff}"
+                                ToggleType="Radio" IsChecked="{Binding IsAlarmMuted, Mode=OneWay}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MuteStreamAlarmCommand}"
+                                CommandParameter="{Binding}" />
+                    </MenuItem>
                     <Separator />
                     <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
                       <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"
@@ -2121,6 +2135,20 @@
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWaitingLivestream}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.StreamAlarm}" IsVisible="{Binding IsUpcoming}">
+                        <MenuItem Header="{DynamicResource Loc.Library.AlarmDefault}"
+                                  ToggleType="Radio" IsChecked="{Binding UsesDefaultAlarm, Mode=OneWay}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ResetStreamAlarmCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.AlarmOn}"
+                                  ToggleType="Radio" IsChecked="{Binding HasAlarm, Mode=OneWay}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).EnableStreamAlarmCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.AlarmOff}"
+                                  ToggleType="Radio" IsChecked="{Binding IsAlarmMuted, Mode=OneWay}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MuteStreamAlarmCommand}"
+                                  CommandParameter="{Binding}" />
+                      </MenuItem>
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
                         <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"

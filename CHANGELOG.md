@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.14] - 2026-12-21
+
+### Added
+
+- Right-click an upcoming stream in the library list or gallery and choose **Stream alarm** to turn on
+  an alarm for just that stream, mute it, or follow the global setting. Notifications and recording
+  keep their own settings.
+
 ## [1.0.0-beta.13] - 2026-12-21
 
 ### Added

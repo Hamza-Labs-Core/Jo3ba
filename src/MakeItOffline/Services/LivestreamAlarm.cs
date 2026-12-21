@@ -24,7 +24,7 @@ public interface ILivestreamAlarm
 {
     /// <summary>Sounds the alarm for a stream that has just started, once per stream, when the settings say so.</summary>
     /// <returns>True when a sound was started.</returns>
-    bool StreamStarted(int videoId, LivestreamSettings settings);
+    bool StreamStarted(int videoId, LivestreamSettings settings, bool? alarmOverride = null);
 
     /// <summary>Plays the chosen sound now, for "Play" in Settings, whether the alarm is on or not.</summary>
     bool PlayChosen(LivestreamSettings settings);
@@ -50,9 +50,9 @@ public sealed class LivestreamAlarm : ILivestreamAlarm
         _logger = LoggerService.ForContext<LivestreamAlarm>();
     }
 
-    public bool StreamStarted(int videoId, LivestreamSettings settings)
+    public bool StreamStarted(int videoId, LivestreamSettings settings, bool? alarmOverride = null)
     {
-        if (!settings.AlarmOnStart)
+        if (!(alarmOverride ?? settings.AlarmOnStart))
         {
             _logger.LogDebug("No alarm for stream {VideoId}: the alarm is off", videoId);
             return false;

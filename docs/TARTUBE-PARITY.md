@@ -4,7 +4,7 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 151 Done (97%), 4 Partial, 0 Missing.**
+**155 Tartube features checked: 152 Done (98%), 3 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
@@ -18,8 +18,8 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Playback](#playback) | 4 | 4 | 0 | 0 | 100% |
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
-| [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **151** | **4** | **0** | **97%** |
+| [System integration](#system-integration) | 7 | 7 | 0 | 0 | 100% |
+| **Total** | **155** | **152** | **3** | **0** | **98%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,10 +29,9 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | An alarm can't be set for one stream only | SY9 |
-| 2 | No log viewer in the app | ST10 |
-| 3 | No file-name template per file type | ST4 |
-| 4 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
+| 1 | No log viewer in the app | ST10 |
+| 2 | No file-name template per file type | ST4 |
+| 3 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
 
 ### How this was checked
 
@@ -252,7 +251,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SY5 | Drag and drop URLs | `mainwin.DropZoneBox`; Videos tab drop target | Done | `Services/UrlDropParser.cs`; `tests/.../UrlDropAndShortcutTests.cs` | Also `.url`, `.webloc`, `.desktop` and `.txt` lists. |
 | SY7 | Context menus | `mainwin.py` popup menus | Done | Library, Queue, Subscriptions; `tests/.../QueueContextMenuTests.cs` | |
 | SY8 | System information (tool versions, folders, test a command) | Menus **Show Tartube install folder**, **Test system command**; `config.SystemPrefWin.setup_general_application_tab` | Done | About → System information (`Services/SystemInfo.cs`); `tests/.../SystemInfoTests.cs` | Versions and paths of yt-dlp, FFmpeg, LibVLC, Node.js and Deno, the OS and folders, with Copy, and a box that tests a yt-dlp command. |
-| SY9 | Sound an alarm when a livestream starts | `mainapp.TartubeApp.play_sound`; `mainapp.py`: `sound_custom`, `livestream_auto_alarm_flag` | Partial | `Services/LivestreamAlarm.cs`; **Settings → Subscriptions → Livestreams → Sound an alarm when a stream starts**; `tests/.../LivestreamAlarmTests.cs` | A built-in sound (chime, bell, beeps) or a sound file, played with LibVLC beside the notification, once per stream. No alarm for one video only. |
+| SY9 | Sound an alarm when a livestream starts | `mainapp.TartubeApp.play_sound`; `mainapp.py`: `sound_custom`, `livestream_auto_alarm_flag` | Done | `Services/LivestreamAlarm.cs`, `ViewModels/LibraryViewModel.Livestreams.cs`, `tests/.../LivestreamAlarmTests.cs`, `tests/.../LivestreamTests.cs` | **Settings → Subscriptions → Livestreams** sets the default and sound. Right-click an upcoming stream in the list or gallery and choose **Stream alarm** to enable, mute or restore the default for that stream. |
 
 ---
 

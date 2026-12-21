@@ -90,6 +90,31 @@ public sealed class LibraryViewModelLivestreamTests : IDisposable, IAsyncLifetim
     }
 
     [Fact]
+    public async Task AlarmChoice_PersistsAcrossReloadsAndCanBeCleared()
+    {
+        var video = await _repository.AddAsync(Stream(VideoLiveStatus.Upcoming));
+        _viewModel.Videos.Add(video);
+        await _viewModel.EnableStreamAlarmCommand.ExecuteAsync(video);
+        _viewModel.Videos[0].HasAlarm.Should().BeTrue();
+        await _repository.UpdateAsync(video);
+        (await _repository.GetByIdAsync(video.Id))!.HasAlarm.Should().BeTrue("a stale metadata edit keeps the alarm");
+        await _viewModel.MuteStreamAlarmCommand.ExecuteAsync(_viewModel.Videos[0]);
+        _viewModel.Videos[0].IsAlarmMuted.Should().BeTrue();
+        await _viewModel.ResetStreamAlarmCommand.ExecuteAsync(_viewModel.Videos[0]);
+        (await _repository.GetByIdAsync(video.Id))!.UsesDefaultAlarm.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AlarmChoice_RefusesAStreamThatStartedWhileTheMenuWasOpen()
+    {
+        var video = await _repository.AddAsync(Stream(VideoLiveStatus.Upcoming));
+        await _repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Live, null);
+        await _viewModel.EnableStreamAlarmCommand.ExecuteAsync(video);
+        _viewModel.IsActionError.Should().BeTrue();
+        (await _repository.GetByIdAsync(video.Id))!.UsesDefaultAlarm.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task RecordChoice_ShouldRecordTheStreamAndClose()
     {
         var stream = Stream(VideoLiveStatus.Live);
