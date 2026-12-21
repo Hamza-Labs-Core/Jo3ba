@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.21.
+This guide covers Jo3ba 1.0.0-beta.22.
 
 ## Contents
 
@@ -426,8 +426,10 @@ video itself.
 the triangle in the list row or on the thumbnail, or right-click the video in the list or gallery. Playback uses your regular
 internet connection, independently of download VPN routes and profiles. Jo3ba uses the JavaScript runtime from
 **Settings → Tools & updates** and asks yt-dlp to check for a working stream with both picture and sound.
-If lookup fails, **Copy details** copies the error shown in the player, including the video ID when known,
-the exit code when available and recent warnings. The full app log keeps the same details. You can also
+If the stream fails before playback advances, Jo3ba requests a fresh address once. Switching videos
+cancels the retry. If playback fails, **Copy details** copies the video ID when known and the player’s
+error with the stream host, or the yt-dlp error with its exit code and recent warnings. The full app log
+keeps the same details. You can also
 choose **Open in browser**. Upcoming streams must start first.
 **Play All** and **Shuffle** still use local files.
 

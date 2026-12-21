@@ -70,6 +70,71 @@ public sealed class PlaybackQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlineStartupFailure_RefreshesTheAddressOnceAndKeepsSafeDetails()
+    {
+        var (vm, player) = CreatePlayer(1760);
+        var video = new Video { Id = 46, Title = "Stream", Url = "https://www.youtube.com/watch?v=online00001" };
+        var attempts = 0;
+        var resolver = new DownloadAndWatch(() => "yt-dlp", (_, _, _) =>
+            Task.FromResult((0, $"https://media.example/{++attempts}?sig=private")));
+
+        await vm.SelectVideoAsync(p => p.LoadOnlineAsync(video, resolver));
+        player.Raise(p => p.ErrorOccurred += null, new PlayerErrorEventArgs { Message = "it ended before playing" });
+        await WaitUntilAsync(() => player.Invocations.Count(i => i.Method.Name == nameof(IVideoPlayerService.Play)) == 2);
+        player.Verify(p => p.LoadStream(It.Is<Uri>(u => u.AbsolutePath == "/2")), Times.Once);
+        vm.HasError.Should().BeFalse();
+
+        player.Raise(p => p.ErrorOccurred += null, new PlayerErrorEventArgs
+        {
+            Message = "start timed out at https://media.example/file?sig=private"
+        });
+        await WaitUntilAsync(() => vm.HasError);
+        vm.ErrorMessage.Should().Contain("online stream").And.NotContain("damaged");
+        vm.StreamErrorDetails.Should().Contain("online00001").And.Contain("media.example")
+            .And.Contain("start timed out").And.NotContain("private").And.NotContain("https://");
+        attempts.Should().Be(2);
+        video.IsDownloaded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SwitchingVideos_CancelsTheAutomaticStreamRetry()
+    {
+        var (vm, player) = CreatePlayer(100);
+        var online = new Video { Title = "Stream", Url = "https://example.org/watch" };
+        var local = MakeVideos(1).Single();
+        var attempts = 0;
+        var resolver = new DownloadAndWatch(() => "yt-dlp", async (_, _, token) =>
+        {
+            if (++attempts > 1)
+                await Task.Delay(System.Threading.Timeout.Infinite, token);
+            return (0, "https://media.example/stream");
+        });
+        await vm.SelectVideoAsync(p => p.LoadOnlineAsync(online, resolver));
+        player.Raise(p => p.ErrorOccurred += null, new PlayerErrorEventArgs { Message = "it ended before playing" });
+        await WaitUntilAsync(() => attempts == 2);
+        await vm.SelectVideoAsync(p => p.LoadVideoAsync(local, autoplay: true)).WaitAsync(TestWait.Timeout);
+        vm.VideoTitle.Should().Be(local.Title);
+        vm.HasError.Should().BeFalse();
+        vm.StreamErrorDetails.Should().BeNull();
+        player.Verify(p => p.LoadStream(It.IsAny<Uri>()), Times.Once);
+        player.Verify(p => p.LoadMedia(local.FilePath!), Times.Once);
+    }
+
+    [Fact]
+    public async Task OnlineFailureAfterProgress_DoesNotRestartTheVideo()
+    {
+        var (vm, player) = CreatePlayer(200);
+        var video = new Video { Title = "Stream", Url = "https://example.org/watch" };
+        var resolver = new DownloadAndWatch(() => "yt-dlp", (_, _, _) => Task.FromResult((0, "https://media.example/1")));
+        await vm.LoadOnlineAsync(video, resolver);
+        player.Raise(p => p.PositionChanged += null, new PositionChangedEventArgs { PositionSeconds = 40, DurationSeconds = 200 });
+        player.Raise(p => p.ErrorOccurred += null, new PlayerErrorEventArgs { Message = "connection lost" });
+        await WaitUntilAsync(() => vm.HasError);
+        vm.StreamErrorDetails.Should().Contain("connection lost");
+        player.Verify(p => p.Play(), Times.Once);
+    }
+
+    [Fact]
     public async Task PlayOnline_NoStreamGivesBrowserInstructionsWithoutStartingPlayback()
     {
         var (vm, player) = CreatePlayer(0);

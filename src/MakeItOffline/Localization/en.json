@@ -3496,6 +3496,7 @@
   "ContainerDetails.Loading": "Reading…",
   "ContainerDetails.NoLongerExists": "It is no longer in the library.",
   "Action.PlayOnline": "Play online",
+  "VideoPlayer.StreamFailed": "The online stream could not be played. Try Play online again or open the video in your browser.",
   "VideoPlayer.OnlineUnavailable": "No playable stream was found. Right-click the video in the library and choose Open in browser.",
   "DownloadAndWatch.MenuItem": "Download and watch",
   "DownloadAndWatch.MenuTip": "Download it, and start playing it in the built-in player while it downloads",

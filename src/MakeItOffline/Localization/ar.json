@@ -3496,6 +3496,7 @@
   "ContainerDetails.Loading": "جارٍ القراءة…",
   "ContainerDetails.NoLongerExists": "لم يعد في المكتبة.",
   "Action.PlayOnline": "تشغيل عبر الإنترنت",
+  "VideoPlayer.StreamFailed": "تعذّر تشغيل البث عبر الإنترنت. جرّب التشغيل عبر الإنترنت مرة أخرى أو افتح الفيديو في المتصفح.",
   "VideoPlayer.OnlineUnavailable": "تعذّر العثور على بث قابل للتشغيل. انقر بزر الفأرة الأيمن على الفيديو في المكتبة واختر فتح في المتصفح.",
   "DownloadAndWatch.MenuItem": "تنزيل ومشاهدة",
   "DownloadAndWatch.MenuTip": "نزّله وابدأ تشغيله في المشغل المدمج أثناء التنزيل",

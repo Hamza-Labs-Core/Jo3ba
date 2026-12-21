@@ -3496,6 +3496,7 @@
   "ContainerDetails.Loading": "Leyendo…",
   "ContainerDetails.NoLongerExists": "Ya no está en la biblioteca.",
   "Action.PlayOnline": "Reproducir en línea",
+  "VideoPlayer.StreamFailed": "No se pudo reproducir el vídeo en línea. Inténtalo de nuevo o abre el vídeo en el navegador.",
   "VideoPlayer.OnlineUnavailable": "No se encontró una transmisión reproducible. Haz clic derecho en el vídeo de la biblioteca y elige Abrir en el navegador.",
   "DownloadAndWatch.MenuItem": "Descargar y ver",
   "DownloadAndWatch.MenuTip": "Descárgalo y empieza a verlo en el reproductor integrado mientras se descarga",

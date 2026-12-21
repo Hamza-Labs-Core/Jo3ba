@@ -46,6 +46,7 @@ public class VideoPlayerService : IVideoPlayerService
     private DateTime _lastPositionReport = DateTime.MinValue;
     private double? _pendingSeekSeconds;
     private string? _currentPath;
+    private volatile bool _isStream;
     private CancellationTokenSource? _loadWatchdog;
 
     /// <summary>A file that has not started playing after this long is reported as unplayable.</summary>
@@ -537,16 +538,24 @@ public class VideoPlayerService : IVideoPlayerService
 
     private void OnPlaying(object? sender, EventArgs e) => Guarded("Playing", () =>
     {
-        _loadWatchdog?.Cancel();
+        // For HTTP the decoder can announce Playing after reading just the MP4 header.
+        if (!_isStream)
+            _loadWatchdog?.Cancel();
         State = PlayerState.Playing;
         ApplyPendingSeek();
     });
 
-    private void OnPaused(object? sender, EventArgs e) => Guarded("Paused", () => State = PlayerState.Paused);
+    private void OnPaused(object? sender, EventArgs e) => Guarded("Paused", () =>
+    {
+        _loadWatchdog?.Cancel();
+        State = PlayerState.Paused;
+    });
 
     private void OnStopped(object? sender, EventArgs e) => Guarded("Stopped", () =>
     {
-        if (State == PlayerState.Loading && Duration <= 0)
+        if (State == PlayerState.Error)
+            return;
+        if ((State == PlayerState.Loading && Duration <= 0) || WaitingForStreamData)
         {
             ReportUnplayable("it stopped before playing");
             return;
@@ -557,7 +566,9 @@ public class VideoPlayerService : IVideoPlayerService
     private void OnEndReached(object? sender, EventArgs e) => Guarded("EndReached", () =>
     {
         // A file that failed to demux can "end" at once; that is a failure, not a finished video
-        if (State == PlayerState.Loading || Duration <= 0)
+        if (State == PlayerState.Error)
+            return;
+        if (State == PlayerState.Loading || Duration <= 0 || WaitingForStreamData)
         {
             ReportUnplayable("it ended before playing");
             return;
@@ -599,7 +610,9 @@ public class VideoPlayerService : IVideoPlayerService
 
     private void ReportPosition(double positionSeconds, double duration)
     {
-        _lastReportedTimeMs = (long)(positionSeconds * 1000);
+        var previous = Interlocked.Exchange(ref _lastReportedTimeMs, (long)(positionSeconds * 1000));
+        if (_isStream && positionSeconds > 0 && previous <= 0)
+            _loadWatchdog?.Cancel();
         _lastPositionReport = DateTime.UtcNow;
         PositionChanged?.Invoke(this, new PositionChangedEventArgs
         {
@@ -608,6 +621,11 @@ public class VideoPlayerService : IVideoPlayerService
             PercentComplete = duration > 0 ? Math.Clamp(positionSeconds / duration * 100, 0, 100) : 0
         });
     }
+
+    private bool WaitingForStreamData => AwaitingStreamProgress(_isStream, State, Interlocked.Read(ref _lastReportedTimeMs));
+
+    internal static bool AwaitingStreamProgress(bool stream, PlayerState state, long timeMs) =>
+        stream && state is (PlayerState.Loading or PlayerState.Playing) && timeMs <= 0;
 
     private void ReportUnplayable(string reason)
     {
@@ -619,7 +637,8 @@ public class VideoPlayerService : IVideoPlayerService
         State = PlayerState.Error;
         ErrorOccurred?.Invoke(this, new PlayerErrorEventArgs
         {
-            Message = $"This video could not be played: {name}. The file may be incomplete or damaged; try downloading it again."
+            Message = _isStream ? reason :
+                $"This video could not be played: {name}. The file may be incomplete or damaged; try downloading it again."
         });
     }
 
@@ -631,7 +650,8 @@ public class VideoPlayerService : IVideoPlayerService
         _loadWatchdog = watchdog;
         _ = Task.Delay(LoadTimeout, watchdog.Token).ContinueWith(task =>
         {
-            if (!task.IsCanceled && State == PlayerState.Loading)
+            if (!task.IsCanceled && ReferenceEquals(watchdog, _loadWatchdog) && !watchdog.IsCancellationRequested
+                && (State == PlayerState.Loading || WaitingForStreamData))
                 Guarded("LoadTimeout", () => ReportUnplayable($"it did not start within {LoadTimeout.TotalSeconds:F0} seconds"));
         }, TaskScheduler.Default);
     }
@@ -654,6 +674,8 @@ public class VideoPlayerService : IVideoPlayerService
         }
 
         // The address can carry a signature: the log keeps the host only
+        _loadWatchdog?.Cancel();
+        _isStream = true;
         _currentPath = streamUrl.Host;
         _logger?.LogInformation("Loading stream from {Host}", streamUrl.Host);
         try
@@ -675,7 +697,7 @@ public class VideoPlayerService : IVideoPlayerService
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to load the stream from {Host}", streamUrl.Host);
+            _logger?.LogError("Failed to load the stream from {Host}. {Reason}", streamUrl.Host, DownloadAndWatch.SafeError(ex.Message));
             State = PlayerState.Error;
             ErrorOccurred?.Invoke(this, new PlayerErrorEventArgs
             {
@@ -702,6 +724,8 @@ public class VideoPlayerService : IVideoPlayerService
             throw new ArgumentNullException(nameof(filePath));
 
         var fullPath = Path.GetFullPath(filePath);
+        _loadWatchdog?.Cancel();
+        _isStream = false;
         _currentPath = fullPath;
         _logger?.LogInformation("Loading media: {FilePath}", fullPath);
 

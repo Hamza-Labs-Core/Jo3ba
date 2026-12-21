@@ -26,6 +26,18 @@ public sealed class VideoPlayerRobustnessTests : IDisposable
 
     public VideoPlayerRobustnessTests() => Directory.CreateDirectory(_folder);
 
+    [Theory]
+    [InlineData(true, PlayerState.Loading, -1, true)]
+    [InlineData(true, PlayerState.Playing, 0, true)]
+    [InlineData(true, PlayerState.Playing, 400, false)]
+    [InlineData(true, PlayerState.Paused, 0, false)]
+    [InlineData(true, PlayerState.Stopped, 0, false)]
+    [InlineData(false, PlayerState.Playing, 0, false)]
+    public void StreamStartup_RequiresProgressEvenAfterPlaying(bool stream, PlayerState state, long timeMs, bool waiting)
+    {
+        VideoPlayerService.AwaitingStreamProgress(stream, state, timeMs).Should().Be(waiting);
+    }
+
     [Fact]
     public async Task StopDuringLoad_PreventsDelayedAutoplay()
     {

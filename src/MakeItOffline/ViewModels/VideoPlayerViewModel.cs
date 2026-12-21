@@ -296,9 +296,10 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     private CancellationTokenSource? _streamLookup;
     private Uri? _playingStream;
+    private DownloadAndWatch? _startupRetry;
 
     /// <summary>Resolve the web stream after opening the player so closing it cancels the lookup.</summary>
-    internal async Task LoadOnlineAsync(Video video, DownloadAndWatch? resolver = null)
+    internal async Task LoadOnlineAsync(Video video, DownloadAndWatch? resolver = null, bool retry = false)
     {
         if (_isClosing || _isDisposed)
             return;
@@ -327,6 +328,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
                 return;
             }
             IsLoading = false;
+            _startupRetry = retry ? null : resolver;
             await LoadStreamAsync(video, result.Stream);
         }
         catch (OperationCanceledException) when (lookup.IsCancellationRequested)
@@ -376,9 +378,11 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to load the stream of {Title}", video.Title);
+            _startupRetry = null;
+            StreamErrorDetails = StreamDetails(video, stream, ex.Message);
+            _logger.LogError("Could not load stream. {Details}", StreamErrorDetails);
             HasError = true;
-            ErrorMessage = Loc.F("VideoPlayer.FailedToLoadVideo", ex.Message);
+            ErrorMessage = Loc.T("VideoPlayer.StreamFailed");
         }
     }
 
@@ -574,6 +578,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         _logger.LogDebug("Stop command");
         CancelPendingVideoClick();
         _stopVersion++;
+        _startupRetry = null;
         _streamLookup?.Cancel();
         var save = UpdateWatchHistoryAsync();
         _resumePosition = 0;
@@ -818,6 +823,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private void OnPositionChanged(object? sender, PositionChangedEventArgs e)
         => DispatchPlayerEvent(() =>
     {
+        if (e.PositionSeconds > 0)
+            _startupRetry = null;
         if (_resumePosition > 0)
         {
             if (Math.Abs(e.PositionSeconds - _resumePosition) <= 2)
@@ -836,13 +843,54 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         DurationText = FormatTime(Duration);
     });
 
-    private void OnErrorOccurred(object? sender, PlayerErrorEventArgs e)
-        => DispatchPlayerEvent(() =>
+    private static string StreamDetails(Video video, Uri stream, string reason)
     {
-        _logger.LogError(e.Exception, "Player error: {Message}", e.Message);
-        HasError = true;
-        ErrorMessage = e.Message;
-    });
+        var id = DuplicateDetectionService.ExtractId(video.Url) ?? video.Id.ToString();
+        return $"LibVLC ({id}) {stream.Host}{Environment.NewLine}{DownloadAndWatch.SafeError(reason)}";
+    }
+
+    private void OnErrorOccurred(object? sender, PlayerErrorEventArgs e)
+    {
+        var version = _stopVersion;
+        var stream = _playingStream;
+        DispatchPlayerEvent(async () =>
+        {
+            if (version != _stopVersion || !ReferenceEquals(stream, _playingStream))
+                return;
+
+            if (stream != null && _currentVideo is { } video)
+            {
+                var details = StreamDetails(video, stream, e.Message);
+                // A signed URL can pass yt-dlp's check and then fail on the player's next range request.
+                // Only retry before playback advances. Never restart a video mid-way through.
+                if (_startupRetry is { } resolver && _lastKnownPosition <= 0)
+                {
+                    _startupRetry = null;
+                    _logger.LogWarning("Stream failed to start. Requesting a fresh address once. {Details}", details);
+                    try
+                    {
+                        await SelectVideoAsync(p => p.LoadOnlineAsync(video, resolver, retry: true));
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (_isClosing || _isDisposed)
+                            return;
+                        details = StreamDetails(video, stream, ex.Message);
+                    }
+                }
+                _logger.LogError("Stream playback failed. {Details}", details);
+                StreamErrorDetails = details;
+                ErrorMessage = Loc.T("VideoPlayer.StreamFailed");
+            }
+            else
+            {
+                _logger.LogError(e.Exception, "Player error: {Message}", e.Message);
+                ErrorMessage = e.Message;
+            }
+            HasError = true;
+        });
+    }
 
     private void OnMediaLoaded(object? sender, MediaLoadedEventArgs e)
         => DispatchPlayerEvent(() =>
