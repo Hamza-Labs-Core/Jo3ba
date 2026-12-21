@@ -79,6 +79,26 @@ public sealed class DownloadChapterTests : IDisposable
     }
 
     [Fact]
+    public async Task SplitChapters_UsesTheCustomNumberedNameWithoutChangingTheVideo()
+    {
+        var settings = Settings();
+        settings.Download.FileNames.TypeTemplates = new()
+        {
+            ["chapter"] = "lesson %(section_number)03d.%(ext)s",
+            ["description"] = "notes.%(ext)s"
+        };
+
+        var options = await MainOptionsAsync(settings, new DownloadProfile { Name = "Course", SplitChapters = true });
+
+        options.Should().Contain("lesson %(section_number)03d.%(ext)s").And.Contain("%(title)s.desc-notes.%(ext)s");
+        options.Split("chapter:").Should().HaveCount(2);
+        (await MainOptionsAsync(settings, null)).Should().NotContain("chapter:");
+        var custom = await MainOptionsAsync(settings, new DownloadProfile { Name = "Manual", CustomArguments = "--split-chapters" });
+        custom.Should().Contain("lesson %(section_number)03d.%(ext)s");
+        custom.Split("--split-chapters").Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task RemoveChapters_ShouldPassThePatternOn()
     {
         var options = await MainOptionsAsync(Settings(), new DownloadProfile { Name = "No intros", RemoveChapters = " (?i)intro|outro " });

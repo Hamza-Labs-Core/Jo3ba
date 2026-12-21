@@ -785,6 +785,7 @@ public class VideoPlayerService : IVideoPlayerService
         var stem = Path.GetFileNameWithoutExtension(videoPath);
         var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         // Subtitles can also be in the .subs sub-folder (Settings → Downloads → Saved with each video)
+        HashSet<string>? companions = null;
         var subtitleFolder = Path.Combine(folder, CompanionFilePlacer.SubtitleFolder);
         var files = Directory.EnumerateFiles(folder, stem + ".*");
         if (!requireLanguage && Directory.Exists(subtitleFolder))
@@ -801,6 +802,14 @@ public class VideoPlayerService : IVideoPlayerService
             if (!middle.Equals(stem, StringComparison.Ordinal) && !middle.StartsWith(stem + ".", StringComparison.Ordinal))
                 continue;
             var language = middle.Length > stem.Length ? middle[(stem.Length + 1)..] : string.Empty;
+            if (!requireLanguage && language.StartsWith(FileTypeNames.SubtitleMarker, StringComparison.OrdinalIgnoreCase))
+            {
+                // Respect longer video names sharing this prefix, just as moving and deleting files do.
+                companions ??= Data.MisplacedVideoMover.CompanionFiles(videoPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (!companions.Contains(file))
+                    continue;
+                language = Data.LanguageFiles.SubtitleTag(language);
+            }
             // "ar", "en-US", "ar-orig"; anything else is another video's title or a download part like f251
             if (language.Length == 0 ? requireLanguage : !Data.LanguageFiles.IsLanguageTag(language))
                 continue;

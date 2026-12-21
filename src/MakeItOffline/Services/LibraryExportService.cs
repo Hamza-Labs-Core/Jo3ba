@@ -1040,6 +1040,7 @@ public class LibraryExportService : ILibraryExportService
             MaxFileNameLength = profile.MaxFileNameLength,
             ReplaceCharacters = profile.ReplaceCharacters,
             ReplaceCharactersWith = profile.ReplaceCharactersWith,
+            FileTypeTemplates = profile.FileTypeTemplates,
             CustomArguments = profile.CustomArguments,
             Description = profile.Description,
             CreatedAt = profile.CreatedAt,
@@ -1274,6 +1275,7 @@ public class LibraryExportService : ILibraryExportService
         profile.MaxFileNameLength = export.MaxFileNameLength;
         profile.ReplaceCharacters = export.ReplaceCharacters;
         profile.ReplaceCharactersWith = export.ReplaceCharactersWith;
+        profile.FileTypeTemplates = export.FileTypeTemplates;
         profile.CustomArguments = export.CustomArguments;
         profile.Description = export.Description;
         profile.CreatedAt = export.CreatedAt;

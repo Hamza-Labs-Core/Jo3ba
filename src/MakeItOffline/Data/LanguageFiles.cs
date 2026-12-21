@@ -27,6 +27,15 @@ internal static class LanguageFiles
     /// <summary>Whether a name ending (without the dot) is a language code.</summary>
     internal static bool IsLanguageTag(string text) => LanguageTag.IsMatch(text);
 
+    // A per-type subtitle template adds "cc-<label>" before yt-dlp's language tag.
+    internal static string SubtitleTag(string middle)
+    {
+        if (!middle.StartsWith(Services.FileTypeNames.SubtitleMarker, StringComparison.OrdinalIgnoreCase))
+            return middle;
+        var dot = middle.LastIndexOf('.');
+        return dot > 0 ? middle[(dot + 1)..] : middle;
+    }
+
     /// <summary>
     /// The language of a dubbed audio file by its name ("Talk.es.m4a" is "es"); null for any other file, including
     /// download pieces ("Talk.f251.webm") and unfinished files ("Talk.temp.webm").
@@ -104,7 +113,7 @@ internal static class LanguageFiles
             var language = middle.Length > stem.Length + 1 && middle.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase)
                 ? middle[(stem.Length + 1)..]
                 : "und";
-            entries.Add(new Entry(file, language, true));
+            entries.Add(new Entry(file, SubtitleTag(language), true));
         }
 
         return entries

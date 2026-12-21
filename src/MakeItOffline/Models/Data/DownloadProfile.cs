@@ -149,6 +149,7 @@ public class DownloadProfile
 
     /// <summary>What <see cref="ReplaceCharacters"/> become; null is "_", empty removes them.</summary>
     public string? ReplaceCharactersWith { get; set; }
+    public string? FileTypeTemplates { get; set; }
 
     /// <summary>
     /// The profile's file-name rules, or null when it sets none (then the download follows Settings). See
@@ -158,6 +159,7 @@ public class DownloadProfile
     {
         var rules = new FileNameRules
         {
+            TypeTemplates = FileNameRules.ReadTemplates(FileTypeTemplates),
             Template = string.IsNullOrWhiteSpace(OutputTemplate) ? null : OutputTemplate.Trim(),
             RestrictToAscii = RestrictFileNames,
             WindowsSafe = WindowsFileNames,
@@ -172,6 +174,8 @@ public class DownloadProfile
     public void SetFileNameRules(FileNameRules? rules)
     {
         var normalized = rules?.Normalized();
+        FileTypeTemplates = normalized?.TypeTemplates is { } templates
+            ? System.Text.Json.JsonSerializer.Serialize(templates) : null;
         OutputTemplate = normalized?.Template;
         RestrictFileNames = normalized?.RestrictToAscii ?? false;
         WindowsFileNames = normalized?.WindowsSafe ?? false;
@@ -551,6 +555,7 @@ public class DownloadProfile
             MaxFileNameLength = MaxFileNameLength,
             ReplaceCharacters = ReplaceCharacters,
             ReplaceCharactersWith = ReplaceCharactersWith,
+            FileTypeTemplates = FileTypeTemplates,
             ExternalDownloader = ExternalDownloader,
             ExternalDownloaderArgs = ExternalDownloaderArgs,
             Aria2Path = Aria2Path,

@@ -929,8 +929,8 @@ public partial class DownloadService
                     videoEntity.ChannelId?.ToString() ?? "(none)", currentOutput);
             }
 
-            // Chapter files go next to the video, so they are added once its folder is known
-            ApplyChapterOptions(options, profile, options.Output ?? currentOutput);
+            // Typed output templates need the video's final folder.
+            ApplyTypeOutputs(options, profile, fileNames, options.Output ?? currentOutput);
 
             // A channel's folder on a disconnected drive must not silently send the video somewhere else
             var ownFolder = !string.IsNullOrWhiteSpace(channelFolder) ? channelFolder : playlistFolder;
@@ -1643,7 +1643,7 @@ public partial class DownloadService
                     mirrorOptions.Output = options.Output;
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyPickedChoices(mirrorOptions, item, _logger);
-                    ApplyChapterOptions(mirrorOptions, profile, options.Output ?? string.Empty);
+                    ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);
                     if (_settings.AutoResumeEnabled)
                     {
                         mirrorOptions.AddCustomOption("--no-force-overwrites", true);
@@ -2367,11 +2367,15 @@ public partial class DownloadService
     /// "Remove chapters matching" (--remove-chapters, cut out of the file). Both need FFmpeg: without it they are
     /// skipped with a warning and the video downloads whole. A profile's own extra arguments for them win.
     /// </summary>
-    internal void ApplyChapterOptions(OptionSet options, DownloadProfile? profile, string videoOutput)
+    internal void ApplyTypeOutputs(OptionSet options, DownloadProfile? profile, FileNameRules fileNames, string videoOutput)
     {
+        var chapterOutput = FileTypeNames.Apply(options, fileNames, videoOutput, _logger);
         if (profile == null)
             return;
-        var split = profile.SplitChapters && !HasCustomArgument(profile, "--split-chapters");
+        var customSplit = HasCustomArgument(profile, "--split-chapters");
+        if (customSplit && chapterOutput != null)
+            options.AddCustomOption("--output", chapterOutput);
+        var split = profile.SplitChapters && !customSplit;
         var remove = string.IsNullOrWhiteSpace(profile.RemoveChapters) || HasCustomArgument(profile, "--remove-chapters")
             ? null
             : profile.RemoveChapters.Trim();
@@ -2403,7 +2407,7 @@ public partial class DownloadService
 
         if (split)
         {
-            var output = ChapterOutput(videoOutput);
+            var output = chapterOutput ?? ChapterOutput(videoOutput);
             options.AddCustomOption("--split-chapters", true);
             options.AddCustomOption("--output", output);
             _logger.LogInformation("Profile {Profile}: splitting into chapters, {Output}", profile.Name, output);

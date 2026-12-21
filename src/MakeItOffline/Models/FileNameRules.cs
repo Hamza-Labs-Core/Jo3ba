@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -24,6 +26,24 @@ public sealed class FileNameRules
     /// <summary>The yt-dlp output template (-o), e.g. "%(upload_date)s - %(title)s.%(ext)s". Empty uses "%(title)s.%(ext)s".</summary>
     public string? Template { get; set; }
 
+    /// <summary>Optional yt-dlp templates keyed by output type. Empty entries use the default.</summary>
+    public Dictionary<string, string>? TypeTemplates { get; set; }
+
+    public Dictionary<string, string>? NormalizedTemplates()
+    {
+        var values = TypeTemplates?.Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
+            .ToDictionary(kv => kv.Key, kv => kv.Value.Trim());
+        return values?.Count > 0 ? values : null;
+    }
+
+    internal static Dictionary<string, string>? ReadTemplates(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try { return JsonSerializer.Deserialize<Dictionary<string, string>>(json); }
+        catch (JsonException) { return null; }
+    }
+
     /// <summary>ASCII letters, digits, '-' and '_' only, spaces become '_' (--restrict-filenames).</summary>
     public bool RestrictToAscii { get; set; }
 
@@ -42,6 +62,7 @@ public sealed class FileNameRules
     /// <summary>True when anything is set, so this level decides how files are named.</summary>
     [JsonIgnore]
     public bool HasAny =>
+        TypeTemplates?.Values.Any(t => !string.IsNullOrWhiteSpace(t)) == true ||
         !string.IsNullOrWhiteSpace(Template) || RestrictToAscii || WindowsSafe || MaxLength is > 0 ||
         !string.IsNullOrEmpty(ReplaceCharacters);
 
@@ -52,6 +73,7 @@ public sealed class FileNameRules
     public FileNameRules Clone() => new()
     {
         Template = Template,
+        TypeTemplates = TypeTemplates == null ? null : new(TypeTemplates),
         RestrictToAscii = RestrictToAscii,
         WindowsSafe = WindowsSafe,
         MaxLength = MaxLength,
@@ -81,6 +103,7 @@ public sealed class FileNameRules
     /// <summary>A copy with blank text cleared and a limit of 0 read as no limit.</summary>
     public FileNameRules Normalized() => new()
     {
+        TypeTemplates = NormalizedTemplates(),
         Template = string.IsNullOrWhiteSpace(Template) ? null : Template.Trim(),
         RestrictToAscii = RestrictToAscii,
         WindowsSafe = WindowsSafe,

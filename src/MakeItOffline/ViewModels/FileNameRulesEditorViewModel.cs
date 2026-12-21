@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models;
@@ -30,6 +31,61 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
     /// <summary>The yt-dlp file-name template; empty uses "%(title)s.%(ext)s".</summary>
     [ObservableProperty]
     private string? _template;
+
+    private Dictionary<string, string> _types = new();
+    public IReadOnlyList<string> TypeNames { get; } = FileTypeNames.Types.Select(FileTypeNames.Label).ToList();
+
+    [ObservableProperty]
+    private int _typeIndex;
+
+    private string SelectedType => FileTypeNames.Types[Math.Clamp(TypeIndex, 0, TypeNames.Count - 1)];
+
+    public string? TypeTemplate
+    {
+        get => _types.GetValueOrDefault(SelectedType);
+        set
+        {
+            if (TypeIndex < 0 || value == TypeTemplate)
+                return;
+            if (string.IsNullOrWhiteSpace(value))
+                _types.Remove(SelectedType);
+            else
+                _types[SelectedType] = value;
+            OnPropertyChanged();
+            Changed();
+        }
+    }
+
+    public string TypeHint => SelectedType == "chapter" ? "%(section_number)03d %(section_title)s.%(ext)s"
+        : FileTypeNames.IsCompanion(SelectedType) ? "%(id)s.%(ext)s" : "%(playlist_title)s.%(ext)s";
+
+    public string TypePreview
+    {
+        get
+        {
+            var rules = ToRules();
+            if (string.IsNullOrWhiteSpace(TypeTemplate) || FileNameTemplate.ValidateRules(rules) != null)
+                return "";
+            rules.Template = FileTypeNames.Output(SelectedType, TypeTemplate.Trim(), rules.EffectiveTemplate);
+            var ext = SelectedType switch
+            {
+                "subtitle" => "en.srt",
+                "thumbnail" or "pl_thumbnail" => "jpg",
+                "description" or "pl_description" => "description",
+                "infojson" or "pl_infojson" => "info.json",
+                "annotation" => "annotations.xml",
+                _ => Extension
+            };
+            return FileNameTemplate.Preview(rules, ext);
+        }
+    }
+
+    partial void OnTypeIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(TypeTemplate));
+        OnPropertyChanged(nameof(TypeHint));
+        OnPropertyChanged(nameof(TypePreview));
+    }
 
     /// <summary>ASCII letters, digits, '-' and '_' only (--restrict-filenames).</summary>
     [ObservableProperty]
@@ -74,6 +130,7 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
     public FileNameRules ToRules() => new FileNameRules
     {
         Template = Template,
+        TypeTemplates = _types,
         RestrictToAscii = RestrictToAscii,
         WindowsSafe = WindowsSafe,
         MaxLength = MaxLength is { } length && length > 0 ? (int)Math.Min(length, int.MaxValue) : null,
@@ -88,6 +145,9 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
         try
         {
             Template = rules?.Template;
+            _types = rules?.NormalizedTemplates() ?? new();
+            TypeIndex = Math.Max(0, Array.FindIndex(FileTypeNames.Types, _types.ContainsKey));
+            OnPropertyChanged(nameof(TypeTemplate));
             RestrictToAscii = rules?.RestrictToAscii ?? false;
             WindowsSafe = rules?.WindowsSafe ?? false;
             MaxLength = rules?.MaxLength is > 0 ? rules.MaxLength : null;
@@ -123,7 +183,11 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
 
     partial void OnReplaceWithChanged(string? value) => Changed();
 
-    partial void OnExtensionChanged(string value) => OnPropertyChanged(nameof(Preview));
+    partial void OnExtensionChanged(string value)
+    {
+        OnPropertyChanged(nameof(Preview));
+        OnPropertyChanged(nameof(TypePreview));
+    }
 
     private void Changed()
     {
@@ -137,6 +201,7 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
 
     private void Refresh()
     {
+        OnPropertyChanged(nameof(TypePreview));
         OnPropertyChanged(nameof(Preview));
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(HasError));

@@ -35,6 +35,16 @@
             <Run Text="{DynamicResource Loc.FileNames.Preview}"/>
             <Run Text="{Binding Preview}" FontWeight="SemiBold"/>
         </TextBlock>
+        <TextBlock Text="{DynamicResource Loc.FileNames.TypeTitle}" FontWeight="SemiBold" Margin="0,6,0,0"/>
+        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
+            <ComboBox ItemsSource="{Binding TypeNames}" SelectedIndex="{Binding TypeIndex}" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="{DynamicResource Loc.FileNames.TypeTitle}"/>
+            <TextBox Grid.Column="1" Text="{Binding TypeTemplate}" Watermark="{Binding TypeHint}"
+                     AutomationProperties.Name="{DynamicResource Loc.FileNames.TypeTemplate}"/>
+        </Grid>
+        <TextBlock Text="{Binding TypePreview}" FontSize="11" TextWrapping="Wrap"
+                   IsVisible="{Binding TypePreview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Text="{DynamicResource Loc.FileNames.TypeHint}" Classes="Meta" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                    IsVisible="{Binding HasError}"/>
 

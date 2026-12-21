@@ -309,8 +309,13 @@ public sealed class MisplacedVideoMover
     internal static string? OwnerName(string fileName, Func<string, bool> isVideoName)
     {
         var name = Path.GetFileNameWithoutExtension(fileName);
-        for (var i = 0; i < 4 && !string.IsNullOrEmpty(name); i++)
+        // Labels can contain dots. Stop at the marker even if the video is missing, so
+        // Talk.Part2.cc-lesson.ar.srt never becomes a companion of Talk.mp4.
+        var marker = Services.FileTypeNames.MarkerPosition(fileName);
+        for (var i = 0; !string.IsNullOrEmpty(name); i++)
         {
+            if (marker is int boundary ? name.Length < boundary : i >= 4)
+                return null;
             if (isVideoName(name))
                 return name;
             // A stream's recording kept beside its finished video: "Talk (live recording).ts" goes with "Talk"
