@@ -140,7 +140,7 @@ public partial class DownloadService
         _vpnGatewayManager = vpnGatewayManager;
         _profileRepository = profileRepository;
         _mirrorService = mirrorService ?? new MirrorService(settings, logger);
-        _ytdl = ytDlpRunner ?? new YoutubeDlRunner();
+        _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings);
 
         var downloadFolder = DownloadFolder;
         _logger.LogInformation("Initializing DownloadService with settings: DownloadFolder={DownloadFolder}, MaxConcurrentDownloads={MaxConcurrent}, YtDlpPath={YtDlpPath}",

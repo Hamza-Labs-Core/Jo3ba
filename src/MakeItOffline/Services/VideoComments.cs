@@ -370,7 +370,7 @@ public sealed class VideoCommentsService : IVideoCommentsService
     {
         _videos = videos;
         _settings = settings;
-        _runner = runner ?? new YoutubeDlRunner();
+        _runner = runner ?? new YoutubeDlRunner(settings);
         _siteAccess = siteAccess ?? (_ => { });
     }
 

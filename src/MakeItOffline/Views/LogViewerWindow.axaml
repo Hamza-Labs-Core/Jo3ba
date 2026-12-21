@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MakeItOffline.Avalonia.Views.LogViewerWindow"
+        Icon="/Assets/Brand/jo3ba.ico" Title="{DynamicResource Loc.Nav.Logs}"
+        Width="880" Height="580" MinWidth="540" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource SecondaryBackgroundBrush}">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <ComboBox x:Name="LogSource" SelectedIndex="0" MinWidth="150"
+                      AutomationProperties.Name="{DynamicResource Loc.LogViewer.Source}">
+                <ComboBoxItem Content="{DynamicResource Loc.LogViewer.Shareable}"/>
+                <ComboBoxItem Content="{DynamicResource Loc.LogViewer.Full}"/>
+                <ComboBoxItem Content="{DynamicResource Loc.LogViewer.Downloader}"/>
+            </ComboBox>
+            <TextBox x:Name="LogFilter" Grid.Column="1" Watermark="{DynamicResource Loc.LogViewer.Filter}"
+                     AutomationProperties.Name="{DynamicResource Loc.LogViewer.Filter}"/>
+            <Button Grid.Column="2" Content="{DynamicResource Loc.Action.Refresh}" Click="Refresh_Click"/>
+        </Grid>
+        <TextBlock Grid.Row="1" x:Name="Description" TextWrapping="Wrap"/>
+        <TextBox Grid.Row="2" x:Name="LogText" IsReadOnly="True" AcceptsReturn="True"
+                 TextWrapping="NoWrap" FontFamily="Consolas, Menlo, monospace" FontSize="13"
+                 VerticalContentAlignment="Top" AutomationProperties.Name="{DynamicResource Loc.LogViewer.Lines}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Button Content="{DynamicResource Loc.LogActions.OpenLogFolder}" Click="OpenFolder_Click"/>
+            <TextBlock Grid.Column="1" x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <Button Grid.Column="2" x:Name="CopyLines" Content="{DynamicResource Loc.Common.Copy}" Click="Copy_Click"/>
+            <Button Grid.Column="3" Content="{DynamicResource Loc.Action.Close}" Click="Close_Click"/>
+        </Grid>
+    </Grid>
+</Window>

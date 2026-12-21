@@ -24,6 +24,39 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
 
     private static string Url(string id) => $"https://www.youtube.com/watch?v={id}";
 
+    [Fact]
+    public async Task DownloaderLog_ShouldRecordOnlySelectedSummariesForAQueuedDownload()
+    {
+        const string id = "logcheck001";
+        const string commands = "Command summaries";
+        const string stages = "Output stages";
+        var folder = Path.Combine(app.Root, "Local", "Jo3ba", "logs");
+        await app.RunAsync("open", "settings", "Advanced");
+        try
+        {
+            await app.RunAsync("set", commands, "on");
+            await app.RunAsync("set", stages, "on");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            app.ReadSettings().LogDownloaderCommands.Should().BeTrue();
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "tab:Downloads");
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+            await WaitForStatusAsync(id, "Complete");
+            var text = Avalonia.Services.AppLog.ReadLatest(kind: Avalonia.Services.LogKind.Downloader, folder: folder);
+            text.Should().Contain("[command summary] yt-dlp").And.Contain("[output] Completed")
+                .And.NotContain(id).And.NotContain("https://").And.NotContain("[metadata]").And.NotContain("[progress]");
+        }
+        finally
+        {
+            await app.RunAsync("open", "settings", "Advanced");
+            await app.RunAsync("set", commands, "off");
+            await app.RunAsync("set", stages, "off");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            await app.RunAsync("home");
+        }
+    }
+
     private async Task AddAsync(params string[] ids)
     {
         await app.RunAsync("click", "Add multiple URLs");

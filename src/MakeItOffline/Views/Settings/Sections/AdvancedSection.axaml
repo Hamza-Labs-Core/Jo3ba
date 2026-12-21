@@ -15,6 +15,18 @@
                       SelectedItem="{Binding SettingsScreen.SelectedLogLevel}"/>
         </settings:SettingRow>
 
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.LogViewer.Downloader}"
+                             Description="{DynamicResource Loc.LogViewer.Detail}"
+                             Keywords="yt-dlp logging diagnostics commands progress JSON warnings errors">
+            <WrapPanel>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.Commands}" IsChecked="{Binding Settings.LogDownloaderCommands}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.Output}" IsChecked="{Binding Settings.LogDownloaderOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.Errors}" IsChecked="{Binding Settings.LogDownloaderErrors}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.Metadata}" IsChecked="{Binding Settings.LogDownloaderMetadata}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.Progress}" IsChecked="{Binding Settings.LogDownloaderProgress}"/>
+            </WrapPanel>
+        </settings:SettingRow>
+
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Advanced.SponsorBlockServer}"
                              Description="{DynamicResource Loc.Settings.Advanced.AnotherSponsorBlockServerLeaveEmpty}"
                              Keywords="sponsorblock api url server"

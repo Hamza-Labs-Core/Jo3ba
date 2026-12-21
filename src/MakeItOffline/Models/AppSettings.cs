@@ -264,6 +264,13 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private string _logLevel = "Information";
 
+    // Local yt-dlp diagnostics are opt-in and separate from the app log.
+    [ObservableProperty] private bool _logDownloaderCommands;
+    [ObservableProperty] private bool _logDownloaderOutput;
+    [ObservableProperty] private bool _logDownloaderErrors;
+    [ObservableProperty] private bool _logDownloaderMetadata;
+    [ObservableProperty] private bool _logDownloaderProgress;
+
     /// <summary>
     /// Splunk logging configuration
     /// </summary>

@@ -158,6 +158,11 @@ public static class SettingsDefaults
 
             case SettingsSection.Advanced:
                 settings.LogLevel = defaults.LogLevel;
+                settings.LogDownloaderCommands = defaults.LogDownloaderCommands;
+                settings.LogDownloaderOutput = defaults.LogDownloaderOutput;
+                settings.LogDownloaderErrors = defaults.LogDownloaderErrors;
+                settings.LogDownloaderMetadata = defaults.LogDownloaderMetadata;
+                settings.LogDownloaderProgress = defaults.LogDownloaderProgress;
                 settings.Splunk = defaults.Splunk;
                 settings.Download = Change(settings.Download, download => download.SponsorBlockApiUrl = defaults.Download.SponsorBlockApiUrl);
                 break;

@@ -75,6 +75,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Sort by", "Upload Date");
         await LookAsync();
         await DoAsync("set", "Sort by", "Date Downloaded");
+        await DoAsync("menu", "More options", "View Logs");
+        await DoAsync("wait", "#LogSource");
+        await DoAsync("wait", "#LogText", "--value", "app-");
+        await LookAsync();
+        await DoAsync("click", "button:Close");
         await DoAsync("click", "More options");
         await LookAsync();
         await DoAsync("click", "menuitem:Keyboard Shortcuts");
