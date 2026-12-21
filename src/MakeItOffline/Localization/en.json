@@ -2562,7 +2562,7 @@
   "Subscriptions.Export": "Export…",
   "General.Playback": "Playback",
   "General.Player": "Play videos with",
-  "General.PlayerHint": "What opens when you click Play, Play All or Shuffle. Only the built-in player saves where you stopped and marks videos watched.",
+  "General.PlayerHint": "The built-in player saves your position and marks a video watched at 90%. Other players mark it watched when opened. Play All and Shuffle mark only the first video when using another player.",
   "General.PlayerProgram": "Player program",
   "General.PlayerProgramHint": "The program that plays videos, such as mpv, VLC, MPC-HC or IINA.",
   "General.PlayersFound": "Players found on this computer",

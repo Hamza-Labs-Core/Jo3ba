@@ -10,6 +10,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels.Settings;
+using Moq;
 using Xunit;
 
 namespace MakeItOffline.Tests.Services;
@@ -170,6 +171,7 @@ public class VideoLauncherTests
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "jo3ba-videos");
     private static readonly string Program = Path.Combine(Path.GetTempPath(), "players", OperatingSystem.IsWindows() ? "mpv.exe" : "mpv");
 
+    private readonly Mock<IVideoStateService> _state = new();
     private readonly List<ProcessStartInfo> _started = [];
     private readonly HashSet<string> _files = [];
 
@@ -184,7 +186,7 @@ public class VideoLauncherTests
     private static string FileOf(int id) => Path.Combine(Folder, $"video {id}.mp4");
 
     private VideoLauncher Create(AppSettings settings, Action<ProcessStartInfo>? start = null) =>
-        new(settings, fileExists: _files.Contains, directoryExists: _ => false, start: start ?? _started.Add);
+        new(settings, _state.Object, fileExists: _files.Contains, directoryExists: _ => false, start: start ?? _started.Add);
 
     private AppSettings External(string arguments = "{file}")
     {
@@ -220,37 +222,87 @@ public class VideoLauncherTests
         Create(new AppSettings { VideoPlayer = (VideoPlayerChoice)42 }).Choice.Should().Be(VideoPlayerChoice.BuiltIn);
     }
 
+    private void AssertMarkedOnly(int id)
+    {
+        _state.Verify(s => s.SetWatchedAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 1 && ids.Single() == id), true), Times.Once);
+        _state.VerifyNoOtherCalls();
+    }
+
     [Fact]
-    public void Play_ShouldStartTheProgramWithTheChosenVideoOnly()
+    public async Task PlayAll_ShouldMarkTheFirstPlayableRowEvenWhenPathsRepeat()
+    {
+        var videos = ThreeVideos();
+        _files.Remove(FileOf(1));
+        videos[2].FilePath = videos[1].FilePath;
+
+        (await Create(External()).PlayAsync(videos, playAll: true)).Should().BeNull();
+
+        AssertMarkedOnly(2);
+    }
+
+    [Fact]
+    public async Task Play_ShouldNotCreateHistoryForAFileOutsideTheLibrary()
+    {
+        var videos = ThreeVideos();
+        videos[0].Id = 0;
+        (await Create(External()).PlayAsync(videos, playAll: true)).Should().BeNull();
+        _started.Should().ContainSingle();
+        _state.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task OpenWithDefaultApp_ShouldNotMarkWhenOpeningFails()
+    {
+        var videos = ThreeVideos();
+        var launcher = Create(External(), _ => throw new Win32Exception("No app"));
+        (await launcher.OpenWithDefaultAppAsync(videos[0])).Should().NotBeNullOrEmpty();
+        _state.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Play_WhenSavingFails_ShouldNotReportAPlayerFailureOrLaunchTwice()
+    {
+        _state.Setup(s => s.SetWatchedAsync(It.IsAny<IReadOnlyCollection<int>>(), true))
+            .ThrowsAsync(new InvalidOperationException("Database unavailable"));
+        (await Create(External()).PlayAsync(ThreeVideos())).Should().BeNull();
+        _started.Should().ContainSingle();
+        AssertMarkedOnly(1);
+    }
+
+    [Fact]
+    public async Task Play_ShouldStartTheProgramWithTheChosenVideoOnly()
     {
         var videos = ThreeVideos();
 
-        Create(External("--fs {file}")).Play(videos, startIndex: 1).Should().BeNull();
+        (await Create(External("--fs {file}")).PlayAsync(videos, startIndex: 1)).Should().BeNull();
 
         _started.Should().ContainSingle();
         _started[0].FileName.Should().Be(Program);
         _started[0].UseShellExecute.Should().BeFalse();
         _started[0].ArgumentList.Should().Equal("--fs", FileOf(2));
+        AssertMarkedOnly(2);
     }
 
     [Fact]
-    public void PlayAll_ShouldPassTheRestOfTheList()
+    public async Task PlayAll_ShouldPassTheRestOfTheList()
     {
         var videos = ThreeVideos();
 
-        Create(External()).Play(videos, startIndex: 1, playAll: true).Should().BeNull();
+        (await Create(External()).PlayAsync(videos, startIndex: 1, playAll: true)).Should().BeNull();
 
         _started.Single().ArgumentList.Should().Equal(FileOf(2), FileOf(3));
+        AssertMarkedOnly(2);
     }
 
     [Fact]
-    public void Shuffle_ShouldPassEveryVideoInSomeOrder()
+    public async Task Shuffle_ShouldPassEveryVideoInSomeOrder()
     {
         var videos = ThreeVideos();
 
-        Create(External()).Play(videos, shuffle: true).Should().BeNull();
+        (await Create(External()).PlayAsync(videos, shuffle: true)).Should().BeNull();
 
         _started.Single().ArgumentList.Should().BeEquivalentTo(new[] { FileOf(1), FileOf(2), FileOf(3) });
+        AssertMarkedOnly(videos.Single(v => FileOf(v.Id) == _started.Single().ArgumentList[0]).Id);
     }
 
     [Fact]
@@ -287,78 +339,85 @@ public class VideoLauncherTests
     }
 
     [Fact]
-    public void Play_ShouldOpenOneVideoInTheDefaultApp()
+    public async Task Play_ShouldOpenOneVideoInTheDefaultApp()
     {
         var videos = ThreeVideos();
         var settings = new AppSettings { DownloadFolder = Folder, VideoPlayer = VideoPlayerChoice.SystemDefault };
 
-        Create(settings).Play(videos, startIndex: 0, playAll: true).Should().BeNull();
+        (await Create(settings).PlayAsync(videos, startIndex: 0, playAll: true)).Should().BeNull();
 
         _started.Single().FileName.Should().Be(FileOf(1));
         _started[0].UseShellExecute.Should().BeTrue();
+        AssertMarkedOnly(1);
     }
 
     [Fact]
-    public void OpenWithDefaultApp_ShouldWorkWhateverPlayerIsChosen()
+    public async Task OpenWithDefaultApp_ShouldWorkWhateverPlayerIsChosen()
     {
         ThreeVideos();
 
-        Create(External()).OpenWithDefaultApp(MakeVideo(3)).Should().BeNull();
+        (await Create(External()).OpenWithDefaultAppAsync(MakeVideo(3))).Should().BeNull();
 
         _started.Single().FileName.Should().Be(FileOf(3));
+        AssertMarkedOnly(3);
     }
 
     [Fact]
-    public void Play_ShouldSayWhenTheFileIsMissing()
+    public async Task Play_ShouldSayWhenTheFileIsMissing()
     {
-        Create(External()).Play([MakeVideo(9)]).Should().Contain("missing");
-        Create(External()).OpenWithDefaultApp(MakeVideo(9)).Should().Contain("missing");
-        Create(External()).Play([]).Should().Contain("missing");
+        (await Create(External()).PlayAsync([MakeVideo(9)])).Should().Contain("missing");
+        (await Create(External()).OpenWithDefaultAppAsync(MakeVideo(9))).Should().Contain("missing");
+        (await Create(External()).PlayAsync([])).Should().Contain("missing");
         _started.Should().BeEmpty();
+        _state.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public void Play_ShouldSayWhenNoProgramIsChosen()
+    public async Task Play_ShouldSayWhenNoProgramIsChosen()
     {
         var settings = External();
         settings.ExternalPlayerPath = "  ";
 
-        Create(settings).Play(ThreeVideos()).Should().Contain("Choose the player program");
+        (await Create(settings).PlayAsync(ThreeVideos())).Should().Contain("Choose the player program");
         _started.Should().BeEmpty();
+        _state.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public void Play_ShouldSayWhenTheProgramIsNotThere()
+    public async Task Play_ShouldSayWhenTheProgramIsNotThere()
     {
         var settings = External();
         _files.Remove(Program);
 
-        Create(settings).Play(ThreeVideos()).Should().Contain("was not found").And.Contain(Program);
+        (await Create(settings).PlayAsync(ThreeVideos())).Should().Contain("was not found").And.Contain(Program);
         _started.Should().BeEmpty();
+        _state.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public void Play_ShouldSayWhenAQuoteIsOpen()
+    public async Task Play_ShouldSayWhenAQuoteIsOpen()
     {
-        Create(External("\"{file}")).Play(ThreeVideos()).Should().Contain("quote");
+        (await Create(External("\"{file}")).PlayAsync(ThreeVideos())).Should().Contain("quote");
         _started.Should().BeEmpty();
+        _state.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public void Play_ShouldSayWhenTheProgramCannotStart()
+    public async Task Play_ShouldSayWhenTheProgramCannotStart()
     {
         var launcher = Create(External(), _ => throw new Win32Exception("Access is denied"));
 
-        launcher.Play(ThreeVideos()).Should().Contain("could not start").And.Contain("Access is denied");
+        (await launcher.PlayAsync(ThreeVideos())).Should().Contain("could not start").And.Contain("Access is denied");
+        _state.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public void Play_ShouldFindAProgramOnThePathByName()
+    public async Task Play_ShouldFindAProgramOnThePathByName()
     {
         var settings = External();
         settings.ExternalPlayerPath = "mpv";
 
-        Create(settings).Play(ThreeVideos()).Should().BeNull();
+        (await Create(settings).PlayAsync(ThreeVideos())).Should().BeNull();
         _started.Single().FileName.Should().Be("mpv");
     }
 }

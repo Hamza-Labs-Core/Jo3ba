@@ -1177,36 +1177,18 @@ public partial class LibraryViewModel : ViewModelBase
         => (_settings ?? App.ServiceProvider?.GetService<AppSettings>())?.DownloadFolder;
 
     [RelayCommand]
-    private void OpenVideoFile(Video? video)
+    private async Task OpenVideoFileAsync(Video? video)
     {
         video ??= SelectedVideo;
-        var resolvedPath = VideoPlayerService.ResolveVideoFilePath(video?.FilePath, GetDownloadFolder());
-        if (resolvedPath == null)
-        {
-            _logger.LogDebug("OpenVideoFile: No video or file path");
+        if (video == null)
             return;
-        }
 
-        // Check if file exists before trying to open it
-        if (!System.IO.File.Exists(resolvedPath))
-        {
-            _logger.LogWarning("Video file not found at: {FilePath} (raw: {RawPath})", resolvedPath, video?.FilePath);
-            return;
-        }
-
-        try
-        {
-            var psi = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = resolvedPath,
-                UseShellExecute = true
-            };
-            SystemShell.Start(psi);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error opening video file: {FilePath}", resolvedPath);
-        }
+        var launcher = new VideoLauncher(CurrentSettings ?? new AppSettings(), _videoStateService, _logger);
+        var error = await launcher.OpenWithDefaultAppAsync(video);
+        if (error != null)
+            ShowResult(error, isError: true);
+        else
+            await RefreshCurrentPageAsync();
     }
 
     [RelayCommand]

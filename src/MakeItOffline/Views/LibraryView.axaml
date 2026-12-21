@@ -1396,7 +1396,8 @@
                               ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
+                    <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenVideoFileCommand}"
                               AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -1972,7 +1973,8 @@
                                 ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}" Click="OpenInDefaultPlayer"
+                      <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenVideoFileCommand}"
                                 AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding FilePath, Converter={x:Static ObjectConverters.IsNotNull}}" />

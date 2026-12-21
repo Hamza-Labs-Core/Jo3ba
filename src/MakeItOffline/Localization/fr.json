@@ -2562,7 +2562,7 @@
   "Subscriptions.Export": "Exporter…",
   "General.Playback": "Lecture",
   "General.Player": "Lire les vidéos avec",
-  "General.PlayerHint": "Ce qui s'ouvre avec Lire, Tout lire ou Aléatoire. Seul le lecteur intégré retient où vous en étiez et marque les vidéos comme vues.",
+  "General.PlayerHint": "Le lecteur intégré mémorise la position et marque la vidéo comme vue à 90 %. Avec un autre lecteur, la vidéo est marquée comme vue dès son ouverture. Pour Tout lire ou Aléatoire, seule la première vidéo est marquée.",
   "General.PlayerProgram": "Programme de lecture",
   "General.PlayerProgramHint": "Le programme qui lit les vidéos, comme mpv, VLC, MPC-HC ou IINA.",
   "General.PlayersFound": "Lecteurs trouvés sur cet ordinateur",

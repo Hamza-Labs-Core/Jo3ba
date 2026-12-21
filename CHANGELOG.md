@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.12] - 2026-12-21
+
+### Changed
+
+- Opening a library video in the system default app or your chosen player now marks it **Watched** and
+  clears **New** and **Watch later**. With **Play All** or **Shuffle**, only the first playable video is
+  marked. Failed launches leave your marks alone. The built-in player keeps its saved position.
+  **Auto-delete only watched** uses this mark too.
+
 ## [1.0.0-beta.11] - 2026-12-21
 
 ### Added

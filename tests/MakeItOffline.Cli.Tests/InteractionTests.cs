@@ -39,6 +39,27 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("clear", "Search videos...");
     }
 
+    private async Task CheckExternalWatchAsync(string title, bool checkRow = true)
+    {
+        await AppFixture.EventuallyAsync(async () =>
+        {
+            await using var context = app.OpenDatabase();
+            var video = context.Videos.Single(v => v.Title == title);
+            return context.WatchHistories.Any(h => h.VideoId == video.Id && h.IsWatched) && !video.IsNew && !video.IsWatchLater;
+        }, $"external playback marks {title} watched");
+        if (checkRow)
+            await AppFixture.EventuallyAsync(async () => (await app.RowsAsync(List)).Any(r => r.Contains(title) && r.Contains("Watched")),
+                "the library row refreshes after external playback");
+
+        // The other tests share this library and expect the seeded videos to be unwatched.
+        await app.RunAsync("menu", $"{(checkRow ? List : Gallery)} >> row:{title}", "Mark as unwatched");
+        await AppFixture.EventuallyAsync(() =>
+        {
+            using var context = app.OpenDatabase();
+            return Task.FromResult(!context.WatchHistories.Any(h => h.Video!.Title == title && h.IsWatched));
+        }, "the seed is unwatched again");
+    }
+
     [Fact]
     public async Task Play_ShouldAppearOnHoverInTheList()
     {
@@ -52,6 +73,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("close", "A seeded video 01");
         await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open with default app");
         (await app.RunAsync("opened")).Should().EndWith("A seeded video 01.mp4");
+        await CheckExternalWatchAsync("A seeded video 01");
     }
 
     [Fact]
@@ -80,6 +102,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
             var opened = await app.RunAsync("opened");
             opened.Should().StartWith($"{program} --fs ").And.EndWith("A seeded video 01.mp4");
             (await app.RunAsync("windows")).Should().NotContain("A seeded video 01", "the built-in player stays closed");
+            await CheckExternalWatchAsync("A seeded video 01");
 
             // The built-in player is still in the video's menu
             await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Open in built-in player");
@@ -91,6 +114,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
             await ShowSeededVideosAsync();
             await app.RunAsync("menu", $"{List} >> row:A seeded video 01", "Play");
             (await app.RunAsync("opened")).Should().NotStartWith(program).And.EndWith("A seeded video 01.mp4");
+            await CheckExternalWatchAsync("A seeded video 01");
         }
         finally
         {
@@ -119,6 +143,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("close", "A seeded video 02");
             await app.RunAsync("menu", $"{Gallery} >> row:A seeded video 02", "Open with default app");
             (await app.RunAsync("opened")).Should().EndWith("A seeded video 02.mp4");
+            await CheckExternalWatchAsync("A seeded video 02", checkRow: false);
             await app.RunAsync("click", $"{Gallery} >> row:A seeded video 02 >> Open in browser");
             (await app.RunAsync("opened")).Should().Contain("seed0000002");
             await app.RunAsync("click", $"{Gallery} >> row:A seeded video 02 >> Open folder");

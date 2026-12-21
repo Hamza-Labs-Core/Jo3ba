@@ -50,6 +50,38 @@ public sealed class VideoStateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExternalPlayback_ShouldClearNewAndWatchLaterWithoutInventingAResumePosition()
+    {
+        var id = await AddVideoAsync("External");
+        await using (var context = _factory.CreateDbContext())
+        {
+            var video = await context.Videos.SingleAsync();
+            video.IsNew = true;
+            video.IsWatchLater = true;
+            video.FilePath = "movie.mp4";
+            context.WatchHistories.Add(new WatchHistory
+            {
+                VideoId = id,
+                LastPositionSeconds = 73,
+                PercentComplete = 21,
+                LastWatchedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+            var launcher = new VideoLauncher(new MakeItOffline.Avalonia.Models.AppSettings { DownloadFolder = System.IO.Path.GetTempPath() },
+                _service, fileExists: _ => true, start: _ => { });
+            (await launcher.OpenWithDefaultAppAsync(video)).Should().BeNull();
+        }
+
+        await using var read = _factory.CreateDbContext();
+        var saved = await read.Videos.SingleAsync();
+        saved.IsNew.Should().BeFalse();
+        saved.IsWatchLater.Should().BeFalse();
+        var history = await read.WatchHistories.SingleAsync();
+        history.IsWatched.Should().BeTrue();
+        history.LastPositionSeconds.Should().Be(73);
+    }
+
+    [Fact]
     public async Task MarkWatched_ShouldCreateTheHistoryWhenMissing()
     {
         var id = await AddVideoAsync("never played");

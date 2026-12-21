@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.11.
+This guide covers Jo3ba 1.0.0-beta.12.
 
 ## Contents
 
@@ -564,9 +564,11 @@ See [Keyboard shortcuts](#keyboard-shortcuts) for the player keys.
 The play buttons, **Play** in a video's menu, **Play All**, **Shuffle**, and **Play** in the Queue and Find
 Duplicates all use this choice. A video's menu still has **Open in built-in player** and **Open with default app**.
 
-Another player doesn't tell Jo3ba how far you watched. So Jo3ba doesn't mark the video watched, doesn't save where
-you stopped, and it doesn't show in **Continue watching**. Mark it watched from its menu. The built-in player still
-resumes from where it last stopped.
+When Jo3ba successfully opens a video in another player, it marks the video **Watched** and clears **New**
+and **Watch later**. A missing file or a failed launch leaves those marks unchanged. For **Play All** or
+**Shuffle**, Jo3ba marks only the first playable video it hands to the other player. It cannot tell how far
+you watched or which later videos played. Your saved position in the built-in player stays unchanged.
+If you use **Auto-delete only watched**, these videos count as watched for that rule.
 
 Jo3ba starts the player directly, never through a command shell, so file names can't run commands. If the player
 can't start, a notice says why. The log notes which player started and how many files it got.
