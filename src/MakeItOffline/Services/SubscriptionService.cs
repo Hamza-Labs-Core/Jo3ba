@@ -509,6 +509,17 @@ public partial class SubscriptionService : ISubscriptionService
         return channel;
     }
 
+    /// <inheritdoc />
+    public async Task UpdatePlaylistUrlAsync(int playlistId, string url)
+    {
+        var address = url.Trim();
+        if (!SubscriptionUrls.IsWebAddress(address) || address.Any(char.IsWhiteSpace))
+            throw new ArgumentException(Loc.T("Subscriptions.EnterPlaylistUrl"));
+
+        await _playlistRepository.SetUrlAsync(playlistId, address, SubscriptionUrls.PlaylistIdOf(address));
+        _logger.LogInformation("Saved playlist address for PlaylistId={PlaylistId}", playlistId);
+    }
+
     public async Task SetChannelDownloadProfileAsync(int channelId, int? profileId)
     {
         await _channelRepository.SetDownloadProfileAsync(channelId, profileId);

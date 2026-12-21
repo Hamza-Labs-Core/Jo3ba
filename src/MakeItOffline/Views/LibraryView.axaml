@@ -458,6 +458,8 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditFolder}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.VPNRoute}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditRoute}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Subscriptions.EditPlaylistUrl}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditUrls}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.ScheduleChecks}"
                                   IsVisible="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.HasSchedules}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Schedule}" CommandParameter="{Binding}" />

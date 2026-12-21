@@ -885,6 +885,77 @@ public class SubscriptionServiceTests : IDisposable
         result.ErrorMessage.Should().Contain("@one").And.Contain("@two");
     }
 
+    [Theory]
+    [InlineData(ChannelCheck.Background)]
+    [InlineData(ChannelCheck.Details)]
+    [InlineData(ChannelCheck.Streaming)]
+    public async Task PlaylistCheck_ShouldUseTheEditedAddress(ChannelCheck check)
+    {
+        var playlist = await AddPlaylistAsync();
+        const string address = "https://www.youtube.com/playlist?list=Moved";
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], ChannelPage("aaaaaaaaaaa")))
+        };
+        var service = new SubscriptionService(_channelRepository, _playlistRepository, _videoRepository, _settings, runner);
+
+        await service.UpdatePlaylistUrlAsync(playlist.Id, address);
+        await RunPlaylistCheckAsync(service, check, playlist.Id);
+
+        runner.FetchCalls.Select(call => call.Url).Should().Equal(address);
+    }
+
+    [Fact]
+    public async Task UpdatePlaylistUrl_ShouldKeepVideosAndSettingsAndUseTheNewExternalId()
+    {
+        var playlist = new Playlist
+        {
+            Name = "My list",
+            Url = "https://www.youtube.com/playlist?list=Old",
+            PlaylistId = "Old",
+            IsSubscribed = true,
+            DownloadFolder = "/videos",
+            VpnRoute = "West"
+        };
+        var video = new Video { Title = "Saved", Url = "https://example.org/watch/1", FilePath = "/videos/Saved.mp4" };
+        _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = video });
+        await _context.SaveChangesAsync();
+
+        const string address = "https://www.youtube.com/watch?v=123&list=New-ID";
+        await _service.UpdatePlaylistUrlAsync(playlist.Id, $"  {address}  ");
+
+        var saved = (await _playlistRepository.GetByIdAsync(playlist.Id))!;
+        saved.Url.Should().Be(address);
+        saved.PlaylistId.Should().Be("New-ID");
+        saved.Name.Should().Be("My list");
+        saved.DownloadFolder.Should().Be("/videos");
+        saved.VpnRoute.Should().Be("West");
+        saved.IsSubscribed.Should().BeTrue();
+        saved.PlaylistVideos.Single().Video.FilePath.Should().Be("/videos/Saved.mp4");
+        (await _playlistRepository.GetByPlaylistIdAsync("Old")).Should().BeNull();
+
+        await _service.UpdatePlaylistUrlAsync(playlist.Id, "https://example.org/series/1");
+        (await _playlistRepository.GetByIdAsync(playlist.Id))!.PlaylistId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("bad address")]
+    [InlineData("file:///tmp/list")]
+    [InlineData("https://example.org/a\nhttps://example.org/b")]
+    [InlineData("https://www.youtube.com/watch?v=123&list=Taken")]
+    [InlineData("http://youtube.com/playlist?list=Taken")]
+    public async Task UpdatePlaylistUrl_ShouldRejectInvalidAndDuplicateAddresses(string address)
+    {
+        const string original = "https://example.org/series";
+        var playlist = await _playlistRepository.AddAsync(new Playlist { Name = "Current", Url = original });
+        await _playlistRepository.AddAsync(new Playlist { Name = "Other", Url = "https://www.youtube.com/playlist?list=Taken" });
+
+        var action = () => _service.UpdatePlaylistUrlAsync(playlist.Id, address);
+        await action.Should().ThrowAsync<ArgumentException>();
+        (await _playlistRepository.GetByIdAsync(playlist.Id))!.Url.Should().Be(original);
+    }
+
     [Fact]
     public async Task UpdateChannelUrls_ShouldKeepTheFirstAsMainAndDropBlanksAndRepeats()
     {

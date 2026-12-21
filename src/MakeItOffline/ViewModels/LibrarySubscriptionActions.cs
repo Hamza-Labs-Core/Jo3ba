@@ -58,7 +58,7 @@ public sealed class LibrarySubscriptionActions
         EditProfile = Route(vm.EditProfileCommand, show: true);
         EditFolder = Route(vm.EditDownloadFolderCommand, show: true);
         EditRoute = Route(vm.EditVpnRouteCommand, show: true);
-        EditUrls = Route(vm.EditChannelUrlsCommand, show: true);
+        EditUrls = Route(vm.EditChannelUrlsCommand, vm.EditPlaylistUrlCommand, show: true);
         Schedule = Route(vm.ScheduleChannelCommand, vm.SchedulePlaylistCommand, show: true);
         Subscribe = Route(vm.SubscribeLibraryItemCommand, show: true, reload: true);
         Unsubscribe = Route(vm.UnsubscribeChannelCommand, vm.UnsubscribePlaylistCommand, reload: true);

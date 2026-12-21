@@ -249,6 +249,11 @@ internal sealed class Tour(AppFixture app)
         try
         {
             await DoAsync("click", "Refresh library");
+            await DoAsync("menu", row, "Edit URL…");
+            await DoAsync("wait", "textbox:Playlist URL");
+            await LookAsync();
+            await DoAsync("click", "button:Cancel");
+            await DoAsync("open", "library");
             await LookInMoreMenuAsync(row);
             await DoAsync("contextmenu", row);
             await LookAsync();

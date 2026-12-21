@@ -756,6 +756,7 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.EditPlaylistUrl}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistUrlCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
@@ -899,6 +900,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.EditPlaylistUrl}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistUrlCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}"
@@ -978,6 +980,7 @@
                                                 <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                <MenuItem Header="{DynamicResource Loc.Subscriptions.EditPlaylistUrl}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistUrlCommand}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
                                                           ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
@@ -1095,6 +1098,7 @@
                                                             <MenuItem Header="{DynamicResource Loc.Common.Details}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowPlaylistDetailsCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.Action.Rename}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).RenamePlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.Rename.SubscriptionTip}" />
+                                                            <MenuItem Header="{DynamicResource Loc.Subscriptions.EditPlaylistUrl}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistUrlCommand}" CommandParameter="{Binding}" />
                                                             <MenuItem Header="{DynamicResource Loc.SourceExport.Export}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ExportPlaylistCommand}" CommandParameter="{Binding}"
                                                                       ToolTip.Tip="{DynamicResource Loc.SourceExport.PlaylistTip}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}" />
@@ -1508,6 +1512,27 @@
                         <Button Content="{DynamicResource Loc.PlaylistRange.UseProfile}" Command="{Binding ClearPlaylistRangeCommand}" />
                         <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditPlaylistRangeCommand}" />
                         <Button Content="{DynamicResource Loc.Subscriptions.SaveRange}" Classes="PrimaryButton" Command="{Binding SavePlaylistRangeCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Panel>
+
+        <Panel Grid.RowSpan="6" IsVisible="{Binding IsEditPlaylistUrlOpen}"
+               Background="{DynamicResource OverlayBackgroundBrush}">
+            <Border Classes="Dialog" MaxWidth="560" Margin="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.PlaylistUrl}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{Binding EditingUrlPlaylist.DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.PlaylistUrlHelp}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.PlaylistUrl}"
+                             Text="{Binding EditUrlsText}" AcceptsReturn="False" TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding EditUrlsError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                               IsVisible="{Binding EditUrlsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelEditPlaylistUrlCommand}" />
+                        <Button Content="{DynamicResource Loc.Action.Save}" Classes="PrimaryButton" Command="{Binding SavePlaylistUrlCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
 
@@ -41,6 +42,28 @@ public class PlaylistRepository : IPlaylistRepository
         foreach (var playlist in changed)
             context.Entry(playlist).State = EntityState.Modified;
         await context.SaveChangesAsync();
+    }
+
+    public async Task SetUrlAsync(int id, string url, string? externalId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var playlist = await context.Playlists.SingleOrDefaultAsync(p => p.Id == id)
+            ?? throw new InvalidOperationException(Loc.T("Rename.PlaylistGone"));
+        if (playlist.Url == url && playlist.PlaylistId == externalId)
+            return;
+
+        var key = SubscriptionUrls.Key(url);
+        var others = await context.Playlists.AsNoTracking().Where(p => p.Id != id)
+            .Select(p => new { p.Url, p.PlaylistId }).ToListAsync();
+        if (others.Any(p => SubscriptionUrls.Key(p.Url) == key ||
+            (externalId != null && (p.PlaylistId == externalId || SubscriptionUrls.PlaylistIdOf(p.Url) == externalId))))
+            throw new ArgumentException(Loc.T("Subscriptions.PlaylistUrlInUse"));
+
+        playlist.Url = url;
+        playlist.PlaylistId = externalId;
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task<Playlist?> GetByUrlAsync(string url)

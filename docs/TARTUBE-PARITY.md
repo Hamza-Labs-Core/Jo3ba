@@ -4,14 +4,14 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 145 Done (94%), 10 Partial, 0 Missing.**
+**155 Tartube features checked: 146 Done (94%), 9 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 56 | 2 | 0 | 97% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 19 | 3 | 0 | 86% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 20 | 2 | 0 | 91% |
 | [Library and organisation](#library-and-organisation) | 30 | 30 | 0 | 0 | 100% |
 | [Search](#search) | 5 | 5 | 0 | 0 | 100% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 12 | 0 | 0 | 100% |
@@ -19,7 +19,7 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
 | [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **145** | **10** | **0** | **94%** |
+| **Total** | **155** | **146** | **9** | **0** | **94%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,14 +29,13 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | A playlist's address can't be edited in a dialog, only with search and replace | SU25 |
-| 2 | A library folder or a single video can't have its own download profile, "Don't check" or "Don't download" | SU8, SU15 |
-| 3 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
-| 4 | Watching in another player doesn't mark a video as watched | PL4 |
-| 5 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
-| 6 | No log viewer in the app | ST10 |
-| 7 | No file-name template per file type | ST4 |
-| 8 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
+| 1 | A library folder or a single video can't have its own download profile, "Don't check" or "Don't download" | SU8, SU15 |
+| 2 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
+| 3 | Watching in another player doesn't mark a video as watched | PL4 |
+| 4 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
+| 5 | No log viewer in the app | ST10 |
+| 6 | No file-name template per file type | ST4 |
+| 7 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
 
 ### How this was checked
 
@@ -146,7 +145,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU22 | Nicknames: a display name apart from the folder name | `media.GenericMedia.nickname`; `mainwin.SetNicknameDialogue`; `mainapp.py`: `catalogue_show_nickname_flag` | Done | `Channel.CustomName`, `Playlist.CustomName`, `Video.OriginalTitle` (`Data/LibraryRename.cs`); **Rename…**, `F2`; `tests/.../LibraryRenameTests.cs` | The new name is shown everywhere in the app; checks keep the name on the site, and folders on disk keep theirs. |
 | SU23 | Reset channel and playlist names from video metadata | `mainwin.ResetContainerDialogue`; menu **Reset channel/playlist names...** | Done | `Services/ContainerNameReset.cs`; Subscriptions → More → **Reset names from metadata…**; `tests/.../ContainerToolsTests.cs` | Reads the newest `.info.json` files (`channel`, else `uploader`; `playlist_title`), else the uploader of most of a channel's videos. Lists current and new names with a tick and an editable name. Nothing on disk is renamed. |
 | SU24 | Search and replace in channel and playlist URLs | `config.SystemPrefWin.setup_files_urls_tab`; `mainapp.py`: `url_change_confirm_flag`, `url_change_regex_flag` | Done | `Services/SourceUrlReplace.cs`; Subscriptions → More → **Search and replace in URLs…**; `tests/.../ContainerToolsTests.cs` | Plain text or a regular expression, match case, over every address of every channel and playlist. A preview with a tick per row refuses addresses that are not web addresses; ticked rows are saved together and **Undo** puts them back. |
-| SU25 | Change a channel's or playlist's address | Menu **Set URL...** (`mainwin.py`) | Partial | **Edit URLs…** of a channel; **Search and replace in URLs…** for both; `tests/.../ChannelUrlsTests.cs` | A playlist has no **Edit URLs…** of its own. |
+| SU25 | Change a channel's or playlist's address | Menu **Set URL...** (`mainwin.py`) | Done | **Edit URLs…** for channels and **Edit URL…** for playlists in Subscriptions and the Library sidebar. **Search and replace in URLs…** supports both. See `SubscriptionServiceTests.cs` and `SubscriptionTests.cs`. | |
 
 ## Library and organisation
 

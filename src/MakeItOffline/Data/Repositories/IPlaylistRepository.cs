@@ -11,6 +11,8 @@ namespace MakeItOffline.Avalonia.Data.Repositories;
 public interface IPlaylistRepository
 {
     Task<Playlist?> GetByIdAsync(int id);
+    /// <summary>Change just the address and its external playlist ID, preserving the local ID and video links.</summary>
+    Task SetUrlAsync(int id, string url, string? externalId);
     Task<Playlist?> GetByUrlAsync(string url);
     Task<Playlist?> GetByPlaylistIdAsync(string playlistId);
 

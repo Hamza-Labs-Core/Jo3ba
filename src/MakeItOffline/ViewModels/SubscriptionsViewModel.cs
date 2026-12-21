@@ -333,6 +333,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
     internal async Task ReloadDatabaseAsync()
     {
+        CancelEditPlaylistUrl();
+        CancelEditChannelUrls();
         IsChannelDetailsOpen = false;
         IsCheckStatusVisible = false;
         SelectedChannel = null;
@@ -1419,6 +1421,57 @@ public partial class SubscriptionsViewModel : ViewModelBase
     }
 
     // ===== Channel addresses =====
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditPlaylistUrlOpen))]
+    private Playlist? _editingUrlPlaylist;
+
+    public bool IsEditPlaylistUrlOpen => EditingUrlPlaylist != null;
+
+    [RelayCommand]
+    private void EditPlaylistUrl(Playlist? playlist)
+    {
+        if (playlist == null)
+            return;
+
+        EditUrlsText = playlist.Url;
+        EditUrlsError = string.Empty;
+        EditingUrlPlaylist = playlist;
+    }
+
+    [RelayCommand]
+    private void CancelEditPlaylistUrl()
+    {
+        EditingUrlPlaylist = null;
+        EditUrlsError = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task SavePlaylistUrlAsync()
+    {
+        if (EditingUrlPlaylist is not { } playlist)
+            return;
+
+        try
+        {
+            var address = EditUrlsText.Trim();
+            await _subscriptionService.UpdatePlaylistUrlAsync(playlist.Id, address);
+            playlist.Url = address;
+            playlist.PlaylistId = SubscriptionUrls.PlaylistIdOf(address);
+            CancelEditPlaylistUrl();
+            await LoadSubscriptionsAsync();
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.PlaylistUrlSaved", playlist.DisplayName));
+        }
+        catch (ArgumentException ex)
+        {
+            EditUrlsError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not save the URL of PlaylistId={PlaylistId}", playlist.Id);
+            EditUrlsError = Loc.F("DownloadRules.CouldNotSave", ex.Message);
+        }
+    }
 
     /// <summary>The channel whose addresses are being edited; the dialog is open while set.</summary>
     [ObservableProperty]

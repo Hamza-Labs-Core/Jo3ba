@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.7.
+This guide covers Jo3ba 1.0.0-beta.8.
 
 ## Contents
 
@@ -637,6 +637,11 @@ channels), **Edit URLs…** (extra addresses the channel's own checks read too),
 videos…**, **Convert to playlist** or **Convert to channel**, **Download history…**, **Repair split downloads…** and
 **Rename files to the file-name format…**. The right-click menu has the same entries, and also **Open in browser** and
 **Open via mirror**; so does the right-click menu of a channel or playlist in the Library sidebar.
+
+To change a playlist’s address, choose **Edit URL…** from the playlist’s **⋯** menu or right-click it in
+**Subscriptions** or the **Library** sidebar. Enter one web address and choose **Save**. Future checks use
+the new address. Existing videos, the download folder and your playlist settings stay in place. If you want
+a separate playlist with its own history, use **+ Add**.
 
 A library folder's menu has **Check for new videos** and **Download pending videos**, for every channel and playlist in
 it and its subfolders.

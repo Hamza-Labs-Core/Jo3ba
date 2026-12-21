@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.8] - 2026-12-20
+
+### Added
+
+- Choose **Edit URL…** on a playlist in **Subscriptions** or the **Library** sidebar. Future checks use the new
+  address. Existing videos, the download folder and playlist settings stay in place. Jo3ba checks for invalid
+  addresses and warns if another playlist already uses the address.
+
 ## [1.0.0-beta.7] - 2026-12-20
 
 ### Added

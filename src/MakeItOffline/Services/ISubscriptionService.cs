@@ -43,6 +43,9 @@ public interface ISubscriptionService
     /// </summary>
     Task<Channel> UpdateChannelUrlsAsync(int channelId, IEnumerable<string> urls);
 
+    /// <summary>Set the single web address used by future checks of an existing playlist.</summary>
+    Task UpdatePlaylistUrlAsync(int playlistId, string url);
+
     /// <summary>
     /// The download profile for the channel's videos queued from now on; null follows Settings. Nothing else of the
     /// channel changes (its folder, addresses and route stay).
