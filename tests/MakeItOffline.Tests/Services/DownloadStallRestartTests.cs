@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Tests.Helpers;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 using YoutubeDLSharp;
@@ -76,19 +77,23 @@ public sealed class DownloadStallRestartTests : IDisposable
     [Fact]
     public async Task AStalledDownload_IsRestartedAndContinuesItsPartFile()
     {
+        var clock = new FakeTimeProvider();
         var calls = 0;
         var runner = new FakeYtDlpRunner
         {
-            DownloadHandler = async (_, _, _, ct, _) =>
+            DownloadHandler = (_, _, _, ct, _) =>
             {
                 if (Interlocked.Increment(ref calls) == 1)
-                    await Task.Delay(Timeout.Infinite, ct);
-                return Finished();
+                    clock.Advance(TimeSpan.FromMilliseconds(300));
+                ct.ThrowIfCancellationRequested();
+                return Task.FromResult(Finished());
             }
         };
         var item = new DownloadItem { Url = Url };
+        var service = CreateService(runner);
+        service.Time = clock;
 
-        (await CreateService(runner).DownloadVideoAsync(item).WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
+        (await service.DownloadVideoAsync(item).WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
 
         runner.DownloadCalls.Should().HaveCount(2);
         runner.DownloadCalls.Should().OnlyContain(call => YtDlpArgs.Count(call.Options!, "--continue") == 1 &&
@@ -124,22 +129,28 @@ public sealed class DownloadStallRestartTests : IDisposable
     [Fact]
     public async Task ADownloadThatKeepsReceivingData_IsNeverRestarted()
     {
+        var clock = new FakeTimeProvider();
         var runner = new FakeYtDlpRunner
         {
-            DownloadHandler = async (_, progress, _, ct, _) =>
+            DownloadHandler = (_, progress, _, ct, _) =>
             {
                 for (var step = 1; step <= 16; step++)
                 {
-                    await Task.Delay(50, ct);
-                    progress?.Report(new DownloadProgress(DownloadState.Downloading, step / 20f, "100.00MiB", null, null, 1, null));
+                    clock.Advance(TimeSpan.FromMilliseconds(50));
+                    ct.ThrowIfCancellationRequested();
+                    progress!.Report(new DownloadProgress(DownloadState.Downloading, step / 20f, "100.00MiB", null, null, 1, null));
                 }
 
-                return Finished();
+                return Task.FromResult(Finished());
             }
         };
         var item = new DownloadItem { Url = Url };
+        var service = CreateService(runner);
+        service.Time = clock;
 
-        (await CreateService(runner).DownloadVideoAsync(item).WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
+        // Progress<T> posts asynchronously. Deliver each report before advancing to the next timer tick.
+        await InlineSynchronizationContext.RunAsync(async () =>
+            (await service.DownloadVideoAsync(item).WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue());
 
         runner.DownloadCalls.Should().ContainSingle("it received data all the time, for longer than the stall limit");
     }

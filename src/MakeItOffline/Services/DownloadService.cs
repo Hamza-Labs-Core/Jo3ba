@@ -64,7 +64,7 @@ public partial class DownloadService
     /// <summary>Reads the free space of the drive a download goes to (tests use fake drives).</summary>
     public IDriveInfoProvider DriveSpace { get; set; } = SystemDriveInfoProvider.Instance;
 
-    /// <summary>The clock the download speed is measured with (tests use one they move by hand).</summary>
+    /// <summary>One clock for download speed, progress timestamps and stall checks.</summary>
     internal TimeProvider Time { get; set; } = TimeProvider.System;
 
     /// <summary>
@@ -833,9 +833,10 @@ public partial class DownloadService
                     item.DownloadedBytes = (long)(item.TotalBytes * p.Progress);
                     fraction = p.Progress;
                     fileSize = item.TotalBytes;
+                    var receivedAt = Time.GetUtcNow().UtcDateTime;
                     lock (watchdogLock)
-                        watchdog?.ReportBytes(item.DownloadedBytes, DateTime.UtcNow);
-                    speed.Report(fraction, fileSize, Time.GetUtcNow().UtcDateTime);
+                        watchdog?.ReportBytes(item.DownloadedBytes, receivedAt);
+                    speed.Report(fraction, fileSize, receivedAt);
                     ShowSpeed();
 
                     // Log progress every 10% or every 10 seconds
@@ -1153,7 +1154,7 @@ public partial class DownloadService
                 string? stallReason = null;
                 var checking = 0;
                 Task? probe = null;
-                var dog = new RouteStallWatchdog(DateTime.UtcNow, StallLimit, StallCheckAfter);
+                var dog = new RouteStallWatchdog(Time.GetUtcNow().UtcDateTime, StallLimit, StallCheckAfter);
                 lock (watchdogLock)
                     watchdog = dog;
 
@@ -1170,14 +1171,15 @@ public partial class DownloadService
                     }
                 }
 
-                using (var timer = new Timer(_ =>
+                using (var timer = Time.CreateTimer(_ =>
                 {
                     StallDecision decision;
                     TimeSpan quiet;
                     lock (watchdogLock)
                     {
-                        decision = dog.Evaluate(DateTime.UtcNow);
-                        quiet = dog.SinceProgress(DateTime.UtcNow);
+                        var now = Time.GetUtcNow().UtcDateTime;
+                        decision = dog.Evaluate(now);
+                        quiet = dog.SinceProgress(now);
                     }
 
                     if (decision == StallDecision.SwitchRoute)
@@ -1262,19 +1264,20 @@ public partial class DownloadService
             {
                 using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 string? stallReason = null;
-                var dog = new RouteStallWatchdog(DateTime.UtcNow, stallLimit, checkAfter: TimeSpan.MaxValue, minimumProgressBytes: 1);
+                var dog = new RouteStallWatchdog(Time.GetUtcNow().UtcDateTime, stallLimit, checkAfter: TimeSpan.MaxValue, minimumProgressBytes: 1);
                 lock (watchdogLock)
                     watchdog = dog;
 
                 var interval = StallCheckInterval < stallLimit ? StallCheckInterval : stallLimit;
-                using (var timer = new Timer(_ =>
+                using (var timer = Time.CreateTimer(_ =>
                 {
                     StallDecision decision;
                     TimeSpan quiet;
                     lock (watchdogLock)
                     {
-                        decision = dog.Evaluate(DateTime.UtcNow);
-                        quiet = dog.SinceProgress(DateTime.UtcNow);
+                        var now = Time.GetUtcNow().UtcDateTime;
+                        decision = dog.Evaluate(now);
+                        quiet = dog.SinceProgress(now);
                     }
 
                     if (decision != StallDecision.SwitchRoute ||

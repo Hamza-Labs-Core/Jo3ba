@@ -33,6 +33,7 @@ public partial class LibraryView : UserControl
     private ScrollViewer? _galleryScrollViewer;
     private bool _isShowingFilters;
     private LibraryViewModel? _watched;
+    private int _playRequest;
 
     // Active hover preview state (at most one hovered thumbnail at a time)
     private CancellationTokenSource? _activeHoverCts;
@@ -96,6 +97,7 @@ public partial class LibraryView : UserControl
         if (video is not { CanPlay: true } || DataContext is not LibraryViewModel library ||
             TopLevel.GetTopLevel(this) is not Window owner)
             return;
+        var request = ++_playRequest;
         try
         {
             if (video.PlayOnline)
@@ -105,12 +107,15 @@ public partial class LibraryView : UserControl
             else
             {
                 var (queue, startIndex) = await library.BuildPlaybackQueueAsync(video);
+                if (request != _playRequest)
+                    return;
                 if (builtIn)
                     await PlayerWindow.ShowQueueAsync(owner, queue, startIndex, shuffle: false);
                 else
                     await VideoPlayback.PlayAsync(owner, queue, startIndex);
             }
-            await library.RefreshCurrentPageAsync();
+            if (request == _playRequest)
+                await library.RefreshCurrentPageAsync();
         }
         catch (Exception ex)
         {
@@ -162,12 +167,14 @@ public partial class LibraryView : UserControl
         {
             if (DataContext is LibraryViewModel library && TopLevel.GetTopLevel(this) is Window owner)
             {
+                var request = ++_playRequest;
                 var (queue, _) = await library.BuildPlaybackQueueAsync();
-                if (queue.Count == 0)
+                if (queue.Count == 0 || request != _playRequest)
                     return;
 
                 await VideoPlayback.PlayAsync(owner, queue, startIndex: 0, shuffle: shuffle, playAll: true);
-                await library.RefreshCurrentPageAsync();
+                if (request == _playRequest)
+                    await library.RefreshCurrentPageAsync();
             }
         }
         catch (Exception ex)
@@ -230,12 +237,16 @@ public partial class LibraryView : UserControl
                 TopLevel.GetTopLevel(this) is not Window owner)
                 return;
 
+            var request = ++_playRequest;
             var start = await library.DownloadAndWatchAsync(video);
+            if (request != _playRequest)
+                return;
             if (start?.Stream is { } stream)
                 await PlayerWindow.ShowStreamAsync(owner, video, stream);
             else if (start?.Downloaded is { } downloaded)
                 await PlayerWindow.ShowAsync(owner, downloaded);
-            await library.RefreshCurrentPageAsync();
+            if (request == _playRequest)
+                await library.RefreshCurrentPageAsync();
         }
         catch (Exception ex)
         {

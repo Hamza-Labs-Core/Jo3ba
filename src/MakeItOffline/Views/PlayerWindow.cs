@@ -17,9 +17,10 @@ namespace MakeItOffline.Avalonia.Views;
 /// </summary>
 public static class PlayerWindow
 {
-    private static bool _isOpen;
+    private delegate Task SelectInPlayer(string title, Func<VideoPlayerViewModel, Task> load);
+    private static SelectInPlayer? _selectInPlayer;
 
-    /// <summary>Shows the player for <paramref name="video"/> and waits until it is closed. Ignored while one is open.</summary>
+    /// <summary>Plays the selection in the existing player or opens one, then waits until it closes.</summary>
     public static Task ShowAsync(Window owner, Video video) =>
         ShowQueueAsync(owner, [video], startIndex: 0, shuffle: false);
 
@@ -43,14 +44,21 @@ public static class PlayerWindow
         ShowPlayerAsync(owner, video.Title, player => player.LoadStreamAsync(video, stream, autoplay: true));
 
     /// <summary>Whether the player window is open (one at a time).</summary>
-    public static bool IsOpen => _isOpen;
+    public static bool IsOpen => _selectInPlayer != null;
 
     private static async Task ShowPlayerAsync(Window owner, string title, Func<VideoPlayerViewModel, Task> start)
     {
-        if (_isOpen || App.ServiceProvider is not { } services)
+        if (_selectInPlayer is { } select)
+        {
+            await select(title, start);
+            return;
+        }
+        if (App.ServiceProvider is not { } services)
             return;
 
-        _isOpen = true;
+        // Every caller waits for the same session, including its final progress save.
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        SelectInPlayer? switchVideo = null;
         try
         {
             // Open the window at once; the player engine's first load can take a minute (no plugin cache yet,
@@ -61,8 +69,24 @@ public static class PlayerWindow
             VideoPlayerViewModel? player = null;
             VideoPlayerView? view = null;
             PropertyChangedEventHandler? titleSync = null;
+            var ready = false;
+            switchVideo = (nextTitle, next) =>
+            {
+                window.Title = nextTitle;
+                if (window.WindowState == WindowState.Minimized)
+                    window.WindowState = WindowState.Normal;
+                window.Activate();
+                // A selection during engine warm-up replaces the initial selection.
+                if (ready && player != null)
+                    startup = player.SelectVideoAsync(next);
+                else
+                    start = next;
+                return finished.Task;
+            };
+            _selectInPlayer = switchVideo;
             window.Closing += (_, _) =>
             {
+                _selectInPlayer = null;
                 if (player != null)
                 {
                     if (titleSync != null)
@@ -90,7 +114,13 @@ public static class PlayerWindow
                 view = new VideoPlayerView { DataContext = player };
                 var loading = player;
                 // Play only once the video surface is in the window; otherwise LibVLC opens its own window
-                view.Loaded += (_, _) => startup = start(loading);
+                view.Loaded += (_, _) =>
+                {
+                    if (ready || closed.IsCompleted)
+                        return;
+                    ready = true;
+                    startup = loading.SelectVideoAsync(start);
+                };
                 surface.Content = view;
                 await closed;
             }
@@ -110,7 +140,9 @@ public static class PlayerWindow
         }
         finally
         {
-            _isOpen = false;
+            if (_selectInPlayer == switchVideo)
+                _selectInPlayer = null;
+            finished.TrySetResult();
         }
     }
 

@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.20.
+This guide covers Jo3ba 1.0.0-beta.21.
 
 ## Contents
 
@@ -423,7 +423,7 @@ and removing the video with its files, or auto-delete, deletes them. **Scan** ne
 video itself.
 
 **Play online** opens an undownloaded video in Jo3ba without saving it or adding it to Downloads. Click
-the triangle on its thumbnail or right-click the video in the list or gallery. Playback uses your regular
+the triangle in the list row or on the thumbnail, or right-click the video in the list or gallery. Playback uses your regular
 internet connection, independently of download VPN routes and profiles. Jo3ba uses the JavaScript runtime from
 **Settings → Tools & updates** and asks yt-dlp to check for a working stream with both picture and sound.
 If lookup fails, **Copy details** copies the error shown in the player, including the video ID when known,
@@ -578,8 +578,12 @@ The **Tools** menu in the Library header has:
 
 ## Play videos
 
-Click the play button on a downloaded video, or **Play Offline** in the details panel. The player opens in its own window, so you can keep using the
-library while it plays. **Play All** and **Shuffle** in the Library header play the videos of the current view
+In list view, click the triangle beside the other actions on a video row. It plays the local file when
+available or starts **Play online**. You can also click the play button on the thumbnail.
+
+The built-in player opens in its own window. Choose another video in the library to save your position
+and switch to the new video in the same window. If a stream is still loading, the new selection cancels
+that lookup. **Play All** and **Shuffle** in the Library header play the videos of the current view
 one after another.
 
 - **Speed**, **Audio** and **CC** menus choose the speed, the audio track (including dubbed tracks) and subtitles.

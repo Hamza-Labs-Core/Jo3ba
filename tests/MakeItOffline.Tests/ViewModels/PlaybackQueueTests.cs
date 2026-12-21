@@ -89,6 +89,55 @@ public sealed class PlaybackQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task NewSelection_SavesPlayingVideoAndStartsAtTheSelectedQueueItem()
+    {
+        var history = new Mock<IWatchHistoryRepository>();
+        var (vm, player) = CreatePlayer(100, history);
+        var videos = MakeVideos(3);
+        await vm.SelectVideoAsync(p => p.LoadVideoAsync(videos[0], autoplay: true));
+        player.SetupGet(p => p.Position).Returns(32);
+        await vm.SelectVideoAsync(p => p.LoadQueueAsync(videos, startIndex: 1, autoplay: true));
+
+        history.Verify(h => h.UpdatePositionAsync(1, 32, 100, It.IsAny<double>()), Times.Once);
+        player.Verify(p => p.Stop(), Times.Once);
+        player.Verify(p => p.LoadMedia(videos[1].FilePath!), Times.Once);
+        player.Verify(p => p.Play(), Times.Exactly(2));
+        vm.VideoTitle.Should().Be(videos[1].Title);
+        vm.QueuePositionText.Should().Be("2 / 3");
+    }
+
+    [Fact]
+    public async Task NewSelection_CancelsPendingStreamAndSkipsSupersededSelections()
+    {
+        var (vm, player) = CreatePlayer(100);
+        var online = new Video { Id = 9, Title = "Online", Url = "https://example.org/watch/9" };
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resolver = new DownloadAndWatch(() => "yt-dlp", async (_, _, token) =>
+        {
+            started.SetResult();
+            await finish.Task;
+            token.ThrowIfCancellationRequested();
+            return (0, "https://example.org/stale.mp4");
+        });
+        var videos = MakeVideos(2);
+        var pending = vm.SelectVideoAsync(p => p.LoadOnlineAsync(online, resolver));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var earlier = vm.SelectVideoAsync(p => p.LoadVideoAsync(videos[0], autoplay: true));
+        var latest = vm.SelectVideoAsync(p => p.LoadVideoAsync(videos[1], autoplay: true));
+        finish.SetResult();
+        await Task.WhenAll(pending, earlier, latest).WaitAsync(TimeSpan.FromSeconds(5));
+
+        player.Verify(p => p.LoadStream(It.IsAny<Uri>()), Times.Never);
+        player.Verify(p => p.LoadMedia(videos[0].FilePath!), Times.Never);
+        player.Verify(p => p.LoadMedia(videos[1].FilePath!), Times.Once);
+        player.Verify(p => p.Play(), Times.Once);
+        vm.VideoTitle.Should().Be(videos[1].Title);
+        vm.HasError.Should().BeFalse();
+        vm.IsLoading.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ClosingPlayer_CancelsPendingOnlineLookup()
     {
         var (vm, player) = CreatePlayer(0);

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.21] - 2026-12-21
+
+### Changed
+
+- The Library list now has a visible **Play** button on each video row. It plays a local file or starts
+  **Play online** for an undownloaded video.
+- Selecting another video now saves your position and switches playback in the open built-in player.
+  A new selection cancels a pending online lookup.
+
 ## [1.0.0-beta.20] - 2026-12-21
 
 ### Fixed

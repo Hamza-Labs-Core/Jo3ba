@@ -1882,6 +1882,14 @@
 
                   <!-- Action Buttons -->
                   <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+                    <Button x:Name="ListRowPlayButton" Click="PlayVideo"
+                            Classes="RowAction"
+                            IsEnabled="{Binding CanPlay}"
+                            AutomationProperties.Name="{Binding PlayMenuLabel}"
+                            ToolTip.Tip="{Binding PlayTip}">
+                      <PathIcon Data="M8 5v14l11-7z" Width="17" Height="17" />
+                    </Button>
+
                     <!-- Download -->
                     <Button Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                             CommandParameter="{Binding}"

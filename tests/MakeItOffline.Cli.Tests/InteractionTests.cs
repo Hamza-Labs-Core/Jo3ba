@@ -133,6 +133,79 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ListPlayButton_ReplacesPlaybackInOneWindow()
+    {
+        const string first = "Switch playback one";
+        const string second = "Switch playback two";
+        const string onlineId = "switchweb01";
+        var online = await LiveSeeds.AddLivestreamAsync(app, onlineId, VideoLiveStatus.NotLive);
+        await using (var db = app.OpenDatabase())
+        {
+            foreach (var (title, id) in new[] { (first, 1), (second, 2) })
+            {
+                var sound = await Workflows.WriteSoundAsync(app, seconds: 60 * id);
+                var path = Path.Combine(app.Downloads, title + ".wav");
+                File.Copy(sound, path);
+                db.Videos.Add(new Video
+                {
+                    Url = "https://example.org/switch-playback/" + id,
+                    Title = title,
+                    FilePath = path,
+                    Status = DownloadStatus.Complete,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await app.RunAsync("type", "Search videos...", "Switch playback");
+            foreach (var title in new[] { first, second })
+            {
+                var button = $"{List} >> row:{title} >> #ListRowPlayButton";
+                await app.RunAsync("wait", button, "--window", "Jo3ba");
+                await app.RunAsync("click", button, "--window", "Jo3ba");
+                await AppFixture.EventuallyAsync(async () => (await app.RunAsync("windows")).Contains(title),
+                    "the player shows the selected title");
+                var duration = title == first ? "60" : "120";
+                await AppFixture.EventuallyAsync(async () =>
+                    await app.RunAsync("vm", "get", "VideoPlayer.Duration") == duration && await PositionAsync() > 0,
+                    "the selected file plays with its own duration");
+            }
+            (await app.RunAsync("windows")).Should().Contain(second).And.NotContain(first);
+
+            // A failed online selection replaces the local file, and another row recovers without closing the player.
+            await app.RunAsync("type", "Search videos...", onlineId, "--window", "Jo3ba");
+            var webButton = $"{List} >> row:{online} >> #ListRowPlayButton";
+            await app.RunAsync("wait", webButton, "--window", "Jo3ba");
+            await app.RunAsync("click", webButton, "--window", "Jo3ba");
+            await AppFixture.EventuallyAsync(async () => (await app.RunAsync("windows")).Contains(online),
+                "the same player switches to the online video");
+            await app.RunAsync("wait", "button:Copy details", "--window", online);
+            (await app.RunAsync("windows")).Should().NotContain(second);
+            await app.RunAsync("type", "Search videos...", first, "--window", "Jo3ba");
+            var localButton = $"{List} >> row:{first} >> #ListRowPlayButton";
+            await app.RunAsync("wait", localButton, "--window", "Jo3ba");
+            await app.RunAsync("click", localButton, "--window", "Jo3ba");
+            await AppFixture.EventuallyAsync(async () => (await app.RunAsync("windows")).Contains(first)
+                && await PositionAsync() > 0, "local playback resumes after the lookup error");
+            (await app.RunAsync("windows")).Should().NotContain(online);
+        }
+        finally
+        {
+            foreach (var title in new[] { first, second, online })
+                if ((await app.RunAsync("windows")).Contains(title))
+                    await app.RunAsync("close", title);
+            await LiveSeeds.ForgetVideosAtAsync(app, onlineId);
+            // The fixture removes files after VLC releases its handles on shutdown.
+            await using var db = app.OpenDatabase();
+            db.Videos.RemoveRange(db.Videos.Where(v => v.Url.StartsWith("https://example.org/switch-playback/")));
+            await db.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
     public async Task PlayOnline_ResolvesWithoutQueueingFromTheListAndGallery()
     {
         const string id = "online00001";
