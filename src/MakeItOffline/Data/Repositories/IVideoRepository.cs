@@ -180,6 +180,12 @@ public interface IVideoRepository
     /// </summary>
     Task<bool> SetUploadDateIfMissingAsync(int videoId, DateTime uploadDate);
 
+    /// <summary>
+    /// Stores the picture address and picture file of videos that have none yet. Each is filled on its own (null
+    /// leaves it alone) and a stored one is never replaced. Returns how many values were filled.
+    /// </summary>
+    Task<int> SetThumbnailsIfMissingAsync(IReadOnlyCollection<(int VideoId, string? Url, string? FilePath)> thumbnails);
+
     /// <summary>Saves what became of recording a video's stream.</summary>
     Task SetLiveRecordingAsync(int videoId, LiveRecordingState state);
 

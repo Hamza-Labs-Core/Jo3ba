@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.23] - 2026-12-21
+
+### Fixed
+
+- Videos found by a check but not downloaded now show their thumbnail in the library. Checks read a quick list
+  that holds only a list of picture sizes for each video, and Jo3ba looked for a single picture that is never there.
+- Videos already in the library without a thumbnail get one the next time a check of their channel or playlist
+  finds them.
+- For a channel or playlist that uses a VPN connection, including the pool of **App default**, the thumbnail is
+  fetched through the VPN and saved as a file. If no connection answers, it is left for the next check and never
+  fetched directly.
+
 ## [1.0.0-beta.22] - 2026-12-21
 
 ### Fixed
