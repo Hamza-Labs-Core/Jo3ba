@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.17.
+This guide covers Jo3ba 1.0.0-beta.18.
 
 ## Contents
 
@@ -728,8 +728,12 @@ week or month. Point at a bar to see its date and numbers. **Settings → Librar
 the same for the whole library. **Download history…** in the right-click menu of a channel or playlist in the
 Library's sidebar, or of a library folder, opens the same graphs for it. **Graph of** switches between downloads,
 upload dates, file sizes and lengths (sizes and lengths in Tartube's ranges), and **Draw as** between bars and a
-line. Days start at midnight in your time zone. Its **Errors and warnings** tab shows what
-the last check reported; rows with any show ⚠, and a check without them clears them.
+line. Days start at midnight in your time zone. Its **Errors and warnings** tab shows
+what happened during the last check. In the Library sidebar, ⚠ means **Source not found at this address**.
+A missing channel tab can produce this message even if the rest of the channel still exists.
+Temporary connection failures and retry warnings stay in the check details. If a Proton server fails,
+Jo3ba tries other available connections and can retry a rotated Proton connection on a new server.
+A check pinned to one Proton connection stays on that connection. It never switches to Direct.
 
 ### Don't check, don't download
 

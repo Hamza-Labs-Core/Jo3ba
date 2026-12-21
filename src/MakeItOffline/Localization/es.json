@@ -3411,7 +3411,7 @@
   "Library.FavouritePlaylist": "Lista favorita",
   "Library.CouldNotMarkVideos": "No se pudieron marcar los vídeos: {0}",
   "Library.ErrorsAndWarnings": "Errores y avisos",
-  "Library.CheckErrorsAndWarnings": "Errores y avisos de la última comprobación",
+  "Library.SourceNotFound": "No se encontró la fuente en esta dirección.",
   "Subscriptions.CheckWarnings": "⚠ Avisos en la última comprobación",
   "SystemInfo.SystemInformation": "Información del sistema",
   "SystemInfo.Checking": "Comprobando las herramientas…",

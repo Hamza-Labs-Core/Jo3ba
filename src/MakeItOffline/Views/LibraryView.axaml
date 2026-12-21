@@ -353,10 +353,10 @@
                     <DockPanel Grid.Column="1">
                       <TextBlock DockPanel.Dock="Right" Text="⚠" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
-                                 IsVisible="{Binding Channel.HasCheckProblems, FallbackValue=False}"
+                                 IsVisible="{Binding Channel.IsSourceMissing, FallbackValue=False}"
                                  Foreground="{DynamicResource WarningBrush}"
-                                 ToolTip.Tip="{Binding Channel.CheckProblemsText, FallbackValue={x:Null}}"
-                                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckErrorsAndWarnings}" />
+                                 ToolTip.Tip="{DynamicResource Loc.Library.SourceNotFound}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.SourceNotFound}" />
                       <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Channel.IsFavorite}"
@@ -525,10 +525,10 @@
                     <DockPanel Grid.Column="1">
                       <TextBlock DockPanel.Dock="Right" Text="⚠" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
-                                 IsVisible="{Binding Playlist.HasCheckProblems, FallbackValue=False}"
+                                 IsVisible="{Binding Playlist.IsSourceMissing, FallbackValue=False}"
                                  Foreground="{DynamicResource WarningBrush}"
-                                 ToolTip.Tip="{Binding Playlist.CheckProblemsText, FallbackValue={x:Null}}"
-                                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckErrorsAndWarnings}" />
+                                 ToolTip.Tip="{DynamicResource Loc.Library.SourceNotFound}"
+                                 AutomationProperties.Name="{DynamicResource Loc.Library.SourceNotFound}" />
                       <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="4,0,0,0"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding Playlist.IsFavorite, FallbackValue=False}"

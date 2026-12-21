@@ -147,15 +147,15 @@ public partial class SubscriptionService : ISubscriptionService
     }
 
     /// <summary>
-    /// Routes to try for a check, in order. App default (null) uses up to three gateways of the VPN pool,
-    /// like downloads; a pinned server or Direct is used as chosen. Without gateways, App default is direct.
+    /// Routes to try for a check, in order. App default (null) can use any gateway in the VPN pool.
+    /// A pinned connection or Direct is used as chosen. Without gateways, App default is direct.
     /// </summary>
     internal static IReadOnlyList<string?> CheckRoutes(string? vpnRoute, string? gateways)
     {
         if (vpnRoute != null)
             return [vpnRoute];
         var pool = VpnRoutes.Automatic(gateways, Guid.NewGuid());
-        return pool.Count == 0 ? [null] : pool.Take(3).Select(route => (string?)route.Name).ToList();
+        return pool.Count == 0 ? [null] : pool.Select(route => (string?)route.Name).ToList();
     }
 
     /// <summary>
@@ -171,40 +171,35 @@ public partial class SubscriptionService : ISubscriptionService
     {
         RunResult<VideoData>? last = null;
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
-        var pool = vpnRoute == null ? VpnRoutes.Automatic(_settings.VpnGateways, Guid.NewGuid()).Select(r => r.Name).ToList() : [];
-        var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // A dead route (gateway down, no answer, SOCKS error) does not count as one of the tries: the check moves
-        // on to the next connection of the pool, like a download does
+        if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
+            return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: createOptions(routes[0]), ct: cancellationToken);
+
+        // A connection is a slot, not a server. After rotating it, starting it again picks a new
+        // server. Exhaust untried connections first, then allow two more attempts on Proton slots.
+        // Manual gateways never rotate. A pinned slot stays pinned and we never fall back to Direct.
+        var candidates = routes.OfType<string>().ToList();
+        var rotating = _vpnGatewayManager == null ? [] : candidates.Where(name =>
+            _settings.ManagedVpnRoutes.Any(r => r.IsProtonPool && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).ToList();
         var failures = 0;
-        var maxTries = Math.Max(routes.Count, pool.Count);
-        for (var attempt = 0; attempt < maxTries && failures < routes.Count; attempt++)
+        var maxTries = candidates.Count + (rotating.Count > 0 ? 2 : 0);
+        for (var attempt = 0; attempt < maxTries && failures < 3; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var route = attempt < routes.Count ? routes[attempt] : pool.FirstOrDefault(name => !tried.Contains(name));
-            if (route == null && attempt >= routes.Count)
-                break;
-            // One job per connection: a check takes a free connection like a download does
-            RouteLease? lease = null;
-            if (_vpnGatewayManager != null && route != null && !VpnRoutes.IsDirect(route))
-            {
-                var candidates = pool.Count > 0 ? pool.Where(name => !tried.Contains(name)).ToList() : [route];
-                if (candidates.Count == 0)
-                    break;
-                lease = await _vpnGatewayManager.LeaseRouteAsync(candidates, cancellationToken);
-                route = lease?.Route ?? candidates[0];
-            }
-            using var held = lease;
-            if (route != null)
-                tried.Add(route);
+            if (candidates.Count == 0)
+                candidates.AddRange(rotating);
+            using var lease = _vpnGatewayManager == null ? null :
+                await _vpnGatewayManager.LeaseRouteAsync(candidates.ToArray(), cancellationToken);
+            var route = lease?.Route ?? candidates[0];
+            candidates.Remove(route);
 
-            if (_vpnGatewayManager != null && route != null && !VpnRoutes.IsDirect(route))
+            if (_vpnGatewayManager != null)
             {
                 var started = await _vpnGatewayManager.EnsureRouteRunningAsync(route, cancellationToken);
                 if (!started.Success)
                 {
                     _logger.LogWarning("Check route unavailable: Route={Route}, URL={Url}, Error={Error}", route, url, started.ErrorMessage ?? "");
                     last = new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: '{route}'. {started.ErrorMessage}"], null!);
-                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable));
+                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), cancellationToken);
                     continue;
                 }
 
@@ -213,7 +208,7 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     _logger.LogWarning("Check route does not answer: Route={Route}, URL={Url}, Error={Error}", route, url, unhealthy);
                     last = new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: '{route}'. {unhealthy}"], null!);
-                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable));
+                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), cancellationToken);
                     continue;
                 }
             }
@@ -225,13 +220,13 @@ public partial class SubscriptionService : ISubscriptionService
 
             last = result;
             var errorType = DownloadService.ParseYtDlpError(result.ErrorOutput, url);
-            if (route == null || VpnRoutes.IsDirect(route) || !DownloadService.ShouldCycleRoute(url, errorType))
+            if (!DownloadService.ShouldCycleRoute(url, errorType))
                 return result;
             if (errorType != YtDlpErrorType.VpnRouteUnavailable)
                 failures++;
             if (_vpnGatewayManager != null)
-                await _vpnGatewayManager.RotateRouteAsync(route, DownloadService.IsServerBlock(url, errorType), errorType.ToString());
-            _logger.LogWarning("Check failed on route {Route} ({ErrorType}); trying another VPN server", route, errorType);
+                await _vpnGatewayManager.RotateRouteAsync(route, DownloadService.IsServerBlock(url, errorType), errorType.ToString(), cancellationToken);
+            _logger.LogWarning("Check failed on route {Route} ({ErrorType})", route, errorType);
         }
 
         return last ?? new RunResult<VideoData>(false, ["ERROR: No route available for the check."], null!);
