@@ -33,7 +33,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private double _resumePosition;
     private bool _isClosing;
     private bool _isDisposed;
-    private bool _isSwitchingVideo;
+    private readonly SemaphoreSlim _switchVideo = new(1, 1);
+    private int _selectionVersion;
     private int _stopVersion;
 
     [ObservableProperty]
@@ -223,6 +224,38 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             : Loc.F("VideoPlayer.TheDriveHoldingThisVideo", path);
     }
 
+    /// <summary>Serialize library selections with Next, Previous and automatic advancement. The latest selection wins.</summary>
+    internal async Task SelectVideoAsync(Func<VideoPlayerViewModel, Task> load)
+    {
+        var selection = ++_selectionVersion;
+        _stopVersion++;
+        _streamLookup?.Cancel();
+        CancelPendingVideoClick();
+        await _switchVideo.WaitAsync();
+        try
+        {
+            if (_isClosing || _isDisposed || selection != _selectionVersion)
+                return;
+
+            if (_currentVideo != null)
+            {
+                _watchHistoryUpdateTimer.Stop();
+                await StopAsync();
+                _currentVideo = null;
+                _playingStream = null;
+                Position = Duration = PercentComplete = _lastKnownPosition = 0;
+                PositionText = DurationText = FormatTime(0);
+            }
+
+            if (!_isClosing && !_isDisposed && selection == _selectionVersion)
+                await load(this);
+        }
+        finally
+        {
+            _switchVideo.Release();
+        }
+    }
+
     /// <summary>Loads an ordered playback queue and starts playing at <paramref name="startIndex"/>.</summary>
     public async Task LoadQueueAsync(
         IReadOnlyList<Video> videos,
@@ -273,6 +306,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         using var lookup = new CancellationTokenSource();
         _streamLookup?.Cancel();
         _streamLookup = lookup;
+        _queue = new PlaybackQueue([]) { RepeatMode = RepeatMode };
+        SyncQueueState();
         VideoTitle = video.Title;
         IsLoading = true;
         HasError = false;
@@ -419,10 +454,9 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(CanPlayPrevious))]
     private async Task PlayPreviousAsync()
     {
-        if (_isSwitchingVideo || !_queue.CanGoPrevious)
+        if (_isClosing || _isDisposed || !_queue.CanGoPrevious || !_switchVideo.Wait(0))
             return;
 
-        _isSwitchingVideo = true;
         try
         {
             await UpdateWatchHistoryAsync();
@@ -436,17 +470,16 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
         finally
         {
-            _isSwitchingVideo = false;
+            _switchVideo.Release();
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanPlayNext))]
     private async Task PlayNextAsync()
     {
-        if (_isSwitchingVideo || !_queue.CanGoNext)
+        if (_isClosing || _isDisposed || !_queue.CanGoNext || !_switchVideo.Wait(0))
             return;
 
-        _isSwitchingVideo = true;
         try
         {
             await UpdateWatchHistoryAsync();
@@ -460,7 +493,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
         finally
         {
-            _isSwitchingVideo = false;
+            _switchVideo.Release();
         }
     }
 
@@ -553,6 +586,9 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         CancelPendingVideoClick();
         _watchHistoryUpdateTimer.Stop();
         await StopAsync();
+        // A pending switch can still be reading the file or the previous playback position.
+        await _switchVideo.WaitAsync();
+        _switchVideo.Release();
         // A history write may already be in progress when the window closes.
         await _watchHistoryLock.WaitAsync();
         _watchHistoryLock.Release();
@@ -856,6 +892,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private void OnEndReached(object? sender, EventArgs e)
         => DispatchPlayerEvent(async () =>
     {
+        var selection = _selectionVersion;
         _logger.LogInformation("Playback ended for video: {Title}", _currentVideo?.Title);
 
         // Only a video that really played to its end counts as watched
@@ -865,7 +902,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             await WriteWatchHistoryAsync(_currentVideo.Id, id => _watchHistoryRepository.SetWatchedAsync(id, true));
         }
 
-        if (_isClosing || _isDisposed)
+        if (_isClosing || _isDisposed || selection != _selectionVersion)
             return;
 
         if (RepeatMode == RepeatMode.One || (AutoPlayNext && _queue.HasQueue))
@@ -876,10 +913,9 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     private async Task AdvanceAfterEndAsync()
     {
-        if (_isSwitchingVideo || _isClosing || _isDisposed)
+        if (_isClosing || _isDisposed || !_switchVideo.Wait(0))
             return;
 
-        _isSwitchingVideo = true;
         try
         {
             if (RepeatMode == RepeatMode.One)
@@ -921,7 +957,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
         finally
         {
-            _isSwitchingVideo = false;
+            _switchVideo.Release();
         }
     }
 
