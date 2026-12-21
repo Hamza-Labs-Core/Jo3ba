@@ -12,7 +12,17 @@ folder at start-up (see "Your data moves to the Jo3ba folder" in the user guide)
 prefix `Data folders:`. When the `MAKEITOFFLINE_DATA_ROOT` environment variable is set (the test projects
 set it), all app data, logs included, goes under that folder instead.
 
-In the app, **More options (⋮) → View Logs** opens the folder.
+**More options (⋮) → View Logs** opens a reader for the latest 2,000 lines. Use **Open log folder** for older files.
+
+## Optional downloader log
+
+Under **Settings → Advanced → Downloader log**, each category starts off. The yt-dlp runner writes
+enabled summaries to `downloader-YYYYMMDD.log` with its own local Serilog file sink. This file rolls
+each day or at 10 MiB and keeps up to 30 files. It does not go to Splunk. Each invocation has a number
+within the current session. The summaries use selected switch names, stage names, error categories,
+warning counts, numeric metadata and progress. Argument values and raw output are excluded.
+These settings affect the shared yt-dlp runner for downloads and checks. They do not cover standalone
+tools such as Streamlink or change what the two app logs record.
 
 ## The two log files
 

@@ -31,7 +31,7 @@ internal interface IYtDlpRunner
         OptionSet? overrideOptions = null);
 }
 
-internal sealed class YoutubeDlRunner : IYtDlpRunner
+internal sealed class YoutubeDlRunner(Models.AppSettings settings) : IYtDlpRunner
 {
     private readonly YoutubeDL _ytdl = new();
 
@@ -59,26 +59,34 @@ internal sealed class YoutubeDlRunner : IYtDlpRunner
         set => _ytdl.OutputFileTemplate = value;
     }
 
-    public Task<RunResult<VideoData>> RunVideoDataFetchAsync(
+    public async Task<RunResult<VideoData>> RunVideoDataFetchAsync(
         string url,
         OptionSet? overrideOptions = null,
         CancellationToken ct = default)
     {
-        return _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions);
+        var log = new DownloaderLog(settings);
+        log.Start(true, overrideOptions);
+        var result = await _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions).ConfigureAwait(false);
+        log.Finish(result.Success, result.ErrorOutput, result.Data);
+        return result;
     }
 
-    public Task<RunResult<string>> RunVideoDownloadAsync(
+    public async Task<RunResult<string>> RunVideoDownloadAsync(
         string url,
         IProgress<DownloadProgress>? progress = null,
         IProgress<string>? output = null,
         CancellationToken ct = default,
         OptionSet? overrideOptions = null)
     {
-        return _ytdl.RunVideoDownload(
+        var log = new DownloaderLog(settings);
+        log.Start(false, overrideOptions);
+        var result = await _ytdl.RunVideoDownload(
             url,
-            progress: progress,
-            output: output,
+            progress: log.Track(progress),
+            output: log.Observe(output),
             ct: ct,
-            overrideOptions: overrideOptions);
+            overrideOptions: overrideOptions).ConfigureAwait(false);
+        log.Finish(result.Success, result.ErrorOutput);
+        return result;
     }
 }

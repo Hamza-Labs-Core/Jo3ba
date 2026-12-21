@@ -76,7 +76,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         _videos = videos;
         _subscriptions = subscriptions;
         _settings = settings;
-        _runner = runner ?? new YoutubeDlRunner();
+        _runner = runner ?? new YoutubeDlRunner(settings);
         _siteAccess = siteAccess ?? (_ => { });
         _operationLog = operationLog ?? QueueOperationLog.Start;
         _saveThumbnail = saveThumbnail ?? DownloadThumbnailAsync;

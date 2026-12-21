@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.15.
+This guide covers Jo3ba 1.0.0-beta.16.
 
 ## Contents
 
@@ -1104,8 +1104,17 @@ In the player window:
 
 ## Troubleshooting
 
-First look at **More options → View Logs**, which opens the log folder. Set **Settings → Advanced → Log detail**
-to **Debug** and restart the app to log more.
+Open **More options → View Logs** to read up to 2,000 recent lines in the newest file. Filter the lines by
+text, choose **Refresh** to see new events or **Copy** to copy the displayed lines. **Open log folder** gives
+you the older files. The viewer starts with the shareable log. The full log contains private details.
+Set **Settings → Advanced → Log detail** to **Debug** and restart the app to log more.
+
+For yt-dlp downloads and subscription checks, **Settings → Advanced → Downloader log** lets you choose
+which summaries to save. Turn on just the categories you need, then run the operation again and select
+**Downloader log** in the viewer. The number after # groups lines from the same yt-dlp run in this session.
+Command summaries show selected switches with values omitted. Output shows stages, errors show the
+failure category and warning count, and metadata shows duration and format and entry counts as JSON.
+Progress records changes in whole percentages. These controls leave the app logs and Queue terminal unchanged.
 
 **More options → About → System information** lists Jo3ba's version, the versions and paths of yt-dlp, FFmpeg,
 LibVLC, Node.js and Deno, the OS and the folders Jo3ba uses. **Copy system information** copies them for a bug report
@@ -1266,10 +1275,11 @@ old entry, and removes `MakeItOffline.Avalonia.exe` (`MakeItOffline.Avalonia` on
 starts Jo3ba, and that start moves your data. If the old program is still in use, Jo3ba tries again a few times, and
 again at the next start. Pin `Jo3ba.exe` to the taskbar or Start menu again.
 
-The logs folder has two logs per day:
+The logs folder contains two app logs and an optional downloader log. Each rolls daily or at 10 MiB and retains up to 30 files.
 
 - `app-YYYYMMDD.log`: steps, timings and errors, with addresses, titles, names and paths hidden. Share this one.
 - `jo3ba-YYYYMMDD.log`: the full log, including download details. Logs from before 0.3.51 are named `makeitoffline-YYYYMMDD.log`.
+- `downloader-YYYYMMDD.log` contains the downloader summaries you enabled.
 
 Extra databases made under **Databases** can be anywhere you chose; the list of them is `databases.json` in the
 settings folder.

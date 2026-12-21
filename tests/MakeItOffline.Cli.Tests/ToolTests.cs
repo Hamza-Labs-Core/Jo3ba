@@ -51,10 +51,33 @@ public sealed class ToolTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ViewLogs_ShouldOpenTheLogFolder()
+    public async Task ViewLogs_ShouldDefaultToShareableFilterAndOpenTheFolder()
     {
+        var folder = Path.Combine(app.Root, "Local", "Jo3ba", "logs");
+        var file = Path.Combine(folder, "downloader-test.log");
+        await File.WriteAllTextAsync(file, "first stage\nsecond stage\n");
         await app.RunAsync("menu", "More options", "View Logs");
-        (await app.RunAsync("opened")).Should().Contain("logs");
+        try
+        {
+            await app.RunAsync("wait", "#LogText", "--value", "app-");
+            await app.RunAsync("set", "combobox:Log source", "Full log");
+            await app.RunAsync("wait", "#LogText", "--value", "jo3ba-");
+            await app.RunAsync("set", "combobox:Log source", "Downloader log");
+            await app.RunAsync("wait", "#LogText", "--value", "first stage");
+            await app.RunAsync("type", "#LogFilter", "SECOND");
+            await AppFixture.EventuallyAsync(async () =>
+                (await app.RunAsync("get", "#LogText")).Trim() == "second stage", "only matching lines are shown");
+            await File.AppendAllTextAsync(file, "second attempt\n");
+            await app.RunAsync("click", "button:Refresh");
+            await app.RunAsync("wait", "#LogText", "--value", "second attempt");
+            await app.RunAsync("click", "button:Open log folder");
+            (await app.RunAsync("opened")).Should().Contain("logs");
+        }
+        finally
+        {
+            await app.RunAsync("click", "button:Close");
+            File.Delete(file);
+        }
     }
 
     [Fact]

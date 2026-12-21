@@ -1888,7 +1888,18 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ViewLogs() => AppLog.OpenFolder();
+    private void ViewLogs()
+    {
+        if (global::Avalonia.Application.Current?.ApplicationLifetime is not
+            global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner } desktop)
+            return;
+        if (desktop.Windows.OfType<LogViewerWindow>().FirstOrDefault() is { } window)
+        {
+            window.Activate();
+            return;
+        }
+        new LogViewerWindow().Show(owner);
+    }
 
     // ===== Background Import Management =====
 

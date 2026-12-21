@@ -85,7 +85,7 @@ public partial class SubscriptionService : ISubscriptionService
         _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         _avatarService = avatarService ?? new ChannelAvatarService(_httpClient);
 
-        _ytdl = ytDlpRunner ?? new YoutubeDlRunner();
+        _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings);
         _ytdl.YoutubeDLPath = settings.YtDlpPath;
         _ytdl.FFmpegPath = settings.FFmpegPath;
 

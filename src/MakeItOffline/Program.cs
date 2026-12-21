@@ -107,6 +107,7 @@ class Program
         }
         finally
         {
+            Services.DownloaderLog.Close();
             Log.CloseAndFlush();
         }
     }

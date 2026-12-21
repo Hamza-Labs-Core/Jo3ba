@@ -10,14 +10,15 @@ using Serilog;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Which of the app's two logs to read.</summary>
+/// <summary>Which of the app's logs to read.</summary>
 public enum LogKind
 {
     /// <summary>The app log (app-*.log): addresses, titles, names and paths are hidden, so it can be shared.</summary>
     Shareable,
 
     /// <summary>The full log (jo3ba-*.log): every detail, including addresses, titles and paths.</summary>
-    Full
+    Full,
+    Downloader
 }
 
 /// <summary>
@@ -45,7 +46,12 @@ public static class AppLog
         try
         {
             return Directory.Exists(folder)
-                ? new DirectoryInfo(folder).GetFiles(kind == LogKind.Full ? FullFilePattern : ShareableFilePattern)
+                ? new DirectoryInfo(folder).GetFiles(kind switch
+                {
+                    LogKind.Full => FullFilePattern,
+                    LogKind.Downloader => "downloader-*.log",
+                    _ => ShareableFilePattern
+                })
                     .OrderByDescending(f => f.LastWriteTimeUtc)
                     .ThenByDescending(f => f.Name, StringComparer.OrdinalIgnoreCase)
                     .Select(f => f.FullName)
@@ -79,9 +85,12 @@ public static class AppLog
                 kept.Enqueue(line);
             }
 
-            var heading = kind == LogKind.Full
-                ? $"Full log: {file}"
-                : $"Log: {Path.GetFileName(file)} (addresses, titles, names and paths hidden)";
+            var heading = kind switch
+            {
+                LogKind.Full => $"Full log: {file}",
+                LogKind.Downloader => Path.GetFileName(file),
+                _ => $"Log: {Path.GetFileName(file)} (addresses, titles, names and paths hidden)"
+            };
             return $"{heading}{Environment.NewLine}{string.Join(Environment.NewLine, kept)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

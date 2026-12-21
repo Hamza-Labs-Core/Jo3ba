@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.16] - 2026-12-21
+
+### Added
+
+- **More options → View Logs** opens an in-app reader. Filter, refresh and copy recent lines or open the log folder.
+  The shareable log opens first. Choose **Full log** only when you need private details.
+- **Settings → Advanced → Downloader log** lets you record command summaries, output stages, errors and warnings,
+  metadata summaries and progress separately. These local summaries are off by default.
+
 ## [1.0.0-beta.15] - 2026-12-21
 
 ### Changed
