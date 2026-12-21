@@ -203,6 +203,65 @@ public partial class DownloadService
         }
     }
 
+    /// <summary>List choices on the same route as a metadata fetch, including inherited library settings.</summary>
+    internal async Task<(MediaChoices Choices, string? Error)> ListFormatsAsync(DownloadItem item, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (route, connection) = await LeaseFetchRouteAsync(item, cancellationToken);
+            using var lease = connection;
+            var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions.Proxy);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return (MediaChoices.Empty, null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to prepare format listing for {Url}", item.Url);
+            return (MediaChoices.Empty, Loc.F("Download.CouldNotListFormats", ex.Message));
+        }
+    }
+
+    private async Task<(string? Route, RouteLease? Lease)> LeaseFetchRouteAsync(DownloadItem item, CancellationToken cancellationToken)
+    {
+        await LoadLibraryDefaultsAsync(item);
+        var route = VpnRoutes.IsDirect(item.VpnRoute) ? null : item.VpnRoute;
+        var pool = item.VpnRoute == null
+            ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId).Select(candidate => candidate.Name).ToList()
+            : [];
+        if (route == null && pool.Count > 0)
+            route = pool[0];
+        var lease = route == null ? null : await LeaseConnectionAsync(item, pool.Count > 0 ? pool : [route], cancellationToken);
+        route = lease?.Route ?? route;
+        item.ActiveVpnRoute = route ?? VpnRoutes.Direct;
+        return (route, lease);
+    }
+
+    private async Task<OptionSet> FetchOptionsAsync(DownloadItem item, string? route, CancellationToken cancellationToken)
+    {
+        var available = await EnsureRouteRunningAsync(route, cancellationToken);
+        if (!available.Success)
+            throw new InvalidOperationException($"VPN route unavailable: '{route ?? VpnRoutes.Direct}'. {available.ErrorMessage}");
+
+        var fetchOptions = BuildFetchOptions();
+        // Without a VPN route, the proxy list (when on) gives this fetch the next free proxy
+        if (route == null && ListProxies() is { } proxies)
+        {
+            var listProxy = ProxyRotator.Next(proxies)
+                ?? throw new InvalidOperationException(proxies.Count == 0
+                    ? Loc.T("Download.ProxyListNoUsableProxy")
+                    : Loc.T("Download.EveryProxyRestingNoCount"));
+            fetchOptions.Proxy = listProxy;
+            _logger.LogInformation("Fetching video info through a proxy from the list: Url={Url}, Proxy={Proxy}",
+                item.Url, ProxyList.Redact(listProxy));
+        }
+        VpnRoutes.Apply(fetchOptions, _settings.VpnGateways, route);
+        return fetchOptions;
+    }
+
     /// <summary>
     /// Fetch video metadata without downloading
     /// </summary>
@@ -221,33 +280,9 @@ public partial class DownloadService
 
             _logger.LogInformation("Fetching video metadata: URL={Url}", item.Url);
 
-            await LoadLibraryDefaultsAsync(item);
-            var route = VpnRoutes.IsDirect(item.VpnRoute) ? null : item.VpnRoute;
-            var pool = item.VpnRoute == null
-                ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId).Select(candidate => candidate.Name).ToList()
-                : [];
-            if (route == null && pool.Count > 0)
-                route = pool[0];
-            using var lease = route == null ? null : await LeaseConnectionAsync(item, pool.Count > 0 ? pool : [route], cancellationToken);
-            route = lease?.Route ?? route;
-            item.ActiveVpnRoute = route ?? VpnRoutes.Direct;
-            var available = await EnsureRouteRunningAsync(route, cancellationToken);
-            if (!available.Success)
-                throw new InvalidOperationException($"VPN route unavailable: '{route ?? VpnRoutes.Direct}'. {available.ErrorMessage}");
-
-            var fetchOptions = BuildFetchOptions();
-            // Without a VPN route, the proxy list (when on) gives this fetch the next free proxy
-            if (route == null && ListProxies() is { } proxies)
-            {
-                var listProxy = ProxyRotator.Next(proxies)
-                    ?? throw new InvalidOperationException(proxies.Count == 0
-                        ? Loc.T("Download.ProxyListNoUsableProxy")
-                        : Loc.T("Download.EveryProxyRestingNoCount"));
-                fetchOptions.Proxy = listProxy;
-                _logger.LogInformation("Fetching video info through a proxy from the list: Url={Url}, Proxy={Proxy}",
-                    item.Url, ProxyList.Redact(listProxy));
-            }
-            VpnRoutes.Apply(fetchOptions, _settings.VpnGateways, route);
+            var (route, connection) = await LeaseFetchRouteAsync(item, cancellationToken);
+            using var lease = connection;
+            var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
             var result = await _ytdl.RunVideoDataFetchAsync(item.Url, overrideOptions: fetchOptions, ct: cancellationToken);
 
             if ((!result.Success || result.Data == null) && _mirrorService.TryGetDownloadFallbackUrl(item.Url) is { } mirrorFetchUrl)

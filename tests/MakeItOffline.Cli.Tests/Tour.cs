@@ -137,6 +137,10 @@ internal sealed class Tour(AppFixture app)
 
         await LookInMoreMenuAsync("#VideoListBox >> row:1");
 
+        await DoAsync("menu", "#VideoListBox >> row:1", "Formats and subtitles…");
+        await DoAsync("wait", "button:List available formats");
+        await DoAsync("click", "button:Cancel");
+
         await DoAsync("menu", "#VideoListBox >> row:1", "Download options…");
         await DoAsync("wait", "#LibraryDownloadOptionsDialog");
         await LookAsync();

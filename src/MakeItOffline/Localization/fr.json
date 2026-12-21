@@ -2545,6 +2545,7 @@
   "Action.OpenBuiltInPlayer": "Ouvrir dans le lecteur intégré",
   "Action.OpenDefaultApp": "Ouvrir avec l'app par défaut",
   "Library.RemoveHint": "Retirer enlève les vidéos de la bibliothèque. C'est définitif.",
+  "Library.FormatsAndSubtitles": "Formats et sous-titres…",
   "Library.OptionsMenu": "Options de téléchargement…",
   "Library.OptionsTitle": "Options de téléchargement",
   "Library.SwitchesHint": "Ignorez les vérifications ou empêchez les téléchargements automatiques. Les restrictions s’appliquent à tout le contenu du dossier, sous-dossiers compris. Vous pouvez toujours télécharger une vidéo manuellement.",

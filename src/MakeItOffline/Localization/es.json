@@ -2545,6 +2545,7 @@
   "Action.OpenBuiltInPlayer": "Abrir en el reproductor integrado",
   "Action.OpenDefaultApp": "Abrir con la app predeterminada",
   "Library.RemoveHint": "Quitar saca los vídeos de la biblioteca. No se puede deshacer.",
+  "Library.FormatsAndSubtitles": "Formatos y subtítulos…",
   "Library.OptionsMenu": "Opciones de descarga…",
   "Library.OptionsTitle": "Opciones de descarga",
   "Library.SwitchesHint": "Omite comprobaciones o impide descargas automáticas. Las restricciones se aplican a todo el contenido de la carpeta, incluidas las subcarpetas. Aún puedes descargar un vídeo manualmente.",

@@ -2545,6 +2545,7 @@
   "Action.OpenBuiltInPlayer": "فتح في المشغل المدمج",
   "Action.OpenDefaultApp": "فتح بالتطبيق الافتراضي",
   "Library.RemoveHint": "الإزالة تحذف الفيديوهات من المكتبة. لا يمكن التراجع عنها.",
+  "Library.FormatsAndSubtitles": "الصيغ والترجمات…",
   "Library.OptionsMenu": "خيارات التنزيل…",
   "Library.OptionsTitle": "خيارات التنزيل",
   "Library.SwitchesHint": "تخطَّ عمليات التحقق أو امنع التنزيل التلقائي. تسري قيود المجلد على كل محتوياته بما فيها المجلدات الفرعية. لا يزال بإمكانك تنزيل فيديو يدويًا.",

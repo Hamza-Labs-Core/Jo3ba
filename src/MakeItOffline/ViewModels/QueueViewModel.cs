@@ -132,9 +132,13 @@ public partial class QueueViewModel : ViewModelBase
 
     public bool HasDuplicateFolder => DuplicateFolder != null;
 
+    // Retain one-off picks only while confirming the same URL from Add Download.
+    private (DownloadChoices Choices, string? SaveFolder)? _duplicateOptions;
+
     /// <summary>A different address is a new question: for a duplicate and for a livestream.</summary>
     partial void OnNewUrlChanged(string value)
     {
+        _duplicateOptions = null;
         PendingLivestream = null;
         if (HasDuplicateWarning)
         {
@@ -176,7 +180,8 @@ public partial class QueueViewModel : ViewModelBase
     /// Shows this dialog with the duplicate warning when the address is already in the library or queue (used by
     /// the Add Download dialog of the main window). Returns false, doing nothing, when it is not a duplicate.
     /// </summary>
-    public async Task<bool> WarnIfDuplicateAsync(string url, string? vpnRoute, int? profileId)
+    public async Task<bool> WarnIfDuplicateAsync(string url, string? vpnRoute, int? profileId,
+        DownloadChoices? choices = null, string? saveFolder = null)
     {
         if (_duplicateDetectionService == null || string.IsNullOrWhiteSpace(url))
             return false;
@@ -190,7 +195,10 @@ public partial class QueueViewModel : ViewModelBase
         if (vpnRoute != null)
             SelectedVpnRoute = vpnRoute;
         await ProfileChoicesLoaded;
+        if (!IsAddUrlDialogOpen || NewUrl.Trim() != url.Trim())
+            return true;
         SelectedProfile = AvailableProfiles.FirstOrDefault(p => p.Id == profileId) ?? SelectedProfile;
+        _duplicateOptions = (choices ?? DownloadChoices.None, saveFolder);
         ShowDuplicate(result);
         return true;
     }
@@ -653,7 +661,12 @@ public partial class QueueViewModel : ViewModelBase
             _logger.LogInformation("User chose to download anyway despite duplicates: {Url}", trimmedUrl);
 
             // Add to queue without checking duplicates again
-            await QueueOnRouteAsync(trimmedUrl, VpnRoutes.Selection(SelectedVpnRoute), SelectedProfile?.Id);
+            var route = VpnRoutes.Selection(SelectedVpnRoute);
+            if (_duplicateOptions is { } options && (!options.Choices.IsEmpty || !string.IsNullOrWhiteSpace(options.SaveFolder)))
+                await _queueManager.AddToQueueAsync(trimmedUrl, DownloadPriority.Normal, route, SelectedProfile?.Id,
+                    null, false, options.SaveFolder, options.Choices);
+            else
+                await QueueOnRouteAsync(trimmedUrl, route, SelectedProfile?.Id);
             _logger.LogInformation("Added URL to queue (override duplicates): {Url}", trimmedUrl);
 
             IsAddUrlDialogOpen = false;

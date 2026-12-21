@@ -168,6 +168,22 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>The URL the lists are for; a changed URL clears them, so a pick never goes to another video.</summary>
     private string? _listedUrl;
+    private CancellationTokenSource? _listing;
+
+    private void OpenLibraryFormats(string url)
+    {
+        OpenAddDownloadWithUrl(url);
+        _ = ListFormatsAsync();
+    }
+
+    private void CancelFormatListing()
+    {
+        _listing?.Cancel();
+        _listing = null;
+        IsListingFormats = false;
+        FormatListStatus = null;
+        ClearFormatLists();
+    }
 
     [RelayCommand(CanExecute = nameof(CanListFormats))]
     private async Task ListFormatsAsync()
@@ -180,13 +196,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var url = NewDownloadUrl.Trim();
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "ListFormatsAndSubtitles", Url = url });
+        using var listing = new CancellationTokenSource();
+        _listing = listing;
         IsListingFormats = true;
         FormatListStatus = Loc.T("MainWindow.FetchingAvailableFormats");
         ClearFormatLists();
         try
         {
-            var (choices, error) = await FormatListingService.ListAsync(url, Settings);
-            if (!string.Equals(NewDownloadUrl.Trim(), url, StringComparison.Ordinal))
+            var item = new DownloadItem { Url = url, VpnRoute = VpnRoutes.Selection(SelectedVpnRoute), SkipLibrary = SkipLibrary };
+            var (choices, error) = await _downloadService.ListFormatsAsync(item, listing.Token);
+            if (listing.IsCancellationRequested || !string.Equals(NewDownloadUrl.Trim(), url, StringComparison.Ordinal))
             {
                 _logger.LogInformation("The URL changed while its formats were listed; the list for {Url} is dropped", url);
                 return;
@@ -209,7 +228,11 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
-            IsListingFormats = false;
+            if (_listing == listing)
+            {
+                _listing = null;
+                IsListingFormats = false;
+            }
         }
     }
 
@@ -225,11 +248,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnNewDownloadUrlChanged(string value)
     {
-        if (_listedUrl != null && !string.Equals(value?.Trim(), _listedUrl, StringComparison.Ordinal))
-        {
-            ClearFormatLists();
-            FormatListStatus = null;
-        }
+        if (_listing != null || (_listedUrl != null && !string.Equals(value?.Trim(), _listedUrl, StringComparison.Ordinal)))
+            CancelFormatListing();
     }
 
     /// <summary>
@@ -866,6 +886,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Wire up navigation events
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
         _subscriptionsViewModel.NavigateToPlaylistVideos += OnNavigateToPlaylistVideos;
+        _libraryViewModel.FormatPickerRequested += OpenLibraryFormats;
         HookCustomDownloads(subscriptionService, checkRunner);
 
         // Initialize queue view model
@@ -1025,6 +1046,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
         _subscriptionsViewModel.NavigateToPlaylistVideos += OnNavigateToPlaylistVideos;
+        _libraryViewModel.FormatPickerRequested += OpenLibraryFormats;
         HookCustomDownloads(subscriptionService, null);
         InitializeDataTransfer(_contextFactory, new BackupService(Settings, _logger));
 
@@ -1309,8 +1331,7 @@ public partial class MainWindowViewModel : ViewModelBase
         DownloadFormatString = string.Empty;
         DownloadFileName = string.Empty;
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
-        ClearFormatLists();
-        FormatListStatus = null;
+        CancelFormatListing();
         SkipLibrary = false;
         TemporaryDownload = false;
         SaveFolder = DownloadService.AppDownloadFolder(Settings);
@@ -1379,8 +1400,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ClipRangeError = null;
         DownloadFormatString = string.Empty;
         DownloadFileName = string.Empty;
-        ClearFormatLists();
-        FormatListStatus = null;
+        CancelFormatListing();
         TemporaryDownload = false;
     }
 
@@ -1415,7 +1435,10 @@ public partial class MainWindowViewModel : ViewModelBase
             var choices = PickedChoices();
             // A temporary download goes into the Temporary folder, whatever folder was chosen
             var saveFolder = choices.IsTemporary ? TemporaryVideos.FolderIn(DownloadService.AppDownloadFolder(Settings)) : SaveFolder;
-            ClearFormatLists();
+            // Leave the normal destination unset so the library can organise a video by its source.
+            if (!skipLibrary && saveFolder == DownloadService.AppDownloadFolder(Settings))
+                saveFolder = null;
+            CancelFormatListing();
             TemporaryDownload = false;
             IsAddDownloadDialogOpen = false;
             NewDownloadUrl = string.Empty;
@@ -1427,7 +1450,7 @@ public partial class MainWindowViewModel : ViewModelBase
             // Already in the library or queue: the queue's dialog asks Download anyway / Skip / Open folder
             if (!skipLibrary && downloadSections == null &&
                 _queueViewModel != null &&
-                await _queueViewModel.WarnIfDuplicateAsync(url, SelectedVpnRoute, profile.Id))
+                await _queueViewModel.WarnIfDuplicateAsync(url, SelectedVpnRoute, profile.Id, choices, saveFolder))
             {
                 _logger.LogInformation("Add download: {Url} is a duplicate; asking in the queue", url);
                 NavigateToQueue();

@@ -187,7 +187,8 @@ public static class FormatListingService
     public static async Task<(MediaChoices Choices, string? Error)> ListAsync(
         string url,
         AppSettings settings,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? proxy = null)
     {
         if (string.IsNullOrWhiteSpace(url))
             return (MediaChoices.Empty, Loc.T("MainWindow.EnterAVideoURLFirst"));
@@ -208,6 +209,12 @@ public static class FormatListingService
         psi.ArgumentList.Add("-J");
         psi.ArgumentList.Add("--no-playlist");
         psi.ArgumentList.Add("--no-warnings");
+        if (!string.IsNullOrWhiteSpace(proxy))
+        {
+            psi.ArgumentList.Add("--proxy");
+            psi.ArgumentList.Add(proxy);
+        }
+        psi.ArgumentList.Add("--");
         psi.ArgumentList.Add(url.Trim());
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

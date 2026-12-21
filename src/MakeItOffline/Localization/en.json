@@ -2545,6 +2545,7 @@
   "Action.OpenBuiltInPlayer": "Open in built-in player",
   "Action.OpenDefaultApp": "Open with default app",
   "Library.RemoveHint": "Removing takes the videos out of the library. It can't be undone.",
+  "Library.FormatsAndSubtitles": "Formats and subtitles…",
   "Library.OptionsMenu": "Download options…",
   "Library.OptionsTitle": "Download options",
   "Library.SwitchesHint": "Skip checks or prevent automatic downloads. Folder restrictions apply to everything inside, including subfolders. You can still download a video manually.",

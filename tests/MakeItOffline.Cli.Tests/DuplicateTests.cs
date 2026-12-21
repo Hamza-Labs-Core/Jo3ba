@@ -59,6 +59,76 @@ public sealed class DuplicateTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LibraryFormats_CancellingFromGalleryShouldLeaveTheQueueAndNextDialogAlone()
+    {
+        const string title = "Gallery formats sample";
+        const string id = "formats0012";
+        await SeedDownloadedAsync(id, title);
+        await app.RunAsync("open", "library");
+        await app.RunAsync("click", "Toggle between list and gallery view");
+        try
+        {
+            await app.RunAsync("fill", $"Search videos...={title}");
+            await app.RunAsync("wait", $"#GalleryScrollViewer >> row:{title}");
+            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{title}", "Formats and subtitles…");
+            await app.RunAsync("wait", "combobox:Format for this download", "--timeout", "30");
+            await app.RunAsync("check", "checkbox:Subtitles: English");
+            await app.RunAsync("click", "button:Cancel");
+            await app.RunAsync("click", "Add Download");
+            await app.RunAsync("wait", "button:List available formats");
+            await app.RunAsync("wait", "combobox:Format for this download", "--gone");
+            await app.RunAsync("click", "button:Cancel");
+            await using var read = app.OpenDatabase();
+            (await read.DownloadQueue.AnyAsync(q => q.Url.Contains(id))).Should().BeFalse();
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Title == title).ExecuteDeleteAsync();
+            await app.RunAsync("click", "Toggle between list and gallery view");
+            await app.RunAsync("home");
+        }
+    }
+
+    [Fact]
+    public async Task LibraryFormats_ShouldListAndKeepChoicesThroughDownloadAnyway()
+    {
+        const string title = "Library formats sample";
+        const string id = "formats0011";
+        var folder = await SeedDownloadedAsync(id, title);
+        try
+        {
+            await app.RunAsync("open", "library");
+            await app.RunAsync("fill", $"Search videos...={title}");
+            await app.RunAsync("wait", "#VideoListBox", "--value", title);
+            await app.RunAsync("menu", $"#VideoListBox >> row:{title}", "Formats and subtitles…");
+            await app.RunAsync("wait", "combobox:Format for this download", "--timeout", "30");
+            (await app.RunAsync("text")).Should().Contain("Found 3 formats and 2 subtitle languages");
+            await app.RunAsync("set", "combobox:Format for this download", "1920x1080");
+            await app.RunAsync("check", "checkbox:Subtitles: English");
+            await app.RunAsync("check", "checkbox:Subtitles: French");
+            await app.RunAsync("click", "button:Download");
+            await app.RunAsync("wait", "button:Download anyway");
+            await using var read = app.OpenDatabase();
+            (await read.DownloadQueue.AnyAsync(q => q.Url.Contains(id))).Should().BeFalse();
+            await app.RunAsync("click", "button:Download anyway");
+            await app.RunAsync("wait", "button:Download anyway", "--gone");
+            var queued = await read.DownloadQueue.SingleAsync(q => q.Url.Contains(id));
+            queued.FormatSelector.Should().Be("137+bestaudio/137");
+            queued.SubtitleLanguages.Should().Be("en,fr");
+            queued.AutoSubtitles.Should().BeTrue();
+            queued.SaveFolder.Should().BeNull();
+            File.Exists(Path.Combine(folder, title + ".mp4")).Should().BeTrue();
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Title == title).ExecuteDeleteAsync();
+            await app.RunAsync("home");
+        }
+    }
+
+    [Fact]
     public async Task AddingAVideoInTheLibrary_ShouldWarn_AndOfferDownloadAnywaySkipAndOpenFolder()
     {
         const string id = "dupewarn001";

@@ -2545,6 +2545,7 @@
   "Action.OpenBuiltInPlayer": "Im eingebauten Player öffnen",
   "Action.OpenDefaultApp": "Mit Standard-App öffnen",
   "Library.RemoveHint": "Entfernen nimmt die Videos aus der Mediathek. Das lässt sich nicht rückgängig machen.",
+  "Library.FormatsAndSubtitles": "Formate und Untertitel…",
   "Library.OptionsMenu": "Downloadoptionen…",
   "Library.OptionsTitle": "Downloadoptionen",
   "Library.SwitchesHint": "Prüfungen überspringen oder automatische Downloads verhindern. Die Einschränkungen gelten für den gesamten Ordner einschließlich aller Unterordner. Einzelne Videos lassen sich weiterhin manuell herunterladen.",

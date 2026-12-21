@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.10.
+This guide covers Jo3ba 1.0.0-beta.11.
 
 ## Contents
 
@@ -444,6 +444,11 @@ exact time; the parts are then encoded again. Both need FFmpeg (Settings → Too
 video while downloading it, use **Clip / Time Range** in Add Download instead.
 
 ### Removing videos
+
+To see what the site offers for a video in the library, right-click it in the list or gallery and choose
+**Formats and subtitles…**. Jo3ba opens **Add Download** with the video’s address and fetches the choices.
+Pick a format, tick any subtitle languages you want and click **Download**. If Jo3ba shows a duplicate
+warning, **Download anyway** keeps those choices for this download. **Cancel** leaves the queue unchanged.
 
 Right-click a video or library folder and choose **Download options…** to set a download profile and VPN route.
 Choose **Inherit** for either setting to clear that choice. A choice supplied when queueing takes priority.
