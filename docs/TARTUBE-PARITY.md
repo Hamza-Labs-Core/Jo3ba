@@ -4,14 +4,14 @@ What Jo3ba does compared with [Tartube](https://github.com/axcore/tartube). Jo3b
 
 ## Summary
 
-**155 Tartube features checked: 144 Done (93%), 11 Partial, 0 Missing.**
+**155 Tartube features checked: 145 Done (94%), 10 Partial, 0 Missing.**
 
 Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row counted as Done when the feature existed somewhere in the app, even when a menu where Tartube has it did not offer it, or its notes named something missing. Both apps' menus were then compared entry by entry. What was only missing from a menu was added in 1.0.0-beta.5, and the rows that still lack something are now Partial.
 
 | Area | Features | Done | Partial | Missing | Done % |
 |---|---:|---:|---:|---:|---:|
 | [Downloading](#downloading) | 58 | 56 | 2 | 0 | 97% |
-| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 18 | 4 | 0 | 82% |
+| [Subscriptions, channels and playlists](#subscriptions-channels-and-playlists) | 22 | 19 | 3 | 0 | 86% |
 | [Library and organisation](#library-and-organisation) | 30 | 30 | 0 | 0 | 100% |
 | [Search](#search) | 5 | 5 | 0 | 0 | 100% |
 | [Scheduling and automation](#scheduling-and-automation) | 12 | 12 | 0 | 0 | 100% |
@@ -19,7 +19,7 @@ Until 1.0.0-beta.4 this page said 154 of 154. That was too generous: a row count
 | [Import and export](#import-and-export) | 5 | 4 | 1 | 0 | 80% |
 | [Settings](#settings) | 12 | 10 | 2 | 0 | 83% |
 | [System integration](#system-integration) | 7 | 6 | 1 | 0 | 86% |
-| **Total** | **155** | **144** | **11** | **0** | **93%** |
+| **Total** | **155** | **145** | **10** | **0** | **94%** |
 
 This list has more rows than the earlier list of 143 (whose Done share was 78%), so the two shares can't be compared. The earlier list missed many Tartube options, and some of its rows were Jo3ba features that Tartube doesn't have. See [How this was checked](#how-this-was-checked).
 
@@ -29,15 +29,14 @@ Ranked by how much someone who uses Tartube every day would miss each one.
 
 | # | Gap | IDs |
 |---|---|---|
-| 1 | A channel or playlist can't be deleted together with its files | SU4 |
-| 2 | A playlist's address can't be edited in a dialog, only with search and replace | SU25 |
-| 3 | A library folder or a single video can't have its own download profile, "Don't check" or "Don't download" | SU8, SU15 |
-| 4 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
-| 5 | Watching in another player doesn't mark a video as watched | PL4 |
-| 6 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
-| 7 | No log viewer in the app | ST10 |
-| 8 | No file-name template per file type | ST4 |
-| 9 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
+| 1 | A playlist's address can't be edited in a dialog, only with search and replace | SU25 |
+| 2 | A library folder or a single video can't have its own download profile, "Don't check" or "Don't download" | SU8, SU15 |
+| 3 | Formats and subtitles can't be listed and picked for a video already in the library | DL29 |
+| 4 | Watching in another player doesn't mark a video as watched | PL4 |
+| 5 | A livestream can't open in the browser when it starts, and an alarm can't be set for one stream only | DL25, SY9 |
+| 6 | No log viewer in the app | ST10 |
+| 7 | No file-name template per file type | ST4 |
+| 8 | Custom downloads and FFmpeg option sets can't be exported on their own | IE5 |
 
 ### How this was checked
 
@@ -129,7 +128,7 @@ Paths in the Jo3ba column are relative to `src/MakeItOffline/`. `tests/.../` mea
 | SU1 | Subscribe by URL, several at once | `mainwin.AddChannelDialogue`, `AddPlaylistDialogue`, `AddBulkDialogue` | Done | `Services/SubscriptionService.cs`; **+ Add**; `tests/.../SubscriptionServiceAddManyTests.cs` | |
 | SU2 | Check for new videos (one, all, ticked) without downloading | Menus **Check**, **Check all** (`mainwin.py`) | Done | Check, Check All, Check Selected; `tests/.../CheckAllParallelAndCancelTests.cs` | |
 | SU3 | Download new videos | Menus **Download**, **Download all**; scheduled downloads | Done | `Services/AutoDownloadService.cs`; per-row toggle; `tests/.../RuleApplyTests.cs` | |
-| SU4 | Remove a channel or playlist, files kept | `mainwin.DeleteContainerDialogue`; `mainapp.py`: `delete_container_files_flag` | Partial | `Data/LibraryRemoval.cs`; **Remove from library…** in the menu of a channel or playlist in Subscriptions and in the Library sidebar; `tests/.../LibraryRemovalTests.cs`, `tests/.../ConfirmationPromptSettingsTests.cs` | Files on disk always stay; Tartube can also delete them. |
+| SU4 | Remove a channel or playlist with or without files | `mainwin.DeleteContainerDialogue` and `mainapp.py` (`delete_container_files_flag`) | Done | **Remove from library…** keeps files. **Remove and delete files…** previews and deletes exclusive files in Subscriptions and the Library sidebar. See `Data/LibraryRemoval.cs` and `tests/.../LibraryRemovalTests.cs`. | |
 | SU6 | Own or shared download folder, open folder | `mainwin.SetDestinationDialogue`; `media.GenericContainer.external_dir` | Done | **Download folder…**, **Open folder**; `tests/.../SubscriptionDownloadFolderTests.cs` | |
 | SU8 | Download options per channel or playlist | Menu **Apply download options...** (`mainwin.ApplyOptionsDialogue`) | Partial | Download profile and VPN route per row; `tests/.../SubscriptionsProfileTests.cs` | Not for a library folder or a single video; Tartube applies options to those too. |
 | SU9 | Favourite channels, playlists and folders | `media.GenericContainer.fav_flag` | Done | `Channel.IsFavorite`, `Playlist.IsFavorite`, `Folder.IsFavorite`; `Services/FavoriteContainers.cs`; Library and Subscriptions menus, the library folder tree's menu; `tests/.../FavouriteChannelTests.cs`, `FavouriteContainerTests.cs`, `CheckFindsFavouritesAndLimitsTests.cs` | New videos of a favourite channel, playlist or folder (or a folder inside a favourite folder) are favourites. |

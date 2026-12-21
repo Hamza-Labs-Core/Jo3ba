@@ -322,6 +322,9 @@
                         <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestRemoveChannelCommand}"
                                   CommandParameter="{Binding Channel}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).SourceRemoval.RequestCommand}"
+                                  CommandParameter="{Binding Channel}" />
                       </ContextMenu>
                     </Grid.ContextMenu>
                     <!-- Circular Channel Avatar -->
@@ -497,6 +500,9 @@
                         <Separator />
                         <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibrary}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestRemovePlaylistCommand}"
+                                  CommandParameter="{Binding Playlist}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.RemoveSourceMenu}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).SourceRemoval.RequestCommand}"
                                   CommandParameter="{Binding Playlist}" />
                       </ContextMenu>
                     </Grid.ContextMenu>
@@ -2863,6 +2869,7 @@
     </Border>
 
     <!-- Remove Channel Confirmation Dialog -->
+    <controls:SourceRemovalPanel Grid.ColumnSpan="3" DataContext="{Binding SourceRemoval}" />
     <Border Grid.Column="0" Grid.ColumnSpan="3"
             Background="{DynamicResource OverlayBackgroundBrush}"
             IsVisible="{Binding IsRemoveChannelConfirmOpen}">

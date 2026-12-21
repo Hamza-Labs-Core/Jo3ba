@@ -208,6 +208,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:changed to \"Not bookmarked\"");
         await DoAsync("click", "button:Dismiss");
 
+        await DoAsync("menu", "item:Seeded channel", "Remove and delete files…");
+        await DoAsync("wait", "button:Remove and delete files", "--enabled", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel");
         // Removing a channel from the library: its menu, then the confirmation (cancelled)
         await DoAsync("contextmenu", "item:Seeded channel");
         await LookAsync();
@@ -270,6 +274,10 @@ internal sealed class Tour(AppFixture app)
             await DoAsync("click", "button:Close Rename files");
             await DoAsync("wait", "button:Close Rename files", "--gone");
 
+            await DoAsync("menu", row, "Remove and delete files…");
+            await DoAsync("wait", "button:Remove and delete files", "--enabled", "--timeout", "30");
+            await LookAsync();
+            await DoAsync("click", "button:Cancel");
             // Remove from library… asks first: Cancel keeps the playlist, Remove takes it out
             await DoAsync("menu", row, "Remove from library…");
             await DoAsync("wait", "button:Remove");

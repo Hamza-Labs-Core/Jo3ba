@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.6.
+This guide covers Jo3ba 1.0.0-beta.7.
 
 ## Contents
 
@@ -631,8 +631,8 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
 
 The **⋯** menu of a row has, among others: **Details…**, **Download folder…** (folders can be shared by several
 channels), **Edit URLs…** (extra addresses the channel's own checks read too), **Download profile…**, **VPN route…**,
-**Library folder…**, **Auto-delete…**, **Schedule checks…**, **Mark all videos as**, **Unsubscribe** and
-**Remove from library…**. Under **More** are **Add its playlists, Shorts and Streams…** (see
+**Library folder…**, **Auto-delete…**, **Schedule checks…**, **Mark all videos as**, **Unsubscribe**,
+**Remove from library…** and **Remove and delete files…**. Under **More** are **Add its playlists, Shorts and Streams…** (see
 [A channel's tabs and playlists](#a-channels-tabs-and-playlists)), **Playlist range…**, **Refresh metadata of all
 videos…**, **Convert to playlist** or **Convert to channel**, **Download history…**, **Repair split downloads…** and
 **Rename files to the file-name format…**. The right-click menu has the same entries, and also **Open in browser** and
@@ -641,7 +641,14 @@ videos…**, **Convert to playlist** or **Convert to channel**, **Download histo
 A library folder's menu has **Check for new videos** and **Download pending videos**, for every channel and playlist in
 it and its subfolders.
 
-Removing a channel removes it and its videos from the library. Downloaded files stay on disk.
+**Remove from library…** keeps downloaded files on disk. To delete files too, right-click a channel or playlist
+in **Subscriptions** or the **Library** sidebar and choose **Remove and delete files…**. Check the video count,
+file count and total size before confirming. This choice always asks, even if you turned off ordinary removal prompts.
+
+Videos that still belong to another channel or playlist stay in the library. Jo3ba keeps shared downloads and
+unrelated files. It removes the source's own folder only if empty. Files go to the Recycle Bin or Trash where
+possible. Other files are permanently deleted. If a file is in use, close it and repeat the action. The source
+and affected entries stay available for another attempt.
 
 **Rename…** gives a channel or playlist a name of its own in Jo3ba. It is in the **⋯** menu and the right-click
 menu here, and in the right-click menu of the Library sidebar, where `F2` renames the selected one. The new name
@@ -1050,8 +1057,6 @@ In the player window:
 
 ## Known limits
 
-- **Removing a channel from the library keeps its files on disk.** Delete them yourself, or remove its videos with
-  **Remove and delete files** first, or use auto-delete.
 - **Some text stays in English in every language:** the output of yt-dlp and FFmpeg in the Terminal tab, the logs, and
   error details that come from the download tools.
 - **Log detail** and the Splunk settings take effect when the app starts again.
