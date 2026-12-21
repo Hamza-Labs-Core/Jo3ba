@@ -128,8 +128,10 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
     {
         await app.RunAsync("open", "settings", "Subscriptions");
         await app.RunAsync("set", "Livestream check interval", "1");
+        await app.RunAsync("set", "Open streams in the browser when they start", "on");
         await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
         app.ReadSettings().Livestreams.CheckIntervalMinutes.Should().Be(1);
+        app.ReadSettings().Livestreams.OpenInBrowserOnStart.Should().BeTrue();
         try
         {
             await SubscribeAndCheckAsync("c");
@@ -138,6 +140,7 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
             await CheckLivestreamsNowAsync();
             await app.RunAsync("wait", $"text:Fake livechc is live: Fake video {Upcoming("c")}", "--timeout", "30");
             (await LiveSeeds.FindAsync(app, Upcoming("c")))!.LiveStatus.Should().Be(VideoLiveStatus.Live);
+            (await app.RunAsync("opened")).Should().Contain(Upcoming("c"), "the stream opens before any click");
             // The alert stays until it is used or dismissed: open the stream from it
             await app.RunAsync("click", "button:Open in browser");
             await app.RunAsync("wait", $"text:Fake livechc is live: Fake video {Upcoming("c")}", "--gone");
@@ -157,6 +160,7 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("home");
             await app.RunAsync("open", "settings", "Subscriptions");
             await app.RunAsync("set", "Livestream check interval", "5");
+            await app.RunAsync("set", "Open streams in the browser when they start", "off");
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
         }
     }

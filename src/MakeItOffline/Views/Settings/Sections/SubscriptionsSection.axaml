@@ -101,6 +101,12 @@
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.NotifyMeWhenAStream2}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Livestreams.NotifyOnStart}"/>
             </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.OpenInBrowserOnStart}"
+                                 Description="{DynamicResource Loc.Settings.Subscriptions.OpenInBrowserOnStartDescription}"
+                                 Keywords="livestream live stream browser open automatically start">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.OpenInBrowserOnStart}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.Livestreams.OpenInBrowserOnStart}"/>
+            </settings:SettingRow>
             <!-- The livestream alarm: a sound when a stream starts, beside the notification -->
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.SoundAnAlarm}"
                                  Description="{DynamicResource Loc.Settings.Subscriptions.SoundAnAlarmDescription}"

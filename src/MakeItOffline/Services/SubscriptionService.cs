@@ -32,6 +32,7 @@ public partial class SubscriptionService : ISubscriptionService
     private readonly AppSettings _settings;
     private readonly IVpnGatewayManager? _vpnGatewayManager;
     private readonly IChannelAvatarService _avatarService;
+    private readonly LivestreamBrowser? _livestreamBrowser;
 
     private string DownloadFolder => string.IsNullOrWhiteSpace(_settings.DownloadFolder)
         ? AppPaths.DefaultDownloadFolder
@@ -49,8 +50,9 @@ public partial class SubscriptionService : ISubscriptionService
         AppSettings settings,
         IVpnGatewayManager? vpnGatewayManager = null,
         IChannelAvatarService? avatarService = null,
-        IFolderRepository? folderRepository = null)
-        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository)
+        IFolderRepository? folderRepository = null,
+        LivestreamBrowser? livestreamBrowser = null)
+        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository, livestreamBrowser)
     {
     }
 
@@ -65,8 +67,10 @@ public partial class SubscriptionService : ISubscriptionService
         IYtDlpRunner? ytDlpRunner,
         IVpnGatewayManager? vpnGatewayManager = null,
         IChannelAvatarService? avatarService = null,
-        IFolderRepository? folderRepository = null)
+        IFolderRepository? folderRepository = null,
+        LivestreamBrowser? livestreamBrowser = null)
     {
+        _livestreamBrowser = livestreamBrowser;
         _folders = folderRepository;
         _vpnGatewayManager = vpnGatewayManager;
         _logger = LoggerService.ForContext<SubscriptionService>();
@@ -2427,8 +2431,12 @@ public partial class SubscriptionService : ISubscriptionService
             return video;
 
         if (await _videoRepository.UpdateLiveStatusAsync(video.Id, status, startsAt))
+        {
             _logger.LogInformation("Live status changed: VideoId={VideoId}, Url={Url}, From={From}, To={To}, StartsAt={StartsAt}",
                 video.Id, video.Url, video.LiveStatus, status, startsAt?.ToString("o") ?? "(none)");
+            if (video.LiveStatus == VideoLiveStatus.Upcoming && status == VideoLiveStatus.Live)
+                _livestreamBrowser?.OpenOnStart(video, _settings.Livestreams);
+        }
         video.LiveStatus = status;
         video.LiveStartsAt = startsAt ?? video.LiveStartsAt;
         return video;

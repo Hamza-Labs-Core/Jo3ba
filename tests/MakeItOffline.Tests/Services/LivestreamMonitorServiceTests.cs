@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.DesktopNotifications;
 using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Helpers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -85,9 +86,13 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
             Directory.Delete(_folder, true);
     }
 
-    private LivestreamMonitorService Monitor() => new(
+    private readonly List<string> _opened = [];
+
+    private LivestreamBrowser Browser() => new(new MirrorService(_settings), _opened.Add);
+
+    private LivestreamMonitorService Monitor(LivestreamBrowser? browser = null) => new(
         _videos, _subscriptions.Object, _notifications.Object, _recorder.Object, _queue.Object, _settings,
-        () => _now, title => new RecordingLog(title, _operations), _ => { });
+        () => _now, title => new RecordingLog(title, _operations), browser ?? Browser());
 
     private async Task<Video> AddStreamAsync(VideoLiveStatus status, string id, bool autoDownload = false, string? route = null, DateTime? startsAt = null,
         bool dontDownload = false)
@@ -136,11 +141,109 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         _shown.Should().ContainSingle(n => n.Title == $"Channel upcoming001 is live: {video.Title}");
         var shown = _shown.Single();
         shown.ActionText.Should().Be("Open in browser");
+        _opened.Should().BeEmpty("automatic opening is off by default");
+        shown.OnAction!();
+        _opened.Should().Equal(video.Url);
         shown.SecondaryActionText.Should().Be("Record");
         _events.Should().ContainSingle("the start is also an OS notification, when those are on")
             .Which.Should().Be((AppEvent.LivestreamStarted, "Library"));
         _operations.Should().ContainSingle("only the tick that changed something is an operation")
             .Which.Should().Contain("1 went live");
+    }
+
+    [Fact]
+    public async Task OpenOnStart_OpensOnlyNewStartsOnceEvenWithoutNotifications()
+    {
+        _settings.Livestreams.OpenInBrowserOnStart = true;
+        _settings.Livestreams.NotifyOnStart = false;
+        var starting = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000001");
+        var live = await AddStreamAsync(VideoLiveStatus.Live, "live0000001");
+        var waiting = await AddStreamAsync(VideoLiveStatus.Upcoming, "wait0000001");
+        Answer(starting, LiveStatus.IsLive);
+        Answer(live, LiveStatus.IsLive);
+        Answer(waiting, LiveStatus.IsUpcoming);
+        using var monitor = Monitor();
+
+        await monitor.CheckNowAsync();
+        await monitor.CheckNowAsync();
+        await _videos.UpdateLiveStatusAsync(starting.Id, VideoLiveStatus.Upcoming, null);
+        Answer(waiting, LiveStatus.IsLive);
+        await monitor.CheckNowAsync();
+
+        _opened.Should().Equal(starting.Url, waiting.Url);
+        _shown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ChannelCheckThatSeesTheStartFirst_SharesTheWatchersBrowser()
+    {
+        _settings.Livestreams.OpenInBrowserOnStart = true;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000002");
+        var browser = Browser();
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                Title = "Channel",
+                Entries = [new VideoData { ID = "start000002", Title = video.Title, LiveStatus = LiveStatus.IsLive }]
+            }))
+        };
+        var service = new SubscriptionService(_channels, Mock.Of<IPlaylistRepository>(), _videos, _settings, runner,
+            livestreamBrowser: browser);
+
+        await service.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        _opened.Should().Equal(video.Url);
+        await _videos.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Upcoming, null);
+        Answer(video, LiveStatus.IsLive);
+        using var monitor = Monitor(browser);
+        await monitor.CheckNowAsync();
+        _opened.Should().Equal(video.Url);
+    }
+
+    [Fact]
+    public async Task BrowserFailure_StillNotifiesAndRecordsAndAllowsManualRetry()
+    {
+        _settings.Livestreams.OpenInBrowserOnStart = true;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000003", autoDownload: true);
+        Answer(video, LiveStatus.IsLive);
+        var attempts = 0;
+        using var monitor = Monitor(new LivestreamBrowser(new MirrorService(_settings), _ =>
+        {
+            if (++attempts == 1)
+                throw new InvalidOperationException("No browser");
+        }));
+
+        (await monitor.CheckNowAsync()).Failed.Should().Be(0);
+        attempts.Should().Be(1);
+        _recorder.Verify(r => r.RecordAsync(It.Is<Video>(v => v.Id == video.Id)), Times.Once);
+        _shown.Single().OnAction!();
+        attempts.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("file:///C:/local.exe")]
+    [InlineData("custom:launch")]
+    [InlineData("relative/path")]
+    public void Browser_RejectsNonWebAddresses(string url)
+    {
+        var video = new Video { Url = url, Title = "Test" };
+        Browser().Open(video).Should().BeFalse();
+        _opened.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Browser_RespectsTheWatchSwitchAndUsesTheSelectedMirror()
+    {
+        var video = new Video { Url = "https://www.youtube.com/watch?v=start000004", Title = "Test" };
+        var mirror = new Mock<IMirrorService>();
+        mirror.Setup(m => m.ResolveBrowserUrl(video.Url)).Returns("https://mirror.example/watch?v=start000004");
+        var browser = new LivestreamBrowser(mirror.Object, _opened.Add);
+        var settings = new LivestreamSettings { Watch = false, OpenInBrowserOnStart = true };
+
+        browser.OpenOnStart(video, settings).Should().BeFalse();
+        settings.Watch = true;
+        browser.OpenOnStart(video, settings).Should().BeTrue();
+        _opened.Should().Equal("https://mirror.example/watch?v=start000004");
     }
 
     private sealed class CountingAlarm : ILivestreamAlarm
@@ -173,7 +276,7 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         var player = new LivestreamAlarmTests.FakePlayer();
         var alarm = new CountingAlarm(player, _folder);
         var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object, _recorder.Object, _queue.Object, _settings,
-            () => _now, title => new RecordingLog(title, _operations), _ => { }, alarm);
+            () => _now, title => new RecordingLog(title, _operations), Browser(), alarm);
 
         await monitor.CheckNowAsync();
         await monitor.CheckNowAsync();

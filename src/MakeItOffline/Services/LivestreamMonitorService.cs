@@ -62,7 +62,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     private readonly AppSettings _settings;
     private readonly Func<DateTime> _utcNow;
     private readonly Func<string, IOperationLog> _operationLog;
-    private readonly Action<string> _openInBrowser;
+    private readonly LivestreamBrowser _browser;
     private readonly ILivestreamAlarm _alarm;
     private readonly ILoggerService _logger;
     private readonly SemaphoreSlim _tick = new(1, 1);
@@ -76,8 +76,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         ILivestreamRecorder recorder,
         IDownloadQueueManager queue,
         AppSettings settings,
-        ILivestreamAlarm alarm)
-        : this(videos, subscriptions, notifications, recorder, queue, settings, null, null, null, alarm)
+        ILivestreamAlarm alarm,
+        LivestreamBrowser browser)
+        : this(videos, subscriptions, notifications, recorder, queue, settings, null, null, browser, alarm)
     {
     }
 
@@ -90,7 +91,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         AppSettings settings,
         Func<DateTime>? utcNow,
         Func<string, IOperationLog>? operationLog,
-        Action<string>? openInBrowser,
+        LivestreamBrowser browser,
         ILivestreamAlarm? alarm = null)
     {
         _videos = videos;
@@ -101,7 +102,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         _settings = settings;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _operationLog = operationLog ?? (title => QueueOperationLog.Start(title, OperationType.Check));
-        _openInBrowser = openInBrowser ?? (url => SystemShell.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
+        _browser = browser;
         // Tests that give no alarm hear nothing
         _alarm = alarm ?? SilentAlarm.Instance;
         _logger = LoggerService.ForContext<LivestreamMonitorService>();
@@ -335,6 +336,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         _logger.LogInformation("Stream went live: {Url}, Channel={Channel}", video.Url, channel);
 
         var record = ShouldAutoRecord(video) && video.LiveRecording != LiveRecordingState.Recording;
+        if (_browser.OpenOnStart(video, Settings))
+            tick.Lines.Add($"  OPENED IN BROWSER: {video.Title}");
+
         if (Settings.NotifyOnStart)
         {
             // The toast, and an OS notification when those are on; a click on that shows the Library
@@ -344,7 +348,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 Title = $"{channel} is live: {video.Title}",
                 Message = record ? Loc.T("LivestreamMonitor.RecordingItAsSettingsSubscriptions") : video.Title,
                 ActionText = Loc.T("Common.OpenInBrowser"),
-                OnAction = () => _openInBrowser(video.Url),
+                OnAction = () => _browser.Open(video),
                 SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : Loc.T("Common.Record"),
                 OnSecondaryAction = () => _ = RecordFromNotificationAsync(video),
                 AutoDismissSeconds = 0

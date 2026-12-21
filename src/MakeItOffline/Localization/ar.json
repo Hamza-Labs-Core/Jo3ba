@@ -3300,6 +3300,8 @@
   "DownloadHistory.DayOf": "{0}: {1} فيديو، {2}",
   "DownloadHistory.WeekOf": "أسبوع {0}: {1} فيديو، {2}",
   "DownloadHistory.MonthOf": "{0}: {1} فيديو، {2}",
+  "Settings.Subscriptions.OpenInBrowserOnStart": "فتح البث في المتصفح عند بدئه",
+  "Settings.Subscriptions.OpenInBrowserOnStartDescription": "يفتح كل بث مجدول مرة واحدة عندما يكتشف الفحص أنه بدأ، حتى لو كانت الإشعارات متوقفة.",
   "Settings.Subscriptions.SoundAnAlarm": "تشغيل منبّه عند بدء بث",
   "Settings.Subscriptions.SoundAnAlarmDescription": "يشغّل صوتًا مع الإشعار، فتسمعه وأنت بعيد عن الجهاز.",
   "Settings.Subscriptions.AlarmSound": "صوت المنبّه",
