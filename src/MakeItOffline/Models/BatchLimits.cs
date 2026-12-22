@@ -101,6 +101,12 @@ public sealed record BatchStop(string Reason, int Downloaded, IReadOnlyList<stri
     public string Message => $"Stopped after {Reason} (limit); {RemovedUrls.Count} not downloaded";
 }
 
+/// <summary>How many downloads finished, and the size of their files.</summary>
+public readonly record struct FinishedDownloads(int Videos, long Bytes)
+{
+    public static FinishedDownloads operator +(FinishedDownloads a, FinishedDownloads b) => new(a.Videos + b.Videos, a.Bytes + b.Bytes);
+}
+
 /// <summary>
 /// Videos queued together from one operation, stopped as a whole when one of its <see cref="Limits"/> is reached.
 /// Downloads already running finish; the waiting ones are taken off the queue.
@@ -118,7 +124,7 @@ public sealed class DownloadBatch
         StartedUtc = startedUtc;
     }
 
-    public Guid Id { get; } = Guid.NewGuid();
+    public Guid Id { get; init; } = Guid.NewGuid();
 
     public BatchLimits Limits { get; }
 
@@ -127,6 +133,15 @@ public sealed class DownloadBatch
 
     /// <summary>How many of its videos were put in the queue (repeats of queued videos are not).</summary>
     public int Queued { get; internal set; }
+
+    /// <summary>Its finished downloads that were cleared from the queue's list; saved with the batch.</summary>
+    internal FinishedDownloads Cleared { get; set; }
+
+    /// <summary>Its downloads that finished before the app was restarted, which the queue's list no longer shows.</summary>
+    internal FinishedDownloads FromEarlierRuns { get; init; }
+
+    /// <summary>The finished downloads that the queue's list does not show; they count towards the limits.</summary>
+    internal FinishedDownloads NotListed => Cleared + FromEarlierRuns;
 
     /// <summary>Why it stopped; null while it runs.</summary>
     public BatchStop? Stop { get; private set; }

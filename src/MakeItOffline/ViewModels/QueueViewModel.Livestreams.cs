@@ -108,10 +108,15 @@ public partial class QueueViewModel
             return;
 
         PendingLivestream = null;
-        if (Recorder is { } recorder)
-            await recorder.RecordAsync(video);
-        else
+        if (Recorder is not { } recorder)
             _logger.LogError("Recording is not available: no recorder");
+        else if (!await recorder.RecordAsync(video))
+        {
+            HasDuplicateWarning = true;
+            DuplicateWarningMessage = Loc.F("Library.CouldNotRecord", video.Title, Loc.T("Library.ItIsBeingDownloaded"));
+            return;
+        }
+
         CloseAddUrl();
     }
 

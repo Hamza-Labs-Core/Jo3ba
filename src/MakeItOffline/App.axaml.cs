@@ -139,7 +139,18 @@ public partial class App : Application
                 ex.ToString());
 
             var errorDialog = new Views.ErrorDialog(errorViewModel);
-            await errorDialog.ShowDialog(desktop.MainWindow!);
+            if (desktop.MainWindow is { IsVisible: true } owner)
+            {
+                await errorDialog.ShowDialog(owner);
+            }
+            else
+            {
+                // It failed before the main window was open: a dialog without an owner would throw and show nothing
+                var closed = new System.Threading.Tasks.TaskCompletionSource();
+                errorDialog.Closed += (_, _) => closed.TrySetResult();
+                errorDialog.Show();
+                await closed.Task;
+            }
 
             Environment.Exit(1);
         }
@@ -434,7 +445,7 @@ public partial class App : Application
     /// <summary>
     /// Handle application shutdown - cleanup resources and stop background services
     /// </summary>
-    private async void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
+    private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         try
         {
@@ -469,8 +480,10 @@ public partial class App : Application
             var schedulerService = ServiceProvider?.GetService<SchedulerService>();
             if (schedulerService != null)
             {
-                await schedulerService.StopAsync();
-                Log.Information("SchedulerService stopped");
+                // Waited for here: after an await the app would go on closing, and leave the VPN tunnels running. A
+                // schedule in the middle of a long check is not waited for.
+                var stopped = System.Threading.Tasks.Task.Run(() => schedulerService.StopAsync()).Wait(TimeSpan.FromSeconds(2));
+                Log.Information(stopped ? "SchedulerService stopped" : "SchedulerService is still running a schedule; closing anyway");
             }
 
             var clipboardService = ServiceProvider?.GetService<IClipboardMonitorService>();

@@ -74,7 +74,7 @@ public static class SettingsPortabilityService
     /// <summary>Passwords, keys, tokens and the VPN servers with their private keys: never exported or imported.</summary>
     public static IReadOnlyList<string> Secrets { get; } =
     [
-        "Proxy.Username", "Proxy.Password", "Splunk.Token", "Translation.DeepL.ApiKey", "ManagedVpnRoutes", "VpnGateways",
+        "Proxy.Username", "Proxy.Password", "Proxy.ProxyList", "Splunk.Token", "Translation.DeepL.ApiKey", "ManagedVpnRoutes", "VpnGateways",
         "OtherLogins.ProtectedVideoPassword", "OtherLogins.ProtectedTwoFactorCode", "OtherLogins.ProtectedAdobePassPassword"
     ];
 

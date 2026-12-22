@@ -103,6 +103,7 @@ public partial class MainWindowViewModel
         {
             try
             {
+                await _downloadQueueManager.RemoveEndedAsync(url);
                 await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, null, profileId, null, false, folder);
                 queued++;
             }

@@ -34,6 +34,29 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task BatchLimits_UpgradeKeepsTheQueueAndCanSaveABatch()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var old = Open())
+        {
+            old.DownloadQueue.Add(new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = "https://example.org/queued" });
+            await old.SaveChangesAsync();
+            await old.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE DownloadQueue DROP COLUMN BatchId;
+                DROP TABLE DownloadBatches;
+                """);
+        }
+
+        await new DatabaseService(_path).InitializeAsync();
+        await using var upgraded = Open();
+        (await upgraded.DownloadQueue.SingleAsync()).BatchId.Should().BeNull();
+        var id = Guid.NewGuid();
+        upgraded.DownloadBatches.Add(new DownloadBatchState { Id = id, MaxVideos = 2, StartedUtc = DateTime.UtcNow });
+        await upgraded.SaveChangesAsync();
+        (await upgraded.DownloadBatches.AsNoTracking().SingleAsync()).Id.Should().Be(id);
+    }
+
+    [Fact]
     public async Task LibrarySwitches_UpgradeKeepsExistingVideosAndFoldersEnabled()
     {
         await new DatabaseService(_path).InitializeAsync();

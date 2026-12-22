@@ -15,6 +15,10 @@ internal static class VpnRoutes
     public static List<string> Choices(string? configuration) =>
         [Default, Direct, .. Read(configuration).Select(route => route.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
 
+    /// <summary>The imported servers, as lines of the gateway list ("name=address").</summary>
+    public static string ManagedGateways(Models.AppSettings settings) =>
+        string.Join('\n', settings.ManagedVpnRoutes.Select(route => $"{route.Name}={route.Endpoint}"));
+
     public static string? Selection(string? choice) => choice == Default ? null : choice;
 
     public static bool IsDirect(string? route) => route?.Equals(Direct, StringComparison.OrdinalIgnoreCase) == true;

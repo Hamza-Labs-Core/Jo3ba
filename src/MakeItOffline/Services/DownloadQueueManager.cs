@@ -82,6 +82,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger.LogInformation("DownloadQueueManager initialized: MaxConcurrentDownloads={MaxConcurrent}, PerDomainLimit={PerDomainLimit}, RetryPolicy={MaxRetries}x{InitialDelay}s",
             MaxConcurrentDownloads, _throttleService.PerDomainLimit, 3, 5);
 
+        // Settings → Downloads changes the number while the app runs
+        settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppSettings.MaxConcurrentDownloads))
+                MaxConcurrentDownloads = settings.MaxConcurrentDownloads;
+        };
+
         // Load persisted queue on startup
         QueueLoaded = LoadPersistedQueueAsync();
     }
@@ -133,6 +140,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     private async Task LoadPersistedQueueAsync()
     {
         var stopwatch = Stopwatch.StartNew();
+        List<DownloadBatch> batches = [];
         try
         {
             _logger.LogInformation("Loading persisted queue from database...");
@@ -140,6 +148,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             var persistedItems = await _queueRepository.GetAllAsync();
             _logger.LogDebug("Retrieved {Count} items from database in {Duration}ms",
                 persistedItems.Count(), stopwatch.ElapsedMilliseconds);
+
+            batches = await RestoreBatchesAsync(persistedItems);
 
             // Reset any "Downloading" items to "Queued" (crash recovery)
             foreach (var dbItem in persistedItems)
@@ -154,8 +164,15 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     await _queueRepository.UpdateAsync(dbItem);
                 }
 
-                // Classic downloads remain accessible here because they have no library row.
-                if (!dbItem.SkipLibrary && dbItem.Status == Models.Data.DownloadStatus.Complete)
+                // Settings → Downloads → "Resume unfinished downloads when the app starts" is off: they wait for the
+                // user. New downloads run, and so do recordings, which would miss their stream.
+                if (!_settings.AutoResumeEnabled && dbItem.Status == Models.Data.DownloadStatus.Queued && !dbItem.IsLiveRecording)
+                {
+                    dbItem.Status = Models.Data.DownloadStatus.Paused;
+                    await _queueRepository.UpdateAsync(dbItem);
+                }
+
+                if (IsHiddenAfterRestart(dbItem))
                     continue;
 
                 var queueItem = MapToDownloadItem(dbItem);
@@ -186,6 +203,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 "Loaded {Count} items from persisted queue in {Duration}ms",
                 QueueItems.Count, stopwatch.ElapsedMilliseconds);
 
+            ReleaseRestoredBatches(batches);
+
             // Auto-start queue if there are queued items
             if (!_pausedByUser && QueueItems.Any(q => q.Status == Models.DownloadStatus.Queued))
             {
@@ -197,6 +216,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         catch (Exception ex)
         {
             stopwatch.Stop();
+            ReleaseRestoredBatches(batches);
             _logger.LogError(ex, "Failed to load persisted queue after {Duration}ms", stopwatch.ElapsedMilliseconds);
         }
     }
@@ -328,6 +348,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _batches[batch.Id] = batch;
         _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}, Running={Running}",
             items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
+        await SaveBatchAsync(batch);
 
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)
@@ -352,20 +373,6 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     private List<DownloadItem> ItemsOf(Guid batchId) => QueueItems.ToList().Where(q => q.BatchId == batchId).ToList();
 
-    /// <summary>Whether this queued item may start now: its batch's video limit counts running downloads too.</summary>
-    private bool BatchAllowsStart(DownloadItem item)
-    {
-        if (item.BatchId is not Guid batchId || !_batches.TryGetValue(batchId, out var batch))
-            return true;
-
-        var items = ItemsOf(batchId);
-        // Time and byte limits still apply while final cleanup is deferred.
-        if ((batch.Limits.MaxMinutes > 0 || batch.Limits.MaxBytes > 0) &&
-            BatchLimiter.Reached(batch.Limits, items, batch.StartedUtc, UtcNow()) != null)
-            return false;
-        return BatchLimiter.MayStart(batch.Limits, items, IsReserved);
-    }
-
     // A worker owns a slot while it waits for a terminal, before its status changes to Downloading.
     private bool IsReserved(DownloadItem item) => _activeDownloads.ContainsKey(item.QueueId);
 
@@ -388,12 +395,12 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     continue;
 
                 var items = ItemsOf(batch.Id);
-                var reason = BatchLimiter.Reached(batch.Limits, items, batch.StartedUtc, UtcNow());
+                var reason = BatchLimiter.Reached(batch.Limits, items, batch.StartedUtc, UtcNow(), batch.NotListed);
                 if (reason == null)
                 {
                     if (!items.Any(i => i.Status is Models.DownloadStatus.Queued or Models.DownloadStatus.Downloading or Models.DownloadStatus.Paused))
                     {
-                        _batches.TryRemove(batch.Id, out _);
+                        await ForgetBatchAsync(batch);
                         _logger.LogDebug("Batch {BatchId} finished within its limits", batch.Id);
                     }
 
@@ -411,8 +418,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     await RemoveFromQueueAsync(item.QueueId);
                 }
 
-                _batches.TryRemove(batch.Id, out _);
-                var stop = new BatchStop(reason, items.Count(i => i.Status == Models.DownloadStatus.Complete), waiting.Select(i => i.Url).ToList());
+                await ForgetBatchAsync(batch);
+                var stop = new BatchStop(reason, batch.NotListed.Videos + items.Count(i => i.Status == Models.DownloadStatus.Complete), waiting.Select(i => i.Url).ToList());
                 _logger.LogInformation("Batch {BatchId} stopped at its limit ({Reason}): {Downloaded} downloaded, {Removed} waiting videos taken off the queue",
                     batch.Id, reason, stop.Downloaded, stop.RemovedUrls.Count);
                 try
@@ -467,12 +474,24 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 await _queueRepository.DeleteAsync(dbItem.Id);
             }
 
+            await KeepCountedAsync(item);
             _logger.LogInformation("Removed from queue: {Url}", item.Url);
         }
         finally
         {
             _queueLock.Release();
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> RemoveEndedAsync(string url)
+    {
+        var ended = QueueItems.ToList()
+            .Where(q => q.Url == url && q.Status is Models.DownloadStatus.Failed or Models.DownloadStatus.Cancelled && !IsReserved(q))
+            .ToList();
+        foreach (var item in ended)
+            await RemoveFromQueueAsync(item.QueueId);
+        return ended.Count > 0;
     }
 
     public async Task RemoveBatchFromQueueAsync(IEnumerable<Guid> queueIds)
@@ -548,6 +567,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 {
                     await _queueRepository.DeleteAsync(dbItem.Id);
                 }
+
+                await KeepCountedAsync(item);
             }
 
             _logger.LogInformation("Cleared {Count} completed items", completedItems.Count);
@@ -853,6 +874,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             item.ProgressInfo = "Queued";
             item.ErrorMessage = string.Empty;
             item.RetryCount++;
+            item.StopRecordingRequested = false;
             item.NextRetryAt = null; // Clear retry backoff for manual retry
 
             await UpdateQueueItemAsync(item);
@@ -1092,8 +1114,12 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         var current = Math.Max(1, _settings.Bandwidth?.MaxDownloadsAt(usual, now ?? DateTime.Now) ?? usual);
         var last = Interlocked.Exchange(ref _lastDownloadsAtOnce, current);
         if (last != current && (last != 0 || current != usual))
+        {
             _logger.LogInformation("Downloads at once: {Count} ({Why})", current,
                 current == usual ? "the usual number" : "timed limits of Settings → Network");
+            TerminalService.Instance.EnsureSlots(current);
+        }
+
         return current;
     }
 
@@ -1124,17 +1150,17 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             if (!_isProcessing) return;
-            // Get queued items sorted by priority and intelligent domain spreading
+            // Get queued items sorted by priority, then in the order of the list, and intelligent domain spreading
             // Filter out items that are waiting for retry
             var now = DateTime.UtcNow;
+            var heldBatches = HeldBatches();
             var queuedItems = QueueItems
                 .Where(q => q.Status == Models.DownloadStatus.Queued)
                 .Where(q => !_activeDownloads.ContainsKey(q.QueueId))
                 .Where(q => !q.NextRetryAt.HasValue || q.NextRetryAt.Value <= now)
                 .Where(q => q.IsLiveRecording || !IsRateLimited(q.Domain, now))
-                .Where(BatchAllowsStart)
+                .Where(q => q.BatchId is not Guid batchId || !heldBatches.Contains(batchId))
                 .OrderByDescending(q => q.Priority)
-                .ThenBy(q => q.QueuedDate)
                 .ToList();
 
             if (!queuedItems.Any())
@@ -1188,7 +1214,6 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 nextItem = queuedItems
                     .OrderBy(q => domainStats.ContainsKey(q.Domain) ? domainStats[q.Domain] : 0)
                     .ThenByDescending(q => q.Priority)
-                    .ThenBy(q => q.QueuedDate)
                     .FirstOrDefault();
 
                 if (nextItem != null && _throttleService.IsDomainAtLimit(nextItem.Domain))
@@ -1565,6 +1590,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             AutoSubtitles = item.AutoSubtitles,
             CustomDownloadId = item.CustomDownloadId,
             SpeedLimitKbps = item.SpeedLimitKbps,
+            BatchId = item.BatchId,
             Title = item.Title,
             ThumbnailUrl = item.ThumbnailUrl,
             Status = MapToDbStatus(item.Status),
@@ -1599,24 +1625,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     private async Task ReorderQueuePositionsAsync()
     {
-        var itemsToUpdate = new List<DownloadQueueItem>();
-
-        for (int i = 0; i < QueueItems.Count; i++)
-        {
-            var item = QueueItems[i];
-            var dbItem = await _queueRepository.GetByQueueIdAsync(item.QueueId);
-            if (dbItem != null)
-            {
-                dbItem.QueuePosition = i;
-                itemsToUpdate.Add(dbItem);
-            }
-        }
-
-        if (itemsToUpdate.Any())
-        {
-            await _queueRepository.UpdateQueuePositionsAsync(itemsToUpdate);
-            _logger.LogDebug("Updated queue positions for {Count} items", itemsToUpdate.Count);
-        }
+        var order = QueueItems.Select(q => q.QueueId).ToList();
+        await _queueRepository.UpdateQueuePositionsAsync(order);
+        _logger.LogDebug("Saved the order of {Count} queue items", order.Count);
     }
 
     private DownloadItem MapToDownloadItem(DownloadQueueItem dbItem)
@@ -1638,6 +1649,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             AutoSubtitles = dbItem.AutoSubtitles,
             CustomDownloadId = dbItem.CustomDownloadId,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
+            BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
             ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",

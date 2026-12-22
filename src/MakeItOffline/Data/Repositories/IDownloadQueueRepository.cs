@@ -21,6 +21,18 @@ public interface IDownloadQueueRepository
     Task<List<DownloadQueueItem>> GetActiveItemsAsync();
     Task<List<DownloadQueueItem>> GetFailedItemsAsync();
     Task<int> GetCountByStatusAsync(DownloadStatus status);
-    Task UpdateQueuePositionsAsync(List<DownloadQueueItem> items);
+
+    /// <summary>
+    /// Saves the order of the queue: each download's position is its place in <paramref name="order"/>. Only
+    /// positions that changed are written, and nothing else, so a status saved meanwhile stays.
+    /// </summary>
+    Task UpdateQueuePositionsAsync(IReadOnlyList<Guid> order);
     Task<int> GetNextQueuePositionAsync();
+
+    /// <summary>The limits of the batches still in the queue.</summary>
+    Task<List<DownloadBatchState>> GetBatchesAsync();
+
+    /// <summary>Adds or updates a batch's limits.</summary>
+    Task SaveBatchAsync(DownloadBatchState batch);
+    Task DeleteBatchAsync(Guid id);
 }

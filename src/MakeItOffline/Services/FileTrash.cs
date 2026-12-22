@@ -19,14 +19,18 @@ public enum TrashOutcome
 /// <summary>Deletes a file, to the Recycle Bin or Trash where the system allows.</summary>
 public interface IFileTrash
 {
-    /// <summary>Deletes one file. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when it cannot.</summary>
+    /// <summary>
+    /// Deletes one file. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>, and leaves the
+    /// file where it is, when it cannot.
+    /// </summary>
     TrashOutcome Delete(string path);
 }
 
 /// <summary>
 /// Windows: the Recycle Bin, through the shell. macOS: the user's Trash. Linux: the user's Trash
 /// (the freedesktop.org layout that file managers read), when the file is on the same drive as it.
-/// A file on another drive, or a failed move, is deleted for good.
+/// On macOS and Linux a file on another drive is deleted for good. A file that the Recycle Bin or Trash refuses is
+/// not deleted at all: the user was told that it can be brought back.
 /// </summary>
 public sealed class FileTrash : IFileTrash
 {
@@ -56,7 +60,10 @@ public sealed class FileTrash : IFileTrash
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException)
         {
-            _logger.LogWarning("Could not move {File} to the trash, deleting it instead: {Error}", full, ex.Message);
+            _logger.LogWarning("Could not move {File} to the trash, so it is not deleted: {Error}", full, ex.Message);
+            if (ex is ExternalException)
+                throw new IOException(ex.Message, ex);
+            throw;
         }
 
         File.Delete(full);
@@ -135,12 +142,32 @@ public sealed class FileTrash : IFileTrash
             .OrderByDescending(m => m.Length)
             .FirstOrDefault();
 
+    // The shell's file operations stop at 259 characters. Most drives keep a short name for each file and folder.
+    private const int MaxShellPath = 259;
+
+    private static string ShellPath(string full)
+    {
+        if (full.Length <= MaxShellPath)
+            return full;
+        var buffer = new char[full.Length + 8];
+        var length = GetShortPathName(@"\\?\" + full, buffer, (uint)buffer.Length);
+        var shorter = length == 0 || length > buffer.Length ? full : new string(buffer, 0, (int)length);
+        if (shorter.StartsWith(@"\\?\", StringComparison.Ordinal))
+            shorter = shorter[4..];
+        return shorter.Length <= MaxShellPath
+            ? shorter
+            : throw new IOException(Loc.T("FileTrash.PathTooLong"));
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetShortPathNameW")]
+    private static extern uint GetShortPathName(string longPath, [Out] char[] shortPath, uint length);
+
     private static bool WindowsRecycleBin(string full)
     {
         var op = new ShFileOpStruct
         {
             wFunc = FoDelete,
-            pFrom = full + "\0\0",
+            pFrom = ShellPath(full) + "\0\0",
             fFlags = FofAllowUndo | FofNoConfirmation | FofNoErrorUi | FofSilent
         };
         var result = SHFileOperation(ref op);
@@ -148,7 +175,10 @@ public sealed class FileTrash : IFileTrash
             throw new IOException(Loc.F("FileTrash.RecycleBinRefused", result));
         if (op.fAnyOperationsAborted)
             throw new IOException(Loc.T("FileTrash.RecycleBinStopped"));
-        return !File.Exists(full);
+        // It says nothing when the file stayed: a refusal like any other
+        if (File.Exists(full))
+            throw new IOException(Loc.T("FileTrash.RecycleBinStopped"));
+        return true;
     }
 
     private const uint FoDelete = 0x0003;

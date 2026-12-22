@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.28] - 2026-12-22
+
+### Security
+
+- On Windows, a video title with a typographic quote (’) could end the text of a desktop notification early, and a
+  title made for it could run commands on the computer, depending on the language settings of Windows. Titles are no
+  longer part of the notification's script. Notifications also show titles in every alphabet correctly now.
+- **Export settings** no longer writes the list of proxies, which can contain user names and passwords. If you shared a
+  settings file from an earlier version and used a proxy list with passwords, change those passwords.
+
+### Fixed
+
+- **Stop each batch** and a schedule's limits still apply after Jo3ba is closed and opened again, and clearing finished
+  downloads no longer resets them.
+- Moving a download in the queue changes what downloads next. Before, only the list changed.
+- **Download anyway**, **Download** and **Download and watch** work when an earlier download of the video failed or was
+  cancelled; before, nothing happened. If the video is still waiting in the queue, **Download anyway** says so.
+- **Record** starts a recording again after an earlier one failed or was cancelled, and says so when the stream cannot be
+  recorded because it is being downloaded.
+- **Downloads at the same time** in Settings applies at once, also to the number in the queue. More downloads at set
+  hours no longer wait for a terminal.
+- With **Resume unfinished downloads when the app starts** off, unfinished downloads now wait as paused. Before, they
+  started anyway and lost what was already downloaded. Downloads always continue from their unfinished file.
+- A file that the Recycle Bin or Trash refuses is no longer deleted for good. It stays, and Jo3ba tells you.
+- Resetting the Quality, Subtitles, Network or Advanced page keeps your file names. Resetting Network keeps the imported
+  VPN servers usable. Resetting General also changes the language back.
+- Closing Jo3ba during a scheduled check no longer leaves its VPN tunnels running.
+- When Jo3ba cannot start, it shows the error instead of closing without a word.
+
 ## [1.0.0-beta.27] - 2026-12-22
 
 ### Fixed

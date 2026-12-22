@@ -69,6 +69,8 @@ public static class SettingsDefaults
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
+                    download.AudioTracks = defaults.Download.AudioTracks;
+                    download.AudioLanguages = defaults.Download.AudioLanguages;
                     download.EmbedThumbnail = defaults.Download.EmbedThumbnail;
                     download.EmbedMetadata = defaults.Download.EmbedMetadata;
                     download.ConcurrentFragments = defaults.Download.ConcurrentFragments;
@@ -122,13 +124,15 @@ public static class SettingsDefaults
                 {
                     download.CookiesFromBrowser = defaults.Download.CookiesFromBrowser;
                     download.BrowserProfile = defaults.Download.BrowserProfile;
+                    download.CookiesKeyring = defaults.Download.CookiesKeyring;
                 });
                 ResetBandwidth(settings.Bandwidth, defaults.Bandwidth);
                 settings.Proxy = defaults.Proxy;
                 settings.Network = defaults.Network;
                 settings.Mirror = defaults.Mirror;
                 settings.VpnCountries = defaults.VpnCountries;
-                settings.VpnGateways = defaults.VpnGateways;
+                // Only the typed ones go: the imported servers stay, and routes are chosen from this list
+                settings.VpnGateways = VpnRoutes.ManagedGateways(settings);
                 settings.OtherLogins = defaults.OtherLogins;
                 break;
 

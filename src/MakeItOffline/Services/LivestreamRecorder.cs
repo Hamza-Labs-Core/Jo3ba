@@ -48,7 +48,8 @@ public sealed class LivestreamRecorder : ILivestreamRecorder
         _logger.LogInformation("Recording livestream: VideoId={VideoId}, Url={Url}, Status={Status}, Route={Route}, StartsAt={StartsAt}",
             video.Id, video.Url, video.LiveStatus, route ?? "(app default)", video.LiveStartsAt?.ToString("o") ?? "(unknown)");
 
-        await _queue.AddRecordingAsync(video.Url, route, waitForStream, video.LiveStartsAt);
+        if (!await _queue.AddRecordingAsync(video.Url, route, waitForStream, video.LiveStartsAt))
+            return false;
         if (video.Id > 0)
             await _videos.SetLiveRecordingAsync(video.Id, LiveRecordingState.Recording);
         video.LiveRecording = LiveRecordingState.Recording;

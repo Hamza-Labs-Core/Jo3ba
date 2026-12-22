@@ -309,6 +309,15 @@ public partial class QueueViewModel : ViewModelBase
         _mirrorService = mirrorService ?? (settings != null ? new MirrorService(settings, logger) : null);
         _queueItems = _queueManager.QueueItems;
         _maxConcurrentDownloads = _queueManager.MaxConcurrentDownloads;
+        if (settings != null)
+        {
+            // Settings → Downloads has the same number
+            settings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AppSettings.MaxConcurrentDownloads))
+                    Dispatcher.UIThread.Post(() => MaxConcurrentDownloads = settings.MaxConcurrentDownloads);
+            };
+        }
 
         _queueItems.CollectionChanged += OnQueueItemsCollectionChanged;
         foreach (var item in _queueItems)
@@ -475,7 +484,8 @@ public partial class QueueViewModel : ViewModelBase
         }
         else
         {
-            _logger.LogWarning("Cannot resize terminal pool while downloads are active. Pool will be resized after current downloads complete.");
+            // Slots can be added while downloads run; too many do no harm
+            Services.TerminalService.Instance.EnsureSlots(value);
         }
     }
 
@@ -660,7 +670,17 @@ public partial class QueueViewModel : ViewModelBase
             var trimmedUrl = NewUrl.Trim();
             _logger.LogInformation("User chose to download anyway despite duplicates: {Url}", trimmedUrl);
 
+            // Nothing would happen: say so instead of closing as if it was added
+            if (_queueManager.QueueItems.ToList().Any(q => q.Url == trimmedUrl &&
+                    q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused))
+            {
+                _logger.LogInformation("Already in the queue: {Url}", trimmedUrl);
+                DuplicateWarningMessage = Loc.T("Queue.AlreadyInTheQueue");
+                return;
+            }
+
             // Add to queue without checking duplicates again
+            await _queueManager.RemoveEndedAsync(trimmedUrl);
             var route = VpnRoutes.Selection(SelectedVpnRoute);
             if (_duplicateOptions is { } options && (!options.Choices.IsEmpty || !string.IsNullOrWhiteSpace(options.SaveFolder)))
                 await _queueManager.AddToQueueAsync(trimmedUrl, DownloadPriority.Normal, route, SelectedProfile?.Id,
@@ -1639,12 +1659,15 @@ public partial class QueueViewModel : ViewModelBase
         SelectedProfile = choices[0];
     }
 
-    private Task QueueOnRouteAsync(string url, string? route, int? profileId = null)
-        => profileId != null
+    private async Task QueueOnRouteAsync(string url, string? route, int? profileId = null)
+    {
+        await _queueManager.RemoveEndedAsync(url);
+        await (profileId != null
             ? _queueManager.AddToQueueAsync(url, Models.DownloadPriority.Normal, route, profileId)
             : route == null
                 ? _queueManager.AddToQueueAsync(url)
-                : _queueManager.AddToQueueAsync(url, Models.DownloadPriority.Normal, route);
+                : _queueManager.AddToQueueAsync(url, Models.DownloadPriority.Normal, route));
+    }
 
     private async Task QueueBatchOnRouteAsync(List<string> urls, string? route, int? profileId = null)
     {

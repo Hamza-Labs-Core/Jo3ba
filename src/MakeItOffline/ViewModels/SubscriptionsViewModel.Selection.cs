@@ -321,6 +321,7 @@ public partial class SubscriptionsViewModel
 
                 try
                 {
+                    await _queue.RemoveEndedAsync(item.Url);
                     await _queue.AddToQueueAsync(item.Url, Models.DownloadPriority.Normal, item.VpnRoute, item.ProfileId);
                     queued++;
                 }

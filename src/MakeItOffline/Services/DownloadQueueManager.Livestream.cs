@@ -11,7 +11,7 @@ namespace MakeItOffline.Avalonia.Services;
 public partial class DownloadQueueManager
 {
     /// <inheritdoc />
-    public async Task AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt)
+    public async Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt)
     {
         _logger.LogInformation("AddRecordingAsync: URL={Url}, Route={Route}, WaitForStream={Wait}, StartsAt={StartsAt}",
             url, vpnRoute ?? "(app default)", waitForStream, startsAt?.ToString("o") ?? "(unknown)");
@@ -20,29 +20,33 @@ public partial class DownloadQueueManager
         try
         {
             var existing = QueueItems.FirstOrDefault(q => q.Url == url && q.Status != DownloadStatus.Complete);
-            if (existing is { IsLiveRecording: true })
+            if (existing is { IsLiveRecording: true, Status: not (DownloadStatus.Failed or DownloadStatus.Cancelled) })
             {
                 _logger.LogInformation("Already recording {Url}", url);
-                return;
+                return true;
             }
 
             if (existing is { Status: DownloadStatus.Downloading })
             {
                 _logger.LogWarning("Not recording {Url}: it is being downloaded", url);
-                return;
+                return false;
             }
 
             if (existing != null)
             {
-                // A download of the stream waiting in the queue would fail: it becomes the recording
+                // A download of the stream waiting in the queue would fail: it becomes the recording. A recording
+                // that failed or was cancelled starts again.
                 existing.IsLiveRecording = true;
                 existing.IsWaitingForStream = waitForStream;
                 existing.LiveStartsAt = startsAt;
                 existing.Status = DownloadStatus.Queued;
                 existing.NextRetryAt = null;
+                existing.ErrorMessage = string.Empty;
+                existing.Progress = 0;
+                existing.StopRecordingRequested = false;
                 existing.ProgressInfo = existing.RecordingText ?? "Recording queued";
                 await UpdateQueueItemAsync(existing);
-                _logger.LogInformation("Queued download of {Url} turned into a recording", url);
+                _logger.LogInformation("Queue item of {Url} is now a waiting recording", url);
             }
             else
             {
@@ -70,6 +74,7 @@ public partial class DownloadQueueManager
 
             if (!_isProcessing && !_pausedByUser)
                 await StartQueueAsync();
+            return true;
         }
         finally
         {

@@ -1275,6 +1275,7 @@ public partial class LibraryViewModel : ViewModelBase
             var queueManager = App.ServiceProvider?.GetService<IDownloadQueueManager>();
             if (queueManager != null)
             {
+                await queueManager.RemoveEndedAsync(video.Url);
                 await queueManager.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
                 _logger.LogInformation("Video added to queue: {Title}", video.Title);
             }

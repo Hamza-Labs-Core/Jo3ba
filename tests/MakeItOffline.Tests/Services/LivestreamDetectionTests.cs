@@ -224,7 +224,11 @@ public sealed class LivestreamDetectionTests : IDisposable
             CreatedAt = DateTime.UtcNow
         });
         var queue = new Mock<IDownloadQueueManager>();
+        (await new LivestreamRecorder(queue.Object, _videos).RecordAsync(video)).Should().BeFalse("the queue did not take it");
+        (await _videos.GetByIdAsync(video.Id))!.LiveRecording.Should().NotBe(LiveRecordingState.Recording);
 
+        queue.Invocations.Clear();
+        queue.Setup(q => q.AddRecordingAsync(video.Url, "Proton 3", true, Release)).ReturnsAsync(true);
         (await new LivestreamRecorder(queue.Object, _videos).RecordAsync(video)).Should().BeTrue();
 
         queue.Verify(q => q.AddRecordingAsync(video.Url, "Proton 3", true, Release), Times.Once);

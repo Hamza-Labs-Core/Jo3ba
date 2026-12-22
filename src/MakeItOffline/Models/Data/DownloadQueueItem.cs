@@ -40,6 +40,9 @@ public class DownloadQueueItem
 
     /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
     public int? SpeedLimitKbps { get; set; }
+
+    /// <summary>The batch it was queued in, see <see cref="DownloadBatchState"/>; null for a single download. Added by SchemaRepair.</summary>
+    public Guid? BatchId { get; set; }
     public string? OutputFilePath { get; set; }
     public string? Title { get; set; }
     public string? ThumbnailUrl { get; set; }

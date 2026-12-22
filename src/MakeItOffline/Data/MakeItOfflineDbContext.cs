@@ -32,6 +32,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<DownloadHistory> DownloadHistories { get; set; } = null!;
     public DbSet<ErrorLog> ErrorLogs { get; set; } = null!;
     public DbSet<DownloadQueueItem> DownloadQueue { get; set; } = null!;
+    public DbSet<DownloadBatchState> DownloadBatches { get; set; } = null!;
     public DbSet<DownloadProfile> DownloadProfiles { get; set; } = null!;
     public DbSet<Models.Search.SavedSearch> SavedSearches { get; set; } = null!;
     public DbSet<Models.Search.SearchHistory> SearchHistories { get; set; } = null!;
@@ -375,6 +376,13 @@ public class MakeItOfflineDbContext : DbContext
 
             // Composite index for efficient queue queries (priority + position)
             entity.HasIndex(e => new { e.Status, e.Priority, e.QueuePosition });
+        });
+
+        // The queue makes the ids of batches itself
+        modelBuilder.Entity<DownloadBatchState>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
         });
 
         // DownloadProfile configuration

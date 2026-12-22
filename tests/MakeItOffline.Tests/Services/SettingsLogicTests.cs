@@ -346,19 +346,37 @@ public class SettingsDefaultsTests
         settings.Download.CookiesFromBrowser.Should().Be("firefox", "cookies are on the Network page");
     }
 
+    [Theory]
+    [InlineData(SettingsSection.Quality)]
+    [InlineData(SettingsSection.Subtitles)]
+    [InlineData(SettingsSection.Network)]
+    [InlineData(SettingsSection.Advanced)]
+    public void ResettingAnotherPage_ShouldKeepTheFileNames(SettingsSection section)
+    {
+        var settings = new AppSettings();
+        settings.Download.FileNames.Template = "%(title)s mine.%(ext)s";
+
+        SettingsDefaults.Reset(settings, section);
+
+        settings.Download.FileNames.Template.Should().Be("%(title)s mine.%(ext)s");
+    }
+
     [Fact]
     public void ResetNetwork_ShouldKeepImportedVpnServers()
     {
         var settings = new AppSettings { VpnCountries = "US", VpnGateways = "A=socks5h://127.0.0.1:1" };
-        settings.ManagedVpnRoutes.Add(new ManagedVpnRoute { Name = "imported" });
+        settings.ManagedVpnRoutes.Add(new ManagedVpnRoute { Name = "imported", Port = 25001 });
+        settings.VpnGateways += $"\nimported={settings.ManagedVpnRoutes[0].Endpoint}";
+        settings.Download.CookiesKeyring = "kwallet";
         settings.Bandwidth.LimitEnabled = true;
         var bandwidth = settings.Bandwidth;
 
         SettingsDefaults.Reset(settings, SettingsSection.Network);
 
         settings.VpnCountries.Should().BeEmpty();
-        settings.VpnGateways.Should().BeEmpty();
+        settings.VpnGateways.Should().Be($"imported={settings.ManagedVpnRoutes[0].Endpoint}", "only typed gateways go; routes are chosen from this list");
         settings.ManagedVpnRoutes.Should().ContainSingle();
+        settings.Download.CookiesKeyring.Should().Be(new AppSettings().Download.CookiesKeyring);
         settings.Bandwidth.Should().BeSameAs(bandwidth, "services hold on to it");
         settings.Bandwidth.LimitEnabled.Should().BeFalse();
     }

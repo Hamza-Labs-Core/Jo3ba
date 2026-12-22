@@ -262,8 +262,39 @@ public sealed class DesktopNotificationTests
     [Fact]
     public void Scripts_ShouldEscapeTheText()
     {
-        WindowsToastNotifier_BuildScript("It's <b> & \"x\"", "body").Should().Contain("It&apos;s &lt;b&gt; &amp; &quot;x&quot;");
+        ToastXml(WindowsToastNotifier_BuildScript("It's <b> & \"x\"", "body")).Should().Contain("It&apos;s &lt;b&gt; &amp; &quot;x&quot;");
         MacScript("a \"quoted\" title", "b\\c").Should().Be("display notification \"b\\\\c\" with title \"a \\\"quoted\\\" title\"\n");
+    }
+
+    private const string HostileTitle = "x\u2019); 'INJECTED' #\u2018 \u201A \u201B ' $(1) ` \u0001 مرحبا 日本語";
+
+    private static string ToastXml(string script) => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(
+        System.Text.RegularExpressions.Regex.Match(script, @"FromBase64String\('(?<b>[A-Za-z0-9+/=]+)'\)").Groups["b"].Value));
+
+    [Fact]
+    public void WindowsScript_ShouldNotContainAnyTextOfTheVideo()
+    {
+        var script = WindowsToastNotifier_BuildScript(HostileTitle, HostileTitle);
+
+        script.Should().NotContain("INJECTED").And.MatchRegex(@"\A[\x00-\x7F]*\z", "PowerShell reads its input in the console's code page");
+        ToastXml(script).Should().Contain("مرحبا 日本語").And.NotContain("\u0001");
+    }
+
+    [Fact]
+    public async Task WindowsScript_ShouldGiveWindowsTheTitleAndRunNothingFromIt()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        // The real script up to where the toast is made: nothing is shown
+        var script = WindowsToastNotifier_BuildScript(HostileTitle, "body");
+        var load = script[..script.IndexOf("$toast =", StringComparison.Ordinal)] +
+                   "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($xml.GetElementsByTagName('text').Item(0).InnerText))\nexit 0\n";
+        var (code, output, error) = await DesktopNotifiers.RunAsync("powershell.exe", load, TimeSpan.FromSeconds(60),
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-");
+
+        code.Should().Be(0, error);
+        System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(output.Trim())).Should().Be(HostileTitle.Replace("\u0001", ""));
     }
 
 #pragma warning disable CA1416 // Only builds the script text; nothing runs

@@ -703,8 +703,7 @@ public partial class DownloadService
                 }
 
                 // Check if there's a partial file we can resume from
-                if (_settings.AutoResumeEnabled &&
-                    !string.IsNullOrEmpty(videoEntity.PartialFilePath) &&
+                if (!string.IsNullOrEmpty(videoEntity.PartialFilePath) &&
                     File.Exists(videoEntity.PartialFilePath))
                 {
                     var partialFileInfo = new FileInfo(videoEntity.PartialFilePath);
@@ -961,15 +960,8 @@ public partial class DownloadService
 
             // A crash can leave the database with only a predicted path. Let yt-dlp
             // find the partials using the output template and selected formats.
-            if (_settings.AutoResumeEnabled)
-            {
-                options.AddCustomOption("--no-force-overwrites", true);
-                options.AddCustomOption("--continue", true);
-            }
-            else
-            {
-                options.AddCustomOption("--no-continue", true);
-            }
+            options.AddCustomOption("--no-force-overwrites", true);
+            options.AddCustomOption("--continue", true);
 
             ApplyDownloadSections(options, item.DownloadSections);
 
@@ -1367,10 +1359,8 @@ public partial class DownloadService
 
                         restarts++;
                         _logger.LogWarning("Event: {Event}, DownloadId={DownloadId}, Url={Url}, Restart={Restart}/{MaxRestarts}, Resume={Resume}",
-                            LogEvents.DownloadStallRestart, downloadId, item.Url, restarts, maxRestarts, _settings.AutoResumeEnabled);
-                        terminal.AppendLine(_settings.AutoResumeEnabled
-                            ? $"Restarting the stalled download ({restarts} of {maxRestarts}); it continues from its part file..."
-                            : $"Restarting the stalled download ({restarts} of {maxRestarts})...");
+                            LogEvents.DownloadStallRestart, downloadId, item.Url, restarts, maxRestarts, true);
+                        terminal.AppendLine($"Restarting the stalled download ({restarts} of {maxRestarts}); it continues from its part file...");
                         item.ProgressInfo = $"Stalled: restarting ({restarts}/{maxRestarts})...";
                         downloadStartUtc = DateTime.UtcNow;
                         run = await RunOnceAsync();
@@ -1409,7 +1399,7 @@ public partial class DownloadService
                     }
 
                     // A restart without resume would replace the parts of a finished file that could not be checked
-                    if (attempt.Success || restartedRange || !_settings.AutoResumeEnabled || item.IsLiveRecording ||
+                    if (attempt.Success || restartedRange || item.IsLiveRecording ||
                         item.StopRecordingRequested || item.KeepUnprovenFiles || !YtDlpOutput.IsRangeRejected(attempt.ErrorOutput))
                         return attempt;
 
@@ -1649,15 +1639,8 @@ public partial class DownloadService
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyPickedChoices(mirrorOptions, item, _logger);
                     ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);
-                    if (_settings.AutoResumeEnabled)
-                    {
-                        mirrorOptions.AddCustomOption("--no-force-overwrites", true);
-                        mirrorOptions.AddCustomOption("--continue", true);
-                    }
-                    else
-                    {
-                        mirrorOptions.AddCustomOption("--no-continue", true);
-                    }
+                    mirrorOptions.AddCustomOption("--no-force-overwrites", true);
+                    mirrorOptions.AddCustomOption("--continue", true);
                     ApplyDownloadSections(mirrorOptions, item.DownloadSections);
                     if (usedFallback)
                     {

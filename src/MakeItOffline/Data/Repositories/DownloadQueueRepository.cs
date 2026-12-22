@@ -129,14 +129,53 @@ public class DownloadQueueRepository : IDownloadQueueRepository
             .CountAsync();
     }
 
-    public async Task UpdateQueuePositionsAsync(List<DownloadQueueItem> items)
+    public async Task UpdateQueuePositionsAsync(IReadOnlyList<Guid> order)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        foreach (var item in items)
+        var saved = await context.DownloadQueue
+            .AsNoTracking()
+            .Select(q => new { q.Id, q.QueueId, q.QueuePosition })
+            .ToDictionaryAsync(q => q.QueueId);
+
+        for (var position = 0; position < order.Count; position++)
         {
-            context.DownloadQueue.Update(item);
+            if (!saved.TryGetValue(order[position], out var row) || row.QueuePosition == position)
+                continue;
+
+            // Only this column: the whole row could undo a status that a download saved meanwhile
+            var item = new DownloadQueueItem { Id = row.Id, QueueId = row.QueueId, QueuePosition = position };
+            context.DownloadQueue.Attach(item);
+            context.Entry(item).Property(q => q.QueuePosition).IsModified = true;
         }
+
         await context.SaveChangesAsync();
+    }
+
+    public async Task<List<DownloadBatchState>> GetBatchesAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.DownloadBatches.AsNoTracking().ToListAsync();
+    }
+
+    public async Task SaveBatchAsync(DownloadBatchState batch)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var saved = await context.DownloadBatches.FindAsync(batch.Id);
+        if (saved == null)
+            context.DownloadBatches.Add(batch);
+        else
+            context.Entry(saved).CurrentValues.SetValues(batch);
+        await context.SaveChangesAsync();
+    }
+
+    public async Task DeleteBatchAsync(Guid id)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        if (await context.DownloadBatches.FindAsync(id) is { } saved)
+        {
+            context.DownloadBatches.Remove(saved);
+            await context.SaveChangesAsync();
+        }
     }
 
     public async Task<int> GetNextQueuePositionAsync()
