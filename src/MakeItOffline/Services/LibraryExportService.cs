@@ -1159,6 +1159,7 @@ public class LibraryExportService : ILibraryExportService
         channel.DontCheck = export.DontCheck;
         channel.DontDownload = export.DontDownload;
         channel.LastChecked = export.LastChecked;
+        channel.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         channel.CreatedAt = export.CreatedAt;
         ApplyFolderUrlsAndRoute(export, channel, replace: true);
     }
@@ -1214,6 +1215,7 @@ public class LibraryExportService : ILibraryExportService
         playlist.DontCheck = export.DontCheck;
         playlist.DontDownload = export.DontDownload;
         playlist.LastChecked = export.LastChecked;
+        playlist.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         playlist.CreatedAt = export.CreatedAt;
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder))
             playlist.DownloadFolder = export.DownloadFolder;

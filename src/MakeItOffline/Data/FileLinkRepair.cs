@@ -19,6 +19,12 @@ public sealed class SubscriptionFileCheck
 
     internal ChannelFileFolders? Folders { get; set; }
 
+    /// <summary>
+    /// The library rows, by video ID, whose address is not the usual watch address (short links, extra parameters).
+    /// Read once per check: looking for them again for every video would scan the library thousands of times.
+    /// </summary>
+    internal ILookup<string, int>? OtherLinks { get; set; }
+
     internal bool IsUnverified(Video video) =>
         video.ChannelId is int channel && !string.IsNullOrEmpty(video.FilePath) &&
         string.IsNullOrEmpty(video.InfoJsonPath) &&

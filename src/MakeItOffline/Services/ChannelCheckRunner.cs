@@ -224,7 +224,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
                 _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.NewVideosFound, foundData(newVideoCount));
 
             // The OS notification counts the videos rules queued too: they are new as well
-            var foundCount = newVideoCount + (applied?.ToDownload.Count ?? 0);
+            // Older videos held back are not news
+            var foundCount = result.NewVideos.Count(v => !v.IsHeldOlderVideo) + (applied?.ToDownload.Count ?? 0);
             if (foundCount > 0)
                 RaiseNewVideosFound(name, foundCount);
 

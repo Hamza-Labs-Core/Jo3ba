@@ -305,8 +305,10 @@ public class BackgroundPollingService : IDisposable
 
             _logger.LogInformation("Background polling completed: Found {Count} new videos, queued {QueuedCount} for download in {Duration}s",
                 count, queuedCount, stopwatch.Elapsed.TotalSeconds);
-            if (count > 0)
-                ChannelCheckRunner.RaiseNewVideosFound("your subscriptions", count);
+            // Older videos held back from automatic downloads are not news
+            var newCount = newVideosList.FindAll(v => !v.IsHeldOlderVideo).Count;
+            if (newCount > 0)
+                ChannelCheckRunner.RaiseNewVideosFound("your subscriptions", newCount);
         }
         catch (Exception ex)
         {

@@ -69,26 +69,26 @@ public class PlaylistItemsTests
         var options = new OptionSet();
         var range = PlaylistRange.Of(null, null, null, "1,3,5-7");
 
-        range.ApplyTo(options, 200);
+        range.ApplyTo(options);
 
         YtDlpArgs.Values(options, "--playlist-items").Should().Equal("1,3,5-7");
         YtDlpArgs.Values(options, "--playlist-start").Should().BeEmpty();
         YtDlpArgs.Values(options, "--playlist-end").Should().BeEmpty();
         range.HasItems.Should().BeTrue();
-        range.Arguments(200).Should().Be("--playlist-items 1,3,5-7");
+        range.Arguments.Should().Be("--playlist-items 1,3,5-7");
     }
 
     [Fact]
-    public void ApplyTo_AnUnusableStoredList_ReadsTheUsualItems()
+    public void ApplyTo_AnUnusableStoredList_ReadsTheWholeList()
     {
         var options = new OptionSet();
         var range = new PlaylistRange(null, null, null, "1;3");
 
-        range.ApplyTo(options, 200);
+        range.ApplyTo(options);
 
         range.HasItems.Should().BeFalse();
         YtDlpArgs.Values(options, "--playlist-items").Should().BeEmpty();
-        YtDlpArgs.Values(options, "--playlist-end").Should().Equal("200");
+        YtDlpArgs.Values(options, "--playlist-end").Should().BeEmpty();
     }
 
     [Theory]
@@ -100,9 +100,9 @@ public class PlaylistItemsTests
     {
         var range = PlaylistRange.Of(null, null, null, items);
 
-        range.ItemCount(200).Should().Be(count);
+        range.ItemCount().Should().Be(count);
         range.FirstItem.Should().Be(first);
-        range.LastItem(200).Should().Be(last);
+        range.LastItem.Should().Be(last);
     }
 
     [Fact]

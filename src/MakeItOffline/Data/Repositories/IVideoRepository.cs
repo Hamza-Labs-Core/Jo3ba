@@ -187,6 +187,8 @@ public interface IVideoRepository
     Task<int> SetThumbnailsIfMissingAsync(IReadOnlyCollection<(int VideoId, string? Url, string? FilePath)> thumbnails);
 
     /// <summary>Saves what became of recording a video's stream.</summary>
+    /// <summary>Keeps automatic downloads away from these older videos; they can still be downloaded by hand.</summary>
+    Task HoldOlderVideosAsync(IReadOnlyCollection<int> videoIds);
     Task SetLiveRecordingAsync(int videoId, LiveRecordingState state);
 
     /// <summary>

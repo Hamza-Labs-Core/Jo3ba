@@ -306,6 +306,8 @@ public class ChannelRepository : IChannelRepository
         context.Entry(channel).Property(item => item.PlaylistEnd).IsModified = false;
         context.Entry(channel).Property(item => item.MaxNewDownloads).IsModified = false;
         context.Entry(channel).Property(item => item.PlaylistItems).IsModified = false;
+        // Only SetWholeListReadAsync changes it
+        context.Entry(channel).Property(item => item.WholeListRead).IsModified = false;
         await context.SaveChangesAsync();
         return channel;
     }
@@ -317,6 +319,13 @@ public class ChannelRepository : IChannelRepository
             .SetProperty(channel => channel.LastChecked, checkedAt)
             .SetProperty(channel => channel.LastCheckError, error)
             .SetProperty(channel => channel.LastCheckWarnings, warnings));
+    }
+
+    public async Task SetWholeListReadAsync(int id)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Channels.Where(channel => channel.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(channel => channel.WholeListRead, true));
     }
 
     public async Task DeleteAsync(int id)

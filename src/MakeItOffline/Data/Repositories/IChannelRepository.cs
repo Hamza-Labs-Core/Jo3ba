@@ -31,6 +31,8 @@ public interface IChannelRepository
     Task<Channel> AddAsync(Channel channel);
     Task<Channel> UpdateAsync(Channel channel);
     Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null);
+    /// <summary>A check read the whole list, so nothing is left from when checks read only its first items.</summary>
+    Task SetWholeListReadAsync(int id);
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(string url);
     Task<int> GetTotalCountAsync();

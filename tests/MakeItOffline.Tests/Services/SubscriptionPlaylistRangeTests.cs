@@ -74,7 +74,7 @@ public sealed class SubscriptionPlaylistRangeTests : IDisposable
     }
 
     [Fact]
-    public async Task ChannelCheck_WithoutARange_ReadsTheUsual200Items()
+    public async Task ChannelCheck_WithoutARange_ReadsTheWholeList()
     {
         var channel = await AddChannelAsync();
         var runner = Returning(Ids);
@@ -85,7 +85,7 @@ public sealed class SubscriptionPlaylistRangeTests : IDisposable
         result.NewVideos.Should().HaveCount(5);
         var fetch = runner.FetchCalls.Single().Options!;
         YtDlpArgs.Values(fetch, "--playlist-start").Should().BeEmpty();
-        YtDlpArgs.Values(fetch, "--playlist-end").Should().Equal("200");
+        YtDlpArgs.Values(fetch, "--playlist-end").Should().BeEmpty();
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class SubscriptionPlaylistRangeTests : IDisposable
 
         runner.FetchCalls.Should().HaveCount(3).And.OnlyContain(call =>
             YtDlpArgs.Values(call.Options!, "--playlist-start").SequenceEqual(new[] { "3" }) &&
-            YtDlpArgs.Values(call.Options!, "--playlist-end").SequenceEqual(new[] { "202" }));
+            YtDlpArgs.Values(call.Options!, "--playlist-end").Count == 0);
     }
 
     [Fact]

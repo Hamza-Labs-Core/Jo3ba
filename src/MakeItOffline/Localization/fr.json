@@ -2860,7 +2860,7 @@
   "PlaylistRange.MaxNewName": "Plage de la playlist nombre maximal de nouvelles vidéos par vérification",
   "PlaylistRange.MaxNewShort": "Nouvelles vidéos par vérification",
   "PlaylistRange.FirstItem": "Premier",
-  "PlaylistRange.UsualNumber": "Habituel",
+  "PlaylistRange.LastItem": "Dernier",
   "PlaylistRange.NoLimit": "Aucune limite",
   "PlaylistRange.UseProfile": "Utiliser celle du profil",
   "PlaylistRange.OutOfRange": "Les numéros d'élément et les nombres vont de 1 à {0}.",
