@@ -2860,7 +2860,7 @@
   "PlaylistRange.MaxNewName": "Playlist range most new videos per check",
   "PlaylistRange.MaxNewShort": "New videos per check",
   "PlaylistRange.FirstItem": "First",
-  "PlaylistRange.UsualNumber": "Usual",
+  "PlaylistRange.LastItem": "Last",
   "PlaylistRange.NoLimit": "No limit",
   "PlaylistRange.UseProfile": "Use the profile's",
   "PlaylistRange.OutOfRange": "Item numbers and counts go from 1 to {0}.",

@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.23.
+This guide covers Jo3ba 1.0.0-beta.24.
 
 ## Contents
 
@@ -814,6 +814,10 @@ In **Settings → Subscriptions**:
   minutes.
 
 ### Playlist ranges
+
+A check reads the whole channel or playlist. Versions up to 1.0.0-beta.23 stopped after the first 200 videos, so the
+first full check of a channel or playlist you already had also lists its older videos. Those are not downloaded
+automatically; download them yourself, for example with **Download All**. Videos added later download as usual.
 
 **More → Playlist range…** in the **⋯** menu of a channel or playlist limits what a check reads and takes:
 

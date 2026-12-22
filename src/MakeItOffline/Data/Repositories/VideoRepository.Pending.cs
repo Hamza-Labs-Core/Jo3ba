@@ -47,10 +47,17 @@ public partial class VideoRepository
 
         // Check short links and URLs with extra parameters. A playlist parameter can also
         // contain the ID, so verify the video itself before linking an alternate row.
-        var links = await videos.Where(v => v.Id != (primary == null ? 0 : primary.Id) && v.Url.Contains(videoId))
-            .Select(v => new { v.Id, v.Url }).ToListAsync();
-        var alternateIds = links.Where(link => DuplicateDetectionService.ExtractId(link.Url) == videoId)
-            .Select(link => link.Id).ToList();
+        const string watchUrl = "https://www.youtube.com/watch?v=";
+        check.OtherLinks ??= (await videos.Where(v => v.Url.Length != watchUrl.Length + 11 || !v.Url.StartsWith(watchUrl))
+                .Select(v => new { v.Id, v.Url }).ToListAsync())
+            .Select(link => (link.Id, VideoId: DuplicateDetectionService.ExtractId(link.Url)))
+            .Where(link => !string.IsNullOrEmpty(link.VideoId))
+            .ToLookup(link => link.VideoId!, link => link.Id, StringComparer.Ordinal);
+        var primaryId = primary?.Id ?? 0;
+        var alternateIds = check.OtherLinks[videoId].Where(id => id != primaryId).ToList();
+        // The same address more than once
+        if (primary != null)
+            alternateIds.AddRange(await videos.Where(v => v.Url == url && v.Id != primaryId).Select(v => v.Id).ToListAsync());
         if (alternateIds.Count > 0)
         {
             var alternates = await videos.Where(v => alternateIds.Contains(v.Id))

@@ -14,7 +14,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// channel.
 /// <list type="bullet">
 /// <item><see cref="Start"/>: the first item read (yt-dlp --playlist-start); empty starts at 1.</item>
-/// <item><see cref="End"/>: the last item read (yt-dlp --playlist-end); empty reads the usual number of items.</item>
+/// <item><see cref="End"/>: the last item read (yt-dlp --playlist-end); empty reads to the end of the list.</item>
 /// <item><see cref="Items"/>: a list of items and ranges such as <c>1,3,5-7</c> (yt-dlp --playlist-items), read
 /// instead of <see cref="Start"/> to <see cref="End"/>; the two cannot be used together. The list names exactly
 /// what is read, in its own order, so "stop checking after N known videos" is off with it.</item>
@@ -151,16 +151,16 @@ public sealed record PlaylistRange(int? Start, int? End, int? MaxNew, string? It
     public int FirstItem => ValidSpans?.Min(s => s.From) ?? Start ?? 1;
 
     /// <summary>
-    /// The last item a check reads: the highest of the item list, else <see cref="End"/>, else
-    /// <paramref name="usualCount"/> items from the first.
+    /// The last item a check reads: the highest of the item list, else <see cref="End"/>, else null, to the end of
+    /// the list.
     /// </summary>
-    public int LastItem(int usualCount) => ValidSpans?.Max(s => s.To) ?? End ?? FirstItem - 1 + usualCount;
+    public int? LastItem => ValidSpans?.Max(s => s.To) ?? End;
 
-    /// <summary>How many items a check reads at most: the items of the list once each, else from first to last.</summary>
-    public int ItemCount(int usualCount)
+    /// <summary>How many items a check reads at most: the items of the list once each, else from first to last; null without an end.</summary>
+    public int? ItemCount()
     {
         if (ValidSpans is not { } spans)
-            return Math.Max(0, LastItem(usualCount) - FirstItem + 1);
+            return End is int end ? Math.Max(0, end - FirstItem + 1) : null;
 
         // Items named twice ("1-5,3") are read once: count the merged spans
         var count = 0;
@@ -178,9 +178,9 @@ public sealed record PlaylistRange(int? Start, int? End, int? MaxNew, string? It
 
     /// <summary>
     /// Asks yt-dlp for only the items of the range: the item list (--playlist-items), else from the first item to the
-    /// last (--playlist-start, --playlist-end), <paramref name="usualCount"/> items when it has no end.
+    /// last (--playlist-start, --playlist-end), the whole list when it is empty.
     /// </summary>
-    public void ApplyTo(OptionSet options, int usualCount)
+    public void ApplyTo(OptionSet options)
     {
         if (ValidSpans != null)
         {
@@ -188,16 +188,16 @@ public sealed record PlaylistRange(int? Start, int? End, int? MaxNew, string? It
             return;
         }
 
-#pragma warning disable CS0618 // yt-dlp still takes --playlist-start/--playlist-end, and checks always sent --playlist-end
+#pragma warning disable CS0618 // yt-dlp still takes --playlist-start/--playlist-end
         options.PlaylistStart = Start;
-        options.PlaylistEnd = LastItem(usualCount);
+        options.PlaylistEnd = End;
 #pragma warning restore CS0618
     }
 
     /// <summary>The yt-dlp options <see cref="ApplyTo"/> adds, for the log.</summary>
-    public string Arguments(int usualCount) => ValidSpans != null
+    public string Arguments => ValidSpans != null
         ? $"--playlist-items {Items}"
-        : $"--playlist-start {FirstItem} --playlist-end {LastItem(usualCount)}";
+        : $"--playlist-start {FirstItem}" + (End is int end ? $" --playlist-end {end}" : string.Empty);
 
     /// <summary>
     /// The "stop after N known videos" limit a check with this range uses: off (0) with an item list, which names

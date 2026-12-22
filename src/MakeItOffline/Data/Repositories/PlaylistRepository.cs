@@ -230,6 +230,8 @@ public class PlaylistRepository : IPlaylistRepository
         context.Entry(playlist).Property(item => item.PlaylistEnd).IsModified = false;
         context.Entry(playlist).Property(item => item.MaxNewDownloads).IsModified = false;
         context.Entry(playlist).Property(item => item.PlaylistItems).IsModified = false;
+        // Only SetWholeListReadAsync changes it
+        context.Entry(playlist).Property(item => item.WholeListRead).IsModified = false;
         await context.SaveChangesAsync();
         return playlist;
     }
@@ -241,6 +243,13 @@ public class PlaylistRepository : IPlaylistRepository
             .SetProperty(playlist => playlist.LastChecked, checkedAt)
             .SetProperty(playlist => playlist.LastCheckError, error)
             .SetProperty(playlist => playlist.LastCheckWarnings, warnings));
+    }
+
+    public async Task SetWholeListReadAsync(int id)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Playlists.Where(playlist => playlist.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.WholeListRead, true));
     }
 
     public async Task DeleteAsync(int id)

@@ -429,6 +429,8 @@ public partial class VideoRepository : IVideoRepository
         context.Entry(video).State = EntityState.Modified;
         // A check or metadata update may have loaded this video before the alarm was changed.
         context.Entry(video).Property(v => v.LiveAlarmOverride).IsModified = false;
+        // Only HoldOlderVideosAsync changes it
+        context.Entry(video).Property(v => v.IsHeldOlderVideo).IsModified = false;
 
         if (video.SubtitleFiles != null && video.SubtitleFiles.Count > 0)
         {
@@ -1125,6 +1127,16 @@ public partial class VideoRepository : IVideoRepository
         if (changed > 0)
             _cacheService?.InvalidateGroup("videos");
         return changed;
+    }
+
+    public async Task HoldOlderVideosAsync(IReadOnlyCollection<int> videoIds)
+    {
+        if (videoIds.Count == 0)
+            return;
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Videos.Where(v => videoIds.Contains(v.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.IsHeldOlderVideo, true));
+        _cacheService?.InvalidateGroup("videos");
     }
 
     public async Task SetLiveRecordingAsync(int videoId, LiveRecordingState state)

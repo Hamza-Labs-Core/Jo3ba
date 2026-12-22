@@ -2860,7 +2860,7 @@
   "PlaylistRange.MaxNewName": "نطاق قائمة التشغيل أقصى عدد من الفيديوهات الجديدة في كل فحص",
   "PlaylistRange.MaxNewShort": "فيديوهات جديدة في كل فحص",
   "PlaylistRange.FirstItem": "الأول",
-  "PlaylistRange.UsualNumber": "المعتاد",
+  "PlaylistRange.LastItem": "الأخير",
   "PlaylistRange.NoLimit": "بلا حد",
   "PlaylistRange.UseProfile": "استخدم ما في الملف الشخصي",
   "PlaylistRange.OutOfRange": "أرقام العناصر والأعداد من 1 إلى {0}.",

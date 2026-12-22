@@ -2860,7 +2860,7 @@
   "PlaylistRange.MaxNewName": "Playlist-Bereich höchstens neue Videos pro Prüfung",
   "PlaylistRange.MaxNewShort": "Neue Videos pro Prüfung",
   "PlaylistRange.FirstItem": "Erster",
-  "PlaylistRange.UsualNumber": "Üblich",
+  "PlaylistRange.LastItem": "Letztes",
   "PlaylistRange.NoLimit": "Keine Grenze",
   "PlaylistRange.UseProfile": "Die des Profils verwenden",
   "PlaylistRange.OutOfRange": "Eintragsnummern und Anzahlen reichen von 1 bis {0}.",

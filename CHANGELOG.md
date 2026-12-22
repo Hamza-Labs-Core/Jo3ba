@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.24] - 2026-12-21
+
+### Changed
+
+- Checks read the whole channel or playlist. Until now they stopped after the first 200 videos, so older ones were
+  never listed and kept no thumbnail. To read less, set **To item** in **More → Playlist range…**.
+- The first full check of a channel or playlist you already had lists its older videos without downloading them
+  automatically: whatever is past the first 200 waits until you download it yourself. Videos added later download as
+  usual, and a channel or playlist you add from now on has no such limit.
+
+### Fixed
+
+- Checking a long list no longer searches the whole library again for every video in it.
+
 ## [1.0.0-beta.23] - 2026-12-21
 
 ### Fixed

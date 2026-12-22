@@ -247,9 +247,15 @@ public class Video
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
 
+    /// <summary>
+    /// An older video found when checks began to read whole lists (<see cref="Services.OlderVideoHold"/>): automatic
+    /// downloads leave it alone, and it can be downloaded by hand. Added by SchemaRepair.
+    /// </summary>
+    public bool IsHeldOlderVideo { get; set; }
+
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }
-    [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload;
+    [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload || IsHeldOlderVideo;
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }
 

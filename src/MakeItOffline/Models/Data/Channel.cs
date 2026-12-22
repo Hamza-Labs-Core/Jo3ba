@@ -79,7 +79,7 @@ public partial class Channel : ObservableObject
     /// </summary>
     public int? PlaylistStart { get; set; }
 
-    /// <summary>The last item of the list a check reads (yt-dlp --playlist-end). Null reads the usual number of items.</summary>
+    /// <summary>The last item of the list a check reads (yt-dlp --playlist-end). Null reads to the end of the list.</summary>
     public int? PlaylistEnd { get; set; }
 
     /// <summary>At most this many new videos are taken by one check, the newest first (like yt-dlp --max-downloads).</summary>
@@ -90,6 +90,12 @@ public partial class Channel : ObservableObject
     /// <see cref="PlaylistStart"/> to <see cref="PlaylistEnd"/>. Null reads from one item to another.
     /// </summary>
     public string? PlaylistItems { get; set; }
+
+    /// <summary>
+    /// Nothing is left of the time when checks read only the first 200 items: true for a channel added since, and once a
+    /// check read the whole list (<see cref="Services.OlderVideoHold"/>). Added by SchemaRepair as false.
+    /// </summary>
+    public bool WholeListRead { get; set; } = true;
 
     // Subscription settings
     public bool IsSubscribed { get; set; }

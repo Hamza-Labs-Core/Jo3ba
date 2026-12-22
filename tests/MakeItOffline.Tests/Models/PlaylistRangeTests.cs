@@ -32,14 +32,14 @@ public class PlaylistRangeTests
     }
 
     [Fact]
-    public void ApplyTo_WithoutARange_ReadsTheUsualNumberOfItems()
+    public void ApplyTo_WithoutARange_ReadsTheWholeList()
     {
         var options = new OptionSet();
 
-        PlaylistRange.None.ApplyTo(options, 200);
+        PlaylistRange.None.ApplyTo(options);
 
         YtDlpArgs.Values(options, "--playlist-start").Should().BeEmpty();
-        YtDlpArgs.Values(options, "--playlist-end").Should().Equal("200");
+        YtDlpArgs.Values(options, "--playlist-end").Should().BeEmpty();
     }
 
     [Fact]
@@ -47,23 +47,23 @@ public class PlaylistRangeTests
     {
         var options = new OptionSet();
 
-        PlaylistRange.Of(5, 20, null).ApplyTo(options, 200);
+        PlaylistRange.Of(5, 20, null).ApplyTo(options);
 
         YtDlpArgs.Values(options, "--playlist-start").Should().Equal("5");
         YtDlpArgs.Values(options, "--playlist-end").Should().Equal("20");
     }
 
     [Fact]
-    public void ApplyTo_AStartWithoutAnEnd_ReadsTheUsualNumberFromTheStart()
+    public void ApplyTo_AStartWithoutAnEnd_ReadsToTheEndOfTheList()
     {
         var range = PlaylistRange.Of(51, null, null);
         var options = new OptionSet();
 
-        range.ApplyTo(options, 200);
+        range.ApplyTo(options);
 
         YtDlpArgs.Values(options, "--playlist-start").Should().Equal("51");
-        YtDlpArgs.Values(options, "--playlist-end").Should().Equal("250");
-        range.ItemCount(200).Should().Be(200);
+        YtDlpArgs.Values(options, "--playlist-end").Should().BeEmpty();
+        range.ItemCount().Should().BeNull();
     }
 
     [Fact]
