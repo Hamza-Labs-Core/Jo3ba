@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uploaded. YouTube gives no dates for Shorts, so Shorts that are not downloaded come last, in the channel's order.
 - A playlist follows the order of the site. Videos added to it after the first check always went to the end.
 - **Download All** starts a channel with its newest videos.
+- A library's **Shuffle** and **Select** buttons no longer overlap when the name is long or the window is narrow. What
+  does not fit moves to a second row, also in the search row and the page bar.
 
 Check your channels and playlists once to put videos already in the library in the right order.
 
