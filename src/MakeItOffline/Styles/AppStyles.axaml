@@ -20,6 +20,17 @@
         </ControlTheme>
     </Styles.Resources>
 
+    <!-- A button that is off still says what it does -->
+    <Style Selector=":is(Button), :is(SplitButton)">
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+    </Style>
+    <Style Selector="NumericUpDown /template/ ButtonSpinner /template/ RepeatButton#PART_IncreaseButton">
+        <Setter Property="ToolTip.Tip" Value="{DynamicResource Loc.Common.Increase}"/>
+    </Style>
+    <Style Selector="NumericUpDown /template/ ButtonSpinner /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="ToolTip.Tip" Value="{DynamicResource Loc.Common.Decrease}"/>
+    </Style>
+
     <Style Selector="controls|FailureLabel">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
         <Setter Property="FontSize" Value="12"/>

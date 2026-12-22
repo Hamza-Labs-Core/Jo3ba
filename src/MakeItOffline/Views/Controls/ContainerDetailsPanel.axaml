@@ -9,18 +9,6 @@
              IsVisible="{Binding IsOpen, FallbackValue=False}">
     <!-- The Details of a playlist or a library folder (Tartube's properties window): what it holds, its numbers,
          its download history and the errors and warnings of its last checks. Every value can be selected and copied. -->
-    <UserControl.Styles>
-        <Style Selector="SelectableTextBlock">
-            <Setter Property="ContextFlyout">
-                <MenuFlyout>
-                    <MenuItem Header="{DynamicResource Loc.Common.Copy}" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
-                              InputGesture="Ctrl+C" />
-                    <MenuItem Header="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
-                              InputGesture="Ctrl+A" />
-                </MenuFlyout>
-            </Setter>
-        </Style>
-    </UserControl.Styles>
 
     <Panel Background="{DynamicResource OverlayBackgroundBrush}">
         <Border Classes="Dialog" Width="760" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center"

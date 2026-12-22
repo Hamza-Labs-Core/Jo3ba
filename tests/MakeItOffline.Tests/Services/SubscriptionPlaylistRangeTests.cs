@@ -67,7 +67,9 @@ public sealed class SubscriptionPlaylistRangeTests : IDisposable
 
         var found = await CheckChannelAsync(service, check, channel.Id);
 
-        var fetch = runner.FetchCalls.Should().ContainSingle().Subject.Options!;
+        // The channel's plain address is first asked for its tabs, which this one does not have
+        runner.FetchCalls.Should().HaveCount(2);
+        var fetch = runner.FetchCalls[1].Options!;
         YtDlpArgs.Values(fetch, "--playlist-start").Should().Equal("2");
         YtDlpArgs.Values(fetch, "--playlist-end").Should().Equal("40");
         found.Should().Equal("https://www.youtube.com/watch?v=rng00000001", "https://www.youtube.com/watch?v=rng00000002");
@@ -116,7 +118,7 @@ public sealed class SubscriptionPlaylistRangeTests : IDisposable
 
         var result = await service.CheckChannelForNewVideosWithDetailsAsync(channel.Id);
 
-        YtDlpArgs.Values(runner.FetchCalls.Single().Options!, "--playlist-end").Should().Equal("3");
+        YtDlpArgs.Values(runner.FetchCalls.Last().Options!, "--playlist-end").Should().Equal("3");
         result.NewVideos.Should().ContainSingle();
     }
 

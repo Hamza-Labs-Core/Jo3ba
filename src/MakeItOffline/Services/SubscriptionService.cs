@@ -132,6 +132,20 @@ public partial class SubscriptionService : ISubscriptionService
         return options;
     }
 
+    /// <summary>
+    /// Shows a check's command above everything else it writes. When the VPN pool picks the route, or the tabs are
+    /// asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows right before it runs.
+    /// </summary>
+    private void ShowFirstCommand(string url, string? vpnRoute, PlaylistRange range, PlaylistOrder order, CheckCommandLog command)
+    {
+        var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
+        if (routes.Count == 1 && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
+            command.Show(url, CreateFetchOptions(routes[0], range, order));
+    }
+
+    /// <summary>Whether a check reads only some items of a list.</summary>
+    private static bool ReadsPart(PlaylistRange range) => range.Start != null || range.End != null || range.HasItems;
+
     private OptionSet CreateMetadataOptions(string? vpnRoute)
     {
         var options = new OptionSet();
@@ -169,12 +183,17 @@ public partial class SubscriptionService : ISubscriptionService
         string url,
         string? vpnRoute,
         Func<string?, OptionSet> createOptions,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CheckCommandLog? command = null)
     {
         RunResult<VideoData>? last = null;
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
-            return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: createOptions(routes[0]), ct: cancellationToken);
+        {
+            var direct = createOptions(routes[0]);
+            command?.Show(url, direct);
+            return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: direct, ct: cancellationToken);
+        }
 
         // A connection is a slot, not a server. After rotating it, starting it again picks a new
         // server. Exhaust untried connections first, then allow two more attempts on Proton slots.
@@ -216,7 +235,9 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             _logger.LogInformation("Checking through route: Route={Route}, URL={Url}", route ?? VpnRoutes.Direct, url);
-            var result = await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: createOptions(route), ct: cancellationToken);
+            var options = createOptions(route);
+            command?.Show(url, options);
+            var result = await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: options, ct: cancellationToken);
             if (result.Success && result.Data != null)
             {
                 _workingRoute = route;
@@ -264,14 +285,24 @@ public partial class SubscriptionService : ISubscriptionService
     /// <see cref="FetchChannelAsync"/>, and where each address's entries start in the merged list, so a check can
     /// count known videos for each address on its own.
     /// </summary>
-    private async Task<(RunResult<VideoData> Result, int[] Starts)> FetchChannelWithStartsAsync(Channel channel, CancellationToken cancellationToken = default)
+    private async Task<(RunResult<VideoData> Result, int[] Starts)> FetchChannelWithStartsAsync(
+        Channel channel, CancellationToken cancellationToken = default, CheckCommandLog? command = null)
     {
-        var urls = channel.AllUrls;
         var range = PlaylistRange.For(channel);
+        var urls = await TabAddressesForRangeAsync(channel, range, cancellationToken, command);
         var order = PlaylistOrders.For(channel);
         OptionSet CreateOptions(string? route) => CreateFetchOptions(route, range, order);
         if (urls.Count == 1)
-            return (await FetchThroughRouteAsync(urls[0], channel.VpnRoute, CreateOptions, cancellationToken), [0]);
+        {
+            var only = await FetchThroughRouteAsync(urls[0], channel.VpnRoute, CreateOptions, cancellationToken, command);
+            if (!only.Success || only.Data == null || !ChannelTabLists.HasTabs(only.Data))
+                return (only, [0]);
+            var (videos, tabStarts) = Merge(ChannelTabLists.Of(only.Data), new HashSet<string>(StringComparer.Ordinal));
+            _logger.LogInformation("Channel tabs read: Channel={Channel}, URL={Url}, Tabs={Tabs}, Entries={Count}",
+                channel.Name, urls[0], tabStarts.Length, videos.Length);
+            only.Data.Entries = videos;
+            return (only, tabStarts);
+        }
 
         var starts = new List<int>();
 
@@ -282,7 +313,7 @@ public partial class SubscriptionService : ISubscriptionService
         foreach (var url in urls)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await FetchThroughRouteAsync(url, channel.VpnRoute, CreateOptions, cancellationToken);
+            var result = await FetchThroughRouteAsync(url, channel.VpnRoute, CreateOptions, cancellationToken, command);
             if (!result.Success || result.Data == null)
             {
                 _logger.LogWarning("Channel address failed: Channel={Channel}, URL={Url}", channel.Name, url);
@@ -292,9 +323,9 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             first ??= result.Data;
-            var found = result.Data.Entries ?? [];
-            starts.Add(entries.Count);
-            entries.AddRange(found.Where(entry => string.IsNullOrEmpty(entry.ID) || seen.Add(entry.ID)));
+            var (found, foundStarts) = Merge(ChannelTabLists.Of(result.Data), seen);
+            starts.AddRange(foundStarts.Select(start => start + entries.Count));
+            entries.AddRange(found);
             _logger.LogInformation("Channel address checked: Channel={Channel}, URL={Url}, Entries={Count}", channel.Name, url, found.Length);
         }
 
@@ -317,13 +348,53 @@ public partial class SubscriptionService : ISubscriptionService
         }), starts.ToArray());
     }
 
+    /// <summary>The lists one after the other, each video once, and where each list starts.</summary>
+    private static (VideoData[] Entries, int[] Starts) Merge(IReadOnlyList<VideoData[]> lists, HashSet<string> seen)
+    {
+        var entries = new List<VideoData>();
+        var starts = new List<int>();
+        foreach (var list in lists)
+        {
+            starts.Add(entries.Count);
+            entries.AddRange(list.Where(entry => string.IsNullOrEmpty(entry.ID) || seen.Add(entry.ID)));
+        }
+
+        return (entries.ToArray(), starts.ToArray());
+    }
+
+    /// <summary>
+    /// A channel's addresses. With a playlist range, a plain channel address is replaced by those of its tabs:
+    /// yt-dlp would count the tabs as items, so "from item 5" would give nothing.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> TabAddressesForRangeAsync(
+        Channel channel, PlaylistRange range, CancellationToken cancellationToken, CheckCommandLog? command)
+    {
+        if (!ReadsPart(range) || !channel.AllUrls.Any(ChannelTabs.IsHome))
+            return channel.AllUrls;
+
+        var urls = new List<string>();
+        foreach (var url in channel.AllUrls)
+        {
+            var listing = ChannelTabs.IsHome(url)
+                ? await FetchThroughRouteAsync(url, channel.VpnRoute, route => CreateListingOptions(route, 3), cancellationToken, command)
+                : null;
+            var found = listing is { Success: true, Data: { } data } && ChannelTabLists.HasTabs(data)
+                ? data.Entries.Where(entry => entry?.Entries != null).Select(entry => entry.WebpageUrl).OfType<string>().ToList()
+                : [];
+            urls.AddRange(found.Count > 0 ? found : [url]);
+        }
+
+        return urls.Distinct(StringComparer.Ordinal).ToList();
+    }
+
     /// <summary>
     /// The channel's fetch for a check, and its missing details (description, picture, ID, followers) filled in from
     /// what the fetch returned, so a channel added without them (by an import, say) gets them with its next check.
     /// </summary>
-    private async Task<(RunResult<VideoData> Result, int[] Starts)> FetchChannelForCheckAsync(Channel channel, CancellationToken cancellationToken = default)
+    private async Task<(RunResult<VideoData> Result, int[] Starts)> FetchChannelForCheckAsync(
+        Channel channel, CancellationToken cancellationToken = default, CheckCommandLog? command = null)
     {
-        var fetched = await FetchChannelWithStartsAsync(channel, cancellationToken);
+        var fetched = await FetchChannelWithStartsAsync(channel, cancellationToken, command);
         if (fetched.Result.Success && fetched.Result.Data != null)
             await FillMissingChannelDetailsAsync(channel, fetched.Result.Data);
         return fetched;
@@ -429,10 +500,10 @@ public partial class SubscriptionService : ISubscriptionService
     }
 
     /// <summary>
-    /// The most entries a check of <paramref name="channel"/> reads: its playlist range for each of its addresses.
+    /// The most entries a check of <paramref name="channel"/> reads: its playlist range for each of its addresses or tabs.
     /// </summary>
-    private static int MaxEntries(Channel channel) => PlaylistRange.For(channel).ItemCount() is int count
-        ? (int)Math.Min(int.MaxValue, (long)count * Math.Max(1, channel.AllUrls.Count))
+    private static int MaxEntries(Channel channel, int[] starts) => PlaylistRange.For(channel).ItemCount() is int count
+        ? (int)Math.Min(int.MaxValue, (long)count * Math.Max(starts.Length, channel.AllUrls.Count))
         : int.MaxValue;
 
     /// <summary>The most entries a check of <paramref name="playlist"/> reads: the items of its playlist range.</summary>
@@ -1432,7 +1503,7 @@ public partial class SubscriptionService : ISubscriptionService
                     var index = -1;
                     var files = await StartFileCheckAsync();
                     var pictures = new List<(Video Video, VideoData Entry)>();
-                    foreach (var entry in entries.Take(MaxEntries(channel)))
+                    foreach (var entry in entries.Take(MaxEntries(channel, starts)))
                     {
                         index++;
                         if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
@@ -1514,9 +1585,12 @@ public partial class SubscriptionService : ISubscriptionService
         var result = new ChannelCheckResult();
         var stopwatch = Stopwatch.StartNew();
 
+        var command = new CheckCommandLog(result.ToolOutput.Add);
+        var channel = await _channelRepository.GetByIdAsync(channelId);
+        if (channel != null)
+            ShowFirstCommand(channel.Url, channel.VpnRoute, PlaylistRange.For(channel), PlaylistOrders.For(channel), command);
         result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Starting channel check for ID: {channelId}");
 
-        var channel = await _channelRepository.GetByIdAsync(channelId);
         if (channel == null)
         {
             result.Success = false;
@@ -1534,7 +1608,7 @@ public partial class SubscriptionService : ISubscriptionService
         try
         {
             // Fetch latest videos from channel using yt-dlp data fetch
-            var (fetchResult, starts) = await FetchChannelForCheckAsync(channel);
+            var (fetchResult, starts) = await FetchChannelForCheckAsync(channel, command: command);
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
@@ -1582,7 +1656,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var entryList = entries.ToList();
             result.TotalEntriesFound = entryList.Count;
-            var totalToProcess = Math.Min(entryList.Count, MaxEntries(channel));
+            var totalToProcess = Math.Min(entryList.Count, MaxEntries(channel, starts));
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Total entries found: {entryList.Count}");
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
@@ -1593,7 +1667,7 @@ public partial class SubscriptionService : ISubscriptionService
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
             var files = await StartFileCheckAsync();
             var pictures = new List<(Video Video, VideoData Entry)>();
-            foreach (var entry in entryList.Take(MaxEntries(channel)))
+            foreach (var entry in entryList.Take(MaxEntries(channel, starts)))
             {
                 processed++;
                 if (!limit.ShouldRead(processed - 1))
@@ -1691,9 +1765,12 @@ public partial class SubscriptionService : ISubscriptionService
 
         void Log(string msg) { output(msg); result.ToolOutput.Add(msg); }
 
+        var command = new CheckCommandLog(Log);
+        var channel = await _channelRepository.GetByIdAsync(channelId);
+        if (channel != null)
+            ShowFirstCommand(channel.Url, channel.VpnRoute, PlaylistRange.For(channel), PlaylistOrders.For(channel), command);
         Log($"[{DateTime.Now:HH:mm:ss}] Starting channel check for ID: {channelId}");
 
-        var channel = await _channelRepository.GetByIdAsync(channelId);
         if (channel == null)
         {
             result.Success = false;
@@ -1712,7 +1789,7 @@ public partial class SubscriptionService : ISubscriptionService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var (fetchResult, starts) = await FetchChannelForCheckAsync(channel, cancellationToken);
+            var (fetchResult, starts) = await FetchChannelForCheckAsync(channel, cancellationToken, command);
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
@@ -1756,7 +1833,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var entryList = entries.ToList();
             result.TotalEntriesFound = entryList.Count;
-            var totalToProcess = Math.Min(entryList.Count, MaxEntries(channel));
+            var totalToProcess = Math.Min(entryList.Count, MaxEntries(channel, starts));
             Log($"[{DateTime.Now:HH:mm:ss}] Total entries found: {entryList.Count}");
             Log($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
@@ -1766,7 +1843,7 @@ public partial class SubscriptionService : ISubscriptionService
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
             var files = await StartFileCheckAsync();
             var pictures = new List<(Video Video, VideoData Entry)>();
-            foreach (var entry in entryList.Take(MaxEntries(channel)))
+            foreach (var entry in entryList.Take(MaxEntries(channel, starts)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 processed++;
@@ -1993,9 +2070,12 @@ public partial class SubscriptionService : ISubscriptionService
         var result = new ChannelCheckResult();
         var stopwatch = Stopwatch.StartNew();
 
+        var command = new CheckCommandLog(result.ToolOutput.Add);
+        var playlist = await _playlistRepository.GetByIdAsync(playlistId);
+        if (playlist != null)
+            ShowFirstCommand(playlist.Url, playlist.VpnRoute, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), command);
         result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Starting playlist check for ID: {playlistId}");
 
-        var playlist = await _playlistRepository.GetByIdAsync(playlistId);
         if (playlist == null)
         {
             result.Success = false;
@@ -2014,7 +2094,7 @@ public partial class SubscriptionService : ISubscriptionService
 
         try
         {
-            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)));
+            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), command: command);
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
@@ -2192,9 +2272,12 @@ public partial class SubscriptionService : ISubscriptionService
 
         void Log(string msg) { output(msg); result.ToolOutput.Add(msg); }
 
+        var command = new CheckCommandLog(Log);
+        var playlist = await _playlistRepository.GetByIdAsync(playlistId);
+        if (playlist != null)
+            ShowFirstCommand(playlist.Url, playlist.VpnRoute, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), command);
         Log($"[{DateTime.Now:HH:mm:ss}] Starting playlist check for ID: {playlistId}");
 
-        var playlist = await _playlistRepository.GetByIdAsync(playlistId);
         if (playlist == null)
         {
             result.Success = false;
@@ -2215,7 +2298,7 @@ public partial class SubscriptionService : ISubscriptionService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), cancellationToken);
+            var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), cancellationToken, command);
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)

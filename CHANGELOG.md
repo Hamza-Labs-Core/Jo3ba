@@ -34,7 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Stopping **Create clips…** left the clips that were done on disk but not in the library. They are now added, and the
   unfinished one is deleted.
+- Every icon button has a tooltip, also while it is off. Tooltips were missing on buttons that are off, the up and down
+  arrows of number fields, and the side navigation.
 - Moving a video in or out of the Temporary folder could fail when its saved path used other slashes.
+- Checking a channel saved with its plain address (such as `youtube.com/@name`) found nothing when the channel has
+  several tabs: each tab was skipped as one item. Checks now read the videos of every tab, and a playlist range counts
+  in each tab.
+- A channel's page in the Library lists the channel's playlists. They were not shown there at all.
+- **Copy** was off in the right-click menu of a terminal after selecting text. The menu now has **Copy**, **Copy all**
+  and **Select all**.
+- The terminal shows the yt-dlp command before its output, for downloads and for checks. Passwords are hidden.
 
 ## [1.0.0-beta.32] - 2026-12-22
 

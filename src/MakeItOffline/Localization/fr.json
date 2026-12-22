@@ -3979,5 +3979,9 @@
   "SavedDetails.DoneRebuildTimestamps": "{0} vidéos lues : {1} ont des horodatages dans leurs détails.",
   "SavedDetails.DoneClearTimestamps": "Horodatages de {0} vidéos effacés.",
   "SavedDetails.DoneRebuildComments": "{0} vidéos lues : {1} ont des commentaires.",
-  "SavedDetails.DoneClearComments": "Commentaires de {0} vidéos effacés."
+  "SavedDetails.DoneClearComments": "Commentaires de {0} vidéos effacés.",
+  "Common.Increase": "Augmenter",
+  "Common.Decrease": "Diminuer",
+  "Common.CopyAll": "Tout copier",
+  "Library.ChannelPlaylists": "Playlists"
 }

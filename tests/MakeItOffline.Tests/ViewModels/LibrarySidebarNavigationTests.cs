@@ -226,6 +226,42 @@ public class LibrarySidebarNavigationTests : IDisposable
     }
 
     [Fact]
+    public async Task ChannelPage_ShouldListItsPlaylistsAndOpenThem()
+    {
+        await using var db = _contextFactory.CreateDbContext();
+        var channel = new Channel { Name = "Parent", Url = "channel" };
+        var other = new Channel { Name = "Other", Url = "other" };
+        var inBoth = new Video { Title = "In the playlist", Url = "one", Channel = channel };
+        db.AddRange(other, inBoth, new Video { Title = "Only the channel", Url = "two", Channel = channel },
+            new PlaylistVideo { Playlist = new Playlist { Name = "Its playlist", Url = "p1", Channel = channel }, Video = inBoth },
+            new Playlist { Name = "Empty playlist", Url = "p2", Channel = channel },
+            new Playlist { Name = "Not its playlist", Url = "p3" });
+        await db.SaveChangesAsync();
+        var vm = CreateViewModel();
+        await WaitUntilLoadedAsync(vm);
+        vm.HasChannelPlaylists.Should().BeFalse("all videos are shown, not a channel");
+
+        vm.SelectedLibraryEntry = vm.FilteredLibraries.Single(i => i.Name == "Parent");
+        await TestWait.UntilAsync(() => vm.HasChannelPlaylists);
+        vm.ChannelPlaylists.Select(p => (p.Name, p.Count, p.IsShown)).Should().Equal(("Empty playlist", 0, false), ("Its playlist", 1, false));
+
+        vm.ShowChannelPlaylistCommand.Execute(vm.ChannelPlaylists[1]);
+        await TestWait.UntilAsync(() => vm.ChannelPlaylists.Any(p => p.IsShown));
+        await WaitUntilLoadedAsync(vm);
+        vm.Videos.Select(v => v.Title).Should().Equal("In the playlist");
+        vm.ChannelPlaylists.Should().HaveCount(2, "the channel's other playlists stay at hand");
+
+        vm.ShowChannelPlaylistCommand.Execute(vm.ChannelPlaylists[1]);
+        await TestWait.UntilAsync(() => vm.ChannelPlaylists.All(p => !p.IsShown));
+        await WaitUntilLoadedAsync(vm);
+        vm.SelectedChannel!.Name.Should().Be("Parent");
+        vm.TotalCount.Should().Be(2);
+
+        vm.SelectedLibraryEntry = vm.FilteredLibraries.Single(i => i.Name == "Other");
+        await TestWait.UntilAsync(() => !vm.HasChannelPlaylists);
+    }
+
+    [Fact]
     public void OrganizerDrawer_ShouldStartClosedAndSwitchTabsCleanly()
     {
         var vm = CreateViewModel();

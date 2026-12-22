@@ -96,6 +96,7 @@
           <Button Classes="RailNavButton Active"
                   Padding="8,5" MinHeight="28"
                   AutomationProperties.Name="{DynamicResource Loc.Nav.Library}"
+                  ToolTip.Tip="{DynamicResource Loc.Nav.Library}"
                   IsEnabled="False"
                   Command="{Binding NavigateToShellSectionCommand}"
                   CommandParameter="Library">
@@ -108,6 +109,7 @@
           <Button Classes="RailNavButton"
                   Padding="8,5" MinHeight="28"
                   AutomationProperties.Name="{DynamicResource Loc.Nav.Queue}"
+                  ToolTip.Tip="{DynamicResource Loc.Nav.Queue}"
                   Command="{Binding NavigateToShellSectionCommand}"
                   CommandParameter="Queue">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -121,6 +123,7 @@
           <Button Classes="RailNavButton"
                   Padding="8,5" MinHeight="28"
                   AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions}"
+                  ToolTip.Tip="{DynamicResource Loc.Settings.Subscriptions}"
                   Command="{Binding NavigateToShellSectionCommand}"
                   CommandParameter="Subscriptions">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -160,6 +163,7 @@
                   Classes.Active="{Binding !IsFilteredBySource}"
                   Command="{Binding ClearChannelFilterCommand}"
                   AutomationProperties.Name="{DynamicResource Loc.Library.All}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.All}"
                   Padding="8,5" MinHeight="30">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
               <PathIcon Grid.Column="0"
@@ -787,6 +791,37 @@
                 ToolTip.Tip="{DynamicResource Loc.Library.ScanDownloadedVideosInParallel}"
                 AutomationProperties.Name="{DynamicResource Loc.Library.CheckMissingFiles}" />
       </StackPanel>
+    </Grid>
+
+    <!-- The playlists of the channel shown -->
+    <Grid x:Name="ChannelPlaylistsStrip" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasChannelPlaylists}">
+      <TextBlock Text="{DynamicResource Loc.Library.ChannelPlaylists}" Classes="Meta" Margin="0,6,0,0" VerticalAlignment="Top" />
+      <ScrollViewer Grid.Column="1" MaxHeight="96" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding ChannelPlaylists}"
+                      AutomationProperties.Name="{DynamicResource Loc.Library.ChannelPlaylists}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:ChannelPlaylistItem">
+              <Button Classes="ChipButton"
+                      Classes.Active="{Binding IsShown}"
+                      Margin="0,0,4,2"
+                      Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).ShowChannelPlaylistCommand}"
+                      CommandParameter="{Binding}"
+                      AutomationProperties.Name="{Binding Name}"
+                      ToolTip.Tip="{Binding Name}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <TextBlock Text="{Binding Name}" MaxWidth="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Count}" Classes="Meta" FontSize="10.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
     </Grid>
 
     <!-- Tier 2B: Search, Filters, Sort & Show Dropdowns -->
@@ -2831,6 +2866,7 @@
                     Classes="PrimaryButton"
                     Click="PlayInspectorVideo"
                     HorizontalAlignment="Stretch"
+                    ToolTip.Tip="{Binding InspectorVideo.PlayTip}"
                     IsEnabled="{Binding InspectorVideo.CanPlay}">
               <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
                 <PathIcon Data="M8 5v14l11-7z" Width="13" Height="13"/>

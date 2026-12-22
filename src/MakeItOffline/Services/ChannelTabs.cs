@@ -27,6 +27,13 @@ public static partial class ChannelTabs
     /// <summary>Whether the channel's tabs and playlists can be listed.</summary>
     public static bool IsSupported(string? url) => BaseUrl(url) != null;
 
+    /// <summary>Whether the address is a YouTube channel's own, not one of its tabs: yt-dlp lists its tabs.</summary>
+    public static bool IsHome(string? url)
+    {
+        var match = ChannelAddress().Match(url?.Trim() ?? string.Empty);
+        return match.Success && match.Groups["tab"].Value.ToLowerInvariant() is "" or "featured";
+    }
+
     /// <summary>The first of a channel's addresses that is a YouTube channel, else its <c>UC…</c> ID's address.</summary>
     public static string? BaseUrlOf(IEnumerable<string> urls, string? channelId)
     {

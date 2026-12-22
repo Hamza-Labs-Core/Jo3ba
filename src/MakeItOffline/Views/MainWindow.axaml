@@ -254,6 +254,7 @@
                     <Button Classes="RailNavButton"
                             Classes.Active="{Binding IsLibraryActive}"
                             AutomationProperties.Name="{DynamicResource Loc.Nav.Library}"
+                            ToolTip.Tip="{DynamicResource Loc.Nav.Library}"
                             Command="{Binding NavigateToLibraryCommand}"
                             IsEnabled="{Binding !IsLibraryActive}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -264,6 +265,7 @@
                     <Button Classes="RailNavButton"
                             Classes.Active="{Binding IsQueueActive}"
                             AutomationProperties.Name="{DynamicResource Loc.Nav.Queue}"
+                            ToolTip.Tip="{DynamicResource Loc.Nav.Queue}"
                             Command="{Binding NavigateToQueueCommand}"
                             IsEnabled="{Binding !IsQueueActive}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -277,6 +279,7 @@
                     <Button Classes="RailNavButton"
                             Classes.Active="{Binding IsSubscriptionsActive}"
                             AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions}"
+                            ToolTip.Tip="{DynamicResource Loc.Settings.Subscriptions}"
                             Command="{Binding NavigateToSubscriptionsCommand}"
                             IsEnabled="{Binding !IsSubscriptionsActive}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">

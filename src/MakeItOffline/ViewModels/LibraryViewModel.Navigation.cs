@@ -192,6 +192,7 @@ public partial class LibraryViewModel
         if (_isSyncingLibrarySelection)
             return;
 
+        _ = LoadChannelPlaylistsAsync();
         _isSyncingLibrarySelection = true;
         try
         {

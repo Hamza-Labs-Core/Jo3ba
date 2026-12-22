@@ -3979,5 +3979,9 @@
   "SavedDetails.DoneRebuildTimestamps": "قُرئ {0} من الفيديوهات: {1} منها لها طوابع زمنية في تفاصيلها.",
   "SavedDetails.DoneClearTimestamps": "مُسحت الطوابع الزمنية لـ {0} من الفيديوهات.",
   "SavedDetails.DoneRebuildComments": "قُرئ {0} من الفيديوهات: {1} منها لها تعليقات.",
-  "SavedDetails.DoneClearComments": "مُسحت تعليقات {0} من الفيديوهات."
+  "SavedDetails.DoneClearComments": "مُسحت تعليقات {0} من الفيديوهات.",
+  "Common.Increase": "زيادة",
+  "Common.Decrease": "تقليل",
+  "Common.CopyAll": "نسخ الكل",
+  "Library.ChannelPlaylists": "قوائم التشغيل"
 }

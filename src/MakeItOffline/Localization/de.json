@@ -3979,5 +3979,9 @@
   "SavedDetails.DoneRebuildTimestamps": "{0} Videos gelesen: {1} haben Zeitmarken in ihren Details.",
   "SavedDetails.DoneClearTimestamps": "Zeitmarken von {0} Videos gelöscht.",
   "SavedDetails.DoneRebuildComments": "{0} Videos gelesen: {1} haben Kommentare.",
-  "SavedDetails.DoneClearComments": "Kommentare von {0} Videos gelöscht."
+  "SavedDetails.DoneClearComments": "Kommentare von {0} Videos gelöscht.",
+  "Common.Increase": "Erhöhen",
+  "Common.Decrease": "Verringern",
+  "Common.CopyAll": "Alles kopieren",
+  "Library.ChannelPlaylists": "Playlists"
 }

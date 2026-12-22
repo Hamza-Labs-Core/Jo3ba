@@ -3979,5 +3979,9 @@
   "SavedDetails.DoneRebuildTimestamps": "{0} vídeos leídos: {1} tienen marcas de tiempo en sus datos.",
   "SavedDetails.DoneClearTimestamps": "Marcas de tiempo de {0} vídeos borradas.",
   "SavedDetails.DoneRebuildComments": "{0} vídeos leídos: {1} tienen comentarios.",
-  "SavedDetails.DoneClearComments": "Comentarios de {0} vídeos borrados."
+  "SavedDetails.DoneClearComments": "Comentarios de {0} vídeos borrados.",
+  "Common.Increase": "Aumentar",
+  "Common.Decrease": "Reducir",
+  "Common.CopyAll": "Copiar todo",
+  "Library.ChannelPlaylists": "Listas"
 }

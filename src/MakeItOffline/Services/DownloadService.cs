@@ -1146,6 +1146,7 @@ public partial class DownloadService
             // progress for longer stops the run so the caller continues on another route from the part files.
             async Task<RunResult<string>> RunWatchedAsync(string url, OptionSet downloadOptions)
             {
+                terminal.AppendLine(LoginConfigFiles.Redact(CommandText(downloadOptions, url), login?.Secret));
                 if (!routed || item.IsLiveRecording)
                 {
                     // Not through a route: watched for a stall when Settings → Downloads restarts stalled downloads

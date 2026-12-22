@@ -454,6 +454,7 @@ public partial class LibraryViewModel : ViewModelBase
             }
 
             RebuildAllLibraries();
+            await LoadChannelPlaylistsAsync();
             _logger.LogInformation("Loaded {ChannelCount} channels and {PlaylistCount} standalone playlists for sidebar",
                 Channels.Count, StandalonePlaylists.Count);
         }

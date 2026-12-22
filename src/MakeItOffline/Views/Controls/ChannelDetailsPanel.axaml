@@ -11,16 +11,6 @@
     <!-- A channel's details, over Subscriptions or over the Library: it opens where the person is and closes back there.
          Every value can be selected and copied (right-click > Copy, or Ctrl+C). -->
     <UserControl.Styles>
-        <Style Selector="SelectableTextBlock">
-            <Setter Property="ContextFlyout">
-                <MenuFlyout>
-                    <MenuItem Header="{DynamicResource Loc.Common.Copy}" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
-                              InputGesture="Ctrl+C" />
-                    <MenuItem Header="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
-                              InputGesture="Ctrl+A" />
-                </MenuFlyout>
-            </Setter>
-        </Style>
         <Style Selector="Button.CopyValue">
             <Setter Property="Padding" Value="8,2" />
             <Setter Property="FontSize" Value="11" />

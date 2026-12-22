@@ -3979,5 +3979,9 @@
   "SavedDetails.DoneRebuildTimestamps": "Read {0} videos: {1} have timestamps in their details.",
   "SavedDetails.DoneClearTimestamps": "Cleared the timestamps of {0} videos.",
   "SavedDetails.DoneRebuildComments": "Read {0} videos: {1} have comments.",
-  "SavedDetails.DoneClearComments": "Cleared the comments of {0} videos."
+  "SavedDetails.DoneClearComments": "Cleared the comments of {0} videos.",
+  "Common.Increase": "Increase",
+  "Common.Decrease": "Decrease",
+  "Common.CopyAll": "Copy all",
+  "Library.ChannelPlaylists": "Playlists"
 }

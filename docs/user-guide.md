@@ -185,7 +185,8 @@ The Queue has four tabs:
   **Clear Done** and **Clear Queue**, and **Concurrent downloads**.
 - **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs.
   Each one says what it did. A check's operation has **Download All** for the new videos it found.
-- **Terminal**: the live output of yt-dlp and other tools.
+- **Terminal**: the live output of yt-dlp and other tools, after the command that was run (passwords are hidden).
+  Right-click for **Copy**, **Copy all** and **Select all**.
 - **Errors**: failed downloads and failed operations, with **Retry**, **Copy error details** and **Clear Errors**.
 
 Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),
@@ -305,6 +306,9 @@ The Library lists the videos in your library. The left sidebar lists your channe
 **Filter libraries…** and **All Videos** at the top. Right-click a channel or playlist there for its actions,
 such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**,
 **Rename files to the file-name format…** and **Auto-delete…**.
+
+A channel's page lists the channel's **Playlists** above its videos. Click one to see its videos, and click it again to
+go back to the whole channel. Playlists without a channel are in the left sidebar.
 
 ### Views
 

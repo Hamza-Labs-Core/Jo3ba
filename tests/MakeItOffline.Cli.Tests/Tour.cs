@@ -127,6 +127,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:All Videos");
 
         await PlaylistSubscriptionMenuAsync();
+        await ChannelPlaylistsAsync();
         await LibraryFoldersAsync();
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
@@ -281,6 +282,32 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "notification");
         await LookAsync();
         await DoAsync("click", "button:Do it");
+    }
+
+    /// <summary>A channel's page lists its playlists: open one, then go back to the whole channel.</summary>
+    private async Task ChannelPlaylistsAsync()
+    {
+        await using var db = app.OpenDatabase();
+        var channel = await db.Channels.FirstAsync(c => c.Name == "Seeded channel");
+        var playlist = new Playlist { Name = "Tour channel playlist", Url = "https://example.com/tour-channel-playlist", ChannelId = channel.Id };
+        db.Playlists.Add(playlist);
+        await db.SaveChangesAsync();
+        try
+        {
+            await DoAsync("open", "library");
+            await DoAsync("click", "item:Seeded channel");
+            await DoAsync("wait", "button:Tour channel playlist");
+            await LookAsync();
+            await DoAsync("click", "button:Tour channel playlist");
+            await DoAsync("wait", "text:Tour channel playlist");
+            await DoAsync("click", "button:Tour channel playlist");
+            await DoAsync("click", "button:All Videos");
+        }
+        finally
+        {
+            db.Playlists.Remove(playlist);
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>Visit both menu states of a standalone playlist without changing the seeded channel.</summary>
