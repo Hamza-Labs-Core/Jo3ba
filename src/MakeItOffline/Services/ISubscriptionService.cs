@@ -38,6 +38,21 @@ public interface ISubscriptionService
     Task UpdatePlaylistSettingsAsync(int playlistId, bool autoDownload);
 
     /// <summary>
+    /// A check saw a stream of the library start or end, and saved it. The livestream watcher does the rest: the
+    /// notification, alarm, browser, recording and download.
+    /// </summary>
+    event EventHandler<LivestreamChange>? LivestreamChanged;
+
+    /// <summary>
+    /// Sets the feed read after a check for new livestreams; null or empty uses the site's own.
+    /// Throws <see cref="ArgumentException"/> when it is not a web address.
+    /// </summary>
+    Task SetChannelFeedAsync(int channelId, string? feedUrl);
+
+    /// <inheritdoc cref="SetChannelFeedAsync"/>
+    Task SetPlaylistFeedAsync(int playlistId, string? feedUrl);
+
+    /// <summary>
     /// Sets the addresses of a channel: the first is its main one, the others are checked too.
     /// Blank lines and repeats are dropped. Throws <see cref="ArgumentException"/> when none is left or one is not a web address.
     /// </summary>

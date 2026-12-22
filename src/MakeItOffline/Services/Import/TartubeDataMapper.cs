@@ -65,6 +65,7 @@ public class TartubeDataMapper
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
         };
+        channel.FeedUrl = OwnFeed(source.Rss, LivestreamFeedReader.DefaultFeed(channel));
 
         return channel;
     }
@@ -94,9 +95,14 @@ public class TartubeDataMapper
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
         };
+        playlist.FeedUrl = OwnFeed(source.Rss, LivestreamFeedReader.DefaultFeed(playlist));
 
         return playlist;
     }
+
+    /// <summary>The feed set by hand in Tartube; null for the one Tartube made itself, which Jo3ba makes too.</summary>
+    private static string? OwnFeed(string? rss, string? defaultFeed) =>
+        LivestreamFeedReader.ToStore(rss, defaultFeed) is { } feed && SubscriptionUrls.IsWebAddress(feed) ? feed : null;
 
     /// <summary>
     /// Resolves the download folder Tartube uses for a channel, playlist or folder:

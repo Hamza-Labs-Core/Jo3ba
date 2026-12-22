@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.30] - 2026-12-22
+
+### Added
+
+- Choose for one livestream whether Jo3ba notifies you, sounds an alarm, opens the browser, records it or downloads the
+  finished video: right-click it and choose **Livestream → Alerts and recording…**.
+- **Cancel all livestream alerts** in the Library Tools menu.
+- **Not a livestream** corrects a video that a site reports wrongly.
+- **Finish recording** makes a video file of a recording that was interrupted, for example by a crash.
+- Jo3ba also reads the RSS feed of a channel or playlist for new streams. **Edit URLs** shows the feed and takes another one.
+
+### Changed
+
+- Jo3ba looks every minute around the announced start of a stream, so alerts and recordings start sooner.
+- Livestream questions and messages appear in the chosen language.
+
+### Fixed
+
+- A stream whose start or end was first seen by a channel check now notifies you and is recorded automatically too.
+- **Not downloaded** inside a channel, folder or search counts videos whose file was deleted, like the list does.
+- The library banner no longer calls videos local and ready offline when they are not downloaded.
+
 ## [1.0.0-beta.29] - 2026-12-22
 
 ### Security

@@ -308,6 +308,8 @@ public class ChannelRepository : IChannelRepository
         context.Entry(channel).Property(item => item.PlaylistItems).IsModified = false;
         // Only SetWholeListReadAsync changes it
         context.Entry(channel).Property(item => item.WholeListRead).IsModified = false;
+        // Only SetFeedAsync changes it
+        context.Entry(channel).Property(item => item.FeedUrl).IsModified = false;
         await context.SaveChangesAsync();
         return channel;
     }
@@ -326,6 +328,13 @@ public class ChannelRepository : IChannelRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         await context.Channels.Where(channel => channel.Id == id)
             .ExecuteUpdateAsync(update => update.SetProperty(channel => channel.WholeListRead, true));
+    }
+
+    public async Task SetFeedAsync(int id, string? feedUrl)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Channels.Where(channel => channel.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(channel => channel.FeedUrl, feedUrl));
     }
 
     public async Task DeleteAsync(int id)

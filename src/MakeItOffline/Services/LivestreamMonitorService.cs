@@ -52,6 +52,12 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     /// <summary>A finished stream the site is still processing is waited for this long.</summary>
     public static readonly TimeSpan PostLiveLimit = TimeSpan.FromHours(12);
 
+    /// <summary>A stream is looked at this often around its start time, however long the interval in Settings is.</summary>
+    public static readonly TimeSpan NearStartInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long after its start time a stream that has not started is still looked at that often.</summary>
+    public static readonly TimeSpan NearStartFor = TimeSpan.FromMinutes(30);
+
     private static readonly TimeSpan IdleStep = TimeSpan.FromSeconds(5);
 
     private readonly IVideoRepository _videos;
@@ -68,6 +74,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     private readonly SemaphoreSlim _tick = new(1, 1);
     private CancellationTokenSource? _loop;
     private DateTime _lastCheck = DateTime.MinValue;
+    private DateTime _lastNearCheck = DateTime.MinValue;
 
     public LivestreamMonitorService(
         IVideoRepository videos,
@@ -106,7 +113,11 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         // Tests that give no alarm hear nothing
         _alarm = alarm ?? SilentAlarm.Instance;
         _logger = LoggerService.ForContext<LivestreamMonitorService>();
+        _subscriptions.LivestreamChanged += OnChangeSeenByCheck;
     }
+
+    /// <summary>The handling of the last change a check saw, for tests.</summary>
+    internal Task LastChange { get; private set; } = Task.CompletedTask;
 
     /// <summary>Read each time: saving Settings replaces the object, and changes apply without a restart.</summary>
     private LivestreamSettings Settings => _settings.Livestreams ?? new LivestreamSettings();
@@ -136,6 +147,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
     public void Dispose()
     {
+        _subscriptions.LivestreamChanged -= OnChangeSeenByCheck;
         Stop();
         _tick.Dispose();
     }
@@ -150,6 +162,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 var interval = TimeSpan.FromMinutes(Math.Clamp(settings.CheckIntervalMinutes, 1, 60));
                 if (settings.Watch && _utcNow() - _lastCheck >= interval)
                     await CheckNowAsync(token);
+                else if (settings.Watch && interval > NearStartInterval && _utcNow() - _lastNearCheck >= NearStartInterval)
+                    await CheckNearStartAsync(token);
 
                 await Task.Delay(IdleStep, token);
             }
@@ -171,12 +185,77 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         using var activity = new LibraryActivity();
         try
         {
-            _lastCheck = _utcNow();
-            return await CheckAsync(cancellationToken);
+            _lastCheck = _lastNearCheck = _utcNow();
+            return await CheckAsync(await _videos.GetWatchedLivestreamsAsync(MaxPerTick), cancellationToken);
         }
         finally
         {
             _tick.Release();
+        }
+    }
+
+    /// <summary>Looks only at the streams that should be starting about now.</summary>
+    internal async Task<LivestreamCheckResult> CheckNearStartAsync(CancellationToken cancellationToken = default)
+    {
+        await _tick.WaitAsync(cancellationToken);
+        try
+        {
+            var now = _lastNearCheck = _utcNow();
+            var near = (await _videos.GetWatchedLivestreamsAsync(MaxPerTick))
+                .Where(v => v.LiveStatus == VideoLiveStatus.Upcoming && v.LiveStartsAt is { } start &&
+                            start <= now + NearStartInterval && start >= now - NearStartFor)
+                .ToList();
+            if (near.Count == 0)
+                return new LivestreamCheckResult(0, 0, 0, 0, 0, 0);
+            using var activity = new LibraryActivity();
+            return await CheckAsync(near, cancellationToken);
+        }
+        finally
+        {
+            _tick.Release();
+        }
+    }
+
+    private void OnChangeSeenByCheck(object? sender, LivestreamChange change) =>
+        LastChange = Task.Run(() => HandleChangeAsync(change));
+
+    /// <summary>
+    /// A channel or playlist check saw a stream start or end before the watcher did, and saved it: the same notification,
+    /// alarm, recording and download follow as when the watcher sees it.
+    /// </summary>
+    private async Task HandleChangeAsync(LivestreamChange change)
+    {
+        if (!Settings.Watch)
+            return;
+
+        try
+        {
+            await _tick.WaitAsync();
+            try
+            {
+                if (await _videos.GetLivestreamAsync(change.VideoId) is not { } video)
+                {
+                    _logger.LogInformation("Stream changed but it must not be checked: VideoId={VideoId}", change.VideoId);
+                    return;
+                }
+
+                var tick = new Tick();
+                if (change is { From: VideoLiveStatus.Upcoming, To: VideoLiveStatus.Live })
+                    await StartedAsync(video, tick);
+                else if (change.From is VideoLiveStatus.Upcoming or VideoLiveStatus.Live && LiveStatusText.IsFinished(change.To))
+                    await FinishedAsync(video, change.To, tick);
+                else if (change is { From: VideoLiveStatus.PostLive, To: VideoLiveStatus.WasLive })
+                    await RunEndActionAsync(video, tick);
+                LogOperation(tick, 1);
+            }
+            finally
+            {
+                _tick.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not handle the change of stream {VideoId} a check saw", change.VideoId);
         }
     }
 
@@ -190,9 +269,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         public int Queued { get; set; }
     }
 
-    private async Task<LivestreamCheckResult> CheckAsync(CancellationToken cancellationToken)
+    private async Task<LivestreamCheckResult> CheckAsync(IReadOnlyList<Video> watched, CancellationToken cancellationToken)
     {
-        var watched = await _videos.GetWatchedLivestreamsAsync(MaxPerTick);
         if (watched.Count == 0)
         {
             _logger.LogDebug("Livestream check: nothing to watch");
@@ -220,9 +298,14 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             }
         }
 
-        var result = new LivestreamCheckResult(watched.Count, tick.WentLive, tick.Ended, tick.GaveUp, tick.Failed, tick.Queued);
+        var result = LogOperation(tick, watched.Count);
         _logger.LogInformation("{Summary} in {Duration}ms", result.Summary, stopwatch.ElapsedMilliseconds);
+        return result;
+    }
 
+    private LivestreamCheckResult LogOperation(Tick tick, int watched)
+    {
+        var result = new LivestreamCheckResult(watched, tick.WentLive, tick.Ended, tick.GaveUp, tick.Failed, tick.Queued);
         // Only a check that changed something is shown in the operations list, so the list stays tidy
         if (result.HasChanges)
         {
@@ -276,7 +359,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 await EndedAsync(video, status, tick);
                 break;
             case (VideoLiveStatus.PostLive, VideoLiveStatus.WasLive):
-                await SaveStatusAsync(video, VideoLiveStatus.WasLive, null);
+                if (!await SaveStatusAsync(video, VideoLiveStatus.WasLive, null))
+                    break;
                 tick.Lines.Add($"  READY: {video.Title}: the finished video is ready");
                 await RunEndActionAsync(video, tick);
                 break;
@@ -284,7 +368,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 if (now - (video.LiveStatusChangedAt ?? now) >= PostLiveLimit)
                 {
                     _logger.LogWarning("Still processing after {Hours}h, handled as finished: {Url}", PostLiveLimit.TotalHours, video.Url);
-                    await SaveStatusAsync(video, VideoLiveStatus.WasLive, null);
+                    if (!await SaveStatusAsync(video, VideoLiveStatus.WasLive, null))
+                        break;
                     tick.Lines.Add($"  READY: {video.Title}: still processing after {PostLiveLimit.TotalHours:0} hours, handled as finished");
                     await RunEndActionAsync(video, tick);
                 }
@@ -329,7 +414,12 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
     private async Task WentLiveAsync(Video video, Tick tick)
     {
-        await SaveStatusAsync(video, VideoLiveStatus.Live, null);
+        if (await SaveStatusAsync(video, VideoLiveStatus.Live, null))
+            await StartedAsync(video, tick);
+    }
+
+    private async Task StartedAsync(Video video, Tick tick)
+    {
         tick.WentLive++;
         tick.Lines.Add($"  WENT LIVE: {video.Title}");
         var channel = video.Channel?.Name ?? video.Uploader ?? Loc.T("LivestreamMonitor.AChannel");
@@ -339,13 +429,13 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         if (_browser.OpenOnStart(video, Settings))
             tick.Lines.Add($"  OPENED IN BROWSER: {video.Title}");
 
-        if (Settings.NotifyOnStart)
+        if (video.LiveNotifyOverride ?? Settings.NotifyOnStart)
         {
             // The toast, and an OS notification when those are on; a click on that shows the Library
             _notifications.ShowEvent(DesktopNotifications.AppEvent.LivestreamStarted, new AppNotification
             {
                 Type = NotificationType.Info,
-                Title = $"{channel} is live: {video.Title}",
+                Title = Loc.F("LivestreamMonitor.IsLive", channel, video.Title),
                 Message = record ? Loc.T("LivestreamMonitor.RecordingItAsSettingsSubscriptions") : video.Title,
                 ActionText = Loc.T("Common.OpenInBrowser"),
                 OnAction = () => _browser.Open(video),
@@ -356,7 +446,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         }
         else
         {
-            _logger.LogInformation("Not notifying: notifications for started streams are off");
+            _logger.LogInformation("Not notifying: start notifications are off, in Settings or for this stream");
         }
 
         if (_alarm.StreamStarted(video.Id, Settings, video.LiveAlarmOverride))
@@ -382,7 +472,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         }
     }
 
-    private bool ShouldAutoRecord(Video video) => Settings.AutoRecord switch
+    private bool ShouldAutoRecord(Video video) => video.LiveRecordOverride ?? Settings.AutoRecord switch
     {
         // "Don't download" on its channel: nothing records or downloads its videos by itself
         _ when video.SkipAutomaticDownload || video.Channel is { DontDownload: true } => false,
@@ -393,17 +483,23 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
     private async Task EndedAsync(Video video, VideoLiveStatus status, Tick tick)
     {
-        await SaveStatusAsync(video, status, null);
+        if (await SaveStatusAsync(video, status, null))
+            await FinishedAsync(video, status, tick);
+    }
+
+    private async Task FinishedAsync(Video video, VideoLiveStatus status, Tick tick)
+    {
         tick.Ended++;
         tick.Lines.Add($"  ENDED: {video.Title}{(status == VideoLiveStatus.PostLive ? " (the site is still processing it)" : string.Empty)}");
         _logger.LogInformation("Stream ended: {Url}, Status={Status}", video.Url, status);
 
-        if (Settings.NotifyOnEnd)
+        // A stream whose notifications were turned off tells nothing at its end either
+        if (Settings.NotifyOnEnd && video.LiveNotifyOverride != false)
         {
             _notifications.ShowEvent(DesktopNotifications.AppEvent.LivestreamEnded, new AppNotification
             {
                 Type = NotificationType.Info,
-                Title = $"{video.Title} has ended",
+                Title = Loc.F("LivestreamMonitor.HasEnded", video.Title),
                 Message = video.Channel?.Name ?? video.Uploader ?? string.Empty,
                 AutoDismissSeconds = 8
             }, screen: "Library");
@@ -414,13 +510,15 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             await RunEndActionAsync(video, tick);
     }
 
-    private async Task SaveStatusAsync(Video video, VideoLiveStatus status, DateTime? startsAt)
+    /// <returns>Whether the status changed now; false when a check saw it first or "Not a livestream" was chosen.</returns>
+    private async Task<bool> SaveStatusAsync(Video video, VideoLiveStatus status, DateTime? startsAt)
     {
-        // The alarm may have changed while the watcher was fetching this batch.
+        // The choices may have changed while the watcher was fetching this batch.
         var update = await _videos.UpdateLiveStatusAsync(video.Id, status, startsAt);
-        video.LiveAlarmOverride = update.AlarmOverride;
+        (video.LiveNotifyOverride, video.LiveAlarmOverride, video.LiveOpenOverride, video.LiveRecordOverride, video.LiveDownloadOverride) = update.Actions;
         video.LiveStatus = status;
         video.LiveStartsAt = startsAt ?? video.LiveStartsAt;
+        return update.Changed;
     }
 
     /// <summary>
@@ -446,10 +544,12 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         var action = Settings.WhenStreamEnds;
         if (action == StreamEndAction.Automatic)
             action = video.Channel is { IsSubscribed: true, AutoDownload: true, DontDownload: false } ? StreamEndAction.DownloadFinished : StreamEndAction.DoNothing;
-        // "Don't download" on its channel: the finished stream stays in the library, not downloaded
-        var download = !watched.SkipAutomaticDownload && !video.SkipAutomaticDownload && video.Channel is not { DontDownload: true } &&
-                       (action == StreamEndAction.DownloadFinished ||
-                        (action == StreamEndAction.DownloadIfInterrupted && video.LiveRecording == LiveRecordingState.Interrupted));
+        // "Don't download" on its channel: the finished stream stays in the library, not downloaded. A choice for
+        // this stream goes before both.
+        var download = video.LiveDownloadOverride ??
+                       (!watched.SkipAutomaticDownload && !video.SkipAutomaticDownload && video.Channel is not { DontDownload: true } &&
+                        (action == StreamEndAction.DownloadFinished ||
+                         (action == StreamEndAction.DownloadIfInterrupted && video.LiveRecording == LiveRecordingState.Interrupted)));
         _logger.LogInformation("Stream finished: {Url}, Recording={Recording}, Setting={Setting}, Action={Action}, Download={Download}",
             video.Url, video.LiveRecording, Settings.WhenStreamEnds, action, download);
         if (!download)

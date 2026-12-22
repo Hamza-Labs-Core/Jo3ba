@@ -2167,11 +2167,13 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", $"#VideoListBox >> row:{upcoming}", "--timeout", "30");
         await DoAsync("contextmenu", $"#VideoListBox >> row:{upcoming}");
         await LookAsync();
-        await DoAsync("click", "menuitem:Stream alarm");
-        await DoAsync("wait", "menuitem:Use global setting");
+        await DoAsync("click", "menuitem:Livestream");
+        await DoAsync("wait", "menuitem:Not a livestream");
         await LookAsync();
-        await DoAsync("press", "Escape");
-        await DoAsync("press", "Escape");
+        await DoAsync("click", "menuitem:Alerts and recording…");
+        await DoAsync("wait", "#StreamChoicesDialog >> button:Save");
+        await LookAsync();
+        await DoAsync("click", "#StreamChoicesDialog >> button:Cancel");
         await DoAsync("clear", "Search videos...");
         await LiveSeeds.ForgetVideosAtAsync(app, upcoming);
         await DoAsync("type", "Search videos...", live);

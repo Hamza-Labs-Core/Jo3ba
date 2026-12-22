@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models.Data;
@@ -16,6 +18,13 @@ public interface ILivestreamRecorder
     /// for. Returns false when the video is not a stream that can be recorded.
     /// </summary>
     Task<bool> RecordAsync(Video video);
+
+    /// <summary>
+    /// Finish recording: keeps the unfinished file a recording left as the video's file, and marks the video downloaded
+    /// and the stream ended. Returns the file, or null when nothing was recorded.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The stream is being recorded now.</exception>
+    Task<string?> FinishAsync(Video video);
 }
 
 public sealed class LivestreamRecorder : ILivestreamRecorder
@@ -54,5 +63,41 @@ public sealed class LivestreamRecorder : ILivestreamRecorder
             await _videos.SetLiveRecordingAsync(video.Id, LiveRecordingState.Recording);
         video.LiveRecording = LiveRecordingState.Recording;
         return true;
+    }
+
+    public async Task<string?> FinishAsync(Video video)
+    {
+        if (_queue.QueueItems.Any(q => q.Url == video.Url && q.Status == Models.DownloadStatus.Downloading))
+            throw new InvalidOperationException(Loc.T("Library.StillRecording"));
+
+        var tracked = await _videos.GetByIdForEditAsync(video.Id);
+        if (tracked == null || string.IsNullOrEmpty(tracked.PartialFilePath))
+            return null;
+
+        // The video and its sound can be two unfinished files; the largest is the video
+        var path = LiveRecording.KeepStoppedRecording(LiveRecordingFiles.PartsOf(tracked.PartialFilePath), mpegts: null);
+        if (path == null)
+        {
+            _logger.LogWarning("Nothing to finish: no unfinished file with content at {File}", tracked.PartialFilePath);
+            return null;
+        }
+
+        tracked.FilePath = path;
+        tracked.FileSizeBytes = new FileInfo(path).Length;
+        tracked.PartialFilePath = null;
+        tracked.Status = Models.Data.DownloadStatus.Complete;
+        tracked.DownloadedAt = DateTime.UtcNow;
+        tracked.ErrorMessage = null;
+        tracked.LiveRecording = LiveRecordingState.Complete;
+        if (tracked.IsWatchedLivestream)
+        {
+            tracked.LiveStatus = VideoLiveStatus.WasLive;
+            tracked.LiveStatusChangedAt = DateTime.UtcNow;
+        }
+
+        await _videos.UpdateAsync(tracked);
+        _logger.LogInformation("Recording finished by hand: VideoId={VideoId}, Url={Url}, File={File}, Size={Size}",
+            video.Id, video.Url, path, tracked.FileSizeBytes);
+        return path;
     }
 }

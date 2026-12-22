@@ -39,7 +39,6 @@ public static class SubscriptionListExporter
 {
     private static readonly ILoggerService Logger = LoggerService.ForContext(nameof(SubscriptionListExporter));
 
-    private const string FeedBase = "https://www.youtube.com/feeds/videos.xml";
 
     /// <summary>
     /// OPML in the form YouTube used to export: one <c>outline</c> per subscription with its video feed. A
@@ -53,14 +52,12 @@ public static class SubscriptionListExporter
             new XAttribute("title", "YouTube Subscriptions"));
         foreach (var channel in channels)
         {
-            var id = ChannelIdOf(channel);
-            group.Add(Outline(channel.Name, id != null ? $"{FeedBase}?channel_id={id}" : null, PageOf(channel)));
+            group.Add(Outline(channel.Name, LivestreamFeedReader.DefaultFeed(channel), PageOf(channel)));
         }
 
         foreach (var playlist in playlists)
         {
-            var id = PlaylistIdOf(playlist);
-            group.Add(Outline(playlist.Name, id != null ? $"{FeedBase}?playlist_id={id}" : null, PageOf(playlist)));
+            group.Add(Outline(playlist.Name, LivestreamFeedReader.DefaultFeed(playlist), PageOf(playlist)));
         }
 
         var document = new XDocument(

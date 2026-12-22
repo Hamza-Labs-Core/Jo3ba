@@ -97,6 +97,12 @@ public partial class Playlist : ObservableObject
     /// </summary>
     public bool WholeListRead { get; set; } = true;
 
+    /// <summary>
+    /// The RSS or Atom feed read after a check to find new livestreams; null uses YouTube's own feed
+    /// (<c>feeds/videos.xml?playlist_id=PL…</c>). Only SetFeedAsync changes it.
+    /// </summary>
+    public string? FeedUrl { get; set; }
+
     // Subscription settings
     public bool IsSubscribed { get; set; }
 

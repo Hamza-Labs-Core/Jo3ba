@@ -6,7 +6,7 @@ using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Shared by subscription checks and the livestream watcher, either of which can see a start first.</summary>
+/// <summary>Opens a stream in the browser, once by itself when it starts and whenever it is asked to.</summary>
 public sealed class LivestreamBrowser
 {
     private readonly IMirrorService _mirrors;
@@ -28,7 +28,7 @@ public sealed class LivestreamBrowser
     public bool OpenOnStart(Video video, LivestreamSettings? settings)
     {
         // A temporary return to Upcoming must not keep opening tabs. Manual clicks can always retry.
-        return settings is { Watch: true, OpenInBrowserOnStart: true } && _attempted.TryAdd(video.Id, 0) && Open(video);
+        return settings is { Watch: true } && (video.LiveOpenOverride ?? settings.OpenInBrowserOnStart) && _attempted.TryAdd(video.Id, 0) && Open(video);
     }
 
     public bool Open(Video video)

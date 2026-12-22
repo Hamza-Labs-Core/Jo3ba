@@ -213,6 +213,8 @@ public sealed class DeleteVideoFileOnlyTests : IDisposable
             shown.Should().BeEquivalentTo("File deleted", "Queued");
             counts.NotDownloaded.Should().Be(2);
             counts.For(LibraryShow.NotDownloaded).Should().Be(await repository.CountAsync(filter));
+            (await repository.GetSystemViewCountsAsync(new LibraryFilter { SearchText = "deleted" })).NotDownloaded
+                .Should().Be(1, "the count within a search follows the same rule");
         }
         finally
         {
