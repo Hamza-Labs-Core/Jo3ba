@@ -42,6 +42,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
 
     [Theory]
     [InlineData("Deep Ocean", "DeepOcean")]
+    [InlineData("Jo3ba Gold", "Jo3baGold")]
     [InlineData("Forest Night", "ForestNight")]
     [InlineData("Crimson Dark", "CrimsonDark")]
     [InlineData("Purple Haze", "PurpleHaze")]

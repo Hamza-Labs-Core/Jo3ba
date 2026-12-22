@@ -1,0 +1,84 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Jo3ba Gold: the logo's colors, black velvet surfaces with its gold (BrandGoldColor) as the accent.
+         Warnings are orange, so they do not look like the accent -->
+
+    <!-- Background layers, darkest (furthest back) to lightest (closest) -->
+    <Color x:Key="PrimaryBackgroundColor">#1E1C17</Color>
+    <Color x:Key="SecondaryBackgroundColor">#29261F</Color>
+    <Color x:Key="SurfaceColor">#35312A</Color>
+    <Color x:Key="SurfaceRaisedColor">#3D3930</Color>
+    <Color x:Key="OverlayBackgroundColor">#B3080705</Color>
+    <Color x:Key="TitlebarBackgroundColor">#0A0A0A</Color>
+    <Color x:Key="SidebarBackgroundColor">#13120F</Color>
+    <Color x:Key="QuickBarBackgroundColor">#0E0D0B</Color>
+    <Color x:Key="AccentEdgeColor">#F8DFA0</Color>
+    <Color x:Key="PillBackgroundColor">#2F2B24</Color>
+
+    <!-- Text -->
+    <Color x:Key="TextPrimaryColor">#FAF6EC</Color>
+    <Color x:Key="TextSecondaryColor">#E3DCCB</Color>
+    <Color x:Key="TextTertiaryColor">#C8BFAA</Color>
+
+    <!-- Accent -->
+    <Color x:Key="PrimaryAccentColor">#E0B13C</Color>
+    <Color x:Key="SecondaryAccentColor">#F0CD74</Color>
+    <Color x:Key="AccentHoverColor">#EDC55F</Color>
+    <Color x:Key="AccentPressedColor">#C99F36</Color>
+    <Color x:Key="AccentSubtleColor">#38E0B13C</Color>
+    <Color x:Key="OnAccentColor">#14110A</Color>
+
+    <!-- Edges -->
+    <Color x:Key="BorderColor">#544D3F</Color>
+    <Color x:Key="BorderStrongColor">#7F7560</Color>
+    <Color x:Key="DividerColor">#544D3F</Color>
+    <Color x:Key="EdgeHighlightColor">#24FFF3D6</Color>
+
+    <!-- Controls -->
+    <Color x:Key="ControlColor">#454035</Color>
+    <Color x:Key="ControlHoverColor">#575044</Color>
+    <Color x:Key="ControlPressedColor">#39352C</Color>
+    <Color x:Key="InputColor">#12110E</Color>
+
+    <!-- Interaction states -->
+    <Color x:Key="HoverStateColor">#443F34</Color>
+    <Color x:Key="ActiveStateColor">#524C40</Color>
+
+    <!-- Status -->
+    <Color x:Key="SuccessColor">#5BCE8E</Color>
+    <Color x:Key="ErrorColor">#FF7F86</Color>
+    <Color x:Key="WarningColor">#FF9F55</Color>
+    <Color x:Key="InfoColor">#60C3FA</Color>
+
+    <!-- Download status -->
+    <Color x:Key="StatusQueuedColor">#C4BBA7</Color>
+    <Color x:Key="StatusDownloadingColor">#E0B13C</Color>
+    <Color x:Key="StatusCompleteColor">#5BCE8E</Color>
+    <Color x:Key="StatusFailedColor">#FF7F86</Color>
+    <Color x:Key="StatusPausedColor">#FF9F55</Color>
+
+    <!-- Priority -->
+    <Color x:Key="PriorityHighColor">#FF7F86</Color>
+    <Color x:Key="PriorityNormalColor">#E0B13C</Color>
+    <Color x:Key="PriorityLowColor">#C4BBA7</Color>
+
+    <!-- Network -->
+    <Color x:Key="NetworkOnlineColor">#5BCE8E</Color>
+    <Color x:Key="NetworkOfflineColor">#FF7F86</Color>
+
+    <!-- Terminal and badges -->
+    <Color x:Key="TerminalBackgroundColor">#12110E</Color>
+    <Color x:Key="TerminalTextColor">#E9E3D4</Color>
+    <Color x:Key="BadgeColor">#E0B13C</Color>
+
+    <!-- Fluent control accent ramp -->
+    <Color x:Key="SystemAccentColor">#E0B13C</Color>
+    <Color x:Key="SystemAccentColorLight1">#E8C060</Color>
+    <Color x:Key="SystemAccentColorLight2">#F0CF82</Color>
+    <Color x:Key="SystemAccentColorLight3">#F8DFA0</Color>
+    <Color x:Key="SystemAccentColorDark1">#C99F36</Color>
+    <Color x:Key="SystemAccentColorDark2">#B08A2C</Color>
+    <Color x:Key="SystemAccentColorDark3">#967523</Color>
+
+</ResourceDictionary>

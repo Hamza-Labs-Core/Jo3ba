@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.26] - 2026-12-22
+
+### Added
+
+- New theme **Jo3ba Gold**, black and gold like the logo. Choose it in **Settings → General → Theme**.
+
 ## [1.0.0-beta.25] - 2026-12-21
 
 ### Fixed

@@ -205,7 +205,7 @@ public class UiRedesignLayoutTests : IDisposable
             vm.SelectedLayout.Mode.Should().Be(UiLayoutMode.CinemaVault);
             vm.IsCinemaVaultLayout.Should().BeTrue();
             vm.UsesTopNavTabs.Should().BeFalse();
-            vm.AvailableThemes.Should().HaveCount(7);
+            vm.AvailableThemes.Should().HaveCount(8);
 
             vm.SelectLayoutCommand.Execute(UiLayoutInfo.FromId("ArchivalDeck"));
             vm.IsArchivalDeckLayout.Should().BeTrue();

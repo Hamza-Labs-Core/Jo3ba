@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.25.
+This guide covers Jo3ba 1.0.0-beta.26.
 
 ## Contents
 
@@ -81,7 +81,8 @@ The main window has three areas: **Library**, **Queue** and **Subscriptions**. T
 **Keyboard Shortcuts**, **About**, **Exit**). The search box at the top searches the library.
 
 **Settings → General → Layout style** switches between three layouts (Cinema Vault, Archival Deck and Three-Pane
-Studio). **Theme** chooses one of seven color themes. Both change right away.
+Studio). **Theme** chooses one of eight color themes; **Jo3ba Gold** matches the logo. Both change right
+away.
 
 ---
 

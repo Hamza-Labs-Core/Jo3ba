@@ -29,6 +29,7 @@ public class ThemeService : IThemeService
     public static IReadOnlyList<ThemeInfo> DefaultThemes { get; } = new[]
     {
         new ThemeInfo("ClassicDark", "Classic Dark", "Neutral dark studio", "#1C222C", "#4CABFF"),
+        new ThemeInfo("Jo3baGold", "Jo3ba Gold", "Black and gold, like the logo", "#1E1C17", "#E0B13C"),
         new ThemeInfo("DeepOcean", "Deep Ocean", "Professional dark blue", "#002438", "#30C5F1"),
         new ThemeInfo("ForestNight", "Forest Night", "Natural dark green", "#14251B", "#61C87C"),
         new ThemeInfo("PurpleHaze", "Purple Haze", "Creative dark violet", "#271D34", "#C996F6"),
