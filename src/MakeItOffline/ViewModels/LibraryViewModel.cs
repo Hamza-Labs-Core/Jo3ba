@@ -1825,9 +1825,21 @@ public partial class LibraryViewModel : ViewModelBase
 
             var count = await _batchOperationService.MoveToFolderAsync(videoIds, folderId, progress);
             var videos = count == 1 ? Loc.T("Library.T1Video") : $"{count} videos";
-            ShowResult(folderId == null
-                ? Loc.F("Library.RemovedFromTheirLibraryFolder", videos)
-                : Loc.F("Library.AddedToLibraryFolderFiles", videos, folderName));
+            if (folderId is { } target && _settings?.MoveFilesWithLibraryFolder == true)
+            {
+                BatchOperationStatus = Loc.T("Library.MovingFilesToFolder");
+                var files = await Task.Run(() => new LibraryFolderFiles(_contextFactory, () => DownloadService.AppDownloadFolder(_settings), _logger)
+                    .MoveAsync(videoIds, target));
+                ShowResult(Loc.F("Library.AddedToLibraryFolderMoved", videos, folderName, files.Moved, files.Folder) +
+                           string.Concat(files.Problems.Select(p => Environment.NewLine + p)), isError: files.Problems.Count > 0);
+            }
+            else
+            {
+                ShowResult(folderId == null
+                    ? Loc.F("Library.RemovedFromTheirLibraryFolder", videos)
+                    : Loc.F("Library.AddedToLibraryFolderFiles", videos, folderName));
+            }
+
             _logger.LogInformation("Library folder of {Count} of {Total} videos set to {FolderId}", count, videoIds.Count, folderId?.ToString() ?? "none");
         }
         catch (Exception ex)

@@ -217,6 +217,13 @@ public static class VideoTimestamps
         return (Array.Empty<VideoTimestamp>(), TimestampSource.None);
     }
 
+    /// <summary>The timestamps in the video's details, not the saved ones: its .info.json chapters, else its description's.</summary>
+    public static IReadOnlyList<VideoTimestamp> FromVideoDetails(Video video)
+    {
+        var chapters = FromInfoJsonFile(video.InfoJsonPath ?? InfoJsonBeside(video.FilePath));
+        return chapters.Count > 0 ? chapters : FromDescription(video.Description);
+    }
+
     /// <summary>The <c>.info.json</c> yt-dlp writes next to a video file, when it is there.</summary>
     public static string? InfoJsonBeside(string? filePath)
     {

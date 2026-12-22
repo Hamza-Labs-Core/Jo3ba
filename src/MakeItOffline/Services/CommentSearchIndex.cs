@@ -146,6 +146,24 @@ public sealed class CommentSearchIndex
         });
     }
 
+    /// <summary>Forgets the comments kept for searching. Returns how many videos had some.</summary>
+    public async Task<int> ClearAsync(CancellationToken cancellationToken = default)
+    {
+        await _running.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            var withComments = await context.VideoCommentTexts.CountAsync(c => c.CommentCount > 0, cancellationToken).ConfigureAwait(false);
+            var rows = await context.VideoCommentTexts.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            _logger.LogInformation("Cleared the comments kept for search: {Rows} videos, {WithComments} with comments", rows, withComments);
+            return withComments;
+        }
+        finally
+        {
+            _running.Release();
+        }
+    }
+
     /// <summary>Reads the comments of every video with a file or .info.json whose comments were never read.</summary>
     public async Task<CommentIndexResult> IndexMissingAsync(CancellationToken cancellationToken = default)
     {

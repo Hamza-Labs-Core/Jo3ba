@@ -67,7 +67,7 @@
                 </Grid>
             </Border>
             <TextBlock Text="{DynamicResource Loc.Tidy.Files}" FontWeight="SemiBold" Margin="0,4,0,0"/>
-            <Grid ColumnDefinitions="Auto,200,24,Auto,200" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <Grid ColumnDefinitions="Auto,200,24,Auto,200" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.Tidy.Thumbnails}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox Grid.Row="0" Grid.Column="1" x:Name="TidyThumbnailAction" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="{DynamicResource Loc.Tidy.Thumbnails}"
@@ -84,6 +84,16 @@
                           Content="{DynamicResource Loc.Tidy.DeleteAnnotations}"
                           AutomationProperties.Name="{DynamicResource Loc.Tidy.DeleteAnnotations}"
                           IsChecked="{Binding DeleteAnnotations}"/>
+                <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="TidyConvertWebp"
+                          Content="{DynamicResource Loc.Tidy.ConvertWebp}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.ConvertWebp}"
+                          ToolTip.Tip="{DynamicResource Loc.Tidy.ConvertWebpTip}"
+                          IsChecked="{Binding ConvertWebp}"/>
+                <CheckBox Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2" x:Name="TidyDeleteArchive"
+                          Content="{DynamicResource Loc.Tidy.DeleteArchive}"
+                          AutomationProperties.Name="{DynamicResource Loc.Tidy.DeleteArchive}"
+                          ToolTip.Tip="{DynamicResource Loc.Tidy.DeleteArchiveTip}"
+                          IsChecked="{Binding DeleteDownloadArchive}"/>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="TidyScanButton" Content="{DynamicResource Loc.Tidy.Scan}"

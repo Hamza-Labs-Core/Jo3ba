@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.32.
+This guide covers Jo3ba 1.0.0-beta.33.
 
 ## Contents
 
@@ -344,7 +344,8 @@ named `Temporary Videos` inside the download folder.
   are deleted for good (not to the Recycle Bin or Trash). Files outside the folder are never touched. A temporary
   video whose file is somewhere else stays in the library and stops being temporary.
 - To keep the folder's contents when Jo3ba closes, turn off **Settings → Library & storage → Empty the Temporary
-  folder when Jo3ba closes**.
+  folder when Jo3ba closes**. **Open the Temporary folder when Jo3ba closes** can then show it at exit, when it has
+  files.
 
 ### Search and filters
 
@@ -386,7 +387,14 @@ web address, its name and its thumbnail's path, with a line before each video.
 ### Organize
 
 **Organize** opens a drawer with **Library folders**, **Saved searches**, **Tags** and **Collections**. Library
-folders and collections group videos inside the app. Files on disk are not moved.
+folders and collections group videos inside the app. Files on disk are not moved, unless you turn on **Settings →
+Library & storage → Move files with their library folder**: a video put in the library folder "Music › Live" then moves,
+with its thumbnail, subtitles and other files, to `Music/Live` in the download folder. A file is never overwritten; when
+the name is taken there, the video's files stay and Jo3ba says so. Moving a whole library folder into another, or
+renaming one, moves no files.
+
+Dragging videos onto a library folder asks first. To skip the question, turn off **Settings → General → Confirm before
+moving dragged videos**.
 
 Right-click a library folder and choose **Export folder…** to save it on its own: its subfolders, the channels and
 playlists in it and the videos it shows, with their tags and collections. The channels of those videos come too.
@@ -586,14 +594,18 @@ The **Tools** menu in the Library header has:
 - **Open Folder**: the library folder.
 - **Scan Files**: finds videos of your library that are already on disk and marks them downloaded. It matches by
   video ID first (from the `.info.json` file or `[ID]` in the file name), then by title, and skips unfinished
-  downloads.
+  downloads. **Settings → Library & storage → Scan Files** chooses how names and titles are compared: automatic, the
+  whole name, only the first characters, or all but the last ones. A part that fits several files or videos matches
+  none of them.
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
   contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
   unless you tick **Also delete files**, which asks first.
 - **Tidy files…**: checks the downloaded videos and tidies the files saved with them, like Tartube's Tidy up files.
   It looks for files that cannot be played (with ffprobe, slower), videos whose file is gone, and missing thumbnails
   and `.info.json` files, and it can delete thumbnails, descriptions and info files, or move them into or out of the
-  `.thumbs` and `.data` sub-folders, and delete `.annotations.xml` files. **Scan** lists what it found and what it
+  `.thumbs` and `.data` sub-folders, and delete `.annotations.xml` files. It can also convert WebP thumbnails to JPEG,
+  and delete the download archive (the list yt-dlp uses to skip videos it already has; without it they can be
+  downloaded again). **Scan** lists what it found and what it
   would change; nothing changes until you choose **Apply the chosen changes** and answer the question. Untick a
   change to leave it out. Only files inside the library's folders (the download folder and the folders of your
   channels and playlists) are touched, and deleted files go to the Recycle Bin or Trash.
@@ -728,6 +740,10 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
   check one interval from then.
 - New videos found by a check stay listed as pending until downloaded. **Download Pending (N)** downloads all of
   them. A channel with **Auto-download** on downloads new videos by itself.
+- **Settings → Subscriptions → Mark videos removed from a channel or playlist** marks downloaded videos that a channel or playlist no longer
+  lists, for example because the uploader deleted them. They show in the Library's **Missing** view; their files are
+  kept. Only videos uploaded within the chosen number of days are looked at (0: any age). It is off at first, because
+  every check then reads the whole list, which takes longer. The mark goes away when the video is listed again.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
   downloaded.
 
@@ -1124,6 +1140,10 @@ Switching reloads the Library, Subscriptions and Queue.
 
 - **Rebuild search index** when the Library search misses videos.
 - **Check database** checks the database for errors. **Tidy & compact** cleans broken links and frees unused space.
+- **Timestamps of all videos**: **Read timestamps again** saves each video's chapters, or the times in its description.
+  Timestamps you typed are replaced where a video has its own. **Clear timestamps** forgets the saved ones.
+- **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching. The
+  `.info.json` files are never changed.
 
 ### Storage and auto-delete
 

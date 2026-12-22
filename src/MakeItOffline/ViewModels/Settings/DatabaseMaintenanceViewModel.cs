@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
@@ -17,19 +18,23 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
 {
     private readonly Func<Task<DatabaseIntegrityReport>> _check;
     private readonly Func<Task<DatabaseTidyResult>> _tidy;
+    private readonly SavedDetailsMaintenance? _details;
     private readonly ILoggerService _logger;
 
     public DatabaseMaintenanceViewModel(IDbContextFactory<MakeItOfflineDbContext> contextFactory)
         : this(
             () => new DatabaseMaintenanceService(contextFactory).CheckIntegrityAsync(),
-            () => new DatabaseMaintenanceService(contextFactory).TidyAndVacuumAsync())
+            () => new DatabaseMaintenanceService(contextFactory).TidyAndVacuumAsync(),
+            new SavedDetailsMaintenance(contextFactory, () => App.ServiceProvider?.GetService<CommentSearchIndex>() ?? new CommentSearchIndex(contextFactory)))
     {
     }
 
     internal DatabaseMaintenanceViewModel(
         Func<Task<DatabaseIntegrityReport>> check,
-        Func<Task<DatabaseTidyResult>> tidy)
+        Func<Task<DatabaseTidyResult>> tidy,
+        SavedDetailsMaintenance? details = null)
     {
+        _details = details;
         _check = check;
         _tidy = tidy;
         _logger = LoggerService.ForContext<DatabaseMaintenanceViewModel>();
@@ -44,6 +49,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckDatabaseCommand))]
     [NotifyCanExecuteChangedFor(nameof(TidyDatabaseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AskSavedDetailsCommand))]
     private bool _isBusy;
 
     [RelayCommand(CanExecute = nameof(CanRun))]

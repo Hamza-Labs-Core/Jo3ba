@@ -204,6 +204,33 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _emptyTemporaryOnExit = true;
 
+    /// <summary>
+    /// Open the Temporary folder in the file manager when Jo3ba closes and there are files in it (Tartube:
+    /// <c>open_temp_on_desktop_flag</c>). Used only when <see cref="EmptyTemporaryOnExit"/> is off.
+    /// </summary>
+    [ObservableProperty]
+    private bool _openTemporaryOnExit;
+
+    /// <summary>
+    /// Move a video's files into the folder of the same name in the download folder when it is put in a library
+    /// folder, as Tartube does. Off by default: library folders then only sort the library.
+    /// </summary>
+    [ObservableProperty]
+    private bool _moveFilesWithLibraryFolder;
+
+    /// <summary>How Scan Files compares file names with video titles.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FileMatchUsesCharacters))]
+    private FileMatchMethod _fileMatchMethod;
+
+    /// <summary>The number of characters for <see cref="FileMatchMethod.FirstCharacters"/> and <see cref="FileMatchMethod.IgnoreLastCharacters"/>.</summary>
+    [ObservableProperty]
+    private int _fileMatchCharacters = FileMatchRule.DefaultCharacters;
+
+    /// <summary>Whether <see cref="FileMatchCharacters"/> is used by the chosen method.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool FileMatchUsesCharacters => FileMatchMethod is FileMatchMethod.FirstCharacters or FileMatchMethod.IgnoreLastCharacters;
+
     /// <summary>Auto-delete counts the days from the upload date (the download date when it is unknown), not the download.</summary>
     [ObservableProperty]
     private bool _autoDeleteCountFromUploadDate;
@@ -258,6 +285,20 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _stopPlaylistCheckAfterKnownVideos;
+
+    /// <summary>
+    /// A check marks downloaded videos that are gone from the list of their channel or playlist as missing (Tartube:
+    /// <c>track_missing_videos_flag</c>). Off by default. Their files are never touched.
+    /// </summary>
+    [ObservableProperty]
+    private bool _trackRemovedVideos;
+
+    /// <summary>
+    /// Only mark videos uploaded within this many days (Tartube: <c>track_missing_time_days</c>); 0 marks videos of
+    /// any age. A video without a known date is not marked while this is set.
+    /// </summary>
+    [ObservableProperty]
+    private int _trackRemovedWithinDays;
 
     /// <summary>
     /// Log level for application logging
@@ -445,6 +486,10 @@ public partial class AppSettings : ObservableObject
     /// <summary>Ask for confirmation before deleting a download rule or a schedule.</summary>
     [ObservableProperty]
     private bool _confirmBeforeDeleteRuleOrSchedule = true;
+
+    /// <summary>Ask for confirmation before videos dragged to a library folder are moved into it.</summary>
+    [ObservableProperty]
+    private bool _confirmBeforeMoveVideos = true;
 
     /// <summary>The JavaScript runtime yt-dlp uses for YouTube (Settings → Tools). Default: automatic.</summary>
     [ObservableProperty]

@@ -116,10 +116,26 @@ public sealed class SettingsExtrasTests
     }
 
     [Fact]
+    public void FileMatchIndex_ShouldFollowTheEnum_AndUseTheNumberOnlyForAPart()
+    {
+        var screen = Screen();
+
+        screen.FileMatchChoices.Should().HaveCount(Enum.GetValues<FileMatchMethod>().Length);
+        _settings.FileMatchUsesCharacters.Should().BeFalse();
+        screen.FileMatchIndex = (int)FileMatchMethod.FirstCharacters;
+
+        _settings.FileMatchMethod.Should().Be(FileMatchMethod.FirstCharacters);
+        _settings.FileMatchUsesCharacters.Should().BeTrue();
+        screen.FileMatchIndex = 99;
+        _settings.FileMatchMethod.Should().Be(FileMatchMethod.FirstCharacters);
+    }
+
+    [Fact]
     public void Confirmations_ShouldBeOnByDefault()
     {
         _settings.ConfirmBeforeDeleteTagOrCollection.Should().BeTrue();
         _settings.ConfirmBeforeDeleteRuleOrSchedule.Should().BeTrue();
+        _settings.ConfirmBeforeMoveVideos.Should().BeTrue();
     }
 
     [Fact]
@@ -127,6 +143,7 @@ public sealed class SettingsExtrasTests
     {
         _settings.ConfirmBeforeDeleteTagOrCollection = false;
         _settings.ConfirmBeforeDeleteRuleOrSchedule = false;
+        _settings.ConfirmBeforeMoveVideos = false;
         _settings.Download.NoOverwrites = true;
         _settings.Download.UseServerFileTime = false;
         _settings.Download.InternetShortcut = InternetShortcut.Url;
@@ -142,6 +159,7 @@ public sealed class SettingsExtrasTests
 
         _settings.ConfirmBeforeDeleteTagOrCollection.Should().BeTrue();
         _settings.ConfirmBeforeDeleteRuleOrSchedule.Should().BeTrue();
+        _settings.ConfirmBeforeMoveVideos.Should().BeTrue();
         _settings.Download.NoOverwrites.Should().BeFalse();
         _settings.Download.UseServerFileTime.Should().BeTrue();
         _settings.Download.InternetShortcut.Should().Be(InternetShortcut.None);

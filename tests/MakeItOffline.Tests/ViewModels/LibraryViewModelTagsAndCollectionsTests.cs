@@ -69,9 +69,9 @@ public sealed class LibraryViewModelTagsAndCollectionsTests : IDisposable
         return channel;
     }
 
-    private async Task<LibraryViewModel> CreateAsync()
+    private async Task<LibraryViewModel> CreateAsync(MakeItOffline.Avalonia.Models.AppSettings? settings = null)
     {
-        var library = new LibraryViewModel(_videos, _factory, folderRepository: _folders,
+        var library = new LibraryViewModel(_videos, _factory, folderRepository: _folders, settings: settings,
             videoStateService: new VideoStateService(_factory), tagRepository: _tags, collectionRepository: _collections);
         await WaitAsync(library);
         return library;
@@ -326,6 +326,34 @@ public sealed class LibraryViewModelTagsAndCollectionsTests : IDisposable
             .Should().Equal("apple", "cherry");
         (await context.Videos.Select(v => v.FilePath).ToListAsync()).Should().AllSatisfy(p => p.Should().StartWith("D:\\Channel\\"));
         library.FolderTreeViewModel.FindFolder(music.Id)!.VideoCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task DroppingVideosOnAFolder_ShouldAskFirst_WhileTheSettingIsOn()
+    {
+        await SeedAsync();
+        var music = await _folders.AddAsync(new Folder { Name = "Music" });
+        var library = await CreateAsync(new MakeItOffline.Avalonia.Models.AppSettings());
+        await library.FolderTreeViewModel!.LoadFoldersCommand.ExecuteAsync(null);
+        var folder = library.FolderTreeViewModel.FindFolder(music.Id)!;
+        int[] ids = [library.Videos.Single(v => v.Title == "apple").Id, library.Videos.Single(v => v.Title == "cherry").Id];
+        async Task<int> InMusicAsync()
+        {
+            await using var context = _factory.CreateDbContext();
+            return await context.Videos.CountAsync(v => v.FolderId == music.Id);
+        }
+
+        await library.DropVideosOnLibraryFolderAsync(ids, folder);
+        library.IsMoveVideosConfirmOpen.Should().BeTrue();
+        library.VideosPendingMove!.Question.Should().Contain("2").And.Contain("Music");
+        library.CancelMoveVideosCommand.Execute(null);
+        library.IsMoveVideosConfirmOpen.Should().BeFalse();
+        (await InMusicAsync()).Should().Be(0);
+
+        await library.DropVideosOnLibraryFolderAsync(ids, folder);
+        await library.ConfirmMoveVideosCommand.ExecuteAsync(null);
+        library.IsMoveVideosConfirmOpen.Should().BeFalse();
+        (await InMusicAsync()).Should().Be(2);
     }
 
     [Fact]

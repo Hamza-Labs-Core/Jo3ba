@@ -1,5 +1,6 @@
 using System.IO;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using MakeItOffline.Avalonia.ViewModels.Settings;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -14,6 +15,13 @@ public partial class LibrarySection : UserControl
     public LibrarySection()
     {
         InitializeComponent();
+
+        // The question can open below the visible part of the page
+        SavedDetailsAsk.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && SavedDetailsAsk.IsVisible)
+                Dispatcher.UIThread.Post(() => SavedDetailsAsk.BringIntoView(), DispatcherPriority.Loaded);
+        };
     }
 
     /// <summary>The Storage group reads the drives when the page is first shown, never at startup.</summary>

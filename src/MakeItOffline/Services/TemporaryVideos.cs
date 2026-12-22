@@ -42,6 +42,7 @@ public sealed class TemporaryVideos
     private readonly Func<string> _downloadFolder;
     private readonly IFileTrash _deleter;
     private readonly Func<int, Task>? _removeRow;
+    private readonly VideoFileMover _mover;
 
     /// <param name="downloadFolder">The app's download folder; the Temporary folder is inside it.</param>
     /// <param name="deleter">Deletes one file; by default for good (<see cref="PermanentDelete"/>).</param>
@@ -58,6 +59,7 @@ public sealed class TemporaryVideos
         _downloadFolder = downloadFolder ?? throw new ArgumentNullException(nameof(downloadFolder));
         _deleter = deleter ?? new PermanentDelete();
         _removeRow = removeRow;
+        _mover = new VideoFileMover(_logger);
     }
 
     /// <summary>The Temporary folder inside <paramref name="downloadFolder"/>.</summary>
@@ -65,6 +67,25 @@ public sealed class TemporaryVideos
 
     /// <summary>The Temporary folder now (it follows the download folder in Settings).</summary>
     public string Folder => FolderIn(_downloadFolder());
+
+    /// <summary>
+    /// Whether closing the app opens the Temporary folder: asked for in Settings, not emptied instead, and with a file
+    /// in it.
+    /// </summary>
+    public bool ShouldOpenOnExit(Models.AppSettings settings)
+    {
+        if (!settings.OpenTemporaryOnExit || settings.EmptyTemporaryOnExit)
+            return false;
+        try
+        {
+            return Directory.Exists(Folder) && Directory.EnumerateFiles(Folder, "*", SearchOption.AllDirectories).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Could not look into the Temporary folder {Folder}: {Error}", Folder, ex.Message);
+            return false;
+        }
+    }
 
     /// <summary>
     /// Whether <paramref name="path"/> is inside <paramref name="folder"/> (not the folder itself). Paths are compared
@@ -176,7 +197,7 @@ public sealed class TemporaryVideos
             var done = new List<(string From, string To)>();
             try
             {
-                var problem = moveFiles ? MoveFiles(video, target, done) : null;
+                var problem = moveFiles ? _mover.MoveFiles(video, target, done) : null;
                 if (problem != null)
                 {
                     skipped.Add($"{video.Title}: {problem}");
@@ -193,7 +214,7 @@ public sealed class TemporaryVideos
             catch (Exception ex)
             {
                 // The library still has the old paths, also when the save failed or was cancelled
-                PutBack(done);
+                _mover.PutBack(done);
                 if (ex is not (IOException or UnauthorizedAccessException or DbUpdateException))
                     throw;
                 skipped.Add($"{video.Title}: {ex.Message}");
@@ -204,67 +225,6 @@ public sealed class TemporaryVideos
         _logger.LogInformation("{Action}: Moved={Moved}, Skipped={Skipped}", temporary ? "Moved into the Temporary folder" : "Kept",
             moved, skipped.Count);
         return new TemporaryMoveResult(moved, skipped);
-    }
-
-    /// <summary>
-    /// Moves a video's file and its side files into <paramref name="targetFolder"/> and records the new paths on
-    /// <paramref name="video"/> (not saved). What was moved is added to <paramref name="done"/>, also when a move
-    /// fails, so that the caller can put it back (<see cref="PutBack"/>).
-    /// </summary>
-    /// <returns>Null when moved, otherwise why not.</returns>
-    private string? MoveFiles(Video video, string targetFolder, List<(string From, string To)> done)
-    {
-        var videoFolder = Path.GetDirectoryName(video.FilePath!)!;
-        var moves = new List<(string From, string To, Action<string> Save)>
-        {
-            (video.FilePath!, MisplacedVideoMover.Destination(video.FilePath!, videoFolder, targetFolder), path => video.FilePath = path)
-        };
-        AddIfPresent(video.ThumbnailFilePath, path => video.ThumbnailFilePath = path);
-        AddIfPresent(video.InfoJsonPath, path => video.InfoJsonPath = path);
-        AddIfPresent(video.PartialFilePath, path => video.PartialFilePath = path);
-        foreach (var subtitle in video.SubtitleFiles)
-            AddIfPresent(subtitle.FilePath, path => subtitle.FilePath = path);
-        foreach (var companion in MisplacedVideoMover.CompanionFiles(video.FilePath!))
-            AddIfPresent(companion, _ => { });
-
-        var taken = moves.FirstOrDefault(m => File.Exists(m.To));
-        if (taken.To != null)
-            return Loc.F("Library.TemporaryNameTaken", taken.To);
-
-        foreach (var (from, to, save) in moves)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Move(from, to);
-            done.Add((from, to));
-            save(to);
-            _logger.LogInformation("Moved {From} to {To}", from, to);
-        }
-
-        MisplacedVideoMover.RecordCompanions(video,
-            done.Select(d => d.To).Where(to => !string.Equals(to, video.FilePath, StringComparison.OrdinalIgnoreCase)));
-        return null;
-
-        void AddIfPresent(string? path, Action<string> save)
-        {
-            if (!string.IsNullOrEmpty(path) && File.Exists(path) &&
-                !moves.Any(m => string.Equals(m.From, path, StringComparison.OrdinalIgnoreCase)))
-                moves.Add((path, MisplacedVideoMover.Destination(path, videoFolder, targetFolder), save));
-        }
-    }
-
-    private void PutBack(IEnumerable<(string From, string To)> done)
-    {
-        foreach (var (from, to) in done.Reverse())
-        {
-            try
-            {
-                File.Move(to, from);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _logger.LogError(ex, "Could not move {To} back to {From}", to, from);
-            }
-        }
     }
 
     /// <summary>Removes empty folders inside the Temporary folder (such as .thumbs); the folder itself stays.</summary>

@@ -24,6 +24,61 @@ public partial class VideoRepository
                 .SetProperty(v => v.MissingReason, MissingVideoDetector.UnavailableOnlineReason));
     }
 
+    public async Task<(int Removed, int Back)> CompareWithListAsync(
+        int? channelId, int? playlistId, IReadOnlySet<string> listedIds, bool markRemoved, DateTime? uploadedSince)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        const string reason = MissingVideoDetector.RemovedFromListReason;
+        var videos = context.Videos.AsNoTracking().Where(v =>
+            v.Status == DownloadStatus.Complete && v.FileRemovedAt == null &&
+            v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
+            (!v.IsMissing || v.MissingReason == reason));
+        // Only a video this list held before can be gone from it: a channel gives the videos in its list a rank. A
+        // playlist decides only about videos that are in no channel's list and in no other playlist, so that two
+        // lists never disagree about one video.
+        videos = channelId is { } channel
+            ? videos.Where(v => v.ChannelId == channel && v.ListRank != null)
+            : videos.Where(v => v.ListRank == null && v.PlaylistVideos.Count() == 1 &&
+                                v.PlaylistVideos.Any(p => p.PlaylistId == playlistId));
+        var known = await videos.Select(v => new { v.Id, v.Url, v.IsMissing, Date = v.UploadDate ?? v.ListedDate }).ToListAsync();
+
+        var removed = new List<int>();
+        var back = new List<int>();
+        foreach (var video in known)
+        {
+            if (DuplicateDetectionService.ExtractId(video.Url) is not { Length: > 0 } id)
+                continue;
+            if (listedIds.Contains(id))
+            {
+                if (video.IsMissing)
+                    back.Add(video.Id);
+            }
+            else if (markRemoved && !video.IsMissing && (uploadedSince == null || video.Date >= uploadedSince))
+            {
+                removed.Add(video.Id);
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var ids in removed.Chunk(500))
+        {
+            await context.Videos.Where(v => ids.Contains(v.Id) && !v.IsMissing).ExecuteUpdateAsync(set => set
+                .SetProperty(v => v.IsMissing, true)
+                .SetProperty(v => v.MissingDetectedAt, now)
+                .SetProperty(v => v.MissingReason, reason));
+        }
+
+        foreach (var ids in back.Chunk(500))
+        {
+            await context.Videos.Where(v => ids.Contains(v.Id) && v.MissingReason == reason).ExecuteUpdateAsync(set => set
+                .SetProperty(v => v.IsMissing, false)
+                .SetProperty(v => v.MissingDetectedAt, (DateTime?)null)
+                .SetProperty(v => v.MissingReason, (string?)null));
+        }
+
+        return (removed.Count, back.Count);
+    }
+
     // Previous releases saved the classification in ErrorMessage without setting the missing flag.
     internal static Task<int> BackfillUnavailableAsync(MakeItOfflineDbContext context) =>
         MarkUnavailableAsync(context.Videos.Where(v =>

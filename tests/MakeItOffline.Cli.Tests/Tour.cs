@@ -673,6 +673,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "#TidyInfoFileAction", "Leave as they are");
         await DoAsync("set", "#TidyThumbnailAction", "Leave as they are");
         await DoAsync("set", "#TidyDeleteAnnotations", "on");
+        await DoAsync("set", "#TidyConvertWebp", "on");
+        await DoAsync("set", "#TidyDeleteArchive", "on");
+        await LookAsync();
+        await DoAsync("set", "#TidyConvertWebp", "off");
+        await DoAsync("set", "#TidyDeleteArchive", "off");
         // The playable check is off without ffprobe; the runner may have none
         await DoAsync("vm", "set", "Tidy.CanCheckPlayable", "true");
         // Seen while it can be chosen, whatever the runner has installed
@@ -887,6 +892,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "button:Dismiss");
         await LookAsync();
         await DoAsync("click", "button:Dismiss");
+
+        // A video dropped on a folder asks first
+        await DoAsync("vm", "set", "Library.IsLibraryFoldersSectionOpen", "true");
+        await DoAsync("wait", "treeitem:Tour folder");
+        await DoAsync("drag", "#VideoListBox >> row:1", "treeitem:Tour folder");
+        await DoAsync("wait", "#MoveVideosDialog >> button:Move");
+        await LookAsync();
+        await DoAsync("click", "#MoveVideosDialog >> button:Don't move");
+        await DoAsync("wait", "#MoveVideosDialog >> button:Move", "--gone");
+        await DoAsync("vm", "set", "Library.IsLibraryFoldersSectionOpen", "false");
+        await DoAsync("vm", "set", "Library.IsOrganizerOpen", "false");
 
         await DoAsync("click", "#VideoListBox >> row:1 >> checkbox:*");
         await DoAsync("click", "button:Mark as watched");
@@ -1884,6 +1900,24 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download history period", "Per day");
         await ImportDataAsync();
         await SettingsFileAsync();
+        // Timestamps and comments of every video: each command asks first
+        foreach (var command in new[] { "Clear timestamps", "Read comments again", "Clear comments", "Read timestamps again" })
+        {
+            await DoAsync("click", $"button:{command}");
+            await DoAsync("wait", "button:Do it for all videos");
+            await LookAsync();
+            await DoAsync("click", "button:Keep them as they are");
+            await DoAsync("wait", "button:Do it for all videos", "--gone");
+        }
+
+        await DoAsync("vm", "set", "DatabaseMaintenance.IsReadingDetails", "true");
+        await DoAsync("wait", "button:Stop reading");
+        await LookAsync();
+        await DoAsync("vm", "set", "DatabaseMaintenance.IsReadingDetails", "false");
+        // Scan files: the number belongs to the partial matches only
+        await DoAsync("set", "Match file names to titles", "The first characters");
+        await LookAsync();
+        await DoAsync("set", "Match file names to titles", "Automatic");
         await DoAsync("click", "button:Rebuild search index");
         await DoAsync("wait", "text:Search index rebuilt");
         await DoAsync("click", "button:Check database");

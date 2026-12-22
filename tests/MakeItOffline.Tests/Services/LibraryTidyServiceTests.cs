@@ -267,6 +267,83 @@ public sealed class LibraryTidyServiceTests : IDisposable
         File.Exists(thumbnail).Should().BeTrue();
     }
 
+    private static void WriteWebp(string path)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(8, 6);
+        bitmap.Erase(SkiaSharp.SKColors.Red);
+        using var data = SkiaSharp.SKImage.FromBitmap(bitmap).Encode(SkiaSharp.SKEncodedImageFormat.Webp, 90);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, data.ToArray());
+    }
+
+    [Theory]
+    [InlineData(TidyFileAction.Keep, "Talk.jpg")]
+    [InlineData(TidyFileAction.MoveToSubFolder, ".thumbs/Talk.jpg")]
+    public async Task ConvertWebp_ShouldSaveJpg_FollowIt_AndPutTheWebpInTheTrash(TidyFileAction thumbnails, string expected)
+    {
+        var video = Write(Path.Combine(_library, "Talk.mp4"));
+        var webp = Path.Combine(_library, "Talk.webp");
+        WriteWebp(webp);
+        var id = await AddVideoAsync("Talk", video, thumbnail: webp);
+
+        var plan = await Service().ScanAsync(new TidyOptions { ConvertWebp = true, Thumbnails = thumbnails });
+        var jpg = Path.Combine(_library, expected.Replace('/', Path.DirectorySeparatorChar));
+        plan.Items.Single(i => i.IsChange).Should().Be(new TidyItem(TidyItemKind.ConvertFile, id, "Talk", webp, jpg));
+        var result = await Service().ApplyAsync(plan.Items);
+
+        result.Should().BeEquivalentTo(new { Converted = 1, Deleted = 0, Moved = 0 });
+        result.Problems.Should().BeEmpty();
+        File.Exists(webp).Should().BeFalse();
+        using (var picture = SkiaSharp.SKBitmap.Decode(jpg))
+            (picture.Width, picture.Height).Should().Be((8, 6));
+        File.ReadAllBytes(jpg).Take(2).Should().Equal(0xFF, 0xD8);
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.FindAsync(id))!.ThumbnailFilePath.Should().Be(jpg);
+    }
+
+    [Fact]
+    public async Task ConvertWebp_ShouldLeaveAFileThatIsNoPicture_AndOneWhoseJpgIsThere()
+    {
+        var broken = Write(Path.Combine(_library, "Broken.webp"), "not a picture");
+        await AddVideoAsync("Broken", Write(Path.Combine(_library, "Broken.mp4")), thumbnail: broken);
+        var both = Path.Combine(_library, "Both.webp");
+        WriteWebp(both);
+        Write(Path.Combine(_library, "Both.jpg"), "jpg");
+        await AddVideoAsync("Both", Write(Path.Combine(_library, "Both.mp4")));
+
+        var plan = await Service().ScanAsync(new TidyOptions { ConvertWebp = true });
+        plan.Items.Where(i => i.IsChange).Select(i => i.Path).Should().Equal(broken);
+        var result = await Service().ApplyAsync(plan.Items);
+
+        result.Converted.Should().Be(0);
+        result.Problems.Should().ContainSingle().Which.Should().Contain(broken);
+        Directory.GetFiles(_library).Select(Path.GetFileName).Should()
+            .BeEquivalentTo("Broken.webp", "Broken.mp4", "Both.webp", "Both.jpg", "Both.mp4");
+        File.ReadAllText(Path.Combine(_library, "Both.jpg")).Should().Be("jpg");
+    }
+
+    [Fact]
+    public async Task DeleteDownloadArchive_ShouldDeleteOnlyAnArchive()
+    {
+        var archive = Write(Path.Combine(_elsewhere, "archive.txt"), "youtube dQw4w9WgXcQ\nvimeo 12345\n");
+        LibraryTidyService Tidy(string? path) => new(_factory, () => _library, _probe, () => true, _trash, null, () => path);
+        var asked = new TidyOptions { DeleteDownloadArchive = true };
+
+        (await Tidy(archive).ScanAsync(new TidyOptions())).Items.Should().BeEmpty("it was not asked for");
+        (await Tidy(Path.Combine(_elsewhere, "none.txt")).ScanAsync(asked)).Items.Should().BeEmpty();
+        var letter = Write(Path.Combine(_elsewhere, "letter.txt"), "Dear reader, this is no archive.");
+        (await Tidy(letter).ScanAsync(asked)).Items.Should().BeEmpty("another file named by mistake is never deleted");
+
+        var plan = await Tidy(archive).ScanAsync(asked);
+        plan.Items.Should().ContainSingle().Which.Kind.Should().Be(TidyItemKind.DeleteArchive);
+        (await Tidy(letter).ApplyAsync(plan.Items)).Deleted.Should().Be(0, "the settings name another file now");
+        File.Exists(archive).Should().BeTrue();
+
+        (await Tidy(archive).ApplyAsync(plan.Items)).Should().BeEquivalentTo(new { Deleted = 1, Moved = 0 });
+        File.Exists(archive).Should().BeFalse();
+        File.Exists(letter).Should().BeTrue();
+    }
+
     [Fact]
     public void Folders_ShouldBeEachOnce_AndLeaveOutOnesInsideOthers()
     {

@@ -134,7 +134,7 @@ public partial class SubscriptionsViewModel
                 var toScan = await folders(db);
                 _logger.LogInformation("File scan of {What}: Folders={Count}", name ?? "everything", toScan.Count);
                 var loggerFactory = new SerilogLoggerFactory(Serilog.Log.Logger, dispose: false);
-                var scanner = new FileScannerService(db, loggerFactory.CreateLogger<FileScannerService>());
+                var scanner = new FileScannerService(db, loggerFactory.CreateLogger<FileScannerService>(), Models.FileMatchRule.From(_settings));
                 var progress = new Progress<FileScanProgress>(p => PostToUi(() =>
                 {
                     if (IsScanningFiles)

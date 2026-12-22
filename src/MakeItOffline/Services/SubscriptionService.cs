@@ -455,10 +455,12 @@ public partial class SubscriptionService : ISubscriptionService
     /// <summary>
     /// The "stop after N known videos" limit a check of <paramref name="channel"/> uses: the setting, off when its
     /// items come in another order (<see cref="PlaylistOrders.KnownVideoLimit"/>) or it reads an item list
-    /// (<see cref="PlaylistRange.KnownVideoLimit"/>).
+    /// (<see cref="PlaylistRange.KnownVideoLimit"/>), and off while removed videos are looked for, since every listed
+    /// video then gets its place in the list.
     /// </summary>
-    internal int KnownVideoLimitFor(Channel channel) =>
-        PlaylistRange.For(channel).KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)));
+    internal int KnownVideoLimitFor(Channel channel) => _settings.TrackRemovedVideos
+        ? 0
+        : PlaylistRange.For(channel).KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)));
 
     private void LogStoppedEarly(Channel channel, KnownVideoLimit limit) =>
         _logger.LogInformation("Check of {ChannelName} (ID: {ChannelId}) stopped reading an address after {Limit} known videos in a row (setting)",
@@ -1363,9 +1365,7 @@ public partial class SubscriptionService : ISubscriptionService
             return (null, true);
         }
 
-        var title = entry.Title?.Trim();
-        var placeholder = string.Equals(title, "[Deleted video]", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(title, "[Private video]", StringComparison.OrdinalIgnoreCase);
+        var placeholder = IsPlaceholder(entry);
         var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder, files);
         if (existing != null && files.SkipCheck(existing))
         {
@@ -1474,6 +1474,7 @@ public partial class SubscriptionService : ISubscriptionService
                     await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                         older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
+                    await CompareWithListAsync(channel, entries, result.ErrorOutput);
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
                 }
             }
@@ -1643,6 +1644,7 @@ public partial class SubscriptionService : ISubscriptionService
             await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, result.ToolOutput.Add, default);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
+            await CompareWithListAsync(channel, entryList, fetchResult.ErrorOutput, result.ToolOutput.Add);
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
@@ -1816,6 +1818,7 @@ public partial class SubscriptionService : ISubscriptionService
             await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
+            await CompareWithListAsync(channel, entryList, fetchResult.ErrorOutput, Log);
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
@@ -1964,6 +1967,7 @@ public partial class SubscriptionService : ISubscriptionService
                     await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                         older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
+                    await CompareWithListAsync(playlist, entries, result.ErrorOutput);
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
                 }
             }
@@ -2146,6 +2150,7 @@ public partial class SubscriptionService : ISubscriptionService
             await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, result.ToolOutput.Add, default);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
+            await CompareWithListAsync(playlist, entryList, fetchResult.ErrorOutput, result.ToolOutput.Add);
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
@@ -2345,6 +2350,7 @@ public partial class SubscriptionService : ISubscriptionService
             await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
+            await CompareWithListAsync(playlist, entryList, fetchResult.ErrorOutput, Log);
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();

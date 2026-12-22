@@ -725,6 +725,26 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>In the order of <see cref="FileMatchMethod"/>.</summary>
+    public IReadOnlyList<string> FileMatchChoices { get; } =
+    [
+        Loc.T("Settings.Library.FileMatchAutomatic"), Loc.T("Settings.Library.FileMatchExact"),
+        Loc.T("Settings.Library.FileMatchFirst"), Loc.T("Settings.Library.FileMatchIgnoreLast")
+    ];
+
+    public int FileMatchIndex
+    {
+        get => (int)Settings.FileMatchMethod;
+        set
+        {
+            if (!Enum.IsDefined(typeof(FileMatchMethod), value) || value == FileMatchIndex)
+                return;
+            Settings.FileMatchMethod = (FileMatchMethod)value;
+            _logger.LogInformation("Scan Files compares names by: {Method}", Settings.FileMatchMethod);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>In the order of <see cref="ClipDestination"/>.</summary>
     public IReadOnlyList<string> ClipDestinationChoices { get; } =
     [
@@ -748,6 +768,7 @@ public partial class SettingsViewModel : ViewModelBase
     private void RefreshDownloader()
     {
         OnPropertyChanged(nameof(ClipNameIndex));
+        OnPropertyChanged(nameof(FileMatchIndex));
         OnPropertyChanged(nameof(ClipDestinationIndex));
         OnPropertyChanged(nameof(ThumbnailPlacementIndex));
         OnPropertyChanged(nameof(DescriptionPlacementIndex));

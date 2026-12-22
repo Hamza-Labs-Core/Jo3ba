@@ -577,8 +577,40 @@ public partial class LibraryViewModel
     public async Task DropVideosOnLibraryFolderAsync(IReadOnlyList<int> videoIds, FolderViewModel folder)
     {
         _logger.LogInformation("{Count} videos dropped on library folder {FolderId} {Name}", videoIds.Count, folder.Id, folder.Name);
-        var fromSelection = videoIds.Count > 1 || SelectedVideos.Any(v => videoIds.Contains(v.Id));
-        await FileInLibraryFolderAsync(videoIds, folder.Id, folder.Name);
+        if (videoIds.Count == 0)
+            return;
+        if (_settings?.ConfirmBeforeMoveVideos == true)
+        {
+            VideosPendingMove = new PendingVideoMove(videoIds, folder.Id, folder.Name, _settings.MoveFilesWithLibraryFolder);
+            return;
+        }
+
+        await MoveDroppedVideosAsync(new PendingVideoMove(videoIds, folder.Id, folder.Name));
+    }
+
+    /// <summary>Videos dropped on a library folder, waiting for the answer to "Move them?" (Settings → General).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMoveVideosConfirmOpen))]
+    private PendingVideoMove? _videosPendingMove;
+
+    public bool IsMoveVideosConfirmOpen => VideosPendingMove != null;
+
+    [RelayCommand]
+    private void CancelMoveVideos() => VideosPendingMove = null;
+
+    [RelayCommand]
+    private async Task ConfirmMoveVideosAsync()
+    {
+        var move = VideosPendingMove;
+        VideosPendingMove = null;
+        if (move != null)
+            await MoveDroppedVideosAsync(move);
+    }
+
+    private async Task MoveDroppedVideosAsync(PendingVideoMove move)
+    {
+        var fromSelection = move.VideoIds.Count > 1 || SelectedVideos.Any(v => move.VideoIds.Contains(v.Id));
+        await FileInLibraryFolderAsync(move.VideoIds, move.FolderId, move.FolderName);
         if (fromSelection)
             SelectedVideos.Clear();
     }

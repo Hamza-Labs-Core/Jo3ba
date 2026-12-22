@@ -154,6 +154,44 @@
                             ToolTip.Tip="{DynamicResource Loc.Settings.Library.CleanOrphanedLinksReclaimUnused}"/>
                 </StackPanel>
             </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Timestamps}"
+                                 Description="{DynamicResource Loc.SavedDetails.TimestampsDescription}"
+                                 Keywords="timestamps chapters all videos rebuild clear extract remove">
+                <WrapPanel>
+                    <Button Content="{DynamicResource Loc.SavedDetails.RebuildTimestamps}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.RebuildTimestamps}"
+                            ToolTip.Tip="{DynamicResource Loc.SavedDetails.RebuildTimestampsTip}"/>
+                    <Button Content="{DynamicResource Loc.SavedDetails.ClearTimestamps}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.ClearTimestamps}"
+                            ToolTip.Tip="{DynamicResource Loc.SavedDetails.ClearTimestampsTip}"/>
+                </WrapPanel>
+            </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Comments}"
+                                 Description="{DynamicResource Loc.SavedDetails.CommentsDescription}"
+                                 Keywords="comments all videos rebuild clear extract remove search">
+                <WrapPanel>
+                    <Button Content="{DynamicResource Loc.SavedDetails.RebuildComments}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.RebuildComments}"
+                            ToolTip.Tip="{DynamicResource Loc.SavedDetails.RebuildCommentsTip}"/>
+                    <Button Content="{DynamicResource Loc.SavedDetails.ClearComments}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.ClearComments}"
+                            ToolTip.Tip="{DynamicResource Loc.SavedDetails.ClearCommentsTip}"/>
+                </WrapPanel>
+            </settings:SettingRow>
+            <Border x:Name="SavedDetailsAsk" Classes="Card" Padding="8" Margin="0,0,0,6" IsVisible="{Binding IsAskingSavedDetails}">
+                <StackPanel Spacing="6">
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
+                               Text="{Binding SavedDetailsQuestion}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{DynamicResource Loc.SavedDetails.Confirm}" Classes="PrimaryButton"
+                                Command="{Binding ConfirmSavedDetailsCommand}"/>
+                        <Button Content="{DynamicResource Loc.SavedDetails.Cancel}" Classes="SecondaryButton"
+                                Command="{Binding CancelSavedDetailsCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Button Content="{DynamicResource Loc.SavedDetails.Stop}" Classes="SecondaryButton" Margin="0,0,0,6"
+                    IsVisible="{Binding IsReadingDetails}" Command="{Binding StopSavedDetailsCommand}"/>
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"/>
             <StackPanel Spacing="6"
                         IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -240,6 +278,30 @@
                           IsChecked="{Binding Settings.Clips.OpenFolder}"/>
         </settings:SettingRow>
 
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Library.LibraryFolders}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.MoveFiles}"
+                             Description="{DynamicResource Loc.Settings.Library.MoveFilesDescription}"
+                             Keywords="library folder move files disk drag download folder">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.MoveFiles}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.MoveFilesWithLibraryFolder}"/>
+        </settings:SettingRow>
+
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Library.ScanFiles}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.FileMatch}"
+                             Description="{DynamicResource Loc.Settings.Library.FileMatchDescription}"
+                             Keywords="scan files match name title exact first last characters disk">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Library.FileMatch}" Width="300"
+                      ItemsSource="{Binding SettingsScreen.FileMatchChoices}" SelectedIndex="{Binding SettingsScreen.FileMatchIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Library.FileMatchCharacters}"
+                             Description="{DynamicResource Loc.Settings.Library.FileMatchCharactersDescription}"
+                             Keywords="scan files match name characters number first last">
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Library.FileMatchCharacters}" Width="120"
+                           Minimum="1" Maximum="999" Increment="1" FormatString="0"
+                           IsEnabled="{Binding Settings.FileMatchUsesCharacters}"
+                           Value="{Binding Settings.FileMatchCharacters}"/>
+        </settings:SettingRow>
+
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Library.Storage}"/>
         <StackPanel x:Name="StoragePart" DataContext="{Binding Storage}" x:DataType="settingsvm:StorageSettingsViewModel">
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.Drives}"
@@ -274,6 +336,13 @@
                                  Keywords="temporary folder empty delete close exit shutdown storage">
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.EmptyTemporaryOnExit}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.EmptyTemporaryOnExit}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Library.OpenTemporaryOnExit}"
+                                 Description="{DynamicResource Loc.Settings.Library.OpenTemporaryOnExitDescription}"
+                                 Keywords="temporary folder open show close exit">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.OpenTemporaryOnExit}" OnContent="" OffContent=""
+                              IsEnabled="{Binding !Settings.EmptyTemporaryOnExit}"
+                              IsChecked="{Binding Settings.OpenTemporaryOnExit}"/>
             </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.LibrarySize}"
                                  Description="{DynamicResource Loc.Settings.Library.CountsTheDownloadedVideosAnd}"

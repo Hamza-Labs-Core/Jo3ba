@@ -11,6 +11,8 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using FileMatchMethod = MakeItOffline.Avalonia.Models.FileMatchMethod;
+using FileMatchRule = MakeItOffline.Avalonia.Models.FileMatchRule;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -49,11 +51,14 @@ public class FileScannerService
 
     private readonly MakeItOfflineDbContext _context;
     private readonly ILogger<FileScannerService>? _logger;
+    private readonly FileMatchRule _rule;
 
-    public FileScannerService(MakeItOfflineDbContext context, ILogger<FileScannerService>? logger = null)
+    /// <param name="rule">How names are compared (Settings → Library &amp; storage); automatic when null.</param>
+    public FileScannerService(MakeItOfflineDbContext context, ILogger<FileScannerService>? logger = null, FileMatchRule? rule = null)
     {
         _context = context;
         _logger = logger;
+        _rule = rule ?? new FileMatchRule();
     }
 
     /// <summary>Scans one folder (and its subfolders) for every video in the library.</summary>
@@ -165,6 +170,7 @@ public class FileScannerService
                 .ToListAsync(cancellationToken);
             var claimed = new HashSet<string>(linked, StringComparer.OrdinalIgnoreCase);
 
+            var names = PartialNames.Create(_rule, disk, videos);
             var total = needingFiles.Count + needingThumbnails.Count;
             var processed = 0;
             progress?.Report(new FileScanProgress
@@ -184,7 +190,7 @@ public class FileScannerService
                 string matchLog;
                 try
                 {
-                    var (file, how) = FindFile(video, disk, claimed, channelFolders);
+                    var (file, how) = FindFile(video, disk, claimed, channelFolders, _rule, names);
                     if (file == null)
                     {
                         matchLog = $"✗ NOT FOUND: \"{Shorten(video.Title, 50)}\"";
@@ -356,13 +362,13 @@ public class FileScannerService
 
     /// <summary>The finished file of the video: by its ID first, then by its title, never one already linked.</summary>
     private static (string? File, MatchKind How) FindFile(
-        Video video, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders)
+        Video video, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders, FileMatchRule rule, PartialNames? names)
     {
         var id = DuplicateDetectionService.ExtractId(video.Url);
         if (id != null && disk.ById.TryGetValue(id, out var byId) && !claimed.Contains(byId))
             return (byId, MatchKind.Id);
 
-        return (FindByTitle(video, id, disk, claimed, channelFolders), MatchKind.Title);
+        return (FindByTitle(video, id, disk, claimed, channelFolders, rule, names), MatchKind.Title);
     }
 
     /// <summary>
@@ -370,7 +376,8 @@ public class FileScannerService
     /// the title. A file known to be another video (its ID says so) is never taken.
     /// </summary>
     private static string? FindByTitle(
-        Video video, string? videoId, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders)
+        Video video, string? videoId, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders,
+        FileMatchRule rule, PartialNames? names)
     {
         var wanted = NormalizeForMatching(video.Title);
         if (wanted.Length == 0)
@@ -389,6 +396,11 @@ public class FileScannerService
                     return disk.Videos[index].Path;
             }
         }
+
+        if (names != null)
+            return names.OnlyFileFor(wanted) is { } index && Free(disk.Videos[index]) ? disk.Videos[index].Path : null;
+        if (rule.Method != FileMatchMethod.Automatic)
+            return null;
 
         // A numbered episode can contain the entire title of a different episode. Channel scans
         // require an exact normalized title or an ID, even inside the right folder.
@@ -464,6 +476,46 @@ public class FileScannerService
     }
 
     private sealed record DiskVideo(string Path, string Name, string? Id, IReadOnlyList<string> Words);
+
+    /// <summary>
+    /// The files and titles by the part of their names that has to be the same (<see cref="FileMatchRule.KeyOf"/>). A
+    /// part that more than one file or more than one video has ("Episode 1" of "Episode 10") matches nothing: it would
+    /// be a guess.
+    /// </summary>
+    private sealed class PartialNames
+    {
+        private readonly FileMatchRule _rule;
+        private readonly Dictionary<string, int> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _shared = new(StringComparer.OrdinalIgnoreCase);
+
+        private PartialNames(FileMatchRule rule) => _rule = rule;
+
+        /// <summary>Null when names are compared whole.</summary>
+        public static PartialNames? Create(FileMatchRule rule, DiskFiles disk, IReadOnlyList<Video> videos)
+        {
+            if (!rule.IsPartial)
+                return null;
+            var names = new PartialNames(rule);
+            for (var i = 0; i < disk.Videos.Count; i++)
+            {
+                if (rule.KeyOf(disk.Videos[i].Name) is { } key && !names._files.TryAdd(key, i))
+                    names._shared.Add(key);
+            }
+
+            var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var video in videos)
+            {
+                if (rule.KeyOf(NormalizeForMatching(video.Title)) is { } key && !titles.Add(key))
+                    names._shared.Add(key);
+            }
+
+            return names;
+        }
+
+        /// <summary>The one file for a cleaned title, by its place in the list of files.</summary>
+        public int? OnlyFileFor(string title) =>
+            _rule.KeyOf(title) is { } key && !_shared.Contains(key) && _files.TryGetValue(key, out var index) ? index : null;
+    }
 
     /// <summary>What the folders hold: finished videos, their thumbnails and .info.json files, and the IDs found.</summary>
     private sealed class DiskFiles

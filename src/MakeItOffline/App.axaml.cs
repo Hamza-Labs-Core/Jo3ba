@@ -523,6 +523,8 @@ public partial class App : Application
             if (!settings.EmptyTemporaryOnExit)
             {
                 Log.Information("The Temporary folder is kept: emptying it when Jo3ba closes is off in Settings");
+                if (temporary.ShouldOpenOnExit(settings))
+                    FolderOpener.Open(temporary.Folder);
                 return;
             }
 
