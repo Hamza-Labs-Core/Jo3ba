@@ -111,15 +111,24 @@ public sealed partial class LibraryIndexSetup
         new("IX_Videos_UploadDate", "CREATE INDEX IF NOT EXISTS \"IX_Videos_UploadDate\" ON \"Videos\" (\"UploadDate\")"),
         new("IX_Videos_CreatedAt", "CREATE INDEX IF NOT EXISTS \"IX_Videos_CreatedAt\" ON \"Videos\" (\"CreatedAt\")"),
 
-        // Large libraries (100k+): channel filter with default DateDownloaded sort
-        new("IX_Videos_ChannelId_DownloadedAt", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_DownloadedAt\" ON \"Videos\" (\"ChannelId\", \"DownloadedAt\")"),
+        // Large libraries (100k+): the default sort by download date, in the whole library and in a channel. Videos
+        // that are not downloaded follow in the site's order.
+        new("IX_Videos_DownloadedOrder", "CREATE INDEX IF NOT EXISTS \"IX_Videos_DownloadedOrder\" ON \"Videos\" (\"DownloadedAt\", COALESCE(\"UploadDate\", \"ListedDate\"), \"ListRank\")"),
+        new("IX_Videos_ChannelId_DownloadedOrder", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_DownloadedOrder\" ON \"Videos\" (\"ChannelId\", \"DownloadedAt\", COALESCE(\"UploadDate\", \"ListedDate\"), \"ListRank\")"),
 
-        // Sort by upload date. Newest first uses IX_Videos_UploadDate (NULLs sort last in DESC); oldest first keeps
-        // the videos without a date last with ORDER BY "UploadDate" IS NULL, "UploadDate", which these expression
-        // indexes match. The channel ones serve a channel's view.
-        new("IX_Videos_UploadDate_NullsLast", "CREATE INDEX IF NOT EXISTS \"IX_Videos_UploadDate_NullsLast\" ON \"Videos\" (\"UploadDate\" IS NULL, \"UploadDate\")"),
-        new("IX_Videos_ChannelId_UploadDate", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_UploadDate\" ON \"Videos\" (\"ChannelId\", \"UploadDate\")"),
-        new("IX_Videos_ChannelId_UploadDate_NullsLast", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_UploadDate_NullsLast\" ON \"Videos\" (\"ChannelId\", \"UploadDate\" IS NULL, \"UploadDate\")")
+        // Sort by upload date, or about when from a check's list. Newest first needs no more (NULLs sort last in DESC);
+        // oldest first keeps the videos without a date last, which the NullsLast indexes match.
+        new("IX_Videos_DateOrder", "CREATE INDEX IF NOT EXISTS \"IX_Videos_DateOrder\" ON \"Videos\" (COALESCE(\"UploadDate\", \"ListedDate\"), \"ListRank\")"),
+        new("IX_Videos_DateOrder_NullsLast", "CREATE INDEX IF NOT EXISTS \"IX_Videos_DateOrder_NullsLast\" ON \"Videos\" (\"UploadDate\" IS NULL AND \"ListedDate\" IS NULL, COALESCE(\"UploadDate\", \"ListedDate\"), \"ListRank\")"),
+        new("IX_Videos_ChannelId_DateOrder", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_DateOrder\" ON \"Videos\" (\"ChannelId\", COALESCE(\"UploadDate\", \"ListedDate\"), \"ListRank\")"),
+        new("IX_Videos_ChannelId_DateOrder_NullsLast", "CREATE INDEX IF NOT EXISTS \"IX_Videos_ChannelId_DateOrder_NullsLast\" ON \"Videos\" (\"ChannelId\", \"UploadDate\" IS NULL AND \"ListedDate\" IS NULL, COALESCE(\"UploadDate\", \"ListedDate\"), \"ListRank\")")
+    ];
+
+    /// <summary>Indexes of earlier versions that <see cref="Indexes"/> replaces.</summary>
+    private static readonly string[] ReplacedIndexes =
+    [
+        "IX_Videos_ChannelId_DownloadedAt", "IX_Videos_UploadDate_NullsLast", "IX_Videos_ChannelId_UploadDate",
+        "IX_Videos_ChannelId_UploadDate_NullsLast"
     ];
 
     /// <summary>
@@ -202,6 +211,9 @@ public sealed partial class LibraryIndexSetup
                     _logger.LogWarning("Could not add the index {Index}: {Error}", index.Name, ex.Message);
                 }
             }
+
+            foreach (var name in ReplacedIndexes)
+                await ExecuteAsync(connection, $"DROP INDEX IF EXISTS \"{name}\"").ConfigureAwait(false);
 
             await SetUpSearchIndexAsync(connection, created).ConfigureAwait(false);
             await SetUpCommentsSearchIndexAsync(connection, created).ConfigureAwait(false);

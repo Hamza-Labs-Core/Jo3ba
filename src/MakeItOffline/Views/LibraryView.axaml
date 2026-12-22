@@ -600,8 +600,8 @@
     <Border Grid.Row="0" Classes="ToolbarBand" Padding="14,8">
     <StackPanel Spacing="7">
     <!-- Tier 1: Compact Single-Row Header (Sidebar toggle + Title + Playback on Left; Select + Organize + Tools menu + View + Inspector + Refresh on Right) -->
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-      <Grid Grid.Column="0" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+    <controls:HeaderRowPanel x:Name="LibraryHeaderRow" Spacing="8">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6" VerticalAlignment="Center">
         <Button Grid.Column="0"
                 Command="{Binding ToggleSidebarCommand}"
                 Classes="SmallIconButton"
@@ -611,14 +611,9 @@
                     Width="15" Height="15" />
         </Button>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" MaxWidth="260">
-          <TextBlock Text="{Binding ActiveHeadingTitle}"
-                     FontSize="14"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource TextPrimaryBrush}"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center" />
-          <Border Background="{DynamicResource ControlBrush}"
+        <DockPanel Grid.Column="1" HorizontalSpacing="6" VerticalAlignment="Center" MaxWidth="260">
+          <Border DockPanel.Dock="Right"
+                  Background="{DynamicResource ControlBrush}"
                   BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="1"
                   CornerRadius="6"
@@ -628,7 +623,14 @@
                        FontSize="10.5"
                        Foreground="{DynamicResource TextSecondaryBrush}" />
           </Border>
-        </StackPanel>
+          <TextBlock Text="{Binding ActiveHeadingTitle}"
+                     ToolTip.Tip="{Binding ActiveHeadingTitle}"
+                     FontSize="14"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+        </DockPanel>
 
         <Rectangle Grid.Column="2" Width="1" Height="18" Fill="{DynamicResource BorderBrush}" VerticalAlignment="Center" Margin="2,0"/>
 
@@ -655,7 +657,7 @@
       </Grid>
 
       <!-- Right: Select, Organize drawer toggle, Tools dropdown, View Toggle, Inspector, Refresh -->
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+      <WrapPanel ItemSpacing="5" LineSpacing="5" VerticalAlignment="Center">
         <ToggleButton Classes="ChipButton"
                       IsChecked="{Binding IsSelectionMode}"
                       ToolTip.Tip="{DynamicResource Loc.Library.SelectMultipleVideosForBatch}">
@@ -737,8 +739,8 @@
                 ToolTip.Tip="{DynamicResource Loc.Action.RefreshLibrary}">
           <PathIcon Data="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" Width="14" Height="14" />
         </Button>
-      </StackPanel>
-    </Grid>
+      </WrapPanel>
+    </controls:HeaderRowPanel>
 
     <!-- Tier 2A: Relocated System Views Horizontal Pill Strip + Contextual Actions -->
     <Grid x:Name="SystemViewsStrip" ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -783,8 +785,8 @@
     </Grid>
 
     <!-- Tier 2B: Search, Filters, Sort & Show Dropdowns -->
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-      <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+    <controls:HeaderRowPanel Spacing="8" FillFirst="True">
+      <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center" MinWidth="220">
         <TextBox Grid.Column="0"
                  x:Name="SearchBox"
                  AutomationProperties.Name="{DynamicResource Loc.Library.Search}"
@@ -911,7 +913,7 @@
         <ComboBoxItem Content="{DynamicResource Loc.Library.Recent}" Tag="Recent" />
         <ComboBoxItem Content="{DynamicResource Loc.Library.Unsorted}" Tag="Unsorted" />
       </ComboBox>
-    </Grid>
+    </controls:HeaderRowPanel>
 
     <!-- A regex in the search box that cannot be used -->
     <TextBlock x:Name="SearchErrorText"
@@ -2517,7 +2519,7 @@
 
     <!-- Footer with Pagination & Docked Quick-Action Bar (Direction B dock style) -->
     <Border Grid.Row="6" Classes="QuickActionDock">
-      <Grid ColumnDefinitions="Auto,*,Auto">
+      <controls:HeaderRowPanel Spacing="8">
         <!-- Left: Video count + Archival quick actions -->
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock VerticalAlignment="Center"
@@ -2647,7 +2649,7 @@
             <ComboBoxItem Content="100" Tag="100" />
           </ComboBox>
         </StackPanel>
-      </Grid>
+      </controls:HeaderRowPanel>
     </Border>
   </Grid>  <!-- End of Main Library Column -->
 

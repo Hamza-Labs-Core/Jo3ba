@@ -431,6 +431,9 @@ public partial class VideoRepository : IVideoRepository
         context.Entry(video).Property(v => v.LiveAlarmOverride).IsModified = false;
         // Only HoldOlderVideosAsync changes it
         context.Entry(video).Property(v => v.IsHeldOlderVideo).IsModified = false;
+        // Only SaveListOrderAsync and SetListedDatesIfMissingAsync change these
+        context.Entry(video).Property(v => v.ListedDate).IsModified = false;
+        context.Entry(video).Property(v => v.ListRank).IsModified = false;
 
         if (video.SubtitleFiles != null && video.SubtitleFiles.Count > 0)
         {
@@ -1139,6 +1142,61 @@ public partial class VideoRepository : IVideoRepository
         _cacheService?.InvalidateGroup("videos");
     }
 
+    public async Task<int> SaveListOrderAsync(IReadOnlyList<IReadOnlyList<Services.ListedVideo>> lists)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var changed = 0;
+        foreach (var list in lists)
+        {
+            var ids = list.Select(v => v.VideoId).ToList();
+            var stored = await context.Videos.Where(v => ids.Contains(v.Id))
+                .Select(v => new Services.ListPlace(v.Id, v.UploadDate, v.ListedDate, v.ListRank, v.CreatedAt))
+                .ToDictionaryAsync(v => v.VideoId);
+            var present = list.Where(v => stored.ContainsKey(v.VideoId)).ToList();
+            var before = present.Select(v => stored[v.VideoId]).ToList();
+            var after = Services.ChannelListOrder.Arrange(before, present.Select(v => v.Date).ToList(), DateTime.UtcNow.Ticks);
+            foreach (var (_, place) in before.Zip(after).Where(pair => pair.First != pair.Second))
+            {
+                changed += await context.Videos.Where(v => v.Id == place.VideoId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(v => v.ListedDate, place.ListedDate)
+                        .SetProperty(v => v.ListRank, place.ListRank)
+                        .SetProperty(v => v.CreatedAt, place.CreatedAt));
+            }
+        }
+
+        await transaction.CommitAsync();
+        if (changed > 0)
+            _cacheService?.InvalidateGroup("videos");
+        return changed;
+    }
+
+    public async Task<int> SetListedDatesIfMissingAsync(IReadOnlyCollection<Services.ListedVideo> videos)
+    {
+        var dates = videos.Where(v => v.Date != null).DistinctBy(v => v.VideoId).ToDictionary(v => v.VideoId, v => v.Date);
+        if (dates.Count == 0)
+            return 0;
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var ids = dates.Keys.ToList();
+        var missing = await context.Videos
+            .Where(v => ids.Contains(v.Id) && v.UploadDate == null && v.ListedDate == null)
+            .Select(v => v.Id)
+            .ToListAsync();
+        foreach (var id in missing)
+        {
+            var date = dates[id];
+            await context.Videos.Where(v => v.Id == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.ListedDate, date));
+        }
+
+        await transaction.CommitAsync();
+        if (missing.Count > 0)
+            _cacheService?.InvalidateGroup("videos");
+        return missing.Count;
+    }
+
     public async Task SetLiveRecordingAsync(int videoId, LiveRecordingState state)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -1232,49 +1290,48 @@ public partial class VideoRepository : IVideoRepository
     internal static IQueryable<Video> ApplySorting(IQueryable<Video> query, VideoSortBy sortBy, bool descending)
     {
         // Note: SQLite sorts NULLs lowest (NULLs last in DESC, first in ASC), which matches HasValue ordering
-        // while allowing SQLite to use B-tree indexes (IX_Videos_DownloadedAt, IX_Videos_FileSizeBytes, etc.)
+        // while allowing SQLite to use B-tree indexes (IX_Videos_DownloadedOrder, IX_Videos_FileSizeBytes, etc.)
         // without a full 100k+ row table scan and temp B-tree sort.
+        // Videos that are equal (all that are not downloaded, for one) follow the site's order, see ThenByListOrder.
         return sortBy switch
         {
-            VideoSortBy.DateDownloaded => descending
-                ? query.OrderByDescending(v => v.DownloadedAt).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.DownloadedAt).ThenBy(v => v.Id),
+            VideoSortBy.DateCreated => (descending ? query.OrderByDescending(v => v.CreatedAt) : query.OrderBy(v => v.CreatedAt))
+                .ThenByListOrder(descending),
 
-            VideoSortBy.DateCreated => descending
-                ? query.OrderByDescending(v => v.CreatedAt).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.CreatedAt).ThenBy(v => v.Id),
+            VideoSortBy.Title => (descending ? query.OrderByDescending(v => v.Title) : query.OrderBy(v => v.Title))
+                .ThenByListOrder(descending),
 
-            VideoSortBy.Title => descending
-                ? query.OrderByDescending(v => v.Title).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.Title).ThenBy(v => v.Id),
+            VideoSortBy.FileSize => (descending ? query.OrderByDescending(v => v.FileSizeBytes) : query.OrderBy(v => v.FileSizeBytes))
+                .ThenByListOrder(descending),
 
-            VideoSortBy.FileSize => descending
-                ? query.OrderByDescending(v => v.FileSizeBytes).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.FileSizeBytes).ThenBy(v => v.Id),
+            VideoSortBy.Duration => (descending ? query.OrderByDescending(v => v.DurationSeconds) : query.OrderBy(v => v.DurationSeconds))
+                .ThenByListOrder(descending),
 
-            VideoSortBy.Duration => descending
-                ? query.OrderByDescending(v => v.DurationSeconds).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.DurationSeconds).ThenBy(v => v.Id),
+            VideoSortBy.Uploader => (descending ? query.OrderByDescending(v => v.Uploader) : query.OrderBy(v => v.Uploader))
+                .ThenByListOrder(descending),
 
-            VideoSortBy.Uploader => descending
-                ? query.OrderByDescending(v => v.Uploader).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.Uploader).ThenBy(v => v.Id),
-
-            // Newest first: SQLite puts NULLs last in DESC, so IX_Videos_UploadDate serves it. Oldest first: undated
-            // videos still last, served by the expression index IX_Videos_UploadDate_NullsLast.
+            // Newest first: SQLite puts NULLs last in DESC, so IX_Videos_DateOrder serves it. Oldest first: undated
+            // videos still last, served by the expression index IX_Videos_DateOrder_NullsLast.
             VideoSortBy.UploadDate => descending
-                ? query.OrderByDescending(v => v.UploadDate).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.UploadDate == null).ThenBy(v => v.UploadDate).ThenBy(v => v.Id),
+                ? query.OrderByDescending(v => v.UploadDate ?? v.ListedDate).ThenByDescending(v => v.ListRank).ThenByDescending(v => v.Id)
+                : query.OrderBy(v => (v.UploadDate ?? v.ListedDate) == null).ThenByListOrder(false),
 
             VideoSortBy.HasThumbnail => descending
                 ? query.OrderByDescending(v => v.ThumbnailUrl != null && v.ThumbnailUrl != "")
-                      .ThenByDescending(v => v.DownloadedAt).ThenByDescending(v => v.Id)
+                      .ThenByDescending(v => v.DownloadedAt).ThenByListOrder(true)
                 : query.OrderBy(v => v.ThumbnailUrl != null && v.ThumbnailUrl != "")
-                      .ThenBy(v => v.DownloadedAt).ThenBy(v => v.Id),
+                      .ThenBy(v => v.DownloadedAt).ThenByListOrder(false),
 
-            _ => descending
-                ? query.OrderByDescending(v => v.DownloadedAt).ThenByDescending(v => v.Id)
-                : query.OrderBy(v => v.DownloadedAt).ThenBy(v => v.Id)
+            _ => (descending ? query.OrderByDescending(v => v.DownloadedAt) : query.OrderBy(v => v.DownloadedAt))
+                .ThenByListOrder(descending)
         };
     }
+}
+
+internal static class VideoOrdering
+{
+    /// <summary>By upload date (or about when, from a check's list), then by place in the channel's list.</summary>
+    public static IOrderedQueryable<Video> ThenByListOrder(this IOrderedQueryable<Video> query, bool descending) => descending
+        ? query.ThenByDescending(v => v.UploadDate ?? v.ListedDate).ThenByDescending(v => v.ListRank).ThenByDescending(v => v.Id)
+        : query.ThenBy(v => v.UploadDate ?? v.ListedDate).ThenBy(v => v.ListRank).ThenBy(v => v.Id);
 }

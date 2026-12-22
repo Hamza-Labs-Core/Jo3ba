@@ -139,6 +139,8 @@ public class ExportVideo
     public string? FileHash { get; set; }
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
+    public DateTime? ListedDate { get; set; }
+    public long? ListRank { get; set; }
     public long? ViewCount { get; set; }
     public long? LikeCount { get; set; }
     public Data.DownloadStatus Status { get; set; }

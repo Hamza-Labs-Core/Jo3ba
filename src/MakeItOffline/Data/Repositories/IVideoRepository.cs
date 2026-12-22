@@ -25,8 +25,8 @@ public enum VideoSortBy
     Relevance,
 
     /// <summary>
-    /// When the site published the video (newest first when descending). Videos without an upload date come last in
-    /// both directions; also in a playlist, which otherwise keeps its own order.
+    /// When the site published the video (newest first when descending), or about when, from a check's list. Videos
+    /// without any date come last in both directions; also in a playlist, which otherwise keeps its own order.
     /// </summary>
     UploadDate
 }
@@ -186,9 +186,19 @@ public interface IVideoRepository
     /// </summary>
     Task<int> SetThumbnailsIfMissingAsync(IReadOnlyCollection<(int VideoId, string? Url, string? FilePath)> thumbnails);
 
-    /// <summary>Saves what became of recording a video's stream.</summary>
     /// <summary>Keeps automatic downloads away from these older videos; they can still be downloaded by hand.</summary>
     Task HoldOlderVideosAsync(IReadOnlyCollection<int> videoIds);
+
+    /// <summary>
+    /// Stores the order in which a site lists a channel's videos: one list for each address, newest first. Returns how
+    /// many videos changed.
+    /// </summary>
+    Task<int> SaveListOrderAsync(IReadOnlyList<IReadOnlyList<Services.ListedVideo>> lists);
+
+    /// <summary>Stores the date a list gave for videos that have no date at all. Returns how many videos changed.</summary>
+    Task<int> SetListedDatesIfMissingAsync(IReadOnlyCollection<Services.ListedVideo> videos);
+
+    /// <summary>Saves what became of recording a video's stream.</summary>
     Task SetLiveRecordingAsync(int videoId, LiveRecordingState state);
 
     /// <summary>

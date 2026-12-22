@@ -113,26 +113,30 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
     }
 
     /// <summary>
-    /// Sort by upload date reads the videos in order from an index, in both directions and in a channel's view, so a
+    /// Sort by upload or download date reads the videos in order from an index, in both directions and in a channel's view, so a
     /// page of a large library stays fast: no sort of every video in a temporary B-tree.
     /// </summary>
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    public async Task UploadDateOrder_ShouldUseAnIndex(bool descending, bool inChannel)
+    [InlineData(VideoSortBy.UploadDate, true, false)]
+    [InlineData(VideoSortBy.UploadDate, false, false)]
+    [InlineData(VideoSortBy.UploadDate, true, true)]
+    [InlineData(VideoSortBy.UploadDate, false, true)]
+    [InlineData(VideoSortBy.DateDownloaded, true, false)]
+    [InlineData(VideoSortBy.DateDownloaded, false, false)]
+    [InlineData(VideoSortBy.DateDownloaded, true, true)]
+    [InlineData(VideoSortBy.DateDownloaded, false, true)]
+    public async Task DateOrder_ShouldUseAnIndex(VideoSortBy sort, bool descending, bool inChannel)
     {
         // The library's page query, as the repository orders it
         await using (var context = new MakeItOfflineDbContext(_options))
         {
             var videos = inChannel ? context.Videos.Where(v => v.ChannelId == 1) : context.Videos;
-            await VideoRepository.ApplySorting(videos, VideoSortBy.UploadDate, descending).Take(25).Select(v => v.Id).ToListAsync();
+            await VideoRepository.ApplySorting(videos, sort, descending).Take(25).Select(v => v.Id).ToListAsync();
         }
 
         var plan = await PlanOfLastQueryAsync();
 
-        plan.Should().MatchRegex(@"USING (COVERING )?INDEX IX_Videos_(ChannelId_)?UploadDate", plan);
+        plan.Should().MatchRegex(@"USING (COVERING )?INDEX IX_Videos_(ChannelId_)?" + (sort == VideoSortBy.UploadDate ? "DateOrder" : "DownloadedOrder"), plan);
         plan.Should().NotContain("TEMP B-TREE", $"the order comes from an index:\n{plan}");
     }
 
