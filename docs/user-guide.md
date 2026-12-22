@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.28.
+This guide covers Jo3ba 1.0.0-beta.29.
 
 ## Contents
 
@@ -783,7 +783,8 @@ downloading".
 - **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
   **Download All**).
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
-  can use a cron expression instead, such as `0 2 * * 1-5`. **At startup** can wait some minutes after the app starts.
+  can use a cron expression instead: minute, hour, day, month and weekday, such as `0 2 * * 1-5` (weekdays at 2:00)
+  or `*/30 8-18 * * MON,THU`. **At startup** can wait some minutes after the app starts.
 - **Limits** stops each batch after a number of videos, megabytes or minutes. It also sets how its downloads run: a
   speed limit (instead of the one in Settings → Network), how many run at once, and a **Priority**. Schedules due
   together run highest priority first, and their downloads go ahead in the queue. **Skip when downloads are running**

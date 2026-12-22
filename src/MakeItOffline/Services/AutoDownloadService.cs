@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -16,14 +17,17 @@ public class AutoDownloadService
     private readonly IDownloadQueueManager _downloadQueue;
     private readonly IPlaylistRepository _playlistRepository;
     private readonly IDownloadRuleService? _rules;
+    private readonly AppSettings? _settings;
     private readonly ILoggerService _logger;
 
     public AutoDownloadService(
         ISubscriptionService subscriptionService,
         IDownloadQueueManager downloadQueue,
         IPlaylistRepository playlistRepository,
-        IDownloadRuleService? rules = null)
+        IDownloadRuleService? rules = null,
+        AppSettings? settings = null)
     {
+        _settings = settings;
         _rules = rules;
         _logger = LoggerService.ForContext<AutoDownloadService>();
         _subscriptionService = subscriptionService;
@@ -61,6 +65,10 @@ public class AutoDownloadService
     {
         var queuedCount = 0;
 
+        // Settings → Subscriptions → Stop each batch: then everything is queued as one batch at the end
+        var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+        List<PendingDownload>? batch = limits.IsOff ? null : [];
+
         try
         {
             // Rules decide first: Skip matches are never queued, Download matches are queued even without auto-download
@@ -68,19 +76,30 @@ public class AutoDownloadService
             var list = videos.Where(v => !v.SkipAutomaticDownload).ToList();
             if (_rules != null && list.Count > 0)
             {
-                var applied = await _rules.ApplyToFoundVideosAsync(list, null, null);
+                var applied = await _rules.ApplyToFoundVideosAsync(list,
+                    await _playlistRepository.GetPlaylistIdsOfVideosAsync(list.Select(v => v.Id).ToList()));
                 foreach (var note in applied.Notes)
                     _logger.LogInformation("Auto-download: {Note}", note);
                 foreach (var skipped in applied.Skipped)
                     seen.Add(skipped.Video.Url);
                 foreach (var match in applied.ToDownload)
                 {
-                    if (!seen.Add(match.Video.Url))
+                    // A stream that has not ended is left to the livestream watcher, below
+                    if (match.Video.IsWaitingLivestream || !seen.Add(match.Video.Url))
                         continue;
                     if (await IsDownloadOffAsync(match.Video))
                         continue;
                     var (_, route) = await GetDownloadRouteAsync(match.Video);
-                    await _rules.ExecuteRuleActionsAsync(match.Rule, match.Video, route ?? await GetChannelRouteAsync(match.Video));
+                    route ??= await GetChannelRouteAsync(match.Video);
+                    var priority = (Models.DownloadPriority)(int)match.Rule.GetActions().Priority;
+                    if (batch != null)
+                    {
+                        batch.Add(new PendingDownload(match.Video.Url, route, null, priority));
+                        continue;
+                    }
+
+                    // The rules counted the match when they judged the video
+                    await _downloadQueue.AddToQueueAsync(match.Video.Url, priority, route);
                     queuedCount++;
                 }
             }
@@ -103,12 +122,21 @@ public class AutoDownloadService
                 var (enabled, route) = await GetDownloadRouteAsync(video);
                 if (enabled && seen.Add(video.Url))
                 {
+                    if (batch != null)
+                    {
+                        batch.Add(new PendingDownload(video.Url, route, null));
+                        continue;
+                    }
+
                     await _downloadQueue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, route);
                     queuedCount++;
                 }
             }
 
-            _logger.LogInformation("Queued {Count} videos for auto-download", queuedCount);
+            if (batch is { Count: > 0 })
+                queuedCount += (await _downloadQueue.AddBatchToQueueAsync(batch, limits)).Queued;
+
+            _logger.LogInformation("Queued {Count} videos for auto-download, Limits={Limits}", queuedCount, limits.Describe());
         }
         catch (Exception ex)
         {

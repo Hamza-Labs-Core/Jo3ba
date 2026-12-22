@@ -1031,8 +1031,6 @@
                                         <Run Text="{Binding PlaylistVideoCount}"/>
                                         <Run Text="{DynamicResource Loc.Queue.Videos}"/>
                                     </TextBlock>
-                                    <CheckBox IsChecked="{Binding DownloadThumbnails}" Content="{DynamicResource Loc.Common.Thumbnails}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"/>
-                                    <CheckBox IsChecked="{Binding DownloadSubtitles}" Content="{DynamicResource Loc.Settings.Subtitles}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

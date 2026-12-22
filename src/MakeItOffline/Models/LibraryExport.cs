@@ -317,6 +317,22 @@ public class ExportScheduledDownload
     /// <summary>The playlists it checks, by address. Since 2.0.</summary>
     public List<string> TargetPlaylistUrls { get; set; } = new();
 
+    /// <summary>The library folders it checks, by path ("Music/Live"). Files before 1.0.0-beta.29 leave it out.</summary>
+    public List<string> TargetFolderPaths { get; set; } = new();
+
+    /// <summary>"Normal", "High" or "Low".</summary>
+    public string Priority { get; set; } = "Normal";
+
+    /// <summary>Its own speed limit in KB/s and downloads at once; null follows Settings and the queue.</summary>
+    public int? SpeedLimitKbps { get; set; }
+    public int? MaxDownloadsAtOnce { get; set; }
+
+    /// <summary>Waits for its next time while downloads run.</summary>
+    public bool SkipWhenBusy { get; set; }
+
+    /// <summary>Runs alone among the exclusive schedules due in the same minute.</summary>
+    public bool Exclusive { get; set; }
+
     /// <summary>"CheckAndDownload" or "CheckOnly". Since 2.0.</summary>
     public string Mode { get; set; } = "CheckAndDownload";
 

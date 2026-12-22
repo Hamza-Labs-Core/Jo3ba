@@ -226,6 +226,54 @@ public class SchedulerServiceTests : IDisposable
         result.Should().Be(new DateTime(2025, 1, 16, 9, 0, 0, DateTimeKind.Utc));
     }
 
+    [Theory]
+    // From Wednesday 15 January 2025, 14:30
+    [InlineData("0 9 * * 1", "2025-01-20 09:00")] // Mondays
+    [InlineData("0 9 * * 0", "2025-01-19 09:00")] // Sundays
+    [InlineData("0 9 * * 7", "2025-01-19 09:00")] // Sundays too
+    [InlineData("0 9 * * sat,SUN", "2025-01-18 09:00")]
+    [InlineData("0 9 * * 5-7", "2025-01-17 09:00")]
+    [InlineData("0 6 1 * *", "2025-02-01 06:00")]
+    [InlineData("0 6 1 */3 *", "2025-04-01 06:00")]
+    [InlineData("0 6 1 JUN *", "2025-06-01 06:00")]
+    [InlineData("0 6 29 2 *", "2028-02-29 06:00")]
+    [InlineData("*/20 * * * *", "2025-01-15 14:40")]
+    [InlineData("30 14 * * *", "2025-01-16 14:30")] // not the same minute again
+    [InlineData("0 8,18 * * *", "2025-01-15 18:00")]
+    [InlineData("0 8-18/4 * * *", "2025-01-15 16:00")]
+    [InlineData("5/25 * * * *", "2025-01-15 14:55")]
+    [InlineData("0 0 20 * 5", "2025-01-17 00:00")] // the 20th or a Friday
+    [InlineData("  0   2  * * * ", "2025-01-16 02:00")]
+    public void ParseCronExpression_ShouldUseEveryPart(string expression, string expected)
+    {
+        var from = new DateTime(2025, 1, 15, 14, 30, 0, DateTimeKind.Utc);
+
+        var next = SchedulerService.ParseCronExpression(expression, from);
+
+        next.Should().Be(DateTime.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+        next.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("0 2 * *")]
+    [InlineData("0 2 * * * *")]
+    [InlineData("60 2 * * *")]
+    [InlineData("0 24 * * *")]
+    [InlineData("0 2 0 * *")]
+    [InlineData("0 2 * 13 *")]
+    [InlineData("0 2 * * 8")]
+    [InlineData("0 5-2 * * *")]
+    [InlineData("*/0 * * * *")]
+    [InlineData("*/99999999999 * * * *")]
+    [InlineData("0, * * * *")]
+    [InlineData("0 2 31 2 *")] // never comes
+    public void CronSchedule_ShouldRefuseWhatItCannotRun(string? expression)
+    {
+        CronSchedule.TryParse(expression, out _).Should().BeFalse();
+    }
+
     [Fact]
     public void ParseCronExpression_InvalidExpression_ShouldReturnNextDay()
     {

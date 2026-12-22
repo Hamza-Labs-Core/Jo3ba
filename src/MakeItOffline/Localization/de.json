@@ -3747,5 +3747,6 @@
   "CustomDownloads.QueuedVideos": "{0} von {1} Video(s) mit „{2}“ eingereiht.",
   "FolderTree.CheckTip": "Alle Kanäle und Playlists in diesem Bibliotheksordner und seinen Unterordnern auf neue Videos prüfen",
   "FolderTree.DownloadTip": "Die noch nicht heruntergeladenen Videos aller Kanäle und Playlists in diesem Bibliotheksordner und seinen Unterordnern einreihen",
-  "Subscriptions.FolderHasNothingToRun": "„{0}“ enthält keine Kanäle oder Playlists. Legen Sie eine über „Bibliotheksordner…“ in ihrem Menü hinein."
+  "Subscriptions.FolderHasNothingToRun": "„{0}“ enthält keine Kanäle oder Playlists. Legen Sie eine über „Bibliotheksordner…“ in ihrem Menü hinein.",
+  "AddDownload.CouldNotAdd": "Der Download konnte nicht hinzugefügt werden: {0}"
 }

@@ -267,6 +267,12 @@ public sealed partial class FFmpegInstallerService
             return new FFmpegInstallResult(false, null, null, hint);
         }
 
+        if (!IsTrustedAssetUrl(downloadUrl))
+        {
+            _logger.LogError("The FFmpeg release names an unexpected download address: {Url}", downloadUrl);
+            return new FFmpegInstallResult(false, null, null, "FFmpeg installation failed: the release names an unexpected download address.");
+        }
+
         var tempArchive = Path.Combine(Path.GetTempPath(), $"mio-ffmpeg-{Guid.NewGuid():N}-{assetName}");
         try
         {
@@ -279,6 +285,17 @@ public sealed partial class FFmpegInstallerService
                 await using var stream = await downloadResponse.Content.ReadAsStreamAsync(cancellationToken);
                 await using var fileStream = File.Create(tempArchive);
                 await stream.CopyToAsync(fileStream, cancellationToken);
+            }
+
+            var digest = DigestOf(releaseJson, assetName);
+            string actual;
+            await using (var file = File.OpenRead(tempArchive))
+                actual = "sha256:" + Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file, cancellationToken));
+            if (!actual.Equals(digest, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogError("The FFmpeg download does not match its published checksum: Asset={Asset}, Expected={Expected}, Actual={Actual}",
+                    assetName, digest ?? "(none)", actual);
+                return new FFmpegInstallResult(false, null, null, "FFmpeg installation failed: the download does not match its published checksum.");
             }
 
             progress?.Report("Extracting FFmpeg…");
@@ -305,11 +322,14 @@ public sealed partial class FFmpegInstallerService
             {
                 try
                 {
-                    File.SetUnixFileMode(
-                        ffmpegExecutable,
-                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
-                        UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
-                        UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+                    foreach (var program in new[] { ffmpegExecutable, Path.Combine(installDir, "ffprobe") }.Where(File.Exists))
+                    {
+                        File.SetUnixFileMode(
+                            program,
+                            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                            UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                            UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -348,6 +368,24 @@ public sealed partial class FFmpegInstallerService
         }
     }
 
+    /// <summary>The "sha256:…" GitHub gives for a release file, or null.</summary>
+    internal static string? DigestOf(string releaseJson, string assetName)
+    {
+        using var doc = JsonDocument.Parse(releaseJson);
+        foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
+        {
+            if (asset.TryGetProperty("name", out var name) && name.GetString() == assetName)
+                return asset.TryGetProperty("digest", out var digest) ? digest.GetString() : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>A release file on GitHub, over https.</summary>
+    internal static bool IsTrustedAssetUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host == "github.com" &&
+        uri.AbsolutePath.Contains("/FFmpeg-Builds/releases/download/", StringComparison.OrdinalIgnoreCase);
+
     private async Task<string?> ExtractFFmpegFromTarXzAsync(string archivePath, string destinationDirectory, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(destinationDirectory);
@@ -373,9 +411,16 @@ public sealed partial class FFmpegInstallerService
             if (process == null)
                 return null;
 
+            // Both are read while it runs: tar would wait for ever on a full pipe
+            var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var error = process.StandardError.ReadToEndAsync(cancellationToken);
             await process.WaitForExitAsync(cancellationToken);
+            await output;
             if (process.ExitCode != 0)
+            {
+                _logger.LogError("tar could not unpack FFmpeg (exit code {ExitCode}): {Error}", process.ExitCode, await error);
                 return null;
+            }
 
             string? ffmpegPath = null;
             foreach (var file in Directory.EnumerateFiles(stagingDir, "*", SearchOption.AllDirectories))

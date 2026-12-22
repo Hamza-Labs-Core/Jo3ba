@@ -91,6 +91,9 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         _configDirectory = Path.Combine(root, "configs");
         _toolsDirectory = Path.Combine(root, "tools");
         Directory.CreateDirectory(_configDirectory);
+        // It holds WireGuard private keys: only this user may look into it
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(_configDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Directory.CreateDirectory(_toolsDirectory);
         _wireProxyPathOverride = wireProxyPath;
         _searchSystemPath = searchSystemPath;

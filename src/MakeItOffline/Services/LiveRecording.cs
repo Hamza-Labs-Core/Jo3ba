@@ -93,7 +93,12 @@ public static partial class LiveRecording
         if (string.Equals(target, path, StringComparison.OrdinalIgnoreCase))
             return path;
 
-        File.Move(path, target, overwrite: true);
+        // An earlier recording with the same name stays
+        var (folder, name, extension) = (Path.GetDirectoryName(target) ?? string.Empty, Path.GetFileNameWithoutExtension(target), Path.GetExtension(target));
+        for (var n = 2; File.Exists(target); n++)
+            target = Path.Combine(folder, $"{name} ({n}){extension}");
+
+        File.Move(path, target);
         return target;
     }
 

@@ -3747,5 +3747,6 @@
   "CustomDownloads.QueuedVideos": "Queued {0} of {1} video(s) with \"{2}\".",
   "FolderTree.CheckTip": "Check every channel and playlist in this library folder and its subfolders for new videos",
   "FolderTree.DownloadTip": "Queue the videos not downloaded yet of every channel and playlist in this library folder and its subfolders",
-  "Subscriptions.FolderHasNothingToRun": "\"{0}\" has no channels or playlists in it. Put one in with Library folder… in its menu."
+  "Subscriptions.FolderHasNothingToRun": "\"{0}\" has no channels or playlists in it. Put one in with Library folder… in its menu.",
+  "AddDownload.CouldNotAdd": "Could not add the download: {0}"
 }

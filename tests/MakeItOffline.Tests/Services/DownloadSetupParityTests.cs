@@ -452,11 +452,33 @@ public sealed class DownloadSetupParityTests : IDisposable
         Directory.GetFiles(_folder).Should().BeEmpty();
     }
 
-    private sealed class StubHandler(byte[]? body) : System.Net.Http.HttpMessageHandler
+    [Theory]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000  yt-dlp.exe")]
+    [InlineData("039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81  yt-dlp_macos")]
+    [InlineData("")]
+    public async Task YtDlpInstaller_WhenTheChecksumDoesNotMatch_ShouldKeepTheProgramThatIsThere(string sums)
+    {
+        var program = Path.Combine(_folder, "yt-dlp.exe");
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(program, "old");
+        using var http = new System.Net.Http.HttpClient(new StubHandler([1, 2, 3], sums));
+        var installer = new YtDlpInstallerService(http, new Mock<ILoggerService>().Object);
+
+        var result = await installer.InstallAsync(OSPlatform.Windows, Architecture.X64, _folder, CancellationToken.None);
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Contain("checksum");
+        File.ReadAllText(program).Should().Be("old");
+        Directory.GetFiles(_folder).Should().ContainSingle();
+    }
+
+    private sealed class StubHandler(byte[]? body, string sums = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81  yt-dlp.exe\n") : System.Net.Http.HttpMessageHandler
     {
         protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken)
         {
             request.RequestUri!.ToString().Should().StartWith(YtDlpInstallerService.LatestDownloadUrl);
+            if (body != null && request.RequestUri.ToString().EndsWith(YtDlpInstallerService.ChecksumsFile, StringComparison.Ordinal))
+                return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(sums) });
             return Task.FromResult(body == null
                 ? new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
                 : new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.ByteArrayContent(body) });

@@ -3747,5 +3747,6 @@
   "CustomDownloads.QueuedVideos": "{0} vidéo(s) sur {1} ajoutée(s) à la file avec « {2} ».",
   "FolderTree.CheckTip": "Chercher de nouvelles vidéos dans toutes les chaînes et playlists de ce dossier de bibliothèque et de ses sous-dossiers",
   "FolderTree.DownloadTip": "Mettre en file les vidéos pas encore téléchargées de toutes les chaînes et playlists de ce dossier de bibliothèque et de ses sous-dossiers",
-  "Subscriptions.FolderHasNothingToRun": "« {0} » ne contient ni chaîne ni playlist. Ajoutez-en une avec « Dossier de bibliothèque… » dans son menu."
+  "Subscriptions.FolderHasNothingToRun": "« {0} » ne contient ni chaîne ni playlist. Ajoutez-en une avec « Dossier de bibliothèque… » dans son menu.",
+  "AddDownload.CouldNotAdd": "Impossible d'ajouter le téléchargement : {0}"
 }

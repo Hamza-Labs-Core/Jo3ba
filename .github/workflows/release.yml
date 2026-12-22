@@ -69,6 +69,8 @@ jobs:
       - name: Log in to Certum SimplySign
         id: certum
         if: runner.os == 'Windows' && env.CERTUM_CONFIGURED == 'true'
+        # It usually takes 2 to 3 minutes, and has hung
+        timeout-minutes: 8
         uses: jay0lee/certum-cloud-code-sign@a3324503499c49090869856eeeecfe95fb613d87
         with:
           username: ${{ secrets.CERTUM_USERNAME }}

@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,6 +20,9 @@ public sealed class YtDlpInstallerService
 {
     /// <summary>Where yt-dlp's latest release files are served.</summary>
     public const string LatestDownloadUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
+
+    /// <summary>The release's list of SHA-256 checksums.</summary>
+    internal const string ChecksumsFile = "SHA2-256SUMS";
 
     private readonly HttpClient _httpClient;
     private readonly ILoggerService _logger;
@@ -119,6 +124,19 @@ public sealed class YtDlpInstallerService
                 return new YtDlpInstallResult(false, null, Loc.T("Welcome.YtDlpDownloadEmpty"));
             }
 
+            var sums = await _httpClient.GetStringAsync(LatestDownloadUrl + ChecksumsFile, cancellationToken);
+            var expected = ChecksumOf(sums, asset);
+            string actual;
+            await using (var file = File.OpenRead(partial))
+                actual = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
+            if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(partial);
+                _logger.LogError("The yt-dlp download does not match its published checksum: Asset={Asset}, Expected={Expected}, Actual={Actual}",
+                    asset, expected ?? "(none)", actual);
+                return new YtDlpInstallResult(false, null, Loc.F("Welcome.YtDlpInstallFailed", "the file does not match yt-dlp's published checksum"));
+            }
+
             File.Move(partial, target, overwrite: true);
             if (!OperatingSystem.IsWindows())
             {
@@ -144,6 +162,12 @@ public sealed class YtDlpInstallerService
             return new YtDlpInstallResult(false, null, Loc.F("Welcome.YtDlpInstallFailed", ex.Message));
         }
     }
+
+    /// <summary>The checksum of one file in a "hash  name" list, or null.</summary>
+    internal static string? ChecksumOf(string sums, string asset) => sums
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        .FirstOrDefault(parts => parts.Length == 2 && parts[1].TrimStart('*') == asset)?[0];
 
     private void TryDelete(string path)
     {

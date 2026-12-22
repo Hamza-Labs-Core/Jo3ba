@@ -628,12 +628,8 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         return null;
     }
 
-    /// <summary>Five parts, each a number, a range, a list, * or */n.</summary>
-    internal static bool IsCronExpression(string? expression)
-    {
-        var parts = (expression ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 5 && parts.All(p => Regex.IsMatch(p, @"^(\*(/\d+)?|\d+(-\d+)?(,\d+(-\d+)?)*)$"));
-    }
+    /// <summary>Whether <see cref="CronSchedule"/> can run by it.</summary>
+    internal static bool IsCronExpression(string? expression) => CronSchedule.TryParse(expression, out _);
 
     /// <summary>Adds the schedule, or saves the one being edited. Shows why when it cannot.</summary>
     [RelayCommand]

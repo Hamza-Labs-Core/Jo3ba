@@ -95,18 +95,22 @@ public sealed class FFmpegInstallerServiceTests : IDisposable
         File.Exists(Path.Combine(_tempDir, "evil.txt")).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task InstallOrUpdateAsync_DownloadsAndExtractsZipIntoTargetDirectory()
+    [Theory]
+    [InlineData("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-win64-gpl.zip", true, true)]
+    [InlineData("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-win64-gpl.zip", false, false)]
+    [InlineData("https://example.test/FFmpeg-Builds/releases/download/latest/ffmpeg-win64-gpl.zip", true, false)]
+    public async Task InstallOrUpdateAsync_InstallsOnlyAMatchingFileFromGitHub(string address, bool rightDigest, bool installs)
     {
         if (!OperatingSystem.IsWindows())
             return;
 
         var zipBytes = BuildFakeWindowsZip();
-        var releaseJson = """
+        var digest = rightDigest ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(zipBytes)).ToLowerInvariant() : new string('0', 64);
+        var releaseJson = $$"""
         {
           "assets": [
-            { "name": "ffmpeg-master-latest-win64-gpl.zip", "browser_download_url": "https://example.test/ffmpeg-win64-gpl.zip" },
-            { "name": "ffmpeg-master-latest-winarm64-gpl.zip", "browser_download_url": "https://example.test/ffmpeg-winarm64-gpl.zip" }
+            { "name": "ffmpeg-master-latest-win64-gpl.zip", "browser_download_url": "{{address}}", "digest": "sha256:{{digest}}" },
+            { "name": "ffmpeg-master-latest-winarm64-gpl.zip", "browser_download_url": "{{address}}", "digest": "sha256:{{digest}}" }
           ]
         }
         """;
@@ -124,7 +128,13 @@ public sealed class FFmpegInstallerServiceTests : IDisposable
 
         var result = await service.InstallOrUpdateAsync(installDir);
 
-        result.Success.Should().BeTrue();
+        result.Success.Should().Be(installs, result.Message);
+        if (!installs)
+        {
+            Directory.Exists(installDir).Should().BeFalse();
+            return;
+        }
+
         result.ExecutablePath.Should().Be(Path.Combine(installDir, "ffmpeg.exe"));
         File.Exists(result.ExecutablePath!).Should().BeTrue();
     }

@@ -232,4 +232,49 @@ public sealed class RuleApplyTests : IDisposable
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=Auto#shorts", It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), It.IsAny<string?>()), Times.Never);
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=Manualtalk", It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), It.IsAny<string?>()), Times.Never);
     }
+
+    [Fact]
+    public async Task AutoDownload_ShouldUseRulesForAPlaylistAndLeaveStreamsToTheWatcher_AndCountEachMatchOnce()
+    {
+        var rule = await AddRuleAsync("From my playlist", RuleEffect.Download, 0, Scope([], [7]));
+        var inPlaylist = Video("In playlist");
+        var elsewhere = Video("Elsewhere");
+        var stream = Video("Stream");
+        (inPlaylist.Id, elsewhere.Id, stream.Id) = (1, 2, 3);
+        stream.LiveStatus = VideoLiveStatus.Upcoming;
+        stream.IsWaitingLivestream.Should().BeTrue();
+        var playlists = new Mock<IPlaylistRepository>();
+        playlists.Setup(p => p.GetPlaylistIdsOfVideosAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new Dictionary<int, IReadOnlyCollection<int>> { [1] = [4, 7], [2] = [4], [3] = [7] });
+        var auto = new AutoDownloadService(new Mock<ISubscriptionService>().Object, _queue.Object, playlists.Object, _service);
+
+        var queued = await auto.QueueVideosForAutoDownloadAsync([inPlaylist, elsewhere, stream]);
+
+        queued.Should().Be(1);
+        _queue.Verify(q => q.AddToQueueAsync(inPlaylist.Url, It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), It.IsAny<string?>()), Times.Once);
+        _queue.Invocations.Should().ContainSingle();
+        _context.ChangeTracker.Clear();
+        (await _context.DownloadRules.SingleAsync(r => r.Id == rule.Id)).MatchCount.Should().Be(2, "the video and the stream each matched once");
+    }
+
+    [Fact]
+    public async Task AutoDownload_WithALimit_ShouldQueueOneBatch()
+    {
+        await AddRuleAsync("Tutorials", RuleEffect.Download, 0, Title("tutorial"));
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.GetChannelByIdAsync(1)).ReturnsAsync(new Channel { Id = 1, Name = "Auto", Url = "u", IsSubscribed = true, AutoDownload = true });
+        IReadOnlyList<PendingDownload>? batch = null;
+        BatchLimits? used = null;
+        _queue.Setup(q => q.AddBatchToQueueAsync(It.IsAny<IReadOnlyList<PendingDownload>>(), It.IsAny<BatchLimits>()))
+            .Callback((IReadOnlyList<PendingDownload> items, BatchLimits limits) => (batch, used) = (items, limits))
+            .ReturnsAsync((IReadOnlyList<PendingDownload> items, BatchLimits limits) => new DownloadBatch(limits, Now) { Queued = items.Count });
+        var auto = new AutoDownloadService(subscriptions.Object, _queue.Object, new Mock<IPlaylistRepository>().Object, _service,
+            new AppSettings { BatchStopAfterVideos = 5 });
+
+        var queued = await auto.QueueVideosForAutoDownloadAsync([Video("A tutorial"), Video("Talk", channelId: 1), Video("Other")]);
+
+        queued.Should().Be(2);
+        batch!.Select(b => b.Url).Should().Equal("https://www.youtube.com/watch?v=Atutorial", "https://www.youtube.com/watch?v=Talk");
+        used!.MaxVideos.Should().Be(5);
+    }
 }

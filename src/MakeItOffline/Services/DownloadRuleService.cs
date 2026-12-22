@@ -189,7 +189,7 @@ public class DownloadRuleService : IDownloadRuleService
 
         try
         {
-            var regex = new Regex(condition.Value, RegexOptions.IgnoreCase);
+            var regex = new Regex(condition.Value, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
             var result = regex.IsMatch(video.Title);
             _logger.LogDebug("TitleMatchesRegex: '{Title}' matches '{Pattern}' = {Result}",
                 video.Title, condition.Value, result);
@@ -328,7 +328,13 @@ public class DownloadRuleService : IDownloadRuleService
     /// <summary>The clock for "uploaded in the last N days"; tests set their own.</summary>
     internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
-    public async Task<FoundVideoRules> ApplyToFoundVideosAsync(IReadOnlyList<Video> videos, int? channelId, int? playlistId)
+    public Task<FoundVideoRules> ApplyToFoundVideosAsync(IReadOnlyList<Video> videos, int? channelId, int? playlistId) =>
+        ApplyAsync(videos, new RuleContext(channelId, playlistId, UtcNow(), FoundByCheck: true));
+
+    public Task<FoundVideoRules> ApplyToFoundVideosAsync(IReadOnlyList<Video> videos, IReadOnlyDictionary<int, IReadOnlyCollection<int>> playlistsOfVideos) =>
+        ApplyAsync(videos, new RuleContext(null, null, UtcNow(), FoundByCheck: true) { PlaylistsOfVideos = playlistsOfVideos });
+
+    private async Task<FoundVideoRules> ApplyAsync(IReadOnlyList<Video> videos, RuleContext context)
     {
         var outcome = new FoundVideoRules();
         if (videos.Count == 0)
@@ -342,7 +348,6 @@ public class DownloadRuleService : IDownloadRuleService
         }
 
         var stopwatch = Stopwatch.StartNew();
-        var context = new RuleContext(channelId, playlistId, UtcNow(), FoundByCheck: true);
         var unknown = new Dictionary<(int RuleId, string Field), (DownloadRule Rule, int Count)>();
         foreach (var video in videos)
         {
@@ -403,7 +408,7 @@ public class DownloadRuleService : IDownloadRuleService
         stopwatch.Stop();
         _logger.LogInformation("Rules judged {Videos} found videos with {Rules} rules in {Elapsed} ms: {Skipped} skipped, {Download} to download, {Unknown} not judged (ChannelId: {ChannelId}, PlaylistId: {PlaylistId})",
             videos.Count, rules.Count, stopwatch.ElapsedMilliseconds, outcome.Skipped.Count, outcome.ToDownload.Count, unknown.Count,
-            channelId?.ToString() ?? "-", playlistId?.ToString() ?? "-");
+            context.ChannelId?.ToString() ?? "-", context.PlaylistId?.ToString() ?? "-");
         return outcome;
     }
 

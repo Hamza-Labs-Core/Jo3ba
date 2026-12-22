@@ -36,6 +36,12 @@ public interface IDownloadRuleService
     Task<FoundVideoRules> ApplyToFoundVideosAsync(IReadOnlyList<Video> videos, int? channelId, int? playlistId);
 
     /// <summary>
+    /// The same for videos of several channels and playlists (the background check). A rule for chosen channels and
+    /// playlists looks at the video's channel and at <paramref name="playlistsOfVideos"/>, by video ID.
+    /// </summary>
+    Task<FoundVideoRules> ApplyToFoundVideosAsync(IReadOnlyList<Video> videos, IReadOnlyDictionary<int, IReadOnlyCollection<int>> playlistsOfVideos);
+
+    /// <summary>
     /// Create a new download rule
     /// </summary>
     Task<DownloadRule> CreateRuleAsync(DownloadRule rule);

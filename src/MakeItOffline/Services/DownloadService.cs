@@ -163,8 +163,8 @@ public partial class DownloadService
         }
         catch (Exception ex)
         {
+            // The drive may be disconnected: the app still opens, and a download says so itself
             _logger.LogError(ex, "Failed to create download folder: {DownloadFolder}", downloadFolder);
-            throw;
         }
 
         _logger.LogInformation("DownloadService initialized successfully");

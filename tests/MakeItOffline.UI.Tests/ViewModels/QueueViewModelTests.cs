@@ -151,44 +151,6 @@ public class QueueViewModelTests
 
     #endregion
 
-    #region Playlist Options Tests
-
-    [AvaloniaFact]
-    public void DownloadThumbnails_InitialValue_ShouldBeFalse()
-    {
-        // Assert
-        Assert.False(_viewModel.DownloadThumbnails);
-    }
-
-    [AvaloniaFact]
-    public void DownloadSubtitles_InitialValue_ShouldBeFalse()
-    {
-        // Assert
-        Assert.False(_viewModel.DownloadSubtitles);
-    }
-
-    [AvaloniaFact]
-    public void DownloadThumbnails_CanBeSet_ShouldUpdateProperty()
-    {
-        // Act
-        _viewModel.DownloadThumbnails = true;
-
-        // Assert
-        Assert.True(_viewModel.DownloadThumbnails);
-    }
-
-    [AvaloniaFact]
-    public void DownloadSubtitles_CanBeSet_ShouldUpdateProperty()
-    {
-        // Act
-        _viewModel.DownloadSubtitles = true;
-
-        // Assert
-        Assert.True(_viewModel.DownloadSubtitles);
-    }
-
-    #endregion
-
     #region Basic ViewModel Tests
 
     [AvaloniaFact]

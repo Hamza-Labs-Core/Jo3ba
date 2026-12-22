@@ -351,6 +351,28 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AddDownloadCommand_WhenQueueingFails_ShouldKeepWhatWasEnteredAndSayWhy()
+    {
+        _mockQueueManager.Setup(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()))
+            .ThrowsAsync(new InvalidOperationException("The database is locked"));
+        var viewModel = CreateViewModel();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.NewDownloadUrl = "https://www.youtube.com/watch?v=fails";
+        viewModel.DownloadFileName = "My talk";
+        viewModel.ClipStartTime = "0:30";
+
+        await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+        viewModel.IsAddDownloadDialogOpen.Should().BeTrue();
+        viewModel.NewDownloadUrl.Should().Be("https://www.youtube.com/watch?v=fails");
+        viewModel.DownloadFileName.Should().Be("My talk");
+        viewModel.ClipStartTime.Should().Be("0:30");
+        viewModel.HasAddDownloadError.Should().BeTrue();
+        viewModel.AddDownloadError.Should().Contain("The database is locked");
+    }
+
+    [Fact]
     public async Task AddDownloadCommand_WithAFormatThatIsNotAllowed_ShouldNotQueueIt()
     {
         var viewModel = CreateViewModel();

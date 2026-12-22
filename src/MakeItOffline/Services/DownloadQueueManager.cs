@@ -355,7 +355,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         {
             try
             {
-                if (await AddOneAsync(item.Url, limits.Priority, item.VpnRoute, item.ProfileId, batch.Id,
+                if (await AddOneAsync(item.Url, item.Priority ?? limits.Priority, item.VpnRoute, item.ProfileId, batch.Id,
                         speedLimitKbps: limits.SpeedLimitKbps))
                     batch.Queued++;
             }

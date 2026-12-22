@@ -3747,5 +3747,6 @@
   "CustomDownloads.QueuedVideos": "{0} de {1} vídeo(s) en cola con «{2}».",
   "FolderTree.CheckTip": "Buscar vídeos nuevos en todos los canales y listas de esta carpeta de biblioteca y sus subcarpetas",
   "FolderTree.DownloadTip": "Poner en cola los vídeos aún no descargados de todos los canales y listas de esta carpeta de biblioteca y sus subcarpetas",
-  "Subscriptions.FolderHasNothingToRun": "«{0}» no contiene canales ni listas. Añade uno con «Carpeta de biblioteca…» en su menú."
+  "Subscriptions.FolderHasNothingToRun": "«{0}» no contiene canales ni listas. Añade uno con «Carpeta de biblioteca…» en su menú.",
+  "AddDownload.CouldNotAdd": "No se pudo añadir la descarga: {0}"
 }

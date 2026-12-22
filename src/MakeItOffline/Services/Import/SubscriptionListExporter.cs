@@ -110,7 +110,11 @@ public static class SubscriptionListExporter
         var directory = System.IO.Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(path, text, new UTF8Encoding(false), cancellationToken);
+        await WholeFile.WriteAsync(path, async stream =>
+        {
+            await stream.WriteAsync(new UTF8Encoding(false).GetBytes(text), cancellationToken);
+            return true;
+        });
         Logger.LogInformation("Subscriptions exported: Format={Format}, Channels={Channels}, Playlists={Playlists}, Path={Path}",
             format, channels.Count, playlists.Count, path);
         return new SubscriptionExportResult(channels.Count, playlists.Count, path);

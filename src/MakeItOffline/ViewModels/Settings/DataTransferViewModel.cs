@@ -65,7 +65,7 @@ public partial class DataTransferViewModel : ViewModelBase
             {
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var csv = LibraryTextExportFormatter.FormatCsv(written);
-                await File.WriteAllTextAsync(path, csv, System.Text.Encoding.UTF8);
+                await WholeFile.WriteTextAsync(path, csv);
                 var message = Loc.F("DataTransfer.ExportedVideosToCSV", written.Videos.Count, path);
                 logger.LogInformation("CSV export finished: {Message}", message);
                 return (true, message);
@@ -75,18 +75,14 @@ public partial class DataTransferViewModel : ViewModelBase
             {
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var (text, urlCount) = LibraryTextExportFormatter.FormatPlainTextUrls(written);
-                await File.WriteAllTextAsync(path, text, System.Text.Encoding.UTF8);
+                await WholeFile.WriteTextAsync(path, text);
                 var message = $"Exported {urlCount} URL{(urlCount == 1 ? "" : "s")} to text file: {path}";
                 logger.LogInformation("Plain-text URL export finished: {Message}", message);
                 return (true, message);
             }
 
-            LibraryExport jsonWritten;
-            await using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write))
-            {
-                // Settings stay out: they can hold API keys and tokens. Site logins are never part of an export.
-                jsonWritten = await export.ExportLibraryToStreamAsync(stream, includeSettings: false);
-            }
+            // Settings stay out: they can hold API keys and tokens. Site logins are never part of an export.
+            var jsonWritten = await WholeFile.WriteAsync(path, stream => export.ExportLibraryToStreamAsync(stream, includeSettings: false));
 
             var meta = jsonWritten.Metadata;
             var jsonMessage = Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount) +
@@ -146,17 +142,16 @@ public partial class DataTransferViewModel : ViewModelBase
             if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
             {
                 written = await exportTo(Stream.Null);
-                await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatCsv(written), System.Text.Encoding.UTF8);
+                await WholeFile.WriteTextAsync(path, LibraryTextExportFormatter.FormatCsv(written));
             }
             else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {
                 written = await exportTo(Stream.Null);
-                await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatPlainTextUrls(written).Content, System.Text.Encoding.UTF8);
+                await WholeFile.WriteTextAsync(path, LibraryTextExportFormatter.FormatPlainTextUrls(written).Content);
             }
             else
             {
-                await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
-                written = await exportTo(stream);
+                written = await WholeFile.WriteAsync(path, exportTo);
             }
 
             var message = describe(written.Metadata);

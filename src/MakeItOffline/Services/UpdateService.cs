@@ -31,7 +31,7 @@ public class UpdateService : IUpdateService
     internal UpdateService(AppSettings settings, HttpClient? httpClient)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _httpClient = httpClient ?? new HttpClient();
+        _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
         {
             _httpClient.DefaultRequestHeaders.Add("User-Agent", $"Jo3ba/{GetAppVersion()}");
@@ -66,8 +66,19 @@ public class UpdateService : IUpdateService
                 return null;
             }
 
-            var version = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            string version;
+            using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(60));
+            try
+            {
+                version = await process.StandardOutput.ReadToEndAsync(timeout.Token);
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                Log.Warning("yt-dlp did not say its version within a minute; ended it");
+                return null;
+            }
 
             if (process.ExitCode != 0)
             {
@@ -247,13 +258,26 @@ public class UpdateService : IUpdateService
             // Read output for progress indication
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
+            using (var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(10)))
+            {
+                try
+                {
+                    await process.WaitForExitAsync(timeout.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    process.Kill(entireProcessTree: true);
+                    terminal.AppendLine("yt-dlp did not finish updating within 10 minutes and was stopped.");
+                    Log.Error("yt-dlp update did not finish within 10 minutes; ended it");
+                    return false;
+                }
+            }
+
             var output = await outputTask;
             var error = await errorTask;
             AppendOutput(terminal, output, error);
 
             progress?.Report(75);
-
-            await process.WaitForExitAsync();
 
             progress?.Report(100);
 
