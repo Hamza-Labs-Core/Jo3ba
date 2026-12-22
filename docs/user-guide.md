@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.31.
+This guide covers Jo3ba 1.0.0-beta.32.
 
 ## Contents
 
@@ -119,6 +119,11 @@ away.
 ### Other ways to add downloads
 
 - **Queue → Add URL**, **Add Multiple** (one URL per line) or **Import File** (a text file of URLs).
+- **Add Multiple** has two more choices. **Classic mode (don't add to library)** saves the files to the folder you
+  choose, without library entries. **Remember URLs I haven't added** keeps what you typed for the next time, also after
+  Jo3ba closes.
+- **Download outside the library…**, in the menu of a video or a queue row and in the bar of selected videos, opens
+  **Add Multiple** with those URLs and **Classic mode** ticked.
 - **Drag and drop**: drop a link from a browser, selected URL text, a `.url`, `.webloc` or `.desktop` shortcut, or a
   `.txt` file of URLs onto the window. One link opens Add Download. Several links are queued.
 - **Drop zones**: make them in **Settings → Downloads → Drop zones**, each with a name, a download profile and a
@@ -182,7 +187,9 @@ The Queue has four tabs:
 
 Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),
 **Move Up**, **Move Down**, **Move to Top**, **Move to Bottom**, **Copy URL**, **Open output folder**, **Open URL in
-browser**, **Show in library**, **Open terminal**, **Details…** and **Remove**.
+browser**, **Open on** (a mirror), **Download outside the library…**, **Show in library**, **Open terminal**,
+**Details…** and **Remove**. A finished download also has **Play** and **Convert format…**; others have **Download and
+watch**, which puts the download first and plays it.
 
 The queue is kept when you close the app. **Settings → Downloads → Resume unfinished downloads when the app
 starts** continues downloads that were running.
@@ -224,7 +231,8 @@ Download profiles**.
   yt-dlp arguments, and a playlist range (see [Playlist ranges](#playlist-ranges)). Under **Format and conversion**:
   a format string (`-f`) used instead of the quality, **Remux video** and **Re-encode video** to another container
   (needs FFmpeg), the thumbnail format, and fragments downloaded at the same time. Options that run programs or write
-  files elsewhere (such as `--exec` and `-o`) are not allowed.
+  files elsewhere (such as `--exec`, `--netrc-cmd`, `--downloader`, `--ffmpeg-location` and `-o`) are not allowed, also when shortened
+  or in an imported profile.
   - **Container**: MP4, MKV, WebM, MOV, AVI or FLV, used when picture and sound are merged. AVI and FLV hold few formats
     and no thumbnail: Jo3ba merges into MKV when a video doesn't fit, and leaves the thumbnail out.
   - **Keep the files from before merging or converting** leaves them next to the video. They are not library items.
@@ -395,17 +403,27 @@ the tree; their videos stay in the library. **Show hidden folders** under the tr
 
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
 their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
+**Watch…** plays them, downloads and plays them, opens them in the browser or on a mirror (up to 20 at once), or opens
+their folders. **Convert format…** converts them one after the other. **Download outside the library…** saves copies to
+a folder you choose.
 
 ### A video's menu
 
 Right-click a video for **Play** or **Play online**, **Open in built-in player**, **Open with default app**, **Download and watch**,
-**Open in browser**, **Open via mirror**,
+**Open in browser**, **Open on** (one of your mirrors),
 **Details…**, **Open folder**, marks (watched, watch later, bookmark, **Archive (keep)**), **Tag with**, **Tags…**,
 **Convert format…** (needs FFmpeg; choose a preset, an encoder speed and a file-name ending such as `_small`, and
 **Save options** to keep them under a name), **Refresh metadata**, **Comments…**, **Get comments**, **Timestamps…**,
 **Create clips…** and **Remove slices…** (both need FFmpeg), **Mark as downloaded**
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
-**Remove from library…**.
+**Remove from library…**. Opening a video in the browser or on a mirror clears its New and Watch later marks.
+
+Under **More**, **Show yt-dlp command…** shows the command that downloads the video, to copy it or to **Test** it
+without downloading anything. Passwords are hidden. A video that uses a VPN route or a proxy list can't be tested,
+because the test would not go through it.
+
+In **Download options…**, **Edit profile…** changes the chosen download profile without going to Settings. A built-in
+profile opens as a copy.
 
 To share one saved FFmpeg preset, open **Convert format…**, choose the saved preset, and click **Export…**
 beside **Output preset**. Save any changes before exporting. Use **Import…** there to load a Jo3ba preset.
@@ -1051,7 +1069,8 @@ All in **Settings → Network**.
   [VPN routes](features/vpn-routes.md). This is experimental.
   Thumbnails that checks find for a channel or playlist on a VPN route are fetched through that route too.
 - **Mirrors (Invidious / Piped)**: use a YouTube mirror for **Open in browser** and, optionally, as a fallback when
-  YouTube blocks a download. Other sites are never rewritten.
+  YouTube blocks a download. Other sites are never rewritten. Every mirror you add, also one of the kind **Custom**, is
+  in the **Open on** menu of videos and queue rows.
 
 ---
 
@@ -1075,9 +1094,10 @@ All in **Settings → Library & storage**.
   changes until you click **Apply these settings**; **Keep current settings** leaves everything as it is.
 - Before applying, Jo3ba saves your current settings in the `settings-backups` folder next to `settings.json`. It
   keeps the newest ten.
-- A file from a newer Jo3ba is refused. Settings this version does not know are ignored. A path to a folder or
-  program that is not on this computer is kept as it is here. Restart Jo3ba after an import so every screen uses
-  the new settings.
+- A file from a newer Jo3ba is refused. Settings this version does not know are ignored. A path to a folder
+  that is not on this computer is kept as it is here. Programs (yt-dlp, FFmpeg, players, downloaders), their arguments
+  and yt-dlp's config file always stay as chosen on this computer, so a file from someone else cannot run anything.
+  Restart Jo3ba after an import so every screen uses the new settings.
 
 ### Backups
 

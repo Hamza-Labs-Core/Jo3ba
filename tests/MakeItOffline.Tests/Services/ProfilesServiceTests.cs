@@ -334,12 +334,67 @@ public class ProfilesServiceTests : IDisposable
     [InlineData("--exec \"rm -rf x\"")]
     [InlineData("-o x.%(ext)s")]
     [InlineData("--download-archive archive.txt")]
+    [InlineData("--exec-b \"rm -rf x\"")]
+    [InlineData("--exe=calc")]
+    [InlineData("--outp x.%(ext)s")]
+    [InlineData("--netrc-cmd calc")]
+    [InlineData("--netrc-c calc")]
+    [InlineData("--use-postprocessor Exec:exec_cmd=calc")]
+    [InlineData("--plugin-dirs /tmp/x")]
+    [InlineData("--alias get-audio \"--exec calc\"")]
+    [InlineData("--print-to-file title /tmp/x")]
+    [InlineData("-xo x.%(ext)s")]
+    [InlineData("-kP /tmp")]
+    [InlineData("-ka urls.txt")]
+    [InlineData("\"--no-part --exec calc\"")]
+    [InlineData("'-k\" --exec calc \"'")]
+    [InlineData("--downloader aria2c")]
+    [InlineData("--downloader-args aria2c:--on-download-complete=calc")]
+    [InlineData("--ffmpeg-location /tmp/x")]
+    [InlineData("--js-runtimes node:/tmp/x")]
+    [InlineData("--update-to someone/else@latest")]
+    [InlineData("-U")]
     public async Task CreateProfileAsync_WithForbiddenArguments_ShouldBeRefused(string arguments)
     {
         var act = () => _service.CreateProfileAsync(new DownloadProfile { Name = "Unsafe", CustomArguments = arguments });
 
         (await act.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain("cannot be used");
     }
+
+    [Theory]
+    [InlineData("--netrc")]
+    [InlineData("--print title")]
+    [InlineData("--output-na-placeholder x")]
+    [InlineData("--no-part --write-description")]
+    [InlineData("-x -k --audio-quality 0")]
+    [InlineData("-fbestaudio")]
+    [InlineData("-SaP")]
+    [InlineData("-R 5 -N4")]
+    [InlineData("--concurrent-fragments=4 --compat-options filename")]
+    public void HarmlessArguments_ShouldBeAccepted(string arguments) =>
+        ProfileValidator.ValidateCustomArguments(arguments).Should().BeNull();
+
+    [Theory]
+    [InlineData("--compat-options allow-unsafe-ext")]
+    [InlineData("--compat-options=filename,allow-unsafe-ext")]
+    [InlineData("--compat all")]
+    public void UnsafeFileEndings_ShouldBeRefused(string arguments)
+    {
+        ProfileValidator.ValidateCustomArguments(arguments).Should().Contain("allow-unsafe-ext");
+        var (flag, value) = ProfileValidator.ParseArguments(arguments).Single();
+        ProfileValidator.IsForbidden(flag, value).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Merger+ffmpeg_o:-movflags +faststart", false)]
+    [InlineData("VideoConvertor:-vf scale=1280:-2 -r 30000/1001", false)]
+    [InlineData("Merger:-f ffmetadata C:\\Users\\me\\x.bat", true)]
+    [InlineData("Merger:-f ffmetadata /home/me/.profile", true)]
+    [InlineData("Merger:-f ffmetadata ../x.bat", true)]
+    [InlineData("Merger:-vf metadata=print:file='/tmp/x'", true)]
+    [InlineData("Merger:-c copy \\\\server\\share\\x.exe", true)]
+    public void ImportedPostProcessorArguments_ShouldNotNameAPlaceOnTheDisk(string arguments, bool refused) =>
+        ProfileValidator.NamesAFilePlace(arguments).Should().Be(refused);
 
     [Fact]
     public async Task UpdateProfileAsync_WithABadTemplate_ShouldBeRefusedAndKeepTheSavedValue()

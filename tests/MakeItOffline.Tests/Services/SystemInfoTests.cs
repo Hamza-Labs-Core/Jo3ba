@@ -125,6 +125,26 @@ public sealed class SystemInfoTests
     }
 
     [Fact]
+    public async Task SimulateAsync_ShouldRunTheTestLine_AndHideSecretsInTheOutput()
+    {
+        var command = new VideoDownloadCommand("-f best --password hunter2", "\"https://example.com/v\"", null, false);
+        string? given = null;
+
+        var text = await SystemInfo.SimulateAsync(new AppSettings { YtDlpPath = "/tools/yt-dlp" }, command, (configured, _) => configured,
+            (_, arguments, _) =>
+            {
+                given = arguments;
+                return Task.FromResult<string?>("Command-line config: --password hunter2\n");
+            });
+
+        given.Should().Be("-f best --password hunter2 --simulate --no-download-archive -- \"https://example.com/v\"");
+        text.Should().Be("Command-line config: --password ***");
+        (await SystemInfo.SimulateAsync(null, command, (_, _) => null)).Should().Be(Loc.T("SystemInfo.YtDlpNotFound"));
+        (await SystemInfo.SimulateAsync(null, command, (_, _) => "/tools/yt-dlp", (_, _, _) => throw new InvalidOperationException("no such file")))
+            .Should().Contain("no such file");
+    }
+
+    [Fact]
     public async Task TestYtDlpAsync_ShouldSaySo_WhenYtDlpIsMissingOrCannotStart()
     {
         (await SystemInfo.TestYtDlpAsync(null, "--version", (_, _) => null)).Should().Be(Loc.T("SystemInfo.YtDlpNotFound"));

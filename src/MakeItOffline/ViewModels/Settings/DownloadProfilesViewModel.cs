@@ -244,6 +244,39 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             Editor.OpenEdit(profile);
     }
 
+    /// <summary>Raised after the editor saved a profile, for a list elsewhere that must show it.</summary>
+    public event Action<DownloadProfile>? ProfileSaved;
+
+    /// <summary>
+    /// Opens the editor from outside Settings: for a new profile when <paramref name="id"/> is null, and for a copy when
+    /// the profile is built in, as those cannot be changed. False when the profile no longer exists.
+    /// </summary>
+    public async Task<bool> OpenEditorAsync(int? id)
+    {
+        _logger.LogInformation("Profile editor asked for outside Settings: {ProfileId}", id?.ToString() ?? "(new)");
+        if (id == null)
+        {
+            Editor.OpenNew();
+            return true;
+        }
+
+        try
+        {
+            if (await _profiles.GetProfileByIdAsync(id.Value) is not { } profile)
+                return false;
+            if (profile.IsBuiltIn)
+                Editor.OpenClone(profile);
+            else
+                Editor.OpenEdit(profile);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Reading download profile {ProfileId} failed", id);
+            return false;
+        }
+    }
+
     [RelayCommand]
     private async Task DeleteProfileAsync(DownloadProfileRow? row)
     {
@@ -296,6 +329,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
     {
         StatusMessage = Loc.F("DownloadProfiles.SavedTheProfile", profile.Name);
         await LoadAsync();
+        ProfileSaved?.Invoke(profile);
     }
 
     private void ClearMessages()

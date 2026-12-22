@@ -379,11 +379,11 @@ public partial class VideoInfoDialogViewModel : ObservableObject
             {
                 if (fileExists)
                 {
-                    SystemShell.Start("open", $"-R \"{Video.FilePath}\"");
+                    SystemShell.StartWith("open", "-R", Video.FilePath!);
                 }
                 else if (folderExists)
                 {
-                    SystemShell.Start("open", $"\"{folder}\"");
+                    SystemShell.StartWith("open", folder!);
                 }
             }
             else

@@ -39,11 +39,11 @@ public static class FolderOpener
             }
             else if (OperatingSystem.IsMacOS())
             {
-                SystemShell.Start("open", $"\"{folder}\"");
+                SystemShell.StartWith("open", folder);
             }
             else
             {
-                SystemShell.Start("xdg-open", $"\"{folder}\"");
+                SystemShell.StartWith("xdg-open", folder);
             }
 
             Logger.LogInformation("Opened folder: {Folder}", folder);

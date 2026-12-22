@@ -897,6 +897,8 @@ public partial class MainWindowViewModel : ViewModelBase
             duplicateDetectionService: App.ServiceProvider?.GetService<IDuplicateDetectionService>(), settings: Settings,
             profilesService: _profilesService, mirrorService: _mirrorService);
         _queueViewModel.ShowInLibraryRequested += OnShowInLibrary;
+        _queueViewModel.ConvertRequested += OnConvertDownload;
+        HookLibraryDialogs();
         InitializeDataTransfer(contextFactory, backups);
 
         // Initialize background import service
@@ -1061,6 +1063,8 @@ public partial class MainWindowViewModel : ViewModelBase
             var batchImportService = new Services.BatchImportService(_logger);
             _queueViewModel = new QueueViewModel(queueManager, _logger, batchImportService, profilesService: _profilesService);
             _queueViewModel.ShowInLibraryRequested += OnShowInLibrary;
+            _queueViewModel.ConvertRequested += OnConvertDownload;
+            HookLibraryDialogs();
             _logger.LogInformation("Queue management initialized successfully");
         }
         catch (Exception ex)
@@ -1372,8 +1376,7 @@ public partial class MainWindowViewModel : ViewModelBase
         NavigateToQueue();
         if (_queueViewModel != null)
         {
-            _queueViewModel.MultipleUrls = string.Join(Environment.NewLine, urls);
-            _queueViewModel.IsAddMultipleDialogOpen = true;
+            _queueViewModel.OpenAddMultiple(urls, skipLibrary: false);
         }
         else
         {
@@ -1643,6 +1646,32 @@ public partial class MainWindowViewModel : ViewModelBase
         _libraryViewModel.SearchQuery = title;
         CurrentView = "Library";
         CurrentContentViewModel = _libraryViewModel;
+    }
+
+    /// <summary>What the Library's and Subscriptions' dialogs and menus need from elsewhere in the window.</summary>
+    private void HookLibraryDialogs()
+    {
+        _libraryViewModel.DownloadOutsideRequested += urls =>
+        {
+            NavigateToQueue();
+            _queueViewModel?.OpenAddMultiple(urls, skipLibrary: true);
+        };
+        _libraryViewModel.VideoCommand.Describe = video => _downloadService.DescribeCommandAsync(video);
+        _libraryViewModel.VideoCommand.RunTest = (command, token) => SystemInfo.SimulateAsync(Settings, command, cancellationToken: token);
+        _libraryViewModel.DownloadOptions.EditProfileRequested += id => _ = _downloadProfiles.OpenEditorAsync(id);
+        _subscriptionsViewModel.ProfileEditorRequested += id => _ = _downloadProfiles.OpenEditorAsync(id);
+        _downloadProfiles.ProfileSaved += profile =>
+        {
+            _libraryViewModel.DownloadOptions.ProfileSaved(profile);
+            _ = _subscriptionsViewModel.ProfileSavedAsync(profile);
+        };
+    }
+
+    /// <summary>Convert format… of a finished download: the dialog is the Library's.</summary>
+    private void OnConvertDownload(Models.Data.Video video)
+    {
+        NavigateToLibrary();
+        _libraryViewModel.OpenConvertVideoCommand.Execute(video);
     }
 
     private async void OnNavigateToChannelVideos(int channelId, string channelName)

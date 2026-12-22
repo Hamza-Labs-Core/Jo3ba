@@ -175,7 +175,10 @@ public partial class LibraryViewModel
     private async Task CorrectLiveStatusAsync(Video? video, bool isStream)
     {
         if (video == null)
+        {
+            await CorrectSelectedLiveStatusAsync(isStream);
             return;
+        }
 
         try
         {
@@ -191,12 +194,41 @@ public partial class LibraryViewModel
         }
     }
 
+    /// <summary>Not a livestream, or a livestream after all, for the selected videos (the toolbar).</summary>
+    private async Task CorrectSelectedLiveStatusAsync(bool isStream)
+    {
+        var ids = SelectedVideos.Select(v => v.Id).ToList();
+        if (ids.Count == 0)
+            return;
+
+        try
+        {
+            foreach (var id in ids)
+                await _videoRepository.CorrectLiveStatusAsync(id, isStream);
+            _logger.LogInformation("Live status corrected for {Count} videos: IsStream={IsStream}", ids.Count, isStream);
+            SelectedVideos.Clear();
+            ShowResult(Loc.F(isStream ? "Library.SelectedNowStreams" : "Library.SelectedNotStreams", ids.Count));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not correct the live status of {Count} videos", ids.Count);
+            ShowResult(Loc.F("Library.StreamChoicesNotSaved", ex.Message), isError: true);
+        }
+
+        await LoadPageAsync(CurrentPage);
+    }
+
     /// <summary>Keeps what an interrupted recording left as the video's file.</summary>
     [RelayCommand]
     private async Task FinishRecordingAsync(Video? video)
     {
-        if (video == null || Recorder is not { } recorder)
+        if (Recorder is not { } recorder)
             return;
+        if (video == null)
+        {
+            await FinishSelectedRecordingsAsync(recorder);
+            return;
+        }
 
         try
         {
@@ -212,6 +244,35 @@ public partial class LibraryViewModel
             _logger.LogError(ex, "Could not finish the recording of {Url}", video.Url);
             ShowResult(Loc.F("Library.CouldNotFinishRecording", ex.Message), isError: true);
         }
+    }
+
+    /// <summary>Finish recording for the selected videos (the toolbar): those with nothing recorded are left as they are.</summary>
+    private async Task FinishSelectedRecordingsAsync(ILivestreamRecorder recorder)
+    {
+        var videos = SelectedVideos.ToList();
+        if (videos.Count == 0)
+            return;
+
+        var kept = 0;
+        string? error = null;
+        foreach (var video in videos)
+        {
+            try
+            {
+                if (await recorder.FinishAsync(video) != null)
+                    kept++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not finish the recording of {Url}", video.Url);
+                error ??= Loc.F("Library.CouldNotFinishRecording", ex.Message);
+            }
+        }
+
+        _logger.LogInformation("Finished {Kept} of {Count} selected recordings", kept, videos.Count);
+        SelectedVideos.Clear();
+        ShowResult(error ?? Loc.F("Library.RecordingsKept", kept, videos.Count), isError: error != null || kept == 0);
+        await LoadPageAsync(CurrentPage);
     }
 
     /// <summary>Shows the video as it is saved now in its row.</summary>

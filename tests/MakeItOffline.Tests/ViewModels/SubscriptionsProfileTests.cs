@@ -58,6 +58,22 @@ public class SubscriptionsProfileTests
     }
 
     [Fact]
+    public async Task EditProfileButton_ShouldAskForTheChosenProfile_AndChooseTheSavedOne()
+    {
+        int? asked = null;
+        _viewModel.ProfileEditorRequested += id => asked = id;
+        await _viewModel.ProfileSavedAsync(Mp3);
+        _viewModel.EditingProfileChoice.Should().BeNull("the dialog is closed");
+
+        await _viewModel.EditProfileCommand.ExecuteAsync(new Channel { Id = 7, Url = "https://www.youtube.com/@music", Name = "Music", DownloadProfileId = P720.Id });
+        _viewModel.OpenProfileEditorCommand.Execute(null);
+        await _viewModel.ProfileSavedAsync(Mp3);
+
+        asked.Should().Be(P720.Id);
+        _viewModel.EditingProfileChoice!.Id.Should().Be(Mp3.Id);
+    }
+
+    [Fact]
     public async Task OwnFileNames_ShouldOpenWithTheChannelsRulesThenSaveThem()
     {
         var channel = new Channel

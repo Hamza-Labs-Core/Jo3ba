@@ -124,6 +124,27 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
     }
 
     [Fact]
+    public void SelectedIds_ShouldFollowTheSelection_AlsoWhenThePageWasReadAgain()
+    {
+        Video Seen(int id) => new() { Id = id, Url = $"https://example.com/{id}", Title = $"Video {id}" };
+        _viewModel.Videos.Add(Seen(1));
+        _viewModel.Videos.Add(Seen(2));
+        var told = 0;
+        _viewModel.PropertyChanged += (_, e) => told += e.PropertyName == nameof(LibraryViewModel.SelectedIds) ? 1 : 0;
+
+        _viewModel.SelectAllCommand.Execute(null);
+        _viewModel.SelectedIds.Should().BeEquivalentTo([1, 2]);
+        told.Should().Be(1);
+
+        _viewModel.ToggleVideoSelectionCommand.Execute(Seen(2));
+        _viewModel.SelectedIds.Should().BeEquivalentTo([1]);
+        _viewModel.SelectedVideos.Should().ContainSingle();
+
+        _viewModel.ClearSelectionCommand.Execute(null);
+        _viewModel.SelectedIds.Should().BeEmpty();
+    }
+
+    [Fact]
     public void ClearSelection_ShouldClearAllSelectedVideos()
     {
         // Arrange

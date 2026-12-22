@@ -1394,6 +1394,48 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DescribeCommand_ShouldShowTheDownloadsOptions_WithSecretsHidden()
+    {
+        var profile = HdProfile();
+        profile.CustomArguments = "--password hunter2 --add-headers \"Authorization: Bearer abc\" --no-simulate";
+        var video = ExistingVideo(30, new Channel { Id = 9, Name = "HD channel", Url = "https://www.youtube.com/@hd", DownloadProfile = profile });
+        var service = CreateService(videoRepository: CreateDefaultVideoRepositoryMock(video).Object);
+
+        var command = await service.DescribeCommandAsync(video);
+
+        command.ProfileName.Should().Be("720p");
+        command.TestLeaks.Should().BeFalse();
+        command.Options.Should().Contain("height<=720").And.Contain("hunter2");
+        command.Shown.Should().Contain("--password ***").And.Contain("--add-headers ***").And.Contain("HD channel")
+            .And.EndWith($"-- \"{video.Url}\"").And.NotContain("hunter2").And.NotContain("Bearer");
+        command.TestArguments.Should().EndWith($"--simulate --no-download-archive -- \"{video.Url}\"");
+        command.TestArguments.LastIndexOf(" --simulate", StringComparison.Ordinal)
+            .Should().BeGreaterThan(command.TestArguments.IndexOf("--no-simulate", StringComparison.Ordinal), "yt-dlp uses the last of the two");
+    }
+
+    [Fact]
+    public async Task DescribeCommand_OnAVpnRouteOrAProxyList_ShouldNotAllowATest()
+    {
+        var video = ExistingVideo(31);
+        var repository = CreateDefaultVideoRepositoryMock(video);
+        repository.Setup(r => r.GetDownloadDefaultsAsync(video.Url)).ReturnsAsync(new LibraryDownloadDefaults(null, "Sweden", null, null));
+        (await CreateService(videoRepository: repository.Object).DescribeCommandAsync(video)).TestLeaks.Should().BeTrue();
+
+        var settings = new AppSettings { DownloadFolder = Path.GetTempPath(), Proxy = new ProxySettings { IsEnabled = true, UseList = true } };
+        (await CreateService(settings, CreateDefaultVideoRepositoryMock(video).Object).DescribeCommandAsync(video)).TestLeaks.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("--password a", "--password ***")]
+    [InlineData("--passw \"a b\" -k", "--passw *** -k")]
+    [InlineData("-p 'a b'", "-p ***")]
+    [InlineData("--video-password=a", "--video-password=***")]
+    [InlineData("--proxy http://me:secret@host:1", "--proxy http://***@host:1")]
+    [InlineData("--format best -P x", "--format best -P x")]
+    public void HideSecrets_ShouldReplaceOnlySecretValues(string arguments, string shown) =>
+        DownloadService.HideSecrets(arguments).Should().Be(shown);
+
+    [Fact]
     public async Task Download_WhenItsChannelAndPlaylistHaveProfiles_ShouldUseTheChannelsProfile()
     {
         var video = ExistingVideo(21, new Channel { Id = 9, Name = "HD channel", Url = "https://www.youtube.com/@hd", DownloadProfile = HdProfile() });

@@ -247,6 +247,14 @@ public partial class LibraryViewModel : ViewModelBase
     [ObservableProperty]
     private int _selectedCount;
 
+    /// <summary>The IDs of the selected videos, for the check boxes: a page that is read again has new video objects.</summary>
+    [ObservableProperty]
+    private IReadOnlySet<int> _selectedIds = new HashSet<int>();
+
+    private bool _selectingAll;
+
+    private void UpdateSelectedIds() => SelectedIds = SelectedVideos.Select(v => v.Id).ToHashSet();
+
     [ObservableProperty]
     private bool _isPerformingBatchOperation = false;
 
@@ -347,6 +355,8 @@ public partial class LibraryViewModel : ViewModelBase
         SelectedVideos.CollectionChanged += (s, e) =>
         {
             SelectedCount = SelectedVideos.Count;
+            if (!_selectingAll)
+                UpdateSelectedIds();
             UpdateBatchCommandStates();
         };
 
@@ -1291,66 +1301,6 @@ public partial class LibraryViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void OpenInBrowser(Video? video)
-    {
-        video ??= SelectedVideo;
-        if (video == null || string.IsNullOrWhiteSpace(video.Url))
-            return;
-
-        var targetUrl = _mirrorService?.ResolveBrowserUrl(video.Url) ?? video.Url;
-        if (!Uri.TryCreate(targetUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-        {
-            _logger.LogWarning("Refused to open unsafe or invalid video URL: {Url}", targetUrl);
-            return;
-        }
-
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = uri.AbsoluteUri,
-                UseShellExecute = true
-            };
-            SystemShell.Start(psi);
-            _logger.LogInformation("Opened video in browser: {Url} (Original: {OriginalUrl})", uri.AbsoluteUri, video.Url);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error opening video in browser: {VideoId}", video.Id);
-        }
-    }
-
-    [RelayCommand]
-    private void OpenInMirror(Video? video)
-    {
-        video ??= SelectedVideo;
-        if (video == null || string.IsNullOrWhiteSpace(video.Url))
-            return;
-
-        var mirrorUrl = _mirrorService?.TryGetMirrorUrl(video.Url);
-        if (string.IsNullOrWhiteSpace(mirrorUrl) || !Uri.TryCreate(mirrorUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-        {
-            _logger.LogWarning("Cannot open video via mirror (no active mirror or non-YouTube URL): {Url}", video.Url);
-            return;
-        }
-
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = uri.AbsoluteUri,
-                UseShellExecute = true
-            };
-            SystemShell.Start(psi);
-            _logger.LogInformation("Opened video via mirror: {MirrorUrl} (Original: {OriginalUrl})", uri.AbsoluteUri, video.Url);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error opening video via mirror: {VideoId}", video.Id);
-        }
-    }
-
-    [RelayCommand]
     private async Task ShowVideoDetailsAsync(Video? video)
     {
         video ??= SelectedVideo;
@@ -1661,10 +1611,20 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand]
     private void SelectAll()
     {
-        SelectedVideos.Clear();
-        foreach (var video in Videos)
+        // The check boxes are told once, not for every video
+        _selectingAll = true;
+        try
         {
-            SelectedVideos.Add(video);
+            SelectedVideos.Clear();
+            foreach (var video in Videos)
+            {
+                SelectedVideos.Add(video);
+            }
+        }
+        finally
+        {
+            _selectingAll = false;
+            UpdateSelectedIds();
         }
         _logger.LogInformation("Selected all {Count} videos", SelectedVideos.Count);
     }
@@ -1679,9 +1639,9 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleVideoSelection(Video video)
     {
-        if (SelectedVideos.Contains(video))
+        if (SelectedVideos.FirstOrDefault(v => v.Id == video.Id) is { } selected)
         {
-            SelectedVideos.Remove(video);
+            SelectedVideos.Remove(selected);
         }
         else
         {
@@ -2024,13 +1984,6 @@ public partial class LibraryViewModel : ViewModelBase
     {
         ActionResult = null;
         IsActionError = false;
-    }
-
-    /// <summary>Opens the FFmpeg format conversion dialog for a downloaded video.</summary>
-    [RelayCommand]
-    private void OpenConvertVideo(Video? video)
-    {
-        ConvertDialog.Open(video);
     }
 
     [RelayCommand(CanExecute = nameof(CanExecuteBatchOperation))]

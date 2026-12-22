@@ -1382,8 +1382,12 @@
                                Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="{DynamicResource Loc.Subscriptions.VideosQueuedFromNowOn}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
-                              ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding EditingProfileChoice}"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding EditingProfileChoice}"/>
+                        <Button Grid.Column="1" Content="{DynamicResource Loc.Library.EditProfile}" Command="{Binding OpenProfileEditorCommand}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.EditProfileTip}"/>
+                    </Grid>
                     <!-- Its own file names, used before the profile's and Settings' -->
                     <CheckBox Content="{DynamicResource Loc.FileNames.OwnFileNames}" IsChecked="{Binding EditingUsesOwnFileNames}"
                               ToolTip.Tip="{DynamicResource Loc.FileNames.OwnFileNamesHint}"/>

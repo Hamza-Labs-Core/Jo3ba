@@ -47,12 +47,37 @@ public sealed class CoverageTests(AppFixture app)
 
     private sealed record Seen(string View, string Kind, string Command, string Value, HashSet<string> Labels);
 
+    /// <summary>
+    /// To run the tour faster, start this test several times at once, each with other parts in MIO_TOUR_PARTS (such as
+    /// "Library,Rules") and all with the same empty folder in MIO_TOUR_SEEN. Each one leaves what it found there, and
+    /// the one that completes the parts checks them all.
+    /// </summary>
     [Fact]
     public async Task EveryControlOfEveryScreen_ShouldBeFound()
     {
-        await new Tour(app).RunAsync();
+        var parts = Environment.GetEnvironmentVariable("MIO_TOUR_PARTS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            ?? [.. Tour.Parts];
+        await new Tour(app).RunAsync(parts);
 
-        var seen = (await app.RunAsync("coverage")).Split('\n').Select(l => l.Trim().Split('|')).Where(p => p.Length == 5)
+        var found = await app.RunAsync("coverage");
+        if (Environment.GetEnvironmentVariable("MIO_TOUR_SEEN") is { Length: > 0 } folder)
+        {
+            foreach (var part in parts)
+            {
+                await File.WriteAllTextAsync(Path.Combine(folder, part + ".tmp"), found);
+                File.Move(Path.Combine(folder, part + ".tmp"), Path.Combine(folder, part + ".txt"), overwrite: true);
+            }
+
+            var files = Tour.Parts.Select(p => Path.Combine(folder, p + ".txt")).ToList();
+            if (!files.TrueForAll(File.Exists))
+            {
+                return;
+            }
+
+            found = string.Join('\n', files.Select(File.ReadAllText));
+        }
+
+        var seen = found.Split('\n').Select(l => l.Trim().Split('|')).Where(p => p.Length == 5)
             .Select(p => new Seen(p[0], p[1], p[2], p[3], p[4].Split(';').Select(Normalize).ToHashSet()))
             .ToList();
         var written = Directory.GetFiles(ViewFolder, "*.axaml", SearchOption.AllDirectories).SelectMany(ReadControls).ToList();

@@ -33,7 +33,6 @@
             <converters:VolumeIconConverter x:Key="VolumeIconConverter" />
             <converters:EqualsConverter x:Key="EqualsConverter" />
             <converters:GreaterThanZeroConverter x:Key="GreaterThanZeroConverter" />
-            <converters:CollectionContainsConverter x:Key="CollectionContainsConverter" />
             <converters:BoolToAngleConverter x:Key="BoolToAngleConverter" />
             <converters:BoolToNetworkColorConverter x:Key="BoolToNetworkColorConverter" />
 

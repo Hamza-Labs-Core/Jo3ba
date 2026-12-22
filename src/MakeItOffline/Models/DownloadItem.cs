@@ -246,7 +246,7 @@ public partial class DownloadItem : ObservableObject
     private string _thumbnailUrl = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
+    [NotifyPropertyChangedFor(nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(IsComplete), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
     private DownloadStatus _status = DownloadStatus.Queued;
 
     /// <summary>It failed because the site needs a login: the row offers Add login.</summary>
@@ -257,6 +257,7 @@ public partial class DownloadItem : ObservableObject
     public bool CanResume => Status == DownloadStatus.Paused;
     public bool CanRetry => Status is DownloadStatus.Failed or DownloadStatus.Cancelled;
     public bool CanCancel => Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused;
+    public bool IsComplete => Status == DownloadStatus.Complete;
     public bool HasLifecycleActions => CanPause || CanResume || CanRetry || CanCancel;
     public bool CanOpenOutputFolder => Status == DownloadStatus.Complete || !string.IsNullOrWhiteSpace(FilePath);
 

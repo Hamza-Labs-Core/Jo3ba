@@ -45,16 +45,16 @@ public partial class SplitDownloadRepairView : UserControl
     {
         try
         {
-            if (sender is Button { DataContext: SplitDownloadRow { PlayPath: { } path } } && File.Exists(path))
+            if (sender is Button { DataContext: SplitDownloadRow { PlayPath: { } path } } && File.Exists(path) && SystemShell.IsMediaFile(path))
             {
                 if (VideoPlayback.TryPlayFileInPlayerProgram(path))
                     return;
                 if (OperatingSystem.IsWindows())
                     SystemShell.Start("explorer.exe", $"\"{path}\"");
                 else if (OperatingSystem.IsMacOS())
-                    SystemShell.Start("open", $"\"{path}\"");
+                    SystemShell.StartWith("open", path);
                 else
-                    SystemShell.Start("xdg-open", $"\"{path}\"");
+                    SystemShell.StartWith("xdg-open", path);
             }
         }
         catch (Exception ex)

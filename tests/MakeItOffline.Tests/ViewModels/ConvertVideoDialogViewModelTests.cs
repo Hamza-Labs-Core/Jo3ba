@@ -51,6 +51,61 @@ public sealed class ConvertVideoDialogViewModelTests : IDisposable
         vm.BuildOutputPath().Should().Be(Path.Combine(_tempDir, "lecture_mp4 (2).mp4"));
     }
 
+    private (ConvertVideoDialogViewModel Dialog, Mock<IConversionService> Service, Video[] Videos) Several(params string[] names)
+    {
+        var service = new Mock<IConversionService>();
+        service.Setup(s => s.ConvertVideoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+                It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string output, ConversionPreset _, IProgress<double>? _, CancellationToken _) => output);
+        var videos = Array.ConvertAll(names, name =>
+        {
+            var path = Path.Combine(_tempDir, name + ".webm");
+            File.WriteAllText(path, "dummy");
+            return new Video { Title = name, Url = "https://example.com/" + name, FilePath = path };
+        });
+        var dialog = new ConvertVideoDialogViewModel(service.Object);
+        dialog.Open(videos);
+        return (dialog, service, videos);
+    }
+
+    [Fact]
+    public async Task SeveralVideos_AreConvertedOneByOne_AndAFailureDoesNotStopTheRest()
+    {
+        var (dialog, service, videos) = Several("one", "two", "three", "four");
+        File.Delete(videos[1].FilePath!);
+        service.Setup(s => s.ConvertVideoAsync(videos[2].FilePath!, It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+                It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("codec missing"));
+
+        await dialog.StartConversionCommand.ExecuteAsync(null);
+
+        dialog.IsConverting.Should().BeFalse();
+        dialog.IsError.Should().BeTrue();
+        dialog.StatusText.Should().StartWith("Converted 2 of 4").And.Contain("two:").And.Contain("three: codec missing");
+        dialog.OutputFilePath.Should().Be(Path.Combine(_tempDir, "four_mp4.mp4"));
+    }
+
+    [Fact]
+    public async Task SeveralVideos_Cancelled_StopsBeforeTheNextOne()
+    {
+        var (dialog, service, videos) = Several("one", "two");
+        service.Setup(s => s.ConvertVideoAsync(videos[0].FilePath!, It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+                It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string output, ConversionPreset _, IProgress<double>? _, CancellationToken token) =>
+            {
+                dialog.CloseCommand.Execute(null);
+                return Task.FromResult(output);
+            });
+
+        await dialog.StartConversionCommand.ExecuteAsync(null);
+
+        dialog.IsConverting.Should().BeFalse();
+        dialog.IsOpen.Should().BeTrue();
+        dialog.StatusText.Should().Be("Conversion cancelled after 1 of 2 videos.");
+        service.Verify(s => s.ConvertVideoAsync(videos[1].FilePath!, It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+            It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task StartConversionCommand_RunsConversionServiceAndReportsProgressAndResult()
     {

@@ -55,7 +55,8 @@ holds the same names and values as `settings.json`.
 - `Secrets` (proxy user and password, Splunk token, DeepL key, VPN routes and gateways) and `ThisComputerOnly`
   (records such as the welcome screen, update checks and starting with the system) are never written, and are kept
   when a file has them.
-- `ProgramPaths` are taken only when the program exists here or is a bare name found on the PATH. `CreatedPaths`
+- `ProgramPaths` (programs, their arguments and yt-dlp's config file) are written but never taken from a file: add every
+  new setting that chooses a program or what is passed to one. `CreatedPaths`
   are taken when they, or the folder they go in, exist.
 - A newer `formatVersion` is refused; unknown settings are ignored; a value of the wrong kind is skipped.
 - Import only sets the values that changed, in the objects the app already holds, so watchers keep working.
@@ -74,6 +75,8 @@ A new setting is exported by itself. If it is a secret or belongs to one compute
 Some settings belong to one channel, playlist or library folder and are not on a Settings page: its download
 profile, its own file names (in **Download profile…**), VPN route, library folder and **Auto-delete…** (switch and own
 days) are in its menus in Subscriptions and the Library. Auto-delete there only works while the Settings switch is on.
+**Remember URLs I haven't added** (`Download.RememberPendingUrls`, `Download.PendingUrls`) is in **Add Multiple** in the
+Queue. The kept URLs stay on this computer: a settings export leaves them out.
 
 File names (`Models/FileNameRules.cs`, `Services/FileNameTemplate.cs`) can be set in three places, and the first one
 set is used whole: the channel's or playlist's own (`Channel.FileNames`, `Playlist.FileNames`, JSON), the download

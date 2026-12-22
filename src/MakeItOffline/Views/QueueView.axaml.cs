@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MakeItOffline.Avalonia.Models;
@@ -16,6 +17,7 @@ namespace MakeItOffline.Avalonia.Views;
 public partial class QueueView : UserControl
 {
     private QueueViewModel? _viewModel;
+    private int _playRequest;
 
     public QueueView()
     {
@@ -53,12 +55,54 @@ public partial class QueueView : UserControl
     /// <summary>Plays a finished download with the player chosen in Settings.</summary>
     private async void PlayDownload_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: DownloadItem item } || DataContext is not QueueViewModel viewModel ||
+        if (sender is not Control { DataContext: DownloadItem item } || DataContext is not QueueViewModel viewModel ||
             TopLevel.GetTopLevel(this) is not Window owner)
             return;
+        _playRequest++;
         var video = await viewModel.GetDownloadedVideoAsync(item);
         if (video != null)
             await VideoPlayback.PlayAsync(owner, video);
+    }
+
+    /// <summary>Downloads it first in the queue, then plays it. Another Play in the meantime takes its place.</summary>
+    private async void DownloadAndWatch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: DownloadItem item } || DataContext is not QueueViewModel viewModel ||
+            TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var request = ++_playRequest;
+        var video = await viewModel.DownloadAndWatchAsync(item);
+        if (video != null && request == _playRequest)
+            await VideoPlayback.PlayAsync(owner, video);
+    }
+
+    private async void BrowseMultipleFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is QueueViewModel viewModel && TopLevel.GetTopLevel(this) is { } topLevel &&
+            await FilePickers.PickFolderAsync(topLevel, new FolderPickerOpenOptions { Title = Loc.T("Main.SaveTo") }) is { } folder)
+            viewModel.MultipleSaveFolder = folder;
+    }
+
+    // Opening is raised only for a right-click, Opened also when a command opens the menu
+    private void DownloadMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e) => FillMirrors(sender);
+
+    private void DownloadMenu_Opened(object? sender, RoutedEventArgs e) => FillMirrors(sender);
+
+    /// <summary>Open on: a submenu with every mirror of Settings; hidden when there is none.</summary>
+    private void FillMirrors(object? sender)
+    {
+        if (sender is not ContextMenu { DataContext: DownloadItem item } menu || DataContext is not QueueViewModel viewModel ||
+            menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Name == "MirrorMenu") is not { } mirrors)
+            return;
+        mirrors.ItemsSource = viewModel.Mirrors
+            .Select(mirror =>
+            {
+                var entry = new MenuItem { Header = mirror.Name };
+                entry.Click += (_, _) => viewModel.OpenOnMirror(item, mirror);
+                return entry;
+            })
+            .ToList();
+        mirrors.IsVisible = viewModel.Mirrors.Count > 0;
     }
 
     private void CloseTerminal_Click(object? sender, RoutedEventArgs e)
