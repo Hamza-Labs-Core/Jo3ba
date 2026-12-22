@@ -335,7 +335,15 @@ public partial class DuplicatesViewModel : ViewModelBase
     {
         try
         {
-            var deleted = await _finder.RemoveAsync(row.Video.Id, deleteFiles);
+            var shared = deleteFiles ? (await _finder.PlanRemovalAsync(row.Video.Id)).SharedFiles : 0;
+            var result = await Task.Run(() => _finder.RemoveAsync(row.Video.Id, deleteFiles));
+            if (result.Problems.Count > 0)
+            {
+                StatusText = Loc.F("Duplicates.CouldNotRemove", row.Title, string.Join("; ", result.Problems));
+                return;
+            }
+
+            var deleted = result.FilesTrashed + result.FilesDeleted;
             foreach (var group in Groups.ToList())
             {
                 if (!group.Videos.Remove(row))
@@ -347,7 +355,8 @@ public partial class DuplicatesViewModel : ViewModelBase
             RebuildDisplayItems();
 
             StatusText = deleteFiles
-                ? $"Removed {row.Title} from the library and deleted {deleted.Count} file{(deleted.Count == 1 ? "" : "s")}."
+                ? $"Removed {row.Title} from the library and deleted {deleted} file{(deleted == 1 ? "" : "s")}."
+                    + (shared == 0 ? "" : " " + (shared == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", shared)))
                 : Loc.F("Duplicates.RemovedFromTheLibraryIts", row.Title);
             LibraryChanged?.Invoke();
         }

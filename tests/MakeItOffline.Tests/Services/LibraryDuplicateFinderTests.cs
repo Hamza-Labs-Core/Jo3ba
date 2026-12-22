@@ -36,7 +36,7 @@ public sealed class LibraryDuplicateFinderTests : IDisposable
         Directory.CreateDirectory(_folder);
         _hashes.Setup(h => h.CalculateSha256Async(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns<string, CancellationToken>((path, _) => Task.FromResult<string?>("hash-of-" + System.IO.File.ReadAllText(path)));
-        _finder = new LibraryDuplicateFinder(_factory, _hashes.Object, Mock.Of<ILoggerService>());
+        _finder = new LibraryDuplicateFinder(_factory, _hashes.Object, Mock.Of<ILoggerService>(), trash: new FakeTrash());
     }
 
     public void Dispose()
@@ -103,13 +103,35 @@ public sealed class LibraryDuplicateFinderTests : IDisposable
         var otherThumbnail = MakeFile("Other talk.jpg", "ot");
         var added = await AddAsync("https://example.com/talk", "Talk", video);
 
-        var deleted = await _finder.RemoveAsync(added.Id, deleteFiles: true);
+        var result = await _finder.RemoveAsync(added.Id, deleteFiles: true);
 
-        deleted.Should().BeEquivalentTo(video, thumbnail, info, subtitle);
+        result.FilesTrashed.Should().Be(4);
+        new[] { video, thumbnail, info, subtitle }.Should().OnlyContain(f => !System.IO.File.Exists(f));
         System.IO.File.Exists(other).Should().BeTrue();
         System.IO.File.Exists(otherThumbnail).Should().BeTrue();
         await using var context = _factory.CreateDbContext();
         (await context.Videos.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RemoveWithFiles_ShouldKeepAFileThatTheOtherEntryUses()
+    {
+        var file = MakeFile("Shared.mp4", "v");
+        var thumbnail = MakeFile("Shared.jpg", "t");
+        await AddAsync("https://www.youtube.com/watch?v=ddddddddddd", "First", file);
+        await AddAsync("https://youtu.be/ddddddddddd", "Second", file);
+        var viewModel = new DuplicatesViewModel(_finder);
+        await viewModel.FindCommand.ExecuteAsync(null);
+        viewModel.AlsoDeleteFiles = true;
+
+        await viewModel.RemoveCommand.ExecuteAsync(viewModel.Groups.Single().Videos.Single(v => v.Title == "Second"));
+        await viewModel.ConfirmDeleteCommand.ExecuteAsync(null);
+
+        System.IO.File.Exists(file).Should().BeTrue("the first entry still plays it");
+        System.IO.File.Exists(thumbnail).Should().BeTrue();
+        viewModel.StatusText.Should().Contain("because another video uses");
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.Select(v => v.Title).ToListAsync()).Should().Equal("First");
     }
 
     [Fact]
@@ -118,7 +140,7 @@ public sealed class LibraryDuplicateFinderTests : IDisposable
         var video = MakeFile("Keep.mp4", "v");
         var added = await AddAsync("https://example.com/keep", "Keep", video);
 
-        (await _finder.RemoveAsync(added.Id, deleteFiles: false)).Should().BeEmpty();
+        (await _finder.RemoveAsync(added.Id, deleteFiles: false)).RemovedIds.Should().Equal(added.Id);
 
         System.IO.File.Exists(video).Should().BeTrue();
     }

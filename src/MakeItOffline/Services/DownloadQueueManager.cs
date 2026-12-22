@@ -449,8 +449,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             var item = QueueItems.FirstOrDefault(q => q.QueueId == queueId);
             if (item == null) return;
 
-            // Cancel if downloading
-            if (item.Status == Models.DownloadStatus.Downloading)
+            // Cancel if downloading, or about to
+            if (item.Status == Models.DownloadStatus.Downloading || IsReserved(item))
             {
                 await CancelDownloadAsync(queueId);
             }
@@ -481,6 +481,50 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         {
             await RemoveFromQueueAsync(queueId);
         }
+    }
+
+    /// <summary>How long removing a video waits for its stopped download to end.</summary>
+    private static readonly TimeSpan StoppedDownloadTimeout = TimeSpan.FromSeconds(10);
+
+    public async Task<int> RemoveVideosFromQueueAsync(IReadOnlyCollection<string> urls)
+    {
+        if (urls.Count == 0)
+            return 0;
+
+        var wanted = urls.ToHashSet(StringComparer.Ordinal);
+        List<DownloadItem> items;
+        // No download starts while the lock is held, so an item is either still waiting or already in _activeDownloads
+        await _queueLock.WaitAsync();
+        try
+        {
+            items = QueueItems.ToList()
+                .Where(q => !q.SkipLibrary && q.Status != Models.DownloadStatus.Complete && wanted.Contains(q.Url))
+                .Where(q => !(q.CanStopRecording && !q.IsWaitingForStream))
+                .ToList();
+            foreach (var item in items)
+            {
+                if (IsReserved(item) || item.Status == Models.DownloadStatus.Downloading)
+                    await CancelDownloadAsync(item.QueueId);
+                await RunOnUIThreadAsync(() => QueueItems.Remove(item));
+                var dbItem = await _queueRepository.GetByQueueIdAsync(item.QueueId);
+                if (dbItem != null)
+                    await _queueRepository.DeleteAsync(dbItem.Id);
+                _logger.LogInformation("Removed from queue because its video leaves the library: {Url}", item.Url);
+            }
+        }
+        finally
+        {
+            _queueLock.Release();
+        }
+
+        // A stopped download still writes to its video for a moment
+        var deadline = DateTime.UtcNow + StoppedDownloadTimeout;
+        while (items.Any(IsReserved) && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        foreach (var item in items.Where(IsReserved))
+            _logger.LogWarning("The download of a removed video is still ending: {Url}", item.Url);
+
+        return items.Count;
     }
 
     public async Task ClearCompletedAsync()
@@ -1053,6 +1097,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         return current;
     }
 
+    /// <summary>The longest pause between downloads that is waited for with the queue's lock held.</summary>
+    private static readonly TimeSpan ShortPause = TimeSpan.FromMilliseconds(250);
+
     private async Task ProcessNextDownloadAsync()
     {
         if (_isShuttingDown)
@@ -1117,6 +1164,11 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             if (now < _noStartsBefore)
                 return;
 
+            // The pause between downloads: a short one is waited for when the slot is taken, a longer one by the
+            // queue's loop, so that nobody waits for the queue's lock meanwhile
+            if (_throttleService.RemainingPause > ShortPause)
+                return;
+
             // Try to find an item that can be started (respects per-domain limits)
             DownloadItem? nextItem = null;
             foreach (var item in queuedItems)
@@ -1160,10 +1212,21 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 return;
             }
 
-            // Start download
-            Sessions.DownloadStarting(DateTime.UtcNow);
+            // Reserve it first: whoever cancels it from now on stops it with its token
             nextItem.CancellationTokenSource = new CancellationTokenSource();
             _activeDownloads[nextItem.QueueId] = nextItem;
+
+            // Cancelled, or the queue was paused, while the slot was being taken
+            if (nextItem.Status != Models.DownloadStatus.Queued || !_isProcessing || _isShuttingDown)
+            {
+                _logger.LogInformation("Not starting {Url}: it was cancelled or the queue was stopped meanwhile", nextItem.Url);
+                _activeDownloads.TryRemove(nextItem.QueueId, out _);
+                await _throttleService.ReleaseSlotAsync(nextItem.Domain, nextItem.QueueId);
+                return;
+            }
+
+            // Start download
+            Sessions.DownloadStarting(DateTime.UtcNow);
 
             _ = Task.Run(async () => await DownloadItemAsync(nextItem));
         }
@@ -1217,6 +1280,19 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         // Acquire terminal slot for this download
         var terminal = await AcquireTerminalAsync(DownloadService.GetInitialTerminalTitle(item))
                        ?? StandaloneRecordingTerminal(item);
+        if (item.CancellationTokenSource is { IsCancellationRequested: true } || _pausedByUser)
+        {
+            // Cancelled, or everything was paused, before it started: it keeps the status it has
+            _logger.LogInformation("Download stopped before it started: {Url}, Status={Status}", item.Url, item.Status);
+            if (terminal != null)
+                TerminalService.Instance.ReleaseTerminal(terminal, false);
+            if (!item.IsLiveRecording)
+                await _throttleService.ReleaseSlotAsync(item.Domain, item.QueueId);
+            _activeDownloads.TryRemove(item.QueueId, out _);
+            _ = ProcessNextDownloadAsync();
+            return;
+        }
+
         if (terminal == null)
         {
             // No terminal available - apply exponential backoff to prevent spam

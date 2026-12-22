@@ -971,7 +971,8 @@ public partial class LibraryViewModel : ViewModelBase
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick, new { Action = "OpenFindDuplicates" });
         var finder = App.ServiceProvider?.GetService<LibraryDuplicateFinder>()
-                     ?? new LibraryDuplicateFinder(_contextFactory, new HashService(_logger), _logger);
+                     ?? new LibraryDuplicateFinder(_contextFactory, new HashService(_logger), _logger,
+                         RemovedVideoDownloads.LeaveAppQueueAsync, downloadFolder: GetDownloadFolder);
         var dialog = new DuplicatesViewModel(finder);
         dialog.LibraryChanged += () => _ = RefreshAsync();
         if (ShowDuplicatesOverride != null)
@@ -1506,7 +1507,7 @@ public partial class LibraryViewModel : ViewModelBase
     {
         try
         {
-            await new LibraryRemoval(_contextFactory, _logger).RemoveChannelAsync(channel.Id);
+            await new LibraryRemoval(_contextFactory, _logger, RemovedVideoDownloads.LeaveAppQueueAsync).RemoveChannelAsync(channel.Id);
             if (SelectedChannel?.Id == channel.Id)
                 SelectedChannel = null;
             Channels.Remove(channel);
@@ -1562,7 +1563,7 @@ public partial class LibraryViewModel : ViewModelBase
     {
         try
         {
-            await new LibraryRemoval(_contextFactory, _logger).RemovePlaylistAsync(playlist.Id);
+            await new LibraryRemoval(_contextFactory, _logger, RemovedVideoDownloads.LeaveAppQueueAsync).RemovePlaylistAsync(playlist.Id);
             if (PlaylistFilter?.Id == playlist.Id)
                 PlaylistFilter = null;
             var row = StandalonePlaylists.FirstOrDefault(p => p.Id == playlist.Id);
