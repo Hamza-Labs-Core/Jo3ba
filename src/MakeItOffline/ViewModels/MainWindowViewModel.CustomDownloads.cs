@@ -286,6 +286,7 @@ public partial class CustomDownloadRow : ObservableObject
         _onlyWithSubtitles = set.OnlyWithSubtitles;
         _subtitleLanguages = set.SubtitleLanguages ?? string.Empty;
         _livestreamsIndex = (int)set.Livestreams;
+        _splitIntoClips = set.SplitIntoClips;
         _problem = CustomDownloads.Problem(set);
     }
 
@@ -320,6 +321,9 @@ public partial class CustomDownloadRow : ObservableObject
 
     [ObservableProperty]
     private int _livestreamsIndex;
+
+    [ObservableProperty]
+    private bool _splitIntoClips;
 
     /// <summary>What is wrong with it (no name, waits out of range), or null.</summary>
     [ObservableProperty]
@@ -373,6 +377,8 @@ public partial class CustomDownloadRow : ObservableObject
 
     partial void OnSubtitleLanguagesChanged(string value) =>
         Edit(set => set.SubtitleLanguages = string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+
+    partial void OnSplitIntoClipsChanged(bool value) => Edit(set => set.SplitIntoClips = value);
 
     partial void OnLivestreamsIndexChanged(int value)
     {

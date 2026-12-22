@@ -142,7 +142,10 @@ downloads. Make them in **Settings → Downloads → Custom downloads** with **A
 - **Wait before each video**: a number of seconds, or a random wait between two numbers;
 - **Only videos with subtitles**: only videos with subtitles made by their creator (auto-generated captions don't
   count), optionally in the languages you type (`en, fr`);
-- **Livestreams**: all videos, leave out livestreams, or only livestreams.
+- **Livestreams**: all videos, leave out livestreams, or only livestreams;
+- **Cut each video into clips at its timestamps**: once a video is downloaded, it is cut at its chapters or the times in
+  its description. The whole video is kept. Videos without timestamps, and those SponsorBlock removed parts from, are
+  not cut.
 
 Choose **Export…** on a custom download to save just that set as a Jo3ba JSON file. On the other
 installation, use **Import…** next to **Add a custom download**. The file keeps the rules and names of
@@ -500,11 +503,18 @@ stays empty.
 the lines, one clip a line. A clip without an end runs to the next clip, or to the end of the video. The clips are
 saved in a `<video file name> - clips` folder next to the video, named with their number and title, and added to
 the library: they are in the **Video clips** view, and in the video's channel and library folder. The video itself
-is not changed.
+is not changed. If you stop halfway, the clips that are done stay.
+
+**Settings → Library & storage → Clips** changes the names (for example `My video 01 Intro`), the folder (beside the
+video, the video's own folder, or a **Video clips** folder in the download folder), the title of clips without one,
+whether cuts are exact, and whether the folder opens when the clips are done. To cut every video as it downloads, use a
+[custom download](#custom-downloads) with **Cut each video into clips at its timestamps**.
 
 **Remove slices…** cuts parts out of a downloaded video, such as an advert or an intro: write one slice a line,
 with a start and an end, such as `0:00-0:15 Intro`. **Insert timestamps** fills in the video's timestamps to pick
-from. Jo3ba writes a new file next to the video first, and only then puts it in the video's place. If anything
+from, and **Insert SponsorBlock parts** adds the parts SponsorBlock marked, if the video was downloaded with
+SponsorBlock set to mark segments and its details saved. **Save list** keeps the slices with the video without cutting
+it; they are there the next time you open the window, until they are cut out. Jo3ba writes a new file next to the video first, and only then puts it in the video's place. If anything
 fails, or you close the window while it works, the video stays as it was. The video's length and timestamps are
 updated afterwards.
 

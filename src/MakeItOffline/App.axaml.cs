@@ -320,7 +320,10 @@ public partial class App : Application
             sp.GetRequiredService<ICredentialService>(),
             sp.GetRequiredService<IVpnGatewayManager>(),
             sp.GetRequiredService<IProfileRepository>(),
-            sp.GetRequiredService<IMirrorService>()));
+            sp.GetRequiredService<IMirrorService>())
+        {
+            CutService = sp.GetRequiredService<IVideoCutService>()
+        });
         services.AddSingleton<IThemeService, ThemeService>();
 
         // The library's Temporary folder (Tartube: Temporary Videos), emptied when the app closes

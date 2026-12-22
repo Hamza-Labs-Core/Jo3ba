@@ -268,6 +268,12 @@ public class Video
     /// </summary>
     public string? Timestamps { get; set; }
 
+    /// <summary>
+    /// The parts to cut out, as saved in Remove slices… (Tartube's <c>slice_list</c>), stored like
+    /// <see cref="Timestamps"/>; null for none. Forgotten once they are cut out. Added by SchemaRepair.
+    /// </summary>
+    public string? Slices { get; set; }
+
     // Download options
     public string? VpnRoute { get; set; }
 

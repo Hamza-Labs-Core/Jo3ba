@@ -26,7 +26,8 @@ internal static class SavedOptionFiles
 
     private sealed record Document(string Format, FFmpegOptionSet? FFmpeg = null, CustomOptions? CustomDownload = null);
     private sealed record CustomOptions(string Name, string? Profile, bool CheckFirst, bool FromMirror, string? Mirror,
-        int? MinWaitSeconds, int? MaxWaitSeconds, bool OnlyWithSubtitles, string? SubtitleLanguages, CustomDownloadLivestreams Livestreams);
+        int? MinWaitSeconds, int? MaxWaitSeconds, bool OnlyWithSubtitles, string? SubtitleLanguages, CustomDownloadLivestreams Livestreams,
+        bool? SplitIntoClips = null);
 
     private static InvalidDataException Invalid() => new(Loc.T("OptionFile.Invalid"));
 
@@ -66,7 +67,8 @@ internal static class SavedOptionFiles
         return JsonSerializer.Serialize(new Document(Schema, CustomDownload: new CustomOptions(
             set.Name, set.ProfileId == null ? null : profile, set.CheckFirst, set.FromMirror,
             set.FromMirror && set.MirrorId != null ? mirror : null, set.MinWaitSeconds, set.MaxWaitSeconds,
-            set.OnlyWithSubtitles, set.SubtitleLanguages, set.Livestreams)), Json);
+            set.OnlyWithSubtitles, set.SubtitleLanguages, set.Livestreams,
+            set.SplitIntoClips ? true : null)), Json);
     }
 
     public static CustomDownload ImportCustom(string json, AppSettings settings, IEnumerable<ProfileChoice> profiles)
@@ -81,7 +83,8 @@ internal static class SavedOptionFiles
             MaxWaitSeconds = data.MaxWaitSeconds,
             OnlyWithSubtitles = data.OnlyWithSubtitles,
             SubtitleLanguages = data.SubtitleLanguages,
-            Livestreams = data.Livestreams
+            Livestreams = data.Livestreams,
+            SplitIntoClips = data.SplitIntoClips == true
         };
         Validate(set);
         if (data.Profile != null)

@@ -24,7 +24,8 @@ public sealed class SavedOptionFilesTests
             MaxWaitSeconds = 120,
             OnlyWithSubtitles = true,
             SubtitleLanguages = "en, ar",
-            Livestreams = CustomDownloadLivestreams.Skip
+            Livestreams = CustomDownloadLivestreams.Skip,
+            SplitIntoClips = true
         };
         var settings = new AppSettings
         {

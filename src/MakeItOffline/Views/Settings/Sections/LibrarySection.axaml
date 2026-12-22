@@ -208,6 +208,38 @@
         </StackPanel>
 
         <!-- Storage: drives, Analyze, the free-space limit and auto-delete -->
+        <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Library.Clips}"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.ClipNames}"
+                             Description="{DynamicResource Loc.Settings.Library.ClipNamesDescription}"
+                             Keywords="clips file names number title split cut">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Library.ClipNames}" Width="300"
+                      ItemsSource="{Binding SettingsScreen.ClipNameChoices}" SelectedIndex="{Binding SettingsScreen.ClipNameIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.ClipPlace}"
+                             Description="{DynamicResource Loc.Settings.Library.ClipPlaceDescription}"
+                             Keywords="clips folder destination video clips split cut">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Library.ClipPlace}" Width="300"
+                      ItemsSource="{Binding SettingsScreen.ClipDestinationChoices}" SelectedIndex="{Binding SettingsScreen.ClipDestinationIndex}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.ClipUntitled}"
+                             Description="{DynamicResource Loc.Settings.Library.ClipUntitledDescription}"
+                             Keywords="clips title untitled name split cut">
+            <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Library.ClipUntitled}" Width="300" MaxLength="100"
+                     Text="{Binding Settings.Clips.UntitledName}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.ClipExact}"
+                             Description="{DynamicResource Loc.Settings.Library.ClipExactDescription}"
+                             Keywords="clips slices exact cuts re-encode key frame">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.ClipExact}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Clips.ExactCuts}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.ClipOpen}"
+                             Description="{DynamicResource Loc.Settings.Library.ClipOpenDescription}"
+                             Keywords="clips open folder after done">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.ClipOpen}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Clips.OpenFolder}"/>
+        </settings:SettingRow>
+
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Library.Storage}"/>
         <StackPanel x:Name="StoragePart" DataContext="{Binding Storage}" x:DataType="settingsvm:StorageSettingsViewModel">
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.Drives}"

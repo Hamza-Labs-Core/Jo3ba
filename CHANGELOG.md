@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Library & storage → Clips**: how clips are named (eight formats), where they are saved, a title for
+  clips without one, exact cuts, and opening the folder when they are done.
+- **Remove slices…** keeps a list with the video (**Save list**), and **Insert SponsorBlock parts** adds the parts that
+  were marked when the video was downloaded.
+- A custom download can cut each finished video into clips at its timestamps. The whole video is kept.
+
+### Fixed
+
+- Stopping **Create clips…** left the clips that were done on disk but not in the library. They are now added, and the
+  unfinished one is deleted.
+
 ## [1.0.0-beta.32] - 2026-12-22
 
 ### Added

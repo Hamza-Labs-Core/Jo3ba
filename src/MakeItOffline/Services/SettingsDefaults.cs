@@ -142,6 +142,7 @@ public static class SettingsDefaults
                 settings.Backup.KeepCount = defaults.Backup.KeepCount;
                 settings.PauseDownloadsBelowFreeGb = defaults.PauseDownloadsBelowFreeGb;
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
+                settings.Clips = defaults.Clips;
                 settings.AutoDeleteEnabled = defaults.AutoDeleteEnabled;
                 settings.AutoDeleteOlderThanDays = defaults.AutoDeleteOlderThanDays;
                 settings.AutoDeleteOnlyWatched = defaults.AutoDeleteOnlyWatched;

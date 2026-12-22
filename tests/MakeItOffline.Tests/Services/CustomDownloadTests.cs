@@ -269,6 +269,80 @@ public sealed class CustomDownloadTests : IDisposable
         options.MaxSleepInterval.Should().Be(40);
     }
 
+    private FakeYtDlpRunner WithChapters() => new()
+    {
+        FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+        {
+            Title = "Show",
+            Chapters = [new ChapterData { StartTime = 0, EndTime = 60, Title = "Intro" }, new ChapterData { StartTime = 60, EndTime = 90, Title = "End" }]
+        })),
+        DownloadHandler = Succeed()
+    };
+
+    [Fact]
+    public async Task Download_ThatSplits_ShouldCutTheFinishedVideoAtItsChapters_AndStillBeComplete()
+    {
+        var settings = Settings(new CustomDownload { Name = "Clips", SplitIntoClips = true });
+        IReadOnlyList<VideoTimestamp>? chapters = null;
+        var cutter = new Mock<IVideoCutService>();
+        cutter.Setup(c => c.SplitDownloadAsync(It.IsAny<Video>(), It.IsAny<IReadOnlyList<VideoTimestamp>>(), It.IsAny<CancellationToken>()))
+            .Callback((Video _, IReadOnlyList<VideoTimestamp> found, CancellationToken _) => chapters = found)
+            .ReturnsAsync(new ClipsResult([], [new CutProblem("End", "broken input")], "clips"));
+        var service = CreateService(settings, WithChapters());
+        service.CutService = cutter.Object;
+        var item = Item(settings.CustomDownloads[0]);
+
+        (await service.DownloadVideoAsync(item, null)).Should().BeTrue();
+
+        chapters.Should().Equal(new VideoTimestamp(TimeSpan.Zero, TimeSpan.FromSeconds(60), "Intro"),
+            new VideoTimestamp(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(90), "End"));
+        item.Status.Should().Be(UiDownloadStatus.Complete);
+        item.Warnings.Should().Contain("End: broken input");
+    }
+
+    [Fact]
+    public async Task Download_ThatSplits_ShouldBeComplete_EvenWhenCuttingThrows()
+    {
+        var settings = Settings(new CustomDownload { Name = "Clips", SplitIntoClips = true });
+        var cutter = new Mock<IVideoCutService>();
+        cutter.Setup(c => c.SplitDownloadAsync(It.IsAny<Video>(), It.IsAny<IReadOnlyList<VideoTimestamp>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("disk full"));
+        var service = CreateService(settings, WithChapters());
+        service.CutService = cutter.Object;
+        var item = Item(settings.CustomDownloads[0]);
+
+        (await service.DownloadVideoAsync(item, null)).Should().BeTrue();
+        item.Status.Should().Be(UiDownloadStatus.Complete);
+        item.Warnings.Should().Contain("disk full");
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "*10-20")]
+    public async Task Download_ShouldNotCut_WhenNotAskedTo_OrOnlyAPartWasDownloaded(bool split, string? sections)
+    {
+        var settings = Settings(new CustomDownload { Name = "Clips", SplitIntoClips = split });
+        var cutter = new Mock<IVideoCutService>(MockBehavior.Strict);
+        var service = CreateService(settings, WithChapters());
+        service.CutService = cutter.Object;
+        var item = new DownloadItem { Url = VideoUrl, VpnRoute = VpnRoutes.Direct, CustomDownloadId = settings.CustomDownloads[0].Id, DownloadSections = sections };
+
+        (await service.DownloadVideoAsync(item, null)).Should().BeTrue();
+        item.Warnings.Should().NotContain("clips");
+    }
+
+    [Fact]
+    public void RemovesParts_ShouldSeeSponsorBlockAndChapterRules()
+    {
+        var options = new OptionSet();
+        DownloadService.RemovesParts(options).Should().BeFalse();
+        options.AddCustomOption("--sponsorblock-mark", "sponsor");
+        DownloadService.RemovesParts(options).Should().BeFalse();
+        options.AddCustomOption("--sponsorblock-remove", "sponsor");
+        DownloadService.RemovesParts(options).Should().BeTrue();
+        DownloadService.RemovesParts(new OptionSet { RemoveChapters = "intro" }).Should().BeTrue();
+    }
+
     [Fact]
     public async Task Download_OfARemovedSet_ShouldDownloadAsUsual()
     {

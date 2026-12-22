@@ -94,11 +94,24 @@ public interface IVideoCutService
     /// <summary>Saves a video's timestamps (null forgets them, so they are read from the chapters or description again).</summary>
     Task SaveTimestampsAsync(int videoId, IReadOnlyList<VideoTimestamp>? timestamps);
 
+    /// <summary>Saves the slices to cut out of a video later (null or none forgets them).</summary>
+    Task SaveSlicesAsync(int videoId, IReadOnlyList<VideoTimestamp>? slices);
+
+    /// <summary>How the cutting windows start: exact cuts or not (Settings → Library &amp; storage → Clips).</summary>
+    bool ExactCuts { get; }
+
     /// <summary>The video's length: the library's, else from ffprobe.</summary>
     Task<TimeSpan?> GetDurationAsync(Video video, CancellationToken cancellationToken = default);
 
     Task<ClipsResult> CreateClipsAsync(Video video, IReadOnlyList<VideoTimestamp> clips, bool reEncode,
         IProgress<string>? progress = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cuts a video that was just downloaded into clips at its timestamps: the saved ones, else
+    /// <paramref name="chapters"/> of the site, else those of the .info.json or the description. Null when it has
+    /// none, or was already cut into clips that are still there (a video downloaded again).
+    /// </summary>
+    Task<ClipsResult?> SplitDownloadAsync(Video video, IReadOnlyList<VideoTimestamp> chapters, CancellationToken cancellationToken = default);
 
     Task<SlicesResult> RemoveSlicesAsync(Video video, IReadOnlyList<VideoTimestamp> slices, bool reEncode,
         IProgress<string>? progress = null, CancellationToken cancellationToken = default);
@@ -143,6 +156,44 @@ public sealed class VideoCutService : IVideoCutService
         _logger.LogInformation("Saved {Count} timestamps of video {VideoId} ({Changed} row)", timestamps?.Count ?? 0, videoId, changed);
     }
 
+    public bool ExactCuts => _settings.Clips?.ExactCuts == true;
+
+    /// <summary>Shows the clips' folder; tests replace it.</summary>
+    internal Action<string> ShowFile { get; set; } = file => SystemShell.RevealFile(file);
+
+    public async Task SaveSlicesAsync(int videoId, IReadOnlyList<VideoTimestamp>? slices)
+    {
+        var json = slices is { Count: > 0 } ? VideoTimestamps.Serialize(slices) : null;
+        await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
+        var changed = await context.Videos.Where(v => v.Id == videoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.Slices, json)).ConfigureAwait(false);
+        _logger.LogInformation("Saved {Count} slices of video {VideoId} ({Changed} row)", slices?.Count ?? 0, videoId, changed);
+    }
+
+    public async Task<ClipsResult?> SplitDownloadAsync(Video video, IReadOnlyList<VideoTimestamp> chapters, CancellationToken cancellationToken = default)
+    {
+        var (stamps, source) = VideoTimestamps.ForVideo(video);
+        if (source != TimestampSource.Saved && chapters.Count > 0)
+            stamps = chapters;
+        if (stamps.Count == 0)
+        {
+            _logger.LogInformation("Video {VideoId} is not cut into clips: it has no timestamps", video.Id);
+            return null;
+        }
+
+        List<string?> earlier;
+        await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+            earlier = (await context.Videos.AsNoTracking().Where(v => v.ClipOfVideoId == video.Id).ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Select(v => v.FilePath).ToList();
+        if (earlier.Any(File.Exists))
+        {
+            _logger.LogInformation("Video {VideoId} is not cut into clips again: {Count} clips of it are in the library", video.Id, earlier.Count);
+            return null;
+        }
+
+        return await CutClipsAsync(video, stamps, ExactCuts, null, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<TimeSpan?> GetDurationAsync(Video video, CancellationToken cancellationToken = default)
     {
         if (video.Duration is { } known && known > TimeSpan.Zero)
@@ -158,6 +209,15 @@ public sealed class VideoCutService : IVideoCutService
     public async Task<ClipsResult> CreateClipsAsync(Video video, IReadOnlyList<VideoTimestamp> clips, bool reEncode,
         IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
+        var result = await CutClipsAsync(video, clips, reEncode, progress, cancellationToken).ConfigureAwait(false);
+        if (result.Made.Count > 0 && _settings.Clips?.OpenFolder == true)
+            ShowFile(result.Made[0].FilePath);
+        return result;
+    }
+
+    private async Task<ClipsResult> CutClipsAsync(Video video, IReadOnlyList<VideoTimestamp> clips, bool reEncode,
+        IProgress<string>? progress, CancellationToken cancellationToken)
+    {
         _logger.LogInformation("Create clips of video {VideoId} ({Path}): {Count} clips, ReEncode={ReEncode}",
             video.Id, video.FilePath ?? "", clips.Count, reEncode);
         if (Check(video) is { } problem)
@@ -169,7 +229,8 @@ public sealed class VideoCutService : IVideoCutService
         var source = video.FilePath!;
         var duration = await GetDurationAsync(video, cancellationToken).ConfigureAwait(false);
         var ranges = VideoTimestamps.WithEnds(clips, duration);
-        var folder = VideoCutPlan.ClipsFolder(source);
+        var choices = _settings.Clips ?? new ClipSettings();
+        var folder = VideoCutPlan.ClipsFolder(source, choices.Destination, DownloadService.AppDownloadFolder(_settings));
         var extension = Path.GetExtension(source);
         var made = new List<(VideoTimestamp Clip, TimeRange Range, string Path, string Title)>();
         var problems = new List<CutProblem>();
@@ -186,8 +247,12 @@ public sealed class VideoCutService : IVideoCutService
 
         for (var i = 0; i < ranges.Count; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // Stopped: the clips that are done stay, and go to the library like the others
+            if (cancellationToken.IsCancellationRequested)
+                break;
             var clip = ranges[i];
+            if (string.IsNullOrWhiteSpace(clip.Title) && !string.IsNullOrWhiteSpace(choices.UntitledName))
+                clip = clip with { Title = choices.UntitledName.Trim() };
             var end = clip.End ?? duration;
             var range = new TimeRange(clip.Start, end ?? clip.Start);
             var title = VideoCutPlan.ClipTitle(clip.Title, video.Title, range);
@@ -199,9 +264,19 @@ public sealed class VideoCutService : IVideoCutService
 
             progress?.Report(Loc.F("Clips.CuttingClip", i + 1, ranges.Count, title));
             var output = VideoCutPlan.UniquePath(Path.Combine(folder,
-                VideoCutPlan.ClipFileName(i + 1, clip.Title, video.Title, range, extension)));
-            var run = await RunAsync(ffmpeg, VideoCutPlan.CutArguments(source, clip.Start, end, output, reEncode), cancellationToken)
-                .ConfigureAwait(false);
+                VideoCutPlan.ClipFileName(i + 1, clip.Title, video.Title, range, extension, choices.NameFormat)));
+            FfmpegRunResult run;
+            try
+            {
+                run = await RunAsync(ffmpeg, VideoCutPlan.CutArguments(source, clip.Start, end, output, reEncode), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                TryDelete(output);
+                break;
+            }
+
             if (run.Succeeded && File.Exists(output) && new FileInfo(output).Length > 0)
             {
                 made.Add((clip, end is null ? range : new TimeRange(clip.Start, end.Value), output, title));
@@ -210,6 +285,12 @@ public sealed class VideoCutService : IVideoCutService
 
             TryDelete(output);
             problems.Add(new CutProblem(title, FailureText(run)));
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Create clips of video {VideoId} stopped after {Made} of {Count}", video.Id, made.Count, ranges.Count);
+            problems.Add(new CutProblem(string.Empty, Loc.F("Clips.StoppedAfter", made.Count, ranges.Count)));
         }
 
         IReadOnlyList<MadeClip> entries = made.Count == 0 ? [] : await AddClipsToLibraryAsync(video, made).ConfigureAwait(false);
@@ -410,6 +491,8 @@ public sealed class VideoCutService : IVideoCutService
         entry.Duration = newDuration;
         entry.FileSizeBytes = File.Exists(video.FilePath) ? new FileInfo(video.FilePath!).Length : entry.FileSizeBytes;
         entry.FileHash = null;
+        // The saved slices are gone from the file, and their times would now cut something else
+        entry.Slices = null;
         if (stamps.Count > 0)
             entry.Timestamps = VideoTimestamps.Serialize(VideoCutPlan.ShiftTimestamps(stamps, removed));
         await context.SaveChangesAsync().ConfigureAwait(false);
@@ -418,6 +501,7 @@ public sealed class VideoCutService : IVideoCutService
         video.FileSizeBytes = entry.FileSizeBytes;
         video.FileHash = null;
         video.Timestamps = entry.Timestamps;
+        video.Slices = null;
     }
 
     private static string FailureText(FfmpegRunResult run) =>

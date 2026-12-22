@@ -18,6 +18,9 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     public List<CustomDownload> CustomDownloads { get; set; } = [];
 
+    /// <summary>The names, places and cuts of clips made from downloaded videos.</summary>
+    public ClipSettings Clips { get; set; } = new();
+
     /// <summary>
     /// Take over all values of other settings. Everyone who holds this object sees the new values.
     /// </summary>

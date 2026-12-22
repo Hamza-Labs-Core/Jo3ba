@@ -346,6 +346,9 @@
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnly}"/>
                                 </ComboBox>
                             </StackPanel>
+                            <CheckBox Content="{DynamicResource Loc.CustomDownloads.SplitIntoClips}" IsChecked="{Binding SplitIntoClips}"
+                                      AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.SplitIntoClips}"
+                                      ToolTip.Tip="{DynamicResource Loc.CustomDownloads.SplitIntoClipsTip}"/>
                             <TextBlock Text="{Binding Problem}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource ErrorBrush}"
                                        IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

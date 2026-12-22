@@ -143,6 +143,55 @@ public sealed class VideoCutViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Slices_ShouldBeSavedWithTheVideo_AndBeThereNextTime()
+    {
+        var video = NewVideo();
+        var vm = new VideoCutViewModel(video, _service, VideoCutMode.Slices) { Text = "0:10 no end" };
+        await vm.SaveSlicesCommand.ExecuteAsync(null);
+        vm.HasError.Should().BeTrue();
+        _service.SavedSlices.Should().BeNull();
+
+        vm.Text = "0:10-0:20 Advert";
+        await vm.SaveSlicesCommand.ExecuteAsync(null);
+        _service.SavedSlices.Should().Equal(new VideoTimestamp(S(10), S(20), "Advert"));
+        vm.HasError.Should().BeFalse();
+        vm.Changed.Should().BeFalse("the file is as it was");
+        new VideoCutViewModel(video, _service, VideoCutMode.Slices).Text.Should().Be("0:10-0:20 Advert");
+
+        vm.Text = "";
+        await vm.SaveSlicesCommand.ExecuteAsync(null);
+        video.Slices.Should().BeNull();
+    }
+
+    [Fact]
+    public void InsertSponsorBlock_ShouldAddThePartsOnce_KeepingWhatIsWritten()
+    {
+        var json = Path.ChangeExtension(_file, ".info.json");
+        var vm = new VideoCutViewModel(NewVideo(), _service, VideoCutMode.Slices) { Text = "0:00-0:05 Mine" };
+        vm.InsertSponsorBlockCommand.Execute(null);
+        vm.ErrorMessage.Should().Contain("no SponsorBlock parts");
+        try
+        {
+            File.WriteAllText(json, """{"sponsorblock_chapters":[{"start_time":10,"end_time":20,"title":"Sponsor"}]}""");
+            vm.InsertSponsorBlockCommand.Execute(null);
+            vm.InsertSponsorBlockCommand.Execute(null);
+            vm.Text.Should().Be("0:00-0:05 Mine\n0:10-0:20 Sponsor");
+            vm.HasError.Should().BeFalse();
+        }
+        finally
+        {
+            File.Delete(json);
+        }
+    }
+
+    [Fact]
+    public void ExactCuts_ShouldStartAsSettingsSay()
+    {
+        _service.ExactCuts = true;
+        new VideoCutViewModel(NewVideo(), _service, VideoCutMode.Clips).ReEncode.Should().BeTrue();
+    }
+
+    [Fact]
     public void Timestamps_ShouldShowWhereTheyCameFrom_AndReadAgain()
     {
         var vm = new VideoTimestampsViewModel(NewVideo(), _service);
@@ -208,6 +257,18 @@ public sealed class VideoCutViewModelTests : IDisposable
         public SlicesResult SlicesResult { get; set; } = new(true, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(140));
 
         public bool IsFFmpegAvailable() => FFmpeg;
+
+        public bool ExactCuts { get; set; }
+        public IReadOnlyList<VideoTimestamp>? SavedSlices { get; private set; }
+
+        public Task SaveSlicesAsync(int videoId, IReadOnlyList<VideoTimestamp>? slices)
+        {
+            SavedSlices = slices;
+            return Task.CompletedTask;
+        }
+
+        public Task<ClipsResult?> SplitDownloadAsync(Video video, IReadOnlyList<VideoTimestamp> chapters, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ClipsResult?>(null);
 
         public Task SaveTimestampsAsync(int videoId, IReadOnlyList<VideoTimestamp>? timestamps)
         {

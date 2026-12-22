@@ -226,7 +226,12 @@ internal sealed class Tour(AppFixture app)
 
         await DoAsync("menu", "#VideoListBox >> row:1", "Remove slices…");
         await DoAsync("wait", "button:Close cutting");
+        await DoAsync("click", "button:Insert SponsorBlock parts");
+        await DoAsync("type", "textbox:Clips or slices", "0:00-0:01 Tour");
+        await DoAsync("click", "button:Save list");
         await LookAsync();
+        await DoAsync("type", "textbox:Clips or slices", "");
+        await DoAsync("click", "button:Save list");
         await DoAsync("click", "button:Close cutting");
 
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
@@ -1756,6 +1761,7 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "Download YouTube videos from a mirror first", "on");
         await DoAsync("set", "Only videos with subtitles", "on");
+        await DoAsync("set", "Cut each video into clips at its timestamps", "on");
         await LookAsync();
         await DoAsync("click", "button:Remove this custom download");
         await DoAsync("wait", "Custom download name", "--gone");
@@ -1858,6 +1864,18 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Don't check security certificates", "off");
 
         await DoAsync("click", "item:Library & storage");
+        // Clips: how they are named, where they go, and how they are cut
+        await DoAsync("set", "Clip names", "Title (Intro)");
+        await DoAsync("set", "Clips folder", "The video's own folder");
+        await DoAsync("type", "Title for clips without one", "Tour clip");
+        await DoAsync("set", "Exact cuts", "on");
+        await DoAsync("set", "Open the folder when clips are done", "on");
+        await LookAsync();
+        await DoAsync("set", "Clip names", "Number and title (01 Intro)");
+        await DoAsync("set", "Clips folder", "A folder beside the video");
+        await DoAsync("type", "Title for clips without one", "");
+        await DoAsync("set", "Exact cuts", "off");
+        await DoAsync("set", "Open the folder when clips are done", "off");
         await BackupsAsync();
         await StorageAsync();
         // The whole library's download history, per month
