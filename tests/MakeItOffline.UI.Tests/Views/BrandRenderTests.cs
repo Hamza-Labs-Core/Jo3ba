@@ -52,6 +52,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
 
     [AvaloniaTheory]
     [InlineData("ClassicDark")]
+    [InlineData("Jo3baGold")]
     [InlineData("LightModern")]
     public void SplashWindow_ShowsTheJo3baLogo(string theme)
     {
@@ -74,6 +75,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
 
     [AvaloniaTheory]
     [InlineData("ClassicDark")]
+    [InlineData("Jo3baGold")]
     [InlineData("LightModern")]
     public void WelcomeWindow_ShowsTheJo3baLogo(string theme)
     {
@@ -99,6 +101,7 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
     // the window's own title and icon. Both layouts are checked on every OS, the way WindowTitleBarTests does.
     [AvaloniaTheory]
     [InlineData("ClassicDark")]
+    [InlineData("Jo3baGold")]
     [InlineData("LightModern")]
     public void TitleBar_ShowsTheJo3baNameAndIcon(string theme)
     {
@@ -160,6 +163,19 @@ public class BrandRenderTests : AvaloniaTestBase, IDisposable
         gold.Should().Be(Color.Parse("#E0B13C"));
         // WCAG AA asks 4.5:1 for small text; the 16 px icon has to read at least as well
         ContrastRatio(gold, black).Should().BeGreaterThan(7);
+    }
+
+    [AvaloniaFact]
+    public void Jo3baGoldTheme_UsesTheLogosGoldAndBlack()
+    {
+        var gold = (Color)Application.Current!.FindResource("BrandGoldColor")!;
+        var black = (Color)Application.Current!.FindResource("BrandBlackColor")!;
+        using var _ = UseTheme("Jo3baGold");
+
+        Application.Current!.FindResource("PrimaryAccentColor").Should().Be(gold);
+        Application.Current!.FindResource("SystemAccentColor").Should().Be(gold);
+        Application.Current!.FindResource("TitlebarBackgroundColor").Should().Be(black);
+        Application.Current!.FindResource("WarningColor").Should().NotBe(gold, "a warning must not look like the accent");
     }
 
     [AvaloniaFact]
