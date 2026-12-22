@@ -28,15 +28,18 @@ public enum GeoBypassMode
     Country,
 
     /// <summary>Never try (<c>--no-geo-bypass</c>).</summary>
-    Never
+    Never,
+
+    /// <summary>Pretend to have an address of <see cref="NetworkOptions.GeoBypassIpBlock"/> (<c>--geo-bypass-ip-block</c>).</summary>
+    IpBlock
 }
 
 /// <summary>
 /// Settings → Network → timeouts, retries and IP, like Tartube's socket_timeout, retries, extractor_retries,
-/// source_address, force_ipv4 and force_ipv6, and the site options geo_bypass, geo_bypass_country, user_agent, referer
-/// and no_check_certificate.
+/// source_address, force_ipv4 and force_ipv6, and the site options geo_bypass, geo_bypass_country, geo_bypass_ip_block,
+/// geo_verification_proxy, user_agent, referer, no_check_certificate and prefer_insecure.
 /// An empty value keeps yt-dlp's own default.
-/// A download profile's extra arguments win over these (see <see cref="Services.NetworkArguments"/>).
+/// A download profile's own timeout, retries, source address and IP version, and its extra arguments, win over these (see <see cref="Services.NetworkArguments"/>).
 /// </summary>
 public partial class NetworkOptions : ObservableObject
 {
@@ -78,6 +81,17 @@ public partial class NetworkOptions : ObservableObject
     [ObservableProperty]
     private string _geoBypassCountry = string.Empty;
 
+    /// <summary>The IPv4 block, like "192.0.2.0/24", used with <see cref="GeoBypassMode.IpBlock"/>.</summary>
+    [ObservableProperty]
+    private string _geoBypassIpBlock = string.Empty;
+
+    /// <summary>
+    /// A proxy used only to prove the country to sites that check it (<c>--geo-verification-proxy</c>); the video itself
+    /// does not go through it. Empty uses none. It can hold a password: kept out of logs and settings exports.
+    /// </summary>
+    [ObservableProperty]
+    private string _geoVerificationProxy = string.Empty;
+
     /// <summary>The user agent yt-dlp sends to sites (<c>--user-agent</c>). Empty keeps yt-dlp's own.</summary>
     [ObservableProperty]
     private string _userAgent = string.Empty;
@@ -98,4 +112,10 @@ public partial class NetworkOptions : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _skipCertificateChecks;
+
+    /// <summary>
+    /// Read video details over an unencrypted connection where the site has one (<c>--prefer-insecure</c>). Off by default.
+    /// </summary>
+    [ObservableProperty]
+    private bool _preferInsecure;
 }

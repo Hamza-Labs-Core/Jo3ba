@@ -83,6 +83,7 @@ public static class SettingsDefaults
                     download.IgnoreAgeRestrictedErrors = defaults.Download.IgnoreAgeRestrictedErrors;
                     download.IgnoredMessages = defaults.Download.IgnoredMessages;
                     download.IgnoredMessagesAreRegex = defaults.Download.IgnoredMessagesAreRegex;
+                    download.FormatListingArguments = defaults.Download.FormatListingArguments;
                     download.NoOverwrites = defaults.Download.NoOverwrites;
                     download.UseServerFileTime = defaults.Download.UseServerFileTime;
                     download.InternetShortcut = defaults.Download.InternetShortcut;
@@ -156,6 +157,7 @@ public static class SettingsDefaults
                 settings.JavaScriptRuntimePath = defaults.JavaScriptRuntimePath;
                 settings.Update.CheckForUpdatesOnStartup = defaults.Update.CheckForUpdatesOnStartup;
                 settings.Update.AutoUpdateYtDlp = defaults.Update.AutoUpdateYtDlp;
+                settings.Update.UpdateYtDlpBeforeDownloads = defaults.Update.UpdateYtDlpBeforeDownloads;
                 settings.Update.CheckForAppUpdatesOnStartup = defaults.Update.CheckForAppUpdatesOnStartup;
                 settings.Update.IncludePrereleases = defaults.Update.IncludePrereleases;
                 break;

@@ -8,7 +8,8 @@ namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
 /// Turns the waits of Settings → Downloads into yt-dlp options (<c>--sleep-requests</c>, <c>--sleep-interval</c>,
-/// <c>--max-sleep-interval</c>), like Tartube's sleep_requests, min_sleep_interval and max_sleep_interval.
+/// <c>--max-sleep-interval</c>, <c>--sleep-subtitles</c>), like Tartube's sleep_requests, min_sleep_interval,
+/// max_sleep_interval and sleep_subtitles.
 /// A profile's extra arguments win: an option written there is not added again. Empty or 0 adds nothing.
 /// </summary>
 public static class PacingArguments
@@ -16,6 +17,7 @@ public static class PacingArguments
     private static readonly string[] SleepRequestsFlags = ["--sleep-requests"];
     private static readonly string[] SleepIntervalFlags = ["--sleep-interval", "--min-sleep-interval"];
     private static readonly string[] MaxSleepIntervalFlags = ["--max-sleep-interval"];
+    private static readonly string[] SleepSubtitlesFlags = ["--sleep-subtitles"];
 
     /// <summary>Adds the waits that are set; returns what was added, for the log.</summary>
     public static IReadOnlyList<string> Apply(OptionSet options, DownloadPacing? pacing, string? profileArguments = null)
@@ -46,6 +48,12 @@ public static class PacingArguments
             }
         }
 
+        if (pacing.SleepSubtitlesSeconds is int subtitles && IsValidWait(subtitles) && subtitles > 0 && Free(SleepSubtitlesFlags))
+        {
+            options.SleepSubtitles = subtitles;
+            applied.Add($"--sleep-subtitles {subtitles}");
+        }
+
         return applied;
     }
 
@@ -58,7 +66,8 @@ public static class PacingArguments
             return null;
         if (pacing.SleepRequestsSeconds is int r && !IsValidWait(r) ||
             pacing.SleepIntervalSeconds is int i && !IsValidWait(i) ||
-            pacing.MaxSleepIntervalSeconds is int m && !IsValidWait(m))
+            pacing.MaxSleepIntervalSeconds is int m && !IsValidWait(m) ||
+            pacing.SleepSubtitlesSeconds is int s && !IsValidWait(s))
             return Loc.F("SettingsValidator.WaitRange", DownloadPacing.MaxWaitSeconds);
         if (pacing.MaxSleepIntervalSeconds is > 0 && pacing.SleepIntervalSeconds is not > 0)
             return Loc.T("SettingsValidator.LongestWaitNeedsShortest");

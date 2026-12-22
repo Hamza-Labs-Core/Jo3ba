@@ -67,7 +67,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
 
     public IReadOnlyList<string> VideoQualities { get; } = ["best", "2160", "1440", "1080", "720", "480", "360", "worst"];
 
-    public IReadOnlyList<string> Containers { get; } = ["mp4", "mkv", "webm"];
+    public IReadOnlyList<string> Containers { get; } = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
 
     public IReadOnlyList<string> AudioFormats { get; } = ["mp3", "m4a", "opus", "best"];
 
@@ -235,6 +235,64 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private int? _concurrentFragments;
 
+    /// <summary>Keep the files yt-dlp downloaded after merging or converting them (--keep-video).</summary>
+    [ObservableProperty] private bool _keepVideo;
+
+    /// <summary>What yt-dlp does about known faults of a file (--fixup).</summary>
+    public IReadOnlyList<ProfileChoice<string>> FixupChoices { get; } =
+    [
+        new(null, Loc.T("Profile.FixupDefault")),
+        new("never", Loc.T("Profile.FixupNever")),
+        new("warn", Loc.T("Profile.FixupWarn")),
+        new("force", Loc.T("Profile.FixupForce"))
+    ];
+
+    [ObservableProperty] private ProfileChoice<string>? _selectedFixup;
+
+    /// <summary>Arguments for the post-processors (--ppa), one NAME:ARGUMENTS per line.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _postProcessorArguments;
+
+    /// <summary>The profile's own connection timeout in seconds; empty follows Settings, as do the four below.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _socketTimeoutSeconds;
+
+    /// <summary>Retries of a failed request for the video.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _retries;
+
+    /// <summary>Retries of a failed request for the video's page.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _extractorRetries;
+
+    /// <summary>The IP address of this computer to connect from.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _sourceAddress;
+
+    /// <summary>As in Settings, or the profile's own IP version.</summary>
+    public IReadOnlyList<ProfileChoice<IpVersion?>> IpVersionChoices { get; } =
+    [
+        new(null, Loc.T("Settings.ProfileEditor.UseSettings")),
+        new(IpVersion.Any, Loc.T("Settings.Network.IpAutomatic")),
+        new(IpVersion.IPv4, Loc.T("Settings.Network.IpV4Only")),
+        new(IpVersion.IPv6, Loc.T("Settings.Network.IpV6Only"))
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private ProfileChoice<IpVersion?>? _selectedIpVersion;
+
     [ObservableProperty] private string? _externalDownloader;
     [ObservableProperty] private string? _externalDownloaderArgs;
 
@@ -260,6 +318,14 @@ public partial class ProfileEditorViewModel : ViewModelBase
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
                 ?? ProfileValidator.ValidateFormatString(FormatString)
                 ?? ProfileValidator.ValidateConcurrentFragments(ConcurrentFragments)
+                ?? ProfileValidator.ValidatePostProcessorArguments(PostProcessorArguments)
+                ?? NetworkArguments.DescribeLimits(SocketTimeoutSeconds, Retries, ExtractorRetries)
+                ?? NetworkArguments.DescribeSourceAddressProblem(SourceAddress)
+                ?? NetworkArguments.DescribeMismatch(new NetworkOptions
+                {
+                    SourceAddress = SourceAddress ?? string.Empty,
+                    IpVersion = SelectedIpVersion?.Value ?? IpVersion.Any
+                })
                 ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
 
     public bool HasValidationError => ValidationError != null;
@@ -362,6 +428,14 @@ public partial class ProfileEditorViewModel : ViewModelBase
             ? ThumbnailsAsSettings
             : profile.ConvertThumbnails.Trim();
         ConcurrentFragments = profile.ConcurrentFragments;
+        KeepVideo = profile.KeepVideo;
+        SelectedFixup = FixupChoices.FirstOrDefault(c => c.Value == profile.FixupPolicy?.Trim()) ?? FixupChoices[0];
+        PostProcessorArguments = profile.PostProcessorArguments;
+        SocketTimeoutSeconds = profile.SocketTimeoutSeconds;
+        Retries = profile.Retries;
+        ExtractorRetries = profile.ExtractorRetries;
+        SourceAddress = profile.SourceAddress;
+        SelectedIpVersion = IpVersionChoices.FirstOrDefault(c => c.Value == profile.IpVersion) ?? IpVersionChoices[0];
         var range = PlaylistRange.Of(profile);
         PlaylistStart = range.Start;
         PlaylistEnd = range.End;
@@ -431,6 +505,18 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.RecodeVideo = RecodeVideo == KeepFormat || string.IsNullOrWhiteSpace(RecodeVideo) ? null : RecodeVideo;
             profile.ConvertThumbnails = ConvertThumbnails == ThumbnailsAsSettings || string.IsNullOrWhiteSpace(ConvertThumbnails) ? null : ConvertThumbnails;
             profile.ConcurrentFragments = ConcurrentFragments;
+            profile.KeepVideo = KeepVideo;
+            profile.FixupPolicy = SelectedFixup?.Value;
+            var postProcessorLines = ProfileValidator.PostProcessorLines(PostProcessorArguments);
+            profile.PostProcessorArguments = postProcessorLines.Count == 0 ? null : string.Join("\n", postProcessorLines);
+            profile.SocketTimeoutSeconds = SocketTimeoutSeconds;
+            profile.Retries = Retries;
+            profile.ExtractorRetries = ExtractorRetries;
+            profile.SourceAddress = string.IsNullOrWhiteSpace(SourceAddress) ? null : SourceAddress.Trim();
+            profile.IpVersion = SelectedIpVersion?.Value;
+            _logger.LogDebug("Profile options: KeepVideo={KeepVideo}, Fixup={Fixup}, PostProcessorLines={PostProcessorLines}, Timeout={Timeout}, Retries={Retries}, PageRetries={PageRetries}, OwnSourceAddress={OwnSourceAddress}, IpVersion={IpVersion}",
+                profile.KeepVideo, profile.FixupPolicy ?? "(default)", postProcessorLines.Count, profile.SocketTimeoutSeconds, profile.Retries,
+                profile.ExtractorRetries, profile.SourceAddress != null, profile.IpVersion?.ToString() ?? "(settings)");
             var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
             profile.PlaylistStart = range.Start;
             profile.PlaylistEnd = range.End;

@@ -112,6 +112,109 @@ public sealed class DownloadParityOptionsTests : IDisposable
         options.ToString().Should().Contain("-N \"2\"");
     }
 
+    // ===== DL5, DL21, DL52: containers, the profile's own network options, and what happens after the download =====
+
+    [Theory]
+    [InlineData("flv")]
+    [InlineData("avi")]
+    [InlineData("mov")]
+    [InlineData("mkv")]
+    public async Task AProfileContainer_ShouldBeWhatMergingMakes(string container)
+    {
+        var (options, _, _) = await DownloadAsync(Settings(), new DownloadProfile { Name = "C", Format = container });
+
+        YtDlpArgs.Values(options, "--merge-output-format").Should().Equal(container);
+    }
+
+    [Theory]
+    [InlineData("flv", false)]
+    [InlineData("avi", false)]
+    [InlineData("mp4", true)]
+    public async Task AContainerThatHoldsNoPicture_ShouldNotGetTheThumbnail(string container, bool embedded)
+    {
+        var (options, _, _) = await DownloadAsync(Settings(), new DownloadProfile { Name = "C", Format = container, EmbedThumbnail = true });
+
+        options.EmbedThumbnail.Should().Be(embedded);
+    }
+
+    [Fact]
+    public async Task AProfilesNetworkOptions_ShouldWinOverSettings_ForTheDetailsAndTheDownload()
+    {
+        var settings = Settings();
+        settings.Network.SocketTimeoutSeconds = 20;
+        settings.Network.Retries = 5;
+        settings.Network.UserAgent = "Test/1.0";
+        var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFiles("Video.webm") };
+        var profile = new DownloadProfile
+        {
+            Name = "Slow line",
+            SocketTimeoutSeconds = 90,
+            ExtractorRetries = 7,
+            SourceAddress = "192.0.2.5",
+            IpVersion = IpVersion.IPv4
+        };
+
+        var (options, _, _) = await DownloadAsync(settings, profile, runner: runner);
+
+        foreach (var used in new[] { options, runner.FetchCalls.First().Options! })
+        {
+            YtDlpArgs.Values(used, YtDlpArgs.SocketTimeout).Should().Equal("90");
+            YtDlpArgs.Values(used, YtDlpArgs.Retries).Should().Equal(["5"], "the profile leaves it to Settings");
+            YtDlpArgs.Values(used, YtDlpArgs.ExtractorRetries).Should().Equal("7");
+            YtDlpArgs.Values(used, YtDlpArgs.SourceAddress).Should().Equal("192.0.2.5");
+            YtDlpArgs.Count(used, YtDlpArgs.ForceIpv4).Should().Be(1);
+            YtDlpArgs.Values(used, "--user-agent").Should().Equal("Test/1.0");
+        }
+
+        settings.Network.SocketTimeoutSeconds.Should().Be(20, "a profile never changes Settings");
+    }
+
+    [Fact]
+    public async Task KeepFixupAndPostProcessorArguments_ShouldBePassed()
+    {
+        var (options, _, _) = await DownloadAsync(Settings(), new DownloadProfile
+        {
+            Name = "After",
+            KeepVideo = true,
+            FixupPolicy = "warn",
+            PostProcessorArguments = "Merger+ffmpeg_o:-movflags +faststart\n\nMetadata:-metadata 'comment=a b'"
+        });
+
+        YtDlpArgs.Count(options, "--keep-video").Should().Be(1);
+        YtDlpArgs.Values(options, "--fixup").Should().Equal("warn");
+        options.ToString().Should().Contain("--ppa \"Merger+ffmpeg_o:-movflags +faststart\"")
+            .And.Contain("--ppa \"Metadata:-metadata 'comment=a b'\"");
+    }
+
+    [Fact]
+    public async Task ByDefault_NothingIsAddedAfterTheDownload()
+    {
+        var (options, _, _) = await DownloadAsync(Settings(), new DownloadProfile { Name = "Plain" });
+
+        options.ToString().Should().NotContain("--keep-video").And.NotContain("--fixup").And.NotContain("--ppa");
+    }
+
+    [Theory]
+    [InlineData("Merger:-v quiet", true)]
+    [InlineData("Merger+ffmpeg_i1:-v quiet\nMetadata:-y", true)]
+    [InlineData("", true)]
+    [InlineData("-v quiet", false)]
+    [InlineData("Merger:", false)]
+    [InlineData("Merger:-metadata title=\"x\"", false)]
+    [InlineData("Merger:-v quiet\\", false)]
+    [InlineData("Merger:-metadata 'open", false)]
+    public void PostProcessorArguments_ShouldHaveANameAndArguments(string text, bool valid) =>
+        (ProfileValidator.ValidatePostProcessorArguments(text) == null).Should().Be(valid);
+
+    [Fact]
+    public void AProfileWithWrongValues_ShouldNotBeSaved()
+    {
+        ProfileValidator.Validate(new DownloadProfile { Name = "P", FixupPolicy = "maybe" }).Should().Contain("detect_or_warn");
+        ProfileValidator.Validate(new DownloadProfile { Name = "P", Retries = 1000 }).Should().NotBeNull();
+        ProfileValidator.Validate(new DownloadProfile { Name = "P", SourceAddress = "home" }).Should().NotBeNull();
+        ProfileValidator.Validate(new DownloadProfile { Name = "P", FixupPolicy = "force", Retries = 0, SourceAddress = "::1" }).Should().BeNull();
+    }
+
     // ===== DL6: format string =====
 
     [Fact]

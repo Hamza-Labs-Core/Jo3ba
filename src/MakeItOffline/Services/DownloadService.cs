@@ -212,6 +212,7 @@ public partial class DownloadService
             using var lease = connection;
             var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            FormatListingService.ApplyArguments(fetchOptions, _settings.Download?.FormatListingArguments);
             var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
             try
             {
@@ -977,7 +978,7 @@ public partial class DownloadService
 
             // Fetch video metadata before download
             _logger.LogInformation("Fetching video metadata before download: DownloadId={DownloadId}", downloadId);
-            var fetchOptions = BuildFetchOptions();
+            var fetchOptions = BuildFetchOptions(profile);
             ApplyListProxy(fetchOptions, item);
             VpnRoutes.Apply(fetchOptions, vpnGateways, activeRoute);
             fetchOptions.Format = options.Format;
@@ -1589,7 +1590,7 @@ public partial class DownloadService
                 strippedAuth?.PutBack(options);
                 login = await ApplyAuthenticationOptions(item.Url, options);
                 output.Secret = login?.Secret;
-                var youTubeFetchOptions = BuildFetchOptions();
+                var youTubeFetchOptions = BuildFetchOptions(profile);
                 ApplyListProxy(youTubeFetchOptions, item);
                 VpnRoutes.Apply(youTubeFetchOptions, vpnGateways, activeRoute);
                 youTubeFetchOptions.Format = options.Format;
@@ -1632,7 +1633,7 @@ public partial class DownloadService
                 }
 
                 // Never forward YouTube login credentials or cookies to a third-party mirror host.
-                var mirrorFetchOptions = BuildFetchOptions();
+                var mirrorFetchOptions = BuildFetchOptions(profile);
                 ApplyListProxy(mirrorFetchOptions, item);
                 VpnRoutes.Apply(mirrorFetchOptions, vpnGateways, activeRoute);
                 mirrorFetchOptions.Format = options.Format;
@@ -2110,13 +2111,14 @@ public partial class DownloadService
         return item.SkipLibrary ? Task.CompletedTask : _videoRepository.UpdateAsync(video);
     }
 
-    private OptionSet BuildFetchOptions()
+    /// <param name="profile">The download's profile, whose own timeout, retries, source address and IP version are used.</param>
+    private OptionSet BuildFetchOptions(DownloadProfile? profile = null)
     {
         var options = new OptionSet();
 
         options.AddCustomOption("--encoding", "utf-8");
         ApplyCookieAuthenticationFromSettings(options);
-        ApplyNetworkSettings(options, limitSpeed: false);
+        ApplyNetworkSettings(options, limitSpeed: false, profile);
         ApplyJavaScriptRuntime(options);
         DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
 
@@ -3039,6 +3041,11 @@ public partial class DownloadService
             {
                 options.MergeOutputFormat = container;
             }
+            else if (IsOtherMergeContainer(profile.Format))
+            {
+                // YoutubeDLSharp has no name for these two
+                options.AddCustomOption("--merge-output-format", profile.Format!.Trim().ToLowerInvariant());
+            }
         }
 
         // The profile's own format string wins over its quality choice
@@ -3058,7 +3065,13 @@ public partial class DownloadService
 
         // Embedding subtitles is part of the profile's subtitle choice (GetSubtitleOptionsFromSettings). The
         // profile decides embedding: Settings' embed switches are for downloads without a profile
-        if (profile.EmbedThumbnail)
+        if (profile.EmbedThumbnail && !profile.AudioOnly && profile.Format?.Trim().ToLowerInvariant() is "flv" or "avi")
+        {
+            // yt-dlp fails the whole download when a file cannot hold a picture
+            _logger.LogInformation("Profile '{ProfileName}': the thumbnail is not embedded, {Container} files cannot hold one",
+                profile.Name, profile.Format);
+        }
+        else if (profile.EmbedThumbnail)
         {
             options.EmbedThumbnail = true;
         }
@@ -3113,6 +3126,28 @@ public partial class DownloadService
         {
             Apply("--remux-video", profile.RemuxVideo, ProfileValidator.ValidateRemuxVideo);
             Apply("--recode-video", profile.RecodeVideo, ProfileValidator.ValidateRecodeVideo);
+        }
+
+        Apply("--fixup", profile.FixupPolicy, ProfileValidator.ValidateFixupPolicy);
+        if (profile.KeepVideo && !HasCustomArgument(profile, "--no-keep-video"))
+        {
+            options.AddCustomOption("--keep-video", true);
+            logger.LogInformation("Profile '{ProfileName}': the files before merging or converting are kept", profile.Name);
+        }
+
+        if (!string.IsNullOrWhiteSpace(profile.PostProcessorArguments))
+        {
+            if (ProfileValidator.ValidatePostProcessorArguments(profile.PostProcessorArguments) is { } wrong)
+            {
+                logger.LogWarning("Profile '{ProfileName}': its post-processor arguments are not used: {Problem}", profile.Name, wrong);
+            }
+            else
+            {
+                var lines = ProfileValidator.PostProcessorLines(profile.PostProcessorArguments);
+                foreach (var line in lines)
+                    options.AddCustomOption("--ppa", line);
+                logger.LogInformation("Profile '{ProfileName}': post-processor arguments {Arguments}", profile.Name, string.Join(" | ", lines));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(profile.ConvertThumbnails) && !HasCustomArgument(profile, "--convert-thumbnails"))
@@ -3217,8 +3252,11 @@ public partial class DownloadService
         "mp4" => DownloadMergeFormat.Mp4,
         "mkv" => DownloadMergeFormat.Mkv,
         "webm" => DownloadMergeFormat.Webm,
+        "flv" => DownloadMergeFormat.Flv,
         _ => DownloadMergeFormat.Unspecified
     };
+
+    private static bool IsOtherMergeContainer(string? container) => container?.Trim().ToLowerInvariant() is "avi" or "mov";
 
     /// <summary>"192" or "192k" is a bitrate in kbps; "best" and empty leave the quality to yt-dlp.</summary>
     private static bool TryGetBitrate(string? quality, out int kbps) =>
@@ -3745,11 +3783,13 @@ public partial class DownloadService
             _logger.LogDebug("Applying proxy settings: {ProxyDescription}", _settings.Proxy.GetDescription());
         }
 
-        var network = NetworkArguments.Apply(options, _settings.Network, profile?.CustomArguments);
+        // Reading a video's details does not take the profile's extra arguments, so nothing gives way to them there
+        var extraArguments = limitSpeed ? profile?.CustomArguments : null;
+        var network = NetworkArguments.Apply(options, NetworkArguments.ForProfile(_settings.Network, profile), extraArguments);
         if (network.Count > 0)
-            _logger.LogDebug("Applying network options from Settings: {NetworkOptions}", string.Join(" ", network));
+            _logger.LogDebug("Applying network options from Settings and the profile: {NetworkOptions}", string.Join(" ", network));
 
-        var waits = PacingArguments.Apply(options, _settings.Pacing, profile?.CustomArguments);
+        var waits = PacingArguments.Apply(options, _settings.Pacing, extraArguments);
         if (waits.Count > 0)
             _logger.LogDebug("Applying yt-dlp waits from Settings: {Waits}", string.Join(" ", waits));
     }

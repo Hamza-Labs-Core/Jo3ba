@@ -12,7 +12,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// the folder always comes from the channel or playlist, and companion files stay next to the video.
 /// The profile manager shows these messages as the user types, and the service refuses to save without them.
 /// </summary>
-public static class ProfileValidator
+public static partial class ProfileValidator
 {
     public const int MaxNameLength = 100;
     public const int MaxTemplateLength = 500;
@@ -41,6 +41,10 @@ public static class ProfileValidator
             ?? ValidateRecodeVideo(profile.RecodeVideo)
             ?? ValidateConvertThumbnails(profile.ConvertThumbnails)
             ?? ValidateConcurrentFragments(profile.ConcurrentFragments)
+            ?? ValidateFixupPolicy(profile.FixupPolicy)
+            ?? ValidatePostProcessorArguments(profile.PostProcessorArguments)
+            ?? NetworkArguments.DescribeLimits(profile.SocketTimeoutSeconds, profile.Retries, profile.ExtractorRetries)
+            ?? NetworkArguments.DescribeSourceAddressProblem(profile.SourceAddress)
             ?? ValidateExternalDownloader(profile.ExternalDownloader)
             ?? ValidateExternalDownloaderArgs(profile.ExternalDownloaderArgs, profile.ExternalDownloader);
     }
@@ -212,6 +216,51 @@ public static class ProfileValidator
         fragments is null or (>= 1 and <= Models.DownloadSettings.MaxConcurrentFragments)
             ? null
             : Loc.F("Profile.ConcurrentFragmentsRange", Models.DownloadSettings.MaxConcurrentFragments);
+
+    /// <summary>What --fixup can do.</summary>
+    public static readonly IReadOnlyList<string> FixupPolicies = ["never", "warn", "detect_or_warn", "force"];
+
+    /// <summary>--fixup: empty (yt-dlp's default) or one of <see cref="FixupPolicies"/>.</summary>
+    public static string? ValidateFixupPolicy(string? policy) =>
+        string.IsNullOrWhiteSpace(policy) || FixupPolicies.Contains(policy.Trim())
+            ? null
+            : Loc.F("Profile.FixupNotValid", string.Join(", ", FixupPolicies));
+
+    /// <summary>The lines of the post-processor arguments that say something, trimmed.</summary>
+    public static IReadOnlyList<string> PostProcessorLines(string? arguments) =>
+        (arguments ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>
+    /// --ppa: one <c>NAME:ARGUMENTS</c> per line, the name as yt-dlp writes it (<c>Merger</c>, <c>Merger+ffmpeg_o</c>).
+    /// </summary>
+    public static string? ValidatePostProcessorArguments(string? arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments))
+            return null;
+        if (arguments.Length > MaxArgumentsLength)
+            return Loc.F("Profile.PostProcessorArgumentsTooLong", MaxArgumentsLength);
+        foreach (var line in PostProcessorLines(arguments))
+        {
+            // Quoted for the command line as one word: a double quote or a backslash at the end would end it early
+            if (line.Contains('"') || line.EndsWith('\\') || line.Any(char.IsControl))
+                return Loc.T("Profile.PostProcessorArgumentsBadCharacters");
+            if (!PostProcessorLine().IsMatch(line))
+                return Loc.F("Profile.PostProcessorArgumentsNotValid", line);
+            try
+            {
+                _ = Tokenize(line);
+            }
+            catch (FormatException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"^\w+(\+\w+)?:\s*\S")]
+    private static partial Regex PostProcessorLine();
 
     /// <summary>
     /// Extra yt-dlp options: each one starts with '-', values may be quoted, and none of

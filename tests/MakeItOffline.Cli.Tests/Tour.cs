@@ -1670,6 +1670,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "expander:Advanced: unfinished files", "on");
         await DoAsync("set", "expander:Advanced: failed downloads", "on");
         await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
+        await DoAsync("set", "expander:Advanced: listing formats and subtitles", "on");
+        await DoAsync("type", "Extra arguments for the list", "--no-simulate");
+        await DoAsync("wait", "text:--no-simulate cannot be used here");
+        await LookAsync();
+        await DoAsync("clear", "Extra arguments for the list");
         // Audio tracks: the languages are typed only for chosen languages
         await DoAsync("set", "Audio tracks", "Chosen languages");
         await DoAsync("wait", "Audio languages");
@@ -1784,6 +1789,9 @@ internal sealed class Tour(AppFixture app)
         // Geo-restriction: the country code shows only when yt-dlp pretends to be in a country
         await DoAsync("set", "Geo-restriction bypass", "Pretend to be in a country");
         await DoAsync("wait", "Country code");
+        await LookAsync();
+        await DoAsync("set", "Geo-restriction bypass", "Pretend to have an address of a block");
+        await DoAsync("wait", "Address block");
         await LookAsync();
         await DoAsync("set", "Geo-restriction bypass", "yt-dlp's default");
         await DoAsync("wait", "Country code", "--gone");
@@ -1945,6 +1953,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile re-encode video", "mp4");
         await DoAsync("set", "Profile thumbnail format", "png");
         await DoAsync("set", "Profile fragments at the same time", "4");
+        await DoAsync("check", "Profile keep original files");
+        await DoAsync("set", "Profile fix faults", "Only warn");
+        await DoAsync("type", "Profile post-processor arguments", "quiet");
+        await DoAsync("wait", "text:Write a post-processor argument as Name:arguments");
+        await LookAsync();
+        await DoAsync("type", "Profile post-processor arguments", "Merger:-v quiet");
+        await DoAsync("set", "Profile connection timeout", "30");
+        await DoAsync("set", "Profile retries", "3");
+        await DoAsync("set", "Profile page retries", "2");
+        await DoAsync("type", "Profile source address", "192.0.2.5");
+        await DoAsync("set", "Profile IP version", "IPv4 only");
         await LookAsync();
         await DoAsync("check", "Audio only");
         await DoAsync("vm", "set", "ProfileEditor.ErrorMessage", "Example");

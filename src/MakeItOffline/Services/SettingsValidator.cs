@@ -37,12 +37,14 @@ public static class SettingsFields
     public const string NetworkLimits = nameof(NetworkLimits);
     public const string SourceAddress = nameof(SourceAddress);
     public const string GeoBypass = nameof(GeoBypass);
+    public const string GeoVerificationProxy = nameof(GeoVerificationProxy);
     public const string UserAgent = nameof(UserAgent);
     public const string Referer = nameof(Referer);
     public const string SkipCertificateChecks = nameof(SkipCertificateChecks);
     public const string DownloadPause = nameof(DownloadPause);
     public const string YtDlpWaits = nameof(YtDlpWaits);
     public const string StalledDownloads = nameof(StalledDownloads);
+    public const string FormatListingArguments = nameof(FormatListingArguments);
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
     public const string ExternalPlayer = nameof(ExternalPlayer);
@@ -266,6 +268,9 @@ public sealed partial class SettingsValidator
 
         if (settings.Pacing?.RestartStalledDownloads == true && PacingArguments.DescribeStall(settings.Pacing) is { } stall)
             problems.Add(Error(SettingsFields.StalledDownloads, stall));
+
+        if (FormatListingService.ValidateArguments(settings.Download?.FormatListingArguments) is { } listing)
+            problems.Add(Error(SettingsFields.FormatListingArguments, listing));
     }
 
     private static void CheckNetworkOptions(NetworkOptions? network, List<SettingsProblem> problems)
@@ -273,15 +278,8 @@ public sealed partial class SettingsValidator
         if (network == null)
             return;
 
-        var limits = new List<string>();
-        if (network.SocketTimeoutSeconds is int timeout && !NetworkArguments.IsValidSocketTimeout(timeout))
-            limits.Add(Loc.F("SettingsValidator.ConnectionTimeoutRange", NetworkOptions.MinSocketTimeoutSeconds, NetworkOptions.MaxSocketTimeoutSeconds));
-        if (network.Retries is int retries && !NetworkArguments.IsValidRetries(retries))
-            limits.Add(Loc.F("SettingsValidator.RetriesRange", NetworkOptions.MaxRetries));
-        if (network.ExtractorRetries is int extractorRetries && !NetworkArguments.IsValidRetries(extractorRetries))
-            limits.Add(Loc.F("SettingsValidator.PageRetriesRange", NetworkOptions.MaxRetries));
-        if (limits.Count > 0)
-            problems.Add(Error(SettingsFields.NetworkLimits, string.Join(" ", limits)));
+        if (NetworkArguments.DescribeLimits(network.SocketTimeoutSeconds, network.Retries, network.ExtractorRetries) is { } limits)
+            problems.Add(Error(SettingsFields.NetworkLimits, limits));
 
         var address = NetworkArguments.DescribeSourceAddressProblem(network.SourceAddress);
         if (address != null)
@@ -291,6 +289,8 @@ public sealed partial class SettingsValidator
 
         if (NetworkArguments.DescribeGeoBypassProblem(network) is { } geo)
             problems.Add(Error(SettingsFields.GeoBypass, geo));
+        if (NetworkArguments.DescribeVerificationProxyProblem(network.GeoVerificationProxy) is { } verificationProxy)
+            problems.Add(Error(SettingsFields.GeoVerificationProxy, verificationProxy));
         if (NetworkArguments.DescribeUserAgentProblem(network.UserAgent) is { } userAgent)
             problems.Add(Error(SettingsFields.UserAgent, userAgent));
         if (NetworkArguments.DescribeRefererProblem(network.Referer) is { } referer)

@@ -331,7 +331,7 @@
                 <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.GeoBypass}"
                                      Description="{DynamicResource Loc.Settings.Network.GeoBypassDescription}"
                                      Keywords="geo restriction bypass country region blocked not available x-forwarded-for">
-                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoBypass}" Width="240"
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoBypass}" Width="320"
                               ItemsSource="{Binding SettingsScreen.GeoBypassModes}"
                               SelectedItem="{Binding SettingsScreen.SelectedGeoBypass}"/>
                 </settings:SettingRow>
@@ -342,6 +342,21 @@
                                      Problem="{Binding SettingsScreen.Problems.GeoBypass}">
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoBypassCountry}" Width="80" MaxLength="2"
                              Watermark="{DynamicResource Loc.Settings.Network.GeoBypassCountryExample}" Text="{Binding Settings.Network.GeoBypassCountry}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Network.GeoBypassIpBlock}"
+                                     Description="{DynamicResource Loc.Settings.Network.GeoBypassIpBlockDescription}"
+                                     Keywords="geo ip block cidr region x-forwarded-for"
+                                     IsVisible="{Binding SettingsScreen.UsesGeoBypassIpBlock}"
+                                     Problem="{Binding SettingsScreen.Problems.GeoBypass}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoBypassIpBlock}" Width="200" MaxLength="18"
+                             FlowDirection="LeftToRight" Watermark="192.0.2.0/24" Text="{Binding Settings.Network.GeoBypassIpBlock}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.GeoVerificationProxy}"
+                                     Description="{DynamicResource Loc.Settings.Network.GeoVerificationProxyDescription}"
+                                     Keywords="geo verification proxy country check region"
+                                     Problem="{Binding SettingsScreen.Problems.GeoVerificationProxy}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.GeoVerificationProxy}" FlowDirection="LeftToRight"
+                             Watermark="{DynamicResource Loc.Settings.Network.GeoVerificationProxyExample}" Text="{Binding Settings.Network.GeoVerificationProxy}"/>
                 </settings:SettingRow>
                 <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Network.UserAgent}"
                                      Description="{DynamicResource Loc.Settings.Network.UserAgentDescription}"
@@ -365,6 +380,12 @@
                                      Problem="{Binding SettingsScreen.Problems.SkipCertificateChecks}">
                     <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.SkipCertificateChecks}" OnContent="" OffContent=""
                                   IsChecked="{Binding Settings.Network.SkipCertificateChecks}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Network.PreferInsecure}"
+                                     Description="{DynamicResource Loc.Settings.Network.PreferInsecureDescription}"
+                                     Keywords="insecure unencrypted http prefer-insecure">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Network.PreferInsecure}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Network.PreferInsecure}"/>
                 </settings:SettingRow>
                 <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
                            Text="{DynamicResource Loc.Settings.Network.NetworkOptionsNote}"/>
