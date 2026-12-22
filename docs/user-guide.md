@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.30.
+This guide covers Jo3ba 1.0.0-beta.31.
 
 ## Contents
 
@@ -223,7 +223,16 @@ Download profiles**.
   thumbnail and metadata, subtitles, SponsorBlock, chapters, file-name template, external downloader and extra
   yt-dlp arguments, and a playlist range (see [Playlist ranges](#playlist-ranges)). Under **Format and conversion**:
   a format string (`-f`) used instead of the quality, **Remux video** and **Re-encode video** to another container
-  (needs FFmpeg), the thumbnail format, and fragments downloaded at the same time. Options that run programs or write files elsewhere (such as `--exec` and `-o`) are not allowed.
+  (needs FFmpeg), the thumbnail format, and fragments downloaded at the same time. Options that run programs or write
+  files elsewhere (such as `--exec` and `-o`) are not allowed.
+  - **Container**: MP4, MKV, WebM, MOV, AVI or FLV, used when picture and sound are merged. AVI and FLV hold few formats
+    and no thumbnail: Jo3ba merges into MKV when a video doesn't fit, and leaves the thumbnail out.
+  - **Keep the files from before merging or converting** leaves them next to the video. They are not library items.
+  - **Faults in a file**: what yt-dlp does about known faults (fix when possible, nothing, only warn, always fix).
+  - **Post-processor arguments**: one per line, as yt-dlp's `--ppa` takes them, such as
+    `Merger+ffmpeg_o:-movflags +faststart`.
+- Under **Network**, a profile can have its own timeout, retries, page retries, source address and IP version. Empty
+  fields follow Settings → Network.
 - **Chapters** (needs FFmpeg; without it the video downloads whole and a notice says why):
   - **Split into chapters** also saves one file per chapter, in a `<title> - chapters` folder next to the video,
     named `001 Chapter title.mp4` and so on. The video itself stays whole and is the item in the library. The
@@ -916,7 +925,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Page | What is on it |
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
-| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; retries of failed downloads, the waits before them (longer when the site limits downloads) and a wait after a failed download; waits yt-dlp makes between requests and downloads; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), the audio tracks of a video with several languages (one, every language, or chosen languages, all in the one file), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
+| Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; retries of failed downloads, the waits before them (longer when the site limits downloads) and a wait after a failed download; waits yt-dlp makes between requests, downloads and subtitle files; extra yt-dlp arguments used only to list formats and subtitles; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), the audio tracks of a video with several languages (one, every language, or chosen languages, all in the one file), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
@@ -1005,11 +1014,14 @@ All in **Settings → Network**.
   usual limit, and **Downloads at once during these hours** replaces the usual number (leave it empty to keep
   it). A speed is set when a download starts; the number of downloads changes as the queue runs.
 - **Advanced: timeouts, retries and IP** also has **Geo-restriction bypass** (yt-dlp's default, always, never, or
-  pretend to be in a country with a two-letter code such as `US`) and **User agent** (the browser name sent to
+  pretend to be in a country with a two-letter code such as `US`, or pretend to have an address of a block such as
+  `192.0.2.0/24`), **Proxy for country checks** (used only where a site checks your country, not for the video itself,
+  and never through a VPN route), **User agent** (the browser name sent to
   sites; empty for yt-dlp's own), **Referer** (the web page yt-dlp says it came from, for sites that only play a
   video embedded in their own pages; a full `https://` address) and **Don't check security certificates** (for a
   site whose certificate has expired or a network that inspects secure connections; leave it off otherwise, since
-  a fake site isn't noticed while it is on, and the setting shows a warning). Downloads and checks use all of them,
+  a fake site isn't noticed while it is on, and the setting shows a warning) and **Read video details without
+  encryption** (for a network where secure connections fail; few sites still allow it). Downloads and checks use all of them,
   and a profile's extra arguments win over them.
 - **Proxy**: **Use a proxy**, then a **Proxy mode**:
   - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`), **Port**, and
@@ -1108,7 +1120,9 @@ Switching reloads the Library, Subscriptions and Queue.
 **Settings → Tools & updates**:
 
 - **yt-dlp**: **Update yt-dlp** installs the latest release. **Check for a new yt-dlp when the app starts** and
-  **Install it without asking** do this by themselves. Sites change often; updating yt-dlp fixes many failed
+  **Install it without asking** do this by themselves. **Update yt-dlp before
+  downloads** updates it when the queue starts a download and nothing else is running, at most once an hour. If the
+  update fails, downloads start with the installed version. Sites change often; updating yt-dlp fixes many failed
   downloads.
 - **FFmpeg**: **Check** shows the installed version. **Install / Update FFmpeg** downloads a build into the app's
   own folder (Windows and Linux).

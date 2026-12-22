@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
-/// Settings → Downloads: the waits yt-dlp makes (Tartube's sleep_requests, min_sleep_interval and max_sleep_interval)
+/// Settings → Downloads: the waits yt-dlp makes (Tartube's sleep_requests, min_sleep_interval, max_sleep_interval and sleep_subtitles)
 /// and restarting stalled downloads (Tartube's operation_auto_restart). Empty waits keep yt-dlp's defaults (none).
 /// A download profile's extra arguments win over the waits (see <see cref="Services.PacingArguments"/>).
 /// </summary>
@@ -36,6 +36,10 @@ public partial class DownloadPacing : ObservableObject
     /// <summary>The longest wait before each download (<c>--max-sleep-interval</c>): each wait is random between the two.</summary>
     [ObservableProperty]
     private int? _maxSleepIntervalSeconds;
+
+    /// <summary>Seconds yt-dlp waits before each subtitle file (<c>--sleep-subtitles</c>).</summary>
+    [ObservableProperty]
+    private int? _sleepSubtitlesSeconds;
 
     /// <summary>Stop and restart a download that makes no progress for <see cref="StallMinutes"/>. On by default.</summary>
     [ObservableProperty]

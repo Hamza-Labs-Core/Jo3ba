@@ -30,6 +30,63 @@ public class SiteAccessArgumentsTests
     }
 
     [Fact]
+    public void IpBlock_IsAdded_AndOneThatIsNotABlockIsRefused()
+    {
+        var options = new OptionSet();
+        var network = new NetworkOptions { GeoBypass = GeoBypassMode.IpBlock, GeoBypassIpBlock = " 192.0.2.0/24 " };
+
+        NetworkArguments.ApplySiteAccess(options, network).Should().Equal("--geo-bypass-ip-block 192.0.2.0/24");
+        YtDlpArgs.Values(options, "--geo-bypass-ip-block").Should().Equal("192.0.2.0/24");
+        NetworkArguments.DescribeGeoBypassProblem(network).Should().BeNull();
+
+        foreach (var wrong in new[] { "", "192.0.2.0", "192.0.2.0/33", "192.0.2/24", "2001:db8::/32", "192.0.2.0/-1", "a/24" })
+        {
+            network.GeoBypassIpBlock = wrong;
+            NetworkArguments.ApplySiteAccess(new OptionSet(), network).Should().BeEmpty(wrong);
+            NetworkArguments.DescribeGeoBypassProblem(network).Should().Contain("IPv4 block", wrong);
+        }
+    }
+
+    [Fact]
+    public void VerificationProxy_IsAdded_WithItsPasswordKeptOutOfTheLog_AndNotUsedThroughAVpnRoute()
+    {
+        var options = new OptionSet();
+        var network = new NetworkOptions { GeoVerificationProxy = "http://me:secret@proxy.example.com:8080" };
+
+        NetworkArguments.ApplySiteAccess(options, network).Should().Equal("--geo-verification-proxy http://***@proxy.example.com:8080");
+        YtDlpArgs.Values(options, "--geo-verification-proxy").Should().Equal("http://me:secret@proxy.example.com:8080");
+
+        NetworkArguments.ClearForLocalGateway(options);
+        YtDlpArgs.Values(options, "--geo-verification-proxy").Should().BeEmpty("its requests would leave the computer outside the route");
+        SettingsPortabilityService.Secrets.Should().Contain("Network.GeoVerificationProxy");
+    }
+
+    [Theory]
+    [InlineData("proxy.example.com:8080")]
+    [InlineData("ftp://proxy.example.com:21")]
+    [InlineData("http://proxy.example.com:80\" --exec x")]
+    public void VerificationProxy_ThatIsNotAProxy_IsLeftOut_AndTheValidatorSaysWhy(string proxy)
+    {
+        var network = new NetworkOptions { GeoVerificationProxy = proxy };
+
+        NetworkArguments.ApplySiteAccess(new OptionSet(), network).Should().BeEmpty();
+        var settings = new AppSettings { DownloadFolder = System.IO.Path.GetTempPath(), Network = network };
+        new SettingsValidator(_ => true, _ => true).Validate(settings)
+            .Should().Contain(p => p.Field == SettingsFields.GeoVerificationProxy && p.IsError);
+    }
+
+    [Fact]
+    public void PreferInsecure_AddsTheSwitch_UnlessTheProfileSetsIt()
+    {
+        var network = new NetworkOptions { PreferInsecure = true };
+        var options = new OptionSet();
+
+        NetworkArguments.ApplySiteAccess(options, network).Should().Equal("--prefer-insecure");
+        YtDlpArgs.Count(options, "--prefer-insecure").Should().Be(1);
+        NetworkArguments.ApplySiteAccess(new OptionSet(), network, "--prefer-insecure").Should().BeEmpty();
+    }
+
+    [Fact]
     public void Referer_IsAddedTrimmed_AndKeptOutOfTheLog()
     {
         var options = new OptionSet();

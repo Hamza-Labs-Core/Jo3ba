@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.31] - 2026-12-22
+
+### Added
+
+- Download profiles can have their own timeout, retries, source address and IP version.
+- Download profiles can keep the files from before merging or converting, choose what happens to faults in a file, and
+  pass arguments to the post-processors of yt-dlp.
+- Videos can be merged into MOV, AVI and FLV files.
+- **Update yt-dlp before downloads** in Settings → Tools & updates.
+- **Wait before each subtitle file**, for sites that answer "Too many requests".
+- Geo-restriction bypass with a block of addresses, and a proxy used only for country checks.
+- **Read video details without encryption**, for networks where secure connections fail.
+- Extra yt-dlp arguments used only to list the formats and subtitles of a video.
+
 ## [1.0.0-beta.30] - 2026-12-22
 
 ### Added

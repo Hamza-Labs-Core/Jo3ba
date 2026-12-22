@@ -410,6 +410,11 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(p => p.RemuxVideo).HasMaxLength(100);
             entity.Property(p => p.RecodeVideo).HasMaxLength(20);
             entity.Property(p => p.ConvertThumbnails).HasMaxLength(20);
+            // Added to older databases as 0 (off) and null: yt-dlp's own default, and Settings → Network
+            entity.Property(p => p.FixupPolicy).HasMaxLength(20);
+            entity.Property(p => p.PostProcessorArguments).HasMaxLength(1000);
+            entity.Property(p => p.SourceAddress).HasMaxLength(50);
+            entity.Property(p => p.IpVersion).HasConversion<string>().HasMaxLength(10);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);

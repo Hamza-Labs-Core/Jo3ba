@@ -70,6 +70,12 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.AutoUpdateYtDlp}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Update.AutoUpdateYtDlp}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.UpdateBeforeDownloads}"
+                             Description="{DynamicResource Loc.Settings.Tools.UpdateBeforeDownloadsDescription}"
+                             Keywords="ytdlp auto update automatic before download">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.UpdateBeforeDownloads}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Update.UpdateYtDlpBeforeDownloads}"/>
+        </settings:SettingRow>
 
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}"
                              Description="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimeDescription}"

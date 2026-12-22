@@ -44,6 +44,9 @@ public partial class SettingsProblems : ObservableObject
     private SettingsProblem? _geoBypass;
 
     [ObservableProperty]
+    private SettingsProblem? _geoVerificationProxy;
+
+    [ObservableProperty]
     private SettingsProblem? _userAgent;
 
     [ObservableProperty]
@@ -60,6 +63,9 @@ public partial class SettingsProblems : ObservableObject
 
     [ObservableProperty]
     private SettingsProblem? _stalledDownloads;
+
+    [ObservableProperty]
+    private SettingsProblem? _formatListingArguments;
 
     [ObservableProperty]
     private SettingsProblem? _bandwidthSchedule;
@@ -95,12 +101,14 @@ public partial class SettingsProblems : ObservableObject
         NetworkLimits = Find(SettingsFields.NetworkLimits);
         SourceAddress = Find(SettingsFields.SourceAddress);
         GeoBypass = Find(SettingsFields.GeoBypass);
+        GeoVerificationProxy = Find(SettingsFields.GeoVerificationProxy);
         UserAgent = Find(SettingsFields.UserAgent);
         Referer = Find(SettingsFields.Referer);
         SkipCertificateChecks = Find(SettingsFields.SkipCertificateChecks);
         DownloadPause = Find(SettingsFields.DownloadPause);
         YtDlpWaits = Find(SettingsFields.YtDlpWaits);
         StalledDownloads = Find(SettingsFields.StalledDownloads);
+        FormatListingArguments = Find(SettingsFields.FormatListingArguments);
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
         ExternalPlayer = Find(SettingsFields.ExternalPlayer);

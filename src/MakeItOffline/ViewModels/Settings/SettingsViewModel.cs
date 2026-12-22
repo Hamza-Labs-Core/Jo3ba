@@ -392,6 +392,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedGeoBypass));
         OnPropertyChanged(nameof(SelectedTimedLimitDays));
         OnPropertyChanged(nameof(UsesGeoBypassCountry));
+        OnPropertyChanged(nameof(UsesGeoBypassIpBlock));
         Mirrors.RefreshFromSettings();
         RefreshFileNames();
         OnPropertyChanged(nameof(SelectedLogLevel));
@@ -1000,6 +1001,7 @@ public partial class SettingsViewModel : ViewModelBase
         new(GeoBypassMode.Default, Loc.T("Settings.Network.GeoBypassDefault")),
         new(GeoBypassMode.Always, Loc.T("Settings.Network.GeoBypassAlways")),
         new(GeoBypassMode.Country, Loc.T("Settings.Network.GeoBypassCountryChoice")),
+        new(GeoBypassMode.IpBlock, Loc.T("Settings.Network.GeoBypassIpBlockChoice")),
         new(GeoBypassMode.Never, Loc.T("Settings.Network.GeoBypassNever"))
     ];
 
@@ -1018,11 +1020,15 @@ public partial class SettingsViewModel : ViewModelBase
             _logger.LogInformation("Geo-restriction bypass changed to {GeoBypass}", value.Mode);
             OnPropertyChanged();
             OnPropertyChanged(nameof(UsesGeoBypassCountry));
+            OnPropertyChanged(nameof(UsesGeoBypassIpBlock));
         }
     }
 
     /// <summary>Whether the country code field shows: only when yt-dlp pretends to be in a country.</summary>
     public bool UsesGeoBypassCountry => Settings.Network.GeoBypass == GeoBypassMode.Country;
+
+    /// <summary>Whether the address block field shows: only when yt-dlp pretends to have an address of it.</summary>
+    public bool UsesGeoBypassIpBlock => Settings.Network.GeoBypass == GeoBypassMode.IpBlock;
 
     public ProxyTypeOption? SelectedProxyType
     {

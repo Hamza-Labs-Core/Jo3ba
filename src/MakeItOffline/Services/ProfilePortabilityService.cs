@@ -61,6 +61,14 @@ public static class ProfilePortabilityService
         public string? RecodeVideo { get; set; }
         public string? ConvertThumbnails { get; set; }
         public int? ConcurrentFragments { get; set; }
+        public bool KeepVideo { get; set; }
+        public string? FixupPolicy { get; set; }
+        public string? PostProcessorArguments { get; set; }
+        public int? SocketTimeoutSeconds { get; set; }
+        public int? Retries { get; set; }
+        public int? ExtractorRetries { get; set; }
+        public string? SourceAddress { get; set; }
+        public IpVersion? IpVersion { get; set; }
         public int? PlaylistStart { get; set; }
         public int? PlaylistEnd { get; set; }
         public int? MaxNewDownloads { get; set; }
@@ -214,6 +222,14 @@ public static class ProfilePortabilityService
         RecodeVideo = p.RecodeVideo,
         ConvertThumbnails = p.ConvertThumbnails,
         ConcurrentFragments = p.ConcurrentFragments,
+        KeepVideo = p.KeepVideo,
+        FixupPolicy = p.FixupPolicy,
+        PostProcessorArguments = p.PostProcessorArguments,
+        SocketTimeoutSeconds = p.SocketTimeoutSeconds,
+        Retries = p.Retries,
+        ExtractorRetries = p.ExtractorRetries,
+        SourceAddress = p.SourceAddress,
+        IpVersion = p.IpVersion,
         PlaylistStart = p.PlaylistStart,
         PlaylistEnd = p.PlaylistEnd,
         MaxNewDownloads = p.MaxNewDownloads,
@@ -254,6 +270,14 @@ public static class ProfilePortabilityService
         RecodeVideo = dto.RecodeVideo,
         ConvertThumbnails = dto.ConvertThumbnails,
         ConcurrentFragments = dto.ConcurrentFragments,
+        KeepVideo = dto.KeepVideo,
+        FixupPolicy = dto.FixupPolicy,
+        PostProcessorArguments = dto.PostProcessorArguments,
+        SocketTimeoutSeconds = dto.SocketTimeoutSeconds,
+        Retries = dto.Retries,
+        ExtractorRetries = dto.ExtractorRetries,
+        SourceAddress = dto.SourceAddress,
+        IpVersion = dto.IpVersion,
         PlaylistStart = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).Start,
         PlaylistEnd = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).End,
         MaxNewDownloads = PlaylistRange.Of(dto.PlaylistStart, dto.PlaylistEnd, dto.MaxNewDownloads).MaxNew,

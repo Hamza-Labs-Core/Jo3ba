@@ -184,6 +184,53 @@ public static class FormatListingService
     }
 
     /// <summary>
+    /// yt-dlp options a listing cannot use besides those of <see cref="ProfileValidator.ForbiddenArguments"/>: they would
+    /// download the video, or print something else than the list Jo3ba reads.
+    /// </summary>
+    private static readonly string[] ForbiddenInListing =
+    [
+        "--no-simulate", "--print", "-O", "--print-to-file", "--list-formats", "-F", "--list-subs", "--encoding",
+        "--dump-pages", "--print-traffic", "--yes-playlist", "--update", "-U", "--update-to", "--help", "-h", "--version"
+    ];
+
+    /// <summary>What is wrong with the extra arguments for listing formats and subtitles, or null when they are fine or empty.</summary>
+    public static string? ValidateArguments(string? arguments)
+    {
+        if (ProfileValidator.ValidateCustomArguments(arguments) is { } problem)
+            return problem;
+        var forbidden = ProfileValidator.ParseArguments(arguments).Select(a => a.Flag.Split('=', 2)[0])
+            .FirstOrDefault(flag => ForbiddenInListing.Contains(flag, StringComparer.Ordinal));
+        return forbidden == null ? null : Loc.F("SettingsValidator.FormatListingForbidden", forbidden);
+    }
+
+    /// <summary>
+    /// Adds the extra arguments of Settings → Downloads for listing formats and subtitles. Arguments that are not valid
+    /// (from an edited or imported settings file) are left out with a warning.
+    /// </summary>
+    internal static void ApplyArguments(YoutubeDLSharp.Options.OptionSet options, string? arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments))
+            return;
+        if (ValidateArguments(arguments) is { } problem)
+        {
+            Log.Warning("The extra arguments for listing formats are not used: {Problem}", problem);
+            return;
+        }
+
+        foreach (var (flag, value) in ProfileValidator.ParseArguments(arguments))
+        {
+            if (value == null)
+                options.AddCustomOption(flag, true);
+            else
+                options.AddCustomOption(flag, value);
+        }
+
+        // An option's value can be a password (--password, --add-headers): the log names the options only
+        Log.Information("Listing formats with extra arguments: {Options}",
+            string.Join(" ", ProfileValidator.ParseArguments(arguments).Select(a => a.Flag.Split('=', 2)[0])));
+    }
+
+    /// <summary>
     /// The command line of a listing. The options come first, quoted as YoutubeDLSharp does for downloads; a quote in
     /// the address is escaped, so that it cannot add options.
     /// </summary>

@@ -32,6 +32,28 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     /// <summary>When the download sessions start and end, for the Library's Recent view.</summary>
     internal DownloadSessionTracker Sessions { get; }
     private readonly RetryPolicy _retryPolicy;
+
+    /// <summary>Updates yt-dlp before downloads when Settings say so.</summary>
+    internal YtDlpBeforeDownloads BeforeDownloads { get; set; }
+
+    private bool _updateFailureShown;
+
+    /// <summary>Updates yt-dlp; a failure is shown once per start of the app, as the next downloads try again.</summary>
+    private async Task<bool> UpdateYtDlpAsync()
+    {
+        if (App.ServiceProvider?.GetService(typeof(IUpdateService)) is not IUpdateService updater)
+            return false;
+        var updated = await updater.UpdateYtDlpAsync();
+        if (!updated && !_updateFailureShown)
+        {
+            _updateFailureShown = true;
+            await RunOnUIThreadAsync(() => UpdateService.ShowUpdateFailure(
+                App.ServiceProvider?.GetService(typeof(INotificationService)) as INotificationService, updater, automatic: true));
+        }
+
+        return updated;
+    }
+
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(4);
 
     private CancellationTokenSource? _queueCts;
@@ -73,6 +95,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _throttleService = throttleService;
         _settings = settings;
         Sessions = new DownloadSessionTracker(settings);
+        BeforeDownloads = new YtDlpBeforeDownloads(UpdateYtDlpAsync, logger);
         MaxConcurrentDownloads = settings.MaxConcurrentDownloads;
         _retryPolicy = new RetryPolicy(
             maxRetries: 3,
@@ -1193,6 +1216,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             // The pause between downloads: a short one is waited for when the slot is taken, a longer one by the
             // queue's loop, so that nobody waits for the queue's lock meanwhile
             if (_throttleService.RemainingPause > ShortPause)
+                return;
+
+            // The queue's loop comes back every second, so nobody waits for the queue's lock during an update
+            if (BeforeDownloads.MustWait(_settings.Update?.UpdateYtDlpBeforeDownloads == true, _activeDownloads.IsEmpty))
                 return;
 
             // Try to find an item that can be started (respects per-domain limits)

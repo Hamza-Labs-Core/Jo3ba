@@ -157,6 +157,12 @@ public class DownloadSettings
     public bool IgnoredMessagesAreRegex { get; set; }
 
     /// <summary>
+    /// Extra yt-dlp options used only to list a video's formats and subtitles before a download. Empty adds none.
+    /// See <see cref="Services.FormatListingService.ValidateArguments"/>.
+    /// </summary>
+    public string? FormatListingArguments { get; set; }
+
+    /// <summary>
     /// Never overwrite a file that is already there (<c>--no-overwrites</c>, Tartube's <c>no_overwrites</c>): a video
     /// or companion file with the same name is kept and the new one not written. Default: false.
     /// </summary>
@@ -372,6 +378,7 @@ public class DownloadSettings
             IgnoreAgeRestrictedErrors = IgnoreAgeRestrictedErrors,
             IgnoredMessages = IgnoredMessages,
             IgnoredMessagesAreRegex = IgnoredMessagesAreRegex,
+            FormatListingArguments = FormatListingArguments,
             NoOverwrites = NoOverwrites,
             UseServerFileTime = UseServerFileTime,
             InternetShortcut = InternetShortcut,

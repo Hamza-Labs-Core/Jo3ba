@@ -85,11 +85,62 @@
                             <TextBlock Text="{DynamicResource Loc.Profile.ConversionHint}" Classes="Meta" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{DynamicResource Loc.Profile.ConcurrentFragments}" VerticalAlignment="Center"/>
-                                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.ConcurrentFragmentsName}" Width="140"
+                                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.ConcurrentFragmentsName}" Width="230"
                                                Minimum="1" Maximum="16" Increment="1" FormatString="0"
                                                Watermark="{DynamicResource Loc.Settings.ProfileEditor.UseSettings}"
                                                Value="{Binding ConcurrentFragments}"/>
                             </StackPanel>
+                            <CheckBox Content="{DynamicResource Loc.Profile.KeepVideo}" AutomationProperties.Name="{DynamicResource Loc.Profile.KeepVideoName}"
+                                      IsChecked="{Binding KeepVideo}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.KeepVideoHint}" Classes="Meta" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{DynamicResource Loc.Profile.Fixup}" VerticalAlignment="Center"/>
+                                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.FixupName}" Width="260"
+                                          ItemsSource="{Binding FixupChoices}" SelectedItem="{Binding SelectedFixup}"/>
+                            </StackPanel>
+                            <TextBlock Text="{DynamicResource Loc.Profile.PostProcessorArguments}"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.PostProcessorArgumentsName}" Text="{Binding PostProcessorArguments}"
+                                     AcceptsReturn="True" MinHeight="56" MaxLength="1000" FlowDirection="LeftToRight"
+                                     Watermark="{DynamicResource Loc.Profile.PostProcessorArgumentsExample}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.PostProcessorArgumentsHint}" Classes="Meta" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <!-- Network: the profile's own limits, address and IP version; empty follows Settings -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Loc.Profile.Network}" Classes="SectionHeader"/>
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Profile.TimeoutSeconds}"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.TimeoutName}"
+                                                   Minimum="1" Maximum="600" Increment="1" FormatString="0"
+                                                   Value="{Binding SocketTimeoutSeconds}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Network.Retries}"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.RetriesName}"
+                                                   Minimum="0" Maximum="100" Increment="1" FormatString="0"
+                                                   Value="{Binding Retries}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Network.PageRetries}"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.PageRetriesName}"
+                                                   Minimum="0" Maximum="100" Increment="1" FormatString="0"
+                                                   Value="{Binding ExtractorRetries}"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Network.SourceAddress}"/>
+                                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.SourceAddressName}" FlowDirection="LeftToRight"
+                                             Watermark="{DynamicResource Loc.Settings.ProfileEditor.UseSettings}" Text="{Binding SourceAddress}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Network.IpVersion}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.IpVersionName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding IpVersionChoices}" SelectedItem="{Binding SelectedIpVersion}"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource Loc.Profile.NetworkHint}" Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <!-- Subtitles: as in Settings, none, or the profile's own languages and format -->

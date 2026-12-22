@@ -138,6 +138,50 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpdateBeforeDownloads_ShouldHoldTheFirstDownloadUntilYtDlpIsUpdated()
+    {
+        _settings.Update.UpdateYtDlpBeforeDownloads = true;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = async (_, _, _, ct, _) =>
+            {
+                started.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                throw new InvalidOperationException("The download was not stopped");
+            }
+        };
+        var updating = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var updated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title }),
+            BeforeDownloads = new YtDlpBeforeDownloads(() =>
+            {
+                updating.TrySetResult();
+                return updated.Task;
+            }, _logger)
+        };
+        try
+        {
+            await queue.AddToQueueAsync("https://example.org/first");
+            await TestWait.ForAsync(updating.Task);
+            await Task.Delay(1500);
+            Assert.False(started.Task.IsCompleted, "The download started during the update");
+            Assert.Equal(DownloadStatus.Queued, queue.QueueItems[0].Status);
+
+            updated.SetResult(true);
+            await TestWait.ForAsync(started.Task);
+        }
+        finally
+        {
+            updated.TrySetResult(true);
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Fact]
     public async Task RemoveVideosFromQueue_ShouldKeepARecordingInProgress()
     {
         await _queueManager.AddToQueueAsync("https://example.org/live");

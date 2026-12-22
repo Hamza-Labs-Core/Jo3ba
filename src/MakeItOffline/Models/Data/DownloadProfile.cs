@@ -210,6 +210,38 @@ public class DownloadProfile
     public int? ConcurrentFragments { get; set; }
 
     /// <summary>
+    /// Keep the files yt-dlp downloaded after merging, converting or taking the sound out of them (<c>--keep-video</c>).
+    /// </summary>
+    public bool KeepVideo { get; set; }
+
+    /// <summary>
+    /// What yt-dlp does about known faults of a file (<c>--fixup</c>): never, warn, detect_or_warn or force. Null keeps
+    /// its default (detect_or_warn).
+    /// </summary>
+    public string? FixupPolicy { get; set; }
+
+    /// <summary>
+    /// Arguments for yt-dlp's post-processors (<c>--ppa</c>), one <c>NAME:ARGUMENTS</c> per line, such as
+    /// <c>Merger+ffmpeg_o:-movflags +faststart</c>.
+    /// </summary>
+    public string? PostProcessorArguments { get; set; }
+
+    /// <summary>The profile's own connection timeout in seconds; null follows Settings → Network, as do the four below.</summary>
+    public int? SocketTimeoutSeconds { get; set; }
+
+    /// <summary>How often a failed request for the video is tried again.</summary>
+    public int? Retries { get; set; }
+
+    /// <summary>How often a failed request for the video's page is tried again.</summary>
+    public int? ExtractorRetries { get; set; }
+
+    /// <summary>The IP address of this computer to connect from.</summary>
+    public string? SourceAddress { get; set; }
+
+    /// <summary>IPv4 only, IPv6 only, or either.</summary>
+    public IpVersion? IpVersion { get; set; }
+
+    /// <summary>
     /// The playlist range of the channels and playlists that use this profile and have no range of their own: the
     /// first item a check reads (yt-dlp --playlist-start). See <see cref="Models.PlaylistRange"/>.
     /// </summary>
@@ -349,6 +381,17 @@ public class DownloadProfile
         {
             options.Add("-N");
             options.Add(ConcurrentFragments.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (KeepVideo)
+        {
+            options.Add("--keep-video");
+        }
+
+        if (!string.IsNullOrWhiteSpace(FixupPolicy))
+        {
+            options.Add("--fixup");
+            options.Add(FixupPolicy.Trim());
         }
 
         // Output template
@@ -566,6 +609,14 @@ public class DownloadProfile
             RecodeVideo = RecodeVideo,
             ConvertThumbnails = ConvertThumbnails,
             ConcurrentFragments = ConcurrentFragments,
+            KeepVideo = KeepVideo,
+            FixupPolicy = FixupPolicy,
+            PostProcessorArguments = PostProcessorArguments,
+            SocketTimeoutSeconds = SocketTimeoutSeconds,
+            Retries = Retries,
+            ExtractorRetries = ExtractorRetries,
+            SourceAddress = SourceAddress,
+            IpVersion = IpVersion,
             Description = Description,
             CreatedAt = DateTime.UtcNow
         };

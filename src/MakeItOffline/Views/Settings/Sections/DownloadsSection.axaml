@@ -474,8 +474,31 @@
                         <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
                     </StackPanel>
                 </settings:SettingRow>
+                <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.WaitBeforeEachSubtitle}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.WaitBeforeEachSubtitleDescription}"
+                                     Keywords="sleep-subtitles sleep subtitles wait 429 too many requests">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.WaitBeforeEachSubtitle}" Width="120"
+                                       Minimum="0" Maximum="3600" Increment="1" FormatString="0" Watermark="{DynamicResource Loc.Settings.Network.DefaultValue}"
+                                       Value="{Binding Settings.Pacing.SleepSubtitlesSeconds}"/>
+                        <TextBlock Text="{DynamicResource Loc.General.Seconds}" Classes="Meta" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </settings:SettingRow>
                 <TextBlock Classes="Meta" TextWrapping="Wrap" Margin="0,4,0,8"
                            Text="{DynamicResource Loc.Settings.Downloads.YtDlpWaitsNote}"/>
+            </StackPanel>
+        </Expander>
+
+        <Expander Classes="SettingsAdvanced" Header="{DynamicResource Loc.Settings.Downloads.AdvancedFormatListing}">
+            <StackPanel>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Downloads.FormatListingArguments}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsDescription}"
+                                     Keywords="list formats subtitles arguments options yt-dlp extra"
+                                     Problem="{Binding SettingsScreen.Problems.FormatListingArguments}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.FormatListingArguments}" FlowDirection="LeftToRight"
+                             MaxLength="1000" Watermark="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsExample}"
+                             Text="{Binding Settings.Download.FormatListingArguments}"/>
+                </settings:SettingRow>
             </StackPanel>
         </Expander>
 

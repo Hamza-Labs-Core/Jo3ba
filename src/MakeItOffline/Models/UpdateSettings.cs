@@ -23,6 +23,13 @@ public partial class UpdateSettings : ObservableObject
     private bool _autoUpdateYtDlp = false;
 
     /// <summary>
+    /// Update yt-dlp before downloads start (Tartube's operation_auto_update_flag): when nothing is downloading, and at
+    /// most once an hour. See <see cref="Services.YtDlpBeforeDownloads"/>. Default: false
+    /// </summary>
+    [ObservableProperty]
+    private bool _updateYtDlpBeforeDownloads;
+
+    /// <summary>
     /// Last time yt-dlp update check was performed
     /// </summary>
     [ObservableProperty]

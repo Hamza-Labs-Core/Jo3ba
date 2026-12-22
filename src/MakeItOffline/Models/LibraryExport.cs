@@ -408,6 +408,14 @@ public class ExportDownloadProfile
     public string? RecodeVideo { get; set; }
     public string? ConvertThumbnails { get; set; }
     public int? ConcurrentFragments { get; set; }
+    public bool KeepVideo { get; set; }
+    public string? FixupPolicy { get; set; }
+    public string? PostProcessorArguments { get; set; }
+    public int? SocketTimeoutSeconds { get; set; }
+    public int? Retries { get; set; }
+    public int? ExtractorRetries { get; set; }
+    public string? SourceAddress { get; set; }
+    public IpVersion? IpVersion { get; set; }
     public int? PlaylistStart { get; set; }
     public int? PlaylistEnd { get; set; }
     public int? MaxNewDownloads { get; set; }

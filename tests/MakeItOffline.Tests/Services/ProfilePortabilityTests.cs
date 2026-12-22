@@ -70,6 +70,14 @@ public class ProfilePortabilityTests : IDisposable
             SplitChapters = true,
             RemoveChapters = "(?i)sponsor",
             PlaylistOrder = PlaylistOrder.Reverse,
+            KeepVideo = true,
+            FixupPolicy = "force",
+            PostProcessorArguments = "Merger:-v quiet",
+            SocketTimeoutSeconds = 40,
+            Retries = 0,
+            ExtractorRetries = 2,
+            SourceAddress = "192.0.2.5",
+            IpVersion = IpVersion.IPv6,
             EmbedThumbnail = true,
             EmbedMetadata = true,
             OutputTemplate = "%(upload_date)s %(title)s.%(ext)s"
@@ -104,6 +112,14 @@ public class ProfilePortabilityTests : IDisposable
         imported.SplitChapters.Should().BeTrue();
         imported.RemoveChapters.Should().Be("(?i)sponsor");
         imported.PlaylistOrder.Should().Be(PlaylistOrder.Reverse);
+        imported.KeepVideo.Should().BeTrue();
+        imported.FixupPolicy.Should().Be("force");
+        imported.PostProcessorArguments.Should().Be("Merger:-v quiet");
+        imported.SocketTimeoutSeconds.Should().Be(40);
+        imported.Retries.Should().Be(0);
+        imported.ExtractorRetries.Should().Be(2);
+        imported.SourceAddress.Should().Be("192.0.2.5");
+        imported.IpVersion.Should().Be(IpVersion.IPv6);
         imported.EmbedThumbnail.Should().BeTrue();
         imported.EmbedMetadata.Should().BeTrue();
         imported.OutputTemplate.Should().Be("%(upload_date)s %(title)s.%(ext)s");

@@ -365,6 +365,45 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task New_ShouldSaveTheNetworkAndPostProcessingChoices_AndACloneKeepsThem()
+    {
+        _viewModel.NewProfileCommand.Execute(null);
+        var editor = _viewModel.Editor;
+        editor.Name = "Own network";
+        editor.SelectedFixup!.Value.Should().BeNull();
+        editor.SelectedIpVersion!.Value.Should().BeNull();
+        editor.KeepVideo = true;
+        editor.SelectedFixup = editor.FixupChoices.Single(c => c.Value == "never");
+        editor.PostProcessorArguments = " Merger:-v quiet \r\n\r\nMetadata:-y ";
+        editor.SocketTimeoutSeconds = 45;
+        editor.Retries = 3;
+        editor.ExtractorRetries = 1;
+        editor.SelectedIpVersion = editor.IpVersionChoices.Single(c => c.Value == MakeItOffline.Avalonia.Models.IpVersion.IPv6);
+        editor.SourceAddress = "192.0.2.5";
+        editor.CanSave.Should().BeFalse("an IPv4 address cannot be used over IPv6 only");
+        editor.SelectedIpVersion = editor.IpVersionChoices.Single(c => c.Value == MakeItOffline.Avalonia.Models.IpVersion.IPv4);
+        editor.CanSave.Should().BeTrue();
+
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        var saved = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Own network");
+        _viewModel.Editor.OpenClone(saved);
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        var clone = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Own network copy");
+        foreach (var profile in new[] { saved, clone, saved.Clone("x") })
+        {
+            profile.KeepVideo.Should().BeTrue();
+            profile.FixupPolicy.Should().Be("never");
+            profile.PostProcessorArguments.Should().Be("Merger:-v quiet\nMetadata:-y");
+            profile.SocketTimeoutSeconds.Should().Be(45);
+            profile.Retries.Should().Be(3);
+            profile.ExtractorRetries.Should().Be(1);
+            profile.SourceAddress.Should().Be("192.0.2.5");
+            profile.IpVersion.Should().Be(MakeItOffline.Avalonia.Models.IpVersion.IPv4);
+        }
+    }
+
+    [Fact]
     public void AFormatStringNotClosed_ShouldShowWhyAndNotBeSaved()
     {
         _viewModel.NewProfileCommand.Execute(null);

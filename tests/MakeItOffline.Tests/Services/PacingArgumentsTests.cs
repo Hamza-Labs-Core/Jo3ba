@@ -26,6 +26,21 @@ public class PacingArgumentsTests
     }
 
     [Fact]
+    public void Apply_AddsTheSubtitleWait_UnlessTheProfileSetsIt()
+    {
+        var options = new OptionSet();
+        var pacing = new DownloadPacing { SleepSubtitlesSeconds = 3 };
+
+        PacingArguments.Apply(options, pacing).Should().Equal("--sleep-subtitles 3");
+        YtDlpArgs.Values(options, "--sleep-subtitles").Should().Equal("3");
+        PacingArguments.Apply(new OptionSet(), pacing, "--sleep-subtitles 9").Should().BeEmpty();
+
+        pacing.SleepSubtitlesSeconds = DownloadPacing.MaxWaitSeconds + 1;
+        PacingArguments.Describe(pacing).Should().NotBeNull();
+        PacingArguments.Apply(new OptionSet(), pacing).Should().BeEmpty();
+    }
+
+    [Fact]
     public void Apply_AddsTheWaits_AndARandomRangeWhenTheLongestIsLonger()
     {
         var options = new OptionSet();

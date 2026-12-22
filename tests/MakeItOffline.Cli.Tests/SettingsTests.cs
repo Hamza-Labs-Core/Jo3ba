@@ -695,6 +695,11 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("clear", "Referer");
         await app.RunAsync("type", "Referer", "https://example.com/embed");
         await app.RunAsync("check", "Don't check security certificates");
+        await app.RunAsync("check", "Read video details without encryption");
+        await app.RunAsync("type", "Proxy for country checks", "proxy.invalid");
+        await app.RunAsync("wait", "text:Write it as a full address");
+        await app.RunAsync("clear", "Proxy for country checks");
+        await app.RunAsync("type", "Proxy for country checks", "http://verify.invalid:8080");
         await SaveAsync();
         try
         {
@@ -718,6 +723,8 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
                     Regex.IsMatch(l, @"(?<!\S)--geo-bypass-country ""?DE""?(?!\S)") &&
                     Regex.IsMatch(l, @"(?<!\S)--user-agent ""?Jo3baTest/1\.0""?(?!\S)") &&
                     Regex.IsMatch(l, @"(?<!\S)--referer ""?https://example\.com/embed""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--geo-verification-proxy ""?http://verify\.invalid:8080""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--prefer-insecure(?!\S)") &&
                     Regex.IsMatch(l, @"(?<!\S)--no-check-certificates(?!\S)")),
                 "yt-dlp is given the geo-restriction country, the user agent, the referer and no certificate checks");
         }
@@ -811,6 +818,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("set", "Wait between requests", "1");
         await app.RunAsync("set", "Wait before each download", "1");
         await app.RunAsync("set", "Longest wait before each download", "2");
+        await app.RunAsync("set", "Wait before each subtitle file", "3");
         await app.RunAsync("set", "Stalled after", "7");
         await app.RunAsync("set", "Restarts before failing", "2");
         await SaveAsync();
@@ -843,6 +851,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
                     l.Contains(id) &&
                     Regex.IsMatch(l, @"(?<!\S)--sleep-requests ""?1""?(?!\S)") &&
                     Regex.IsMatch(l, @"(?<!\S)(--sleep-interval|--min-sleep-interval) ""?1""?(?!\S)") &&
+                    Regex.IsMatch(l, @"(?<!\S)--sleep-subtitles ""?3""?(?!\S)") &&
                     Regex.IsMatch(l, @"(?<!\S)--max-sleep-interval ""?2""?(?!\S)")),
                 "yt-dlp is given the waits", 60);
         }
