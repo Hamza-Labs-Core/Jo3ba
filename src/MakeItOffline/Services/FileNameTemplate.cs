@@ -408,16 +408,15 @@ public static partial class FileNameTemplate
             return;
         }
 
-        options.AddCustomOption("--replace-in-metadata", ReplaceArgument(fields, rules.ReplaceCharacters, rules.ReplaceWith ?? string.Empty));
+        options.AddCustomOption(ReplaceOption(fields, rules.ReplaceCharacters), rules.ReplaceWith ?? string.Empty);
     }
 
     /// <summary>
-    /// The three values of --replace-in-metadata as one option value: YoutubeDLSharp puts quotes around a value, so the
-    /// quotes between the values make yt-dlp read three. None of the values can hold a quote or a backslash (the
-    /// expression is \uXXXX only, the replacement is checked by <see cref="ValidateRules"/>).
+    /// --replace-in-metadata with the first two of its three values: YoutubeDLSharp passes one value per option, so these
+    /// sit in the option's text. Neither can hold a quote (field names of our own, and an expression of \uXXXX only).
     /// </summary>
-    internal static string ReplaceArgument(IEnumerable<string> fields, string characters, string with) =>
-        $"{string.Join(",", fields)}\" \"{CharacterClass(characters)}\" \"{with}";
+    internal static string ReplaceOption(IEnumerable<string> fields, string characters) =>
+        $"--replace-in-metadata \"{string.Join(",", fields)}\" \"{CharacterClass(characters)}\"";
 
     /// <summary>A Python regular expression that matches any of <paramref name="characters"/>.</summary>
     internal static string CharacterClass(string characters)

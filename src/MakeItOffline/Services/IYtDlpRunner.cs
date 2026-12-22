@@ -66,7 +66,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings) : IYtDlpRunne
     {
         var log = new DownloaderLog(settings);
         log.Start(true, overrideOptions);
-        var result = await _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions).ConfigureAwait(false);
+        var result = await _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
         log.Finish(result.Success, result.ErrorOutput, result.Data);
         return result;
     }
@@ -85,7 +85,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings) : IYtDlpRunne
             progress: log.Track(progress),
             output: log.Observe(output),
             ct: ct,
-            overrideOptions: overrideOptions).ConfigureAwait(false);
+            overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
         log.Finish(result.Success, result.ErrorOutput);
         return result;
     }

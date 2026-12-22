@@ -1309,6 +1309,17 @@ public class LibraryExportService : ILibraryExportService
         profile.ReplaceCharactersWith = export.ReplaceCharactersWith;
         profile.FileTypeTemplates = export.FileTypeTemplates;
         profile.CustomArguments = export.CustomArguments;
+        // What a download would not use anyway is not kept, and neither is a file place FFmpeg would write to
+        if (ProfileValidator.ValidateCustomArguments(profile.CustomArguments) is { } argumentsProblem)
+        {
+            _logger.LogWarning("Extra arguments of imported profile {Profile} left out: {Problem}", export.Name, argumentsProblem);
+            profile.CustomArguments = null;
+        }
+        if (ProfileValidator.NamesAFilePlace(profile.PostProcessorArguments))
+        {
+            _logger.LogWarning("Post-processor arguments of imported profile {Profile} left out: they name a place on the disk", export.Name);
+            profile.PostProcessorArguments = null;
+        }
         profile.Description = export.Description;
         profile.CreatedAt = export.CreatedAt;
         profile.UpdatedAt = export.UpdatedAt;

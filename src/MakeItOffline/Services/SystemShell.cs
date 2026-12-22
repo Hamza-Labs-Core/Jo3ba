@@ -24,6 +24,25 @@ public static class SystemShell
     /// </summary>
     public static string? LastOpened { get; private set; }
 
+    private static readonly System.Collections.Generic.HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".webm", ".mkv", ".mov", ".avi", ".flv", ".f4v", ".m4v", ".wmv", ".asf", ".3gp", ".3g2", ".ogv", ".ts", ".mts",
+        ".m2ts", ".mpg", ".mpeg", ".vob", ".rm", ".rmvb", ".divx", ".gif", ".m4a", ".m4b", ".mp3", ".opus", ".ogg", ".oga",
+        ".wav", ".aac", ".flac", ".mka", ".weba", ".wma", ".aiff", ".alac", ".ac3", ".amr"
+    };
+
+    /// <summary>Whether the file's name is one of a video or audio file, which is safe to open in the system's app.</summary>
+    public static bool IsMediaFile(string? path) => MediaExtensions.Contains(System.IO.Path.GetExtension(path) ?? string.Empty);
+
+    /// <summary>Starts a program with these arguments, each one word whatever characters it has.</summary>
+    public static void StartWith(string program, params string[] arguments)
+    {
+        var start = new ProcessStartInfo { FileName = program };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        Start(start);
+    }
+
     public static void Start(string fileName, string arguments = "")
     {
         Start(new ProcessStartInfo { FileName = fileName, Arguments = arguments });

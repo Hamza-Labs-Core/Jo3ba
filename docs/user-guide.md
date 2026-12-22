@@ -231,7 +231,7 @@ Download profiles**.
   yt-dlp arguments, and a playlist range (see [Playlist ranges](#playlist-ranges)). Under **Format and conversion**:
   a format string (`-f`) used instead of the quality, **Remux video** and **Re-encode video** to another container
   (needs FFmpeg), the thumbnail format, and fragments downloaded at the same time. Options that run programs or write
-  files elsewhere (such as `--exec`, `--netrc-cmd`, `--plugin-dirs` and `-o`) are not allowed, also when shortened
+  files elsewhere (such as `--exec`, `--netrc-cmd`, `--downloader`, `--ffmpeg-location` and `-o`) are not allowed, also when shortened
   or in an imported profile.
   - **Container**: MP4, MKV, WebM, MOV, AVI or FLV, used when picture and sound are merged. AVI and FLV hold few formats
     and no thumbnail: Jo3ba merges into MKV when a video doesn't fit, and leaves the thumbnail out.
@@ -1094,9 +1094,10 @@ All in **Settings → Library & storage**.
   changes until you click **Apply these settings**; **Keep current settings** leaves everything as it is.
 - Before applying, Jo3ba saves your current settings in the `settings-backups` folder next to `settings.json`. It
   keeps the newest ten.
-- A file from a newer Jo3ba is refused. Settings this version does not know are ignored. A path to a folder or
-  program that is not on this computer is kept as it is here. Restart Jo3ba after an import so every screen uses
-  the new settings.
+- A file from a newer Jo3ba is refused. Settings this version does not know are ignored. A path to a folder
+  that is not on this computer is kept as it is here. Programs (yt-dlp, FFmpeg, players, downloaders), their arguments
+  and yt-dlp's config file always stay as chosen on this computer, so a file from someone else cannot run anything.
+  Restart Jo3ba after an import so every screen uses the new settings.
 
 ### Backups
 

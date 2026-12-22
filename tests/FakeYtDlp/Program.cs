@@ -514,6 +514,10 @@ internal static class Program
 
     private static void Log(string[] args)
     {
+        // Each argument apart, for tests of what quotes in a value turn into
+        if (Environment.GetEnvironmentVariable("FAKE_YTDLP_WORDS") is { Length: > 0 } words)
+            File.AppendAllText(words, JsonSerializer.Serialize(args) + "\n");
+
         var file = Environment.GetEnvironmentVariable("FAKE_YTDLP_LOG");
         if (string.IsNullOrEmpty(file))
         {

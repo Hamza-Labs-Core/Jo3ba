@@ -86,15 +86,19 @@ public static class SettingsPortabilityService
         "Update.InstalledYtDlpVersion", "Update.LatestYtDlpVersion", "Update.LastAppUpdateCheck", "Update.LatestAppVersion"
     ];
 
-    /// <summary>Programs: imported when the file exists here, or when the value is a bare name found on the PATH.</summary>
+    /// <summary>
+    /// Programs Jo3ba starts, what it passes to them, and yt-dlp's config file, which can name programs too: exported for
+    /// reading, but never imported. A settings file from someone else could otherwise run anything here.
+    /// </summary>
     public static IReadOnlyList<string> ProgramPaths { get; } =
     [
-        "YtDlpPath", "FFmpegPath", "Download.ExternalDownloader", "Download.Aria2Path", "Download.StreamlinkPath",
-        "JavaScriptRuntimePath"
+        "YtDlpPath", "FFmpegPath", "Download.ExternalDownloader", "Download.ExternalDownloaderArgs", "Download.Aria2Path",
+        "Download.StreamlinkPath", "JavaScriptRuntimePath", "ExternalPlayerPath", "ExternalPlayerArguments",
+        "OtherLogins.YtDlpConfigFilePath"
     ];
 
     /// <summary>Files and folders the user made: imported when they exist here.</summary>
-    public static IReadOnlyList<string> OwnFiles { get; } = ["OtherLogins.NetrcLocation", "OtherLogins.YtDlpConfigFilePath"];
+    public static IReadOnlyList<string> OwnFiles { get; } = ["OtherLogins.NetrcLocation"];
 
     /// <summary>Folders and files Jo3ba creates: imported when they or the folder they go in exist here.</summary>
     public static IReadOnlyList<string> CreatedPaths { get; } = ["DownloadFolder", "Download.DownloadArchivePath"];
@@ -277,6 +281,18 @@ public static class SettingsPortabilityService
             if (JsonNode.DeepEquals(currentValue, value))
                 continue;
 
+            if (ProgramPaths.Contains(name))
+            {
+                skipped.Add(new SettingsSkip(name, Loc.T("Settings.Transfer.KeptProgram")));
+                continue;
+            }
+
+            if (name == nameof(AppSettings.FFmpegOptionSets) && !SavedOptionFiles.AreSafe(value))
+            {
+                skipped.Add(new SettingsSkip(name, Loc.T("OptionFile.Arguments")));
+                continue;
+            }
+
             if (Text(value) is { } path && !PathIsHere(name, path))
             {
                 skipped.Add(new SettingsSkip(name, Loc.F("Settings.Transfer.KeptPathNotOnThisComputer", path)));
@@ -315,13 +331,6 @@ public static class SettingsPortabilityService
     {
         if (value.Length == 0)
             return true;
-
-        if (ProgramPaths.Contains(name))
-        {
-            // A bare program name, such as "yt-dlp", is looked up on the PATH when it is run
-            var isBareName = !Path.IsPathRooted(value) && value.IndexOfAny(['/', '\\']) < 0;
-            return isBareName || File.Exists(value);
-        }
 
         if (OwnFiles.Contains(name))
             return File.Exists(value) || Directory.Exists(value);

@@ -72,6 +72,6 @@ public partial class DownloadService
         var leaks = VpnRoutes.UsesVpn(defaults?.Route, _settings.VpnGateways) || _settings.Proxy is { RotatesList: true };
         _logger.LogInformation("Showing the yt-dlp command of video {VideoId}: Profile={Profile}, OnRoute={OnRoute}",
             saved.Id, profile?.Name ?? "(Settings)", leaks);
-        return new VideoDownloadCommand(options.ToString().Trim(), address, profile?.Name, leaks);
+        return new VideoDownloadCommand(options.Escaped().ToString().Trim(), address, profile?.Name, leaks);
     }
 }

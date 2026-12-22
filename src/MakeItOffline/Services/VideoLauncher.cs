@@ -155,6 +155,13 @@ public sealed class VideoLauncher
 
     private string? OpenFileWithDefaultApp(string file)
     {
+        // The system runs a program or a script it is given. A path from an imported library can name one.
+        if (!SystemShell.IsMediaFile(file))
+        {
+            _logger.LogWarning("Not opened in the default app, not a video or audio file: {Extension}", Path.GetExtension(file));
+            return Loc.F("Player.NotAMediaFile", Path.GetFileName(file));
+        }
+
         _logger.LogInformation("Opening a video in the system's default app");
         try
         {

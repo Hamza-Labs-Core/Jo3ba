@@ -55,7 +55,8 @@ holds the same names and values as `settings.json`.
 - `Secrets` (proxy user and password, Splunk token, DeepL key, VPN routes and gateways) and `ThisComputerOnly`
   (records such as the welcome screen, update checks and starting with the system) are never written, and are kept
   when a file has them.
-- `ProgramPaths` are taken only when the program exists here or is a bare name found on the PATH. `CreatedPaths`
+- `ProgramPaths` (programs, their arguments and yt-dlp's config file) are written but never taken from a file: add every
+  new setting that chooses a program or what is passed to one. `CreatedPaths`
   are taken when they, or the folder they go in, exist.
 - A newer `formatVersion` is refused; unknown settings are ignored; a value of the wrong kind is skipped.
 - Import only sets the values that changed, in the objects the app already holds, so watchers keep working.

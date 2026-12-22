@@ -196,11 +196,13 @@ public sealed class SettingsPortabilityServiceTests : IDisposable
             ["Download"] = new JsonObject { ["Aria2Path"] = "aria2c", ["DownloadArchivePath"] = otherDrive }
         }.ToJsonString()));
 
-        // A program found on the PATH is a bare name; a new folder goes in a folder that exists
-        preview.Changes.Select(c => c.Name).Should().BeEquivalentTo("FFmpegPath", "DownloadFolder", "Download.Aria2Path");
+        // Programs are chosen on this computer, also when the file exists; a new folder goes in a folder that exists
+        preview.Changes.Select(c => c.Name).Should().BeEquivalentTo("DownloadFolder");
         preview.Skipped.Should().BeEquivalentTo(new[]
         {
-            new SettingsSkip("YtDlpPath", $"Kept: {missing} is not on this computer"),
+            new SettingsSkip("YtDlpPath", Loc.T("Settings.Transfer.KeptProgram")),
+            new SettingsSkip("FFmpegPath", Loc.T("Settings.Transfer.KeptProgram")),
+            new SettingsSkip("Download.Aria2Path", Loc.T("Settings.Transfer.KeptProgram")),
             new SettingsSkip("Download.DownloadArchivePath", $"Kept: {otherDrive} is not on this computer")
         });
     }

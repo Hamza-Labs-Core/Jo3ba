@@ -3217,7 +3217,7 @@ public partial class DownloadService
         var applied = new List<string>();
         foreach (var (flag, value) in arguments)
         {
-            if (ProfileValidator.IsForbidden(flag))
+            if (ProfileValidator.IsForbidden(flag, value))
             {
                 _logger.LogWarning("Profile '{ProfileName}' ({ProfileId}): {Argument} is not passed to yt-dlp, it cannot be used in a profile",
                     profile.Name, profile.Id, flag);

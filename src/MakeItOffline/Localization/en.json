@@ -3871,5 +3871,8 @@
   "Queue.FullFolderPath": "Enter the full path of the folder.",
   "Queue.SaveFolderForURLs": "Folder for these downloads",
   "Queue.RememberPendingUrls": "Remember URLs I haven’t added",
-  "Queue.RememberPendingUrlsTip": "URLs you typed here stay for the next time, also after Jo3ba closes"
+  "Queue.RememberPendingUrlsTip": "URLs you typed here stay for the next time, also after Jo3ba closes",
+  "Settings.Transfer.KeptProgram": "Kept: choose programs and their arguments on this computer",
+  "Player.NotAMediaFile": "“{0}” is not a video or audio file, so Jo3ba does not open it",
+  "Profile.ImportedFilePlace": "Its post-processor arguments name a place on the disk"
 }

@@ -127,6 +127,21 @@ internal static class SavedOptionFiles
         return set;
     }
 
+    /// <summary>Whether the FFmpeg option sets of an imported settings file hold only what a preset file may.</summary>
+    internal static bool AreSafe(System.Text.Json.Nodes.JsonNode? sets)
+    {
+        try
+        {
+            foreach (var set in sets?.Deserialize<List<FFmpegOptionSet>>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [])
+                Validate(set);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or NullReferenceException)
+        {
+            return false;
+        }
+    }
+
     // Only scalar encoding options can travel between installations. Never accept an extra input,
     // output, filter script or arbitrary command line from a preset file.
     private static void Validate(FFmpegOptionSet set)

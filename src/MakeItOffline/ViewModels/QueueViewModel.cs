@@ -1297,9 +1297,9 @@ public partial class QueueViewModel : ViewModelBase
                 if (OperatingSystem.IsWindows())
                     SystemShell.Start("explorer.exe", $"/select,\"{video.FilePath}\"");
                 else if (OperatingSystem.IsMacOS())
-                    SystemShell.Start("open", $"-R \"{video.FilePath}\"");
+                    SystemShell.StartWith("open", "-R", video.FilePath);
                 else
-                    SystemShell.Start("xdg-open", $"\"{System.IO.Path.GetDirectoryName(video.FilePath)}\"");
+                    SystemShell.StartWith("xdg-open", System.IO.Path.GetDirectoryName(video.FilePath) ?? string.Empty);
                 _logger.LogInformation("Showed downloaded file in folder: {Path}", video.FilePath);
             }
             catch (Exception ex)

@@ -235,7 +235,7 @@ public static class FormatListingService
     /// the address is escaped, so that it cannot add options.
     /// </summary>
     internal static string BuildArguments(string url, YoutubeDLSharp.Options.OptionSet? options) =>
-        $"{options?.ToString().Trim()} -J --no-playlist --no-warnings -- \"{url.Trim().Replace("\"", "%22").TrimEnd('\\')}\"".TrimStart();
+        $"{options?.Escaped().ToString().Trim()} -J --no-playlist --no-warnings -- \"{url.Trim().Replace("\"", "%22").TrimEnd('\\')}\"".TrimStart();
 
     /// <summary>Asks yt-dlp for the video's details (<c>-J</c>) and reads its formats and subtitles.</summary>
     /// <param name="options">The network options, cookies and login of the video, as for a download.</param>

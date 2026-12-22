@@ -168,6 +168,8 @@ public static class ProfilePortabilityService
 
             try
             {
+                if (ProfileValidator.NamesAFilePlace(candidate.PostProcessorArguments))
+                    throw new ArgumentException(Loc.T("Profile.ImportedFilePlace"));
                 var created = await profilesService.CreateProfileAsync(candidate);
                 existingNames.Add(created.Name);
                 importedNames.Add(created.Name);

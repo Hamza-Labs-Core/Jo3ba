@@ -346,6 +346,14 @@ public class ProfilesServiceTests : IDisposable
     [InlineData("-xo x.%(ext)s")]
     [InlineData("-kP /tmp")]
     [InlineData("-ka urls.txt")]
+    [InlineData("\"--no-part --exec calc\"")]
+    [InlineData("'-k\" --exec calc \"'")]
+    [InlineData("--downloader aria2c")]
+    [InlineData("--downloader-args aria2c:--on-download-complete=calc")]
+    [InlineData("--ffmpeg-location /tmp/x")]
+    [InlineData("--js-runtimes node:/tmp/x")]
+    [InlineData("--update-to someone/else@latest")]
+    [InlineData("-U")]
     public async Task CreateProfileAsync_WithForbiddenArguments_ShouldBeRefused(string arguments)
     {
         var act = () => _service.CreateProfileAsync(new DownloadProfile { Name = "Unsafe", CustomArguments = arguments });
@@ -362,9 +370,31 @@ public class ProfilesServiceTests : IDisposable
     [InlineData("-fbestaudio")]
     [InlineData("-SaP")]
     [InlineData("-R 5 -N4")]
-    [InlineData("--downloader aria2c --concurrent-fragments 4")]
+    [InlineData("--concurrent-fragments=4 --compat-options filename")]
     public void HarmlessArguments_ShouldBeAccepted(string arguments) =>
         ProfileValidator.ValidateCustomArguments(arguments).Should().BeNull();
+
+    [Theory]
+    [InlineData("--compat-options allow-unsafe-ext")]
+    [InlineData("--compat-options=filename,allow-unsafe-ext")]
+    [InlineData("--compat all")]
+    public void UnsafeFileEndings_ShouldBeRefused(string arguments)
+    {
+        ProfileValidator.ValidateCustomArguments(arguments).Should().Contain("allow-unsafe-ext");
+        var (flag, value) = ProfileValidator.ParseArguments(arguments).Single();
+        ProfileValidator.IsForbidden(flag, value).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Merger+ffmpeg_o:-movflags +faststart", false)]
+    [InlineData("VideoConvertor:-vf scale=1280:-2 -r 30000/1001", false)]
+    [InlineData("Merger:-f ffmetadata C:\\Users\\me\\x.bat", true)]
+    [InlineData("Merger:-f ffmetadata /home/me/.profile", true)]
+    [InlineData("Merger:-f ffmetadata ../x.bat", true)]
+    [InlineData("Merger:-vf metadata=print:file='/tmp/x'", true)]
+    [InlineData("Merger:-c copy \\\\server\\share\\x.exe", true)]
+    public void ImportedPostProcessorArguments_ShouldNotNameAPlaceOnTheDisk(string arguments, bool refused) =>
+        ProfileValidator.NamesAFilePlace(arguments).Should().Be(refused);
 
     [Fact]
     public async Task UpdateProfileAsync_WithABadTemplate_ShouldBeRefusedAndKeepTheSavedValue()

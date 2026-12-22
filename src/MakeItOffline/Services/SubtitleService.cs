@@ -246,7 +246,7 @@ public class SubtitleService
             var processInfo = new ProcessStartInfo
             {
                 FileName = ytDlpPath,
-                Arguments = $"--list-subs --skip-download \"{url}\"",
+                ArgumentList = { "--list-subs", "--skip-download", "--", url },
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,

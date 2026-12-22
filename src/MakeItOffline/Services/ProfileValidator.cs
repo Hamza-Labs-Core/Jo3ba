@@ -26,7 +26,10 @@ public static partial class ProfileValidator
     [
         "--exec", "--exec-before-download", "-o", "--output", "-P", "--paths",
         "--config-location", "--config-locations", "--batch-file", "-a", "--download-archive",
-        "--netrc-cmd", "--use-postprocessor", "--plugin-dirs", "--alias", "--print-to-file"
+        "--netrc-cmd", "--use-postprocessor", "--plugin-dirs", "--alias", "--print-to-file",
+        // Programs yt-dlp starts, and replacing yt-dlp itself: Jo3ba has settings for these
+        "--downloader", "--external-downloader", "--downloader-args", "--external-downloader-args", "--ffmpeg-location",
+        "--js-runtimes", "--update", "-U", "--update-to"
     ];
 
     /// <summary>Options of their own that are also the start of a forbidden one.</summary>
@@ -237,6 +240,16 @@ public static partial class ProfileValidator
     public static IReadOnlyList<string> PostProcessorLines(string? arguments) =>
         (arguments ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    [GeneratedRegex(@"[A-Za-z]:[\\/]|\\\\|\.\.[\\/]|(^|[\s=:'|,\[\]])(/|~|file:|tee:)", RegexOptions.IgnoreCase)]
+    private static partial Regex FilePlace();
+
+    /// <summary>
+    /// Post-processor arguments of an imported profile that name a place on the disk: FFmpeg would write a file there,
+    /// for example one that starts with the computer. Your own profiles may use them.
+    /// </summary>
+    public static bool NamesAFilePlace(string? postProcessorArguments) =>
+        PostProcessorLines(postProcessorArguments).Any(line => FilePlace().IsMatch(line[(line.IndexOf(':') + 1)..]));
+
     /// <summary>
     /// --ppa: one <c>NAME:ARGUMENTS</c> per line, the name as yt-dlp writes it (<c>Merger</c>, <c>Merger+ffmpeg_o</c>).
     /// </summary>
@@ -294,6 +307,9 @@ public static partial class ProfileValidator
         if (forbidden.Count > 0)
             return $"{string.Join(", ", forbidden)} cannot be used in a profile: it would run programs, put files in other folders or skip videos.";
 
+        if (ParseArguments(arguments).Any(a => AllowsUnsafeFiles(a.Flag, a.Value)))
+            return "--compat-options cannot turn on allow-unsafe-ext in a profile: a site could then save a program as a video.";
+
         var stray = FindStrayWord(tokens);
         return stray == null
             ? null
@@ -315,6 +331,13 @@ public static partial class ProfileValidator
         {
             if (!IsOption(tokens[index]))
                 continue;
+            // --name=value: the value on its own, so that it is quoted on the command line
+            var equals = tokens[index].StartsWith("--", StringComparison.Ordinal) ? tokens[index].IndexOf('=') : -1;
+            if (equals > 0)
+            {
+                result.Add((tokens[index][..equals], tokens[index][(equals + 1)..]));
+                continue;
+            }
             var value = index + 1 < tokens.Count && !IsOption(tokens[index + 1]) ? tokens[index + 1] : null;
             result.Add((tokens[index], value));
             if (value != null)
@@ -325,7 +348,11 @@ public static partial class ProfileValidator
     }
 
     /// <summary>Whether yt-dlp must not be given this option (in any of its spellings).</summary>
-    public static bool IsForbidden(string flag) => ForbiddenName(flag) != null;
+    public static bool IsForbidden(string flag, string? value = null) => ForbiddenName(flag) != null || AllowsUnsafeFiles(flag, value);
+
+    private static bool AllowsUnsafeFiles(string flag, string? value) =>
+        flag.StartsWith("--comp", StringComparison.Ordinal) && value != null &&
+        value.Split(',', StringSplitOptions.TrimEntries).Any(v => v is "all" or "allow-unsafe-ext");
 
     /// <summary>
     /// Splits the arguments like a command line: spaces separate them, and double or single quotes keep
@@ -386,6 +413,11 @@ public static partial class ProfileValidator
 
     private static string? ForbiddenName(string token)
     {
+        // The name goes on the command line as it is: "--no-part --exec x" in quotes would be two options there
+        var written = token.StartsWith("--", StringComparison.Ordinal) ? token.Split('=', 2)[0] : token;
+        if (written.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\\'))
+            return written;
+
         if (token.StartsWith("--", StringComparison.Ordinal))
         {
             // yt-dlp also takes the start of an option's name: --exec-b is --exec-before-download

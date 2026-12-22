@@ -3871,5 +3871,8 @@
   "Queue.FullFolderPath": "Saisissez le chemin complet du dossier.",
   "Queue.SaveFolderForURLs": "Dossier de ces téléchargements",
   "Queue.RememberPendingUrls": "Garder les URL non ajoutées",
-  "Queue.RememberPendingUrlsTip": "Les URL saisies ici sont conservées pour la prochaine fois, même après la fermeture de Jo3ba"
+  "Queue.RememberPendingUrlsTip": "Les URL saisies ici sont conservées pour la prochaine fois, même après la fermeture de Jo3ba",
+  "Settings.Transfer.KeptProgram": "Conservé : choisissez les programmes et leurs arguments sur cet ordinateur",
+  "Player.NotAMediaFile": "« {0} » n’est pas un fichier vidéo ou audio, Jo3ba ne l’ouvre donc pas",
+  "Profile.ImportedFilePlace": "Ses arguments de post-traitement désignent un emplacement du disque"
 }
