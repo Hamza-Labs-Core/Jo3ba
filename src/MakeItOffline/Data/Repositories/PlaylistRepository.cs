@@ -28,10 +28,9 @@ public class PlaylistRepository : IPlaylistRepository
         return await context.Playlists
             .AsNoTracking()
             .Include(p => p.Channel)
+            // Without its videos: a check reads the playlist several times, and it can have thousands of them.
             // A check reads the profile's playlist range when the playlist has none
             .Include(p => p.DownloadProfile)
-            .Include(p => p.PlaylistVideos)
-            .ThenInclude(pv => pv.Video)
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 
@@ -232,6 +231,8 @@ public class PlaylistRepository : IPlaylistRepository
         context.Entry(playlist).Property(item => item.PlaylistItems).IsModified = false;
         // Only SetWholeListReadAsync changes it
         context.Entry(playlist).Property(item => item.WholeListRead).IsModified = false;
+        // Only SetFeedAsync changes it
+        context.Entry(playlist).Property(item => item.FeedUrl).IsModified = false;
         await context.SaveChangesAsync();
         return playlist;
     }
@@ -250,6 +251,13 @@ public class PlaylistRepository : IPlaylistRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         await context.Playlists.Where(playlist => playlist.Id == id)
             .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.WholeListRead, true));
+    }
+
+    public async Task SetFeedAsync(int id, string? feedUrl)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Playlists.Where(playlist => playlist.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.FeedUrl, feedUrl));
     }
 
     public async Task DeleteAsync(int id)

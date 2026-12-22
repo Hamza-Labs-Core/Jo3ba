@@ -218,6 +218,23 @@ public sealed class TemporaryVideosTests : IDisposable
     }
 
     [Fact]
+    public async Task MoveInAsync_ShouldPutTheFileBackWhenTheLibraryCannotBeSaved()
+    {
+        var file = MakeFile(Path.Combine(_downloads, "Channel", "clip.mp4"));
+        var video = await AddAsync("Clip", file);
+        await using (var context = _factory.CreateDbContext())
+            await context.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER refuse BEFORE UPDATE ON Videos BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        var result = await _temporary.MoveInAsync([video.Id]);
+
+        result.Moved.Should().Be(0);
+        result.Skipped.Should().ContainSingle();
+        File.Exists(file).Should().BeTrue("the library still has this path");
+        (await FindAsync(video.Id))!.FilePath.Should().Be(file);
+    }
+
+    [Fact]
     public async Task MoveInAsync_ShouldOnlyMarkAVideoWithoutAFile()
     {
         var video = await AddAsync("Not downloaded", null);

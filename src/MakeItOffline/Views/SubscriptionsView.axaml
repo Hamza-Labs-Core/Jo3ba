@@ -1528,6 +1528,14 @@
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.PlaylistUrl}"
                              Text="{Binding EditUrlsText}" AcceptsReturn="False" TextWrapping="NoWrap" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.Feed}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.FeedHelp}" Classes="Meta" TextWrapping="Wrap" />
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.Feed}" Text="{Binding EditFeedText}"
+                             Watermark="{DynamicResource Loc.Subscriptions.NoFeed}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Content="{DynamicResource Loc.Subscriptions.OpenFeed}" Command="{Binding OpenEditedFeedCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.ResetFeed}" Command="{Binding ResetEditedFeedCommand}" />
+                    </StackPanel>
                     <TextBlock Text="{Binding EditUrlsError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditUrlsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
@@ -1551,6 +1559,14 @@
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ChannelURLs}" Text="{Binding EditUrlsText}"
                              AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="120" MaxHeight="260"
                              Watermark="{DynamicResource Loc.Subscriptions.HttpsWwwYoutubeComName}" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.Feed}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{DynamicResource Loc.Subscriptions.FeedHelp}" Classes="Meta" TextWrapping="Wrap" />
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.Feed}" Text="{Binding EditFeedText}"
+                             Watermark="{DynamicResource Loc.Subscriptions.NoFeed}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Content="{DynamicResource Loc.Subscriptions.OpenFeed}" Command="{Binding OpenEditedFeedCommand}" />
+                        <Button Content="{DynamicResource Loc.Subscriptions.ResetFeed}" Command="{Binding ResetEditedFeedCommand}" />
+                    </StackPanel>
                     <TextBlock Text="{Binding EditUrlsError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditUrlsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">

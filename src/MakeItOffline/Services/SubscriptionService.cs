@@ -32,8 +32,7 @@ public partial class SubscriptionService : ISubscriptionService
     private readonly AppSettings _settings;
     private readonly IVpnGatewayManager? _vpnGatewayManager;
     private readonly IChannelAvatarService _avatarService;
-    private readonly LivestreamBrowser? _livestreamBrowser;
-    private readonly ILivestreamAlarm? _livestreamAlarm;
+    private readonly LivestreamFeedReader _feeds;
     private readonly VideoThumbnailSaver _thumbnails;
 
     /// <summary>The VPN route a check last succeeded on. Only a hint for which route to fetch pictures through.</summary>
@@ -50,15 +49,16 @@ public partial class SubscriptionService : ISubscriptionService
         AppSettings settings,
         IVpnGatewayManager? vpnGatewayManager = null,
         IChannelAvatarService? avatarService = null,
-        IFolderRepository? folderRepository = null,
-        LivestreamBrowser? livestreamBrowser = null,
-        ILivestreamAlarm? livestreamAlarm = null)
-        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository, livestreamBrowser, livestreamAlarm)
+        IFolderRepository? folderRepository = null)
+        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository)
     {
     }
 
     /// <inheritdoc/>
     public event EventHandler? DetailsLoaded;
+
+    /// <inheritdoc/>
+    public event EventHandler<LivestreamChange>? LivestreamChanged;
 
     internal SubscriptionService(
         IChannelRepository channelRepository,
@@ -69,13 +69,12 @@ public partial class SubscriptionService : ISubscriptionService
         IVpnGatewayManager? vpnGatewayManager = null,
         IChannelAvatarService? avatarService = null,
         IFolderRepository? folderRepository = null,
-        LivestreamBrowser? livestreamBrowser = null,
-        ILivestreamAlarm? livestreamAlarm = null,
-        VideoThumbnailSaver? thumbnails = null)
+        VideoThumbnailSaver? thumbnails = null,
+        LivestreamFeedReader? feeds = null)
     {
         _thumbnails = thumbnails ?? new VideoThumbnailSaver(settings, vpnGatewayManager);
-        _livestreamBrowser = livestreamBrowser;
-        _livestreamAlarm = livestreamAlarm;
+        // With a stand-in for yt-dlp (tests) no feed is read from the web unless a reader is given
+        _feeds = feeds ?? (ytDlpRunner == null ? new LivestreamFeedReader(_thumbnails) : LivestreamFeedReader.None);
         _folders = folderRepository;
         _vpnGatewayManager = vpnGatewayManager;
         _logger = LoggerService.ForContext<SubscriptionService>();
@@ -499,6 +498,34 @@ public partial class SubscriptionService : ISubscriptionService
             playlist.Name, playlist.Id, limit.Limit);
         output?.Invoke($"[{DateTime.Now:HH:mm:ss}] {limit.StoppedMessage}");
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task SetChannelFeedAsync(int channelId, string? feedUrl)
+    {
+        var channel = await _channelRepository.GetByIdAsync(channelId)
+                      ?? throw new InvalidOperationException($"Channel not found: ID {channelId}");
+        var feed = CheckedFeed(feedUrl, LivestreamFeedReader.DefaultFeed(channel));
+        await _channelRepository.SetFeedAsync(channelId, feed);
+        _logger.LogInformation("Channel feed set: ChannelId={ChannelId}, Feed={Feed}", channelId, feed ?? "(the site's own)");
+    }
+
+    /// <inheritdoc />
+    public async Task SetPlaylistFeedAsync(int playlistId, string? feedUrl)
+    {
+        var playlist = await _playlistRepository.GetByIdAsync(playlistId)
+                       ?? throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+        var feed = CheckedFeed(feedUrl, LivestreamFeedReader.DefaultFeed(playlist));
+        await _playlistRepository.SetFeedAsync(playlistId, feed);
+        _logger.LogInformation("Playlist feed set: PlaylistId={PlaylistId}, Feed={Feed}", playlistId, feed ?? "(the site's own)");
+    }
+
+    private static string? CheckedFeed(string? feedUrl, string? defaultFeed)
+    {
+        var feed = LivestreamFeedReader.ToStore(feedUrl, defaultFeed);
+        if (feed != null && (!SubscriptionUrls.IsWebAddress(feed) || feed.Any(char.IsWhiteSpace)))
+            throw new ArgumentException(Loc.T("Subscriptions.EnterFeedUrl"));
+        return feed;
     }
 
     /// <inheritdoc />
@@ -1444,6 +1471,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SaveListOrderAsync(listOrder, channel);
+                    await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                         older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
@@ -1612,6 +1640,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await SaveListOrderAsync(listOrder, channel);
+            await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, result.ToolOutput.Add, default);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
@@ -1784,6 +1813,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await SaveListOrderAsync(listOrder, channel);
+            await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
@@ -1931,6 +1961,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
+                    await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                         older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
@@ -2112,6 +2143,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
+            await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, result.ToolOutput.Add, default);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
@@ -2310,6 +2342,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
+            await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
@@ -2470,6 +2503,119 @@ public partial class SubscriptionService : ISubscriptionService
 
     #region Thumbnail Download
 
+    /// <summary>At most this many unknown videos of one feed are looked at in one check.</summary>
+    private const int MaxFeedLooks = 10;
+
+    /// <summary>Feed entries that turned out not to be waiting streams, so they are not looked at again until a restart.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _notStreams = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Reads the feed of the channel or playlist after its check, and adds upcoming and live streams the check did not
+    /// list, so that the watcher can tell when they start. Never fails the check.
+    /// </summary>
+    private async Task AddStreamsFromFeedAsync(
+        Channel? channel, Playlist? playlist, List<Video> newVideos, List<(Video Video, VideoData Entry)> pictures,
+        SubscriptionFileCheck files, Action<string>? log, CancellationToken cancellationToken)
+    {
+        if (_settings.Livestreams is not { Watch: true, FeedDays: > 0 } settings)
+            return;
+        var feed = channel != null
+            ? channel.FeedUrl ?? LivestreamFeedReader.DefaultFeed(channel)
+            : playlist!.FeedUrl ?? LivestreamFeedReader.DefaultFeed(playlist);
+        if (feed == null)
+            return;
+
+        var route = channel != null ? channel.VpnRoute : playlist!.VpnRoute;
+        var name = channel?.Name ?? playlist!.Name;
+        try
+        {
+            var entries = await _feeds.ReadAsync(feed, route, _workingRoute, cancellationToken);
+            if (entries == null)
+            {
+                if (!ReferenceEquals(_feeds, LivestreamFeedReader.None))
+                    log?.Invoke($"[{DateTime.Now:HH:mm:ss}] The feed could not be read, so streams the list leaves out are not found: {feed}");
+                return;
+            }
+
+            var since = DateTime.UtcNow.AddDays(-settings.FeedDays);
+            var looks = 0;
+            var added = 0;
+            foreach (var entry in entries.Where(e => e.PublishedUtc == null || e.PublishedUtc >= since))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // A Short is never a stream
+                if (_notStreams.ContainsKey(entry.Url) || entry.Url.Contains("youtube.com/shorts/", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var youTubeId = LivestreamFeedReader.IsYouTube(entry.Url) ? DuplicateDetectionService.ExtractId(entry.Url) : null;
+                var url = string.IsNullOrEmpty(youTubeId) ? entry.Url : $"https://www.youtube.com/watch?v={youTubeId}";
+                if (!string.IsNullOrEmpty(youTubeId))
+                {
+                    var (existing, skip) = await CheckEntryAsync(new VideoData { ID = youTubeId, Title = entry.Title }, files);
+                    if (existing != null || skip)
+                        continue;
+                }
+                else if (await _videoRepository.GetByUrlAsync(url) != null)
+                {
+                    continue;
+                }
+
+                if (++looks > MaxFeedLooks)
+                    break;
+                if (await LookForStreamAsync(url, entry, route) is not { } found)
+                    continue;
+
+                var video = new Video
+                {
+                    Url = url,
+                    Title = found.Data.Title ?? entry.Title ?? "Untitled",
+                    Description = found.Data.Description,
+                    ThumbnailUrl = DirectPictureUrl(found.Data, route),
+                    Uploader = found.Data.Uploader ?? name,
+                    LiveStatus = found.Status,
+                    LiveStartsAt = found.StartsAt,
+                    LiveStatusChangedAt = DateTime.UtcNow,
+                    ChannelId = channel?.Id ?? playlist!.ChannelId,
+                    Status = Models.Data.DownloadStatus.Queued,
+                    CreatedAt = DateTime.UtcNow
+                };
+                video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(
+                    video, channel?.IsFavorite ?? playlist!.IsFavorite, channel != null ? channel.LibraryFolderId : playlist!.LibraryFolderId));
+                if (playlist != null)
+                    await _playlistRepository.AddVideosAsync(playlist.Id, [video.Id]);
+                newVideos.Add(files.Switches.ForQueue(video, channel != null ? channel.LibraryFolderId : playlist!.LibraryFolderId));
+                pictures.Add((video, found.Data));
+                added++;
+                log?.Invoke($"  {LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt)}: {video.Title} (from the feed)");
+            }
+
+            _logger.LogInformation("Feed looked through for streams: Source={Name}, Entries={Entries}, LookedAt={Looks}, Added={Added}",
+                name, entries.Count, Math.Min(looks, MaxFeedLooks), added);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Could not look for streams in the feed of {Name}", name);
+            log?.Invoke($"[{DateTime.Now:HH:mm:ss}] Could not look for streams in the feed: {ex.Message}");
+        }
+    }
+
+    /// <summary>What the site says of a feed entry; null when it is no upcoming or live stream.</summary>
+    private async Task<(VideoData Data, VideoLiveStatus Status, DateTime? StartsAt)?> LookForStreamAsync(string url, FeedEntry entry, string? route)
+    {
+        var fetched = await FetchVideoAsync(url, route);
+        if (fetched is { Success: true, Data: { } data })
+        {
+            var status = LiveStatusText.FromVideoData(data);
+            if (status is VideoLiveStatus.Upcoming or VideoLiveStatus.Live)
+                return (data, status, LiveStatusText.StartsAt(data, status));
+            _notStreams.TryAdd(entry.Url, 0);
+            return null;
+        }
+
+        if (LiveStatusText.IsNotStartedError(fetched.ErrorOutput, DateTime.UtcNow, out var startsAt))
+            return (new VideoData { ID = DuplicateDetectionService.ExtractId(url) ?? string.Empty, Title = entry.Title }, VideoLiveStatus.Upcoming, startsAt);
+        return null;
+    }
+
     /// <summary>
     /// Saves the live status a check saw for a video already in the library, when it changed (an upcoming stream
     /// that went live or ended). Uses the same single-row update as the livestream watcher.
@@ -2477,6 +2623,8 @@ public partial class SubscriptionService : ISubscriptionService
     private async Task<Video> ApplyLiveStatusAsync(Video video, VideoData entry)
     {
         await FillUploadDateAsync(video, entry);
+        if (video.IsLiveStatusCorrected)
+            return video;
         var status = LiveStatusText.FromVideoData(entry);
         var startsAt = LiveStatusText.StartsAt(entry, status);
         // A stream the check no longer reports as one keeps what the watcher knows; only real statuses are written
@@ -2489,13 +2637,9 @@ public partial class SubscriptionService : ISubscriptionService
         {
             _logger.LogInformation("Live status changed: VideoId={VideoId}, Url={Url}, From={From}, To={To}, StartsAt={StartsAt}",
                 video.Id, video.Url, video.LiveStatus, status, startsAt?.ToString("o") ?? "(none)");
-            if (video.LiveStatus == VideoLiveStatus.Upcoming && status == VideoLiveStatus.Live)
-            {
-                _livestreamBrowser?.OpenOnStart(video, _settings.Livestreams);
-                if (_livestreamAlarm != null && _settings.Livestreams is { Watch: true } settings)
-                    _livestreamAlarm.StreamStarted(video.Id, settings, update.AlarmOverride);
-            }
+            LivestreamChanged?.Invoke(this, new LivestreamChange(video.Id, video.LiveStatus, status));
         }
+
         video.LiveStatus = status;
         video.LiveStartsAt = startsAt ?? video.LiveStartsAt;
         return video;

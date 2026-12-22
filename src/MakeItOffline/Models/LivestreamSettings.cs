@@ -58,6 +58,7 @@ public partial class LivestreamSettings : ObservableObject
 {
     public const int DefaultCheckIntervalMinutes = 5;
     public const int DefaultGiveUpHours = 24;
+    public const int DefaultFeedDays = 7;
     public const int DefaultMaxConcurrentRecordings = 2;
 
     /// <summary>Watch upcoming and live streams for when they start and end.</summary>
@@ -91,6 +92,13 @@ public partial class LivestreamSettings : ObservableObject
     /// <summary>A stream that has not started this many hours after its scheduled time is no longer watched.</summary>
     [ObservableProperty]
     private int _giveUpHours = DefaultGiveUpHours;
+
+    /// <summary>
+    /// After a check, the feed of the channel or playlist is read for streams the check did not list, posted in the last
+    /// this many days (Tartube's livestream_max_days). 0 reads no feeds.
+    /// </summary>
+    [ObservableProperty]
+    private int _feedDays = DefaultFeedDays;
 
     [ObservableProperty]
     private AutoRecordMode _autoRecord = AutoRecordMode.AutoDownloadChannels;

@@ -188,7 +188,7 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         Answer(other, LiveStatus.IsLive);
         _subscriptions.Setup(s => s.FetchVideoAsync(chosen.Url, It.IsAny<string?>())).Returns(async () =>
         {
-            await _videos.SetLivestreamAlarmAsync(chosen.Id, true);
+            await _videos.SetLivestreamActionsAsync(chosen.Id, LivestreamActions.Default with { Alarm = true });
             return new RunResult<VideoData>(true, [], new VideoData { LiveStatus = LiveStatus.IsLive });
         });
 
@@ -204,7 +204,7 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
     {
         _settings.Livestreams.AlarmOnStart = true;
         var muted = await AddStreamAsync(VideoLiveStatus.Upcoming, "alarm000004");
-        await _videos.SetLivestreamAlarmAsync(muted.Id, false);
+        await _videos.SetLivestreamActionsAsync(muted.Id, LivestreamActions.Default with { Alarm = false });
         Answer(muted, LiveStatus.IsLive);
         var player = new LivestreamAlarmTests.FakePlayer();
         using var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object,
@@ -217,36 +217,149 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         _settings.Livestreams.AlarmOnStart.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task ChannelCheckThatSeesTheStartFirst_SharesTheWatchersBrowser()
-    {
-        _settings.Livestreams.OpenInBrowserOnStart = true;
-        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000002");
-        await _videos.SetLivestreamAlarmAsync(video.Id, true);
-        var player = new LivestreamAlarmTests.FakePlayer();
-        var alarm = new LivestreamAlarm(player, () => _folder);
-        var browser = Browser();
-        var runner = new FakeYtDlpRunner
+    private SubscriptionService CheckSeeing(Video video, LiveStatus status) => new(_channels, Mock.Of<IPlaylistRepository>(), _videos, _settings,
+        new FakeYtDlpRunner
         {
             FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
             {
                 Title = "Channel",
-                Entries = [new VideoData { ID = "start000002", Title = video.Title, LiveStatus = LiveStatus.IsLive }]
+                Entries = [new VideoData { ID = video.Url.Split("v=")[1], Title = video.Title, LiveStatus = status }]
             }))
-        };
-        var service = new SubscriptionService(_channels, Mock.Of<IPlaylistRepository>(), _videos, _settings, runner,
-            livestreamBrowser: browser, livestreamAlarm: alarm);
+        });
 
-        await service.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+    [Fact]
+    public async Task ChannelCheckThatSeesTheStartFirst_StillNotifiesOpensSoundsAndRecordsOnce()
+    {
+        _settings.Livestreams.OpenInBrowserOnStart = true;
+        _settings.Livestreams.AlarmOnStart = true;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000002", autoDownload: true);
+        var player = new LivestreamAlarmTests.FakePlayer();
+        var check = CheckSeeing(video, LiveStatus.IsLive);
+        using var monitor = new LivestreamMonitorService(_videos, check, _notifications.Object, _recorder.Object, _queue.Object, _settings,
+            () => _now, title => new RecordingLog(title, _operations), Browser(), new LivestreamAlarm(player, () => _folder));
+
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+
+        _shown.Should().ContainSingle(n => n.Title == $"Channel start000002 is live: {video.Title}");
         player.Played.Should().ContainSingle();
         _opened.Should().Equal(video.Url);
-        await _videos.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Upcoming, null);
+        _recorder.Verify(r => r.RecordAsync(It.Is<Video>(v => v.Id == video.Id)), Times.Once);
+        _operations.Should().ContainSingle().Which.Should().Contain("1 went live");
+    }
+
+    [Fact]
+    public async Task ChannelCheckThatSeesTheEndFirst_StillDownloadsTheFinishedVideo()
+    {
+        _settings.Livestreams.WhenStreamEnds = StreamEndAction.DownloadFinished;
+        var video = await AddStreamAsync(VideoLiveStatus.Live, "ended000001");
+        var check = CheckSeeing(video, LiveStatus.WasLive);
+        using var monitor = new LivestreamMonitorService(_videos, check, _notifications.Object, _recorder.Object, _queue.Object, _settings,
+            () => _now, title => new RecordingLog(title, _operations), Browser());
+
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+
+        _shown.Should().ContainSingle(n => n.Title == $"{video.Title} has ended");
+        _queue.Verify(q => q.AddToQueueAsync(video.Url, MakeItOffline.Avalonia.Models.DownloadPriority.Normal, null), Times.Once);
+    }
+
+    [Fact]
+    public async Task ChannelCheckThatSeesTheStart_WithWatchingOff_DoesNothingMore()
+    {
+        _settings.Livestreams.Watch = false;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "start000005", autoDownload: true);
+        var check = CheckSeeing(video, LiveStatus.IsLive);
+        using var monitor = new LivestreamMonitorService(_videos, check, _notifications.Object, _recorder.Object, _queue.Object, _settings,
+            () => _now, title => new RecordingLog(title, _operations), Browser());
+
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+
+        (await ReloadAsync(video)).LiveStatus.Should().Be(VideoLiveStatus.Live);
+        _shown.Should().BeEmpty();
+        _recorder.Verify(r => r.RecordAsync(It.IsAny<Video>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChoicesOfOneStream_GoBeforeTheSettings(bool on)
+    {
+        _settings.Livestreams.NotifyOnStart = !on;
+        _settings.Livestreams.OpenInBrowserOnStart = !on;
+        _settings.Livestreams.AutoRecord = on ? AutoRecordMode.Off : AutoRecordMode.AllChannels;
+        _settings.Livestreams.WhenStreamEnds = on ? StreamEndAction.DoNothing : StreamEndAction.DownloadFinished;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "choices0001");
+        (await _videos.SetLivestreamActionsAsync(video.Id, new LivestreamActions(on, on, on, on, on))).Should().BeTrue();
+        using var monitor = Monitor();
+
         Answer(video, LiveStatus.IsLive);
-        using var monitor = new LivestreamMonitorService(_videos, _subscriptions.Object, _notifications.Object,
-            _recorder.Object, _queue.Object, _settings, () => _now, title => new RecordingLog(title, _operations), browser, alarm);
         await monitor.CheckNowAsync();
-        player.Played.Should().ContainSingle();
-        _opened.Should().Equal(video.Url);
+        _shown.Should().HaveCount(on ? 1 : 0);
+        _opened.Should().HaveCount(on ? 1 : 0);
+        _recorder.Verify(r => r.RecordAsync(It.IsAny<Video>()), on ? Times.Once() : Times.Never());
+
+        Answer(video, LiveStatus.WasLive);
+        await monitor.CheckNowAsync();
+        _shown.Should().HaveCount(on ? 2 : 0, "a muted stream says nothing at its end either");
+        _queue.Verify(q => q.AddToQueueAsync(video.Url, It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), It.IsAny<string?>()),
+            on ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task CancelAll_TurnsOffTheWatchedStreamsOnly()
+    {
+        var upcoming = await AddStreamAsync(VideoLiveStatus.Upcoming, "cancel00001", autoDownload: true);
+        var ended = await AddStreamAsync(VideoLiveStatus.WasLive, "cancel00002");
+
+        (await _videos.CancelLivestreamActionsAsync()).Should().Be(1);
+
+        (await ReloadAsync(upcoming)).LiveActions.Should().Be(LivestreamActions.Off);
+        (await ReloadAsync(ended)).LiveActions.Should().Be(LivestreamActions.Default);
+        Answer(upcoming, LiveStatus.IsLive);
+        using var monitor = Monitor();
+        await monitor.CheckNowAsync();
+        _shown.Should().BeEmpty();
+        _recorder.Verify(r => r.RecordAsync(It.IsAny<Video>()), Times.Never);
+        (await ReloadAsync(upcoming)).LiveStatus.Should().Be(VideoLiveStatus.Live, "it is still watched");
+    }
+
+    [Fact]
+    public async Task NotALivestream_StaysOneWhateverChecksSay_UntilTakenBack()
+    {
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "correct0001");
+        await _videos.CorrectLiveStatusAsync(video.Id, isStream: false);
+        await CheckSeeing(video, LiveStatus.IsLive).CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        (await _videos.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Live, null)).Changed.Should().BeFalse();
+
+        var corrected = await ReloadAsync(video);
+        corrected.LiveStatus.Should().Be(VideoLiveStatus.NotLive);
+        corrected.HasLivestreamMenu.Should().BeTrue("the menu can take it back");
+        (await _videos.GetWatchedLivestreamsAsync(10)).Should().BeEmpty();
+
+        await _videos.CorrectLiveStatusAsync(video.Id, isStream: true);
+        (await _videos.GetWatchedLivestreamsAsync(10)).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(-29, true)]
+    [InlineData(1, true)]
+    [InlineData(-31, false)]
+    [InlineData(5, false)]
+    public async Task NearItsStart_AStreamIsLookedAtBetweenTheIntervals(int startsInMinutes, bool looked)
+    {
+        var near = await AddStreamAsync(VideoLiveStatus.Upcoming, "near0000001", startsAt: _now.AddMinutes(startsInMinutes));
+        await AddStreamAsync(VideoLiveStatus.Upcoming, "near0000002");
+        await AddStreamAsync(VideoLiveStatus.Live, "near0000003", startsAt: _now);
+        Answer(near, LiveStatus.IsLive);
+        using var monitor = Monitor();
+
+        (await monitor.CheckNearStartAsync()).WentLive.Should().Be(looked ? 1 : 0);
+
+        _fetches.Select(f => f.Url).Should().Equal(looked ? [near.Url] : Array.Empty<string>());
     }
 
     [Fact]

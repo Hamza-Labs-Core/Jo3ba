@@ -199,6 +199,9 @@ public class ExportChannel
     public DateTime CreatedAt { get; set; }
     public string? DownloadProfileName { get; set; }
 
+    /// <summary>The feed read for new livestreams, when it is not the site's own.</summary>
+    public string? FeedUrl { get; set; }
+
     /// <summary>Where its videos are saved. Since 2.0; never blanks a folder that is set when imported.</summary>
     public string? DownloadFolder { get; set; }
 
@@ -244,6 +247,9 @@ public class ExportPlaylist
     public string? ChannelUrl { get; set; }
     public string? DownloadProfileName { get; set; }
     public List<string> VideoUrls { get; set; } = new();
+
+    /// <summary>The feed read for new livestreams, when it is not the site's own.</summary>
+    public string? FeedUrl { get; set; }
 
     /// <summary>Where its videos are saved. Since 2.0.</summary>
     public string? DownloadFolder { get; set; }

@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.29.
+This guide covers Jo3ba 1.0.0-beta.30.
 
 ## Contents
 
@@ -850,17 +850,27 @@ auto-download or **Download All**.
 - **Settings → Subscriptions → Livestreams** watches upcoming and live streams (every 5 minutes by default) and
   tells you when one starts or ends. **Sound an alarm when a stream starts** also plays a sound: a chime, a bell,
   beeps or a sound file of your own. **Play** lets you hear it.
-- For one upcoming stream, right-click it in the library list or gallery and choose **Stream alarm**.
-  **Sound an alarm** plays the chosen sound even if the global alarm is off. **Mute this stream** leaves
-  notifications and recording alone. **Use global setting** follows the current setting again. Keep Jo3ba
-  running with livestream monitoring and checks for that video enabled.
+- For one upcoming or live stream, right-click it in the library list or gallery and choose **Livestream → Alerts and
+  recording…**. Notification, alarm, opening in the browser, recording and downloading the finished video can each be
+  **On**, **Off** or **As in Settings** for this stream. Keep Jo3ba running with livestream monitoring and checks for that
+  video enabled.
+- Library **Tools → Cancel all livestream alerts** turns all of these off for every upcoming and live stream in the
+  library now. Streams found later follow Settings. Recordings already in the queue stay there.
+- Around a stream's announced start (from one minute before to 30 minutes after), Jo3ba looks every minute.
+- When a site reports a stream wrongly, choose **Livestream → Not a livestream**: the video is no longer watched and can be
+  downloaded. **It is a livestream after all** takes that back.
+- After each check, Jo3ba reads the RSS feed of the channel or playlist for upcoming and live streams that the check did
+  not list. **Look for new streams in feeds, days back** sets how old an entry may be (7 days by default, 0 turns it off).
+  YouTube feeds are found by themselves. For another site, enter an RSS or Atom address under **Edit URLs** in the menu of
+  the channel or playlist; **Reset feed** goes back to the default one.
 - Turn on **Open streams in the browser when they start** to open an upcoming stream when a check first finds
   it live. This works with notifications off and uses your browser mirror if you selected one. Streams already
   live when added stay closed. The setting is off by default.
 - **Record livestream** in a video's menu records a live stream, or waits for an upcoming one. **Record
   automatically when a stream starts** records streams of auto-download channels. **Recordings at once** limits
   parallel recordings (2 by default).
-- **Stop recording** keeps what was recorded as a `.ts` file. **Cancel** discards it.
+- **Stop recording** keeps what was recorded as a `.ts` file. **Cancel** discards it. When a recording was interrupted,
+  for example by a crash, **Livestream → Finish recording** makes a video file of what was saved.
 - **When a stream ends** decides whether the finished video is downloaded afterwards.
 - **Record from the beginning** works on some sites only (for example YouTube) and can use a lot of disk space.
 

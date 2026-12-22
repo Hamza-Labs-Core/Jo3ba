@@ -1,3 +1,4 @@
+using System;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,11 +20,11 @@ internal static class LiveSeeds
     }
 
     /// <summary>A video the library knows as a livestream, without a channel. Returns its title.</summary>
-    public static async Task<string> AddLivestreamAsync(AppFixture app, string id, VideoLiveStatus status)
+    public static async Task<string> AddLivestreamAsync(AppFixture app, string id, VideoLiveStatus status, Action<Video>? change = null)
     {
         await using var context = app.OpenDatabase();
         var title = $"Fake video {id}";
-        context.Videos.Add(new Video
+        var video = new Video
         {
             Url = $"https://www.youtube.com/watch?v={id}",
             Title = title,
@@ -31,7 +32,9 @@ internal static class LiveSeeds
             LiveStatus = status,
             LiveStatusChangedAt = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        change?.Invoke(video);
+        context.Videos.Add(video);
         await context.SaveChangesAsync();
         return title;
     }

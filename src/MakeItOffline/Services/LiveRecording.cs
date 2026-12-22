@@ -75,7 +75,8 @@ public static partial class LiveRecording
     /// Keeps what a stopped recording wrote: the largest unfinished file becomes the recording, without ".part" and
     /// as ".ts" when it was written as MPEG-TS. Returns its path, or null when nothing was recorded.
     /// </summary>
-    public static string? KeepStoppedRecording(IEnumerable<string> unfinishedFiles, bool mpegts)
+    /// <param name="mpegts">Whether it was written as MPEG-TS; null looks at the file.</param>
+    public static string? KeepStoppedRecording(IEnumerable<string> unfinishedFiles, bool? mpegts)
     {
         var largest = unfinishedFiles
             .Where(File.Exists)
@@ -88,7 +89,7 @@ public static partial class LiveRecording
 
         var path = largest.FullName;
         var target = path.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ? path[..^".part".Length] : path;
-        if (mpegts)
+        if (mpegts ?? IsMpegTs(path))
             target = Path.ChangeExtension(target, ".ts");
         if (string.Equals(target, path, StringComparison.OrdinalIgnoreCase))
             return path;
@@ -100,6 +101,15 @@ public static partial class LiveRecording
 
         File.Move(path, target);
         return target;
+    }
+
+    /// <summary>MPEG-TS is made of 188-byte packets that each start with 0x47.</summary>
+    private static bool IsMpegTs(string path)
+    {
+        const int Packet = 188;
+        var start = new byte[Packet + 1];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start[0] == 0x47 && start[Packet] == 0x47;
     }
 
     /// <summary>

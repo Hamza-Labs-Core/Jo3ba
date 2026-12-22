@@ -709,6 +709,10 @@
               <MenuItem Header="{DynamicResource Loc.Library.RepairSplit}"
                         Command="{Binding RepairSplitDownloadsCommand}"
                         ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeDownloadsSplit}" />
+              <Separator />
+              <MenuItem Header="{DynamicResource Loc.Library.CancelStreamAlerts}"
+                        Command="{Binding CancelAllStreamAlertsCommand}"
+                        ToolTip.Tip="{DynamicResource Loc.Library.CancelStreamAlertsTip}" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>
@@ -1547,18 +1551,24 @@
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsWaitingLivestream}"
                               ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
-                    <MenuItem Header="{DynamicResource Loc.Library.StreamAlarm}" IsVisible="{Binding IsUpcoming}">
-                      <MenuItem Header="{DynamicResource Loc.Library.AlarmDefault}"
-                                ToggleType="Radio" IsChecked="{Binding UsesDefaultAlarm, Mode=OneWay}"
-                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ResetStreamAlarmCommand}"
+                    <MenuItem Header="{DynamicResource Loc.Library.LivestreamMenu}" IsVisible="{Binding HasLivestreamMenu}">
+                      <MenuItem Header="{DynamicResource Loc.Library.StreamChoices}"
+                                IsVisible="{Binding IsWatchedLivestream}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenStreamChoicesCommand}"
                                 CommandParameter="{Binding}" />
-                      <MenuItem Header="{DynamicResource Loc.Library.AlarmOn}"
-                                ToggleType="Radio" IsChecked="{Binding HasAlarm, Mode=OneWay}"
-                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).EnableStreamAlarmCommand}"
-                                CommandParameter="{Binding}" />
-                      <MenuItem Header="{DynamicResource Loc.Library.AlarmOff}"
-                                ToggleType="Radio" IsChecked="{Binding IsAlarmMuted, Mode=OneWay}"
-                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MuteStreamAlarmCommand}"
+                      <MenuItem Header="{DynamicResource Loc.Library.FinishRecording}"
+                                IsVisible="{Binding HasUnfinishedRecording}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).FinishRecordingCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.FinishRecordingTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.NotALivestream}"
+                                IsVisible="{Binding IsWatchedLivestream}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkNotLivestreamCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.NotALivestreamTip}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.IsALivestream}"
+                                IsVisible="{Binding IsLiveStatusCorrected}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkLivestreamCommand}"
                                 CommandParameter="{Binding}" />
                     </MenuItem>
                     <Separator />
@@ -2145,18 +2155,24 @@
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWaitingLivestream}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.RecordALiveStreamNow}" />
-                      <MenuItem Header="{DynamicResource Loc.Library.StreamAlarm}" IsVisible="{Binding IsUpcoming}">
-                        <MenuItem Header="{DynamicResource Loc.Library.AlarmDefault}"
-                                  ToggleType="Radio" IsChecked="{Binding UsesDefaultAlarm, Mode=OneWay}"
-                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ResetStreamAlarmCommand}"
+                      <MenuItem Header="{DynamicResource Loc.Library.LivestreamMenu}" IsVisible="{Binding HasLivestreamMenu}">
+                        <MenuItem Header="{DynamicResource Loc.Library.StreamChoices}"
+                                  IsVisible="{Binding IsWatchedLivestream}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenStreamChoicesCommand}"
                                   CommandParameter="{Binding}" />
-                        <MenuItem Header="{DynamicResource Loc.Library.AlarmOn}"
-                                  ToggleType="Radio" IsChecked="{Binding HasAlarm, Mode=OneWay}"
-                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).EnableStreamAlarmCommand}"
-                                  CommandParameter="{Binding}" />
-                        <MenuItem Header="{DynamicResource Loc.Library.AlarmOff}"
-                                  ToggleType="Radio" IsChecked="{Binding IsAlarmMuted, Mode=OneWay}"
-                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MuteStreamAlarmCommand}"
+                        <MenuItem Header="{DynamicResource Loc.Library.FinishRecording}"
+                                  IsVisible="{Binding HasUnfinishedRecording}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).FinishRecordingCommand}"
+                                  CommandParameter="{Binding}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.FinishRecordingTip}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.NotALivestream}"
+                                  IsVisible="{Binding IsWatchedLivestream}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkNotLivestreamCommand}"
+                                  CommandParameter="{Binding}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.NotALivestreamTip}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.IsALivestream}"
+                                  IsVisible="{Binding IsLiveStatusCorrected}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkLivestreamCommand}"
                                   CommandParameter="{Binding}" />
                       </MenuItem>
                       <Separator />
@@ -2865,6 +2881,63 @@
                     AutomationProperties.Name="{DynamicResource Loc.Common.Record}"
                     Classes="PrimaryButton"
                     Command="{Binding RecordLivestreamToQueueCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Alerts and recording of one stream -->
+    <Border Grid.Column="0" Grid.ColumnSpan="3"
+            x:Name="StreamChoicesDialog"
+            Background="{DynamicResource OverlayBackgroundBrush}"
+            IsVisible="{Binding IsStreamChoicesOpen}">
+      <Border Classes="Dialog"
+              MaxWidth="520"
+              Margin="16"
+              VerticalAlignment="Center"
+              HorizontalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{DynamicResource Loc.Library.StreamChoicesTitle}"
+                     FontSize="17"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding StreamChoices.Video.Title}"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <Grid DataContext="{Binding StreamChoices}" x:DataType="vm:StreamChoicesViewModel"
+                ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="10">
+            <TextBlock Grid.Row="0" Text="{DynamicResource Loc.Library.StreamNotify}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <ComboBox Grid.Row="0" Grid.Column="1" Width="180" ItemsSource="{Binding Options}" SelectedIndex="{Binding Notify}"
+                      AutomationProperties.Name="{DynamicResource Loc.Library.StreamNotify}" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Loc.Library.StreamAlarmChoice}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <ComboBox Grid.Row="1" Grid.Column="1" Width="180" ItemsSource="{Binding Options}" SelectedIndex="{Binding Alarm}"
+                      AutomationProperties.Name="{DynamicResource Loc.Library.StreamAlarmChoice}" />
+            <TextBlock Grid.Row="2" Text="{DynamicResource Loc.Library.StreamOpen}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <ComboBox Grid.Row="2" Grid.Column="1" Width="180" ItemsSource="{Binding Options}" SelectedIndex="{Binding OpenInBrowser}"
+                      AutomationProperties.Name="{DynamicResource Loc.Library.StreamOpen}" />
+            <TextBlock Grid.Row="3" Text="{DynamicResource Loc.Library.StreamRecord}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <ComboBox Grid.Row="3" Grid.Column="1" Width="180" ItemsSource="{Binding Options}" SelectedIndex="{Binding Record}"
+                      AutomationProperties.Name="{DynamicResource Loc.Library.StreamRecord}" />
+            <TextBlock Grid.Row="4" Text="{DynamicResource Loc.Library.StreamDownload}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <ComboBox Grid.Row="4" Grid.Column="1" Width="180" ItemsSource="{Binding Options}" SelectedIndex="{Binding DownloadWhenEnded}"
+                      AutomationProperties.Name="{DynamicResource Loc.Library.StreamDownload}" />
+          </Grid>
+          <TextBlock Text="{DynamicResource Loc.Library.StreamChoicesHint}"
+                     Classes="Meta"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8">
+            <Button Content="{DynamicResource Loc.Action.Cancel}"
+                    Command="{Binding CloseStreamChoicesCommand}" />
+            <Button Content="{DynamicResource Loc.Action.Save}"
+                    Classes="PrimaryButton"
+                    Command="{Binding SaveStreamChoicesCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>

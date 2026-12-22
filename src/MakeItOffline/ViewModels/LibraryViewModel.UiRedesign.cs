@@ -78,7 +78,7 @@ public partial class LibraryViewModel
         FeaturedVideo?.IsPartlyWatched == true ? Loc.T("Library.ResumeOffline") : Loc.T("Action.PlayOffline");
 
     public string LibrarySummaryText =>
-        TotalCount == 1 ? Loc.T("Library.T1LocalVideoReadyOffline") : $"{TotalCount:N0} Local Videos · Ready Offline";
+        TotalCount == 1 ? Loc.T("Library.CountOneVideo") : Loc.F("Library.CountVideos", TotalCount.ToString("N0"));
 
     /// <summary>True when hosted in MainWindow under Cinema Vault (A), embedding primary nav at the top of the left sidebar.</summary>
     public bool ShowUnifiedRailNav => IsCinemaVaultLayout && _navigateToShellSection != null;

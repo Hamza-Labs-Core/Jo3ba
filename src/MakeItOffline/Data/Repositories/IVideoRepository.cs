@@ -163,16 +163,25 @@ public interface IVideoRepository
 
     // Livestreams
 
-    /// <summary>Sets or clears the alarm override only if the stream is still upcoming.</summary>
-    Task<bool> SetLivestreamAlarmAsync(int videoId, bool? enabled);
+    /// <summary>Saves what a stream does when it starts and ends. False when it is no longer upcoming, live or being processed.</summary>
+    Task<bool> SetLivestreamActionsAsync(int videoId, LivestreamActions actions);
+
+    /// <summary>Turns off every alert, recording and download of the streams watched now. Returns how many streams.</summary>
+    Task<int> CancelLivestreamActionsAsync();
+
+    /// <summary>
+    /// "Not a livestream" (<paramref name="isStream"/> false): the video is an ordinary one, whatever the site says.
+    /// True takes that back: it is watched again, and the next look finds what it is. False when the video is gone.
+    /// </summary>
+    Task<bool> CorrectLiveStatusAsync(int videoId, bool isStream);
 
     /// <summary>
     /// Saves what a check or the livestream watcher saw of a video's stream. Only the live columns are written, so a
     /// check and the watcher updating the same video at once do not undo each other's other changes (the last
     /// status wins). An upcoming stream without a start time keeps the one it had.
     /// </summary>
-    /// <returns>Whether the status changed and the alarm choice read at update time.</returns>
-    Task<(bool Changed, bool? AlarmOverride)> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt);
+    /// <returns>Whether the status changed, and the stream's own choices read at update time.</returns>
+    Task<(bool Changed, LivestreamActions Actions)> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt);
 
     /// <summary>
     /// Stores the upload date of a video that has none yet (a check or an info file found it). Returns false when the
@@ -205,6 +214,9 @@ public interface IVideoRepository
     /// The upcoming, live and still-processing streams to watch, the nearest start first, with their channel.
     /// </summary>
     Task<IReadOnlyList<Video>> GetWatchedLivestreamsAsync(int limit);
+
+    /// <summary>One video as the watcher sees it, whatever its live status; null when it must not be checked.</summary>
+    Task<Video?> GetLivestreamAsync(int videoId);
 
     // Metadata refresh
 

@@ -90,28 +90,70 @@ public sealed class LibraryViewModelLivestreamTests : IDisposable, IAsyncLifetim
     }
 
     [Fact]
-    public async Task AlarmChoice_PersistsAcrossReloadsAndCanBeCleared()
+    public async Task StreamChoices_PersistAcrossReloadsAndCanBeCleared()
     {
         var video = await _repository.AddAsync(Stream(VideoLiveStatus.Upcoming));
         _viewModel.Videos.Add(video);
-        await _viewModel.EnableStreamAlarmCommand.ExecuteAsync(video);
-        _viewModel.Videos[0].HasAlarm.Should().BeTrue();
+        _viewModel.OpenStreamChoicesCommand.Execute(video);
+        _viewModel.StreamChoices!.Alarm.Should().Be(0, "a new stream follows the settings");
+        _viewModel.StreamChoices.Alarm = 1;
+        _viewModel.StreamChoices.Record = 2;
+        await _viewModel.SaveStreamChoicesCommand.ExecuteAsync(null);
+
+        _viewModel.IsStreamChoicesOpen.Should().BeFalse();
+        var expected = LivestreamActions.Default with { Alarm = true, Record = false };
+        _viewModel.Videos[0].LiveActions.Should().Be(expected);
         await _repository.UpdateAsync(video);
-        (await _repository.GetByIdAsync(video.Id))!.HasAlarm.Should().BeTrue("a stale metadata edit keeps the alarm");
-        await _viewModel.MuteStreamAlarmCommand.ExecuteAsync(_viewModel.Videos[0]);
-        _viewModel.Videos[0].IsAlarmMuted.Should().BeTrue();
-        await _viewModel.ResetStreamAlarmCommand.ExecuteAsync(_viewModel.Videos[0]);
-        (await _repository.GetByIdAsync(video.Id))!.UsesDefaultAlarm.Should().BeTrue();
+        (await _repository.GetByIdAsync(video.Id))!.LiveActions.Should().Be(expected, "a stale metadata edit keeps the choices");
+
+        _viewModel.OpenStreamChoicesCommand.Execute(_viewModel.Videos[0]);
+        _viewModel.StreamChoices!.Alarm.Should().Be(1);
+        _viewModel.StreamChoices.Record.Should().Be(2);
+        _viewModel.StreamChoices.Alarm = _viewModel.StreamChoices.Record = 0;
+        await _viewModel.SaveStreamChoicesCommand.ExecuteAsync(null);
+        (await _repository.GetByIdAsync(video.Id))!.LiveActions.Should().Be(LivestreamActions.Default);
     }
 
     [Fact]
-    public async Task AlarmChoice_RefusesAStreamThatStartedWhileTheMenuWasOpen()
+    public async Task StreamChoices_RefuseAStreamThatEndedWhileTheDialogWasOpen()
     {
         var video = await _repository.AddAsync(Stream(VideoLiveStatus.Upcoming));
-        await _repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.Live, null);
-        await _viewModel.EnableStreamAlarmCommand.ExecuteAsync(video);
+        _viewModel.OpenStreamChoicesCommand.Execute(video);
+        await _repository.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.WasLive, null);
+        _viewModel.StreamChoices!.Alarm = 1;
+        await _viewModel.SaveStreamChoicesCommand.ExecuteAsync(null);
         _viewModel.IsActionError.Should().BeTrue();
-        (await _repository.GetByIdAsync(video.Id))!.UsesDefaultAlarm.Should().BeTrue();
+        (await _repository.GetByIdAsync(video.Id))!.LiveActions.Should().Be(LivestreamActions.Default);
+    }
+
+    [Fact]
+    public async Task NotALivestream_CanBeTakenBack()
+    {
+        var video = await _repository.AddAsync(Stream(VideoLiveStatus.Live));
+        _viewModel.Videos.Add(video);
+        await _viewModel.MarkNotLivestreamCommand.ExecuteAsync(video);
+        _viewModel.Videos[0].IsWaitingLivestream.Should().BeFalse();
+        _viewModel.Videos[0].IsLiveStatusCorrected.Should().BeTrue();
+        await _viewModel.MarkLivestreamCommand.ExecuteAsync(_viewModel.Videos[0]);
+        _viewModel.Videos[0].IsWaitingLivestream.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CancelAllAlerts_SaysHowManyStreams()
+    {
+        await _viewModel.CancelAllStreamAlertsCommand.ExecuteAsync(null);
+        _viewModel.ActionResult.Should().Contain("no upcoming or live streams");
+        await _repository.AddAsync(Stream(VideoLiveStatus.Upcoming));
+        await _viewModel.CancelAllStreamAlertsCommand.ExecuteAsync(null);
+        _viewModel.ActionResult.Should().Contain("1 streams");
+    }
+
+    [Fact]
+    public async Task FinishRecording_WithNothingRecorded_SaysSo()
+    {
+        await _viewModel.FinishRecordingCommand.ExecuteAsync(Stream(VideoLiveStatus.Live));
+        _viewModel.IsActionError.Should().BeTrue();
+        _viewModel.ActionResult.Should().Contain("Nothing was recorded");
     }
 
     [Fact]

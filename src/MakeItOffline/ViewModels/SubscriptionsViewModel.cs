@@ -1437,6 +1437,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         EditUrlsText = playlist.Url;
         EditUrlsError = string.Empty;
+        EditFeed(playlist.FeedUrl, LivestreamFeedReader.DefaultFeed(playlist));
         EditingUrlPlaylist = playlist;
     }
 
@@ -1456,6 +1457,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         try
         {
             var address = EditUrlsText.Trim();
+            await _subscriptionService.SetPlaylistFeedAsync(playlist.Id, EditedFeed);
             await _subscriptionService.UpdatePlaylistUrlAsync(playlist.Id, address);
             playlist.Url = address;
             playlist.PlaylistId = SubscriptionUrls.PlaylistIdOf(address);
@@ -1471,6 +1473,46 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             _logger.LogError(ex, "Could not save the URL of PlaylistId={PlaylistId}", playlist.Id);
             EditUrlsError = Loc.F("DownloadRules.CouldNotSave", ex.Message);
+        }
+    }
+
+    /// <summary>The feed read for new livestreams, in the dialog that edits the addresses.</summary>
+    [ObservableProperty]
+    private string _editFeedText = string.Empty;
+
+    private string _defaultFeed = string.Empty;
+
+    /// <summary>The feed to save; null while it is the site's own, so that it follows a changed address.</summary>
+    private string? EditedFeed => string.Equals(EditFeedText.Trim(), _defaultFeed, StringComparison.OrdinalIgnoreCase) ? null : EditFeedText;
+
+    private void EditFeed(string? feed, string? defaultFeed)
+    {
+        _defaultFeed = defaultFeed ?? string.Empty;
+        EditFeedText = feed ?? _defaultFeed;
+    }
+
+    [RelayCommand]
+    private void ResetEditedFeed() => EditFeedText = _defaultFeed;
+
+    [RelayCommand]
+    private void OpenEditedFeed()
+    {
+        var address = EditFeedText.Trim();
+        if (!SubscriptionUrls.IsWebAddress(address))
+        {
+            EditUrlsError = Loc.T("Subscriptions.EnterFeedUrl");
+            return;
+        }
+
+        try
+        {
+            _logger.LogInformation("Feed opened in the browser: {Url}", address);
+            SystemShell.Start(new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not open the feed {Url}", address);
+            EditUrlsError = ex.Message;
         }
     }
 
@@ -1498,6 +1540,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             new { Action = "EditChannelUrls", ChannelId = channel.Id, ChannelName = channel.Name });
         EditUrlsText = string.Join(Environment.NewLine, channel.AllUrls);
         EditUrlsError = string.Empty;
+        EditFeed(channel.FeedUrl, LivestreamFeedReader.DefaultFeed(channel));
         EditingUrlsChannel = channel;
     }
 
@@ -1520,6 +1563,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         try
         {
+            await _subscriptionService.SetChannelFeedAsync(channel.Id, EditedFeed);
             var saved = await _subscriptionService.UpdateChannelUrlsAsync(channel.Id, Channel.ParseUrls(EditUrlsText));
             EditingUrlsChannel = null;
             EditUrlsError = string.Empty;

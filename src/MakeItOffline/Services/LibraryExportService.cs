@@ -941,6 +941,7 @@ public class LibraryExportService : ILibraryExportService
             DownloadProfileName = channel.DownloadProfileId is int profileId && profileNameMap.TryGetValue(profileId, out var profileName)
                 ? profileName
                 : channel.DownloadProfile?.Name,
+            FeedUrl = channel.FeedUrl,
             DownloadFolder = channel.DownloadFolder,
             ExtraUrls = channel.ExtraUrls,
             VpnRoute = channel.VpnRoute,
@@ -975,6 +976,7 @@ public class LibraryExportService : ILibraryExportService
                 .Where(pv => videoUrlMap.ContainsKey(pv.VideoId))
                 .Select(pv => videoUrlMap[pv.VideoId])
                 .ToList(),
+            FeedUrl = playlist.FeedUrl,
             DownloadFolder = playlist.DownloadFolder,
             VpnRoute = playlist.VpnRoute,
             FileNames = playlist.FileNames,
@@ -1171,6 +1173,7 @@ public class LibraryExportService : ILibraryExportService
         channel.LastChecked = export.LastChecked;
         channel.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         channel.CreatedAt = export.CreatedAt;
+        channel.FeedUrl = export.FeedUrl ?? channel.FeedUrl;
         ApplyFolderUrlsAndRoute(export, channel, replace: true);
     }
 
@@ -1227,6 +1230,7 @@ public class LibraryExportService : ILibraryExportService
         playlist.LastChecked = export.LastChecked;
         playlist.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         playlist.CreatedAt = export.CreatedAt;
+        playlist.FeedUrl = export.FeedUrl ?? playlist.FeedUrl;
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder))
             playlist.DownloadFolder = export.DownloadFolder;
         if (!string.IsNullOrWhiteSpace(export.VpnRoute))

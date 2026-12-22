@@ -1119,7 +1119,7 @@ public class SubscriptionServiceTests : IDisposable
         saved.DownloadFolder.Should().Be("/videos");
         saved.VpnRoute.Should().Be("West");
         saved.IsSubscribed.Should().BeTrue();
-        saved.PlaylistVideos.Single().Video.FilePath.Should().Be("/videos/Saved.mp4");
+        (await _context.PlaylistVideos.AsNoTracking().Include(pv => pv.Video).SingleAsync(pv => pv.PlaylistId == playlist.Id)).Video.FilePath.Should().Be("/videos/Saved.mp4");
         (await _playlistRepository.GetByPlaylistIdAsync("Old")).Should().BeNull();
 
         await _service.UpdatePlaylistUrlAsync(playlist.Id, "https://example.org/series/1");
@@ -1700,7 +1700,7 @@ public class SubscriptionServiceTests : IDisposable
         await RunPlaylistCheckAsync(service, check, playlist.Id);
 
         (await _service.GetAllPlaylistSubscriptionsAsync()).Single().VideoCount.Should().Be(2);
-        (await _playlistRepository.GetByIdAsync(playlist.Id))!.PlaylistVideos.Should().HaveCount(2);
+        (await _context.PlaylistVideos.CountAsync(pv => pv.PlaylistId == playlist.Id)).Should().Be(2);
     }
 
     [Theory]

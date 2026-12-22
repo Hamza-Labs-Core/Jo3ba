@@ -45,8 +45,8 @@ public partial class LibraryViewModel
     public string LivestreamQueueQuestion => LivestreamToQueue == null
         ? string.Empty
         : LivestreamToQueue.LiveStatus == VideoLiveStatus.Upcoming
-            ? $"\"{LivestreamToQueue.Title}\" has not started ({LivestreamToQueue.LiveBadge}). A download now would fail. Record it when it starts instead?"
-            : $"\"{LivestreamToQueue.Title}\" is live now. A download now would save it unfinished. Record it instead?";
+            ? Loc.F("Library.QueueUpcomingStream", LivestreamToQueue.Title, LivestreamToQueue.LiveBadge ?? string.Empty)
+            : Loc.F("Library.QueueLiveStream", LivestreamToQueue.Title);
 
     /// <summary>"Record now" for a live stream, "Record when it starts" for an upcoming one.</summary>
     public string RecordChoiceLabel => LivestreamToQueue?.LiveStatus == VideoLiveStatus.Upcoming ? Loc.T("Library.RecordWhenItStarts") : Loc.T("Library.RecordNow");
@@ -102,45 +102,125 @@ public partial class LibraryViewModel
         LivestreamToQueue = null;
     }
 
-    [RelayCommand]
-    private Task EnableStreamAlarmAsync(Video video) => SetStreamAlarmAsync(video, true);
+    /// <summary>The choices of one stream, while their dialog is open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStreamChoicesOpen))]
+    private StreamChoicesViewModel? _streamChoices;
+
+    public bool IsStreamChoicesOpen => StreamChoices != null;
 
     [RelayCommand]
-    private Task MuteStreamAlarmAsync(Video video) => SetStreamAlarmAsync(video, false);
+    private void OpenStreamChoices(Video? video)
+    {
+        if (video != null)
+            StreamChoices = new StreamChoicesViewModel(video);
+    }
 
     [RelayCommand]
-    private Task ResetStreamAlarmAsync(Video video) => SetStreamAlarmAsync(video, null);
+    private void CloseStreamChoices() => StreamChoices = null;
 
-    private async Task SetStreamAlarmAsync(Video video, bool? enabled)
+    [RelayCommand]
+    private async Task SaveStreamChoicesAsync()
+    {
+        if (StreamChoices is not { } choices)
+            return;
+
+        var video = choices.Video;
+        try
+        {
+            var actions = choices.ToActions();
+            var saved = await _videoRepository.SetLivestreamActionsAsync(video.Id, actions);
+            _logger.LogInformation("Livestream choices: VideoId={VideoId}, Saved={Saved}, Actions={Actions}", video.Id, saved, actions);
+            StreamChoices = null;
+            await ReplaceRowAsync(video);
+            if (!saved)
+                ShowResult(Loc.T("Library.StreamAlreadyEnded"), isError: true);
+            else if (actions != LivestreamActions.Default && (video.DontCheck || CurrentSettings?.Livestreams.Watch == false))
+                ShowResult(Loc.T("Library.StreamChoicesNeedChecks"));
+            else
+                ShowResult(Loc.T("Library.StreamChoicesSaved"));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not save the livestream choices of video {VideoId}", video.Id);
+            ShowResult(Loc.F("Library.StreamChoicesNotSaved", ex.Message), isError: true);
+        }
+    }
+
+    /// <summary>Turns off the alerts, recordings and downloads of every stream watched now (Tartube's "Cancel all livestream alerts").</summary>
+    [RelayCommand]
+    private async Task CancelAllStreamAlertsAsync()
+    {
+        try
+        {
+            var count = await _videoRepository.CancelLivestreamActionsAsync();
+            _logger.LogInformation("All livestream alerts cancelled: Streams={Count}", count);
+            ShowResult(count == 0 ? Loc.T("Library.NoStreamAlerts") : Loc.F("Library.StreamAlertsCancelled", count));
+            if (count > 0)
+                await LoadPageAsync(CurrentPage);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not cancel the livestream alerts");
+            ShowResult(Loc.F("Library.StreamChoicesNotSaved", ex.Message), isError: true);
+        }
+    }
+
+    [RelayCommand]
+    private Task MarkNotLivestreamAsync(Video? video) => CorrectLiveStatusAsync(video, isStream: false);
+
+    [RelayCommand]
+    private Task MarkLivestreamAsync(Video? video) => CorrectLiveStatusAsync(video, isStream: true);
+
+    private async Task CorrectLiveStatusAsync(Video? video, bool isStream)
     {
         if (video == null)
             return;
 
         try
         {
-            var saved = await _videoRepository.SetLivestreamAlarmAsync(video.Id, enabled);
-            var current = await _videoRepository.GetByIdAsync(video.Id);
-            var index = Videos.IndexOf(video);
-            if (current != null && index >= 0)
-                Videos[index] = current;
-
-            if (!saved)
-                ShowResult(Loc.T("Library.AlarmNoLongerUpcoming"), isError: true);
-            else if (enabled == true && (video.DontCheck || CurrentSettings?.Livestreams.Watch == false))
-                ShowResult(Loc.T("Library.AlarmNeedsChecks"));
-            else
-                ShowResult(Loc.T(enabled switch
-                {
-                    true => "Library.AlarmEnabled",
-                    false => "Library.AlarmMuted",
-                    null => "Library.AlarmReset"
-                }));
+            await _videoRepository.CorrectLiveStatusAsync(video.Id, isStream);
+            _logger.LogInformation("Live status corrected: VideoId={VideoId}, IsStream={IsStream}", video.Id, isStream);
+            await ReplaceRowAsync(video);
+            ShowResult(Loc.F(isStream ? "Library.NowAStream" : "Library.NowNotAStream", video.Title));
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not change the alarm for video {VideoId}", video.Id);
-            ShowResult(Loc.T("Library.AlarmSaveFailed"), isError: true);
+            _logger.LogError(ex, "Could not correct the live status of video {VideoId}", video.Id);
+            ShowResult(Loc.F("Library.StreamChoicesNotSaved", ex.Message), isError: true);
         }
+    }
+
+    /// <summary>Keeps what an interrupted recording left as the video's file.</summary>
+    [RelayCommand]
+    private async Task FinishRecordingAsync(Video? video)
+    {
+        if (video == null || Recorder is not { } recorder)
+            return;
+
+        try
+        {
+            var file = await recorder.FinishAsync(video);
+            await ReplaceRowAsync(video);
+            if (file == null)
+                ShowResult(Loc.F("Library.NothingToFinish", video.Title), isError: true);
+            else
+                ShowResult(Loc.F("Library.RecordingKept", file));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not finish the recording of {Url}", video.Url);
+            ShowResult(Loc.F("Library.CouldNotFinishRecording", ex.Message), isError: true);
+        }
+    }
+
+    /// <summary>Shows the video as it is saved now in its row.</summary>
+    private async Task ReplaceRowAsync(Video video)
+    {
+        var current = await _videoRepository.GetByIdAsync(video.Id);
+        var index = Videos.IndexOf(video);
+        if (current != null && index >= 0)
+            Videos[index] = current;
     }
 
     /// <summary>Record (live) or Record when it starts (upcoming), from the video's menu.</summary>
@@ -153,7 +233,7 @@ public partial class LibraryViewModel
 
         if (!video.IsWaitingLivestream)
         {
-            ShowResult($"\"{video.Title}\" is not an upcoming or live stream, so there is nothing to record.", isError: true);
+            ShowResult(Loc.F("Library.NothingToRecord", video.Title), isError: true);
             return;
         }
 
@@ -173,7 +253,7 @@ public partial class LibraryViewModel
             }
 
             ShowResult(video.LiveStatus == VideoLiveStatus.Upcoming
-                ? $"\"{video.Title}\" will be recorded when it starts. See Queue → Downloads."
+                ? Loc.F("Library.WillBeRecorded", video.Title)
                 : Loc.F("Library.RecordingSeeQueueDownloads", video.Title));
         }
         catch (Exception ex)

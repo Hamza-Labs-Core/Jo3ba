@@ -110,6 +110,36 @@ internal sealed class VideoThumbnailSaver
     }
 
     /// <summary>
+    /// The text at a web address, read through the same route as the pictures; null when it cannot be read or no VPN
+    /// route answers (it is then never read directly).
+    /// </summary>
+    public async Task<string?> ReadTextAsync(string url, string? vpnRoute, string? workingRoute, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeLimit);
+        Uri? proxy = null;
+        if (VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways))
+        {
+            proxy = await FindProxyAsync(vpnRoute, workingRoute, limit.Token);
+            if (proxy == null)
+            {
+                _logger.LogWarning("Not read: no VPN route answers. Route={Route}, Url={Url}", vpnRoute ?? VpnRoutes.Default, url);
+                return null;
+            }
+        }
+
+        using var client = new HttpClient(_createHandler(proxy)) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBytes };
+        using var response = await client.GetAsync(url, limit.Token);
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("Not read: {Url}, Status={Status}", url, response.StatusCode);
+            return null;
+        }
+
+        return await response.Content.ReadAsStringAsync(limit.Token);
+    }
+
+    /// <summary>
     /// The proxy of the first route that answers. Takes no lease: a few pictures do not disturb a download on the
     /// same connection, and waiting for a free one could hold the check up for as long as a download takes.
     /// </summary>

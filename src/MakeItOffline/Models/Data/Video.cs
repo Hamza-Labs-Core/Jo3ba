@@ -139,17 +139,44 @@ public class Video
     /// <summary>Null follows the global livestream alarm setting.</summary>
     public bool? LiveAlarmOverride { get; set; }
 
+    /// <summary>Notify when this stream starts; null follows the settings. This and the next three are set only by
+    /// <see cref="Data.Repositories.IVideoRepository.SetLivestreamActionsAsync"/>.</summary>
+    public bool? LiveNotifyOverride { get; set; }
+
+    /// <summary>Open this stream in the browser when it starts; null follows the settings.</summary>
+    public bool? LiveOpenOverride { get; set; }
+
+    /// <summary>Record this stream when it starts; null follows the settings.</summary>
+    public bool? LiveRecordOverride { get; set; }
+
+    /// <summary>Download the finished video when this stream ends; null follows the settings.</summary>
+    public bool? LiveDownloadOverride { get; set; }
+
+    /// <summary>
+    /// "Not a livestream" was chosen for it: checks and the watcher no longer take it for a stream, whatever the site says.
+    /// </summary>
+    public bool IsLiveStatusCorrected { get; set; }
+
     [NotMapped]
     public bool IsUpcoming => LiveStatus == VideoLiveStatus.Upcoming;
 
+    /// <summary>An upcoming or live stream, or an ended one the site is still processing.</summary>
     [NotMapped]
-    public bool UsesDefaultAlarm => LiveAlarmOverride == null;
+    public bool IsWatchedLivestream => LiveStatus is VideoLiveStatus.Upcoming or VideoLiveStatus.Live or VideoLiveStatus.PostLive;
 
+    /// <summary>Whether its menu has the Livestream part.</summary>
     [NotMapped]
-    public bool HasAlarm => LiveAlarmOverride == true;
+    public bool HasLivestreamMenu => IsWatchedLivestream || HasUnfinishedRecording || IsLiveStatusCorrected;
 
+    /// <summary>Its own choices for when it starts and ends.</summary>
     [NotMapped]
-    public bool IsAlarmMuted => LiveAlarmOverride == false;
+    public LivestreamActions LiveActions =>
+        new(LiveNotifyOverride, LiveAlarmOverride, LiveOpenOverride, LiveRecordOverride, LiveDownloadOverride);
+
+    /// <summary>A recording that stopped early and left an unfinished file, which "Finish recording" can keep.</summary>
+    [NotMapped]
+    public bool HasUnfinishedRecording => LiveRecording != LiveRecordingState.None && LiveRecording != LiveRecordingState.Complete &&
+        !IsDownloaded && !string.IsNullOrEmpty(PartialFilePath);
 
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live"; null for an ordinary video.</summary>
     [NotMapped]

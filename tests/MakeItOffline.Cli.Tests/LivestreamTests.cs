@@ -124,24 +124,27 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task UpcomingStream_AlarmCanBeSetMutedAndResetInTheLibrary()
+    public async Task UpcomingStream_ChoicesAndCorrectionInTheLibrary()
     {
         const string id = "upcomingalm";
         await LiveSeeds.AddLivestreamAsync(app, id, VideoLiveStatus.Upcoming);
         try
         {
             await ShowInLibraryAsync(id);
-            await app.RunAsync("menu", $"{List} >> row:{id}", "Stream alarm", "Sound an alarm");
-            await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id))?.LiveAlarmOverride == true,
-                "the list enables just this stream's alarm");
+            await app.RunAsync("menu", $"{List} >> row:{id}", "Livestream", "Alerts and recording…");
+            await app.RunAsync("set", "Sound an alarm when it starts", "On");
+            await app.RunAsync("set", "Record it when it starts", "Off");
+            await app.RunAsync("click", "#StreamChoicesDialog >> button:Save");
+            await AppFixture.EventuallyAsync(async () => await LiveSeeds.FindAsync(app, id) is { LiveAlarmOverride: true, LiveRecordOverride: false },
+                "the list saves this stream's choices");
             await app.RunAsync("click", "Toggle between list and gallery view");
             await app.RunAsync("wait", $"#GalleryScrollViewer >> row:{id}");
-            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{id}", "Stream alarm", "Mute this stream");
-            await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id))?.LiveAlarmOverride == false,
-                "the gallery mutes the alarm");
-            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{id}", "Stream alarm", "Use global setting");
-            await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id)) is { LiveAlarmOverride: null },
-                "the stream follows the global alarm again");
+            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{id}", "Livestream", "Not a livestream");
+            await AppFixture.EventuallyAsync(async () => await LiveSeeds.FindAsync(app, id) is { IsLiveStatusCorrected: true, LiveStatus: VideoLiveStatus.NotLive },
+                "the gallery turns it into an ordinary video");
+            await app.RunAsync("menu", $"#GalleryScrollViewer >> row:{id}", "Livestream", "It is a livestream after all");
+            await AppFixture.EventuallyAsync(async () => await LiveSeeds.FindAsync(app, id) is { IsLiveStatusCorrected: false, LiveStatus: VideoLiveStatus.Upcoming },
+                "and back");
         }
         finally
         {

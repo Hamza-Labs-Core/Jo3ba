@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -429,6 +430,11 @@ public partial class VideoRepository : IVideoRepository
         context.Entry(video).State = EntityState.Modified;
         // A check or metadata update may have loaded this video before the alarm was changed.
         context.Entry(video).Property(v => v.LiveAlarmOverride).IsModified = false;
+        context.Entry(video).Property(v => v.LiveNotifyOverride).IsModified = false;
+        context.Entry(video).Property(v => v.LiveOpenOverride).IsModified = false;
+        context.Entry(video).Property(v => v.LiveRecordOverride).IsModified = false;
+        context.Entry(video).Property(v => v.LiveDownloadOverride).IsModified = false;
+        context.Entry(video).Property(v => v.IsLiveStatusCorrected).IsModified = false;
         // Only HoldOlderVideosAsync changes it
         context.Entry(video).Property(v => v.IsHeldOlderVideo).IsModified = false;
         // Only SaveListOrderAsync and SetListedDatesIfMissingAsync change these
@@ -812,7 +818,7 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.DownloadedAt >= since),
                 g.Count(v => v.ChannelId == null && v.FolderId == null),
                 g.Count(v => v.IsMissing),
-                g.Count(v => v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)),
+                g.Count(v => (v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)) || v.FileRemovedAt != null),
                 g.Count(v => v.IsArchived),
                 g.Count(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live),
                 g.Count(v => v.ClipOfVideoId != null),
@@ -1062,28 +1068,61 @@ public partial class VideoRepository : IVideoRepository
         _cacheService?.InvalidateGroup("counts");
     }
 
-    public async Task<bool> SetLivestreamAlarmAsync(int videoId, bool? enabled)
+    public async Task<bool> SetLivestreamActionsAsync(int videoId, LivestreamActions actions) =>
+        await SaveLivestreamActionsAsync(v => v.Id == videoId, actions) > 0;
+
+    public Task<int> CancelLivestreamActionsAsync() => SaveLivestreamActionsAsync(v => true, LivestreamActions.Off);
+
+    private async Task<int> SaveLivestreamActionsAsync(Expression<Func<Video, bool>> which, LivestreamActions actions)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var changed = await context.Videos
-            .Where(v => v.Id == videoId && v.LiveStatus == VideoLiveStatus.Upcoming)
-            .ExecuteUpdateAsync(s => s.SetProperty(v => v.LiveAlarmOverride, enabled));
+            .Where(which)
+            .Where(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live || v.LiveStatus == VideoLiveStatus.PostLive)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.LiveNotifyOverride, actions.Notify)
+                .SetProperty(v => v.LiveAlarmOverride, actions.Alarm)
+                .SetProperty(v => v.LiveOpenOverride, actions.OpenInBrowser)
+                .SetProperty(v => v.LiveRecordOverride, actions.Record)
+                .SetProperty(v => v.LiveDownloadOverride, actions.DownloadWhenEnded));
         if (changed > 0)
             _cacheService?.InvalidateGroup("videos");
+        return changed;
+    }
+
+    public async Task<bool> CorrectLiveStatusAsync(int videoId, bool isStream)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var status = isStream ? VideoLiveStatus.Upcoming : VideoLiveStatus.NotLive;
+        var changed = await context.Videos.Where(v => v.Id == videoId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.IsLiveStatusCorrected, !isStream)
+                .SetProperty(v => v.LiveStatus, status)
+                .SetProperty(v => v.LiveStatusChangedAt, (DateTime?)DateTime.UtcNow));
+        if (changed > 0)
+        {
+            _cacheService?.InvalidateGroup("videos");
+            _cacheService?.InvalidateGroup("counts");
+        }
+
         return changed > 0;
     }
 
-    public async Task<(bool Changed, bool? AlarmOverride)> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt)
+    public async Task<(bool Changed, LivestreamActions Actions)> UpdateLiveStatusAsync(int videoId, VideoLiveStatus status, DateTime? startsAt)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var video = await context.Videos.FirstOrDefaultAsync(v => v.Id == videoId);
         if (video == null)
-            return (false, null);
+            return (false, LivestreamActions.Default);
+
+        // "Not a livestream" was chosen, perhaps while the caller was looking at the site
+        if (video.IsLiveStatusCorrected)
+            return (false, video.LiveActions);
 
         var changed = video.LiveStatus != status;
         var start = startsAt ?? video.LiveStartsAt;
         if (!changed && video.LiveStartsAt == start)
-            return (false, video.LiveAlarmOverride);
+            return (false, video.LiveActions);
 
         video.LiveStatus = status;
         video.LiveStartsAt = start;
@@ -1092,7 +1131,7 @@ public partial class VideoRepository : IVideoRepository
         await context.SaveChangesAsync();
 
         _cacheService?.InvalidateGroup("videos");
-        return (changed, video.LiveAlarmOverride);
+        return (changed, video.LiveActions);
     }
 
     public async Task<bool> SetUploadDateIfMissingAsync(int videoId, DateTime uploadDate)
@@ -1209,7 +1248,13 @@ public partial class VideoRepository : IVideoRepository
         _cacheService?.InvalidateGroup("videos");
     }
 
-    public async Task<IReadOnlyList<Video>> GetWatchedLivestreamsAsync(int limit)
+    public Task<IReadOnlyList<Video>> GetWatchedLivestreamsAsync(int limit) => FindLivestreamsAsync(limit,
+        v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live || v.LiveStatus == VideoLiveStatus.PostLive);
+
+    public async Task<Video?> GetLivestreamAsync(int videoId) =>
+        (await FindLivestreamsAsync(1, v => v.Id == videoId)).FirstOrDefault();
+
+    private async Task<IReadOnlyList<Video>> FindLivestreamsAsync(int limit, Expression<Func<Video, bool>> which)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var switches = await FolderSwitches.LoadAsync(context);
@@ -1220,8 +1265,7 @@ public partial class VideoRepository : IVideoRepository
             .Where(v => !v.DontCheck && (v.FolderId == null || !blocked.Contains(v.FolderId.Value)) &&
                 (v.Channel == null || v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)) &&
                 !v.PlaylistVideos.Any(link => link.Playlist.LibraryFolderId != null && blocked.Contains(link.Playlist.LibraryFolderId.Value)))
-            .Where(v => v.LiveStatus == VideoLiveStatus.Upcoming || v.LiveStatus == VideoLiveStatus.Live ||
-                        v.LiveStatus == VideoLiveStatus.PostLive)
+            .Where(which)
             .OrderBy(v => v.LiveStartsAt == null)
             .ThenBy(v => v.LiveStartsAt)
             .ThenBy(v => v.Id)
