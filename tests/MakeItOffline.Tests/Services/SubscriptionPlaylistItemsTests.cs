@@ -67,7 +67,9 @@ public sealed class SubscriptionPlaylistItemsTests : IDisposable
 
         await CheckChannelAsync(service, check, channel.Id);
 
-        var fetch = runner.FetchCalls.Should().ContainSingle().Subject.Options!;
+        // The channel's plain address is first asked for its tabs, which this one does not have
+        runner.FetchCalls.Should().HaveCount(2);
+        var fetch = runner.FetchCalls[1].Options!;
         YtDlpArgs.Values(fetch, "--playlist-items").Should().Equal("1,3,5-7");
         YtDlpArgs.Values(fetch, "--playlist-start").Should().BeEmpty();
         YtDlpArgs.Values(fetch, "--playlist-end").Should().BeEmpty();

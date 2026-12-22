@@ -276,8 +276,21 @@ public sealed class TemporaryVideosTests : IDisposable
     }
 
     [Fact]
+    public void ClosingShouldOpenTheFolder_OnlyWhenAskedFor_NotEmptied_AndWithAFileInIt()
+    {
+        var settings = new AppSettings { OpenTemporaryOnExit = true, EmptyTemporaryOnExit = false };
+        _temporary.ShouldOpenOnExit(settings).Should().BeFalse("there is no folder yet");
+        MakeFile(Path.Combine(TemporaryFolder, "Channel", "Talk.mp4"));
+
+        _temporary.ShouldOpenOnExit(settings).Should().BeTrue();
+        _temporary.ShouldOpenOnExit(new AppSettings { OpenTemporaryOnExit = true }).Should().BeFalse("the folder is emptied instead");
+        _temporary.ShouldOpenOnExit(new AppSettings { EmptyTemporaryOnExit = false }).Should().BeFalse();
+    }
+
+    [Fact]
     public void Settings_ShouldEmptyTheTemporaryFolderByDefault()
     {
         new AppSettings().EmptyTemporaryOnExit.Should().BeTrue();
+        new AppSettings().OpenTemporaryOnExit.Should().BeFalse();
     }
 }

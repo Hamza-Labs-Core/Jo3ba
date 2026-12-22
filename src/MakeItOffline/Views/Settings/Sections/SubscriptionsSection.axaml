@@ -45,6 +45,20 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.AlsoForPlaylists}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.StopPlaylistCheckAfterKnownVideos}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.TrackRemoved}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.TrackRemovedDescription}"
+                             Keywords="missing removed deleted videos uploader channel playlist check mark">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.TrackRemoved}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.TrackRemovedVideos}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.TrackRemovedDays}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.TrackRemovedDaysDescription}"
+                             Keywords="missing removed days old upload age">
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.TrackRemovedDays}" Width="120"
+                           Minimum="0" Maximum="36500" Increment="1" FormatString="0"
+                           IsEnabled="{Binding Settings.TrackRemovedVideos}"
+                           Value="{Binding Settings.TrackRemovedWithinDays}"/>
+        </settings:SettingRow>
 
         <!-- Batch limits: Download All, a schedule run or a rule's downloads stop as a whole -->
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Settings.Subscriptions.StopEachBatch}"/>

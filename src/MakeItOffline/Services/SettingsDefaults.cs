@@ -30,6 +30,7 @@ public static class SettingsDefaults
                 settings.ConfirmBeforeClearQueue = defaults.ConfirmBeforeClearQueue;
                 settings.ConfirmBeforeDeleteTagOrCollection = defaults.ConfirmBeforeDeleteTagOrCollection;
                 settings.ConfirmBeforeDeleteRuleOrSchedule = defaults.ConfirmBeforeDeleteRuleOrSchedule;
+                settings.ConfirmBeforeMoveVideos = defaults.ConfirmBeforeMoveVideos;
                 settings.ContinuousScrollMode = defaults.ContinuousScrollMode;
                 settings.EnableHoverPreview = defaults.EnableHoverPreview;
                 settings.LibraryCardSize = defaults.LibraryCardSize;
@@ -113,6 +114,8 @@ public static class SettingsDefaults
                 settings.SubscriptionBackgroundChecks = defaults.SubscriptionBackgroundChecks;
                 settings.StopCheckAfterKnownVideos = defaults.StopCheckAfterKnownVideos;
                 settings.StopPlaylistCheckAfterKnownVideos = defaults.StopPlaylistCheckAfterKnownVideos;
+                settings.TrackRemovedVideos = defaults.TrackRemovedVideos;
+                settings.TrackRemovedWithinDays = defaults.TrackRemovedWithinDays;
                 settings.BatchStopAfterVideos = defaults.BatchStopAfterVideos;
                 settings.BatchStopAfterSize = defaults.BatchStopAfterSize;
                 settings.BatchStopSizeUnit = defaults.BatchStopSizeUnit;
@@ -142,6 +145,11 @@ public static class SettingsDefaults
                 settings.Backup.KeepCount = defaults.Backup.KeepCount;
                 settings.PauseDownloadsBelowFreeGb = defaults.PauseDownloadsBelowFreeGb;
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
+                settings.OpenTemporaryOnExit = defaults.OpenTemporaryOnExit;
+                settings.MoveFilesWithLibraryFolder = defaults.MoveFilesWithLibraryFolder;
+                settings.FileMatchMethod = defaults.FileMatchMethod;
+                settings.FileMatchCharacters = defaults.FileMatchCharacters;
+                settings.Clips = defaults.Clips;
                 settings.AutoDeleteEnabled = defaults.AutoDeleteEnabled;
                 settings.AutoDeleteOlderThanDays = defaults.AutoDeleteOlderThanDays;
                 settings.AutoDeleteOnlyWatched = defaults.AutoDeleteOnlyWatched;

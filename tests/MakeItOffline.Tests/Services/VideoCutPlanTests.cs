@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using FluentAssertions;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using Xunit;
 
@@ -103,6 +104,44 @@ public sealed class VideoCutPlanTests
     {
         VideoCutPlan.ClipTitle(" Intro ", "Video", new TimeRange(S(0), S(5))).Should().Be("Intro");
         VideoCutPlan.ClipTitle(null, "Video", new TimeRange(S(5), S(65))).Should().Be("Video (0:05-1:05)");
+    }
+
+    [Theory]
+    [InlineData(ClipNameFormat.NumberTitle, "02 Intro", "02 Show (0.05-0.10)")]
+    [InlineData(ClipNameFormat.Number, "02", "02")]
+    [InlineData(ClipNameFormat.Title, "Intro", "Show (0.05-0.10)")]
+    [InlineData(ClipNameFormat.TitleNumber, "Intro 02", "Show (0.05-0.10) 02")]
+    [InlineData(ClipNameFormat.VideoNumber, "Show 02", "Show 02")]
+    [InlineData(ClipNameFormat.VideoTitle, "Show Intro", "Show (0.05-0.10)")]
+    [InlineData(ClipNameFormat.VideoNumberTitle, "Show 02 Intro", "Show 02 (0.05-0.10)")]
+    [InlineData(ClipNameFormat.VideoTitleNumber, "Show Intro 02", "Show (0.05-0.10) 02")]
+    public void ClipFileName_ShouldFollowTheChosenFormat(ClipNameFormat format, string titled, string untitled)
+    {
+        var range = new TimeRange(S(5), S(10));
+        VideoCutPlan.ClipFileName(2, "Intro", "Show", range, ".mp4", format).Should().Be(titled + ".mp4");
+        VideoCutPlan.ClipFileName(2, null, "Show", range, ".mp4", format).Should().Be(untitled + ".mp4");
+    }
+
+    [Fact]
+    public void ClipFileName_WithLongTitles_ShouldKeepTheNumber_AndWholeCharacters()
+    {
+        var range = new TimeRange(S(0), S(1));
+        var name = VideoCutPlan.ClipFileName(7, new string('x', 300), new string('v', 300), range, ".mp4", ClipNameFormat.VideoTitleNumber);
+        name.Should().EndWith("x 07.mp4").And.HaveLength(80 + 1 + 80 + 3 + 4);
+
+        var emoji = VideoCutPlan.ClipFileName(1, new string('x', 119) + "\U0001F600\U0001F600", "v", range, ".mp4", ClipNameFormat.Title);
+        emoji.Should().Be(new string('x', 119) + ".mp4", "half an emoji is not a valid file name");
+    }
+
+    [Fact]
+    public void ClipsFolder_ShouldFollowTheChosenPlace()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "show", "Episode 1.mp4");
+        var downloads = Path.Combine(Path.GetTempPath(), "downloads");
+        VideoCutPlan.ClipsFolder(file, ClipDestination.FolderBesideVideo, downloads).Should().Be(VideoCutPlan.ClipsFolder(file));
+        VideoCutPlan.ClipsFolder(file, ClipDestination.WithVideo, downloads).Should().Be(Path.GetDirectoryName(file));
+        VideoCutPlan.ClipsFolder(file, ClipDestination.ClipsFolder, downloads).Should().Be(Path.Combine(downloads, "Video clips"));
+        VideoCutPlan.ClipsFolder(file, ClipDestination.ClipsFolderPerVideo, downloads).Should().Be(Path.Combine(downloads, "Video clips", "Episode 1"));
     }
 
     [Fact]

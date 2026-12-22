@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -26,19 +27,56 @@ public static class VideoCutPlan
         return Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(sourceFile)} - clips");
     }
 
-    /// <summary>
-    /// A clip's file name: its number, then its title (or the video's title and the times when it has none), and the
-    /// video's extension. Safe on every system.
-    /// </summary>
-    public static string ClipFileName(int number, string? clipTitle, string videoTitle, TimeRange range, string extension)
+    /// <summary>The folder clips of a video go to, as chosen in Settings; <paramref name="downloadFolder"/> holds the Video clips folder.</summary>
+    public static string ClipsFolder(string sourceFile, ClipDestination destination, string downloadFolder) => destination switch
     {
-        var name = string.IsNullOrWhiteSpace(clipTitle)
-            ? $"{videoTitle} ({FileTime(range.Start)}-{FileTime(range.End)})"
-            : clipTitle;
+        ClipDestination.WithVideo => Path.GetDirectoryName(Path.GetFullPath(sourceFile)) ?? ".",
+        ClipDestination.ClipsFolder => Path.Combine(downloadFolder, SharedFolderName),
+        ClipDestination.ClipsFolderPerVideo => Path.Combine(downloadFolder, SharedFolderName, Path.GetFileNameWithoutExtension(sourceFile)),
+        _ => ClipsFolder(sourceFile)
+    };
+
+    /// <summary>The folder in the download folder that holds clips of all videos (Tartube's Video Clips folder).</summary>
+    public const string SharedFolderName = "Video clips";
+
+    /// <summary>
+    /// A clip's file name as chosen in Settings, by default its number and its title, and the video's extension. A clip
+    /// without a title is named by its times. Safe on every system.
+    /// </summary>
+    public static string ClipFileName(int number, string? clipTitle, string videoTitle, TimeRange range, string extension,
+        ClipNameFormat format = ClipNameFormat.NumberTitle)
+    {
+        var count = $"{number:00}";
+        var times = $"({FileTime(range.Start)}-{FileTime(range.End)})";
+        var untitled = string.IsNullOrWhiteSpace(clipTitle);
+
+        // Each part is shortened by itself, so a long title never cuts off the number behind it
+        var title = Shorten(untitled ? $"{videoTitle} {times}" : clipTitle!, 120);
+        var video = Shorten(videoTitle, 80);
+        var titleAfterVideo = Shorten(untitled ? times : clipTitle!, 80);
+        var name = format switch
+        {
+            ClipNameFormat.Number => count,
+            ClipNameFormat.Title => title,
+            ClipNameFormat.TitleNumber => $"{title} {count}",
+            ClipNameFormat.VideoNumber => $"{video} {count}",
+            ClipNameFormat.VideoTitle => $"{video} {titleAfterVideo}",
+            ClipNameFormat.VideoNumberTitle => $"{video} {count} {titleAfterVideo}",
+            ClipNameFormat.VideoTitleNumber => $"{video} {titleAfterVideo} {count}",
+            _ => $"{count} {title}"
+        };
+        return name + extension;
+    }
+
+    private static string Shorten(string name, int length)
+    {
         var safe = SafeFileName(name);
-        if (safe.Length > 120)
-            safe = safe[..120].TrimEnd(' ', '.');
-        return $"{number:00} {safe}{extension}";
+        if (safe.Length <= length)
+            return safe;
+        // Not in the middle of a character that takes two places, such as an emoji
+        if (char.IsHighSurrogate(safe[length - 1]))
+            length--;
+        return safe[..length].TrimEnd(' ', '.');
     }
 
     /// <summary>The title of a clip in the library: its own, or the video's with the times.</summary>

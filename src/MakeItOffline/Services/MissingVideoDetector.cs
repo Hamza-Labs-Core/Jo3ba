@@ -39,6 +39,9 @@ public static class MissingVideoDetector
     public const string MissingOnDiskReason = "File not found on disk";
     public const string UnavailableOnlineReason = "Removed or unavailable online";
 
+    /// <summary>Downloaded, but its channel or playlist no longer lists it.</summary>
+    public const string RemovedFromListReason = "No longer listed by its channel or playlist";
+
     private static readonly string[] UnavailableErrorNeedles =
     [
         "video unavailable",

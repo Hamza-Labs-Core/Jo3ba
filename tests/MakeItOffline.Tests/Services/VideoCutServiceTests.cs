@@ -31,6 +31,8 @@ public sealed class VideoCutServiceTests : IDisposable
     private readonly string _file;
     private readonly FakeFfmpeg _ffmpeg = new();
     private readonly FakeMediaTool _tool = new();
+    private readonly AppSettings _settings = new();
+    private readonly List<string> _shown = [];
     private readonly VideoCutService _service;
     private readonly Video _video;
 
@@ -65,7 +67,7 @@ public sealed class VideoCutServiceTests : IDisposable
             context.SaveChanges();
         }
 
-        _service = new VideoCutService(_factory, new AppSettings(), _tool, _ffmpeg);
+        _service = new VideoCutService(_factory, _settings, _tool, _ffmpeg) { ShowFile = _shown.Add };
     }
 
     public void Dispose()
@@ -135,6 +137,116 @@ public sealed class VideoCutServiceTests : IDisposable
         (await _service.CreateClipsAsync(missing, [new VideoTimestamp(S(0), S(5), "a")], false)).Problems.Single().Message
             .Should().Contain("no file");
         _ffmpeg.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateClips_ShouldUseTheChosenNamesPlaceAndTitle_AndOpenTheFolderWhenAsked()
+    {
+        _settings.DownloadFolder = Path.Combine(_folder, "downloads");
+        _settings.Clips = new ClipSettings
+        {
+            NameFormat = ClipNameFormat.VideoNumberTitle,
+            Destination = ClipDestination.ClipsFolderPerVideo,
+            UntitledName = " Part ",
+            OpenFolder = true
+        };
+
+        var result = await _service.CreateClipsAsync(_video, [new VideoTimestamp(S(0), S(30), "Intro"), new VideoTimestamp(S(30), S(40), "")], false);
+
+        var folder = Path.Combine(_folder, "downloads", "Video clips", "My show");
+        result.Folder.Should().Be(folder);
+        result.Made.Select(m => m.FilePath).Should().Equal(Path.Combine(folder, "My show 01 Intro.mp4"), Path.Combine(folder, "My show 02 Part.mp4"));
+        result.Made[1].Title.Should().Be("Part");
+        _shown.Should().Equal(result.Made[0].FilePath);
+    }
+
+    [Fact]
+    public async Task CreateClips_BesideTheVideoWithTheSameName_ShouldNeverReplaceTheVideo()
+    {
+        _settings.Clips = new ClipSettings { NameFormat = ClipNameFormat.Title, Destination = ClipDestination.WithVideo };
+
+        var result = await _service.CreateClipsAsync(_video, [new VideoTimestamp(S(0), S(30), "My show")], false);
+
+        result.Made.Single().FilePath.Should().Be(Path.Combine(_folder, "My show (2).mp4"));
+        File.ReadAllBytes(_file).Should().Equal(Original);
+        _shown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateClips_Stopped_ShouldKeepTheClipsThatAreDoneInTheLibrary_AndDeleteTheUnfinishedOne()
+    {
+        using var cancel = new CancellationTokenSource();
+        _ffmpeg.OnCall = () => { if (_ffmpeg.Calls.Count == 2) cancel.Cancel(); };
+
+        var result = await _service.CreateClipsAsync(_video,
+            [new VideoTimestamp(S(0), S(10), "One"), new VideoTimestamp(S(10), S(20), "Two"), new VideoTimestamp(S(20), S(30), "Three")],
+            false, null, cancel.Token);
+
+        result.Made.Select(m => m.Title).Should().Equal("One");
+        result.Problems.Should().ContainSingle().Which.Message.Should().Be("Stopped after 1 of 3 clips.");
+        (await ReloadAsync(result.Made[0].VideoId)).FilePath.Should().Be(result.Made[0].FilePath);
+        Directory.GetFiles(result.Folder!).Select(f => Path.GetFileName(f)).Should().Equal("01 One.mp4");
+    }
+
+    [Fact]
+    public async Task SplitDownload_ShouldCutAtTheSitesChapters_OnlyOnce()
+    {
+        _settings.Clips = new ClipSettings { ExactCuts = true, OpenFolder = true };
+
+        var first = await _service.SplitDownloadAsync(_video, [new VideoTimestamp(S(0), S(50), "First half"), new VideoTimestamp(S(50), null, "Second half")]);
+
+        first!.Made.Select(m => m.Title).Should().Equal("First half", "Second half");
+        _ffmpeg.Calls.Should().OnlyContain(c => c.Contains("-crf"));
+        _shown.Should().BeEmpty("many downloads would open many folders");
+
+        (await _service.SplitDownloadAsync(_video, [new VideoTimestamp(S(0), S(50), "First half")])).Should().BeNull("its clips are still there");
+        foreach (var clip in first.Made)
+            File.Delete(clip.FilePath);
+        (await _service.SplitDownloadAsync(_video, [])).Should().NotBeNull("the clips are gone, and the description has times");
+    }
+
+    [Fact]
+    public async Task SplitDownload_ShouldPreferSavedTimestamps_AndDoNothingWithoutAny()
+    {
+        _video.Timestamps = VideoTimestamps.Serialize([new VideoTimestamp(S(5), S(15), "Mine")]);
+        (await _service.SplitDownloadAsync(_video, [new VideoTimestamp(S(0), S(50), "Site")]))!.Made.Single().Title.Should().Be("Mine");
+
+        _video.Timestamps = null;
+        _video.Description = "no times here";
+        _video.Id = 999;
+        (await _service.SplitDownloadAsync(_video, [])).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SavedSlices_ShouldStayWithTheVideo_UntilTheyAreCutOut()
+    {
+        await _service.SaveSlicesAsync(_video.Id, [new VideoTimestamp(S(0), S(10), "advert")]);
+        _video.Slices = (await ReloadAsync(_video.Id)).Slices;
+        VideoTimestamps.Deserialize(_video.Slices).Should().Equal(new VideoTimestamp(S(0), S(10), "advert"));
+
+        _ffmpeg.FailCall = 0;
+        (await _service.RemoveSlicesAsync(_video, VideoTimestamps.Deserialize(_video.Slices), false)).Succeeded.Should().BeFalse();
+        (await ReloadAsync(_video.Id)).Slices.Should().NotBeNull("nothing was cut");
+
+        _ffmpeg.FailCall = null;
+        (await _service.RemoveSlicesAsync(_video, VideoTimestamps.Deserialize(_video.Slices), false)).Succeeded.Should().BeTrue();
+        (await ReloadAsync(_video.Id)).Slices.Should().BeNull("the times would now cut something else");
+        _video.Slices.Should().BeNull();
+
+        await _service.SaveSlicesAsync(_video.Id, []);
+        (await ReloadAsync(_video.Id)).Slices.Should().BeNull();
+    }
+
+    [Fact]
+    public void SponsorBlockParts_ShouldBeReadFromTheInfoJson_WithoutSinglePoints()
+    {
+        const string json = """
+            {"chapters":[{"start_time":0,"end_time":5,"title":"x"}],
+             "sponsorblock_chapters":[{"start_time":3.5,"end_time":9,"title":"Sponsor","category":"sponsor"},
+                                      {"start_time":20,"end_time":20,"title":"Highlight","type":"poi"}]}
+            """;
+        VideoTimestamps.SponsorBlockFromInfoJson(json).Should().Equal(new VideoTimestamp(S(3.5), S(9), "Sponsor"));
+        VideoTimestamps.SponsorBlockFromInfoJson("{}").Should().BeEmpty();
     }
 
     [Fact]

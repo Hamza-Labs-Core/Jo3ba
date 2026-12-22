@@ -14,19 +14,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource SecondaryBackgroundBrush}">
 
-    <Window.Styles>
-        <!-- Every value can be selected and copied: right-click > Copy, or Ctrl+C -->
-        <Style Selector="SelectableTextBlock">
-            <Setter Property="ContextFlyout">
-                <MenuFlyout>
-                    <MenuItem Header="{DynamicResource Loc.Common.Copy}" Command="{Binding $parent[SelectableTextBlock].Copy, x:DataType=SelectableTextBlock}"
-                              InputGesture="Ctrl+C" />
-                    <MenuItem Header="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding $parent[SelectableTextBlock].SelectAll, x:DataType=SelectableTextBlock}"
-                              InputGesture="Ctrl+A" />
-                </MenuFlyout>
-            </Setter>
-        </Style>
-    </Window.Styles>
+    <!-- Every value can be selected and copied: right-click > Copy, or Ctrl+C -->
 
     <Grid Margin="20">
         <Grid.RowDefinitions>

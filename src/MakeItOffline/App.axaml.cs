@@ -30,6 +30,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Behaviors.CopyMenu.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -320,7 +321,10 @@ public partial class App : Application
             sp.GetRequiredService<ICredentialService>(),
             sp.GetRequiredService<IVpnGatewayManager>(),
             sp.GetRequiredService<IProfileRepository>(),
-            sp.GetRequiredService<IMirrorService>()));
+            sp.GetRequiredService<IMirrorService>())
+        {
+            CutService = sp.GetRequiredService<IVideoCutService>()
+        });
         services.AddSingleton<IThemeService, ThemeService>();
 
         // The library's Temporary folder (Tartube: Temporary Videos), emptied when the app closes
@@ -520,6 +524,8 @@ public partial class App : Application
             if (!settings.EmptyTemporaryOnExit)
             {
                 Log.Information("The Temporary folder is kept: emptying it when Jo3ba closes is off in Settings");
+                if (temporary.ShouldOpenOnExit(settings))
+                    FolderOpener.Open(temporary.Folder);
                 return;
             }
 

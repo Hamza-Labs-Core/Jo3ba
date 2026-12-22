@@ -134,7 +134,16 @@ public static class VideoTimestamps
     }
 
     /// <summary>The <c>chapters</c> of a yt-dlp .info.json (start_time, end_time, title). Empty when there are none.</summary>
-    public static IReadOnlyList<VideoTimestamp> FromInfoJson(string? json)
+    public static IReadOnlyList<VideoTimestamp> FromInfoJson(string? json) => ReadChapters(json, "chapters");
+
+    /// <summary>
+    /// The parts SponsorBlock marked in a yt-dlp .info.json (<c>sponsorblock_chapters</c>, written when downloads mark
+    /// them). Single points, such as the highlight, are not parts and are left out.
+    /// </summary>
+    public static IReadOnlyList<VideoTimestamp> SponsorBlockFromInfoJson(string? json) =>
+        ReadChapters(json, "sponsorblock_chapters").Where(t => t.End != null).ToList();
+
+    private static IReadOnlyList<VideoTimestamp> ReadChapters(string? json, string name)
     {
         if (string.IsNullOrWhiteSpace(json))
             return [];
@@ -143,7 +152,7 @@ public static class VideoTimestamps
         {
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
-                !document.RootElement.TryGetProperty("chapters", out var chapters) || chapters.ValueKind != JsonValueKind.Array)
+                !document.RootElement.TryGetProperty(name, out var chapters) || chapters.ValueKind != JsonValueKind.Array)
                 return [];
 
             var list = new List<VideoTimestamp>();
@@ -166,14 +175,20 @@ public static class VideoTimestamps
     }
 
     /// <summary>The <c>chapters</c> of the video's .info.json, read from disk. Empty when there is no file or no chapters.</summary>
-    public static IReadOnlyList<VideoTimestamp> FromInfoJsonFile(string? path)
+    public static IReadOnlyList<VideoTimestamp> FromInfoJsonFile(string? path) => ReadInfoJsonFile(path, FromInfoJson);
+
+    /// <summary>The parts SponsorBlock marked, from the video's .info.json. Empty when there is no file or no parts.</summary>
+    public static IReadOnlyList<VideoTimestamp> SponsorBlockForVideo(Video video) =>
+        ReadInfoJsonFile(video.InfoJsonPath ?? InfoJsonBeside(video.FilePath), SponsorBlockFromInfoJson);
+
+    private static IReadOnlyList<VideoTimestamp> ReadInfoJsonFile(string? path, Func<string?, IReadOnlyList<VideoTimestamp>> read)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return [];
 
         try
         {
-            return FromInfoJson(File.ReadAllText(path));
+            return read(File.ReadAllText(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -200,6 +215,13 @@ public static class VideoTimestamps
         if (described.Count > 0)
             return (described, TimestampSource.Description);
         return (Array.Empty<VideoTimestamp>(), TimestampSource.None);
+    }
+
+    /// <summary>The timestamps in the video's details, not the saved ones: its .info.json chapters, else its description's.</summary>
+    public static IReadOnlyList<VideoTimestamp> FromVideoDetails(Video video)
+    {
+        var chapters = FromInfoJsonFile(video.InfoJsonPath ?? InfoJsonBeside(video.FilePath));
+        return chapters.Count > 0 ? chapters : FromDescription(video.Description);
     }
 
     /// <summary>The <c>.info.json</c> yt-dlp writes next to a video file, when it is there.</summary>

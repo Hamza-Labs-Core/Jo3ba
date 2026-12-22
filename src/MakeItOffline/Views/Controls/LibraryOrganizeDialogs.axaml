@@ -274,5 +274,40 @@
         </StackPanel>
       </Border>
     </Border>
+
+    <!-- Videos dropped on a library folder (asked while the setting is on) -->
+    <Border x:Name="MoveVideosDialog"
+            Background="{DynamicResource OverlayBackgroundBrush}"
+            IsVisible="{Binding IsMoveVideosConfirmOpen}">
+      <Border Classes="Dialog"
+              Width="440"
+              VerticalAlignment="Center"
+              HorizontalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.MoveVideosHeading}"
+                     FontSize="17"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding VideosPendingMove.Question, FallbackValue=''}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding VideosPendingMove.Note, FallbackValue=''}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <TextBlock Text="{DynamicResource Loc.LibraryOrganizeDialogs.MoveVideosNote}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8">
+            <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.DontMoveVideos}"
+                    Command="{Binding CancelMoveVideosCommand}" />
+            <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.MoveVideos}"
+                    Classes="PrimaryButton"
+                    Command="{Binding ConfirmMoveVideosCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
   </Panel>
 </UserControl>

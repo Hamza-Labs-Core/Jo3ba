@@ -317,5 +317,11 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteRuleOrSchedule}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeDeleteRuleOrSchedule}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.MoveVideos}"
+                             Description="{DynamicResource Loc.General.MoveVideosHint}"
+                             Keywords="confirm prompt dialog move drag drop video folder skip ask">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.MoveVideos}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.ConfirmBeforeMoveVideos}"/>
+        </settings:SettingRow>
     </StackPanel>
 </UserControl>

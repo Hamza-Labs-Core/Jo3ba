@@ -54,6 +54,16 @@ public interface IVideoRepository
     Task<Video?> GetByIdForEditAsync(int id);
     Task<Video?> GetByUrlAsync(string url);
 
+    /// <summary>
+    /// Compares the downloaded videos of a channel or playlist with its whole list on the site: those marked
+    /// <see cref="Services.MissingVideoDetector.RemovedFromListReason"/> that are listed again lose the mark, and with
+    /// <paramref name="markRemoved"/> those no longer listed get it.
+    /// </summary>
+    /// <param name="listedIds">The video IDs in the list, without deleted and private placeholders.</param>
+    /// <param name="uploadedSince">Only mark videos uploaded at this time or later; null marks videos of any age.</param>
+    Task<(int Removed, int Back)> CompareWithListAsync(
+        int? channelId, int? playlistId, IReadOnlySet<string> listedIds, bool markRemoved, DateTime? uploadedSince);
+
     /// <summary>Finds the library copy for a flat listing and records newly unavailable entries.</summary>
     Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null);
 

@@ -225,9 +225,10 @@ public sealed class UiDriver
             "label" => ElementFinder.GetLabels(control).FirstOrDefault() ?? string.Empty,
             "kind" => ElementFinder.GetKind(control),
             "tooltip" => ToolTip.GetTip(control)?.ToString() ?? string.Empty,
+            "tooltip-open" => ToolTip.GetIsOpen(control) ? "yes" : "no",
             "selectable" => control is SelectableTextBlock or TextBox ? "yes" : "no",
             "hover" => control.IsPointerOver ? "yes" : "no",
-            var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind, tooltip, bounds, selectable or hover.")
+            var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind, tooltip, tooltip-open, bounds, selectable or hover.")
         };
     }
 

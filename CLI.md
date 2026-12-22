@@ -28,7 +28,7 @@ Exit codes: `0` done, `1` could not be done (with the reason), `2` the applicati
 | `windows`, `close [window]`, `resize <w> <h> [--window <title>]` | `mio close "About"` |
 | `tree [selector] [--all] [--window <title>]` | List what can be used, with references `e1`, `e2`, ... |
 | `text [selector] [--window <title>]`, `rows [selector]` | Read the screen, or its lists |
-| `get <selector> [enabled\|label\|kind\|tooltip\|bounds\|selectable\|hover]` | `mio get Save enabled` |
+| `get <selector> [enabled\|label\|kind\|tooltip\|tooltip-open\|bounds\|selectable\|hover]` | `mio get Save enabled` |
 | `options <selector>` | The choices of a drop-down |
 | `click`, `doubleclick <selector>` | `mio click "row:2 >> Retry"` |
 | `hover <selector>`, `leave` | Show what only appears under the mouse. `click` does it by itself when needed |

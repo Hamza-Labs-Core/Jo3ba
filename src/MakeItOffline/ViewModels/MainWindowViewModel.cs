@@ -1636,6 +1636,8 @@ public partial class MainWindowViewModel : ViewModelBase
         CurrentView = "Library";
         CurrentContentViewModel = _libraryViewModel;
         _ = _libraryViewModel.RefreshSystemViewCountsAsync();
+        // Playlists may have been added to the channel shown
+        _ = _libraryViewModel.LoadChannelPlaylistsAsync();
     }
 
     /// <summary>Shows a finished download in the Library: all channels, searched by its title.</summary>

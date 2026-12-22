@@ -12,6 +12,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
+using FileMatchMethod = MakeItOffline.Avalonia.Models.FileMatchMethod;
+using FileMatchRule = MakeItOffline.Avalonia.Models.FileMatchRule;
+
 namespace MakeItOffline.Tests.Services;
 
 public class FileScannerServiceTests : IDisposable
@@ -67,6 +70,40 @@ public class FileScannerServiceTests : IDisposable
         result.Success.Should().BeFalse();
         result.ErrorMessage.Should().Contain("Directory not found");
     }
+
+    [Theory]
+    [InlineData(FileMatchMethod.Automatic, 10, true, false, false)]
+    [InlineData(FileMatchMethod.Exact, 10, false, false, false)]
+    [InlineData(FileMatchMethod.FirstCharacters, 12, false, true, false)]
+    [InlineData(FileMatchMethod.IgnoreLastCharacters, 5, false, false, true)]
+    public async Task ScanAndMatchFilesAsync_ShouldCompareNamesByTheRule(
+        FileMatchMethod method, int characters, bool held, bool sameStart, bool sameButTheEnd)
+    {
+        _context.Videos.AddRange(new[] { "Same title", "Garden walk", "Steam engines explained", "Bridge building 2019", "Episode part 01", "Episode part 02" }
+            .Select((title, i) => new Video { Url = $"https://www.youtube.com/watch?v=rule000000{i}", Title = title, Status = DownloadStatus.Queued, CreatedAt = DateTime.UtcNow }));
+        await _context.SaveChangesAsync();
+        foreach (var name in new[] { "Same title", "My Garden walk in spring", "Steam enginer notes", "Bridge building (HD)", "Episode part 03" })
+            await File.WriteAllTextAsync(Path.Combine(_downloadsDir, name + ".mp4"), name);
+
+        var result = await new FileScannerService(_context, rule: new FileMatchRule(method, characters)).ScanAndMatchFilesAsync(_downloadsDir);
+
+        result.Success.Should().BeTrue();
+        var found = await _context.Videos.Where(v => v.FilePath != null).ToDictionaryAsync(v => v.Title, v => Path.GetFileNameWithoutExtension(v.FilePath));
+        found["Same title"].Should().Be("Same title", "the whole name always matches");
+        found.ContainsKey("Garden walk").Should().Be(held);
+        found.ContainsKey("Steam engines explained").Should().Be(sameStart);
+        found.ContainsKey("Bridge building 2019").Should().Be(sameStart || sameButTheEnd);
+        found.Keys.Should().NotContain(k => k.StartsWith("Episode"), "two videos fit the one file");
+    }
+
+    [Theory]
+    [InlineData(FileMatchMethod.FirstCharacters, 5, "Holiday", "Holid")]
+    [InlineData(FileMatchMethod.FirstCharacters, 50, "Holiday", "Holiday")]
+    [InlineData(FileMatchMethod.IgnoreLastCharacters, 3, "Holiday", "Holi")]
+    [InlineData(FileMatchMethod.IgnoreLastCharacters, 7, "Holiday", null)]
+    [InlineData(FileMatchMethod.Exact, 3, "Holiday", "Holiday")]
+    public void FileMatchRule_KeyOf(FileMatchMethod method, int characters, string name, string? key) =>
+        new FileMatchRule(method, characters).KeyOf(name).Should().Be(key);
 
     [Fact]
     public async Task ScanAndMatchFilesAsync_ShouldMatchExactNormalizedAndFuzzyFilesWithThumbnails()

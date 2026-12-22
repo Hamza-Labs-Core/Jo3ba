@@ -39,6 +39,10 @@ public partial class DownloadService
             ? $"{match.Groups["option"].Value}{match.Groups["between"].Value}***"
             : match.Value));
 
+    /// <summary>A yt-dlp command for a terminal, with passwords hidden.</summary>
+    internal static string CommandText(YoutubeDLSharp.Options.OptionSet options, string url, string first = "") =>
+        "> yt-dlp " + HideSecrets($"{first}{options.Escaped().ToString().Trim()} -- \"{YtDlpCommandLine.EscapeValue(url)}\"");
+
     // yt-dlp also takes the start of a long option's name; hiding one value too many does no harm
     private static bool IsSecret(string option) => SecretOptions.Any(secret => option.Length > 2 && option.StartsWith("--", StringComparison.Ordinal)
         ? secret.StartsWith(option, StringComparison.Ordinal)

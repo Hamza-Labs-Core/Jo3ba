@@ -218,7 +218,8 @@ public partial class FileScannerViewModel : ObservableObject
                 {
                     using var activity = new LibraryActivity();
                     await using var context = CreateContext();
-                    var scannerService = new FileScannerService(context, _scannerLogger);
+                    var scannerService = new FileScannerService(context, _scannerLogger,
+                        Models.FileMatchRule.From(App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings));
                     return await scannerService.ScanAndMatchFilesAsync(
                         DownloadsPath,
                         progress,

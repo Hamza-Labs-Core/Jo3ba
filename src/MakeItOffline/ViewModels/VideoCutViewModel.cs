@@ -41,7 +41,8 @@ public partial class VideoCutViewModel : ObservableObject
         Watermark = Loc.T(IsClips ? "Clips.ClipsWatermark" : "Clips.SlicesWatermark");
         HasFile = !string.IsNullOrWhiteSpace(video.FilePath) && File.Exists(video.FilePath);
         HasFFmpeg = service.IsFFmpegAvailable();
-        _text = IsClips ? VideoTimestamps.ToText(TimestampsWithEnds()) : string.Empty;
+        _text = VideoTimestamps.ToText(IsClips ? TimestampsWithEnds() : VideoTimestamps.Deserialize(video.Slices));
+        _reEncode = service.ExactCuts;
         _statusText = !HasFile ? Loc.T("Clips.NoFile") : !HasFFmpeg ? Loc.T("Clips.NoFFmpeg") : string.Empty;
     }
 
@@ -77,6 +78,8 @@ public partial class VideoCutViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertTimestampsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertSponsorBlockCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveSlicesCommand))]
     private bool _isBusy;
 
     /// <summary>What is being done, or what was done.</summary>
@@ -113,26 +116,73 @@ public partial class VideoCutViewModel : ObservableObject
         ErrorMessage = null;
     }
 
-    /// <summary>Creates the clips, or removes the slices, written in the text.</summary>
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private async Task RunAsync()
+    /// <summary>Adds the parts SponsorBlock marked when the video was downloaded to the slices, without repeating one.</summary>
+    [RelayCommand(CanExecute = nameof(CanInsertTimestamps))]
+    private void InsertSponsorBlock()
+    {
+        var found = VideoTimestamps.SponsorBlockForVideo(Video);
+        if (found.Count == 0)
+        {
+            ErrorMessage = Loc.T("Clips.NoSponsorBlock");
+            return;
+        }
+
+        var lines = Text.Replace("\r\n", "\n").Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+        lines.AddRange(VideoTimestamps.ToText(found).Split('\n').Where(l => !lines.Contains(l)));
+        Text = string.Join("\n", lines);
+        ErrorMessage = null;
+    }
+
+    /// <summary>Keeps the slices with the video, to cut them out another time; an empty text forgets them.</summary>
+    [RelayCommand(CanExecute = nameof(CanInsertTimestamps))]
+    private async Task SaveSlicesAsync()
+    {
+        if (ReadParts() is not { } parts)
+            return;
+
+        ErrorMessage = null;
+        try
+        {
+            await _service.SaveSlicesAsync(Video.Id, parts);
+            Video.Slices = parts.Count == 0 ? null : VideoTimestamps.Serialize(parts);
+            StatusText = parts.Count == 0 ? Loc.T("Clips.SlicesForgotten") : Loc.F("Clips.SlicesSaved", parts.Count);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not save the slices of video {VideoId}", Video.Id);
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    /// <summary>The parts written in the text; null, with the reason shown, when a line cannot be used.</summary>
+    private IReadOnlyList<VideoTimestamp>? ReadParts()
     {
         var parts = VideoTimestamps.ParseText(Text, out var errors);
         if (errors.Count > 0)
         {
             ErrorMessage = VideoTimestampsViewModel.LineErrors(errors);
-            return;
-        }
-
-        if (parts.Count == 0)
-        {
-            ErrorMessage = Loc.T(IsClips ? "Clips.NoClipsChosen" : "Clips.NoSlicesChosen");
-            return;
+            return null;
         }
 
         if (IsSlices && parts.FirstOrDefault(p => p.End == null) is { } open)
         {
             ErrorMessage = Loc.F("Clips.SliceNeedsEnd", VideoTimestamps.FormatTime(open.Start));
+            return null;
+        }
+
+        return parts;
+    }
+
+    /// <summary>Creates the clips, or removes the slices, written in the text.</summary>
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private async Task RunAsync()
+    {
+        if (ReadParts() is not { } parts)
+            return;
+
+        if (parts.Count == 0)
+        {
+            ErrorMessage = Loc.T(IsClips ? "Clips.NoClipsChosen" : "Clips.NoSlicesChosen");
             return;
         }
 

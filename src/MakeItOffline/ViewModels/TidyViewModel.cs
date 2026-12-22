@@ -36,7 +36,8 @@ public sealed partial class TidyRow : ObservableObject
         TidyItemKind.FileMissing => Loc.T("Tidy.KindFileMissing"),
         TidyItemKind.NoThumbnail => Loc.T("Tidy.KindNoThumbnail"),
         TidyItemKind.NoMetadata => Loc.T("Tidy.KindNoMetadata"),
-        TidyItemKind.DeleteFile => Loc.T("Tidy.KindDelete"),
+        TidyItemKind.DeleteFile or TidyItemKind.DeleteArchive => Loc.T("Tidy.KindDelete"),
+        TidyItemKind.ConvertFile => Loc.T("Tidy.KindConvert"),
         _ => Loc.T("Tidy.KindMove")
     };
 
@@ -106,6 +107,12 @@ public sealed partial class TidyViewModel : ObservableObject
     [ObservableProperty]
     private bool _deleteAnnotations;
 
+    [ObservableProperty]
+    private bool _convertWebp;
+
+    [ObservableProperty]
+    private bool _deleteDownloadArchive;
+
     public ObservableCollection<TidyRow> Rows { get; } = [];
 
     [ObservableProperty]
@@ -152,7 +159,9 @@ public sealed partial class TidyViewModel : ObservableObject
         Thumbnails = ActionAt(ThumbnailAction),
         Descriptions = ActionAt(DescriptionAction),
         InfoFiles = ActionAt(InfoFileAction),
-        DeleteAnnotations = DeleteAnnotations
+        DeleteAnnotations = DeleteAnnotations,
+        ConvertWebp = ConvertWebp,
+        DeleteDownloadArchive = DeleteDownloadArchive
     };
 
     private static TidyFileAction ActionAt(int index) =>
@@ -244,8 +253,19 @@ public sealed partial class TidyViewModel : ObservableObject
     private void Apply()
     {
         var changes = SelectedChanges;
-        ConfirmText = Loc.F("Tidy.ConfirmApply", changes.Count(c => c.Kind == TidyItemKind.DeleteFile),
-            changes.Count(c => c.Kind == TidyItemKind.MoveFile));
+        var converts = changes.Count(c => c.Kind == TidyItemKind.ConvertFile);
+        var lines = new List<string>();
+        if (converts < changes.Count)
+        {
+            lines.Add(Loc.F("Tidy.ConfirmApply", changes.Count(c => c.Kind is TidyItemKind.DeleteFile or TidyItemKind.DeleteArchive),
+                changes.Count(c => c.Kind == TidyItemKind.MoveFile)));
+        }
+
+        if (converts > 0)
+            lines.Add(Loc.F("Tidy.ConfirmConvert", converts));
+        if (changes.Any(c => c.Kind == TidyItemKind.DeleteArchive))
+            lines.Add(Loc.T("Tidy.ConfirmArchive"));
+        ConfirmText = string.Join(Environment.NewLine, lines);
         IsConfirmingApply = true;
     }
 
@@ -265,6 +285,7 @@ public sealed partial class TidyViewModel : ObservableObject
             foreach (var row in Rows.Where(r => r.IsChange && r.IsSelected).ToList())
                 Rows.Remove(row);
             StatusText = Loc.F("Tidy.Applied", result.Deleted, result.Moved) +
+                         (result.Converted > 0 ? " " + Loc.F("Tidy.Converted", result.Converted) : string.Empty) +
                          (result.Problems.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Problems) : string.Empty);
             LibraryChanged?.Invoke();
         }

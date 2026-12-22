@@ -702,8 +702,74 @@ public partial class SettingsViewModel : ViewModelBase
     public string? IgnoredMessagesProblem =>
         Services.IgnoredMessages.Validate(Settings.Download.IgnoredMessages, Settings.Download.IgnoredMessagesAreRegex);
 
+    // ===== Library & storage: clips =====
+
+    /// <summary>In the order of <see cref="ClipNameFormat"/>.</summary>
+    public IReadOnlyList<string> ClipNameChoices { get; } =
+    [
+        Loc.T("Settings.Library.ClipNameNumberTitle"), Loc.T("Settings.Library.ClipNameNumber"), Loc.T("Settings.Library.ClipNameTitle"),
+        Loc.T("Settings.Library.ClipNameTitleNumber"), Loc.T("Settings.Library.ClipNameVideoNumber"), Loc.T("Settings.Library.ClipNameVideoTitle"),
+        Loc.T("Settings.Library.ClipNameVideoNumberTitle"), Loc.T("Settings.Library.ClipNameVideoTitleNumber")
+    ];
+
+    public int ClipNameIndex
+    {
+        get => (int)(Settings.Clips ??= new ClipSettings()).NameFormat;
+        set
+        {
+            if (!Enum.IsDefined(typeof(ClipNameFormat), value) || value == ClipNameIndex)
+                return;
+            Settings.Clips.NameFormat = (ClipNameFormat)value;
+            _logger.LogInformation("Clip names: {Format}", Settings.Clips.NameFormat);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>In the order of <see cref="FileMatchMethod"/>.</summary>
+    public IReadOnlyList<string> FileMatchChoices { get; } =
+    [
+        Loc.T("Settings.Library.FileMatchAutomatic"), Loc.T("Settings.Library.FileMatchExact"),
+        Loc.T("Settings.Library.FileMatchFirst"), Loc.T("Settings.Library.FileMatchIgnoreLast")
+    ];
+
+    public int FileMatchIndex
+    {
+        get => (int)Settings.FileMatchMethod;
+        set
+        {
+            if (!Enum.IsDefined(typeof(FileMatchMethod), value) || value == FileMatchIndex)
+                return;
+            Settings.FileMatchMethod = (FileMatchMethod)value;
+            _logger.LogInformation("Scan Files compares names by: {Method}", Settings.FileMatchMethod);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>In the order of <see cref="ClipDestination"/>.</summary>
+    public IReadOnlyList<string> ClipDestinationChoices { get; } =
+    [
+        Loc.T("Settings.Library.ClipPlaceFolderBeside"), Loc.T("Settings.Library.ClipPlaceWithVideo"),
+        Loc.T("Settings.Library.ClipPlaceShared"), Loc.T("Settings.Library.ClipPlaceSharedPerVideo")
+    ];
+
+    public int ClipDestinationIndex
+    {
+        get => (int)(Settings.Clips ??= new ClipSettings()).Destination;
+        set
+        {
+            if (!Enum.IsDefined(typeof(ClipDestination), value) || value == ClipDestinationIndex)
+                return;
+            Settings.Clips.Destination = (ClipDestination)value;
+            _logger.LogInformation("Clip destination: {Destination}", Settings.Clips.Destination);
+            OnPropertyChanged();
+        }
+    }
+
     private void RefreshDownloader()
     {
+        OnPropertyChanged(nameof(ClipNameIndex));
+        OnPropertyChanged(nameof(FileMatchIndex));
+        OnPropertyChanged(nameof(ClipDestinationIndex));
         OnPropertyChanged(nameof(ThumbnailPlacementIndex));
         OnPropertyChanged(nameof(DescriptionPlacementIndex));
         OnPropertyChanged(nameof(InfoJsonPlacementIndex));

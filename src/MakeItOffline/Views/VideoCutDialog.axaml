@@ -36,6 +36,20 @@
                     Command="{Binding InsertTimestampsCommand}"
                     Classes="SecondaryButton"
                     Height="30" Padding="12,4" />
+            <Button AutomationProperties.Name="{DynamicResource Loc.Clips.InsertSponsorBlock}"
+                    Content="{DynamicResource Loc.Clips.InsertSponsorBlock}"
+                    ToolTip.Tip="{DynamicResource Loc.Clips.InsertSponsorBlockTip}"
+                    Command="{Binding InsertSponsorBlockCommand}"
+                    IsVisible="{Binding IsSlices}"
+                    Classes="SecondaryButton"
+                    Height="30" Padding="12,4" />
+            <Button AutomationProperties.Name="{DynamicResource Loc.Clips.SaveSlices}"
+                    Content="{DynamicResource Loc.Clips.SaveSlices}"
+                    ToolTip.Tip="{DynamicResource Loc.Clips.SaveSlicesTip}"
+                    Command="{Binding SaveSlicesCommand}"
+                    IsVisible="{Binding IsSlices}"
+                    Classes="SecondaryButton"
+                    Height="30" Padding="12,4" />
         </StackPanel>
 
         <TextBox Grid.Row="2"

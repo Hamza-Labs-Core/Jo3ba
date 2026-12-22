@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.33] - 2026-12-22
+
+### Added
+
+- **Settings → Library & storage → Clips**: how clips are named (eight formats), where they are saved, a title for
+  clips without one, exact cuts, and opening the folder when they are done.
+- **Remove slices…** keeps a list with the video (**Save list**), and **Insert SponsorBlock parts** adds the parts that
+  were marked when the video was downloaded.
+- A custom download can cut each finished video into clips at its timestamps. The whole video is kept.
+- **Settings → Library & storage → Move files with their library folder**: a video put in a library folder takes its
+  files to the folder of the same name in the download folder.
+- **Settings → Subscriptions → Mark videos removed from a channel or playlist**: a check marks downloaded videos
+  that are no longer listed, up to an age you choose. Their files are kept.
+- **Tidy files…** can convert WebP thumbnails to JPEG and delete the download archive.
+- **Scan Files** can match by the whole name, the first characters, or all but the last characters.
+- Read again or clear the timestamps, and the comments kept for searching, of all videos at once.
+- The Temporary folder can open when Jo3ba closes, when it is not emptied.
+
+### Changed
+
+- Dragging videos onto a library folder asks first. **Settings → General → Confirm before moving dragged videos** turns
+  the question off.
+
+### Fixed
+
+- Stopping **Create clips…** left the clips that were done on disk but not in the library. They are now added, and the
+  unfinished one is deleted.
+- Every icon button has a tooltip, also while it is off. Tooltips were missing on buttons that are off, the up and down
+  arrows of number fields, and the side navigation.
+- Moving a video in or out of the Temporary folder could fail when its saved path used other slashes.
+- Checking a channel saved with its plain address (such as `youtube.com/@name`) found nothing when the channel has
+  several tabs: each tab was skipped as one item. Checks now read the videos of every tab, and a playlist range counts
+  in each tab.
+- A channel's page in the Library lists the channel's playlists. They were not shown there at all.
+- **Copy** was off in the right-click menu of a terminal after selecting text. The menu now has **Copy**, **Copy all**
+  and **Select all**.
+- The terminal shows the yt-dlp command before its output, for downloads and for checks. Passwords are hidden.
+
 ## [1.0.0-beta.32] - 2026-12-22
 
 ### Added

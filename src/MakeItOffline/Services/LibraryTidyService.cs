@@ -49,8 +49,16 @@ public sealed record TidyOptions
     /// <summary>Delete the .annotations.xml files old yt-dlp versions wrote.</summary>
     public bool DeleteAnnotations { get; init; }
 
+    /// <summary>Save WebP thumbnails as JPG, which every program can show.</summary>
+    public bool ConvertWebp { get; init; }
+
+    /// <summary>
+    /// Delete the list of downloaded video IDs yt-dlp keeps (its download archive), so it no longer skips them.
+    /// </summary>
+    public bool DeleteDownloadArchive { get; init; }
+
     public bool ChangesFiles => Thumbnails != TidyFileAction.Keep || Descriptions != TidyFileAction.Keep ||
-                                InfoFiles != TidyFileAction.Keep || DeleteAnnotations;
+                                InfoFiles != TidyFileAction.Keep || DeleteAnnotations || ConvertWebp || DeleteDownloadArchive;
 }
 
 /// <summary>What one line of the Tidy files preview is.</summary>
@@ -72,14 +80,20 @@ public enum TidyItemKind
     DeleteFile,
 
     /// <summary>A file to move to <see cref="TidyItem.Destination"/>.</summary>
-    MoveFile
+    MoveFile,
+
+    /// <summary>A WebP thumbnail to save as the JPG <see cref="TidyItem.Destination"/>.</summary>
+    ConvertFile,
+
+    /// <summary>yt-dlp's download archive, to move to the Recycle Bin or Trash. It belongs to no video.</summary>
+    DeleteArchive
 }
 
 /// <summary>A line of the preview: something found, or a change to make when applied.</summary>
 public sealed record TidyItem(TidyItemKind Kind, int VideoId, string Title, string Path, string? Destination = null)
 {
     /// <summary>A change to a file; the other kinds are only found.</summary>
-    public bool IsChange => Kind is TidyItemKind.DeleteFile or TidyItemKind.MoveFile;
+    public bool IsChange => Kind is TidyItemKind.DeleteFile or TidyItemKind.MoveFile or TidyItemKind.ConvertFile or TidyItemKind.DeleteArchive;
 }
 
 /// <summary>What a scan found.</summary>
@@ -94,7 +108,7 @@ public sealed record TidyPlan(IReadOnlyList<TidyItem> Items, int Videos, int Out
     bool PlayableSkipped = false);
 
 /// <summary>What applying the changes did.</summary>
-public sealed record TidyResult(int Deleted, int Moved, IReadOnlyList<string> Problems);
+public sealed record TidyResult(int Deleted, int Moved, IReadOnlyList<string> Problems, int Converted = 0);
 
 /// <summary>How far a scan is.</summary>
 public readonly record struct TidyProgress(int Checked, int Total);
@@ -102,7 +116,7 @@ public readonly record struct TidyProgress(int Checked, int Total);
 /// <summary>
 /// Tidy files (LI24, Tartube's "Tidy up files"): checks the downloaded videos for unplayable files, files that are gone,
 /// and missing thumbnails or .info.json files, and deletes or moves the thumbnails, descriptions, info files and
-/// annotations saved with them. A scan only lists what it found and what it would change; nothing changes until the
+/// annotations saved with them. It can also save WebP thumbnails as JPG and delete yt-dlp's download archive. A scan only lists what it found and what it would change; nothing changes until the
 /// chosen changes are applied. Only files inside the library's folders (the download folder and the folders of the
 /// channels and playlists) are ever touched: a video whose file is elsewhere is not looked at, and every change is
 /// checked again against the folders when it is applied. Deleted files go to the Recycle Bin or Trash where the system
@@ -120,15 +134,17 @@ public sealed class LibraryTidyService
     private readonly IMediaDetailProbe? _probe;
     private readonly Func<bool> _probeAvailable;
     private readonly IFileTrash _trash;
+    private readonly Func<string?> _archive;
     private readonly ILoggerService _logger;
 
     public LibraryTidyService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, AppSettings settings)
-        : this(contextFactory, () => settings.DownloadFolder, ProbeFor(settings, out var available), available, null, null)
+        : this(contextFactory, () => settings.DownloadFolder, ProbeFor(settings, out var available), available, null, null,
+            () => settings.Download?.DownloadArchiveLocation())
     {
     }
 
     internal LibraryTidyService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, Func<string?> downloadFolder,
-        IMediaDetailProbe? probe, Func<bool>? probeAvailable, IFileTrash? trash, ILoggerService? logger)
+        IMediaDetailProbe? probe, Func<bool>? probeAvailable, IFileTrash? trash, ILoggerService? logger, Func<string?>? archive = null)
     {
         _contextFactory = contextFactory;
         _downloadFolder = downloadFolder;
@@ -136,6 +152,7 @@ public sealed class LibraryTidyService
         _probeAvailable = probeAvailable ?? (() => probe != null);
         _logger = logger ?? LoggerService.ForContext<LibraryTidyService>();
         _trash = trash ?? new FileTrash(_logger);
+        _archive = archive ?? (() => null);
     }
 
     private static IMediaDetailProbe ProbeFor(AppSettings settings, out Func<bool> available)
@@ -220,10 +237,37 @@ public sealed class LibraryTidyService
         var plan = await Task.Run(() => ScanVideosAsync(inside, folders, options, probe, progress, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
+        if (options.DeleteDownloadArchive && FindArchive() is { } archive)
+            plan.Insert(0, new TidyItem(TidyItemKind.DeleteArchive, 0, Loc.T("Tidy.ArchiveTitle"), archive));
+
         _logger.LogInformation(
             "Tidy files: scanned {Videos} videos ({Outside} outside the library's folders) in {Elapsed} ms: {Found} found, {Changes} changes",
             inside.Count, outside, watch.ElapsedMilliseconds, plan.Count(i => !i.IsChange), plan.Count(i => i.IsChange));
         return new TidyPlan(plan, inside.Count, outside, folders, playableSkipped);
+    }
+
+    /// <summary>
+    /// The download archive, when it is there and holds what yt-dlp writes in one ("youtube dQw4w9WgXcQ"): its path can
+    /// be typed in Settings, and another file of the user's is never deleted for it.
+    /// </summary>
+    private string? FindArchive()
+    {
+        try
+        {
+            if (_archive() is not { Length: > 0 } path || !File.Exists(path))
+                return null;
+            var full = Path.GetFullPath(path);
+            var lines = File.ReadLines(full).Where(l => !string.IsNullOrWhiteSpace(l)).Take(20).ToList();
+            if (lines.All(l => l.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 2))
+                return full;
+            _logger.LogWarning("Tidy files: {File} is set as the download archive but does not look like one; it is left alone", full);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            _logger.LogWarning("Tidy files: the download archive could not be read: {Error}", ex.Message);
+        }
+
+        return null;
     }
 
     private sealed record TidyVideo(int Id, string Title, string FilePath, string? ThumbnailFilePath, string? InfoJsonPath, int? DurationSeconds);
@@ -334,18 +378,34 @@ public sealed class LibraryTidyService
             CompanionFilePlacer.Kind.InfoJson => options.InfoFiles,
             _ => TidyFileAction.Keep
         };
-        if (kind == null || action == TidyFileAction.Keep)
+        if (kind == null)
             return null;
         if (action == TidyFileAction.Delete)
             return (TidyItemKind.DeleteFile, null);
 
+        // A thumbnail that is converted and moved goes to its new place in one change
+        if (options.ConvertWebp && kind == CompanionFilePlacer.Kind.Thumbnail && ThumbnailConverter.IsWebp(file))
+        {
+            var place = MoveFor(file, videoFolder, kind.Value, action)?.Destination ?? file;
+            return (TidyItemKind.ConvertFile, Path.ChangeExtension(place, ".jpg"));
+        }
+
+        return MoveFor(file, videoFolder, kind.Value, action);
+    }
+
+    private static (TidyItemKind Kind, string? Destination)? MoveFor(
+        string file, string videoFolder, CompanionFilePlacer.Kind kind, TidyFileAction action)
+    {
+        if (action == TidyFileAction.Keep)
+            return null;
+        var fileName = Path.GetFileName(file);
         var parent = Path.GetDirectoryName(file) ?? string.Empty;
         var inSubFolder = !AppPaths.SamePath(parent, videoFolder);
         if (action == TidyFileAction.MoveToSubFolder)
         {
             return inSubFolder
                 ? null
-                : (TidyItemKind.MoveFile, Path.Combine(videoFolder, CompanionFilePlacer.SubFolderFor(kind.Value), fileName));
+                : (TidyItemKind.MoveFile, Path.Combine(videoFolder, CompanionFilePlacer.SubFolderFor(kind), fileName));
         }
 
         return inSubFolder ? (TidyItemKind.MoveFile, Path.Combine(videoFolder, fileName)) : null;
@@ -403,6 +463,8 @@ public sealed class LibraryTidyService
         _logger.LogInformation("Tidy files: applying {Count} changes", changes.Count);
         var deleted = 0;
         var moved = 0;
+        var converted = 0;
+        var archive = changes.Any(i => i.Kind == TidyItemKind.DeleteArchive) ? FindArchive() : null;
         var problems = new List<string>();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         foreach (var item in changes)
@@ -410,6 +472,20 @@ public sealed class LibraryTidyService
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
+                if (item.Kind == TidyItemKind.DeleteArchive)
+                {
+                    // Not in the library's folders: only the archive the settings name now may go
+                    if (archive == null || !AppPaths.SamePath(archive, item.Path))
+                    {
+                        problems.Add(Loc.F("Tidy.ProblemGone", item.Path));
+                        continue;
+                    }
+
+                    _logger.LogInformation("Tidy files: {Outcome} the download archive {File}", _trash.Delete(archive), archive);
+                    deleted++;
+                    continue;
+                }
+
                 if (!IsInLibrary(item.Path, folders) || (item.Destination != null && !IsInLibrary(item.Destination, folders)))
                 {
                     problems.Add(Loc.F("Tidy.ProblemOutside", item.Path));
@@ -441,6 +517,23 @@ public sealed class LibraryTidyService
                     }
 
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    if (item.Kind == TidyItemKind.ConvertFile)
+                    {
+                        if (!await Task.Run(() => ThumbnailConverter.ToJpeg(item.Path, destination), cancellationToken).ConfigureAwait(false))
+                        {
+                            problems.Add(Loc.F("Tidy.ProblemConvert", item.Path));
+                            _logger.LogWarning("Tidy files: {File} could not be read as a picture; it is left as it is", item.Path);
+                            continue;
+                        }
+
+                        converted++;
+                        // The JPG is there: the record follows it, whatever happens to the WebP file
+                        await FollowAsync(context, item, destination, cancellationToken).ConfigureAwait(false);
+                        _logger.LogInformation("Tidy files: saved {File} as {Destination}; {Outcome} the WebP file",
+                            item.Path, destination, _trash.Delete(item.Path));
+                        continue;
+                    }
+
                     File.Move(item.Path, destination);
                     _logger.LogInformation("Tidy files: moved {File} to {Destination}", item.Path, destination);
                     moved++;
@@ -457,8 +550,9 @@ public sealed class LibraryTidyService
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        _logger.LogInformation("Tidy files: {Deleted} deleted, {Moved} moved, {Problems} problems", deleted, moved, problems.Count);
-        return new TidyResult(deleted, moved, problems);
+        _logger.LogInformation("Tidy files: {Deleted} deleted, {Moved} moved, {Converted} converted, {Problems} problems",
+            deleted, moved, converted, problems.Count);
+        return new TidyResult(deleted, moved, problems, converted);
     }
 
     /// <summary>The video's record of the file now names where it went, or nothing when it was deleted.</summary>

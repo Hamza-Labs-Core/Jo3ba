@@ -72,6 +72,8 @@ public sealed class LibraryOrganizeTests(AppFixture app) : IAsyncLifetime
         try
         {
             await app.RunAsync("drag", $"{List} >> row:A seeded video 03", "treeitem:Drop folder");
+            // Settings → General → Confirm before moving dragged videos
+            await app.RunAsync("click", "#MoveVideosDialog >> button:Move");
 
             await AppFixture.EventuallyAsync(
                 async () => await FolderOfVideoAsync("A seeded video 03") == await FolderIdAsync("Drop folder"),
@@ -85,6 +87,7 @@ public sealed class LibraryOrganizeTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", $"{List} >> row:A seeded video 04 >> checkbox:*");
             await app.RunAsync("click", $"{List} >> row:A seeded video 06 >> checkbox:*");
             await app.RunAsync("drag", $"{List} >> row:A seeded video 06", "treeitem:Drop folder");
+            await app.RunAsync("click", "#MoveVideosDialog >> button:Move");
             await AppFixture.EventuallyAsync(
                 async () => (await app.RunAsync("text", "#LibraryActionResult")).Contains("Added 2 videos"),
                 "both selected videos were dropped",

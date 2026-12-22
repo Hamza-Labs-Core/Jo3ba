@@ -127,6 +127,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:All Videos");
 
         await PlaylistSubscriptionMenuAsync();
+        await ChannelPlaylistsAsync();
         await LibraryFoldersAsync();
         await SearchAndFiltersAsync();
         await DuplicatesAsync();
@@ -226,7 +227,12 @@ internal sealed class Tour(AppFixture app)
 
         await DoAsync("menu", "#VideoListBox >> row:1", "Remove slices…");
         await DoAsync("wait", "button:Close cutting");
+        await DoAsync("click", "button:Insert SponsorBlock parts");
+        await DoAsync("type", "textbox:Clips or slices", "0:00-0:01 Tour");
+        await DoAsync("click", "button:Save list");
         await LookAsync();
+        await DoAsync("type", "textbox:Clips or slices", "");
+        await DoAsync("click", "button:Save list");
         await DoAsync("click", "button:Close cutting");
 
         await DoAsync("menu", "#VideoListBox >> row:1", "Convert format…");
@@ -276,6 +282,32 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "notification");
         await LookAsync();
         await DoAsync("click", "button:Do it");
+    }
+
+    /// <summary>A channel's page lists its playlists: open one, then go back to the whole channel.</summary>
+    private async Task ChannelPlaylistsAsync()
+    {
+        await using var db = app.OpenDatabase();
+        var channel = await db.Channels.FirstAsync(c => c.Name == "Seeded channel");
+        var playlist = new Playlist { Name = "Tour channel playlist", Url = "https://example.com/tour-channel-playlist", ChannelId = channel.Id };
+        db.Playlists.Add(playlist);
+        await db.SaveChangesAsync();
+        try
+        {
+            await DoAsync("open", "library");
+            await DoAsync("click", "item:Seeded channel");
+            await DoAsync("wait", "button:Tour channel playlist");
+            await LookAsync();
+            await DoAsync("click", "button:Tour channel playlist");
+            await DoAsync("wait", "text:Tour channel playlist");
+            await DoAsync("click", "button:Tour channel playlist");
+            await DoAsync("click", "button:All Videos");
+        }
+        finally
+        {
+            db.Playlists.Remove(playlist);
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>Visit both menu states of a standalone playlist without changing the seeded channel.</summary>
@@ -668,6 +700,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "#TidyInfoFileAction", "Leave as they are");
         await DoAsync("set", "#TidyThumbnailAction", "Leave as they are");
         await DoAsync("set", "#TidyDeleteAnnotations", "on");
+        await DoAsync("set", "#TidyConvertWebp", "on");
+        await DoAsync("set", "#TidyDeleteArchive", "on");
+        await LookAsync();
+        await DoAsync("set", "#TidyConvertWebp", "off");
+        await DoAsync("set", "#TidyDeleteArchive", "off");
         // The playable check is off without ffprobe; the runner may have none
         await DoAsync("vm", "set", "Tidy.CanCheckPlayable", "true");
         // Seen while it can be chosen, whatever the runner has installed
@@ -882,6 +919,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "button:Dismiss");
         await LookAsync();
         await DoAsync("click", "button:Dismiss");
+
+        // A video dropped on a folder asks first
+        await DoAsync("vm", "set", "Library.IsLibraryFoldersSectionOpen", "true");
+        await DoAsync("wait", "treeitem:Tour folder");
+        await DoAsync("drag", "#VideoListBox >> row:1", "treeitem:Tour folder");
+        await DoAsync("wait", "#MoveVideosDialog >> button:Move");
+        await LookAsync();
+        await DoAsync("click", "#MoveVideosDialog >> button:Don't move");
+        await DoAsync("wait", "#MoveVideosDialog >> button:Move", "--gone");
+        await DoAsync("vm", "set", "Library.IsLibraryFoldersSectionOpen", "false");
+        await DoAsync("vm", "set", "Library.IsOrganizerOpen", "false");
 
         await DoAsync("click", "#VideoListBox >> row:1 >> checkbox:*");
         await DoAsync("click", "button:Mark as watched");
@@ -1756,6 +1804,7 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "Download YouTube videos from a mirror first", "on");
         await DoAsync("set", "Only videos with subtitles", "on");
+        await DoAsync("set", "Cut each video into clips at its timestamps", "on");
         await LookAsync();
         await DoAsync("click", "button:Remove this custom download");
         await DoAsync("wait", "Custom download name", "--gone");
@@ -1858,6 +1907,18 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Don't check security certificates", "off");
 
         await DoAsync("click", "item:Library & storage");
+        // Clips: how they are named, where they go, and how they are cut
+        await DoAsync("set", "Clip names", "Title (Intro)");
+        await DoAsync("set", "Clips folder", "The video's own folder");
+        await DoAsync("type", "Title for clips without one", "Tour clip");
+        await DoAsync("set", "Exact cuts", "on");
+        await DoAsync("set", "Open the folder when clips are done", "on");
+        await LookAsync();
+        await DoAsync("set", "Clip names", "Number and title (01 Intro)");
+        await DoAsync("set", "Clips folder", "A folder beside the video");
+        await DoAsync("type", "Title for clips without one", "");
+        await DoAsync("set", "Exact cuts", "off");
+        await DoAsync("set", "Open the folder when clips are done", "off");
         await BackupsAsync();
         await StorageAsync();
         // The whole library's download history, per month
@@ -1866,6 +1927,24 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download history period", "Per day");
         await ImportDataAsync();
         await SettingsFileAsync();
+        // Timestamps and comments of every video: each command asks first
+        foreach (var command in new[] { "Clear timestamps", "Read comments again", "Clear comments", "Read timestamps again" })
+        {
+            await DoAsync("click", $"button:{command}");
+            await DoAsync("wait", "button:Do it for all videos");
+            await LookAsync();
+            await DoAsync("click", "button:Keep them as they are");
+            await DoAsync("wait", "button:Do it for all videos", "--gone");
+        }
+
+        await DoAsync("vm", "set", "DatabaseMaintenance.IsReadingDetails", "true");
+        await DoAsync("wait", "button:Stop reading");
+        await LookAsync();
+        await DoAsync("vm", "set", "DatabaseMaintenance.IsReadingDetails", "false");
+        // Scan files: the number belongs to the partial matches only
+        await DoAsync("set", "Match file names to titles", "The first characters");
+        await LookAsync();
+        await DoAsync("set", "Match file names to titles", "Automatic");
         await DoAsync("click", "button:Rebuild search index");
         await DoAsync("wait", "text:Search index rebuilt");
         await DoAsync("click", "button:Check database");

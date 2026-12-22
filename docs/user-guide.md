@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.32.
+This guide covers Jo3ba 1.0.0-beta.33.
 
 ## Contents
 
@@ -142,7 +142,10 @@ downloads. Make them in **Settings → Downloads → Custom downloads** with **A
 - **Wait before each video**: a number of seconds, or a random wait between two numbers;
 - **Only videos with subtitles**: only videos with subtitles made by their creator (auto-generated captions don't
   count), optionally in the languages you type (`en, fr`);
-- **Livestreams**: all videos, leave out livestreams, or only livestreams.
+- **Livestreams**: all videos, leave out livestreams, or only livestreams;
+- **Cut each video into clips at its timestamps**: once a video is downloaded, it is cut at its chapters or the times in
+  its description. The whole video is kept. Videos without timestamps, and those SponsorBlock removed parts from, are
+  not cut.
 
 Choose **Export…** on a custom download to save just that set as a Jo3ba JSON file. On the other
 installation, use **Import…** next to **Add a custom download**. The file keeps the rules and names of
@@ -182,7 +185,8 @@ The Queue has four tabs:
   **Clear Done** and **Clear Queue**, and **Concurrent downloads**.
 - **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs.
   Each one says what it did. A check's operation has **Download All** for the new videos it found.
-- **Terminal**: the live output of yt-dlp and other tools.
+- **Terminal**: the live output of yt-dlp and other tools, after the command that was run (passwords are hidden).
+  Right-click for **Copy**, **Copy all** and **Select all**.
 - **Errors**: failed downloads and failed operations, with **Retry**, **Copy error details** and **Clear Errors**.
 
 Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),
@@ -303,6 +307,9 @@ The Library lists the videos in your library. The left sidebar lists your channe
 such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**,
 **Rename files to the file-name format…** and **Auto-delete…**.
 
+A channel's page lists the channel's **Playlists** above its videos. Click one to see its videos, and click it again to
+go back to the whole channel. Playlists without a channel are in the left sidebar.
+
 ### Views
 
 The strip above the list switches views: **All videos**, **Not downloaded**, **New**, **Continue watching**,
@@ -341,7 +348,8 @@ named `Temporary Videos` inside the download folder.
   are deleted for good (not to the Recycle Bin or Trash). Files outside the folder are never touched. A temporary
   video whose file is somewhere else stays in the library and stops being temporary.
 - To keep the folder's contents when Jo3ba closes, turn off **Settings → Library & storage → Empty the Temporary
-  folder when Jo3ba closes**.
+  folder when Jo3ba closes**. **Open the Temporary folder when Jo3ba closes** can then show it at exit, when it has
+  files.
 
 ### Search and filters
 
@@ -383,7 +391,14 @@ web address, its name and its thumbnail's path, with a line before each video.
 ### Organize
 
 **Organize** opens a drawer with **Library folders**, **Saved searches**, **Tags** and **Collections**. Library
-folders and collections group videos inside the app. Files on disk are not moved.
+folders and collections group videos inside the app. Files on disk are not moved, unless you turn on **Settings →
+Library & storage → Move files with their library folder**: a video put in the library folder "Music › Live" then moves,
+with its thumbnail, subtitles and other files, to `Music/Live` in the download folder. A file is never overwritten; when
+the name is taken there, the video's files stay and Jo3ba says so. Moving a whole library folder into another, or
+renaming one, moves no files.
+
+Dragging videos onto a library folder asks first. To skip the question, turn off **Settings → General → Confirm before
+moving dragged videos**.
 
 Right-click a library folder and choose **Export folder…** to save it on its own: its subfolders, the channels and
 playlists in it and the videos it shows, with their tags and collections. The channels of those videos come too.
@@ -500,11 +515,18 @@ stays empty.
 the lines, one clip a line. A clip without an end runs to the next clip, or to the end of the video. The clips are
 saved in a `<video file name> - clips` folder next to the video, named with their number and title, and added to
 the library: they are in the **Video clips** view, and in the video's channel and library folder. The video itself
-is not changed.
+is not changed. If you stop halfway, the clips that are done stay.
+
+**Settings → Library & storage → Clips** changes the names (for example `My video 01 Intro`), the folder (beside the
+video, the video's own folder, or a **Video clips** folder in the download folder), the title of clips without one,
+whether cuts are exact, and whether the folder opens when the clips are done. To cut every video as it downloads, use a
+[custom download](#custom-downloads) with **Cut each video into clips at its timestamps**.
 
 **Remove slices…** cuts parts out of a downloaded video, such as an advert or an intro: write one slice a line,
 with a start and an end, such as `0:00-0:15 Intro`. **Insert timestamps** fills in the video's timestamps to pick
-from. Jo3ba writes a new file next to the video first, and only then puts it in the video's place. If anything
+from, and **Insert SponsorBlock parts** adds the parts SponsorBlock marked, if the video was downloaded with
+SponsorBlock set to mark segments and its details saved. **Save list** keeps the slices with the video without cutting
+it; they are there the next time you open the window, until they are cut out. Jo3ba writes a new file next to the video first, and only then puts it in the video's place. If anything
 fails, or you close the window while it works, the video stays as it was. The video's length and timestamps are
 updated afterwards.
 
@@ -576,14 +598,18 @@ The **Tools** menu in the Library header has:
 - **Open Folder**: the library folder.
 - **Scan Files**: finds videos of your library that are already on disk and marks them downloaded. It matches by
   video ID first (from the `.info.json` file or `[ID]` in the file name), then by title, and skips unfinished
-  downloads.
+  downloads. **Settings → Library & storage → Scan Files** chooses how names and titles are compared: automatic, the
+  whole name, only the first characters, or all but the last ones. A part that fits several files or videos matches
+  none of them.
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
   contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
   unless you tick **Also delete files**, which asks first.
 - **Tidy files…**: checks the downloaded videos and tidies the files saved with them, like Tartube's Tidy up files.
   It looks for files that cannot be played (with ffprobe, slower), videos whose file is gone, and missing thumbnails
   and `.info.json` files, and it can delete thumbnails, descriptions and info files, or move them into or out of the
-  `.thumbs` and `.data` sub-folders, and delete `.annotations.xml` files. **Scan** lists what it found and what it
+  `.thumbs` and `.data` sub-folders, and delete `.annotations.xml` files. It can also convert WebP thumbnails to JPEG,
+  and delete the download archive (the list yt-dlp uses to skip videos it already has; without it they can be
+  downloaded again). **Scan** lists what it found and what it
   would change; nothing changes until you choose **Apply the chosen changes** and answer the question. Untick a
   change to leave it out. Only files inside the library's folders (the download folder and the folders of your
   channels and playlists) are touched, and deleted files go to the Recycle Bin or Trash.
@@ -718,6 +744,10 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
   check one interval from then.
 - New videos found by a check stay listed as pending until downloaded. **Download Pending (N)** downloads all of
   them. A channel with **Auto-download** on downloads new videos by itself.
+- **Settings → Subscriptions → Mark videos removed from a channel or playlist** marks downloaded videos that a channel or playlist no longer
+  lists, for example because the uploader deleted them. They show in the Library's **Missing** view; their files are
+  kept. Only videos uploaded within the chosen number of days are looked at (0: any age). It is off at first, because
+  every check then reads the whole list, which takes longer. The mark goes away when the video is listed again.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
   downloaded.
 
@@ -1114,6 +1144,10 @@ Switching reloads the Library, Subscriptions and Queue.
 
 - **Rebuild search index** when the Library search misses videos.
 - **Check database** checks the database for errors. **Tidy & compact** cleans broken links and frees unused space.
+- **Timestamps of all videos**: **Read timestamps again** saves each video's chapters, or the times in its description.
+  Timestamps you typed are replaced where a video has its own. **Clear timestamps** forgets the saved ones.
+- **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching. The
+  `.info.json` files are never changed.
 
 ### Storage and auto-delete
 

@@ -248,13 +248,13 @@ public class DownloadSettings
     /// <summary>Returns the resolved archive file path when enabled, or null when disabled.</summary>
     public string? ResolveDownloadArchivePath()
     {
-        if (!UseDownloadArchive)
-            return null;
-
-        return string.IsNullOrWhiteSpace(DownloadArchivePath)
-            ? DefaultDownloadArchivePath(Services.AppPaths.LocalDataFolder, Services.AppPaths.LocalRoot)
-            : DownloadArchivePath.Trim();
+        return UseDownloadArchive ? DownloadArchiveLocation() : null;
     }
+
+    /// <summary>Where the archive file is or would be, also while it is not used.</summary>
+    public string DownloadArchiveLocation() => string.IsNullOrWhiteSpace(DownloadArchivePath)
+        ? DefaultDownloadArchivePath(Services.AppPaths.LocalDataFolder, Services.AppPaths.LocalRoot)
+        : DownloadArchivePath.Trim();
 
     /// <summary>
     /// The archive file when none is set: the one in the data folder, unless only the one an older version kept in

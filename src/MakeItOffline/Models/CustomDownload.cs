@@ -69,6 +69,11 @@ public sealed class CustomDownload
     /// <summary>Which videos are kept by their livestream status.</summary>
     public CustomDownloadLivestreams Livestreams { get; set; } = CustomDownloadLivestreams.All;
 
+    /// <summary>
+    /// Cut each video into clips at its timestamps once it is downloaded (Tartube's split_flag); the video stays too.
+    /// </summary>
+    public bool SplitIntoClips { get; set; }
+
     /// <summary>Whether it leaves out some videos once their details are known (subtitles or livestreams).</summary>
     public bool HasFilters => OnlyWithSubtitles || Livestreams != CustomDownloadLivestreams.All;
 
@@ -84,7 +89,8 @@ public sealed class CustomDownload
         MaxWaitSeconds = MaxWaitSeconds,
         OnlyWithSubtitles = OnlyWithSubtitles,
         SubtitleLanguages = SubtitleLanguages,
-        Livestreams = Livestreams
+        Livestreams = Livestreams,
+        SplitIntoClips = SplitIntoClips
     };
 
     public override string ToString() => Name;
