@@ -26,8 +26,7 @@ public class ChannelRepository : IChannelRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         return await context.Channels
             .AsNoTracking()
-            .Include(c => c.Videos)
-            .Include(c => c.Playlists)
+            // Without its videos: a check reads the channel several times, and it can have thousands of them.
             // A check reads the profile's playlist range when the channel has none
             .Include(c => c.DownloadProfile)
             .FirstOrDefaultAsync(c => c.Id == id);
@@ -46,7 +45,6 @@ public class ChannelRepository : IChannelRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         return await context.Channels
             .AsNoTracking()
-            .Include(c => c.Videos)
             .FirstOrDefaultAsync(c => c.ChannelId == channelId);
     }
 

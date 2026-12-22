@@ -209,7 +209,16 @@ public class SchedulerService : IDisposable
             return;
         }
 
-        await _semaphore.WaitAsync();
+        try
+        {
+            await _semaphore.WaitAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The app closed between the check above and here; an error in a timer callback would end the process
+            return;
+        }
+
         using var activity = new LibraryActivity();
         try
         {

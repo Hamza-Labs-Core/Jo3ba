@@ -173,9 +173,10 @@ public sealed class TemporaryVideos
             // Into the folder: files from anywhere. Out of it: only files that are in the folder move out
             var moveFiles = !string.IsNullOrEmpty(video.FilePath) && File.Exists(video.FilePath) &&
                             (temporary ? !IsInside(video.FilePath, folder) : IsInside(video.FilePath, folder));
+            var done = new List<(string From, string To)>();
             try
             {
-                var problem = moveFiles ? MoveFiles(video, target) : null;
+                var problem = moveFiles ? MoveFiles(video, target, done) : null;
                 if (problem != null)
                 {
                     skipped.Add($"{video.Title}: {problem}");
@@ -189,8 +190,12 @@ public sealed class TemporaryVideos
                 _logger.LogInformation("VideoId={VideoId} ({Title}) is {State}; files moved: {Moved}",
                     video.Id, video.Title, temporary ? "temporary" : "kept", moveFiles);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbUpdateException)
+            catch (Exception ex)
             {
+                // The library still has the old paths, also when the save failed or was cancelled
+                PutBack(done);
+                if (ex is not (IOException or UnauthorizedAccessException or DbUpdateException))
+                    throw;
                 skipped.Add($"{video.Title}: {ex.Message}");
                 _logger.LogError(ex, "Could not move VideoId={VideoId} to {Folder}", video.Id, target);
             }
@@ -203,10 +208,11 @@ public sealed class TemporaryVideos
 
     /// <summary>
     /// Moves a video's file and its side files into <paramref name="targetFolder"/> and records the new paths on
-    /// <paramref name="video"/> (not saved). Everything moved is put back when one move fails.
+    /// <paramref name="video"/> (not saved). What was moved is added to <paramref name="done"/>, also when a move
+    /// fails, so that the caller can put it back (<see cref="PutBack"/>).
     /// </summary>
     /// <returns>Null when moved, otherwise why not.</returns>
-    private string? MoveFiles(Video video, string targetFolder)
+    private string? MoveFiles(Video video, string targetFolder, List<(string From, string To)> done)
     {
         var videoFolder = Path.GetDirectoryName(video.FilePath!)!;
         var moves = new List<(string From, string To, Action<string> Save)>
@@ -225,38 +231,17 @@ public sealed class TemporaryVideos
         if (taken.To != null)
             return Loc.F("Library.TemporaryNameTaken", taken.To);
 
-        var done = new List<(string From, string To)>();
-        try
+        foreach (var (from, to, save) in moves)
         {
-            foreach (var (from, to, save) in moves)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Move(from, to);
-                done.Add((from, to));
-                save(to);
-                _logger.LogInformation("Moved {From} to {To}", from, to);
-            }
-
-            MisplacedVideoMover.RecordCompanions(video,
-                done.Select(d => d.To).Where(to => !string.Equals(to, video.FilePath, StringComparison.OrdinalIgnoreCase)));
-        }
-        catch
-        {
-            foreach (var (from, to) in done.AsEnumerable().Reverse())
-            {
-                try
-                {
-                    File.Move(to, from);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogError(ex, "Could not move {To} back to {From}", to, from);
-                }
-            }
-
-            throw;
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Move(from, to);
+            done.Add((from, to));
+            save(to);
+            _logger.LogInformation("Moved {From} to {To}", from, to);
         }
 
+        MisplacedVideoMover.RecordCompanions(video,
+            done.Select(d => d.To).Where(to => !string.Equals(to, video.FilePath, StringComparison.OrdinalIgnoreCase)));
         return null;
 
         void AddIfPresent(string? path, Action<string> save)
@@ -264,6 +249,21 @@ public sealed class TemporaryVideos
             if (!string.IsNullOrEmpty(path) && File.Exists(path) &&
                 !moves.Any(m => string.Equals(m.From, path, StringComparison.OrdinalIgnoreCase)))
                 moves.Add((path, MisplacedVideoMover.Destination(path, videoFolder, targetFolder), save));
+        }
+    }
+
+    private void PutBack(IEnumerable<(string From, string To)> done)
+    {
+        foreach (var (from, to) in done.Reverse())
+        {
+            try
+            {
+                File.Move(to, from);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Could not move {To} back to {From}", to, from);
+            }
         }
     }
 

@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A stream whose start or end was first seen by a channel check now notifies you and is recorded automatically too.
 - **Not downloaded** inside a channel, folder or search counts videos whose file was deleted, like the list does.
 - The library banner no longer calls videos local and ready offline when they are not downloaded.
+- Checking a channel or playlist no longer loads all its videos each time, which saves memory in big libraries.
+- When a move into or out of the Temporary folder cannot be saved, the files go back to where they were.
+- Closing Jo3ba while a schedule is about to run can no longer end in a crash.
 
 ## [1.0.0-beta.29] - 2026-12-22
 

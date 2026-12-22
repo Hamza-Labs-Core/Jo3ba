@@ -28,10 +28,9 @@ public class PlaylistRepository : IPlaylistRepository
         return await context.Playlists
             .AsNoTracking()
             .Include(p => p.Channel)
+            // Without its videos: a check reads the playlist several times, and it can have thousands of them.
             // A check reads the profile's playlist range when the playlist has none
             .Include(p => p.DownloadProfile)
-            .Include(p => p.PlaylistVideos)
-            .ThenInclude(pv => pv.Video)
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 

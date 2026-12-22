@@ -18,7 +18,8 @@ public class DownloadThrottleService : IDownloadThrottleService
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     // Track active downloads per domain: domain -> set of queueIds
-    private readonly ConcurrentDictionary<string, HashSet<Guid>> _activeDownloadsByDomain = new();
+    // (read by the interface without the lock, so both levels are safe to read while a download starts or ends)
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, byte>> _activeDownloadsByDomain = new();
 
     // Track last download start time for delay enforcement
     private DateTime _lastDownloadStartTime = DateTime.MinValue;
@@ -126,8 +127,8 @@ public class DownloadThrottleService : IDownloadThrottleService
             }
 
             // Acquire slot
-            var downloads = _activeDownloadsByDomain.GetOrAdd(domain, _ => new HashSet<Guid>());
-            downloads.Add(queueId);
+            var downloads = _activeDownloadsByDomain.GetOrAdd(domain, _ => new ConcurrentDictionary<Guid, byte>());
+            downloads.TryAdd(queueId, 0);
             _lastDownloadStartTime = DateTime.UtcNow;
             _pauseMs = PickPauseMs(DelayBetweenDownloadsMs, DelayBetweenDownloadsMaxMs, Random);
             if (DelayBetweenDownloadsMaxMs > DelayBetweenDownloadsMs)
@@ -162,7 +163,7 @@ public class DownloadThrottleService : IDownloadThrottleService
         {
             if (_activeDownloadsByDomain.TryGetValue(domain, out var downloads))
             {
-                downloads.Remove(queueId);
+                downloads.TryRemove(queueId, out _);
 
                 // Clean up empty domain entries
                 if (downloads.Count == 0)

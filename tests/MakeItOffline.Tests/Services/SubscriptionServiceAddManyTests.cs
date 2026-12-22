@@ -14,7 +14,6 @@ using MakeItOffline.Avalonia.Models.Import;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Tests.Fixtures;
 using MakeItOffline.Tests.Helpers;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using YoutubeDLSharp;
@@ -31,7 +30,8 @@ public sealed class SubscriptionServiceAddManyTests : IDisposable
     private const string IdA = "UCaaaaaaaaaaaaaaaaaaaaaa";
     private const string IdB = "UCbbbbbbbbbbbbbbbbbbbbbb";
 
-    private readonly SqliteConnection _connection;
+    // A file, because two detail fetches save at once and one in-memory connection cannot be shared between threads
+    private readonly string _database = Path.Combine(Path.GetTempPath(), $"add-many-{Guid.NewGuid():N}.db");
     private readonly MakeItOfflineDbContext _context;
     private readonly TestDbContextFactory _factory;
     private readonly ChannelRepository _channels;
@@ -42,9 +42,7 @@ public sealed class SubscriptionServiceAddManyTests : IDisposable
 
     public SubscriptionServiceAddManyTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite($"Data Source={_database};Pooling=False").Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -64,7 +62,14 @@ public sealed class SubscriptionServiceAddManyTests : IDisposable
     public void Dispose()
     {
         _context.Dispose();
-        _connection.Dispose();
+        try
+        {
+            File.Delete(_database);
+        }
+        catch (IOException)
+        {
+            // A detail fetch that the test did not wait for still uses it; the temp folder is cleaned by the system
+        }
     }
 
     private static SubscriptionCandidate Channel(string id, string? title = null) =>

@@ -361,7 +361,7 @@ public class ChannelRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task GetByIdAsync_ShouldIncludeVideos()
+    public async Task GetByIdAsync_ShouldNotLoadTheVideos()
     {
         // Arrange
         var channel = new Channel
@@ -388,8 +388,7 @@ public class ChannelRepositoryTests : IDisposable
 
         // Assert
         result.Should().NotBeNull();
-        result!.Videos.Should().HaveCount(1);
-        result.Videos.First().Title.Should().Be("Video 1");
+        result!.Videos.Should().BeEmpty("a check reads the channel often, and it can have thousands of videos");
     }
 
     [Fact]
