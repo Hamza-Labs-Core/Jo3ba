@@ -38,6 +38,7 @@ public sealed class SettingsPortabilityServiceTests : IDisposable
         settings.Proxy.Username = "proxy-user-secret";
         settings.Proxy.Password = "proxy-password-secret";
         settings.Proxy.Host = "proxy.example";
+        settings.Proxy.ProxyList = "socks5://user:proxy-list-secret@host:1080";
         settings.Splunk.Token = "splunk-token-secret";
         settings.Translation.DeepL.ApiKey = "deepl-key-secret";
         settings.VpnGateways = "vpn-gateway-secret=127.0.0.1:1080";

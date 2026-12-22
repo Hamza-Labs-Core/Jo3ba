@@ -142,6 +142,7 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
             _logger.LogInformation("Adding URL to download queue: {Url}", DetectedUrl.NormalizedUrl);
 
             // AddToQueueAsync expects a string URL
+            await _queueManager.RemoveEndedAsync(DetectedUrl.NormalizedUrl);
             await _queueManager.AddToQueueAsync(DetectedUrl.NormalizedUrl);
 
             _logger.LogInformation("Successfully added to queue: {Title}", Title);

@@ -137,6 +137,7 @@ public sealed class CustomDownloadRunner
                 try
                 {
                     // One at a time: the queue's database work must not overlap
+                    await _queue.RemoveEndedAsync(item.Url).ConfigureAwait(false);
                     await _queue.AddToQueueAsync(item.Url, DownloadPriority.Normal, item.VpnRoute, set.ProfileId ?? item.ProfileId,
                         null, false, null, choices).ConfigureAwait(false);
                     queued++;

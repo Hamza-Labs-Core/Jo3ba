@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.Versioning;
 using System.Security;
 using System.Text;
@@ -143,17 +144,24 @@ public sealed class WindowsToastNotifier : IDesktopNotifier
             Log.Warning("Windows toast failed after {Seconds:0.0} s: {Error}", elapsed.TotalSeconds, error.Trim());
     }
 
-    /// <summary>The PowerShell that shows the toast. Text is XML-escaped inside a single-quoted string.</summary>
+    /// <summary>
+    /// The PowerShell that shows the toast. Titles come from websites, so none of their text is in the script: the
+    /// toast is passed as Base64. PowerShell also ends a quoted string at typographic quotes (’), so quoting is not
+    /// enough, and it reads its input in the console's code page, which garbles other alphabets.
+    /// </summary>
     internal static string BuildScript(string title, string body)
     {
-        static string Text(string value) => (SecurityElement.Escape(value) ?? string.Empty).Replace("'", "''", StringComparison.Ordinal);
+        // Characters XML does not allow would make Windows refuse the whole toast
+        static string Text(string value) => SecurityElement.Escape(string.Concat(value.EnumerateRunes()
+            .Where(r => r.Value is '\t' or '\n' or '\r' or >= 0x20 and not (0xFFFD or 0xFFFE or 0xFFFF)))) ?? string.Empty;
         var xml = $"<toast><visual><binding template=\"ToastGeneric\"><text>{Text(title)}</text><text>{Text(body)}</text></binding></visual></toast>";
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(xml));
         return string.Join("\n",
             "$ErrorActionPreference = 'Stop'",
             "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
             "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null",
             "$xml = New-Object Windows.Data.Xml.Dom.XmlDocument",
-            $"$xml.LoadXml('{xml}')",
+            $"$xml.LoadXml([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')))",
             "$toast = New-Object Windows.UI.Notifications.ToastNotification $xml",
             "$appId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'",
             "$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId)",

@@ -106,6 +106,35 @@ public partial class TerminalService : ObservableObject
     }
 
     /// <summary>
+    /// Adds slots until there are <paramref name="count"/>, also while downloads run, so that more downloads at once
+    /// do not wait for a terminal. Never takes slots away.
+    /// </summary>
+    public void EnsureSlots(int count)
+    {
+        if (global::Avalonia.Application.Current == null || !IsPoolInitialized)
+            return;
+        count = Math.Min(count, 10);
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var slots = Terminals.Where(t => t.SlotIndex >= 0).ToList();
+            var next = slots.Count == 0 ? 0 : slots.Max(t => t.SlotIndex) + 1;
+            for (var i = slots.Count; i < count; i++, next++)
+            {
+                Terminals.Add(new TerminalInstance
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Title = $"Terminal {next + 1}",
+                    Status = TerminalStatus.Idle,
+                    SlotIndex = next
+                });
+            }
+
+            MaxTerminals = Math.Max(MaxTerminals, count);
+        });
+    }
+
+    /// <summary>
     /// Acquire an available terminal slot for an operation.
     /// Returns null if all terminals are busy (caller should wait or queue).
     /// </summary>

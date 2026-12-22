@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.27.
+This guide covers Jo3ba 1.0.0-beta.28.
 
 ## Contents
 
@@ -814,7 +814,8 @@ In **Settings → Subscriptions**:
   library (0 checks all). Switch on **Also for playlists** to stop playlist checks the same way. Channels and
   playlists download what their check found, so the limit also ends their downloads.
 - **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
-  minutes.
+  minutes. The limits also apply after Jo3ba is closed and opened again; the minutes count from when the batch was
+  queued.
 
 ### Playlist ranges
 

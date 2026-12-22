@@ -54,6 +54,13 @@ public interface IDownloadQueueManager
     Task RemoveBatchFromQueueAsync(IEnumerable<Guid> queueIds);
 
     /// <summary>
+    /// Takes a failed or cancelled download of this address off the queue, because the user adds it again; while it
+    /// is there, adding does nothing. Checks and rules do not call this: what the user cancelled stays cancelled.
+    /// Returns whether there was one.
+    /// </summary>
+    Task<bool> RemoveEndedAsync(string url) => Task.FromResult(false);
+
+    /// <summary>
     /// Takes the downloads of these library videos off the queue, because the videos leave the library: a download
     /// that starts later would add its video again. Running ones are stopped first, and this waits until they ended.
     /// Finished downloads, downloads that skip the library and recordings in progress stay. Returns how many went.
@@ -88,9 +95,10 @@ public interface IDownloadQueueManager
 
     /// <summary>
     /// Queues a recording of a livestream. An upcoming stream is waited for (<c>--wait-for-video</c>). Recordings
-    /// do not count against the download limit; they have their own.
+    /// do not count against the download limit; they have their own. False when nothing will be recorded, because
+    /// the stream is being downloaded already.
     /// </summary>
-    Task AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt);
+    Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt);
 
     /// <summary>Ends a recording and keeps what was recorded as a playable file. Cancel discards it instead.</summary>
     Task StopRecordingAsync(Guid queueId);

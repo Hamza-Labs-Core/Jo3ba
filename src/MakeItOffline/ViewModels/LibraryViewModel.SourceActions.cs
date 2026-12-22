@@ -169,6 +169,7 @@ public partial class LibraryViewModel
             try
             {
                 // One at a time: the queue's database work must not overlap
+                await queue.RemoveEndedAsync(video.Url);
                 await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
                 queued++;
             }

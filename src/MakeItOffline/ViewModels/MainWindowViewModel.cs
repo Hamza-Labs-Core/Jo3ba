@@ -661,6 +661,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             SelectedTheme = AvailableThemes.FirstOrDefault(t => t.Id == Settings.Theme) ?? SelectedTheme;
             ApplyLayoutFromSettings(save: false);
+            _localization?.SetLanguage(Settings.Language);
         }
 
         if (section is null or Models.SettingsSection.Network)
@@ -1459,6 +1460,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             try
             {
+                await _downloadQueueManager.RemoveEndedAsync(url);
                 if (!choices.IsEmpty)
                 {
                     await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute),

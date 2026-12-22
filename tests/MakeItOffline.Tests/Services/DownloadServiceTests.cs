@@ -629,7 +629,7 @@ public class DownloadServiceTests : IDisposable
     [Theory]
     [InlineData(true, true, 2)]
     [InlineData(true, false, 2)]
-    [InlineData(false, false, 1)]
+    [InlineData(false, false, 2)]
     public async Task DownloadVideoAsync_RangeRejectedRestartsOnceWithoutResume(bool resume, bool recovers, int expectedAttempts)
     {
         _testSettings.AutoResumeEnabled = resume;
@@ -652,8 +652,7 @@ public class DownloadServiceTests : IDisposable
 
         result.Should().Be(recovers);
         arguments.Should().HaveCount(expectedAttempts);
-        if (resume)
-            arguments[0].Should().Contain("--continue");
+        arguments[0].Should().Contain("--continue", "the setting is only about what happens when the app starts");
         arguments.Last().Should().Contain("--no-continue").And.NotContain("--continue");
         (await File.ReadAllTextAsync(finished)).Should().Be("keep");
     }
@@ -695,8 +694,8 @@ public class DownloadServiceTests : IDisposable
         options.Should().AllSatisfy(arguments =>
         {
             arguments.Should().Contain("--part").And.Contain("--progress");
-            arguments.Should().Contain(autoResume ? "--continue" : "--no-continue");
-            arguments.Should().NotContain(autoResume ? "--no-continue" : "--continue");
+            arguments.Should().Contain("--continue", "the setting is only about what happens when the app starts");
+            arguments.Should().NotContain("--no-continue");
         });
     }
 
@@ -1698,29 +1697,6 @@ public class DownloadServiceTests : IDisposable
         _mockLogger.Verify(x => x.LogInformation(
             It.Is<string>(s => s.Contains("Resuming download from partial file")),
             It.IsAny<object[]>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task DownloadVideoAsync_WithAutoResumeDisabled_ShouldNotResume()
-    {
-        var settings = new AppSettings
-        {
-            DownloadFolder = _testDownloadFolder,
-            AutoResumeEnabled = false,
-            KeepPartialDownloads = true
-        };
-        var partialFilePath = Path.Combine(_testDownloadFolder, "test-video.mp4.part");
-        await File.WriteAllTextAsync(partialFilePath, "partial content");
-
-        var mockVideoRepository = CreateDefaultVideoRepositoryMock();
-        var service = CreateService(settings: settings, videoRepository: mockVideoRepository.Object);
-        var item = new DownloadItem { Url = "https://example.com/new-video", Title = "New Video" };
-
-        await service.DownloadVideoAsync(item);
-
-        _mockLogger.Verify(x => x.LogInformation(
-            It.Is<string>(s => s.Contains("Resuming")),
-            It.IsAny<object[]>()), Times.Never);
     }
 
     [Fact]

@@ -384,7 +384,8 @@ public class DownloadSettings
             SponsorBlockCategories = [.. SponsorBlockCategories],
             SponsorBlockApiUrl = SponsorBlockApiUrl,
             UseDownloadArchive = UseDownloadArchive,
-            DownloadArchivePath = DownloadArchivePath
+            DownloadArchivePath = DownloadArchivePath,
+            FileNames = FileNames.Clone()
         };
     }
 }

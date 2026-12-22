@@ -166,7 +166,12 @@ public partial class LibraryViewModel
 
         try
         {
-            await recorder.RecordAsync(video);
+            if (!await recorder.RecordAsync(video))
+            {
+                ShowResult(Loc.F("Library.CouldNotRecord", video.Title, Loc.T("Library.ItIsBeingDownloaded")), isError: true);
+                return;
+            }
+
             ShowResult(video.LiveStatus == VideoLiveStatus.Upcoming
                 ? $"\"{video.Title}\" will be recorded when it starts. See Queue → Downloads."
                 : Loc.F("Library.RecordingSeeQueueDownloads", video.Title));

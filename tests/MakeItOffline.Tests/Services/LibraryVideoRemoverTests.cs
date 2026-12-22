@@ -340,6 +340,24 @@ public sealed class FileTrashTests : IDisposable
     }
 
     [Fact]
+    public void AFileTheRecycleBinRefuses_ShouldStay()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        // The shell cannot take a file that is open without FileShare.Delete
+        var file = Path.Combine(_folder, "open.mp4");
+        File.WriteAllText(file, "video");
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var act = () => new FileTrash(Mock.Of<ILoggerService>(), _folder).Delete(file);
+            act.Should().Throw<IOException>();
+        }
+
+        File.Exists(file).Should().BeTrue();
+    }
+
+    [Fact]
     public void LinuxTrash_ShouldHoldTheFileAndWhereItCameFrom()
     {
         if (!OperatingSystem.IsLinux())

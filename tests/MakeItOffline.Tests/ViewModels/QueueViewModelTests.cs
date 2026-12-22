@@ -482,6 +482,23 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public async Task DownloadAnyway_WhenItIsWaitingInTheQueue_ShouldSaySoAndStayOpen()
+    {
+        const string url = "https://youtu.be/known000001";
+        _mockQueueManager.Setup(q => q.QueueItems).Returns([new DownloadItem { Url = url, Status = DownloadStatus.Paused }]);
+        var viewModel = WithDuplicates(Duplicate("C:/x/Known.mp4"));
+        viewModel.ShowAddUrlDialogCommand.Execute(null);
+        viewModel.NewUrl = url;
+        await viewModel.AddUrlCommand.ExecuteAsync(null);
+
+        await viewModel.DownloadAnywayCommand.ExecuteAsync(null);
+
+        viewModel.IsAddUrlDialogOpen.Should().BeTrue();
+        viewModel.DuplicateWarningMessage.Should().Be("This video is already in the queue. Resume or retry it there.");
+        _mockQueueManager.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>()), Times.Never);
+    }
+
+    [Fact]
     public async Task DownloadAnyway_ShouldQueueIt()
     {
         var viewModel = WithDuplicates(Duplicate("C:/x/Known.mp4"));

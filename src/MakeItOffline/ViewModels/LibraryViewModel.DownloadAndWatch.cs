@@ -57,6 +57,7 @@ public partial class LibraryViewModel
 
         try
         {
+            await queue.RemoveEndedAsync(video.Url);
             await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.High);
         }
         catch (Exception ex)

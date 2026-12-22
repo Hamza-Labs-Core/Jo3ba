@@ -419,8 +419,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 var name = line.Split('=', 2)[0].Trim();
                 return !managedNames.Contains(name);
             });
-        var managed = _settings.ManagedVpnRoutes.Select(route => $"{route.Name}={route.Endpoint}");
-        _settings.VpnGateways = string.Join('\n', external.Concat(managed));
+        _settings.VpnGateways = string.Join('\n', external.Append(VpnRoutes.ManagedGateways(_settings)).Where(line => line.Length > 0));
         _knownManagedRouteNames.Clear();
         _knownManagedRouteNames.UnionWith(_settings.ManagedVpnRoutes.Select(route => route.Name));
     }

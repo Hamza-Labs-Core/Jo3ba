@@ -689,6 +689,9 @@ public class InitializationService
 
     private async Task LoadDownloadQueueAsync()
     {
+        // Before the queue: it starts saved downloads by itself, and each needs a terminal
+        InitializeTerminals();
+
         var queueManager = _serviceProvider.GetService<IDownloadQueueManager>();
         if (queueManager != null)
         {
@@ -698,25 +701,20 @@ public class InitializationService
         }
     }
 
+    private void InitializeTerminals()
+    {
+        var slots = _serviceProvider.GetService<Models.AppSettings>()?.MaxConcurrentDownloads ?? 3;
+        Services.TerminalService.Instance.InitializePool(slots);
+        Log.Information("Terminal pool initialized with {SlotCount} slots", slots);
+    }
+
     private async Task StartBackgroundServicesAsync()
     {
         try
         {
             Log.Information("Starting background services...");
 
-            // Initialize terminal pool based on MaxConcurrentDownloads setting
             var appSettings = _serviceProvider.GetService<Models.AppSettings>();
-            if (appSettings != null)
-            {
-                Services.TerminalService.Instance.InitializePool(appSettings.MaxConcurrentDownloads);
-                Log.Information("Terminal pool initialized with {SlotCount} slots", appSettings.MaxConcurrentDownloads);
-            }
-            else
-            {
-                // Fallback to default of 3 if settings not available
-                Services.TerminalService.Instance.InitializePool(3);
-                Log.Warning("AppSettings not available, terminal pool initialized with default 3 slots");
-            }
 
             // Start the background polling service (checks subscriptions periodically)
             var pollingService = _serviceProvider.GetService<BackgroundPollingService>();
