@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disconnected.
 - **Add Download** on a playlist's page shows the playlist, and on a livestream offers to record it. When a download
   cannot be added, the window keeps what you entered and says why.
-- **Formats and subtitles…** in Add Download uses your site logins again after settings were saved.
+- **Formats and subtitles…** in Add Download uses your site logins, cookies and network settings, like the download does.
 - An export that fails no longer destroys the earlier file of that name.
 - Exported schedules keep their library folders, priority, speed limit, downloads at once and overlap choices.
 - **Stop and keep** on a livestream no longer replaces an earlier recording of the same name.

@@ -94,6 +94,47 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LibraryFormats_ShouldUseTheNetworkSettingsAndTheSiteLogin()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", $"formats-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var cookies = Path.Combine(folder, "site cookies.txt");
+            await File.WriteAllTextAsync(cookies, "# Netscape HTTP Cookie File");
+            var seen = Path.Combine(folder, "arguments.txt");
+            var ytDlp = Path.Combine(folder, OperatingSystem.IsWindows() ? "yt-dlp.cmd" : "yt-dlp");
+            await File.WriteAllTextAsync(ytDlp, OperatingSystem.IsWindows()
+                ? $"@echo off\r\n> \"{seen}\" echo %*\r\necho {{\"formats\":[]}}\r\n"
+                : $"#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > '{seen}'\necho '{{\"formats\":[]}}'\n");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(ytDlp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            _testSettings.YtDlpPath = ytDlp;
+            _testSettings.Network.Referer = "https://example.com/page";
+            var logins = new Mock<ICredentialService>();
+            logins.Setup(c => c.ExtractDomain(It.IsAny<string>())).Returns("example.com");
+            logins.Setup(c => c.GetCredentialForDomainAsync("example.com"))
+                .ReturnsAsync(new SiteCredential { SiteDomain = "example.com", Username = "", EncryptedPassword = "", UseCookies = true, CookiesFilePath = cookies });
+
+            await CreateService(credentialService: logins.Object)
+                .ListFormatsAsync(new DownloadItem { Url = "https://example.com/watch", VpnRoute = VpnRoutes.Direct }, CancellationToken.None);
+
+            var arguments = await File.ReadAllTextAsync(seen);
+            arguments.Should().Contain("site cookies.txt").And.Contain("--referer").And.Contain("-J").And.Contain("https://example.com/watch");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("https://example.com/a\" --exec \"calc", "-J --no-playlist --no-warnings -- \"https://example.com/a%22 --exec %22calc\"")]
+    [InlineData("https://example.com/a\\", "-J --no-playlist --no-warnings -- \"https://example.com/a\"")]
+    public void FormatListing_AddressCannotAddOptions(string url, string expected) =>
+        FormatListingService.BuildArguments(url, null).Should().Be(expected);
+
+    [Fact]
     public async Task ClassicDownload_FailureNeverReadsOrWritesLibrary()
     {
         var repo = new Mock<IVideoRepository>(MockBehavior.Strict);

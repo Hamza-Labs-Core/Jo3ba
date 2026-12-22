@@ -183,12 +183,20 @@ public static class FormatListingService
         return (string.Join(",", languages), list.Any(s => s.IsAutomatic));
     }
 
+    /// <summary>
+    /// The command line of a listing. The options come first, quoted as YoutubeDLSharp does for downloads; a quote in
+    /// the address is escaped, so that it cannot add options.
+    /// </summary>
+    internal static string BuildArguments(string url, YoutubeDLSharp.Options.OptionSet? options) =>
+        $"{options?.ToString().Trim()} -J --no-playlist --no-warnings -- \"{url.Trim().Replace("\"", "%22").TrimEnd('\\')}\"".TrimStart();
+
     /// <summary>Asks yt-dlp for the video's details (<c>-J</c>) and reads its formats and subtitles.</summary>
+    /// <param name="options">The network options, cookies and login of the video, as for a download.</param>
     public static async Task<(MediaChoices Choices, string? Error)> ListAsync(
         string url,
         AppSettings settings,
         CancellationToken cancellationToken = default,
-        string? proxy = null)
+        YoutubeDLSharp.Options.OptionSet? options = null)
     {
         if (string.IsNullOrWhiteSpace(url))
             return (MediaChoices.Empty, Loc.T("MainWindow.EnterAVideoURLFirst"));
@@ -204,18 +212,9 @@ public static class FormatListingService
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            Arguments = BuildArguments(url, options)
         };
-        psi.ArgumentList.Add("-J");
-        psi.ArgumentList.Add("--no-playlist");
-        psi.ArgumentList.Add("--no-warnings");
-        if (!string.IsNullOrWhiteSpace(proxy))
-        {
-            psi.ArgumentList.Add("--proxy");
-            psi.ArgumentList.Add(proxy);
-        }
-        psi.ArgumentList.Add("--");
-        psi.ArgumentList.Add(url.Trim());
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(45));
