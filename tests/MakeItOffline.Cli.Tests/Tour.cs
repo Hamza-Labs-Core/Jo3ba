@@ -2176,6 +2176,26 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "#StreamChoicesDialog >> button:Cancel");
         await DoAsync("clear", "Search videos...");
         await LiveSeeds.ForgetVideosAtAsync(app, upcoming);
+
+        // Marked as not a livestream, with a recording that was interrupted: its menu has the two other items
+        const string interrupted = "unfinishtr1";
+        await LiveSeeds.AddLivestreamAsync(app, interrupted, MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.NotLive, video =>
+        {
+            video.IsLiveStatusCorrected = true;
+            video.LiveRecording = MakeItOffline.Avalonia.Models.Data.LiveRecordingState.Interrupted;
+            video.PartialFilePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "unfinishtr1.mp4.part");
+        });
+        await DoAsync("type", "Search videos...", interrupted);
+        await DoAsync("wait", $"#VideoListBox >> row:{interrupted}", "--timeout", "30");
+        await DoAsync("contextmenu", $"#VideoListBox >> row:{interrupted}");
+        await DoAsync("click", "menuitem:Livestream");
+        await DoAsync("wait", "menuitem:Finish recording");
+        await DoAsync("wait", "menuitem:It is a livestream after all");
+        await LookAsync();
+        await DoAsync("press", "Escape");
+        await DoAsync("press", "Escape");
+        await DoAsync("clear", "Search videos...");
+        await LiveSeeds.ForgetVideosAtAsync(app, interrupted);
         await DoAsync("type", "Search videos...", live);
         await DoAsync("wait", $"#VideoListBox >> row:{live}", "--timeout", "30");
         await DoAsync("click", $"#VideoListBox >> row:{live} >> Add to download queue");
