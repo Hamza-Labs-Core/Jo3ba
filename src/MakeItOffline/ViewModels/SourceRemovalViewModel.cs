@@ -59,7 +59,8 @@ public partial class SourceRemovalViewModel(
             var db = factory();
             var folder = downloadFolder();
             var removal = new LibraryRemoval(db, logger);
-            var remover = new LibraryVideoRemover(db, trash ?? new FileTrash(logger), logger, () => folder);
+            var remover = new LibraryVideoRemover(db, trash ?? new FileTrash(logger), logger, () => folder,
+                leaveQueue: RemovedVideoDownloads.LeaveAppQueueAsync);
             var plan = await Task.Run(() => removal.PlanSourceAsync(source is Channel, id, remover, preview.Token, folder), preview.Token);
             if (preview.IsCancellationRequested)
                 return;

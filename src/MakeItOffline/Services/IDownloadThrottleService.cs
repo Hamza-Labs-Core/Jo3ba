@@ -18,6 +18,12 @@ public interface IDownloadThrottleService
     Task<bool> TryAcquireSlotAsync(string domain, Guid queueId);
 
     /// <summary>
+    /// How long the pause between downloads still lasts. The queue starts nothing meanwhile, and does not wait for it
+    /// while it holds its lock: cancelling, pausing and removing must work during a long pause.
+    /// </summary>
+    TimeSpan RemainingPause => TimeSpan.Zero;
+
+    /// <summary>
     /// Releases a download slot for the specified domain
     /// </summary>
     /// <param name="domain">The domain</param>

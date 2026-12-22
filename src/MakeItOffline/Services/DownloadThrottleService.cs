@@ -75,6 +75,18 @@ public class DownloadThrottleService : IDownloadThrottleService
             DelayBetweenDownloadsMs);
     }
 
+    /// <inheritdoc/>
+    public TimeSpan RemainingPause
+    {
+        get
+        {
+            if (_lastDownloadStartTime == DateTime.MinValue)
+                return TimeSpan.Zero;
+            var left = TimeSpan.FromMilliseconds(_pauseMs) - (DateTime.UtcNow - _lastDownloadStartTime);
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
+    }
+
     /// <summary>
     /// Attempts to acquire a download slot for the specified domain with rate limiting
     /// Thread-safe implementation using SemaphoreSlim

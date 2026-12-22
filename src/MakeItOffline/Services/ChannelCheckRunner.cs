@@ -61,7 +61,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     /// <summary>The operation's title: "Check Seeded channel", "Check Seeded channel (scheduled)".</summary>
     public static string Title(string name, CheckTrigger trigger) => trigger switch
     {
-        CheckTrigger.Schedule => $"Check {name} (scheduled)",
+        CheckTrigger.Schedule or CheckTrigger.CheckOnlySchedule => $"Check {name} (scheduled)",
         CheckTrigger.Startup => $"Check {name} (at startup)",
         _ => $"Check {name}"
     };
@@ -176,14 +176,16 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
 
             // Rules decide first: skipped videos are not offered, Download matches are queued below
             var applied = result.Success ? await ApplyRulesAsync(result, source, Write).ConfigureAwait(false) : null;
-            if (dontDownload && applied is { ToDownload.Count: > 0 })
+            var checkOnly = trigger == CheckTrigger.CheckOnlySchedule;
+            if ((dontDownload || checkOnly) && applied is { ToDownload.Count: > 0 })
             {
-                // "Don't download": what rules would queue stays offered with the other new videos instead
+                // "Don't download", or a "Check only" schedule: what rules would queue stays offered with the other new videos instead
                 result.NewVideos = result.NewVideos.Concat(applied.ToDownload.Select(m => m.Video)).ToList();
                 result.QueuedByRules = 0;
-                Write($"  Don't download is on: rules queue none of the {applied.ToDownload.Count} video(s) they chose");
-                _logger.LogInformation("Rules queue nothing from {Name}: Don't download is on ({Count} video(s) chosen)",
-                    name, applied.ToDownload.Count);
+                var why = dontDownload ? "Don't download is on" : "This schedule only checks";
+                Write($"  {why}: rules queue none of the {applied.ToDownload.Count} video(s) they chose");
+                _logger.LogInformation("Rules queue nothing from {Name}: {Why} ({Count} video(s) chosen)",
+                    name, why, applied.ToDownload.Count);
                 applied = null;
             }
 

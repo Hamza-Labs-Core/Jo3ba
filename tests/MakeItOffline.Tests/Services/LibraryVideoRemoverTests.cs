@@ -60,6 +60,26 @@ public sealed class LibraryVideoRemoverTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
+    [Fact]
+    public async Task Remove_ShouldTakeTheDownloadsOffTheQueueFirst_ExceptOfAnAddressAnotherVideoKeeps()
+    {
+        var alone = await AddAsync("Alone", null, v => v.Url = "https://example.org/alone");
+        var twice = await AddAsync("Twice", null, v => v.Url = "https://example.org/twice");
+        await AddAsync("Twice again", null, v => v.Url = "https://example.org/twice");
+        var left = new List<string>();
+        var remover = new LibraryVideoRemover(_factory, _trash, _logger.Object, () => _folder, leaveQueue: async urls =>
+        {
+            await using var context = _factory.CreateDbContext();
+            context.Videos.Count().Should().Be(3, "a download that still runs must find its video");
+            left.AddRange(urls);
+        });
+
+        var result = await remover.RemoveAsync([alone.Id, twice.Id], deleteFiles: false);
+
+        left.Should().Equal("https://example.org/alone");
+        result.RemovedIds.Should().Equal(alone.Id, twice.Id);
+    }
+
     private string MakeFile(string name, int size = 100)
     {
         var path = Path.Combine(_folder, name);

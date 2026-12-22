@@ -49,20 +49,24 @@ public sealed class LibraryVideoRemover
     private readonly Func<string?> _downloadFolder;
     private readonly Func<int, Task>? _removeRow;
     private readonly Func<string, bool>? _mayDelete;
+    private readonly Func<IReadOnlyCollection<string>, Task>? _leaveQueue;
 
     /// <param name="removeRow">Takes one video out of the library; by default its row is deleted here.</param>
     /// <param name="mayDelete">
     /// Which files may be deleted; any other is kept and does not keep the video in the library (the Temporary folder
     /// deletes only what is inside it). By default every file of the video.
     /// </param>
+    /// <param name="leaveQueue">Takes the videos' downloads off the queue before the videos are removed.</param>
     public LibraryVideoRemover(
         IDbContextFactory<MakeItOfflineDbContext> contextFactory,
         IFileTrash trash,
         ILoggerService logger,
         Func<string?>? downloadFolder = null,
         Func<int, Task>? removeRow = null,
-        Func<string, bool>? mayDelete = null)
+        Func<string, bool>? mayDelete = null,
+        Func<IReadOnlyCollection<string>, Task>? leaveQueue = null)
     {
+        _leaveQueue = leaveQueue;
         _mayDelete = mayDelete;
         _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
         _trash = trash ?? throw new ArgumentNullException(nameof(trash));
@@ -117,6 +121,8 @@ public sealed class LibraryVideoRemover
         CancellationToken cancellationToken, IReadOnlyDictionary<string, long>? confirmedFiles)
     {
         _logger.LogInformation("Removing {Count} videos from the library: DeleteFiles={DeleteFiles}", videoIds.Count, deleteFiles);
+        // Before the files are looked up: a running download still changes them
+        await RemovedVideoDownloads.LeaveQueueAsync(_contextFactory, videoIds, _leaveQueue, cancellationToken).ConfigureAwait(false);
         var (videos, usedElsewhere) = await LoadAsync(videoIds, cancellationToken).ConfigureAwait(false);
 
         var removed = new List<int>();

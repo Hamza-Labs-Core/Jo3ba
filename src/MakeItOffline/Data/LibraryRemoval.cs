@@ -37,9 +37,13 @@ public sealed class LibraryRemoval
 {
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;
     private readonly ILoggerService _logger;
+    private readonly Func<IReadOnlyCollection<string>, Task>? _leaveQueue;
 
-    public LibraryRemoval(IDbContextFactory<MakeItOfflineDbContext> contextFactory, ILoggerService logger)
+    /// <param name="leaveQueue">Takes the videos' downloads off the queue before the videos are removed.</param>
+    public LibraryRemoval(IDbContextFactory<MakeItOfflineDbContext> contextFactory, ILoggerService logger,
+        Func<IReadOnlyCollection<string>, Task>? leaveQueue = null)
     {
+        _leaveQueue = leaveQueue;
         _contextFactory = contextFactory;
         _logger = logger;
     }
@@ -48,6 +52,9 @@ public sealed class LibraryRemoval
     public async Task<int> RemoveChannelAsync(int channelId, CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        await RemovedVideoDownloads.LeaveQueueAsync(_contextFactory,
+            await context.Videos.Where(v => v.ChannelId == channelId).Select(v => v.Id).ToListAsync(cancellationToken),
+            _leaveQueue, cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var name = await context.Channels.Where(c => c.Id == channelId).Select(c => c.Name).FirstOrDefaultAsync(cancellationToken);
         if (name == null)
@@ -72,6 +79,8 @@ public sealed class LibraryRemoval
     public async Task<int> RemovePlaylistAsync(int playlistId, CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        await RemovedVideoDownloads.LeaveQueueAsync(_contextFactory,
+            await OnlyInPlaylist(context, playlistId).ToListAsync(cancellationToken), _leaveQueue, cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var name = await context.Playlists.Where(p => p.Id == playlistId).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken);
         if (name == null)

@@ -254,8 +254,11 @@ public class ChannelCheckRunnerTests
         queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=shorts", It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
     }
 
-    [Fact]
-    public async Task CheckChannel_WithDontDownload_ShouldOfferWhatRulesChoseAndQueueNothing()
+    [Theory]
+    [InlineData(true, CheckTrigger.Schedule, "Don't download is on")]
+    [InlineData(false, CheckTrigger.CheckOnlySchedule, "This schedule only checks")]
+    public async Task CheckChannel_WithDontDownloadOrACheckOnlySchedule_ShouldOfferWhatRulesChoseAndQueueNothing(
+        bool dontDownload, CheckTrigger trigger, string why)
     {
         var rules = new Mock<IDownloadRuleService>();
         var queue = new Mock<IDownloadQueueManager>();
@@ -278,17 +281,17 @@ public class ChannelCheckRunnerTests
             Id = 7,
             Name = "Seeded channel",
             Url = "https://www.youtube.com/@7",
-            DontDownload = true
+            DontDownload = dontDownload
         });
         _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()))
             .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [a, tutorial] });
 
-        var run = await runner.CheckChannelAsync(7, CheckTrigger.Schedule);
+        var run = await runner.CheckChannelAsync(7, trigger);
 
         run.Result.NewVideos.Should().Equal(a, tutorial);
         run.Result.QueuedByRules.Should().Be(0);
         run.Operation.FoundVideos.Should().Equal(a, tutorial);
-        run.Operation.OutputLines.Should().Contain(l => l.Contains("Don't download is on"));
+        run.Operation.OutputLines.Should().Contain(l => l.Contains(why));
         queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
     }
 

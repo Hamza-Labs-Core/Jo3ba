@@ -52,6 +52,13 @@ public interface IDownloadQueueManager
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits);
     Task RemoveFromQueueAsync(Guid queueId);
     Task RemoveBatchFromQueueAsync(IEnumerable<Guid> queueIds);
+
+    /// <summary>
+    /// Takes the downloads of these library videos off the queue, because the videos leave the library: a download
+    /// that starts later would add its video again. Running ones are stopped first, and this waits until they ended.
+    /// Finished downloads, downloads that skip the library and recordings in progress stay. Returns how many went.
+    /// </summary>
+    Task<int> RemoveVideosFromQueueAsync(IReadOnlyCollection<string> urls);
     Task ClearCompletedAsync();
     Task ClearAllAsync();
 

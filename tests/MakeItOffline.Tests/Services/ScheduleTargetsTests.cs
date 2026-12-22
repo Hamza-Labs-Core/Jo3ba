@@ -145,7 +145,7 @@ public sealed class ScheduleTargetsTests : IDisposable
     [Fact]
     public async Task All_ShouldCheckTheSubscriptionsAsTheyAreWhenItRunsEachAsItsOwnOperationInTurn()
     {
-        GivenChecksFind(1);
+        GivenChecksFind(1, CheckTrigger.CheckOnlySchedule);
         var channels = new List<Channel> { new() { Id = 1, Name = "B channel", Url = "u1", IsSubscribed = true }, new() { Id = 2, Name = "A channel", Url = "u2", IsSubscribed = true } };
         _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(() => channels.ToList());
         _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([new Playlist { Id = 7, Name = "Lectures", Url = "p", IsSubscribed = true }]);
@@ -166,7 +166,7 @@ public sealed class ScheduleTargetsTests : IDisposable
     {
         var channel = await AddChannelAsync("Quiet");
         OperationHistoryEntry? operation = null;
-        _runner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule)).ReturnsAsync(() =>
+        _runner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.CheckOnlySchedule)).ReturnsAsync(() =>
         {
             operation = new OperationHistoryEntry();
             var videos = new List<Video> { new() { Url = "https://www.youtube.com/watch?v=a", Title = "a" }, new() { Url = "https://www.youtube.com/watch?v=b", Title = "b" } };
@@ -402,7 +402,7 @@ public sealed class ScheduleTargetsTests : IDisposable
     [Fact]
     public async Task LibraryFolder_ShouldCheckTheChannelsAndPlaylistsInItAndItsSubfolders()
     {
-        GivenChecksFind(0);
+        GivenChecksFind(0, CheckTrigger.CheckOnlySchedule);
         var music = new Folder { Name = "Music", CreatedAt = DateTime.UtcNow };
         _context.Folders.Add(music);
         await _context.SaveChangesAsync();

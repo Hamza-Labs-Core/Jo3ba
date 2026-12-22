@@ -517,6 +517,15 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "button:Remove from library only");
         await AppFixture.EventuallyAsync(async () => await CountAsync() == before - 1, "the selected video is gone");
 
+        // Its download was waiting or running: it must not bring the video back
+        await using (var context = app.OpenDatabase())
+        {
+            context.DownloadQueue.Any(q => q.Title!.Contains("A seeded video 09")).Should().BeFalse();
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        (await CountAsync()).Should().Be(before - 1, "the removed video stays removed");
+
         await app.RunAsync("click", "toggle:Cancel");
         (await app.RunAsync("text")).Should().NotContain("selected");
     }

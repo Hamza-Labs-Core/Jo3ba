@@ -739,7 +739,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         var removal = new LibraryRemoval(
             App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>() ?? new SimpleDbContextFactory(),
-            _logger);
+            _logger, RemovedVideoDownloads.LeaveAppQueueAsync);
         try
         {
             switch (pending)

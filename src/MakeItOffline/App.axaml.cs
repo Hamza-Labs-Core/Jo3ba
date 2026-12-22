@@ -322,7 +322,9 @@ public partial class App : Application
         // Duplicate warnings in Add Download: the library (by address and video ID), the queue and channel addresses
         services.AddSingleton<IHashService, HashService>();
         services.AddSingleton(sp => new LibraryDuplicateFinder(
-            sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(), sp.GetRequiredService<IHashService>(), sp.GetRequiredService<ILoggerService>()));
+            sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(), sp.GetRequiredService<IHashService>(), sp.GetRequiredService<ILoggerService>(),
+            RemovedVideoDownloads.LeaveAppQueueAsync,
+            downloadFolder: () => DownloadService.AppDownloadFolder(sp.GetRequiredService<Models.AppSettings>())));
         services.AddSingleton<ISplitMediaTool>(sp => new FfmpegSplitMediaTool(sp.GetRequiredService<ILoggerService>()));
         services.AddSingleton<IHoverPreviewFrameExtractor>(sp => new FfmpegHoverPreviewFrameExtractor(
             sp.GetRequiredService<ISplitMediaTool>(),

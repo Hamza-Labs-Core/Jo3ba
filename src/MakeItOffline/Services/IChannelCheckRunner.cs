@@ -14,7 +14,10 @@ public enum CheckTrigger
     Schedule,
 
     /// <summary>The app checked when it started.</summary>
-    Startup
+    Startup,
+
+    /// <summary>A "Check only" schedule: nothing is downloaded, not even what a Download rule chose.</summary>
+    CheckOnlySchedule
 }
 
 /// <summary>One check: the operation it shows in the Queue and what it found.</summary>

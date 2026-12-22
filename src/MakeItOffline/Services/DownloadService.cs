@@ -651,6 +651,8 @@ public partial class DownloadService
         var throttled = !item.IsLiveRecording;
         if (throttled)
             await _throttle.WaitAsync(cancellationToken);
+        else
+            cancellationToken.ThrowIfCancellationRequested();
         _logger.LogDebug("Throttle acquired: DownloadId={DownloadId}, AvailableSlots={Available}",
             downloadId, _throttle.CurrentCount);
 

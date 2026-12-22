@@ -38,8 +38,13 @@ public sealed class LibraryDuplicateFinder
     private readonly IHashService _hashService;
     private readonly ILoggerService _logger;
 
-    public LibraryDuplicateFinder(IDbContextFactory<MakeItOfflineDbContext> contextFactory, IHashService hashService, ILoggerService logger)
+    private readonly LibraryVideoRemover _remover;
+
+    /// <param name="leaveQueue">Takes a removed duplicate's download off the queue.</param>
+    public LibraryDuplicateFinder(IDbContextFactory<MakeItOfflineDbContext> contextFactory, IHashService hashService, ILoggerService logger,
+        Func<IReadOnlyCollection<string>, Task>? leaveQueue = null, IFileTrash? trash = null, Func<string?>? downloadFolder = null)
     {
+        _remover = new LibraryVideoRemover(contextFactory, trash ?? new FileTrash(logger), logger, downloadFolder, leaveQueue: leaveQueue);
         _contextFactory = contextFactory;
         _hashService = hashService;
         _logger = logger;
@@ -170,43 +175,14 @@ public sealed class LibraryDuplicateFinder
     }
 
     /// <summary>
-    /// Removes a video from the library; with <paramref name="deleteFiles"/> also its file and its side files.
-    /// Returns the files deleted.
+    /// Removes a video from the library; with <paramref name="deleteFiles"/> also its file and its side files, to the
+    /// Recycle Bin or Trash where the system allows. Duplicates can be two entries of the same file: a file another
+    /// library video uses is kept (<see cref="LibraryVideoRemover"/>).
     /// </summary>
-    public async Task<IReadOnlyList<string>> RemoveAsync(int videoId, bool deleteFiles, CancellationToken cancellationToken = default)
-    {
-        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-        var video = await context.Videos.Include(v => v.SubtitleFiles).FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken);
-        if (video == null)
-            return [];
+    public Task<VideoRemovalResult> RemoveAsync(int videoId, bool deleteFiles, CancellationToken cancellationToken = default) =>
+        _remover.RemoveAsync([videoId], deleteFiles, cancellationToken: cancellationToken);
 
-        var files = new List<string>();
-        if (deleteFiles && !string.IsNullOrEmpty(video.FilePath))
-        {
-            var candidates = new[] { video.FilePath, video.ThumbnailFilePath, video.InfoJsonPath, video.PartialFilePath }
-                .Concat(video.SubtitleFiles.Select(s => s.FilePath))
-                .Concat(Data.MisplacedVideoMover.CompanionFiles(video.FilePath))
-                .Where(f => !string.IsNullOrEmpty(f))
-                .Select(f => f!)
-                .Distinct(StringComparer.OrdinalIgnoreCase);
-            foreach (var file in candidates.Where(File.Exists))
-            {
-                try
-                {
-                    File.Delete(file);
-                    files.Add(file);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogWarning("Could not delete {File}: {Error}", file, ex.Message);
-                }
-            }
-        }
-
-        context.Videos.Remove(video);
-        await context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("Duplicate removed from the library: VideoId={VideoId}, Title={Title}, FilesDeleted={Count}",
-            videoId, video.Title, files.Count);
-        return files;
-    }
+    /// <summary>What removing this video with its files would delete, and how many files another video keeps.</summary>
+    public Task<VideoFilesPlan> PlanRemovalAsync(int videoId, CancellationToken cancellationToken = default) =>
+        _remover.PlanAsync([videoId], cancellationToken);
 }

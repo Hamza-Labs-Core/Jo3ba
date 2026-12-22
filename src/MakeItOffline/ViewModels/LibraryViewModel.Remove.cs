@@ -27,7 +27,8 @@ public partial class LibraryViewModel
     internal LibraryVideoRemover VideoRemover
     {
         get => _videoRemover ??= new LibraryVideoRemover(
-            _contextFactory, new FileTrash(_logger), _logger, GetDownloadFolder, id => _videoRepository.DeleteAsync(id));
+            _contextFactory, new FileTrash(_logger), _logger, GetDownloadFolder, id => _videoRepository.DeleteAsync(id),
+            leaveQueue: RemovedVideoDownloads.LeaveAppQueueAsync);
         set => _videoRemover = value;
     }
 

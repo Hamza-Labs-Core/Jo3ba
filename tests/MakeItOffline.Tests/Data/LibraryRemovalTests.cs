@@ -67,6 +67,32 @@ public sealed class LibraryRemovalTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveChannelAndPlaylist_ShouldTakeOnlyTheRemovedVideosOffTheQueue()
+    {
+        var channel = Channel("Remove me");
+        var ofChannel = Video(channel, null);
+        var onlyInPlaylist = Video(null, null);
+        ofChannel.Url = "https://example.org/channel";
+        onlyInPlaylist.Url = "https://example.org/playlist";
+        var playlist = new Playlist { Url = "https://youtube.com/playlist?list=PL", Name = "Mixed", CreatedAt = DateTime.UtcNow };
+        _context.Playlists.Add(playlist);
+        _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = ofChannel, AddedAt = DateTime.UtcNow });
+        _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = onlyInPlaylist, AddedAt = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+        var left = new List<string>();
+        var removal = new LibraryRemoval(_factory, new Mock<ILoggerService>().Object, urls =>
+        {
+            left.AddRange(urls);
+            return Task.CompletedTask;
+        });
+
+        await removal.RemovePlaylistAsync(playlist.Id);
+        left.Should().Equal("https://example.org/playlist");
+        await removal.RemoveChannelAsync(channel.Id);
+        left.Should().Equal("https://example.org/playlist", "https://example.org/channel");
+    }
+
+    [Fact]
     public async Task RemovePlaylist_ShouldKeepVideosThatBelongToAChannelOrAnotherPlaylist()
     {
         var channel = Channel("Channel");

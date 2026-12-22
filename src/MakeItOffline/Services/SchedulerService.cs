@@ -564,6 +564,8 @@ public class SchedulerService : IDisposable
 
         var limits = LimitsFor(schedule);
         var checkOnly = schedule.Mode == ScheduleMode.CheckOnly;
+        if (checkOnly)
+            trigger = CheckTrigger.CheckOnlySchedule;
         _logger.LogInformation("Schedule {ScheduleName} checks {Count} channel(s) and playlist(s), {Mode}, limits {Limits}, downloads {Running}",
             schedule.Name, targets.Count, schedule.Mode, limits.Describe(), limits.DescribeRunning());
 

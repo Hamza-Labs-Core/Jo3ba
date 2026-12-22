@@ -72,6 +72,132 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemoveVideosFromQueue_ShouldTakeOnlyTheVideosDownloadsOff()
+    {
+        const string removed = "https://example.org/removed";
+        const string failed = "https://example.org/failed";
+        const string done = "https://example.org/done";
+        const string classic = "https://example.org/classic";
+        const string other = "https://example.org/other";
+        foreach (var url in new[] { removed, failed, done, other })
+            await _queueManager.AddToQueueAsync(url);
+        await _queueManager.AddToQueueAsync(classic, DownloadPriority.Normal, null, null, null, true, "/tmp/classic");
+        _queueManager.QueueItems.Single(q => q.Url == failed).Status = DownloadStatus.Failed;
+        _queueManager.QueueItems.Single(q => q.Url == done).Status = DownloadStatus.Complete;
+
+        var count = await _queueManager.RemoveVideosFromQueueAsync([removed, failed, done, classic]);
+
+        Assert.Equal(2, count);
+        Assert.Equal([done, other, classic], _queueManager.QueueItems.Select(q => q.Url));
+        Assert.Equal(3, await _context.DownloadQueue.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task CancelAndRemove_DuringThePauseBetweenDownloads_ShouldNotWaitForIt_AndNothingStarts()
+    {
+        _settings.DelayBetweenDownloadsMs = 3000;
+        _settings.PerDomainConcurrentLimit = 3;
+        var started = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = async (url, _, _, ct, _) =>
+            {
+                started.Enqueue(url);
+                first.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                throw new InvalidOperationException("The download was not stopped");
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await queue.AddToQueueAsync("https://example.org/first");
+            await TestWait.ForAsync(first.Task);
+            await queue.AddToQueueAsync("https://example.org/cancelled");
+            await queue.AddToQueueAsync("https://example.org/removed");
+            await Task.Delay(1200);
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await queue.CancelDownloadAsync(queue.QueueItems[1].QueueId);
+            await queue.RemoveVideosFromQueueAsync(["https://example.org/removed"]);
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"It waited {watch.ElapsedMilliseconds} ms");
+
+            await Task.Delay(3000);
+            Assert.Equal(["https://example.org/first"], started);
+            Assert.Equal(DownloadStatus.Cancelled, queue.QueueItems[1].Status);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RemoveVideosFromQueue_ShouldKeepARecordingInProgress()
+    {
+        await _queueManager.AddToQueueAsync("https://example.org/live");
+        var item = _queueManager.QueueItems.Single();
+        item.IsLiveRecording = true;
+        item.Status = DownloadStatus.Downloading;
+
+        Assert.Equal(0, await _queueManager.RemoveVideosFromQueueAsync([item.Url]));
+        Assert.Single(_queueManager.QueueItems);
+    }
+
+    [Fact]
+    public async Task RemoveVideosFromQueue_ShouldStopARunningDownloadBeforeItReturns_SoTheVideoStaysRemoved()
+    {
+        const string url = "https://example.org/running";
+        var video = await _videoRepository.AddAsync(new MakeItOffline.Avalonia.Models.Data.Video { Url = url, Title = "Running", CreatedAt = DateTime.UtcNow });
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = false;
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = async (_, _, _, ct, _) =>
+            {
+                started.TrySetResult();
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                finally
+                {
+                    await Task.Delay(300, CancellationToken.None);
+                    stopped = true;
+                }
+                throw new InvalidOperationException("The download was not stopped");
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await queue.AddToQueueAsync(url);
+            await TestWait.ForAsync(started.Task);
+
+            Assert.Equal(1, await queue.RemoveVideosFromQueueAsync([url]));
+
+            Assert.True(stopped);
+            Assert.Empty(queue.QueueItems);
+            await _videoRepository.DeleteAsync(video.Id);
+            await Task.Delay(500);
+            Assert.Empty(await _context.Videos.AsNoTracking().ToListAsync());
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+        }
+    }
+
+    [Fact]
     public async Task ClassicDownload_CompletesAndPersistsFileWithoutAddingVideo()
     {
         var directory = System.IO.Directory.CreateTempSubdirectory();

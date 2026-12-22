@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.27] - 2026-12-22
+
+### Fixed
+
+- Removing a video from the library also takes its download off the queue, and stops it if it is running. Before, the
+  download could bring the video back. The same goes for removing a channel, a playlist or a duplicate. A livestream
+  recording in progress keeps running.
+- **Find duplicates** with **Also delete files** keeps a file that another library entry uses. Before, removing one of
+  two entries of the same file deleted it for both. Deleted files now go to the Recycle Bin or Trash.
+- A download cancelled during the pause between downloads no longer starts anyway, and cancelling, pausing or removing
+  no longer waits until that pause is over.
+- A schedule set to **Check only** no longer downloads what a Download rule chose. The videos are offered on the check.
+
 ## [1.0.0-beta.26] - 2026-12-22
 
 ### Added
