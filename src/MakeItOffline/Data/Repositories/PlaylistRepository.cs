@@ -332,4 +332,22 @@ public class PlaylistRepository : IPlaylistRepository
 
         await context.SaveChangesAsync();
     }
+
+    public async Task SetVideoOrderAsync(int playlistId, IReadOnlyList<int> videoIds)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var links = await context.PlaylistVideos
+            .Where(pv => pv.PlaylistId == playlistId)
+            .OrderBy(pv => pv.Position).ThenBy(pv => pv.AddedAt).ThenBy(pv => pv.VideoId)
+            .ToListAsync();
+        var places = new Dictionary<int, int>();
+        foreach (var videoId in videoIds)
+            places.TryAdd(videoId, places.Count);
+
+        // OrderBy is stable, so the rest keeps its order
+        var position = 0;
+        foreach (var link in links.OrderBy(pv => places.GetValueOrDefault(pv.VideoId, int.MaxValue)))
+            link.Position = position++;
+        await context.SaveChangesAsync();
+    }
 }

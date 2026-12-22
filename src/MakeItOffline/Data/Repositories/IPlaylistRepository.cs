@@ -73,4 +73,10 @@ public interface IPlaylistRepository
     /// Store that the videos belong to the playlist. Links that already exist are left alone.
     /// </summary>
     Task AddVideosAsync(int playlistId, IEnumerable<int> videoIds);
+
+    /// <summary>
+    /// Puts the playlist in the order a check read it from its start. Videos the check did not read keep their order and
+    /// come after those it did.
+    /// </summary>
+    Task SetVideoOrderAsync(int playlistId, IReadOnlyList<int> videoIds);
 }

@@ -253,6 +253,18 @@ public class Video
     /// </summary>
     public bool IsHeldOlderVideo { get; set; }
 
+    /// <summary>
+    /// About when the site published the video, from a check's quick list. Used to sort a video whose exact
+    /// <see cref="UploadDate"/> is not known yet, and never shown as its upload date. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? ListedDate { get; set; }
+
+    /// <summary>
+    /// Its place in its channel's list on the site: higher is newer (<see cref="Services.ChannelListOrder"/>).
+    /// Orders videos that have the same date or none. Added by SchemaRepair.
+    /// </summary>
+    public long? ListRank { get; set; }
+
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }
     [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload || IsHeldOlderVideo;

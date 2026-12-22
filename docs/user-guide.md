@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.24.
+This guide covers Jo3ba 1.0.0-beta.25.
 
 ## Contents
 
@@ -349,7 +349,9 @@ videos near date** finds videos within a number of days of a date. **Save search
 under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
 created or upload date. The arrow next to it turns the order around: for upload date, newest or oldest first. The
 sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
-playlist's own order). Videos without an upload date come last either way. Jo3ba fills in missing upload dates from
+playlist's own order). Videos that are not downloaded are placed by the approximate date a check
+found, and equal ones follow the site's order. Videos without any date, such as YouTube Shorts that are not
+downloaded, come last either way. Jo3ba fills in missing upload dates from
 the videos' `.info.json` files shortly after start, and from the next check of their channel or playlist.
 
 **Settings → General → Continuous virtualized scroll** loads videos as you scroll instead of using pages.

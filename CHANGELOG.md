@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.25] - 2026-12-21
+
+### Fixed
+
+- Videos found by a check now sort in the site's order. Sorted by **Date downloaded** or **Date created**, a channel's
+  videos that are not downloaded came oldest first; now the newest come first.
+- Sort by **Upload date** also places videos that are not downloaded. Checks now read about when each one was
+  uploaded. YouTube gives no dates for Shorts, so Shorts that are not downloaded come last, in the channel's order.
+- A playlist follows the order of the site. Videos added to it after the first check always went to the end.
+- **Download All** starts a channel with its newest videos.
+
+Check your channels and playlists once to put videos already in the library in the right order.
+
 ## [1.0.0-beta.24] - 2026-12-21
 
 ### Changed

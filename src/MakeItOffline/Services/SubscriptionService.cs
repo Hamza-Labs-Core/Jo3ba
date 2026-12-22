@@ -114,6 +114,8 @@ public partial class SubscriptionService : ISubscriptionService
             // YoutubeDLSharp reads the list with --flat-playlist: one quick request for all videos, whose entries
             // have no single thumbnail, only a list of sizes (see VideoThumbnailSaver.PictureUrl)
         };
+        // The quick list has no dates; this adds about when each video was uploaded, for sorting (Video.ListedDate)
+        options.AddCustomOption("--extractor-args", "youtubetab:approximate_date");
         range.ApplyTo(options);
         if (!range.IsEmpty)
             _logger.LogInformation("Check reads a playlist range: {Range} ({Arguments})",
@@ -1399,6 +1401,7 @@ public partial class SubscriptionService : ISubscriptionService
                     // Process each video entry from the channel
                     var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
                     var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entries.Length);
+                    var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
                     var index = -1;
                     var files = await StartFileCheckAsync();
                     var pictures = new List<(Video Video, VideoData Entry)>();
@@ -1415,6 +1418,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                         if (isDownloaded)
                         {
+                            listOrder.Found(index, existingVideo!, entry);
                             if (limit.Known())
                                 LogStoppedEarly(channel, limit);
                         }
@@ -1424,6 +1428,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 break;
                             limit.New();
                             var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
+                            listOrder.Found(index, video, entry);
                             pictures.Add((video, entry));
                             older.Found(index, video);
                             if (isNew)
@@ -1438,6 +1443,7 @@ public partial class SubscriptionService : ISubscriptionService
                         }
                     }
 
+                    await SaveListOrderAsync(listOrder, channel);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                         older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
@@ -1555,6 +1561,7 @@ public partial class SubscriptionService : ISubscriptionService
             int processed = 0;
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
+            var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
             var files = await StartFileCheckAsync();
             var pictures = new List<(Video Video, VideoData Entry)>();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
@@ -1578,6 +1585,7 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     result.ExistingVideosSkipped++;
                     result.ToolOutput.Add($"  [{processed}/{totalToProcess}] {DescribeSavedVideo(existingVideo!, entry.ID, files)}");
+                    listOrder.Found(processed - 1, existingVideo!, entry);
                     if (limit.Known())
                     {
                         result.ToolOutput.Add($"  {limit.Limit} known videos in a row: the rest of this address is older and is not read");
@@ -1591,6 +1599,7 @@ public partial class SubscriptionService : ISubscriptionService
                     break;
                 limit.New();
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
+                listOrder.Found(processed - 1, video, entry);
                 pictures.Add((video, entry));
                 older.Found(processed - 1, video);
                 if (result.NewVideos.All(v => v.Id != video.Id))
@@ -1602,6 +1611,7 @@ public partial class SubscriptionService : ISubscriptionService
                 result.ToolOutput.Add($"  [{processed}/{totalToProcess}] {label}: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
             }
 
+            await SaveListOrderAsync(listOrder, channel);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
@@ -1722,6 +1732,7 @@ public partial class SubscriptionService : ISubscriptionService
             int processed = 0;
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
+            var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
             var files = await StartFileCheckAsync();
             var pictures = new List<(Video Video, VideoData Entry)>();
             foreach (var entry in entryList.Take(MaxEntries(channel)))
@@ -1746,6 +1757,7 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     result.ExistingVideosSkipped++;
                     Log($"  [{processed}/{totalToProcess}] {DescribeSavedVideo(existingVideo!, entry.ID, files)}");
+                    listOrder.Found(processed - 1, existingVideo!, entry);
                     if (limit.Known())
                     {
                         Log($"  {limit.Limit} known videos in a row: the rest of this address is older and is not read");
@@ -1759,6 +1771,7 @@ public partial class SubscriptionService : ISubscriptionService
                     break;
                 limit.New();
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
+                listOrder.Found(processed - 1, video, entry);
                 pictures.Add((video, entry));
                 older.Found(processed - 1, video);
                 if (result.NewVideos.All(v => v.Id != video.Id))
@@ -1770,6 +1783,7 @@ public partial class SubscriptionService : ISubscriptionService
                 Log($"  [{processed}/{totalToProcess}] {label}: {entry.ID} - {(entry.Title?.Length > 40 ? entry.Title[..40] : entry.Title ?? "Untitled")}...");
             }
 
+            await SaveListOrderAsync(listOrder, channel);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
@@ -1916,7 +1930,7 @@ public partial class SubscriptionService : ISubscriptionService
                             break;
                     }
 
-                    await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
+                    await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                         older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
@@ -2097,7 +2111,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
             }
 
-            await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
+            await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
@@ -2295,7 +2309,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
             }
 
-            await _playlistRepository.AddVideosAsync(playlist.Id, playlistVideoIds);
+            await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
@@ -2604,6 +2618,28 @@ public partial class SubscriptionService : ISubscriptionService
     /// </summary>
     private string? DirectPictureUrl(VideoData entry, string? vpnRoute) =>
         VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways) ? null : VideoThumbnailSaver.PictureUrl(entry);
+
+    /// <summary>Stores the order in which the site lists the channel's videos, for sorting the library.</summary>
+    private async Task SaveListOrderAsync(ChannelListOrder listOrder, Channel channel)
+    {
+        var changed = await _videoRepository.SaveListOrderAsync(listOrder.NewestFirst());
+        if (changed > 0)
+            _logger.LogInformation("List order stored: Channel={Channel}, Videos={Count}", channel.Name, changed);
+    }
+
+    /// <summary>
+    /// Links the videos a check found to the playlist, in the site's order when the check read it from the start, and
+    /// stores the dates the list gave.
+    /// </summary>
+    private async Task SavePlaylistVideosAsync(Playlist playlist, List<int> videoIds, List<(Video Video, VideoData Entry)> found)
+    {
+        await _playlistRepository.AddVideosAsync(playlist.Id, videoIds);
+        var range = PlaylistRange.For(playlist);
+        if (PlaylistOrders.For(playlist) != PlaylistOrder.Random && !range.HasItems && range.FirstItem == 1)
+            await _playlistRepository.SetVideoOrderAsync(playlist.Id, videoIds);
+        await _videoRepository.SetListedDatesIfMissingAsync(
+            found.Select(item => new ListedVideo(item.Video.Id, ChannelListOrder.DateOf(item.Entry))).ToList());
+    }
 
     /// <summary>
     /// Stores which older videos automatic downloads leave alone, then that the whole list was read. In this order:
