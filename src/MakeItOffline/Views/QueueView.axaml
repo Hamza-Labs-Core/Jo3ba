@@ -447,7 +447,17 @@
 
                                             <!-- Context Menu -->
                                             <Border.ContextMenu>
-                                                <ContextMenu>
+                                                <ContextMenu Opening="DownloadMenu_Opening" Opened="DownloadMenu_Opened">
+                                                    <MenuItem Header="{DynamicResource Loc.Action.Play}" Click="PlayDownload_Click"
+                                                             IsVisible="{Binding IsComplete}"/>
+                                                    <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatch_Click"
+                                                             ToolTip.Tip="{DynamicResource Loc.Queue.DownloadAndWatchTip}"
+                                                             IsVisible="{Binding !IsComplete}"/>
+                                                    <MenuItem Header="{DynamicResource Loc.Library.ConvertFormat}"
+                                                             Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ConvertCommand}"
+                                                             CommandParameter="{Binding}"
+                                                             IsVisible="{Binding IsComplete}"/>
+                                                    <Separator/>
                                                     <MenuItem Header="{DynamicResource Loc.Queue.Pause2}"
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).PauseCommand}"
                                                              CommandParameter="{Binding QueueId}"
@@ -492,8 +502,14 @@
                                                     <MenuItem Header="{DynamicResource Loc.Queue.OpenURLInBrowser}"
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).OpenUrlCommand}"
                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem x:Name="MirrorMenu" Header="{DynamicResource Loc.Common.OpenOn}"
+                                                             ToolTip.Tip="{DynamicResource Loc.Common.OpenOnTip}"/>
                                                     <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).CopyUrlCommand}"
+                                                             CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="{DynamicResource Loc.Library.DownloadOutside}"
+                                                             ToolTip.Tip="{DynamicResource Loc.Library.DownloadOutsideTip}"
+                                                             Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).DownloadOutsideCommand}"
                                                              CommandParameter="{Binding}"/>
                                                     <MenuItem Header="{DynamicResource Loc.Queue.OpenOutputFolder}"
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ShowInFolderCommand}"
@@ -1074,8 +1090,8 @@
                Background="{DynamicResource OverlayBackgroundBrush}"
                IsVisible="{Binding IsAddMultipleDialogOpen}">
             <Border Classes="Dialog"
-                   Width="500"
-                   Height="350">
+                   Width="540"
+                   Height="470">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- Dialog Header -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
@@ -1097,12 +1113,23 @@
                             Watermark="{DynamicResource Loc.Queue.HttpsYoutubeComWatchV}"
                             AcceptsReturn="True"
                             TextWrapping="Wrap"
+                            VerticalContentAlignment="Top"
                             Padding="8,6"
                             FontSize="12"/>
                     <StackPanel Grid.Row="1" Spacing="4">
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
                                   ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
+                        <CheckBox Content="{DynamicResource Loc.Main.ClassicModeDonTAdd}" IsChecked="{Binding MultipleSkipLibrary}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding MultipleSkipLibrary}">
+                            <TextBox Text="{Binding MultipleSaveFolder}" FlowDirection="LeftToRight" FontSize="12"
+                                     AutomationProperties.Name="{DynamicResource Loc.Queue.SaveFolderForURLs}"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Loc.Action.Browse}" Click="BrowseMultipleFolder_Click" Classes="SecondaryButton"/>
+                        </Grid>
+                        <CheckBox Content="{DynamicResource Loc.Queue.RememberPendingUrls}" IsChecked="{Binding RememberPendingUrls}"
+                                  ToolTip.Tip="{DynamicResource Loc.Queue.RememberPendingUrlsTip}"/>
+                        <TextBlock Text="{Binding AddMultipleError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" FontSize="12"
+                                   IsVisible="{Binding AddMultipleError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     </StackPanel>
                     </Grid>
 

@@ -21,6 +21,7 @@
     <converters:IsHttpUrlConverter x:Key="IsHttpUrlConverter"/>
     <converters:IsLocalFileConverter x:Key="IsLocalFileConverter"/>
     <converters:ChannelNewCountConverter x:Key="ChannelNewCountConverter"/>
+    <converters:IsSelectedIdConverter x:Key="IsSelectedIdConverter"/>
     <converters:TagPreviewConverter x:Key="TagPreviewConverter"/>
     <converters:MoreTagsConverter x:Key="MoreTagsConverter"/>
   </UserControl.Resources>
@@ -1150,6 +1151,27 @@
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   Classes="DangerButton" />
 
+          <Button Content="{DynamicResource Loc.Library.WatchSelected}"
+                  Margin="0,0,6,4"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.WatchSelectedTip}"
+                  Classes="OnAccentButton">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft" Opened="WatchSelectedMenu_Opened">
+                <MenuItem Header="{DynamicResource Loc.Library.PlaySelected}" Click="PlaySelectedVideos" />
+                <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatchSelected"
+                          ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.SelectedTip}" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding OpenInBrowserCommand}" />
+                <MenuItem x:Name="SelectionMirrorMenu" Header="{DynamicResource Loc.Common.OpenOn}"
+                          ToolTip.Tip="{DynamicResource Loc.Common.OpenOnTip}"
+                          IsVisible="{Binding HasConfiguredMirror}" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Loc.Library.OpenFolders}" Command="{Binding OpenSelectedFoldersCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+
           <Button Content="{DynamicResource Loc.Library.DownloadSelected}"
                   Margin="0,0,6,4"
                   Command="{Binding DownloadSelectedCommand}"
@@ -1176,6 +1198,20 @@
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   ToolTip.Tip="{DynamicResource Loc.Library.ExportMetadataOfTheSelected}"
                   AutomationProperties.Name="{DynamicResource Loc.Library.ExportSelectedVideos}"
+                  Classes="OnAccentButton" />
+
+          <Button Content="{DynamicResource Loc.Library.DownloadOutside}"
+                  Margin="0,0,6,4"
+                  Command="{Binding DownloadOutsideCommand}"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.DownloadOutsideTip}"
+                  Classes="OnAccentButton" />
+
+          <Button Content="{DynamicResource Loc.Library.ConvertFormat}"
+                  Margin="0,0,6,4"
+                  Command="{Binding OpenConvertVideoCommand}"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.ConvertSelectedTip}"
                   Classes="OnAccentButton" />
 
           <Button Content="{DynamicResource Loc.Library.AddToLibraryFolder2}"
@@ -1252,6 +1288,9 @@
                 <Separator />
                 <MenuItem Header="{DynamicResource Loc.Library.MarkAsMissing}" Command="{Binding MarkMissingCommand}" />
                 <MenuItem Header="{DynamicResource Loc.Library.ClearMissingMark}" Command="{Binding ClearMissingCommand}" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Loc.Library.NotALivestream}" Command="{Binding MarkNotLivestreamCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.FinishRecording}" Command="{Binding FinishRecordingCommand}" />
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -1411,9 +1450,8 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}"
-                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenInMirrorCommand}"
-                              CommandParameter="{Binding}"
+                    <MenuItem x:Name="MirrorMenu" Header="{DynamicResource Loc.Common.OpenOn}"
+                              ToolTip.Tip="{DynamicResource Loc.Common.OpenOnTip}"
                               IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
@@ -1573,6 +1611,17 @@
                     </MenuItem>
                     <Separator />
                     <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                      <MenuItem Header="{DynamicResource Loc.Library.DownloadOutside}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.DownloadOutsideTip}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadOutsideCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}"
+                                ToolTip.Tip="{DynamicResource Loc.VideoCommand.MenuItemTip}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowVideoCommandCommand}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <Separator />
                       <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"
                                 Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ArchiveCommand}"
                                 CommandParameter="{Binding}"
@@ -1614,12 +1663,18 @@
                 <Grid ColumnDefinitions="Auto,128,*,Auto">
                   <!-- Selection Checkbox (visible in selection mode) -->
                   <CheckBox Grid.Column="0"
-                            IsChecked="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).SelectedVideos, Converter={StaticResource CollectionContainsConverter}, ConverterParameter={Binding}}"
                             Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ToggleVideoSelectionCommand}"
                             CommandParameter="{Binding}"
                             IsVisible="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).IsSelectionMode}"
                             VerticalAlignment="Center"
-                            Margin="0,0,12,0" />
+                            Margin="0,0,12,0">
+                    <CheckBox.IsChecked>
+                      <MultiBinding Converter="{StaticResource IsSelectedIdConverter}" Mode="OneWay">
+                        <Binding Path="Id" />
+                        <Binding Path="$parent[ListBox].((vm:LibraryViewModel)DataContext).SelectedIds" />
+                      </MultiBinding>
+                    </CheckBox.IsChecked>
+                  </CheckBox>
                   <!-- Thumbnail -->
                   <Border Grid.Column="1"
                           Width="128"
@@ -2016,9 +2071,8 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenInBrowserCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <MenuItem Header="{DynamicResource Loc.Common.OpenViaMirror}"
-                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenInMirrorCommand}"
-                                CommandParameter="{Binding}"
+                      <MenuItem x:Name="MirrorMenu" Header="{DynamicResource Loc.Common.OpenOn}"
+                                ToolTip.Tip="{DynamicResource Loc.Common.OpenOnTip}"
                                 IsVisible="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).HasConfiguredMirror}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <MenuItem Header="{DynamicResource Loc.Common.CopyURL}"
@@ -2177,6 +2231,17 @@
                       </MenuItem>
                       <Separator />
                       <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                        <MenuItem Header="{DynamicResource Loc.Library.DownloadOutside}"
+                                  ToolTip.Tip="{DynamicResource Loc.Library.DownloadOutsideTip}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadOutsideCommand}"
+                                  CommandParameter="{Binding}"
+                                  IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.VideoCommand.MenuItemTip}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowVideoCommandCommand}"
+                                  CommandParameter="{Binding}"
+                                  IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <Separator />
                         <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}"
                                   Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ArchiveCommand}"
                                   CommandParameter="{Binding}"
@@ -3004,8 +3069,12 @@
           <TextBlock Text="{Binding DownloadOptions.Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
           <TextBlock Text="{DynamicResource Loc.Library.OptionsHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Text="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" />
-          <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
-                    ItemsSource="{Binding DownloadOptions.Profiles}" SelectedItem="{Binding DownloadOptions.Profile}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ProfileForDownloads}" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding DownloadOptions.Profiles}" SelectedItem="{Binding DownloadOptions.Profile}" />
+            <Button Grid.Column="1" Content="{DynamicResource Loc.Library.EditProfile}" Command="{Binding DownloadOptions.EditProfileCommand}"
+                    ToolTip.Tip="{DynamicResource Loc.Library.EditProfileTip}" />
+          </Grid>
           <TextBlock Text="{DynamicResource Loc.Library.RouteLabel}" />
           <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.RouteLabel}" HorizontalAlignment="Stretch"
                     ItemsSource="{Binding DownloadOptions.Routes}" SelectedItem="{Binding DownloadOptions.Route}" />
@@ -3021,6 +3090,31 @@
             <Button Content="{DynamicResource Loc.Action.Save}" Classes="PrimaryButton" Command="{Binding DownloadOptions.SaveCommand}" />
           </StackPanel>
         </StackPanel>
+      </Border>
+    </Panel>
+    <!-- The yt-dlp command of a video, and a test of it that downloads nothing -->
+    <Panel x:Name="VideoCommandDialog" Grid.ColumnSpan="3" IsVisible="{Binding VideoCommand.IsOpen}" Background="{DynamicResource OverlayBackgroundBrush}">
+      <Border Classes="Dialog" Width="680" MaxHeight="640" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Loc.VideoCommand.Title}" FontSize="17" FontWeight="Bold" />
+            <TextBlock Text="{Binding VideoCommand.Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <TextBlock Grid.Row="1" Text="{DynamicResource Loc.VideoCommand.Hint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <ScrollViewer Grid.Row="2">
+            <SelectableTextBlock Text="{Binding VideoCommand.Text}" FlowDirection="LeftToRight" FontFamily="Consolas, monospace" FontSize="11"
+                                 TextWrapping="Wrap" Margin="0,0,14,0" />
+          </ScrollViewer>
+          <TextBlock Grid.Row="3" Text="{Binding VideoCommand.Note}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                     IsVisible="{Binding VideoCommand.Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="{DynamicResource Loc.VideoCommand.Copy}" Command="{Binding VideoCommand.CopyCommand}" />
+            <Button Content="{DynamicResource Loc.VideoCommand.Test}" Command="{Binding VideoCommand.TestCommand}"
+                    ToolTip.Tip="{DynamicResource Loc.VideoCommand.TestTip}" />
+            <Button Content="{DynamicResource Loc.Action.Close}" Classes="PrimaryButton" Command="{Binding VideoCommand.CloseCommand}"
+                    AutomationProperties.Name="{DynamicResource Loc.VideoCommand.Close}" />
+          </StackPanel>
+        </Grid>
       </Border>
     </Panel>
     <controls:SourceRemovalPanel Grid.ColumnSpan="3" DataContext="{Binding SourceRemoval}" />

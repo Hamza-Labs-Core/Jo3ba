@@ -7,6 +7,7 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Avalonia.ViewModels.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -416,6 +417,60 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
 
         _viewModel.Editor.FormatString = "bv*[height<=720]+ba/b";
         _viewModel.Editor.CanSave.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task OpenEditor_FromOutsideSettings_ShouldEditAnOwnProfile_CopyABuiltInOne_AndMakeANewOne()
+    {
+        var saved = new System.Collections.Generic.List<DownloadProfile>();
+        _viewModel.ProfileSaved += saved.Add;
+
+        (await _viewModel.OpenEditorAsync(null)).Should().BeTrue();
+        _viewModel.Editor.Name = "Mine";
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        var mine = saved.Should().ContainSingle().Subject;
+        mine.Id.Should().Be((await _service.GetAllProfilesAsync()).Single(p => p.Name == "Mine").Id).And.BePositive();
+
+        (await _viewModel.OpenEditorAsync(mine.Id)).Should().BeTrue();
+        _viewModel.Editor.Name.Should().Be("Mine");
+        _viewModel.Editor.Name = "Mine, renamed";
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        saved[^1].Id.Should().Be(mine.Id);
+        saved[^1].Name.Should().Be("Mine, renamed");
+
+        var builtIn = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "720p");
+        (await _viewModel.OpenEditorAsync(builtIn.Id)).Should().BeTrue();
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        saved[^1].Id.Should().NotBe(builtIn.Id);
+        saved[^1].Name.Should().Be("720p copy");
+
+        (await _viewModel.OpenEditorAsync(98765)).Should().BeFalse();
+        _viewModel.Editor.IsOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ASavedProfile_ShouldBeChosenInTheOpenDownloadOptions()
+    {
+        await using (var db = _factory.CreateDbContext())
+        {
+            db.Videos.Add(new Video { Id = 4, Url = "https://example.com/4", Title = "Four" });
+            await db.SaveChangesAsync();
+        }
+        var options = new LibraryDownloadOptionsViewModel(_factory, new Moq.Mock<ILoggerService>().Object, () => null);
+        var asked = new System.Collections.Generic.List<int?>();
+        options.EditProfileRequested += asked.Add;
+        options.ProfileSaved(new DownloadProfile { Id = 40, Name = "Closed" });
+        options.Profiles.Should().BeEmpty();
+
+        await options.EditCommand.ExecuteAsync(new Video { Id = 4, Url = "https://example.com/4", Title = "Four" });
+        options.EditProfileCommand.Execute(null);
+        options.ProfileSaved(new DownloadProfile { Id = 41, Name = "Fresh" });
+        options.EditProfileCommand.Execute(null);
+        options.ProfileSaved(new DownloadProfile { Id = 41, Name = "Fresh, renamed" });
+
+        asked.Should().Equal(null, 41);
+        options.Profile!.Name.Should().Be("Fresh, renamed");
+        options.Profiles.Count(p => p.Id == 41).Should().Be(1);
     }
 
     private sealed class Factory(string path) : IDbContextFactory<MakeItOfflineDbContext>

@@ -504,7 +504,9 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
 
         await app.RunAsync("click", "button:Select All");
         (await app.RunAsync("text")).Should().Contain("1 selected");
+        (await app.RunAsync("get", $"{List} >> row:1 >> checkbox:*")).Should().Be("on");
         await app.RunAsync("click", "button:Clear");
+        (await app.RunAsync("get", $"{List} >> row:1 >> checkbox:*")).Should().Be("off");
         (await app.RunAsync("text")).Should().Contain("0 selected");
         (await app.RunAsync("get", "button:Remove selected videos", "enabled")).Should().Be("no");
 

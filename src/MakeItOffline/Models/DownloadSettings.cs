@@ -163,6 +163,15 @@ public class DownloadSettings
     public string? FormatListingArguments { get; set; }
 
     /// <summary>
+    /// Keep the addresses typed in Add multiple URLs that were not added yet, also when Jo3ba closes (Tartube's
+    /// <c>classic_pending_flag</c>). Default: false.
+    /// </summary>
+    public bool RememberPendingUrls { get; set; }
+
+    /// <summary>Those addresses, one per line; kept only while <see cref="RememberPendingUrls"/> is on.</summary>
+    public string? PendingUrls { get; set; }
+
+    /// <summary>
     /// Never overwrite a file that is already there (<c>--no-overwrites</c>, Tartube's <c>no_overwrites</c>): a video
     /// or companion file with the same name is kept and the new one not written. Default: false.
     /// </summary>
@@ -379,6 +388,8 @@ public class DownloadSettings
             IgnoredMessages = IgnoredMessages,
             IgnoredMessagesAreRegex = IgnoredMessagesAreRegex,
             FormatListingArguments = FormatListingArguments,
+            RememberPendingUrls = RememberPendingUrls,
+            PendingUrls = PendingUrls,
             NoOverwrites = NoOverwrites,
             UseServerFileTime = UseServerFileTime,
             InternetShortcut = InternetShortcut,

@@ -94,6 +94,9 @@ public class MirrorService : IMirrorService
         }
     }
 
+    public IReadOnlyList<MirrorInstance> GetMirrors() =>
+        (CurrentSettings.Instances ?? []).FindAll(m => m.IsEnabled && IsValidBaseUrl(m.BaseUrl, out _, out _));
+
     public MirrorInstance? GetActiveMirror()
     {
         var settings = CurrentSettings;

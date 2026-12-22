@@ -1153,6 +1153,23 @@ public partial class SubscriptionsViewModel : ViewModelBase
         EditingProfileOf = subscription;
     }
 
+    /// <summary>Raised to open the profile editor for the chosen profile, or for a new one (null).</summary>
+    public event Action<int?>? ProfileEditorRequested;
+
+    /// <summary>Edit profile… beside the list; without a chosen profile it makes a new one.</summary>
+    [RelayCommand]
+    private void OpenProfileEditor() => ProfileEditorRequested?.Invoke(EditingProfileChoice?.Id);
+
+    /// <summary>A profile was saved in the editor: while the profile dialog is open, it is in the list and chosen.</summary>
+    public async Task ProfileSavedAsync(DownloadProfile saved)
+    {
+        if (!IsEditProfileOpen)
+            return;
+        await (ProfileChoicesLoaded = LoadProfileChoicesAsync());
+        EditingProfileChoice = AvailableProfiles.FirstOrDefault(c => c.Id == saved.Id) ?? EditingProfileChoice;
+        EditProfileError = string.Empty;
+    }
+
     [RelayCommand]
     private void CancelEditProfile()
     {

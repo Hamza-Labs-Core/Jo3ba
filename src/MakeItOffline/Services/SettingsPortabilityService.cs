@@ -81,7 +81,7 @@ public static class SettingsPortabilityService
     /// <summary>Records of what happened on this computer, and starting with the system: never exported or imported.</summary>
     public static IReadOnlyList<string> ThisComputerOnly { get; } =
     [
-        "HasShownWelcomeScreen", "AutoDeleteLastRunUtc", "LibrarySystemViewsOpen", "LastDownloadSessionStartedAt", "Window.StartWithSystem",
+        "HasShownWelcomeScreen", "Download.PendingUrls", "AutoDeleteLastRunUtc", "LibrarySystemViewsOpen", "LastDownloadSessionStartedAt", "Window.StartWithSystem",
         "Window.CloseToTrayDefaultApplied", "Window.TrayNoticeShown", "Update.LastYtDlpUpdateCheck",
         "Update.InstalledYtDlpVersion", "Update.LatestYtDlpVersion", "Update.LastAppUpdateCheck", "Update.LatestAppVersion"
     ];

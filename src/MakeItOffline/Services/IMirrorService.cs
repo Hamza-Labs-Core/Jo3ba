@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -39,6 +40,9 @@ public interface IMirrorService
     /// Returns the currently active enabled mirror with a valid base URL, or null if none is available.
     /// </summary>
     MirrorInstance? GetActiveMirror();
+
+    /// <summary>Every enabled mirror with a valid address, in the order of Settings.</summary>
+    IReadOnlyList<MirrorInstance> GetMirrors() => [];
 
     /// <summary>
     /// Validates and normalizes a mirror base URL. Only absolute HTTP and HTTPS URLs are permitted.

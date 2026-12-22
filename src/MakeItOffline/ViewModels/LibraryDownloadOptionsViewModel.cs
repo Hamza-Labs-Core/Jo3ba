@@ -73,6 +73,23 @@ public partial class LibraryDownloadOptionsViewModel(
         IsOpen = true;
     }
 
+    /// <summary>Raised to open the profile editor for the chosen profile, or for a new one (null).</summary>
+    public event Action<int?>? EditProfileRequested;
+
+    /// <summary>Edit profile… beside the list; without a chosen profile it makes a new one.</summary>
+    [RelayCommand]
+    private void EditProfile() => EditProfileRequested?.Invoke(Profile?.Id);
+
+    /// <summary>A profile was saved in the editor: while this dialog is open, it is in the list and chosen.</summary>
+    public void ProfileSaved(DownloadProfile saved)
+    {
+        if (!IsOpen || Profiles.Count == 0)
+            return;
+        var choice = new ProfileChoice(saved.Id, saved.Name);
+        Profiles = [.. Profiles.Where(p => p.Id != saved.Id), choice];
+        Profile = choice;
+    }
+
     [RelayCommand]
     private void Cancel()
     {

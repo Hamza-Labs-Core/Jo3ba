@@ -74,6 +74,8 @@ A new setting is exported by itself. If it is a secret or belongs to one compute
 Some settings belong to one channel, playlist or library folder and are not on a Settings page: its download
 profile, its own file names (in **Download profile…**), VPN route, library folder and **Auto-delete…** (switch and own
 days) are in its menus in Subscriptions and the Library. Auto-delete there only works while the Settings switch is on.
+**Remember URLs I haven't added** (`Download.RememberPendingUrls`, `Download.PendingUrls`) is in **Add Multiple** in the
+Queue. The kept URLs stay on this computer: a settings export leaves them out.
 
 File names (`Models/FileNameRules.cs`, `Services/FileNameTemplate.cs`) can be set in three places, and the first one
 set is used whole: the channel's or playlist's own (`Channel.FileNames`, `Playlist.FileNames`, JSON), the download

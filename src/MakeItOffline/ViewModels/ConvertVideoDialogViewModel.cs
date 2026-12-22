@@ -22,7 +22,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     private readonly Func<IConversionService> _conversionServiceFactory;
     private readonly ILoggerService _logger;
     private CancellationTokenSource? _cts;
-    private Video? _targetVideo;
+    private IReadOnlyList<Video> _targets = [];
 
     /// <summary>The built-in presets, then the saved option sets (Settings keeps them).</summary>
     public ObservableCollection<ConversionPreset> Presets { get; } = new(ConversionPreset.GetBuiltInPresets());
@@ -261,11 +261,19 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
     public void Open(Video? video)
     {
-        if (video == null)
+        if (video != null)
+            Open([video]);
+    }
+
+    /// <summary>Opens the dialog for several videos, which are converted one after the other with the same options.</summary>
+    public void Open(IReadOnlyList<Video> videos)
+    {
+        if (videos.Count == 0 || IsConverting)
             return;
 
-        _targetVideo = video;
-        TargetVideoTitle = video.Title;
+        var video = videos[0];
+        _targets = videos;
+        TargetVideoTitle = videos.Count == 1 ? video.Title : Loc.F("ConvertVideoDialog.VideosTarget", videos.Count);
         SourceFilePath = video.FilePath ?? string.Empty;
         LoadOptionSets();
         SelectedPreset = Presets.First();
@@ -280,12 +288,13 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         IsError = string.IsNullOrWhiteSpace(SourceFilePath);
         OutputFilePath = null;
         IsOpen = true;
-        _logger.LogInformation("Opened Convert Format dialog for video {VideoId}: {Title}", video.Id, video.Title);
+        _logger.LogInformation("Opened Convert Format dialog for {Count} video(s), the first {VideoId}: {Title}", videos.Count, video.Id, video.Title);
     }
 
-    public string BuildOutputPath()
+    public string BuildOutputPath() => BuildOutputPath(SourceFilePath);
+
+    private string BuildOutputPath(string inputPath)
     {
-        var inputPath = SourceFilePath;
         var dir = Path.GetDirectoryName(inputPath) ?? string.Empty;
         var stem = Path.GetFileNameWithoutExtension(inputPath);
         var ext = (SelectedPreset?.OutputFormat ?? "mp4").TrimStart('.');
@@ -311,7 +320,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(SourceFilePath) || SelectedPreset == null)
             return;
 
-        if (!File.Exists(SourceFilePath))
+        if (_targets.Count <= 1 && !File.Exists(SourceFilePath))
         {
             IsError = true;
             StatusText = Loc.F("ConvertVideoDialog.SourceFileWasNotFound", SourceFilePath);
@@ -334,9 +343,15 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
                 EncoderSpeedIndex > 0 ? FFmpegOptionSet.EncoderSpeeds[EncoderSpeedIndex - 1] : null)
         };
 
-        var outputPath = BuildOutputPath();
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
+        if (_targets.Count > 1)
+        {
+            await ConvertSeveralAsync(preset, _cts.Token);
+            return;
+        }
+
+        var outputPath = BuildOutputPath();
 
         IsConverting = true;
         IsError = false;
@@ -404,6 +419,91 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Converts every target, one after the other. One that fails is named at the end and does not stop the rest.</summary>
+    private async Task ConvertSeveralAsync(ConversionPreset preset, CancellationToken cancellationToken)
+    {
+        var targets = _targets;
+        IsConverting = true;
+        IsError = false;
+        OutputFilePath = null;
+        Progress = 0;
+        var op = OperationsHistoryService.Instance.AddOperation(
+            OperationType.Conversion, Loc.F("ConvertVideoDialog.Convert", TargetVideoTitle), preset.Name);
+        _logger.LogInformation("Converting {Count} videos with preset {Preset}", targets.Count, preset.Name);
+
+        var converted = 0;
+        var failures = new List<string>();
+        try
+        {
+            var service = _conversionServiceFactory();
+            for (var i = 0; i < targets.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var (video, number) = (targets[i], i);
+                void Show(double percent)
+                {
+                    if (!IsConverting)
+                        return;
+                    Progress = (number * 100 + Math.Clamp(percent, 0, 100)) / targets.Count;
+                    StatusText = Loc.F("ConvertVideoDialog.ConvertingOneOf", number + 1, targets.Count, video.Title);
+                }
+
+                Show(0);
+                var input = video.FilePath ?? string.Empty;
+                try
+                {
+                    if (!File.Exists(input))
+                        throw new FileNotFoundException(Loc.F("ConvertVideoDialog.SourceFileWasNotFound", input));
+
+                    var output = BuildOutputPath(input);
+                    var progress = new InlineProgress<double>(percent =>
+                    {
+                        if (global::Avalonia.Application.Current != null && !Dispatcher.UIThread.CheckAccess())
+                            Dispatcher.UIThread.Post(() => Show(percent));
+                        else
+                            Show(percent);
+                        OperationsHistoryService.Instance.UpdateProgress(op, (int)((number * 100 + percent) / targets.Count), 100);
+                    });
+                    OutputFilePath = await Task.Run(() => service.ConvertVideoAsync(input, output, preset, progress, cancellationToken), cancellationToken);
+                    converted++;
+                    _logger.LogInformation("Format conversion succeeded ({Number} of {Count}): Output={Output}", number + 1, targets.Count, OutputFilePath);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failures.Add($"{video.Title}: {ex.Message}");
+                    _logger.LogError(ex, "Format conversion failed for {Title}", video.Title);
+                }
+            }
+
+            Progress = 100;
+            IsError = failures.Count > 0;
+            StatusText = string.Join(Environment.NewLine,
+                [Loc.F("ConvertVideoDialog.ConvertedSeveral", converted, targets.Count), .. failures.Take(MaxFailuresShown)]);
+            OperationsHistoryService.Instance.Complete(op, failures.Count == 0 ? OperationStatus.Completed : OperationStatus.Failed,
+                failures.Count == 0 ? null : string.Join(Environment.NewLine, failures));
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = Loc.F("ConvertVideoDialog.SeveralCancelled", converted, targets.Count);
+            OperationsHistoryService.Instance.Complete(op, OperationStatus.Cancelled);
+            _logger.LogInformation("Conversion of {Count} videos cancelled after {Converted}", targets.Count, converted);
+        }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusText = Loc.F("ConvertVideoDialog.ConversionFailed", ex.Message);
+            OperationsHistoryService.Instance.Complete(op, OperationStatus.Failed, ex.Message);
+            _logger.LogError(ex, "Conversion of {Count} videos failed", targets.Count);
+        }
+        finally
+        {
+            IsConverting = false;
+        }
+    }
+
+    /// <summary>How many failed videos the dialog names; the operation in the queue screen has them all.</summary>
+    private const int MaxFailuresShown = 5;
+
     [RelayCommand(CanExecute = nameof(HasOutputFile))]
     private void RevealOutput()
     {
@@ -422,7 +522,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         }
 
         IsOpen = false;
-        _targetVideo = null;
+        _targets = [];
     }
 
     private sealed class InlineProgress<T>(Action<T> handler) : IProgress<T>

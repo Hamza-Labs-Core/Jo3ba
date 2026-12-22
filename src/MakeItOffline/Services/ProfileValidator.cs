@@ -19,14 +19,21 @@ public static partial class ProfileValidator
     public const int MaxArgumentsLength = 1000;
 
     /// <summary>
-    /// yt-dlp options a profile cannot use: they would run programs, move files out of their channel's folder,
-    /// read another configuration or URL list, or skip videos the library does not know about.
+    /// yt-dlp options a profile cannot use: they would run programs or load code, write files outside their channel's
+    /// folder, read another configuration or URL list, or skip videos the library does not know about.
     /// </summary>
     public static readonly IReadOnlyList<string> ForbiddenArguments =
     [
         "--exec", "--exec-before-download", "-o", "--output", "-P", "--paths",
-        "--config-location", "--config-locations", "--batch-file", "-a", "--download-archive"
+        "--config-location", "--config-locations", "--batch-file", "-a", "--download-archive",
+        "--netrc-cmd", "--use-postprocessor", "--plugin-dirs", "--alias", "--print-to-file"
     ];
+
+    /// <summary>Options of their own that are also the start of a forbidden one.</summary>
+    private static readonly string[] AllowedStarts = ["--netrc", "--print"];
+
+    /// <summary>yt-dlp's one-letter options that take a value: what follows the letter in the same word is the value.</summary>
+    private const string ShortOptionsWithValue = "tINrRaPoOfSup2";
 
     /// <summary>The first problem of the profile, or null when it can be saved.</summary>
     public static string? Validate(DownloadProfile profile)
@@ -381,13 +388,24 @@ public static partial class ProfileValidator
     {
         if (token.StartsWith("--", StringComparison.Ordinal))
         {
+            // yt-dlp also takes the start of an option's name: --exec-b is --exec-before-download
             var name = token.Split('=', 2)[0];
-            return ForbiddenArguments.Contains(name, StringComparer.Ordinal) ? name : null;
+            return !AllowedStarts.Contains(name, StringComparer.Ordinal) &&
+                   ForbiddenArguments.Any(forbidden => forbidden.StartsWith(name, StringComparison.Ordinal))
+                ? name
+                : null;
         }
 
-        // Short options may carry their value: -o%(title)s
-        var shortName = token.Length >= 2 ? token[..2] : token;
-        return ForbiddenArguments.Contains(shortName, StringComparer.Ordinal) ? shortName : null;
+        // Short options may be joined (-xo is -x -o) and carry their value (-o%(title)s)
+        foreach (var letter in token.Skip(1))
+        {
+            var shortName = $"-{letter}";
+            if (ForbiddenArguments.Contains(shortName, StringComparer.Ordinal))
+                return shortName;
+            if (ShortOptionsWithValue.Contains(letter))
+                break;
+        }
+        return null;
     }
 
     /// <summary>A word that is neither an option nor the value right after one, such as a URL.</summary>

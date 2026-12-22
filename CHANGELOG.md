@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.32] - 2026-12-22
+
+### Added
+
+- **Watch…** for selected videos in the Library: play them, download and play them, open them in the browser or on a
+  mirror, or open their folders.
+- **Convert format…** for several videos at once, and for a finished download in the Queue.
+- Queue rows can be played, downloaded first and watched, and opened on a mirror.
+- **Open on** lists every mirror you added, instead of only the active one.
+- **Download outside the library…** and more choices in **Add Multiple**: save to a folder without library entries, and
+  remember the URLs you have not added yet.
+- **Edit profile…** next to the download profile of a video, folder, channel or playlist.
+- **Show yt-dlp command…** shows, copies and tests the command that downloads a video.
+- **Not a livestream** and **Finish recording** for several videos at once.
+
+### Changed
+
+- Opening a video in the browser or on a mirror clears its New and Watch later marks.
+
+### Fixed
+
+- In the Library's Select mode, the check boxes now follow **Select All** and **Clear**, and stay ticked when the page is
+  read again. Before, they could differ from the videos an action was used on.
+
+### Security
+
+- A download profile, also an imported one, could run a program through a shortened option such as `--exec-b`, or through
+  `--netrc-cmd`, `--use-postprocessor`, `--alias` or `--plugin-dirs`. These, and `--print-to-file`, are now refused.
+
 ## [1.0.0-beta.31] - 2026-12-22
 
 ### Added

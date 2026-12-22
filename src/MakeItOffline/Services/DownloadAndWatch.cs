@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -38,6 +39,9 @@ public sealed class DownloadAndWatch
 
     /// <summary>How long yt-dlp may take to give the address.</summary>
     internal static readonly TimeSpan ResolveTimeout = TimeSpan.FromSeconds(45);
+
+    /// <summary>How long a download may be missing from the queue's list before it counts as taken off.</summary>
+    internal static readonly TimeSpan RemovedGrace = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Runs a program with its arguments; returns stdout on success and stderr on failure.</summary>
     public delegate Task<(int ExitCode, string Output)> ProgramRunner(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
@@ -170,18 +174,44 @@ public sealed class DownloadAndWatch
 
     /// <summary>
     /// Waits for the queue to finish downloading <paramref name="url"/>; returns the file, or null when the download
-    /// failed or was cancelled.
+    /// failed, was cancelled, or was taken off the queue.
     /// </summary>
     public static async Task<string?> WaitForFileAsync(IDownloadQueueManager queue, string url, CancellationToken cancellationToken = default)
     {
         var ended = new TaskCompletionSource<DownloadItem>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var removed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnEnded(object? sender, DownloadItem item)
         {
             if (string.Equals(item.Url, url, StringComparison.Ordinal))
                 ended.TrySetResult(item);
         }
 
+        // Taken off the queue before it ended: no end is reported, and the wait would never stop
+        async void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action is not (NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset) || IsQueued())
+                return;
+            // A move can take the row out and put it back
+            await Task.Delay(RemovedGrace);
+            if (!IsQueued())
+                removed.TrySetResult();
+        }
+
+        bool IsQueued()
+        {
+            try
+            {
+                return queue.QueueItems.ToArray().Any(i => string.Equals(i.Url, url, StringComparison.Ordinal));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                // The list changed while it was read; the next change asks again
+                return true;
+            }
+        }
+
         queue.DownloadEnded += OnEnded;
+        queue.QueueItems.CollectionChanged += OnListChanged;
         try
         {
             // It may have ended before this started to wait
@@ -190,12 +220,15 @@ public sealed class DownloadAndWatch
                 ended.TrySetResult(known);
 
             using var registration = cancellationToken.Register(() => ended.TrySetCanceled(cancellationToken));
+            if (await Task.WhenAny(ended.Task, removed.Task) == removed.Task && !ended.Task.IsCompleted)
+                return null;
             var item = await ended.Task;
             return item.Status == QueueStatus.Complete && !string.IsNullOrWhiteSpace(item.FilePath) ? item.FilePath : null;
         }
         finally
         {
             queue.DownloadEnded -= OnEnded;
+            queue.QueueItems.CollectionChanged -= OnListChanged;
         }
     }
 

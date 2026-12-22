@@ -207,6 +207,7 @@ public partial class LibraryView : UserControl
     {
         if (sender is not ContextMenu { DataContext: Video video } menu || DataContext is not LibraryViewModel library)
             return;
+        FillMirrors(menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Name == "MirrorMenu"), library, video);
         var quickTags = menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Name == "QuickTagMenu");
         if (quickTags == null)
             return;
@@ -220,6 +221,56 @@ public partial class LibraryView : UserControl
                 CommandParameter = choice
             })
             .ToList();
+    }
+
+    /// <summary>Open on: a submenu with every mirror of Settings, for one video or (null) the selected ones.</summary>
+    private static void FillMirrors(MenuItem? menu, LibraryViewModel library, Video? video)
+    {
+        if (menu == null)
+            return;
+        menu.ItemsSource = library.Mirrors
+            .Select(mirror => new MenuItem
+            {
+                Header = mirror.Name,
+                Command = library.OpenOnMirrorCommand,
+                CommandParameter = new MirrorTarget(mirror, video)
+            })
+            .ToList();
+    }
+
+    private void WatchSelectedMenu_Opened(object? sender, EventArgs e)
+    {
+        if (sender is MenuFlyout menu && DataContext is LibraryViewModel library)
+            FillMirrors(menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Name == "SelectionMirrorMenu"), library, null);
+    }
+
+    /// <summary>Plays the selected videos, in the order they were selected.</summary>
+    private async void PlaySelectedVideos(object? sender, RoutedEventArgs e) =>
+        await PlayListAsync(library => Task.FromResult(library.SelectedForPlayback()));
+
+    /// <summary>Downloads the selected videos that have no file, then plays them all.</summary>
+    private async void DownloadAndWatchSelected(object? sender, RoutedEventArgs e) =>
+        await PlayListAsync(library => library.DownloadAndWatchSelectedAsync());
+
+    private async Task PlayListAsync(Func<LibraryViewModel, Task<IReadOnlyList<Video>>> choose)
+    {
+        try
+        {
+            if (DataContext is not LibraryViewModel library || TopLevel.GetTopLevel(this) is not Window owner)
+                return;
+
+            var request = ++_playRequest;
+            var videos = await choose(library);
+            // Another video was played while the downloads ran
+            if (videos.Count > 0 && request == _playRequest)
+                await VideoPlayback.PlayAsync(owner, videos, playAll: true);
+            if (request == _playRequest)
+                await library.RefreshCurrentPageAsync();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Failed to play the selected videos");
+        }
     }
 
     private async void PlayFromMenu(object? sender, RoutedEventArgs e) =>

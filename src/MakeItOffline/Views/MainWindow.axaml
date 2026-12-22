@@ -606,7 +606,7 @@
         </Border>
 
         <!-- Download profile editor (opened from Settings, on top of it) -->
-        <settings:ProfileEditorDialog Grid.Row="1" DataContext="{Binding DownloadProfiles.Editor}"/>
+        <settings:ProfileEditorDialog x:Name="ProfileEditorDialog" Grid.Row="1" DataContext="{Binding DownloadProfiles.Editor}"/>
 
         <!-- Clipboard Notification Overlay (Bottom-Right) -->
         <Grid Grid.Row="1" Grid.RowSpan="2"

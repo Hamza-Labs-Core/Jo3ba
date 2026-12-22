@@ -11,17 +11,28 @@ internal sealed class Tour(AppFixture app)
 {
     private const string Items = "#QueueItemsControl";
 
-    public async Task RunAsync()
+    /// <summary>The parts of the tour. None needs what another one did, so each can run in an app of its own.</summary>
+    public static IReadOnlyList<string> Parts { get; } =
+        ["Library", "Queue", "Subscriptions", "Schedules", "Rules", "Dialogs", "Settings", "Livestreams", "HiddenScreens"];
+
+    public async Task RunAsync(IEnumerable<string> parts)
     {
-        await LibraryAsync();
-        await QueueAsync();
-        await SubscriptionsAsync();
-        await SchedulesAsync();
-        await RulesAsync();
-        await DialogsAsync();
-        await SettingsAsync();
-        await LivestreamsAndRefreshAsync();
-        await HiddenScreensAsync();
+        foreach (var part in parts)
+        {
+            await (part switch
+            {
+                "Library" => LibraryAsync(),
+                "Queue" => QueueAsync(),
+                "Subscriptions" => SubscriptionsAsync(),
+                "Schedules" => SchedulesAsync(),
+                "Rules" => RulesAsync(),
+                "Dialogs" => DialogsAsync(),
+                "Settings" => SettingsAsync(),
+                "Livestreams" => LivestreamsAndRefreshAsync(),
+                "HiddenScreens" => HiddenScreensAsync(),
+                _ => throw new ArgumentException($"The tour has no part {part}; it has {string.Join(", ", Parts)}")
+            });
+        }
         await app.RunAsync("home");
     }
 
@@ -126,6 +137,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "toggle:Select");
         await LookAsync();
         await FileAndMarkAsync();
+        await WatchAndConvertSelectedAsync();
         await TagsAndCollectionsAsync();
         await RemoveSelectedAsync();
         await DoAsync("click", "toggle:Cancel");
@@ -153,7 +165,23 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "#VideoListBox >> row:1", "Download options…");
         await DoAsync("wait", "#LibraryDownloadOptionsDialog");
         await LookAsync();
+        await DoAsync("click", "#LibraryDownloadOptionsDialog >> button:Edit profile…");
+        await DoAsync("wait", "#ProfileEditorDialog >> button:Save profile");
+        await DoAsync("click", "#ProfileEditorDialog >> button:Cancel");
         await DoAsync("click", "#LibraryDownloadOptionsDialog >> button:Cancel");
+
+        // The yt-dlp command of a video's download, and a download outside the library: both closed again
+        await DoAsync("menu", "#VideoListBox >> row:1", "More", "Show yt-dlp command…");
+        await DoAsync("wait", "#VideoCommandDialog >> text:yt-dlp -o");
+        await LookAsync();
+        await DoAsync("click", "#VideoCommandDialog >> button:Test");
+        await DoAsync("wait", "text:Test ended", "--timeout", "60");
+        await DoAsync("click", "#VideoCommandDialog >> button:Close yt-dlp command");
+        await DoAsync("menu", "#VideoListBox >> row:1", "More", "Download outside the library…");
+        await DoAsync("wait", "Folder for these downloads");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel");
+        await DoAsync("home");
 
         await DoAsync("click", "#VideoListBox >> row:1 >> Remove from library");
         await DoAsync("wait", "#DeleteFilesSummary");
@@ -809,8 +837,21 @@ internal sealed class Tour(AppFixture app)
     }
 
     /// <summary>
-    /// With a video selected: the library folder picker, the result of an action, and watched marks.
+    /// With videos selected: the Watch menu with its mirrors, and the conversion dialog for several videos.
     /// </summary>
+    private async Task WatchAndConvertSelectedAsync()
+    {
+        await DoAsync("click", "button:Select All");
+        await DoAsync("click", "button:Watch…");
+        await LookAsync();
+        await DoAsync("press", "Escape");
+        await DoAsync("click", "button:Convert format…");
+        await DoAsync("wait", "#ConvertVideoDialog >> button:Start conversion");
+        await LookAsync();
+        await DoAsync("click", "#ConvertVideoDialog >> button:Close convert dialog");
+        await DoAsync("click", "button:Clear");
+    }
+
     /// <summary>
     /// Select mode: Remove… with every video ticked opens the question with the files on disk counted; cancelled.
     /// </summary>
@@ -825,6 +866,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Clear");
     }
 
+    /// <summary>
+    /// With a video selected: the library folder picker, the result of an action, and watched marks.
+    /// </summary>
     private async Task FileAndMarkAsync()
     {
         await DoAsync("click", "#VideoListBox >> row:1 >> checkbox:*");
@@ -1031,6 +1075,9 @@ internal sealed class Tour(AppFixture app)
         await AddAsync("tour0000091");
         await DoAsync("wait", $"{Items} >> row:tour0000091 >> Show in library", "--timeout", "60");
         await LookAsync();
+        await DoAsync("contextmenu", $"{Items} >> row:tour0000091");
+        await LookAsync();
+        await DoAsync("press", "Escape");
         await DoAsync("click", $"{Items} >> row:tour0000091 >> Show in folder");
         await DoAsync("click", $"{Items} >> row:tour0000091 >> Show in library");
         await DoAsync("open", "queue");
@@ -1040,6 +1087,8 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Cancel");
         await DoAsync("click", "Add multiple URLs");
+        await DoAsync("check", "Classic mode (don't add to library)");
+        await DoAsync("vm", "set", "Queue.AddMultipleError", "Example");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
         await DuplicateWarningAsync();
@@ -1383,6 +1432,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", $"row:{name} >> More actions for {name}", "Download profile…");
         await DoAsync("wait", "Profile for downloads");
         await LookAsync();
+        await DoAsync("click", "button:Edit profile…");
+        await DoAsync("wait", "#ProfileEditorDialog >> button:Save profile");
+        await DoAsync("click", "#ProfileEditorDialog >> button:Cancel");
         await DoAsync("click", "button:Cancel");
         await DoAsync("wait", "Profile for downloads", "--gone");
     }

@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
@@ -82,9 +83,6 @@ public partial class QueueViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _newUrl = string.Empty;
-
-    [ObservableProperty]
-    private string _multipleUrls = string.Empty;
 
     [ObservableProperty]
     private bool _isAddUrlDialogOpen = false;
@@ -722,53 +720,6 @@ public partial class QueueViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ShowAddMultipleDialog()
-    {
-        ResetVpnRoute();
-        MultipleUrls = string.Empty;
-        IsAddMultipleDialogOpen = true;
-    }
-
-    [RelayCommand]
-    private void CloseAddMultipleDialog()
-    {
-        IsAddMultipleDialogOpen = false;
-    }
-
-    [RelayCommand]
-    private async Task AddMultipleAsync()
-    {
-        if (string.IsNullOrWhiteSpace(MultipleUrls))
-        {
-            _logger.LogWarning("Attempted to add empty URLs");
-            return;
-        }
-
-        try
-        {
-            var urlList = MultipleUrls
-                .Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(url => !string.IsNullOrWhiteSpace(url))
-                .ToList();
-
-            if (urlList.Count == 0)
-            {
-                _logger.LogWarning("No valid URLs found in input");
-                return;
-            }
-
-            await QueueBatchOnRouteAsync(urlList, VpnRoutes.Selection(SelectedVpnRoute));
-            _logger.LogInformation("Added {Count} URLs to queue", urlList.Count);
-            IsAddMultipleDialogOpen = false;
-            MultipleUrls = string.Empty;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to add multiple URLs to queue");
-        }
-    }
-
-    [RelayCommand]
     private async Task ImportUrlsFromFileAsync()
     {
         try
@@ -1247,6 +1198,84 @@ public partial class QueueViewModel : ViewModelBase
         video ??= new Models.Data.Video { Url = item.Url, Title = item.Title };
         video.FilePath = path;
         return video;
+    }
+
+    /// <summary>Raised to convert a finished download (the main window shows the Library's dialog).</summary>
+    public event Action<Models.Data.Video>? ConvertRequested;
+
+    /// <summary>Convert format… of a finished download.</summary>
+    [RelayCommand]
+    private async Task ConvertAsync(DownloadItem? item)
+    {
+        if (item == null)
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "ConvertDownload", item.QueueId });
+        try
+        {
+            if (await GetDownloadedVideoAsync(item) is { } video)
+                ConvertRequested?.Invoke(video);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not open the conversion of download {QueueId}", item.QueueId);
+            item.ErrorMessage = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Download and watch of a download that has not ended well yet: puts it first (starting it again if it was paused,
+    /// failed or was cancelled), waits for it, and gives the video to play. Null when it was not downloaded.
+    /// </summary>
+    public async Task<Models.Data.Video?> DownloadAndWatchAsync(DownloadItem? item, CancellationToken cancellationToken = default)
+    {
+        if (item == null || _queueManager == null)
+            return null;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "DownloadAndWatchFromQueue", item.QueueId, item.Status });
+        try
+        {
+            if (item.Status != DownloadStatus.Complete)
+            {
+                await _queueManager.SetPriorityAsync(item.QueueId, DownloadPriority.High);
+                if (item.CanRetry)
+                    await _queueManager.RetryDownloadAsync(item.QueueId);
+                else if (item.CanResume)
+                    await _queueManager.ResumeDownloadAsync(item.QueueId);
+                if (await DownloadAndWatch.WaitForFileAsync(_queueManager, item.Url, cancellationToken) == null)
+                    return null;
+            }
+
+            return await GetDownloadedVideoAsync(item);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Download and watch failed for {QueueId}", item.QueueId);
+            item.ErrorMessage = ex.Message;
+            return null;
+        }
+    }
+
+    /// <summary>The mirrors a download's page can be opened on, from Settings.</summary>
+    public IReadOnlyList<MirrorInstance> Mirrors => _mirrorService?.GetMirrors() ?? [];
+
+    /// <summary>Opens the download's page on one of the mirrors.</summary>
+    public void OpenOnMirror(DownloadItem item, MirrorInstance mirror)
+    {
+        if (!Uri.TryCreate(_mirrorService?.TryGetMirrorUrl(item.Url, mirror), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            _logger.LogWarning("Download {QueueId} has no page on mirror {Mirror}", item.QueueId, mirror.Name);
+            return;
+        }
+
+        try
+        {
+            SystemShell.Start(new System.Diagnostics.ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
+            _logger.LogInformation("Opened download on mirror {Mirror}: {Url}", mirror.Name, uri.AbsoluteUri);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not open download {QueueId} on mirror {Mirror}", item.QueueId, mirror.Name);
+        }
     }
 
     /// <summary>Opens the folder of a finished download with the file selected, or falls back to an existing parent folder.</summary>

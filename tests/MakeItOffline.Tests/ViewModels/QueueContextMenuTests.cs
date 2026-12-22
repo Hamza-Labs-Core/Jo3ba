@@ -32,6 +32,64 @@ public class QueueContextMenuTests
         _viewModel = new QueueViewModel(_queueManager.Object, _logger.Object, _batchImport.Object).WithoutTimers();
     }
 
+    [Theory]
+    [InlineData(QueueDownloadStatus.Failed, true, false)]
+    [InlineData(QueueDownloadStatus.Paused, false, true)]
+    [InlineData(QueueDownloadStatus.Queued, false, false)]
+    public async Task DownloadAndWatch_PutsTheDownloadFirst_StartsItAgain_AndGivesItsFile(QueueDownloadStatus status, bool retried, bool resumed)
+    {
+        var file = System.IO.Path.GetTempFileName();
+        try
+        {
+            var item = new DownloadItem { Url = "https://example.com/watch", Status = status, SkipLibrary = true };
+            _items.Add(item);
+            _queueManager.Setup(q => q.RetryDownloadAsync(item.QueueId)).Callback(() => item.Status = QueueDownloadStatus.Queued).Returns(Task.CompletedTask);
+            _queueManager.Setup(q => q.ResumeDownloadAsync(item.QueueId)).Callback(() => item.Status = QueueDownloadStatus.Queued).Returns(Task.CompletedTask);
+
+            var watch = _viewModel.DownloadAndWatchAsync(item);
+            watch.IsCompleted.Should().BeFalse();
+            item.FilePath = file;
+            item.Status = QueueDownloadStatus.Complete;
+            _queueManager.Raise(q => q.DownloadEnded += null, _queueManager.Object, item);
+
+            (await watch.WaitAsync(TimeSpan.FromSeconds(10)))!.FilePath.Should().Be(file);
+            _queueManager.Verify(q => q.SetPriorityAsync(item.QueueId, QueueDownloadPriority.High), Times.Once);
+            _queueManager.Verify(q => q.RetryDownloadAsync(item.QueueId), retried ? Times.Once : Times.Never);
+            _queueManager.Verify(q => q.ResumeDownloadAsync(item.QueueId), resumed ? Times.Once : Times.Never);
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task Convert_AsksForTheDialogWithTheDownloadedFile()
+    {
+        var file = System.IO.Path.GetTempFileName();
+        try
+        {
+            Video? asked = null;
+            _viewModel.ConvertRequested += video => asked = video;
+
+            await _viewModel.ConvertCommand.ExecuteAsync(new DownloadItem
+            {
+                Url = "https://example.com/watch",
+                Title = "Done",
+                Status = QueueDownloadStatus.Complete,
+                SkipLibrary = true,
+                FilePath = file
+            });
+
+            asked!.FilePath.Should().Be(file);
+            asked.Title.Should().Be("Done");
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+    }
+
     [Fact]
     public void DownloadItem_ContextMenuCapabilities_ShouldReflectStatusAndFilePath()
     {

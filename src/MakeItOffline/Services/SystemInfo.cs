@@ -116,6 +116,45 @@ public static class SystemInfo
         }
     }
 
+    /// <summary>
+    /// Runs yt-dlp with the arguments of a video's download, but with <c>--simulate</c>: it reads the video and picks the
+    /// formats, and writes nothing. Returns what it printed and its exit code, with secrets hidden.
+    /// </summary>
+    public static async Task<string> SimulateAsync(
+        AppSettings? settings, VideoDownloadCommand command, Resolver? resolve = null, Runner? run = null, CancellationToken cancellationToken = default)
+    {
+        resolve ??= (configured, name) => FfmpegSplitMediaTool.ResolveExecutable(configured, name);
+        var logger = LoggerService.ForContext(nameof(SystemInfo));
+        var path = resolve(settings?.YtDlpPath, "yt-dlp");
+        if (string.IsNullOrEmpty(path))
+            return Loc.T("SystemInfo.YtDlpNotFound");
+
+        logger.LogInformation("Testing the download command of a video with --simulate: {Command}", command.Shown);
+        try
+        {
+            var output = DownloadService.HideSecrets(run != null
+                ? await run(path, command.TestArguments, cancellationToken) ?? string.Empty
+                : await RunLineAsync(path, command.TestArguments, cancellationToken));
+            return output.Length > MaxTestOutput ? output[..MaxTestOutput] + Environment.NewLine + "…" : output.TrimEnd();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("The test of a video's download command timed out");
+            return Loc.T("SystemInfo.TestTimedOut");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("The test of a video's download command failed to start: {Error}", ex.Message);
+            return Loc.F("SystemInfo.TestFailed", ex.Message);
+        }
+    }
+
+    private static async Task<string> RunLineAsync(string path, string arguments, CancellationToken cancellationToken)
+    {
+        var (exitCode, output) = await RunProcessAsync(new ProcessStartInfo { FileName = path, Arguments = arguments }, cancellationToken);
+        return $"{output.TrimEnd()}{Environment.NewLine}{Loc.F("SystemInfo.ExitCode", exitCode)}";
+    }
+
     /// <summary>The lines as plain text, one "Label: value" a line, for the clipboard.</summary>
     public static string ToText(IEnumerable<SystemInfoItem> items)
     {
@@ -160,22 +199,24 @@ public static class SystemInfo
 
     private static string Describe(string version, string place) => $"{version} — {place}";
 
-    private static async Task<(int ExitCode, string Output)> RunCommandAsync(string path, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    private static Task<(int ExitCode, string Output)> RunCommandAsync(string path, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo { FileName = path };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        return RunProcessAsync(start, cancellationToken);
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunProcessAsync(ProcessStartInfo start, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TestTimeout);
-        var start = new ProcessStartInfo
-        {
-            FileName = path,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
 
-        using var process = Process.Start(start) ?? throw new InvalidOperationException(path);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException(start.FileName);
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(timeout.Token);

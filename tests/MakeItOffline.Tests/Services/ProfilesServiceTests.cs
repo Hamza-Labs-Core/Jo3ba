@@ -334,12 +334,37 @@ public class ProfilesServiceTests : IDisposable
     [InlineData("--exec \"rm -rf x\"")]
     [InlineData("-o x.%(ext)s")]
     [InlineData("--download-archive archive.txt")]
+    [InlineData("--exec-b \"rm -rf x\"")]
+    [InlineData("--exe=calc")]
+    [InlineData("--outp x.%(ext)s")]
+    [InlineData("--netrc-cmd calc")]
+    [InlineData("--netrc-c calc")]
+    [InlineData("--use-postprocessor Exec:exec_cmd=calc")]
+    [InlineData("--plugin-dirs /tmp/x")]
+    [InlineData("--alias get-audio \"--exec calc\"")]
+    [InlineData("--print-to-file title /tmp/x")]
+    [InlineData("-xo x.%(ext)s")]
+    [InlineData("-kP /tmp")]
+    [InlineData("-ka urls.txt")]
     public async Task CreateProfileAsync_WithForbiddenArguments_ShouldBeRefused(string arguments)
     {
         var act = () => _service.CreateProfileAsync(new DownloadProfile { Name = "Unsafe", CustomArguments = arguments });
 
         (await act.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain("cannot be used");
     }
+
+    [Theory]
+    [InlineData("--netrc")]
+    [InlineData("--print title")]
+    [InlineData("--output-na-placeholder x")]
+    [InlineData("--no-part --write-description")]
+    [InlineData("-x -k --audio-quality 0")]
+    [InlineData("-fbestaudio")]
+    [InlineData("-SaP")]
+    [InlineData("-R 5 -N4")]
+    [InlineData("--downloader aria2c --concurrent-fragments 4")]
+    public void HarmlessArguments_ShouldBeAccepted(string arguments) =>
+        ProfileValidator.ValidateCustomArguments(arguments).Should().BeNull();
 
     [Fact]
     public async Task UpdateProfileAsync_WithABadTemplate_ShouldBeRefusedAndKeepTheSavedValue()
