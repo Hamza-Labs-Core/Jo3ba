@@ -263,4 +263,19 @@ public sealed class LiveRecordingTests : IDisposable
         runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(false, ["ERROR: no metadata in tests"], null!));
         return new DownloadService(settings, videos.Object, new Mock<ILoggerService>().Object, null, runner, null);
     }
+
+    [Fact]
+    public void KeepStoppedRecording_ShouldNotReplaceAnEarlierRecording()
+    {
+        var earlier = Path.Combine(_folder, "Stream.ts");
+        File.WriteAllText(earlier, "earlier");
+        var unfinished = Path.Combine(_folder, "Stream.mp4.part");
+        File.WriteAllText(unfinished, "the new recording");
+
+        var kept = LiveRecording.KeepStoppedRecording([unfinished], mpegts: true);
+
+        kept.Should().Be(Path.Combine(_folder, "Stream (2).ts"));
+        File.ReadAllText(kept!).Should().Be("the new recording");
+        File.ReadAllText(earlier).Should().Be("earlier");
+    }
 }

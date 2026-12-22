@@ -106,12 +106,6 @@ public partial class QueueViewModel : ViewModelBase
     private string _playlistTitle = string.Empty;
 
     [ObservableProperty]
-    private bool _downloadThumbnails = false;
-
-    [ObservableProperty]
-    private bool _downloadSubtitles = false;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowAddButton))]
     private bool _hasDuplicateWarning = false;
 
@@ -200,6 +194,34 @@ public partial class QueueViewModel : ViewModelBase
         SelectedProfile = AvailableProfiles.FirstOrDefault(p => p.Id == profileId) ?? SelectedProfile;
         _duplicateOptions = (choices ?? DownloadChoices.None, saveFolder);
         ShowDuplicate(result);
+        return true;
+    }
+
+    /// <summary>
+    /// Add Download on a playlist's page, or on a stream that has not ended: opens Add URL, which shows the playlist or
+    /// offers to record. Returns false for anything else.
+    /// </summary>
+    public async Task<bool> AskAboutPlaylistOrLivestreamAsync(string url, string? vpnRoute, int? profileId)
+    {
+        url = url.Trim();
+        // A video opened from a playlist (watch?v=…&list=…) is that video
+        var isPlaylist = _playlistInfoService != null && IsPlaylistUrl(url) && url.Contains("playlist?list=", StringComparison.OrdinalIgnoreCase);
+        if (!isPlaylist && !await AskBeforeQueueingLivestreamAsync(url, VpnRoutes.Selection(vpnRoute), profileId))
+            return false;
+
+        // Another address in the box takes the question back, so it is asked again once the box is filled
+        var stream = PendingLivestream;
+        ShowAddUrlDialog();
+        NewUrl = url;
+        PendingLivestream = isPlaylist ? null : stream;
+        if (vpnRoute != null)
+            SelectedVpnRoute = vpnRoute;
+        await ProfileChoicesLoaded;
+        if (!IsAddUrlDialogOpen || NewUrl.Trim() != url)
+            return true;
+        SelectedProfile = AvailableProfiles.FirstOrDefault(p => p.Id == profileId) ?? SelectedProfile;
+        if (isPlaylist)
+            await AddUrlAsync();
         return true;
     }
 
@@ -500,8 +522,6 @@ public partial class QueueViewModel : ViewModelBase
         IsPlaylistMode = false;
         PlaylistVideoCount = 0;
         PlaylistTitle = string.Empty;
-        DownloadThumbnails = false;
-        DownloadSubtitles = false;
         HasDuplicateWarning = false;
         DuplicateWarningMessage = string.Empty;
         DuplicateCheckResult = null;
@@ -607,8 +627,8 @@ public partial class QueueViewModel : ViewModelBase
             var trimmedUrl = NewUrl.Trim();
             var route = VpnRoutes.Selection(SelectedVpnRoute);
             var profile = SelectedProfile ?? ProfileChoice.UseSettings;
-            _logger.LogInformation("Downloading playlist: URL={Url}, DownloadThumbnails={Thumbnails}, DownloadSubtitles={Subtitles}, Profile={Profile}",
-                trimmedUrl, DownloadThumbnails, DownloadSubtitles, profile.Name);
+            _logger.LogInformation("Downloading playlist: URL={Url}, Profile={Profile}",
+                trimmedUrl, profile.Name);
 
             // Fetch all videos in the playlist
             var videos = route == null

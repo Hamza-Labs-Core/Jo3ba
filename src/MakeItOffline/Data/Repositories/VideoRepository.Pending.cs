@@ -177,7 +177,7 @@ public partial class VideoRepository
                     (v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)) &&
                     (channelId == null ? !v.Channel.DontDownload : v.ChannelId == channelId))
                 .OrderByDescending(v => v.CreatedAt)
-                .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId))
+                .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId, null))
                 .ToListAsync());
         if (channelId == null)
             items.AddRange(await pending.SelectMany(v => v.PlaylistVideos)
@@ -185,7 +185,7 @@ public partial class VideoRepository
                     (p.Playlist.LibraryFolderId == null || !blocked.Contains(p.Playlist.LibraryFolderId.Value)) &&
                     (playlistId == null ? !p.Playlist.DontDownload : p.PlaylistId == playlistId))
                 .OrderBy(p => p.PlaylistId).ThenBy(p => p.Position)
-                .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId))
+                .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId, null))
                 .ToListAsync());
         return items.DistinctBy(item => item.Url).ToList();
     }

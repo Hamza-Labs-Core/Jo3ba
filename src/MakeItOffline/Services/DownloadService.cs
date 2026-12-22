@@ -163,8 +163,8 @@ public partial class DownloadService
         }
         catch (Exception ex)
         {
+            // The drive may be disconnected: the app still opens, and a download says so itself
             _logger.LogError(ex, "Failed to create download folder: {DownloadFolder}", downloadFolder);
-            throw;
         }
 
         _logger.LogInformation("DownloadService initialized successfully");
@@ -212,7 +212,17 @@ public partial class DownloadService
             using var lease = connection;
             var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            return await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions.Proxy);
+            var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
+            try
+            {
+                var (choices, error) = await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions);
+                return (choices, error == null ? null : LoginConfigFiles.Redact(error, login?.Secret));
+            }
+            finally
+            {
+                LoginConfigFiles.Delete(login?.ConfigFile);
+                LoginConfigFiles.Delete(login?.OtherConfigFile);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

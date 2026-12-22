@@ -140,6 +140,7 @@ public sealed class LibraryExportFormatTests : IDisposable
         {
             var channel = await context.Channels.SingleAsync();
             var playlist = await context.Playlists.SingleAsync();
+            var nested = await context.Folders.SingleAsync(f => f.ParentFolderId != null);
             context.ScheduledDownloads.Add(new ScheduledDownload
             {
                 Name = "Weekdays",
@@ -150,6 +151,18 @@ public sealed class LibraryExportFormatTests : IDisposable
                 Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }, new ScheduledDownloadTarget { PlaylistId = playlist.Id }],
                 LimitVideos = 2,
                 LimitMinutes = 30,
+                NextRunTime = DateTime.UtcNow.AddDays(1)
+            });
+            context.ScheduledDownloads.Add(new ScheduledDownload
+            {
+                Name = "A folder",
+                ScheduleType = ScheduleType.Daily,
+                Targets = [new ScheduledDownloadTarget { FolderId = nested.Id }],
+                Priority = SchedulePriority.High,
+                SpeedLimitKbps = 750,
+                MaxDownloadsAtOnce = 2,
+                SkipWhenBusy = true,
+                Exclusive = true,
                 NextRunTime = DateTime.UtcNow.AddDays(1)
             });
             context.ScheduledDownloads.Add(new ScheduledDownload
@@ -184,6 +197,17 @@ public sealed class LibraryExportFormatTests : IDisposable
         var playlistId = (await target.Playlists.SingleAsync()).Id;
         weekdays.Targets.Select(t => (t.ChannelId, t.PlaylistId)).Should().BeEquivalentTo(
             new (int?, int?)[] { (channelId, null), (null, playlistId) }, "the targets are found again by their addresses");
+
+        var ofFolder = await target.ScheduledDownloads.Include(s => s.Targets).SingleAsync(s => s.Name == "A folder");
+        ofFolder.Should().BeEquivalentTo(new
+        {
+            Priority = SchedulePriority.High,
+            SpeedLimitKbps = (int?)750,
+            MaxDownloadsAtOnce = (int?)2,
+            SkipWhenBusy = true,
+            Exclusive = true
+        }, o => o.ExcludingMissingMembers());
+        ofFolder.ChosenFolders.Should().Equal((await target.Folders.SingleAsync(f => f.ParentFolderId != null)).Id);
 
         var everything = await target.ScheduledDownloads.SingleAsync(s => s.Name == "Everything");
         everything.TargetKind.Should().Be(ScheduleTargetKind.All);

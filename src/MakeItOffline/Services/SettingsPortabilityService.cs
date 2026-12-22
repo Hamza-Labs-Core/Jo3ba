@@ -93,6 +93,9 @@ public static class SettingsPortabilityService
         "JavaScriptRuntimePath"
     ];
 
+    /// <summary>Files and folders the user made: imported when they exist here.</summary>
+    public static IReadOnlyList<string> OwnFiles { get; } = ["OtherLogins.NetrcLocation", "OtherLogins.YtDlpConfigFilePath"];
+
     /// <summary>Folders and files Jo3ba creates: imported when they or the folder they go in exist here.</summary>
     public static IReadOnlyList<string> CreatedPaths { get; } = ["DownloadFolder", "Download.DownloadArchivePath"];
 
@@ -109,7 +112,7 @@ public static class SettingsPortabilityService
             ["formatVersion"] = CurrentFormatVersion,
             ["appVersion"] = appVersion,
             ["exportedAtUtc"] = (exportedUtc ?? DateTime.UtcNow).ToString("O"),
-            ["pathsFromThisComputer"] = new JsonArray(ProgramPaths.Concat(CreatedPaths).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray()),
+            ["pathsFromThisComputer"] = new JsonArray(ProgramPaths.Concat(OwnFiles).Concat(CreatedPaths).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray()),
             ["settings"] = values
         };
         Logger.LogInformation("Settings exported: Format={Format}, Version={Version}, Left out={LeftOut}",
@@ -319,6 +322,9 @@ public static class SettingsPortabilityService
             var isBareName = !Path.IsPathRooted(value) && value.IndexOfAny(['/', '\\']) < 0;
             return isBareName || File.Exists(value);
         }
+
+        if (OwnFiles.Contains(name))
+            return File.Exists(value) || Directory.Exists(value);
 
         if (CreatedPaths.Contains(name))
         {

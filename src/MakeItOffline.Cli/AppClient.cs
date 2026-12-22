@@ -156,7 +156,9 @@ internal sealed class AppClient
         // The application must not hold on to the streams of this process, or callers would wait for it to end
         var startInfo = OperatingSystem.IsWindows()
             ? new ProcessStartInfo(executable, arguments) { UseShellExecute = true }
-            : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", $"nohup '{executable}' {arguments} >/dev/null 2>&1 &" } };
+            : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", "nohup \"$0\" \"$@\" >/dev/null 2>&1 &", executable } };
+        if (!OperatingSystem.IsWindows() && headless)
+            startInfo.ArgumentList.Add(arguments);
         startInfo.WorkingDirectory = AppContext.BaseDirectory;
 
         Process.Start(startInfo);

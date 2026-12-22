@@ -298,6 +298,23 @@ public class PlaylistRepository : IPlaylistRepository
         return candidates.FirstOrDefault(c => !switches.SkipDownload(c.FolderId) && !switches.SkipDownload(c.Playlist.LibraryFolderId))?.Playlist;
     }
 
+    public async Task<IReadOnlyDictionary<int, IReadOnlyCollection<int>>> GetPlaylistIdsOfVideosAsync(IReadOnlyCollection<int> videoIds)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var links = new List<(int VideoId, int PlaylistId)>();
+        foreach (var ids in videoIds.Distinct().Chunk(500))
+        {
+            var found = await context.PlaylistVideos.AsNoTracking()
+                .Where(link => ids.Contains(link.VideoId))
+                .Select(link => new { link.VideoId, link.PlaylistId })
+                .ToListAsync();
+            links.AddRange(found.Select(l => (l.VideoId, l.PlaylistId)));
+        }
+
+        return links.GroupBy(l => l.VideoId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<int>)g.Select(l => l.PlaylistId).ToList());
+    }
+
     public async Task<IReadOnlyDictionary<int, int>> GetVideoCountsAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

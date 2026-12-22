@@ -204,6 +204,10 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "tab:Downloads");
         await app.RunAsync("wait", $"{Items} >> row:{id} >> Stop recording", "--timeout", "60");
         await app.RunAsync("wait", $"{Items} >> row:{id}", "--value", "● Recording", "--timeout", "30");
+        // The row says so before the first data arrives, and stopping then leaves nothing to keep
+        await AppFixture.EventuallyAsync(async () => (await app.RowsAsync(Items))
+                .Any(r => r.Contains("● Recording") && !r.Contains("● Recording 00:00:00")),
+            "some of the stream is recorded", explain: async () => string.Join("\n", await app.RowsAsync(Items)));
         await app.RunAsync("click", $"{Items} >> row:{id} >> Stop recording");
         await app.RunAsync("wait", $"{Items} >> row:{id} >> Show in library", "--timeout", "60");
 

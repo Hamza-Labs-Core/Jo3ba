@@ -205,13 +205,8 @@ public class TartubeImportCoordinator
         }
         finally
         {
-            // Note: Converted JSON files are NOT deleted to allow debugging
-            // They are saved to: %LOCALAPPDATA%\Jo3ba\imports\
-            // Users can manually delete old import files if needed
             if (isTempFile)
-            {
-                _logger?.LogDebug("Converted JSON retained at: {Path}", jsonPath);
-            }
+                DeleteConverted(jsonPath);
         }
     }
 
@@ -288,7 +283,7 @@ public class TartubeImportCoordinator
     /// </summary>
     private async Task<string> ConvertTartubeDbToJsonAsync(string dbPath)
     {
-        // Create output file in the app data folder for debugging
+        // Deleted again when it has been read
         var appDataPath = Path.Combine(AppPaths.LocalDataFolder, "imports");
 
         // Ensure directory exists
@@ -341,13 +336,28 @@ public class TartubeImportCoordinator
         // Read both streams at once, so a converter that fills one pipe while the other is read cannot hang
         var outputTask = process.StandardOutput.ReadToEndAsync();
         var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        using var timeout = new System.Threading.CancellationTokenSource(ConversionTimeout);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync();
+            DeleteConverted(tempJsonPath);
+            _logger?.LogError("The Tartube converter did not finish within {Minutes} minutes; ended it", ConversionTimeout.TotalMinutes);
+            throw new TimeoutException($"Reading the Tartube database took longer than {ConversionTimeout.TotalMinutes:0} minutes and was stopped. " +
+                                       "Export JSON from Tartube instead: File > Database preferences > Dump database to JSON");
+        }
+
         var output = await outputTask;
         var error = await errorTask;
 
         if (process.ExitCode != 0)
         {
             _logger?.LogError("Python converter failed with exit code {ExitCode}: {Error}", process.ExitCode, error);
+            DeleteConverted(tempJsonPath);
             throw new Exception(
                 $"Failed to convert Tartube database. Make sure Python 3.6+ is installed.\n\n" +
                 $"Error: {error}\n\n" +
@@ -367,9 +377,24 @@ public class TartubeImportCoordinator
 
         _logger?.LogInformation("Successfully converted Tartube database to JSON: {Path}", tempJsonPath);
         _logger?.LogDebug("Converter output: {Output}", output);
-        _logger?.LogInformation("Converted JSON saved to: {Path} (retained for debugging)", tempJsonPath);
 
         return tempJsonPath;
+    }
+
+    // Only a converter that hangs takes this long
+    private static readonly TimeSpan ConversionTimeout = TimeSpan.FromMinutes(30);
+
+    /// <summary>The converted copy holds the whole library: it goes once it was read. Never fails.</summary>
+    private void DeleteConverted(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning("Could not delete the converted Tartube file {Path}: {Error}", path, ex.Message);
+        }
     }
 
     /// <summary>
@@ -557,12 +582,8 @@ public class TartubeImportCoordinator
         }
         finally
         {
-            // Note: Converted JSON files are NOT deleted to allow debugging
-            // They are saved to: %LOCALAPPDATA%\Jo3ba\imports\
             if (isTempFile)
-            {
-                _logger?.LogDebug("Converted JSON retained at: {Path}", jsonPath);
-            }
+                DeleteConverted(jsonPath);
         }
     }
 }

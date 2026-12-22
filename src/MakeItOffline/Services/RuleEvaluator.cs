@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -12,7 +13,11 @@ namespace MakeItOffline.Avalonia.Services;
 /// The video was just found by a check and is not downloaded: it has no subtitles or resolution yet, so those
 /// conditions are unknown rather than false.
 /// </param>
-public sealed record RuleContext(int? ChannelId, int? PlaylistId, DateTime NowUtc, bool FoundByCheck);
+public sealed record RuleContext(int? ChannelId, int? PlaylistId, DateTime NowUtc, bool FoundByCheck)
+{
+    /// <summary>The playlists each video is in, by video ID, when one check found videos of several sources.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyCollection<int>>? PlaylistsOfVideos { get; init; }
+}
 
 /// <summary>Whether a rule matches a video, and which data it lacked when it could not tell.</summary>
 /// <param name="Unknown">E.g. "upload date": a condition needed it and the video does not have it.</param>
@@ -93,7 +98,8 @@ public static class RuleEvaluator
                 return false;
             var channelId = context.ChannelId ?? video.ChannelId;
             return (channelId is int c && scope.ChannelIds.Contains(c)) ||
-                   (context.PlaylistId is int p && scope.PlaylistIds.Contains(p));
+                   (context.PlaylistId is int p && scope.PlaylistIds.Contains(p)) ||
+                   (context.PlaylistsOfVideos?.TryGetValue(video.Id, out var playlists) == true && playlists.Any(scope.PlaylistIds.Contains));
         }
         catch (JsonException)
         {

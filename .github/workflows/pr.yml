@@ -11,7 +11,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests take about 8 minutes; the package server of Ubuntu can take 10 more
+    timeout-minutes: 30
     permissions:
       contents: read
       checks: write

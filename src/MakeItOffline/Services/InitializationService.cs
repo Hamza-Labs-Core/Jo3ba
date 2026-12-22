@@ -102,7 +102,7 @@ public class InitializationService
             new InitializationTask
             {
                 StatusMessage = Loc.T("Initialization.CheckingForYtDlpUpdates"),
-                Action = async () => await CheckYtDlpUpdatesAsync(),
+                Action = async () => await WithoutHoldingUpStartAsync(CheckYtDlpUpdatesAsync(), "yt-dlp update check"),
                 IsCritical = false
             },
             new InitializationTask
@@ -393,6 +393,19 @@ public class InitializationService
                 Log.Information("yt-dlp verification completed");
             }
         });
+    }
+
+    /// <summary>How long the splash screen waits for something that needs the internet.</summary>
+    private static readonly TimeSpan LongestStartupWait = TimeSpan.FromSeconds(10);
+
+    /// <summary>Waits for the work, but not for long: a slow connection must not keep the app from opening.</summary>
+    internal static async Task WithoutHoldingUpStartAsync(Task work, string what, TimeSpan? longest = null)
+    {
+        var wait = longest ?? LongestStartupWait;
+        if (await Task.WhenAny(work, Task.Delay(wait)) == work)
+            await work;
+        else
+            Log.Warning("The {Work} takes longer than {Seconds} s; opening the app while it goes on", what, wait.TotalSeconds);
     }
 
     private async Task CheckYtDlpUpdatesAsync()

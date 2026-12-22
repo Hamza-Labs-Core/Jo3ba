@@ -432,4 +432,22 @@ public class PlaylistRepositoryTests : IDisposable
         result!.Channel.Should().NotBeNull();
         result.Channel!.Name.Should().Be("With Channel");
     }
+
+    [Fact]
+    public async Task GetPlaylistIdsOfVideosAsync_ShouldGiveEveryPlaylistOfEachVideo()
+    {
+        var first = new Playlist { Url = "https://youtube.com/playlist?list=PL1", Name = "One" };
+        var second = new Playlist { Url = "https://youtube.com/playlist?list=PL2", Name = "Two" };
+        var both = new Video { Url = "https://youtu.be/both", Title = "Both" };
+        var none = new Video { Url = "https://youtu.be/none", Title = "None" };
+        _context.AddRange(first, second, both, none);
+        await _context.SaveChangesAsync();
+        _context.AddRange(new PlaylistVideo { Playlist = first, Video = both }, new PlaylistVideo { Playlist = second, Video = both });
+        await _context.SaveChangesAsync();
+
+        var playlists = await _repository.GetPlaylistIdsOfVideosAsync([both.Id, none.Id]);
+
+        playlists.Keys.Should().Equal(both.Id);
+        playlists[both.Id].Should().BeEquivalentTo([first.Id, second.Id]);
+    }
 }

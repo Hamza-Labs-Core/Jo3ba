@@ -562,4 +562,41 @@ public class QueueViewModelTests
 
         viewModel.HasDuplicateWarning.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task AddDownload_OnAPlaylistPage_ShouldShowThePlaylist_ButTakeAVideoOfOneAsAVideo()
+    {
+        var playlists = new Mock<IPlaylistInfoService>();
+        playlists.Setup(p => p.GetPlaylistInfoAsync(It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(new PlaylistInfo { Title = "Talks", VideoCount = 12 });
+        var viewModel = CreateWithProfiles(_mockQueueManager, playlists.Object);
+
+        (await viewModel.AskAboutPlaylistOrLivestreamAsync("https://www.youtube.com/watch?v=abcdefghijk&list=PL1", null, null)).Should().BeFalse();
+        viewModel.IsAddUrlDialogOpen.Should().BeFalse();
+
+        (await viewModel.AskAboutPlaylistOrLivestreamAsync("https://www.youtube.com/playlist?list=PL1", null, 6)).Should().BeTrue();
+        viewModel.IsAddUrlDialogOpen.Should().BeTrue();
+        viewModel.IsPlaylistMode.Should().BeTrue();
+        viewModel.PlaylistTitle.Should().Be("Talks");
+        viewModel.SelectedProfile!.Id.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task AddDownload_OnALivestream_ShouldOfferToRecordIt()
+    {
+        var videos = new Mock<MakeItOffline.Avalonia.Data.Repositories.IVideoRepository>();
+        videos.Setup(v => v.GetByUrlAsync("https://youtu.be/live")).ReturnsAsync(new MakeItOffline.Avalonia.Models.Data.Video
+        {
+            Url = "https://youtu.be/live",
+            Title = "Live",
+            LiveStatus = MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.Live
+        });
+        var viewModel = CreateWithProfiles(_mockQueueManager);
+        viewModel.Videos = videos.Object;
+
+        (await viewModel.AskAboutPlaylistOrLivestreamAsync("https://youtu.be/live", null, null)).Should().BeTrue();
+
+        viewModel.IsAddUrlDialogOpen.Should().BeTrue();
+        viewModel.IsLivestreamWarningVisible.Should().BeTrue();
+    }
 }

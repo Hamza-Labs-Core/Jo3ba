@@ -374,4 +374,14 @@ public class InitializationServiceTests : IDisposable
 
         notifications.Verify(n => n.ShowSuccess("Library Restored", It.Is<string>(m => m.Contains("Restored")), 15), Times.Once);
     }
+
+    [Fact]
+    public async Task WorkThatHangs_ShouldNotHoldUpTheStart()
+    {
+        var hangs = new TaskCompletionSource();
+
+        await InitializationService.WithoutHoldingUpStartAsync(hangs.Task, "test", TimeSpan.FromMilliseconds(20)).WaitAsync(TimeSpan.FromSeconds(20));
+
+        hangs.Task.IsCompleted.Should().BeFalse();
+    }
 }

@@ -64,6 +64,9 @@ public interface IPlaylistRepository
     Task SetSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload);
     Task<Playlist?> GetAutoDownloadPlaylistForVideoAsync(int videoId);
 
+    /// <summary>The playlists each of these videos is in, by video ID. Videos in none are left out.</summary>
+    Task<IReadOnlyDictionary<int, IReadOnlyCollection<int>>> GetPlaylistIdsOfVideosAsync(IReadOnlyCollection<int> videoIds);
+
     /// <summary>
     /// Number of videos per playlist ID. Playlists without videos are left out.
     /// </summary>

@@ -492,6 +492,9 @@
                                          Height="32" FontSize="12"/>
                             </StackPanel>
                         </Grid>
+                        <TextBlock Text="{Binding AddDownloadError}"
+                                   IsVisible="{Binding HasAddDownloadError}"
+                                   FontSize="12" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding AddDownloadOptionsError}"
                                    IsVisible="{Binding HasAddDownloadOptionsError}"
                                    FontSize="11" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"/>

@@ -817,7 +817,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SyncStagedAppUpdateState();
 
         // Initialize download service
-        _downloadService = new DownloadService(Settings, _videoRepository, _logger, null, _ytDlpRunner, _vpnGatewayManager, mirrorService: _mirrorService);
+        _downloadService = CreateDownloadService();
 
         // Backups part of Settings
         var backups = backupService ?? new BackupService(Settings, _logger);
@@ -1234,10 +1234,14 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private DownloadService CreateDownloadService() =>
+        new(Settings, _videoRepository, _logger, App.ServiceProvider?.GetService<ICredentialService>(), _ytDlpRunner, _vpnGatewayManager,
+            App.ServiceProvider?.GetService<IProfileRepository>(), _mirrorService);
+
     private void RecreateDownloadService()
     {
-        // Recreate download service with updated settings
-        _downloadService = new DownloadService(Settings, _videoRepository, _logger, null, _ytDlpRunner, _vpnGatewayManager, mirrorService: _mirrorService);
+        // Recreate download service with updated settings, and with the site logins and profiles of the app
+        _downloadService = CreateDownloadService();
     }
 
     /// <summary>
@@ -1304,6 +1308,13 @@ public partial class MainWindowViewModel : ViewModelBase
     public string? AddDownloadOptionsError =>
         ProfileValidator.ValidateFormatString(DownloadFormatString) ?? ChosenFileName.Validate(DownloadFileName);
 
+    /// <summary>Why the download could not be put in the queue, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAddDownloadError))]
+    private string? _addDownloadError;
+
+    public bool HasAddDownloadError => AddDownloadError != null;
+
     public bool HasAddDownloadOptionsError => AddDownloadOptionsError != null;
 
     /// <summary>Optional clip start timestamp (e.g. "0:30" or "00:01:15") in Add Download dialog.</summary>
@@ -1326,6 +1337,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(AvailableVpnRoutes));
         SelectedVpnRoute = VpnRoutes.Default;
+        AddDownloadError = null;
         ClipStartTime = string.Empty;
         ClipEndTime = string.Empty;
         ClipRangeError = null;
@@ -1420,6 +1432,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         ClipRangeError = null;
+        AddDownloadError = null;
 
         if (AddDownloadOptionsError is { } optionsError)
         {
@@ -1439,6 +1452,8 @@ public partial class MainWindowViewModel : ViewModelBase
             // Leave the normal destination unset so the library can organise a video by its source.
             if (!skipLibrary && saveFolder == DownloadService.AppDownloadFolder(Settings))
                 saveFolder = null;
+            var entered = (Folder: SaveFolder, Profile: SelectedProfile, Route: SelectedVpnRoute, Clip: (ClipStartTime, ClipEndTime),
+                Format: DownloadFormatString, FileName: DownloadFileName, Temporary: TemporaryDownload);
             CancelFormatListing();
             TemporaryDownload = false;
             IsAddDownloadDialogOpen = false;
@@ -1447,6 +1462,15 @@ public partial class MainWindowViewModel : ViewModelBase
             ClipEndTime = string.Empty;
             DownloadFormatString = string.Empty;
             DownloadFileName = string.Empty;
+
+            // A playlist's page, or a stream that has not ended: the queue's dialog shows the playlist or offers to record
+            if (!skipLibrary && downloadSections == null && choices.IsEmpty && saveFolder == null && _queueViewModel != null &&
+                await _queueViewModel.AskAboutPlaylistOrLivestreamAsync(url, SelectedVpnRoute, profile.Id))
+            {
+                _logger.LogInformation("Add download: {Url} is a playlist or a livestream; asking in the queue", url);
+                NavigateToQueue();
+                return;
+            }
 
             // Already in the library or queue: the queue's dialog asks Download anyway / Skip / Open folder
             if (!skipLibrary && downloadSections == null &&
@@ -1492,6 +1516,14 @@ public partial class MainWindowViewModel : ViewModelBase
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to add download: {Url}", url);
+                // Nothing was queued: show what was entered again, and why
+                OpenAddDownloadWithUrl(url);
+                await ProfileChoicesLoaded;
+                (SaveFolder, SelectedVpnRoute, SkipLibrary) = (entered.Folder, entered.Route, skipLibrary);
+                SelectedProfile = AvailableProfiles.FirstOrDefault(p => p.Id == entered.Profile?.Id) ?? SelectedProfile;
+                (ClipStartTime, ClipEndTime) = entered.Clip;
+                (DownloadFormatString, DownloadFileName, TemporaryDownload) = (entered.Format, entered.FileName, entered.Temporary);
+                AddDownloadError = Loc.F("AddDownload.CouldNotAdd", ex.Message);
             }
 
             return;

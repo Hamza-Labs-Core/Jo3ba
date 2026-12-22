@@ -76,8 +76,7 @@ public class LibraryExportService : ILibraryExportService
                 Directory.CreateDirectory(directory);
             }
 
-            using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write);
-            await ExportLibraryToStreamAsync(stream, includeSettings, cancellationToken);
+            await WholeFile.WriteAsync(filePath, stream => ExportLibraryToStreamAsync(stream, includeSettings, cancellationToken));
 
             _logger.LogInformation("Library export completed successfully to {FilePath}", filePath);
             return true;
@@ -285,6 +284,13 @@ public class LibraryExportService : ILibraryExportService
                 TargetPlaylistUrls = s.Targets
                     .Where(t => t.PlaylistId is int pl && playlistUrlMap.ContainsKey(pl))
                     .Select(t => playlistUrlMap[t.PlaylistId!.Value]).ToList(),
+                TargetFolderPaths = s.ChosenFolders
+                    .Where(extra.FolderPaths.ContainsKey).Select(f => extra.FolderPaths[f]).ToList(),
+                Priority = s.Priority.ToString(),
+                SpeedLimitKbps = s.SpeedLimitKbps,
+                MaxDownloadsAtOnce = s.MaxDownloadsAtOnce,
+                SkipWhenBusy = s.SkipWhenBusy,
+                Exclusive = s.Exclusive,
                 Mode = s.Mode.ToString(),
                 IntervalMinutes = s.IntervalMinutes,
                 Weekdays = s.Weekdays.ToString(),
@@ -425,7 +431,7 @@ public class LibraryExportService : ILibraryExportService
             await ImportCollectionsAsync(export.Collections, mergeStrategy, result, addedVideos, cancellationToken);
 
             // 7. Download rules and schedules (depend on channels and profiles)
-            await ImportRulesAndSchedulesAsync(export, mergeStrategy, result, channels, cancellationToken);
+            await ImportRulesAndSchedulesAsync(export, mergeStrategy, result, channels, folders, cancellationToken);
 
             // 7. Import settings if requested
             if (importSettings && export.Settings != null)
@@ -1687,7 +1693,7 @@ public class LibraryExportService : ILibraryExportService
 
     /// <summary>Download rules (by name) and schedules (by name), with their channel by any of its addresses.</summary>
     private async Task ImportRulesAndSchedulesAsync(LibraryExport export, ImportMergeStrategy strategy, ImportResult result,
-        ChannelsByAddress channels, CancellationToken cancellationToken)
+        ChannelsByAddress channels, IReadOnlyDictionary<string, int> folders, CancellationToken cancellationToken)
     {
         if (_contextFactory == null || (export.DownloadRules.Count == 0 && export.ScheduledDownloads.Count == 0))
             return;
@@ -1760,7 +1766,12 @@ public class LibraryExportService : ILibraryExportService
             target.LimitMinutes = schedule.LimitMinutes;
             target.QuitWhenFinished = schedule.QuitWhenFinished;
             target.StartDelayMinutes = Math.Clamp(schedule.StartDelayMinutes, 0, 1440);
-            await SetScheduleTargetsAsync(context, target, schedule, channels, result, cancellationToken);
+            target.Priority = Enum.TryParse<SchedulePriority>(schedule.Priority, true, out var priority) ? priority : SchedulePriority.Normal;
+            target.SpeedLimitKbps = schedule.SpeedLimitKbps;
+            target.MaxDownloadsAtOnce = schedule.MaxDownloadsAtOnce;
+            target.SkipWhenBusy = schedule.SkipWhenBusy;
+            target.Exclusive = schedule.Exclusive;
+            await SetScheduleTargetsAsync(context, target, schedule, channels, folders, result, cancellationToken);
             if (existing == null)
             {
                 target.CreatedAt = schedule.CreatedAt == default ? DateTime.UtcNow : schedule.CreatedAt;
@@ -1778,13 +1789,13 @@ public class LibraryExportService : ILibraryExportService
     }
 
     /// <summary>
-    /// Gives a schedule the channels and playlists of the file, found by address. One that is not in the library is
+    /// Gives a schedule the channels, playlists and library folders of the file, found by address or path. One that is not in the library is
     /// left out with a warning.
     /// </summary>
     private static async Task SetScheduleTargetsAsync(MakeItOfflineDbContext context, ScheduledDownload target, ExportScheduledDownload schedule,
-        ChannelsByAddress channels, ImportResult result, CancellationToken cancellationToken)
+        ChannelsByAddress channels, IReadOnlyDictionary<string, int> folders, ImportResult result, CancellationToken cancellationToken)
     {
-        if (schedule.TargetChannelUrls.Count == 0 && schedule.TargetPlaylistUrls.Count == 0)
+        if (schedule.TargetChannelUrls.Count == 0 && schedule.TargetPlaylistUrls.Count == 0 && schedule.TargetFolderPaths.Count == 0)
             return;
 
         target.Targets.Clear();
@@ -1803,6 +1814,14 @@ public class LibraryExportService : ILibraryExportService
                 target.Targets.Add(new ScheduledDownloadTarget { PlaylistId = playlist.Id });
             else
                 result.Warnings.Add($"Schedule {schedule.Name}: its playlist {url} is not in the library.");
+        }
+
+        foreach (var path in schedule.TargetFolderPaths)
+        {
+            if (FolderIdOf(path, folders) is int folderId)
+                target.Targets.Add(new ScheduledDownloadTarget { FolderId = folderId });
+            else
+                result.Warnings.Add($"Schedule {schedule.Name}: its library folder {path} is not in the library.");
         }
     }
 
