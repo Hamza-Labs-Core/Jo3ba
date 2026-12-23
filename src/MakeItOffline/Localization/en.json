@@ -174,7 +174,7 @@
   "General.Storage": "Low disk space or auto-delete",
   "General.Operations": "Every operation that ends",
   "General.OperationsHint": "When a check ends, also one that found nothing, and when downloads, a yt-dlp update, a folder scan, tidying or a conversion end.",
-  "General.StorageHint": "When downloads pause because a drive is nearly full, and when the daily auto-delete removed videos.",
+  "General.StorageHint": "When the download drive is low on space or downloads pause because of it, and when the daily auto-delete removed videos.",
   "General.Background": "Only when the window is hidden or not focused",
   "General.BackgroundHint": "While you are looking at the app, its own notices are enough.",
   "General.Clipboard": "Clipboard",

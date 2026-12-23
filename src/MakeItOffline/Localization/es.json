@@ -174,7 +174,7 @@
   "General.Storage": "Poco espacio o eliminación automática",
   "General.Operations": "Cada operación que termina",
   "General.OperationsHint": "Cuando termina una comprobación, también sin vídeos nuevos, y cuando terminan las descargas, una actualización de yt-dlp, un análisis de carpetas, la ordenación o una conversión.",
-  "General.StorageHint": "Cuando las descargas se pausan por falta de espacio o la limpieza diaria elimina vídeos.",
+  "General.StorageHint": "Cuando queda poco espacio en la unidad de descargas o las descargas se pausan por ello, y cuando el borrado automático diario ha quitado vídeos.",
   "General.Background": "Solo con la ventana oculta o inactiva",
   "General.BackgroundHint": "Al usar la aplicación bastan sus propios avisos.",
   "General.Clipboard": "Portapapeles",

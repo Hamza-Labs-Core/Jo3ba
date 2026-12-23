@@ -2,8 +2,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -162,8 +164,8 @@ public partial class VideoRepository
     /// <summary>
     /// The videos that have one of the words (SE1). A word is found anywhere in the text, like in Tartube, by the
     /// three-letter index; quoted words are found as whole words, by the word index. One or two letters are too short
-    /// for the three-letter index: Chinese and Japanese ones are looked up as the start of its pieces, others in the
-    /// text itself, and as word starts so that accents do not matter there.
+    /// for the three-letter index: they are looked up as the start of its pieces, and what has too many or none in the
+    /// text itself, with word starts so that accents do not matter there.
     /// </summary>
     private static async Task<Expression<Func<Video, bool>>> MatchesAnyAsync(
         MakeItOfflineDbContext context, LibrarySearchQuery search, IReadOnlyList<SearchTerm> terms)
@@ -181,7 +183,7 @@ public partial class VideoRepository
 
                 if (term.SearchesInside && !term.IsShort)
                     inside.Add(search.InsideExpression(term)!);
-                else if (term.SearchesInside && (term.IsCjk ? await PiecesStartingWithAsync(context, term.Text) : null) is { } pieces)
+                else if (term.SearchesInside && await PiecesOfAsync(context, term) is { } pieces)
                     inside.AddRange(pieces.Count > 0 ? [search.InsideExpression(term, pieces)!] : []);
                 else if (term.SearchesInside)
                     parts.Add(Contains(term.Text, fields));
@@ -225,6 +227,26 @@ public partial class VideoRepository
 
     /// <summary>The most pieces of the three-letter index one short text is looked up with; more are slower than reading.</summary>
     private const int MaxPieces = 500;
+
+    /// <summary>
+    /// The pieces to look a text of one or two letters up with; null when the text itself is read: for one letter that
+    /// is not Chinese or Japanese (too many pieces), signs, and a text no piece starts with.
+    /// </summary>
+    private static async Task<IReadOnlyList<string>?> PiecesOfAsync(MakeItOfflineDbContext context, SearchTerm term)
+    {
+        if (term.IsCjk)
+            return await PiecesStartingWithAsync(context, term.Text);
+        if (term.Text.Length != 2 || !term.IsOneWord)
+            return null;
+
+        // The index holds small letters, most of them without their accents
+        var lower = term.Text.ToLowerInvariant();
+        var pieces = await PiecesStartingWithAsync(context, lower);
+        if (pieces is { Count: 0 })
+            pieces = await PiecesStartingWithAsync(context, new string(lower.Normalize(NormalizationForm.FormD)
+                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()));
+        return pieces is { Count: > 0 } ? pieces : null;
+    }
 
     /// <summary>The pieces of the three-letter index that start with a text of one or two letters; null when there are too many.</summary>
     private static async Task<IReadOnlyList<string>?> PiecesStartingWithAsync(MakeItOfflineDbContext context, string text)

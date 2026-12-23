@@ -174,7 +174,7 @@
   "General.Storage": "Wenig Speicher oder automatisches Löschen",
   "General.Operations": "Jeder beendete Vorgang",
   "General.OperationsHint": "Wenn eine Prüfung endet, auch ohne neue Videos, und wenn Downloads, ein yt-dlp-Update, ein Ordnerscan, das Aufräumen oder eine Konvertierung enden.",
-  "General.StorageHint": "Wenn Downloads bei knappem Speicher pausieren oder die tägliche Bereinigung Videos löscht.",
+  "General.StorageHint": "Wenn auf dem Download-Laufwerk wenig Platz ist oder Downloads deshalb pausieren, und wenn das tägliche automatische Löschen Videos entfernt hat.",
   "General.Background": "Nur bei ausgeblendetem oder inaktivem Fenster",
   "General.BackgroundHint": "Bei aktiver App genügen die internen Hinweise.",
   "General.Clipboard": "Zwischenablage",

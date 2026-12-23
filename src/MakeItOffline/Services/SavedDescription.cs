@@ -28,7 +28,7 @@ internal static class SavedDescription
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            logger.LogWarning("Could not read the description in {Path}: {Error}", path, ex.Message);
+            logger.LogWarning("Could not read the description in {Path}: {Error}", path ?? "(none)", ex.Message);
             return null;
         }
     }

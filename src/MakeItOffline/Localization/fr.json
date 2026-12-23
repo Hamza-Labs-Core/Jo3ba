@@ -174,7 +174,7 @@
   "General.Storage": "Espace insuffisant ou suppression automatique",
   "General.Operations": "Chaque opération terminée",
   "General.OperationsHint": "Quand une vérification se termine, même sans nouvelle vidéo, et quand se terminent les téléchargements, une mise à jour de yt-dlp, une analyse de dossiers, un rangement ou une conversion.",
-  "General.StorageHint": "Quand les téléchargements sont suspendus faute d’espace ou que le nettoyage quotidien supprime des vidéos.",
+  "General.StorageHint": "Quand le lecteur des téléchargements manque de place ou que les téléchargements se mettent en pause pour cela, et quand la suppression automatique quotidienne a retiré des vidéos.",
   "General.Background": "Uniquement si la fenêtre est masquée ou inactive",
   "General.BackgroundHint": "Lorsque vous utilisez l’application, ses propres avis suffisent.",
   "General.Clipboard": "Presse-papiers",

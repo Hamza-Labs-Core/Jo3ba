@@ -90,7 +90,7 @@
                             </StackPanel>
                         </Border>
                     </UniformGrid>
-                    <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                    <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding HasHistory}">
                         <Run Text="{DynamicResource Loc.ContainerDetails.LastChecked}" Foreground="{DynamicResource TextTertiaryBrush}" />
                         <Run Text="{Binding Statistics.LastCheckedFormatted}" FontWeight="SemiBold" />
                     </SelectableTextBlock>

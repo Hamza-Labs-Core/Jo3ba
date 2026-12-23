@@ -289,6 +289,11 @@ public sealed class VideoRepositorySearchTests : IAsyncLifetime
     [InlineData("naive", "Nai\u0308ve art")]     // an accent that is a character of its own
     [InlineData("كتبة", "المكتبة العربية")]     // inside a word with its article
     [InlineData("بي", "المكتبة العربية")]        // two letters inside a word
+    [InlineData("té", "Un été à Paris")]
+    [InlineData("TE", "Un été à Paris")]
+    [InlineData("ри", "Привет")]
+    [InlineData("ис", "Париж и Борис")]          // the last two letters of the title
+    [InlineData("4k", "Mountains in 4K")]
     [InlineData("в", "Привет")]
     [InlineData("東京", "観光東京")]               // the last two letters of the title
     [InlineData("京", "観光東京")]
