@@ -352,7 +352,7 @@ public partial class LibraryViewModel
         return (result.Details, result.NotReloaded > 0);
     });
 
-    private async Task UpdateMetadataAsync(Video? video, 
+    private async Task UpdateMetadataAsync(Video? video,
         Func<IMetadataRefreshService, IReadOnlyList<int>, string, CancellationToken, Task<(string Details, bool IsError)>> update)
     {
         var ids = video != null ? [video.Id] : SelectedVideos.Select(v => v.Id).ToList();
