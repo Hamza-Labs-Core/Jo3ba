@@ -687,6 +687,8 @@ public partial class DownloadService
 
         Video? videoEntity = null;
         AppliedLogin? login = null;
+        // The chosen file name, which no other download may use while this one runs
+        string? heldName = null;
         // This run's own lines: closed when it ends, so a stopped process cannot write into the next download
         var output = new DownloadOutput(terminal, attempt, attempt?.RunId, _settings);
         var outputCapture = new OutputCaptureProgress(output);
@@ -927,7 +929,11 @@ public partial class DownloadService
             LiveRecording.ApplyOptions(options, item, _settings.Livestreams);
             var vpnGateways = _settings.VpnGateways;
             ApplyListProxy(options, item);
-            VpnRoutes.ApplyToDownload(options, vpnGateways, activeRoute);
+            foreach (var note in VpnRoutes.ApplyToDownload(options, vpnGateways, activeRoute))
+            {
+                _logger.LogInformation("{Note}: {Url}", note, item.Url);
+                terminal.AppendLine(note);
+            }
 
             // Videos of a channel or playlist go into its own folder (for Tartube imports, the folder Tartube used).
             // A channel without a saved folder is given one: where its other videos already are, else a folder
@@ -958,6 +964,22 @@ public partial class DownloadService
             {
                 _logger.LogInformation("Download is not organized into a folder: ChannelId={ChannelId}, OutputPath={OutputPath}",
                     videoEntity.ChannelId?.ToString() ?? "(none)", currentOutput);
+            }
+
+            // yt-dlp would take a file that has the chosen name already for this video
+            if (ChosenFileName.Rules(item.FileName) != null && ChosenFileName.Normalize(item.FileName) is { } wantedName)
+            {
+                var chosenFolder = Path.GetDirectoryName(Path.GetFullPath(organizedOutput))!;
+                var freeName = await HoldFreeNameAsync(chosenFolder,
+                    item.IsLiveRecording ? null : FileTypeNames.TemporaryFolder(fileNames, chosenFolder), wantedName, videoEntity);
+                heldName = Path.Combine(chosenFolder, freeName);
+                if (freeName != wantedName)
+                {
+                    _logger.LogInformation("Another file has the chosen name {FileName}; saving as {FreeName}: {Url}", wantedName, freeName, item.Url);
+                    terminal.AppendLine($"Another file is named \"{wantedName}\" already. This one is saved as \"{freeName}\".");
+                    fileNames.Template = freeName.Replace("%", "%%", StringComparison.Ordinal) + ".%(ext)s";
+                    options.Output = Path.Combine(Path.GetDirectoryName(organizedOutput)!, fileNames.Template);
+                }
             }
 
             if (!onlyOwnOptions)
@@ -1146,7 +1168,7 @@ public partial class DownloadService
             // Settings → Downloads → Audio tracks: every language, or the chosen ones, merged into the video. A format
             // picked in Add Download or written in the profile is the user's own choice and is left as it is
             var mergedAudio = 0;
-            if (!runStreamlink && !item.IsLiveRecording && mirrorFirstUrl == null && string.IsNullOrWhiteSpace(item.FormatSelector) &&
+            if (!runStreamlink && !onlyOwnOptions && !item.IsLiveRecording && mirrorFirstUrl == null && string.IsNullOrWhiteSpace(item.FormatSelector) &&
                 profile is not { AudioOnly: true } && string.IsNullOrWhiteSpace(profile?.FormatString) &&
                 _settings.Download is { AudioTracks: not AudioTrackChoice.Best } audioSettings)
             {
@@ -1371,6 +1393,10 @@ public partial class DownloadService
 
             async Task<RunResult<string>> RunDownloadAsync(string url, OptionSet downloadOptions)
             {
+                // Without a format yt-dlp's own choice applies, which is for "Use only these options"
+                if (!onlyOwnOptions)
+                    downloadOptions.Format ??= BestFormat;
+
                 async Task<RunResult<string>> RunOnceAsync()
                 {
                     // Every run writes its own record, under a name no other run (or earlier attempt) used
@@ -1551,6 +1577,7 @@ public partial class DownloadService
             bool RouteFailed() => IsRouteFailedRun(result);
 
             var usedFallback = false;
+            var ownExtractorArguments = ExtractorArguments.Read(options);
             if (!useStreamlink && !result.Success && !item.KeepUnprovenFiles && !RouteFailed() && IsYouTube(downloadUrl) && YtDlpOutput.IsForbidden(result.ErrorOutput))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1564,8 +1591,8 @@ public partial class DownloadService
                     CleanupPartialFile(file, "The download starts again in another quality");
                 }
 
-                options.ExtractorArgs = FallbackExtractorArgs;
-                fetchOptions.ExtractorArgs = FallbackExtractorArgs;
+                ExtractorArguments.UseFallbackClients(options);
+                ExtractorArguments.UseFallbackClients(fetchOptions);
                 metadataResult = await FetchMetadataAsync(item.Url, fetchOptions, activeRoute, cancellationToken);
                 CompareIdentity(metadataResult?.Data, "The fallback client", sameAddress: true);
                 videoData = metadataResult?.Data ?? videoData;
@@ -1674,10 +1701,7 @@ public partial class DownloadService
                 }
 
                 if (usedFallback)
-                {
-                    options.ExtractorArgs = null;
-                    fetchOptions.ExtractorArgs = null;
-                }
+                    ExtractorArguments.Restore(options, ownExtractorArguments);
 
                 // Never forward YouTube login credentials or cookies to a third-party mirror host.
                 var mirrorFetchOptions = BuildFetchOptions(profile);
@@ -1692,21 +1716,17 @@ public partial class DownloadService
                     mirrorOptions = BuildOptionsFromProfile(profile, mirrorDownloadUrl);
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
                     ApplyListProxy(mirrorOptions, item);
+                    ApplyPickedChoices(mirrorOptions, item, _logger);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     if (!onlyOwnOptions)
                         DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item);
                     ApplyRedownload(mirrorOptions, item);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
-                    ApplyPickedChoices(mirrorOptions, item, _logger);
                     ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);
                     mirrorOptions.AddCustomOption("--no-force-overwrites", true);
                     mirrorOptions.AddCustomOption("--continue", true);
                     ApplyDownloadSections(mirrorOptions, item.DownloadSections);
-                    if (usedFallback)
-                    {
-                        mirrorOptions.ExtractorArgs = null;
-                    }
                 }
                 StripThirdPartyAuth(mirrorOptions);
 
@@ -2136,9 +2156,13 @@ public partial class DownloadService
 
             item.Status = Models.DownloadStatus.Failed;
             item.ErrorMessage = ex.Message;
-            item.ErrorType = ex is Exceptions.DownloadException { ErrorType: Exceptions.DownloadErrorType.InsufficientDiskSpace }
-                ? YtDlpErrorType.InsufficientDiskSpace
-                : ParseYtDlpError([ex.Message], item.Url);
+            item.ErrorType = ex switch
+            {
+                Exceptions.DownloadException { ErrorType: Exceptions.DownloadErrorType.InsufficientDiskSpace } => YtDlpErrorType.InsufficientDiskSpace,
+                // Fails the same way on every route, until the profile is changed
+                Exceptions.DownloadException { ErrorType: Exceptions.DownloadErrorType.OptionLeavesRoute } => YtDlpErrorType.FormatUnavailable,
+                _ => ParseYtDlpError([ex.Message], item.Url)
+            };
             item.ProgressInfo = "Failed";
 
             terminal.AppendLine(new string('-', 50));
@@ -2150,6 +2174,7 @@ public partial class DownloadService
         finally
         {
             output.Close();
+            await ReleaseChosenNameAsync(heldName);
             // Also after a failure or a cancel; a crash leaves it for RemoveLeftovers at the next start
             LoginConfigFiles.Delete(login?.ConfigFile);
             LoginConfigFiles.Delete(login?.OtherConfigFile);
@@ -2208,11 +2233,15 @@ public partial class DownloadService
         var options = new OptionSet();
 
         options.AddCustomOption("--encoding", "utf-8");
-        ApplyCookieAuthenticationFromSettings(options);
+        // "Use only these options" leaves out the logins of Settings, for the details as for the download
+        var usesLogins = profile?.OnlyCustomArguments != true;
+        if (usesLogins)
+            ApplyCookieAuthenticationFromSettings(options);
         ApplyNetworkSettings(options, limitSpeed: false, profile);
         ApplyJavaScriptRuntime(options);
         ProfileAdvancedOptions.ApplyToFetch(options, profile);
-        DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
+        if (usesLogins)
+            DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
 
         return options;
     }
@@ -2250,6 +2279,7 @@ public partial class DownloadService
             // where the file goes and its name, the JavaScript runtime and the proxy of Settings
             _logger.LogInformation("Profile '{ProfileName}' ({ProfileId}): only its extra arguments are used", profile.Name, profile.Id);
             ApplyCustomArguments(profile, options);
+            ExtractorArguments.Combine(options);
             ApplyFileNames(options, profile, subscriptionFileNames, playlist);
             ApplyProxyFromSettings(options);
             ApplyJavaScriptRuntime(options);
@@ -2298,6 +2328,7 @@ public partial class DownloadService
         else
         {
             ApplyProfileSettings(profile, options);
+            ExtractorArguments.Combine(options);
         }
 
         ApplyConcurrentFragments(options, profile, _settings.Download, _logger);
@@ -3061,11 +3092,6 @@ public partial class DownloadService
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         (uri.Host is "youtu.be" or "youtube.com" || uri.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Works with a yt-dlp that is out of date, but only up to 360p.
-    /// </summary>
-    private const string FallbackExtractorArgs = "youtube:player_client=android,web";
-
     private const string BestFormat = "bestvideo+bestaudio/best";
 
     /// <summary>
@@ -3118,7 +3144,7 @@ public partial class DownloadService
             options.AudioFormat = ToAudioFormat(profile.AudioFormat);
             if (TryGetBitrate(profile.AudioQuality, out var kbps))
             {
-                options.AddCustomOption("--audio-quality", $"{kbps}K");
+                options.AddCustomOption("--audio-quality", AudioQuality.For(profile.AudioFormat, kbps, DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath)));
             }
         }
         else
@@ -3192,7 +3218,7 @@ public partial class DownloadService
 
         ApplyConversions(options, profile, _logger);
         if (ProfileAdvancedOptions.ApplyExtractorArguments(options, profile) is { Count: > 0 } extractorArguments)
-            _logger.LogInformation("Profile '{ProfileName}': extractor arguments {Arguments}", profile.Name, string.Join(" | ", extractorArguments));
+            _logger.LogInformation("Profile '{ProfileName}': extractor arguments {Arguments}", profile.Name, YtDlpText.Hide(string.Join(" | ", extractorArguments)));
         ProfileAdvancedOptions.ApplyToDownload(options, profile, flag => HasCustomArgument(profile, flag), _logger);
 
         // The profile's file names are applied with the channel's and Settings' (ApplyFileNames)
@@ -3344,7 +3370,7 @@ public partial class DownloadService
         }
 
         _logger.LogInformation("Profile '{ProfileName}' ({ProfileId}) extra arguments: {Arguments}",
-            profile.Name, profile.Id, string.Join(" ", applied));
+            profile.Name, profile.Id, YtDlpText.Hide(string.Join(" ", applied)));
     }
 
     private static AudioConversionFormat ToAudioFormat(string? format) => format?.Trim().ToLowerInvariant() switch
@@ -3352,7 +3378,8 @@ public partial class DownloadService
         "mp3" => AudioConversionFormat.Mp3,
         "m4a" => AudioConversionFormat.M4a,
         "opus" => AudioConversionFormat.Opus,
-        "aac" => AudioConversionFormat.Aac,
+        // yt-dlp's "aac" writes a bare stream without a container under the name .m4a; "m4a" is the same AAC in an MP4 file
+        "aac" => AudioConversionFormat.M4a,
         "flac" => AudioConversionFormat.Flac,
         "vorbis" => AudioConversionFormat.Vorbis,
         "wav" => AudioConversionFormat.Wav,
@@ -3804,9 +3831,9 @@ public partial class DownloadService
             IgnoreConfig = mainOptions.IgnoreConfig,
             CookiesFromBrowser = mainOptions.CookiesFromBrowser,
             Cookies = mainOptions.Cookies,
-            ExtractorArgs = mainOptions.ExtractorArgs,
             Downloader = mainOptions.Downloader
         };
+        ExtractorArguments.Restore(options, ExtractorArguments.Read(mainOptions));
         options.AddCustomOption("--encoding", "utf-8");
         options.AddCustomOption("--no-playlist", true);
         options.AddCustomOption("--no-quiet", true);

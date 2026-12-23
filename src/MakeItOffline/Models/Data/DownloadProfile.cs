@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -398,13 +399,14 @@ public class DownloadProfile
             if (!string.IsNullOrEmpty(AudioFormat))
             {
                 options.Add("--audio-format");
-                options.Add(AudioFormat);
+                // yt-dlp's "aac" is a bare stream named .m4a; its "m4a" is the same AAC in an MP4 file
+                options.Add(AudioFormat == "aac" ? "m4a" : AudioFormat);
             }
 
             if (!string.IsNullOrEmpty(AudioQuality))
             {
                 options.Add("--audio-quality");
-                options.Add($"{AudioQuality}K");
+                options.Add(int.TryParse(AudioQuality, out var kbps) ? Services.AudioQuality.For(AudioFormat, kbps, false) : $"{AudioQuality}K");
             }
         }
         else
@@ -569,7 +571,7 @@ public class DownloadProfile
     {
         var parts = new List<string>();
         if (OnlyCustomArguments)
-            return string.IsNullOrWhiteSpace(CustomArguments) ? "Only yt-dlp's defaults" : $"Only {CustomArguments.Trim()}";
+            return string.IsNullOrWhiteSpace(CustomArguments) ? "Only yt-dlp's defaults" : $"Only {YtDlpText.Hide(CustomArguments.Trim())}";
 
         if (AudioOnly)
         {

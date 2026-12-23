@@ -2258,11 +2258,11 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("aac", AudioConversionFormat.Aac, true)]
-    [InlineData("vorbis", AudioConversionFormat.Vorbis, true)]
-    [InlineData("flac", AudioConversionFormat.Flac, true)]
-    [InlineData("wav", AudioConversionFormat.Wav, false)]
-    public async Task DownloadVideoAsync_WithAnAudioFormat_ShouldEmbedTheThumbnailOnlyWhereItFits(string format, AudioConversionFormat expected, bool embedded)
+    [InlineData("aac", AudioConversionFormat.M4a, true, "192K")]
+    [InlineData("vorbis", AudioConversionFormat.Vorbis, true, "4")]
+    [InlineData("flac", AudioConversionFormat.Flac, true, "192K")]
+    [InlineData("wav", AudioConversionFormat.Wav, false, "192K")]
+    public async Task DownloadVideoAsync_WithAnAudioFormat_ShouldEmbedTheThumbnailOnlyWhereItFits(string format, AudioConversionFormat expected, bool embedded, string quality)
     {
         var runner = new FakeYtDlpRunner();
         var profile = new DownloadProfile { Name = "Audio", AudioOnly = true, AudioFormat = format, AudioQuality = "192", EmbedThumbnail = true, EmbedMetadata = true };
@@ -2273,7 +2273,7 @@ public class DownloadServiceTests : IDisposable
         options.AudioFormat.Should().Be(expected);
         options.EmbedThumbnail.Should().Be(embedded, "yt-dlp fails a WAV download whose thumbnail is to be embedded");
         options.EmbedMetadata.Should().BeTrue();
-        options.ToString().Should().Contain("--audio-quality \"192K\"").And.Contain($"--audio-format \"{format}\"");
+        options.ToString().Should().Contain($"--audio-quality \"{quality}\"").And.Contain($"--audio-format \"{(format == "aac" ? "m4a" : format)}\"");
     }
 
     #endregion

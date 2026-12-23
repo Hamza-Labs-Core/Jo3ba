@@ -460,6 +460,9 @@ public static partial class ProfileValidator
         return null;
     }
 
+    /// <summary>Whether a short option (its letter) has a value: the rest of its word, or the next one.</summary>
+    internal static bool TakesValue(char option) => ShortOptionsWithValue.Contains(option);
+
     private static bool TakesNextWord(string flag)
     {
         if (flag.StartsWith("--", StringComparison.Ordinal))

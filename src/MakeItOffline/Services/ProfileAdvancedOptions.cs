@@ -93,7 +93,7 @@ internal static partial class ProfileAdvancedOptions
             return [];
         var lines = ProfileValidator.PostProcessorLines(profile.ExtractorArguments);
         foreach (var line in lines)
-            options.AddCustomOption("--extractor-args", line);
+            ExtractorArguments.AddOwn(options, line);
         return lines;
     }
 

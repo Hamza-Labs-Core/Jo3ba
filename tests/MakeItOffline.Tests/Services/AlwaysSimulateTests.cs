@@ -348,6 +348,60 @@ public sealed class AlwaysSimulateTests : IDisposable
     }
 
     [Theory]
+    [InlineData("download")]
+    [InlineData("batch")]
+    [InlineData("disk")]
+    [InlineData("recording")]
+    public async Task CheckOnly_ShouldBecomeARealDownload_WhenTheVideoIsDownloadedMeanwhile(string how)
+    {
+        var profile = new DownloadProfile { Name = "Chosen" };
+        _context.Add(profile);
+        await _context.SaveChangesAsync();
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        DownloadQueueManager Queue() => new(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        var queue = Queue();
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            await queue.PauseAllAsync();
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, null, null, false, null, new DownloadChoices(CheckOnly: true));
+            await queue.AddToQueueAsync(Url + "/later", Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct);
+
+            if (how == "batch")
+                (await queue.AddBatchToQueueAsync([new PendingDownload(Url, VpnRoutes.Direct, profile.Id)], new BatchLimits())).Queued.Should().Be(1);
+            else if (how == "recording")
+                await queue.AddRecordingAsync(Url, VpnRoutes.Direct, false, null);
+            else
+                await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, profile.Id, null, how == "disk", null);
+
+            var items = queue.QueueItems.Where(i => i.Url == Url).ToList();
+            var item = items.Single(i => !i.CheckOnly);
+            items.Should().HaveCount(how == "disk" ? 2 : 1, "only a download that stays out of the library leaves adding the video to it");
+            if (how != "disk")
+                queue.QueueItems.IndexOf(item).Should().Be(0, "it keeps its place");
+            if (how != "recording")
+                item.ProfileId.Should().Be(profile.Id);
+            // Asked for once more, it is there already
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, null, null, false, null, new DownloadChoices(CheckOnly: true));
+            queue.QueueItems.Count(i => i.Url == Url).Should().Be(items.Count);
+
+            var reopened = Queue();
+            await TestWait.ForAsync(reopened.QueueLoaded);
+            reopened.QueueItems.Where(i => i.Url == Url).Select(i => i.CheckOnly).Should().BeEquivalentTo(items.Select(i => i.CheckOnly));
+            if (how != "disk")
+                reopened.QueueItems[0].Url.Should().Be(Url);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task CheckOnly_ShouldAddNothing_WhenTheAddressIsAListOrFails(bool list)

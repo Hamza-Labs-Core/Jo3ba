@@ -360,7 +360,7 @@ public class DuplicateDetectionService : IDuplicateDetectionService
             return;
         }
 
-        foreach (var item in items.Where(i => i.Status is not (Models.DownloadStatus.Failed or Models.DownloadStatus.Cancelled)))
+        foreach (var item in items.Where(i => !i.CheckOnly && i.Status is not (Models.DownloadStatus.Failed or Models.DownloadStatus.Cancelled)))
         {
             var same = string.Equals(item.Url?.Trim(), url.Trim(), StringComparison.OrdinalIgnoreCase)
                        || (videoId != null && ExtractVideoId(item.Url ?? string.Empty) == videoId);

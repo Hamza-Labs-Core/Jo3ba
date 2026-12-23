@@ -67,7 +67,7 @@ public static class VideoComments
     {
         options.AddCustomOption("--write-comments", true);
         if (maxComments > 0)
-            options.AddCustomOption("--extractor-args", $"youtube:max_comments={maxComments.ToString(CultureInfo.InvariantCulture)}");
+            ExtractorArguments.AddDefault(options, $"youtube:max_comments={maxComments.ToString(CultureInfo.InvariantCulture)}");
     }
 
     /// <summary>

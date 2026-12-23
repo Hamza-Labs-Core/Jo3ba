@@ -59,7 +59,7 @@ public partial class DownloadService
                 options.AddCustomOption("--ignore-no-formats-error", true);
             }
 
-            login = await ApplyAuthenticationOptions(item.Url, options);
+            login = profile?.OnlyCustomArguments == true ? null : await ApplyAuthenticationOptions(item.Url, options);
             ApplyListProxy(options, item);
             VpnRoutes.Apply(options, _settings.VpnGateways, activeRoute);
 

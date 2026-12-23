@@ -276,8 +276,12 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         await _queueLock.WaitAsync();
         try
         {
-            // Check for duplicates
-            if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly) is { } waiting)
+            // A video that waits only to be added to the library does not keep it from being downloaded: the download takes
+            // its place, or comes beside it when it stays out of the library itself
+            var same = QueueItems.Where(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly).ToList();
+            var addingOnly = choices.CheckOnly ? null
+                : same.FirstOrDefault(q => q.CheckOnly && !IsReserved(q) && q.Status != Models.DownloadStatus.Downloading);
+            if (same.FirstOrDefault(q => q != addingOnly) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
                 // Re-download of a video whose ordinary download does not run, or a name typed for its file: that one
@@ -328,10 +332,23 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             _logger.LogDebug("Queue item persisted to database: QueueId={QueueId}, DatabaseId={DatabaseId}",
                 queueItem.QueueId, dbItem.Id);
 
+            var place = -1;
             await RunOnUIThreadAsync(() =>
             {
-                QueueItems.Add(queueItem);
+                if (addingOnly != null && !skipLibrary)
+                    place = QueueItems.IndexOf(addingOnly);
+                if (place < 0)
+                    QueueItems.Add(queueItem);
+                else
+                    QueueItems[place] = queueItem;
             });
+            if (place >= 0)
+            {
+                if (await _queueRepository.GetByQueueIdAsync(addingOnly!.QueueId) is { } replaced)
+                    await _queueRepository.DeleteAsync(replaced.Id);
+                await ReorderQueuePositionsAsync();
+                _logger.LogInformation("{Url} was waiting only to be added to the library; it is downloaded instead", url);
+            }
 
             stopwatch.Stop();
 
@@ -1708,6 +1725,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
         dbItem.IsRedownload = item.IsRedownload;
+        dbItem.CheckOnly = item.CheckOnly;
         dbItem.FileName = item.FileName;
         dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
