@@ -356,6 +356,10 @@ public sealed class LibraryVideoRemover
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The files, with their full paths, that library videos other than this one use.</summary>
+    internal async Task<IReadOnlyList<string>> UsedByOthersAsync(int videoId, CancellationToken cancellationToken = default) =>
+        [.. (await LoadAsync([videoId], cancellationToken).ConfigureAwait(false)).UsedElsewhere];
+
     private async Task<(List<Video> Videos, HashSet<string> UsedElsewhere)> LoadAsync(
         IReadOnlyCollection<int> videoIds, CancellationToken cancellationToken)
     {

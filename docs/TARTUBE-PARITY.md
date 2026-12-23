@@ -14,10 +14,10 @@ The December 21, 2026 review revisited the 155 existing entries, reopened 35, an
 | [Search](#search) | 5 | 5 | 0 | 0 |
 | [Scheduling and automation](#scheduling-and-automation) | 13 | 13 | 0 | 0 |
 | [Playback](#playback) | 4 | 4 | 0 | 0 |
-| [Import and export](#import-and-export) | 5 | 4 | 1 | 0 |
-| [Settings](#settings) | 12 | 10 | 2 | 0 |
+| [Import and export](#import-and-export) | 5 | 5 | 0 | 0 |
+| [Settings](#settings) | 12 | 11 | 1 | 0 |
 | [System integration](#system-integration) | 7 | 7 | 0 | 0 |
-| **Total** | 161 | 156 | 5 | 0 |
+| **Total** | 161 | 158 | 3 | 0 |
 
 - **Mapped** means a Jo3ba counterpart is documented. Its behavior across every relevant menu, platform and setting still needs verification.
 - **Partial** means there is a counterpart with a specific gap. For example, assigning a saved profile differs from being able to edit it in the same menu.
@@ -38,7 +38,9 @@ Tartube offers [website playback and Download and watch](https://github.com/axco
 
 | Workflow | What still needs work | IDs |
 |---|---|---|
-| Reuse settings | FFmpeg argument coverage | IE5, ST13 |
+| Read the interface | Some prompts stay in English, and dates follow the computer's region | ST6 |
+| Comments | Checks of a whole channel do not fetch comments | DL27 |
+| Downloader | youtube-dl's filter cannot be turned off, and other forks do not get it | DL24 |
 
 ### How this was checked
 
@@ -225,7 +227,7 @@ Paths refer to [Jo3ba source](../src/MakeItOffline). Test names are under [tests
 | IE2 | Export the library to JSON and import it back | `mainapp.TartubeApp.export_from_db`, `import_into_db` | Mapped | `Services/LibraryExportService.cs`; Settings → Library & storage (skip, update or replace); `tests/.../LibraryExportServiceTests.cs` | Site logins are never exported. |
 | IE3 | Export to CSV or plain text | `mainwin.ExportDialogue`; `mainapp.py`: `export_csv_separator` | Mapped | `Services/LibraryTextExportFormatter.cs`; `tests/.../LibraryTextExportTests.cs` | Format chosen by file extension. |
 | IE4 | Export part of the library | `mainapp.TartubeApp.export_from_db(media_list)` | Mapped | Library batch bar **Export…**; **Export…** of one channel, playlist or library folder (SU18); Subscriptions **Export Selected** for the ticked channels and playlists together; `LibraryExportService.ExportSelectionToStreamAsync`; `tests/.../LibrarySourceExportTests.cs` | Library folders are exported one at a time from the library. |
-| IE5 | Export and import download options | `mainapp.TartubeApp.export_download_options`, `import_download_options` • [mainapp.py L22151](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainapp.py#L22151) • [mainapp.py L23385](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainapp.py#L23385) • [mainapp.py L22995](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainapp.py#L22995) | Partial | `Services/ProfilePortabilityService.cs`, `Services/SavedOptionFiles.cs`, `tests/.../SavedOptionFileTests.cs` | Beta.17 transfers individual profiles, custom downloads and FFmpeg presets between Jo3ba installations. Custom downloads require uniquely named local dependencies. FFmpeg transfer supports a subset of extra arguments. |
+| IE5 | Export and import download options | `mainapp.TartubeApp.export_download_options`, `import_download_options` • [mainapp.py L22151](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainapp.py#L22151) • [mainapp.py L23385](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainapp.py#L23385) • [mainapp.py L22995](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainapp.py#L22995) | Mapped | `Services/ProfilePortabilityService.cs`, `Services/SavedOptionFiles.cs`, `tests/.../SavedOptionFileTests.cs`; `Services/FFmpegArgumentGuard.cs`; `tests/.../ProfilePortabilityTests.cs`, `tests/.../FFmpegArgumentGuardTests.cs` | Profiles, custom downloads (with their profile and mirror) and FFmpeg option sets have a file each. An imported mirror arrives switched off. The external downloader is not exported. Arguments that reach files, logins or other servers are left out or refused, and named. Tartube's own option files are not read. |
 
 ## Settings
 
@@ -242,7 +244,7 @@ Paths refer to [Jo3ba source](../src/MakeItOffline). Test names are under [tests
 | ST9 | Reset to defaults | Download options **Completely reset all download options** (`config.OptionsEditWin.setup_name_tab`) | Mapped | Reset per page and Reset all; `tests/.../SettingsLogicTests.cs` | |
 | ST10 | Downloader output: Output tab, terminal and log file | `config.SystemPrefWin.setup_output_outputtab_tab`, `setup_output_terminal_tab`, `setup_output_log_tab` • [config.py L28512](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/config.py#L28512) | Mapped | **View Logs**, **Settings → Advanced → Downloader log**, Queue → Terminal, `Views/LogViewerWindow.axaml`, `Services/DownloaderLog.cs`, `tests/.../DownloaderLogTests.cs`; Settings → Advanced → Terminal; `Services/YtDlpText.cs`; `tests/.../YtDlpTextTests.cs` | The Terminal tab and the log file have separate choices for commands, output, progress lines, JSON, and errors and warnings. At first the terminal shows everything except the raw error lines of downloads. There is no choice for the console Jo3ba was started from, no shared verbose switch and no page size for the Terminal tab. Passwords, cookies and tokens are always hidden. |
 | ST11 | Turn confirmations off | `mainapp.py`: `show_delete_video_dialogue_flag`, `show_delete_container_dialogue_flag`, `dialogue_move_video_flag` • [config.py L23665](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/config.py#L23665) | Mapped | Settings → General, `Models/AppSettings.cs`; `ViewModels/PendingVideoMove.cs` | Six confirmation switches, including moving dragged videos. Deleting a library folder always asks where the videos should go. |
-| ST13 | FFmpeg option sets: file-name changes, optimisation presets, saved and shared | `config.FFmpegOptionsEditWin`; `mainapp.py`: `ffmpeg_reg_dict` • [config.py L32114](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/config.py#L32114) | Partial | **Convert format…**: encoder speed, file-name ending, **Save options**; `Models/FFmpegOptionSet.cs`; `tests/.../ConvertOptionSetsTests.cs`, `ViewModels/ConvertVideoDialogViewModel.cs` | Beta.17 shares a selected set as JSON. Only basic encoding arguments can travel with it. See IE5. |
+| ST13 | FFmpeg option sets: file-name changes, optimisation presets, saved and shared | `config.FFmpegOptionsEditWin`; `mainapp.py`: `ffmpeg_reg_dict` • [config.py L32114](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/config.py#L32114) | Mapped | **Convert format…**: encoder speed, file-name ending, **Save options**; `Models/FFmpegOptionSet.cs`; `tests/.../ConvertOptionSetsTests.cs`, `ViewModels/ConvertVideoDialogViewModel.cs`; **More options** in the window; `Services/ConversionCommand.cs`, `Services/ConvertedOriginals.cs`; `tests/.../ConversionCommandTests.cs`, `tests/.../ConvertedOriginalsTests.cs` | Thumbnails, GIFs, pictures, merging, encoder, quality, optimizations, bitrate limit, name changes and deleting the original. Clips and slices have windows of their own. Tartube's choice of a test file is replaced by the FFmpeg command shown for the video. |
 
 ## System integration
 

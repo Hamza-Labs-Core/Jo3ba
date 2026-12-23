@@ -20,11 +20,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   downloads can be kept in a folder of their own.
 - **Settings → Advanced → Terminal** chooses what **Queue → Terminal** shows of yt-dlp, and **Downloader log: full text**
   whether the log keeps its full commands, output and errors.
+- **Convert format…** has the options of Tartube's FFmpeg window under **More options**: thumbnails, GIFs and pictures,
+  merging a video with its audio file, encoder, quality, optimizations, name changes and deleting the original. Saved
+  sets keep, export and import all of them.
+- Custom download files bring their profile and mirror, and importing says what was added, renamed or left out.
 - The Library can be sorted by **Database order**.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
+### Changed
+
+- Profiles and FFmpeg options from a file are checked more strictly. What is left out or refused is named.
+
 ### Fixed
 
+- The **Convert** button could stay grey after a video was chosen.
+- Cancelling a conversion now stops FFmpeg and removes the unfinished file.
 - Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
   Jo3ba comes to the front, and changing the setting needs no restart.
 - Cookies, tokens and signed addresses are now hidden in the terminal and in the downloader log.

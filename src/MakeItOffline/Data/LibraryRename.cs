@@ -160,6 +160,37 @@ public sealed partial class LibraryRename
         return video.FilePath;
     }
 
+    /// <summary>
+    /// For a video whose file was replaced by another (it was converted): the files named after
+    /// <paramref name="oldFile"/> get the name of the video's file now, so that they still belong to it. Files in
+    /// <paramref name="shared"/>, and those whose new name is taken, stay as they are.
+    /// </summary>
+    /// <returns>The video as saved, and the files that stayed because their new name is taken.</returns>
+    /// <exception cref="RenameRefusedException">The name cannot be used, or a file could not be renamed: files already
+    /// renamed are put back.</exception>
+    internal async Task<(Video Video, IReadOnlyList<string> Taken)> RenameCompanionsAsync(int videoId, string oldFile,
+        IReadOnlyList<string> shared, CancellationToken cancellationToken = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        var video = await context.Videos
+                        .Include(v => v.SubtitleFiles)
+                        .FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken)
+                    ?? throw new RenameRefusedException(Loc.T("Rename.VideoGone"));
+
+        // Planned as if the video still had its old file, which stays, as does the new one
+        var newFile = video.FilePath!;
+        var newStem = Path.GetFileNameWithoutExtension(newFile);
+        video.FilePath = oldFile;
+        var taken = new List<string>();
+        var moves = PlanFileRenames(video, newStem, [oldFile, newFile, .. shared], taken);
+        video.FilePath = newFile;
+
+        var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
+        _logger.LogInformation("Renamed the files that go with VideoId={VideoId} to {Name}: FilesRenamed={Files}, Taken={Taken}",
+            videoId, newStem, done, taken.Count);
+        return (video, taken);
+    }
+
     /// <summary>Moves the files, records their new paths, and saves; on any failure puts every file back.</summary>
     private async Task<int> MoveAndSaveAsync(MakeItOfflineDbContext context, List<FileRename> moves, int videoId, string name,
         CancellationToken cancellationToken)
@@ -214,9 +245,10 @@ public sealed partial class LibraryRename
     /// <summary>
     /// The files to rename: the media file, the recorded thumbnail, info file, unfinished download and subtitles, and
     /// the files beside it named after it. Each keeps what follows the old name ("Talk.en.vtt" → "New.en.vtt").
-    /// Files not named after the video stay as they are, and so do those another video also has (<paramref name="shared"/>).
+    /// Files not named after the video stay as they are, and so do those in <paramref name="shared"/>.
     /// </summary>
-    private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared)
+    /// <param name="taken">Gets the files whose new name is taken, which then stay; without it nothing is renamed at all.</param>
+    private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared, List<string>? taken = null)
     {
         if (string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath))
             throw new RenameRefusedException(Loc.T("Rename.NoFileToRename"));
@@ -239,13 +271,18 @@ public sealed partial class LibraryRename
         foreach (var companion in MisplacedVideoMover.CompanionFiles(video))
             Add(companion, path => SeparateFiles.Follow(video, [(companion, path)]));
 
-        foreach (var move in moves)
+        foreach (var move in moves.ToList())
         {
             if (Path.GetFileName(move.To).Length > 255)
                 throw new RenameRefusedException(Loc.T("Rename.NewFileNameTooLong"));
             // A name that only differs in upper and lower case is the same file on Windows and macOS
             if (File.Exists(move.To) && !string.Equals(move.From, move.To, StringComparison.OrdinalIgnoreCase))
-                throw new RenameRefusedException(Loc.F("Rename.FileAlreadyThere", Path.GetFileName(move.To)));
+            {
+                if (taken == null)
+                    throw new RenameRefusedException(Loc.F("Rename.FileAlreadyThere", Path.GetFileName(move.To)));
+                taken.Add(move.From);
+                moves.Remove(move);
+            }
         }
 
         return moves;

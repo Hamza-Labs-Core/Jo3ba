@@ -148,11 +148,11 @@ downloads. Make them in **Settings → Downloads → Custom downloads** with **A
   not cut.
 
 Choose **Export…** on a custom download to save just that set as a Jo3ba JSON file. On the other
-installation, use **Import…** next to **Add a custom download**. The file keeps the rules and names of
-linked profiles and mirrors. It leaves out database IDs, mirror addresses and credentials. Each named
-profile or mirror must have one match on the destination. Import the profile or set up the mirror first
-if needed. The imported set gets a new ID and a numbered name if the old name is taken. This leaves
-existing queued downloads alone.
+installation, use **Import…** next to **Add a custom download**. The file includes the profile and
+the mirror it uses, and importing adds them if you don't have them. A new mirror stays switched off until you make it
+the active mirror in **Settings → Network**. An external downloader is never in the file, because it is a program on
+your computer. Extra arguments that could reach your files, logins or other servers are left out, and the message names
+them. The imported set gets a numbered name if the old name is taken. Existing queued downloads don't change.
 
 To run one, choose **Custom download…** in the menu of a channel, a playlist or a library folder (a folder takes its
 subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. Pick
@@ -447,12 +447,19 @@ because the test would not go through it.
 In **Download options…**, **Edit profile…** changes the chosen download profile without going to Settings. A built-in
 profile opens as a copy.
 
+**More options** in **Convert format…** can convert the thumbnail, make a GIF or a picture, merge a video with the
+audio file of the same name, choose the encoder and quality, optimize for a purpose, limit the bitrate and change the
+new file's name. **FFmpeg command** shows what will run.
+
+**Delete the original file afterwards** moves the original to the Recycle Bin and points your library to the new file.
+Subtitles, the info file and the thumbnail named after the video get the new name. A file that another library video
+uses, or whose new name is taken, stays as it is.
+
 To share one saved FFmpeg preset, open **Convert format…**, choose the saved preset, and click **Export…**
 beside **Output preset**. Save any changes before exporting. Use **Import…** there to load a Jo3ba preset.
 It is selected for review. Conversion starts only when you request it. Name conflicts produce numbered
-copies. The preset includes its codecs, quality settings, speed and file-name ending. Portable arguments
-are limited to encoder presets, fast start, deadline, CRF, CPU use, audio and video quality, thread count
-and bitrates. Other arguments cause an error so you can save a separate preset without them.
+copies. The file has all options of the preset. Extra FFmpeg arguments can be in it when they only say how to encode;
+others, such as those that name a file or an address, are refused and named.
 
 Jo3ba accepts its own custom download and FFmpeg JSON files up to 64 KiB. Tartube JSON files use a
 different format.
