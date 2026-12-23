@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -124,5 +125,74 @@ public sealed class FavouriteContainerTests : IDisposable
         playlist.IsFavorite.Should().BeTrue();
         await using var check = _factory.CreateDbContext();
         (await check.Playlists.SingleAsync()).IsFavorite.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// A favourite folder with a subfolder, a channel in the subfolder and a playlist in the folder, each with a video,
+    /// and a channel and a video outside it.
+    /// </summary>
+    private async Task<(int Folder, int Channel, int Playlist)> SeedVideosAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        var folder = new Folder { Name = "Talks" };
+        var inner = new Folder { Name = "2024", ParentFolder = folder };
+        context.Folders.AddRange(folder, inner);
+        await context.SaveChangesAsync();
+        var channel = new Channel { Url = "https://www.youtube.com/@in", Name = "In", CreatedAt = DateTime.UtcNow, LibraryFolderId = inner.Id };
+        var other = new Channel { Url = "https://www.youtube.com/@out", Name = "Out", CreatedAt = DateTime.UtcNow };
+        var playlist = new Playlist { Url = "https://www.youtube.com/playlist?list=PL1", Name = "Lectures", CreatedAt = DateTime.UtcNow, LibraryFolderId = folder.Id };
+        Video Video(string name) => new() { Url = $"https://www.youtube.com/watch?v={name}", Title = name, CreatedAt = DateTime.UtcNow };
+        var (filed, ofChannel, ofPlaylist, outside) = (Video("filed"), Video("channel"), Video("playlist"), Video("outside"));
+        filed.Folder = folder;
+        ofChannel.Channel = channel;
+        outside.Channel = other;
+        context.Videos.AddRange(filed, ofChannel, ofPlaylist, outside);
+        context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = ofPlaylist });
+        await context.SaveChangesAsync();
+        return (folder.Id, channel.Id, playlist.Id);
+    }
+
+    private async Task<string[]> FavouriteTitlesAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        return await context.Videos.Where(v => v.IsFavorite).OrderBy(v => v.Title).Select(v => v.Title).ToArrayAsync();
+    }
+
+    [Theory]
+    [InlineData(FavoriteContainerKind.Channel, new[] { "channel" })]
+    [InlineData(FavoriteContainerKind.Playlist, new[] { "playlist" })]
+    [InlineData(FavoriteContainerKind.Folder, new[] { "channel", "filed", "playlist" })]
+    public async Task SetAsync_ShouldAlsoMarkAndUnmarkTheVideosInIt(FavoriteContainerKind kind, string[] expected)
+    {
+        var ids = await SeedVideosAsync();
+        var id = kind switch { FavoriteContainerKind.Channel => ids.Channel, FavoriteContainerKind.Playlist => ids.Playlist, _ => ids.Folder };
+        var favorites = new FavoriteContainers(_factory);
+
+        (await favorites.SetAsync(kind, id, true)).Should().BeTrue();
+        (await FavouriteTitlesAsync()).Should().Equal(expected);
+        await using (var context = _factory.CreateDbContext())
+        {
+            (await context.Channels.CountAsync(c => c.IsFavorite)).Should().Be(kind == FavoriteContainerKind.Channel ? 1 : 0,
+                "only the videos in a folder follow it, not its channels");
+        }
+
+        (await favorites.SetAsync(kind, id, false)).Should().BeTrue();
+        (await FavouriteTitlesAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LibraryViewModel_MarkingAChannel_ShouldShowItsVideosAsFavourites()
+    {
+        var ids = await SeedVideosAsync();
+        var vm = new LibraryViewModel(new VideoRepository(_factory), _factory);
+        await vm.RefreshCurrentPageAsync();
+        await TestWait.ForIdleAsync(vm);
+        Channel channel;
+        await using (var context = _factory.CreateDbContext())
+            channel = await context.Channels.AsNoTracking().SingleAsync(c => c.Id == ids.Channel);
+
+        await vm.ToggleChannelFavoriteCommand.ExecuteAsync(channel);
+
+        vm.Videos.Should().ContainSingle(v => v.IsFavorite).Which.Title.Should().Be("channel");
     }
 }

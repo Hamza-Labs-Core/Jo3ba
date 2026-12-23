@@ -1417,7 +1417,7 @@ public partial class LibraryViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Marks or unmarks a channel as a favourite so new videos from it are automatically marked as favourites.
+    /// Marks or unmarks a channel as a favourite with the videos it has; new videos from it are marked too.
     /// </summary>
     [RelayCommand]
     private async Task ToggleChannelFavoriteAsync(Channel? channel)
@@ -1426,21 +1426,10 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         var next = !channel.IsFavorite;
-        try
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-            await context.Channels
-                .Where(c => c.Id == channel.Id)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.IsFavorite, next));
-
-            channel.IsFavorite = next;
-            _logger.LogInformation("Channel favourite toggled from Library: ChannelId={ChannelId}, Name={Name}, IsFavorite={IsFavorite}",
-                channel.Id, channel.Name, next);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to toggle favourite state for channel {ChannelId}", channel.Id);
-        }
+        if (!await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Channel, channel.Id, next))
+            return;
+        channel.IsFavorite = next;
+        await LoadPageAsync(CurrentPage);
     }
 
     [RelayCommand]
@@ -1927,15 +1916,17 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand]
     private Task MarkNotDownloadedAsync(Video? video) => SetDownloadedAsync(video, false);
 
-    /// <summary>Makes a playlist a favourite, or not: new videos a check finds in it are marked as favourites.</summary>
+    /// <summary>Makes a playlist a favourite, or not, with the videos it has; new videos a check finds in it are marked too.</summary>
     [RelayCommand]
     private async Task TogglePlaylistFavoriteAsync(Playlist? playlist)
     {
         if (playlist == null)
             return;
         var next = !playlist.IsFavorite;
-        if (await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
-            playlist.IsFavorite = next;
+        if (!await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
+            return;
+        playlist.IsFavorite = next;
+        await LoadPageAsync(CurrentPage);
     }
 
     private async Task SetDownloadedAsync(Video? video, bool downloaded)

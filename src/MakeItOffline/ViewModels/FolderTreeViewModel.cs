@@ -150,6 +150,7 @@ public partial class FolderTreeViewModel : ViewModelBase
             foreach (var folder in GetAllFolders())
             {
                 folder.IsExpandedChanged += OnFolderExpandedChanged;
+                folder.VideosMarked += (_, _) => ContentChanged?.Invoke(this, EventArgs.Empty);
             }
 
             await LoadSourcesAsync();
@@ -579,7 +580,7 @@ public partial class FolderTreeViewModel : ViewModelBase
     /// </summary>
     public event EventHandler<LibraryFolderSourceViewModel>? SourceChosen;
 
-    /// <summary>Raised when what a library folder holds changed here (a channel or playlist was taken out, a folder moved).</summary>
+    /// <summary>Raised when what a library folder holds changed here (a channel or playlist was taken out, a folder moved or made a favourite).</summary>
     public event EventHandler? ContentChanged;
 
     /// <summary>Raised by Export folder… in a library folder's menu; the Library asks where and writes the file.</summary>
