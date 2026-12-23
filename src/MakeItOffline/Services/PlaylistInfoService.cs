@@ -21,10 +21,15 @@ public class PlaylistInfoService : IPlaylistInfoService
     private readonly AppSettings? _settings;
 
     public PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings = null)
+        : this(ytDlpPath, logger, settings, null)
+    {
+    }
+
+    internal PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings, IYtDlpRunner? runner)
     {
         _logger = logger;
         _settings = settings;
-        _ytdl = new YoutubeDlRunner(settings ?? new AppSettings())
+        _ytdl = runner ?? new YoutubeDlRunner(settings ?? new AppSettings())
         {
             YoutubeDLPath = ytDlpPath
         };
@@ -92,10 +97,15 @@ public class PlaylistInfoService : IPlaylistInfoService
     public Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, CancellationToken cancellationToken = default)
         => GetPlaylistVideosAsync(playlistUrl, null, cancellationToken);
 
-    public async Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, CancellationToken cancellationToken = default)
+    public Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, CancellationToken cancellationToken = default)
+        => GetPlaylistVideosAsync(playlistUrl, vpnRoute, PlaylistRange.None, PlaylistOrder.Normal, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, PlaylistRange range, PlaylistOrder order,
+        CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
-        _logger.LogInformation("Fetching playlist videos: URL={Url}", playlistUrl);
+        _logger.LogInformation("Fetching playlist videos: URL={Url}, Range={Range}, Order={Order}", playlistUrl, range.Describe(), order);
 
         try
         {
@@ -104,6 +114,8 @@ public class PlaylistInfoService : IPlaylistInfoService
             {
                 FlatPlaylist = true
             };
+            range.ApplyTo(options);
+            PlaylistOrders.ApplyTo(options, order);
             VpnRoutes.Apply(options, _settings?.VpnGateways, vpnRoute);
 
             var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);

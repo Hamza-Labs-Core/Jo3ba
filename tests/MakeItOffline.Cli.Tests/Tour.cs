@@ -1157,6 +1157,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Add");
         await DoAsync("wait", "text:Playlist Detected");
         await LookAsync();
+        // What a profile with a playlist range takes of it
+        await DoAsync("vm", "set", "Queue.PlaylistNote", "Example");
+        await LookAsync();
         await DoAsync("click", "button:← Back");
         await DoAsync("click", "button:Cancel");
 

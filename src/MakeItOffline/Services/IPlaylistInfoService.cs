@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -26,6 +27,10 @@ public interface IPlaylistInfoService
     /// <returns>List of video entries in the playlist</returns>
     Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, CancellationToken cancellationToken = default);
     Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string vpnRoute, CancellationToken cancellationToken = default);
+
+    /// <summary>The videos of the items in <paramref name="range"/> only, in <paramref name="order"/>.</summary>
+    Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, PlaylistRange range, PlaylistOrder order,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

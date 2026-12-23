@@ -65,6 +65,10 @@ public partial class FileScannerViewModel : ObservableObject
     [ObservableProperty]
     private int _matchedVideos;
 
+    /// <summary>Files that matched no video and were added as new ones.</summary>
+    [ObservableProperty]
+    private int _addedVideos;
+
     [ObservableProperty]
     private string _duration = string.Empty;
 
@@ -146,6 +150,7 @@ public partial class FileScannerViewModel : ObservableObject
         ProcessedItems = 0;
         TotalItems = 0;
         MatchedVideos = 0;
+        AddedVideos = 0;
         UnmatchedVideos = 0;
         MatchedById = 0;
         MatchedByTitle = 0;
@@ -218,12 +223,13 @@ public partial class FileScannerViewModel : ObservableObject
                 {
                     using var activity = new LibraryActivity();
                     await using var context = CreateContext();
-                    var scannerService = new FileScannerService(context, _scannerLogger,
-                        Models.FileMatchRule.From(App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings));
+                    var settings = App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings;
+                    var scannerService = new FileScannerService(context, _scannerLogger, Models.FileMatchRule.From(settings));
                     return await scannerService.ScanAndMatchFilesAsync(
                         DownloadsPath,
                         progress,
-                        _cancellationTokenSource.Token);
+                        _cancellationTokenSource.Token,
+                        NewVideoFiles.From(settings, DefaultFolder(context)));
                 });
             }
             catch (Exception ex)
@@ -233,7 +239,7 @@ public partial class FileScannerViewModel : ObservableObject
                 throw;
             }
 
-            RecentMatches.Add($"✅ Scan complete: {result.MatchedVideos} files, {result.ThumbnailsMatched} thumbnails");
+            RecentMatches.Add($"✅ Scan complete: {result.MatchedVideos} files, {result.AddedVideos} added, {result.ThumbnailsMatched} thumbnails");
 
             // Update UI with results
             ScanSuccessful = result.Success;
@@ -241,6 +247,7 @@ public partial class FileScannerViewModel : ObservableObject
             TotalVideosWithoutPaths = result.TotalVideosWithoutPaths;
             TotalFilesFound = result.TotalFilesFound;
             MatchedVideos = result.MatchedVideos;
+            AddedVideos = result.AddedVideos;
             UnmatchedVideos = result.NotFound;
             MatchedById = result.MatchedById;
             MatchedByTitle = result.MatchedByTitle;
@@ -264,18 +271,21 @@ public partial class FileScannerViewModel : ObservableObject
                 ErrorMessage = result.ErrorMessage;
                 StatusMessage = Loc.T("FileScanner.ScanFailed2");
                 _logger?.LogError("Scan failed: {Error}", result.ErrorMessage);
+                // A stopped scan keeps the videos it added
+                if (result.AddedVideos > 0)
+                    ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
             _logger?.LogInformation(
-                "Scan completed. Files: {Matched}/{Total} ({Percentage:F1}%), Thumbnails: {Thumbs}, Duration: {Duration}",
-                result.MatchedVideos, result.TotalVideosWithoutPaths, MatchPercentage, result.ThumbnailsMatched, result.Duration);
+                "Scan completed. Files: {Matched}/{Total} ({Percentage:F1}%), Added: {Added}, Thumbnails: {Thumbs}, Duration: {Duration}",
+                result.MatchedVideos, result.TotalVideosWithoutPaths, MatchPercentage, result.AddedVideos, result.ThumbnailsMatched, result.Duration);
 
             ProgressPercent = 100;
-            StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated);
+            StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated, AddedVideos);
 
             // Raise event to notify parent window that scan completed successfully
-            if (result.MatchedVideos > 0 || result.ThumbnailsMatched > 0)
+            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.ThumbnailsMatched > 0)
             {
                 ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
             }

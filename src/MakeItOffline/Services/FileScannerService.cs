@@ -23,18 +23,13 @@ public sealed record FileScanScope(int? ChannelId = null, int? PlaylistId = null
 }
 
 /// <summary>
-/// Finds videos of the library that are already on disk: it looks through folders for finished video files and links
+/// Finds videos of the library that are already on disk: it looks through folders for finished video and audio files and links
 /// each to its video, by the video's ID first (from the .info.json yt-dlp writes next to it, or "[ID]" in the file
 /// name) and by its title otherwise. Unfinished downloads (.part files and the separate video and audio pieces yt-dlp
 /// joins at the end) are never taken for a finished video.
 /// </summary>
-public class FileScannerService
+public partial class FileScannerService
 {
-    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".mp4", ".webm", ".mkv", ".avi", ".mov", ".flv", ".m4v", ".wmv", ".3gp", ".ogv"
-    };
-
     private static readonly string[] ThumbnailExtensions = [".jpg", ".jpeg", ".webp", ".png"];
 
     /// <summary>A piece yt-dlp downloads before joining video and audio: "title.f313.webm", "title.f137-1.mp4".</summary>
@@ -61,23 +56,30 @@ public class FileScannerService
         _rule = rule ?? new FileMatchRule();
     }
 
-    /// <summary>Scans one folder (and its subfolders) for every video in the library.</summary>
+    /// <summary>
+    /// Scans one folder (and its subfolders) for every video in the library. With <paramref name="adding"/>, the files
+    /// that match none are added as new videos.
+    /// </summary>
     public Task<FileScanResult> ScanAndMatchFilesAsync(
         string downloadsPath,
         IProgress<FileScanProgress>? progress = null,
-        CancellationToken cancellationToken = default) =>
-        ScanAndMatchFilesAsync([downloadsPath], FileScanScope.All, progress, cancellationToken);
+        CancellationToken cancellationToken = default,
+        NewVideoFiles? adding = null) =>
+        ScanAndMatchFilesAsync([downloadsPath], FileScanScope.All, progress, cancellationToken, adding);
 
     /// <summary>
     /// Scans folders (and their subfolders) for the videos in <paramref name="scope"/> whose file is missing, and
     /// links each one found; also finds thumbnails for videos that have a file but no thumbnail. Folders that are not
-    /// there are listed in the result and skipped; the scan fails only when none of them is there.
+    /// there are listed in the result and skipped; the scan fails only when none of them is there. With
+    /// <paramref name="adding"/>, a file that matches no video is added as a new one: in the scan of a channel or playlist the files in its own folder, else every file, each for the channel or playlist
+    /// whose folder holds it.
     /// </summary>
     public async Task<FileScanResult> ScanAndMatchFilesAsync(
         IReadOnlyList<string> folders,
         FileScanScope scope,
         IProgress<FileScanProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        NewVideoFiles? adding = null)
     {
         var result = new FileScanResult { StartTime = DateTime.UtcNow };
 
@@ -169,6 +171,10 @@ public class FileScannerService
                 .Select(v => v.FilePath!)
                 .ToListAsync(cancellationToken);
             var claimed = new HashSet<string>(linked, StringComparer.OrdinalIgnoreCase);
+            // Nor is a file saved with a video under a name of its own
+            var separate = await _context.Videos.AsNoTracking().Where(v => v.SeparateFiles != null)
+                .Select(v => v.SeparateFiles).ToListAsync(cancellationToken);
+            claimed.UnionWith(separate.SelectMany(SeparateFiles.Read));
 
             var names = PartialNames.Create(_rule, disk, videos);
             var total = needingFiles.Count + needingThumbnails.Count;
@@ -267,9 +273,12 @@ public class FileScannerService
             if (result.MatchedVideos > 0 || result.ThumbnailsMatched > 0)
                 await _context.SaveChangesAsync(cancellationToken);
 
+            if (adding != null)
+                await AddNewVideosAsync(disk, scope, adding, roots, claimed, channelFolders, result, progress, cancellationToken);
+
             _logger?.LogInformation(
-                "File scan finished: Matched={Matched} (ById={ById}, ByTitle={ByTitle}) of {Needing}, Thumbnails={Thumbs}, Unfinished={Unfinished}",
-                result.MatchedVideos, result.MatchedById, result.MatchedByTitle, result.TotalVideosWithoutPaths,
+                "File scan finished: Matched={Matched} (ById={ById}, ByTitle={ByTitle}) of {Needing}, Added={Added}, Thumbnails={Thumbs}, Unfinished={Unfinished}",
+                result.MatchedVideos, result.MatchedById, result.MatchedByTitle, result.TotalVideosWithoutPaths, result.AddedVideos,
                 result.ThumbnailsMatched, result.UnfinishedFilesSkipped);
 
             progress?.Report(new FileScanProgress
@@ -528,6 +537,9 @@ public class FileScannerService
         public Dictionary<string, List<int>> ByWord { get; } = new(StringComparer.Ordinal);
         public int Unfinished { get; set; }
 
+        /// <summary>The names, with folder, of the videos that have an unfinished file.</summary>
+        public HashSet<string> UnfinishedStems { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         public void Add(DiskVideo video)
         {
             var index = Videos.Count;
@@ -596,6 +608,8 @@ public class FileScannerService
     private sealed class FolderScanBucket
     {
         public List<string> VideoFiles { get; } = [];
+        public List<string> AudioFiles { get; } = [];
+        public List<string> UnfinishedStems { get; } = [];
         public List<(string Stem, string Path)> InfoJsons { get; } = [];
         public List<(string Stem, string Path, int Priority)> Thumbnails { get; } = [];
         public int Unfinished { get; set; }
@@ -696,15 +710,20 @@ public class FileScannerService
                     var extension = Path.GetExtension(file);
                     if (IsUnfinished(file))
                     {
-                        if (VideoExtensions.Contains(extension) || extension.Equals(".part", StringComparison.OrdinalIgnoreCase) ||
+                        if (MediaFileTypes.Video.Contains(extension) || extension.Equals(".part", StringComparison.OrdinalIgnoreCase) ||
                             extension.Equals(".m4a", StringComparison.OrdinalIgnoreCase))
                             bucket.Unfinished++;
+                        bucket.UnfinishedStems.Add(UnfinishedStem(file));
                         continue;
                     }
 
-                    if (VideoExtensions.Contains(extension))
+                    if (MediaFileTypes.Video.Contains(extension))
                     {
                         bucket.VideoFiles.Add(file);
+                    }
+                    else if (MediaFileTypes.Audio.Contains(extension))
+                    {
+                        bucket.AudioFiles.Add(file);
                     }
                     else
                     {
@@ -727,8 +746,11 @@ public class FileScannerService
             return disk;
 
         var videoFiles = new List<string>();
+        var audioFiles = new List<string>();
         foreach (var bucket in buckets)
         {
+            audioFiles.AddRange(bucket.AudioFiles);
+            disk.UnfinishedStems.UnionWith(bucket.UnfinishedStems);
             disk.Unfinished += bucket.Unfinished;
             disk.ThumbnailFiles += bucket.ThumbnailFiles;
             videoFiles.AddRange(bucket.VideoFiles);
@@ -742,6 +764,13 @@ public class FileScannerService
                     Array.IndexOf(ThumbnailExtensions, Path.GetExtension(existing).ToLowerInvariant()) > priority)
                     disk.Thumbnails[stem] = path;
             }
+        }
+
+        // The audio beside a video of the same name is the same video in another format
+        if (audioFiles.Count > 0)
+        {
+            var stems = videoFiles.Select(f => Path.ChangeExtension(f, null)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            videoFiles.AddRange(audioFiles.Where(f => !stems.Contains(Path.ChangeExtension(f, null)!)));
         }
 
         // A dubbed audio track ("Talk.es.m4a" beside "Talk.mp4") is part of its video, never a video of its own
@@ -872,6 +901,9 @@ public class FileScanResult
     public int MatchedVideos { get; set; }
     public int MatchedById { get; set; }
     public int MatchedByTitle { get; set; }
+
+    /// <summary>Files that matched no video and were added to the library.</summary>
+    public int AddedVideos { get; set; }
     public int UnfinishedFilesSkipped { get; set; }
     public IReadOnlyList<string> FoldersScanned { get; set; } = [];
     public IReadOnlyList<string> MissingFolders { get; set; } = [];

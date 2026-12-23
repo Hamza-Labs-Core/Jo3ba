@@ -161,6 +161,7 @@ public static class SettingsDefaults
                 settings.AutoDeleteOlderThanDays = defaults.AutoDeleteOlderThanDays;
                 settings.AutoDeleteOnlyWatched = defaults.AutoDeleteOnlyWatched;
                 settings.AutoDeleteKeepFavorites = defaults.AutoDeleteKeepFavorites;
+                settings.AutoDeleteAfterDownloads = defaults.AutoDeleteAfterDownloads;
                 settings.AutoDeleteCountFromUploadDate = defaults.AutoDeleteCountFromUploadDate;
                 settings.AutoDeleteRemoveFromLibraryOnly = defaults.AutoDeleteRemoveFromLibraryOnly;
                 break;
