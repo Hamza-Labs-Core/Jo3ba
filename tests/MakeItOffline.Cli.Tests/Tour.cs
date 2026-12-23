@@ -885,6 +885,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Convert format…");
         await DoAsync("wait", "#ConvertVideoDialog >> button:Start conversion");
         await LookAsync();
+        await DoAsync("vm", "set", "Library.ConvertDialog.QualityIndex", "1");
+        await DoAsync("set", "expander:More options", "on");
+        await DoAsync("wait", "#ConvertMoreOptions >> textbox:Command");
+        await LookAsync();
+        await DoAsync("scroll", "40", "#ConvertMoreOptions");
+        await LookAsync();
+        await DoAsync("vm", "set", "Library.ConvertDialog.OutputIndex", "1");
+        await LookAsync();
         await DoAsync("click", "#ConvertVideoDialog >> button:Close convert dialog");
         await DoAsync("click", "button:Clear");
     }

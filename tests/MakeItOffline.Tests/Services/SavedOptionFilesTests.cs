@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -116,5 +117,80 @@ public sealed class SavedOptionFilesTests
         {
             File.Delete(file);
         }
+    }
+
+    [Fact]
+    public void FFmpeg_RoundTripsEverySetting()
+    {
+        var source = new FFmpegOptionSet
+        {
+            Name = "Everything",
+            OutputFormat = "mp4",
+            VideoCodec = "hevc_nvenc",
+            AudioCodec = "aac",
+            VideoBitrate = "900k",
+            AudioBitrate = "96k",
+            Resolution = "1280x720",
+            Crf = 20,
+            AdditionalArgs = "-pix_fmt yuv420p -vf fps=30",
+            EncoderSpeed = "slow",
+            FileNameEnding = "_small",
+            Source = FFmpegSource.Thumbnail,
+            Output = FFmpegOutput.Merge,
+            FileType = "m4v",
+            NoAudio = true,
+            TwoPass = true,
+            HardwareDecoding = "dxva2",
+            BetterPalette = true,
+            Optimisations = FFmpegOptimisations.FastSeek | FFmpegOptimisations.ZeroLatency,
+            LimitMbps = 2.5m,
+            LimitBufferSeconds = 1.2m,
+            NameMatches = @"^(\d+) - ",
+            NameReplacement = "$1. ",
+            RenameThumbnail = true,
+            DeleteOriginal = true,
+            OnlyAdditionalArgs = true
+        };
+        foreach (var property in typeof(FFmpegOptionSet).GetProperties())
+            property.GetValue(source).Should().NotBe(property.GetValue(new FFmpegOptionSet()) is { } value && property.Name != "OutputFormat" ? value : null,
+                "{0} must be set here to be checked", property.Name);
+
+        SavedOptionFiles.ImportFFmpeg(SavedOptionFiles.Export(source), new AppSettings()).Should().BeEquivalentTo(source);
+    }
+
+    [Fact]
+    public void FFmpeg_SimpleSetsStayReadableForEarlierVersions()
+    {
+        var json = SavedOptionFiles.Export(FFmpegOptionSet.From("Small", ConversionPreset.MP4_H264, "-crf 28", "fast", "_small"));
+
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        document.RootElement.GetProperty("FFmpeg").EnumerateObject().Select(p => p.Name).Should().BeSubsetOf(
+            ["Name", "OutputFormat", "VideoCodec", "AudioCodec", "VideoBitrate", "AudioBitrate", "Resolution", "Crf", "AdditionalArgs", "EncoderSpeed", "FileNameEnding"]);
+    }
+
+    [Fact]
+    public void FFmpeg_ExportAndImportNameEveryRefusedArgument()
+    {
+        var set = new FFmpegOptionSet { Name = "Mine", AdditionalArgs = "-crf 20 -i other.mp4 -vf subtitles=x.srt" };
+        var json = SavedOptionFiles.Export(new FFmpegOptionSet { Name = "Mine", AdditionalArgs = "-crf 20" }).Replace("-crf 20", set.AdditionalArgs);
+
+        FluentActions.Invoking(() => SavedOptionFiles.Export(set)).Should().Throw<InvalidDataException>()
+            .WithMessage("*: -i other.mp4, -vf subtitles=x.srt");
+        FluentActions.Invoking(() => SavedOptionFiles.ImportFFmpeg(json, new AppSettings())).Should().Throw<InvalidDataException>()
+            .WithMessage("*: -i other.mp4, -vf subtitles=x.srt");
+    }
+
+    [Theory]
+    [InlineData("\"FileType\":\"../x\"")]
+    [InlineData("\"HardwareDecoding\":\"auto -i x\"")]
+    [InlineData("\"NameMatches\":\"(\"")]
+    [InlineData("\"Optimisations\":4096")]
+    [InlineData("\"Output\":9")]
+    [InlineData("\"Source\":-1")]
+    [InlineData("\"LimitMbps\":-2")]
+    public void FFmpeg_RefusesNewSettingsOutOfTheirForm(string setting)
+    {
+        var json = $$"""{"Format":"jo3ba-options-1","FFmpeg":{"Name":"Example",{{setting}}} }""";
+        FluentActions.Invoking(() => SavedOptionFiles.ImportFFmpeg(json, new AppSettings())).Should().Throw<InvalidDataException>();
     }
 }

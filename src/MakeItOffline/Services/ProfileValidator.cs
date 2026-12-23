@@ -32,6 +32,20 @@ public static partial class ProfileValidator
         "--js-runtimes", "--update", "-U", "--update-to"
     ];
 
+    /// <summary>
+    /// Options the user's own profiles may have, but not a profile from a file, which can come from a stranger: they
+    /// read files or logins of this computer, write elsewhere, send downloads through another server, or hand FFmpeg
+    /// arguments past <see cref="NamesAFilePlace"/>.
+    /// </summary>
+    private static readonly string[] NotFromAFile =
+    [
+        "--cookies", "--cookies-from-browser", "--netrc", "--netrc-location", "-n", "--load-info", "--load-info-json",
+        "--client-certificate", "--client-certificate-key", "--client-certificate-password", "--cache-dir", "--rm-cache-dir",
+        "--write-pages", "--enable-file-urls", "--proxy", "--geo-verification-proxy", "--cn-verification-proxy",
+        "--no-check-certificates", "--no-check-certificate", "--sponsorblock-api", "--remote-components",
+        "--postprocessor-args", "--ppa"
+    ];
+
     /// <summary>Options of their own that are also the start of a forbidden one.</summary>
     private static readonly string[] AllowedStarts = ["--netrc", "--print"];
 
@@ -349,6 +363,48 @@ public static partial class ProfileValidator
 
     /// <summary>Whether yt-dlp must not be given this option (in any of its spellings).</summary>
     public static bool IsForbidden(string flag, string? value = null) => ForbiddenName(flag) != null || AllowsUnsafeFiles(flag, value);
+
+    /// <summary>
+    /// The extra arguments of an imported profile without those of <see cref="NotFromAFile"/>, and the names of the
+    /// ones left out. Unchanged when there are none. The arguments must be valid (<see cref="ValidateCustomArguments"/>).
+    /// </summary>
+    public static (string? Arguments, IReadOnlyList<string> LeftOut) WithoutUnsafeForImport(string? arguments)
+    {
+        var parsed = ParseArguments(arguments);
+        var leftOut = parsed.Where(a => IsUnsafeFromAFile(a.Flag, a.Value)).Select(a => a.Flag).Distinct().ToList();
+        if (leftOut.Count == 0)
+            return (arguments, []);
+
+        var kept = parsed.Where(a => !IsUnsafeFromAFile(a.Flag, a.Value))
+            .Select(a => a.Value == null ? a.Flag : $"{a.Flag} {Quoted(a.Value)}").ToList();
+        return (kept.Count == 0 ? null : string.Join(' ', kept), leftOut);
+    }
+
+    private static string Quoted(string value) =>
+        value.Contains('"') ? $"'{value}'" : value.Length == 0 || value.Contains('\'') || value.Any(char.IsWhiteSpace) ? $"\"{value}\"" : value;
+
+    private static bool IsUnsafeFromAFile(string flag, string? value)
+    {
+        if (flag.StartsWith("--", StringComparison.Ordinal))
+        {
+            // Extractor arguments can name another server, or a file with a login
+            if (flag.StartsWith("--extractor-a", StringComparison.Ordinal))
+                return value != null && ServerInValue().IsMatch(value);
+            return NotFromAFile.Any(name => name.StartsWith(flag, StringComparison.Ordinal));
+        }
+
+        foreach (var letter in flag.Skip(1))
+        {
+            if (NotFromAFile.Contains($"-{letter}", StringComparer.Ordinal))
+                return true;
+            if (ShortOptionsWithValue.Contains(letter))
+                break;
+        }
+        return false;
+    }
+
+    [GeneratedRegex(@"://|(url|host|hostname|server|file|path|script|home)=", RegexOptions.IgnoreCase)]
+    private static partial Regex ServerInValue();
 
     private static bool AllowsUnsafeFiles(string flag, string? value) =>
         flag.StartsWith("--comp", StringComparison.Ordinal) && value != null &&

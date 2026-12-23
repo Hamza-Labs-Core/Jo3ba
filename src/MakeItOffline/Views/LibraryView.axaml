@@ -3439,10 +3439,43 @@
             Background="{DynamicResource OverlayBackgroundBrush}"
             IsVisible="{Binding IsOpen}">
       <Border Classes="Dialog"
-              Width="520"
+              Width="600"
+              Margin="0,16"
               VerticalAlignment="Center"
               HorizontalAlignment="Center">
-        <StackPanel Spacing="12">
+        <DockPanel>
+        <!-- What it is doing and the buttons stay in view; the options scroll -->
+        <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,12,0,0">
+          <ProgressBar Value="{Binding Progress}"
+                       Minimum="0"
+                       Maximum="100"
+                       Height="6"
+                       IsVisible="{Binding IsConverting}" />
+
+          <TextBlock Text="{Binding StatusText}"
+                     TextWrapping="Wrap"
+                     FontSize="12"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Content="{DynamicResource Loc.Library.ShowOutput}"
+                    Classes="SecondaryButton"
+                    Command="{Binding RevealOutputCommand}"
+                    IsEnabled="{Binding HasOutputFile}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.ShowConvertedFile}" />
+            <Button Content="{DynamicResource Loc.Action.Close}"
+                    Classes="SecondaryButton"
+                    Command="{Binding CloseCommand}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.CloseConvertDialog}" />
+            <Button Content="{DynamicResource Loc.Library.Convert}"
+                    Classes="PrimaryButton"
+                    Command="{Binding StartConversionCommand}"
+                    AutomationProperties.Name="{DynamicResource Loc.Library.StartConversion}" />
+          </StackPanel>
+        </StackPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12" Margin="0,0,14,0">
           <TextBlock Text="{DynamicResource Loc.Library.ConvertVideoFormat}"
                      FontSize="18"
                      FontWeight="Bold"
@@ -3514,6 +3547,115 @@
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextTertiaryBrush}" />
 
+          <!-- Everything else Tartube's FFmpeg options window has; out of the way until it is wanted -->
+          <Expander x:Name="ConvertMoreOptions" Header="{DynamicResource Loc.ConvertVideoDialog.MoreOptions}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.MoreOptions}">
+            <StackPanel Spacing="10" IsEnabled="{Binding !IsConverting}">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Source}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Source}" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding SourceChoices}" SelectedIndex="{Binding SourceIndex}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4" IsEnabled="{Binding UsesOptions}">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Output}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Output}" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding OutputChoices}" SelectedIndex="{Binding OutputIndex}" />
+                </StackPanel>
+              </Grid>
+              <StackPanel Spacing="4">
+                <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.FileType}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.FileType}" Text="{Binding FileType}" />
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding MakesGif}">
+                <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Palette}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Palette}" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding PaletteChoices}" SelectedIndex="{Binding PaletteIndex}" />
+              </StackPanel>
+              <StackPanel Spacing="10" IsVisible="{Binding MakesMedia}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                  <CheckBox Content="{DynamicResource Loc.ConvertVideoDialog.KeepAudio}" AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.KeepAudio}" IsChecked="{Binding KeepAudio}" VerticalAlignment="Bottom" />
+                  <StackPanel Grid.Column="1" Spacing="4" IsEnabled="{Binding KeepAudio}">
+                    <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.AudioBitrate}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.AudioBitrate}" HorizontalAlignment="Stretch"
+                                   Minimum="16" Maximum="1024" Increment="16" FormatString="0" Value="{Binding AudioBitrateKbps}" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+              <StackPanel Spacing="10" IsVisible="{Binding MakesVideo}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.VideoEncoder}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.VideoEncoder}" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding VideoEncoderChoices}" SelectedIndex="{Binding VideoEncoderIndex}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.HardwareDecoding}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.HardwareDecoding}" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding HardwareDecodingChoices}" SelectedIndex="{Binding HardwareDecodingIndex}" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Quality}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Quality}" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding QualityChoices}" SelectedIndex="{Binding QualityIndex}" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding !IsTwoPass}">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.RateFactor}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.RateFactor}" HorizontalAlignment="Stretch"
+                                 Minimum="0" Maximum="51" Increment="1" FormatString="0" Value="{Binding RateFactor}" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsTwoPass}">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.TargetBitrate}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.TargetBitrate}" HorizontalAlignment="Stretch"
+                                 Minimum="1" Maximum="500000" Increment="500" FormatString="0" Value="{Binding TargetBitrateKbps}" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding CanOptimise}">
+                <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Optimisations}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <ItemsControl x:Name="ConvertOptimisations" ItemsSource="{Binding OptimisationChoices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:OptimisationChoice">
+                      <CheckBox IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding Name}">
+                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.LimitBitrate}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.LimitBitrate}" HorizontalAlignment="Stretch"
+                                   Minimum="0" Maximum="1000" Increment="0.2" FormatString="0.##" Value="{Binding LimitMbps}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.LimitBuffer}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.LimitBuffer}" HorizontalAlignment="Stretch"
+                                   Minimum="0" Maximum="1000" Increment="0.2" FormatString="0.##" Value="{Binding LimitBufferSeconds}" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.NameMatches}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.NameMatches}" Text="{Binding NameMatches}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Bottom">
+                  <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.NameReplacement}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.NameReplacement}" Text="{Binding NameReplacement}" />
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="{DynamicResource Loc.ConvertVideoDialog.RenameThumbnail}" AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.RenameThumbnail}" IsChecked="{Binding RenameThumbnail}" />
+              <CheckBox Content="{DynamicResource Loc.ConvertVideoDialog.DeleteOriginal}" AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.DeleteOriginal}" IsChecked="{Binding DeleteOriginal}" IsEnabled="{Binding CanDeleteOriginal}" />
+              <CheckBox Content="{DynamicResource Loc.ConvertVideoDialog.OnlyAdditionalArgs}" AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.OnlyAdditionalArgs}" IsChecked="{Binding OnlyAdditionalArgs}" />
+              <StackPanel Spacing="4">
+                <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Command}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBox x:Name="ConvertCommandPreview" AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Command}" Text="{Binding CommandPreview, Mode=OneWay}"
+                         IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" FontSize="11" FlowDirection="LeftToRight" />
+              </StackPanel>
+            </StackPanel>
+          </Expander>
+
           <!-- Saved option sets: this preset with these arguments, speed and name ending, under a name -->
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <TextBox Grid.Column="0"
@@ -3533,35 +3675,9 @@
                     IsVisible="{Binding IsOptionSetSelected}"
                     AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.DeleteOptionSet}" />
           </Grid>
-
-          <ProgressBar Value="{Binding Progress}"
-                       Minimum="0"
-                       Maximum="100"
-                       Height="6"
-                       IsVisible="{Binding IsConverting}" />
-
-          <TextBlock Text="{Binding StatusText}"
-                     TextWrapping="Wrap"
-                     FontSize="12"
-                     Foreground="{DynamicResource TextSecondaryBrush}"
-                     IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-            <Button Content="{DynamicResource Loc.Library.ShowOutput}"
-                    Classes="SecondaryButton"
-                    Command="{Binding RevealOutputCommand}"
-                    IsEnabled="{Binding HasOutputFile}"
-                    AutomationProperties.Name="{DynamicResource Loc.Library.ShowConvertedFile}" />
-            <Button Content="{DynamicResource Loc.Action.Close}"
-                    Classes="SecondaryButton"
-                    Command="{Binding CloseCommand}"
-                    AutomationProperties.Name="{DynamicResource Loc.Library.CloseConvertDialog}" />
-            <Button Content="{DynamicResource Loc.Library.Convert}"
-                    Classes="PrimaryButton"
-                    Command="{Binding StartConversionCommand}"
-                    AutomationProperties.Name="{DynamicResource Loc.Library.StartConversion}" />
-          </StackPanel>
         </StackPanel>
+        </ScrollViewer>
+        </DockPanel>
       </Border>
     </Border>
     <!-- Channel details from the Libraries menu: shown here, so closing them leaves the Library as it was -->

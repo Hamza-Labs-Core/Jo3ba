@@ -205,6 +205,9 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             {
                 StatusMessage = Loc.F("DownloadProfiles.ImportedProfileSFrom", result.ImportedCount, Path.GetFileName(filePath));
             }
+
+            if (result.Notes.Count > 0)
+                StatusMessage = string.Join(Environment.NewLine, result.Notes.Prepend(StatusMessage));
         }
         catch (Exception ex)
         {

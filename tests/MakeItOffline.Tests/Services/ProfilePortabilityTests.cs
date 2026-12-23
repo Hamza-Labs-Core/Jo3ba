@@ -152,4 +152,151 @@ public class ProfilePortabilityTests : IDisposable
         result.SkippedCount.Should().Be(1);
         result.SkippedReasons[0].Should().Contain("Unsafe Profile");
     }
+
+    [Theory]
+    [InlineData("--no-mtime --cookies C:/x.txt --write-pages", "--no-mtime", "--cookies, --write-pages")]
+    [InlineData("--proxy=http://example.com --user-agent 'a b'", "--user-agent \"a b\"", "--proxy")]
+    [InlineData("--ppa 'Merger:-f ffmetadata C:/x.bat'", null, "--ppa")]
+    [InlineData("-xn --extractor-args youtube:player_client=web", "--extractor-args youtube:player_client=web", "-xn")]
+    [InlineData("--extractor-args youtubepot:base_url=http://example.com", null, "--extractor-args")]
+    [InlineData("--cookies-f chrome", null, "--cookies-f")]
+    public async Task ImportFromFile_LeavesOutWhatReachesBeyondTheDownload_AndSaysWhat(string arguments, string? kept, string leftOut)
+    {
+        var path = Path.Combine(_tempDir, "beyond.json");
+        await ProfilePortabilityService.ExportToFileAsync([new DownloadProfile { Name = "From elsewhere", CustomArguments = arguments }], path);
+
+        var result = await ProfilePortabilityService.ImportFromFileAsync(_profilesService, path);
+
+        result.ImportedNames.Should().Equal("From elsewhere");
+        result.Notes.Should().ContainSingle().Which.Should().Contain("From elsewhere").And.EndWith(leftOut);
+        (await _profilesService.GetAllProfilesAsync()).Single(p => p.Name == "From elsewhere").CustomArguments.Should().Be(kept);
+    }
+
+    // ===== Custom downloads bring their profile and mirror along (IE5) =====
+
+    private static readonly MirrorInstance Mirror = new() { Name = "Home", BaseUrl = "https://mirror.example.com", Kind = MirrorKind.Piped };
+
+    private static string CustomDownloadFile(DownloadProfile? profile = null, MirrorInstance? mirror = null) =>
+        SavedOptionFiles.Export(new CustomDownload
+        {
+            Name = "Lessons",
+            ProfileId = profile == null ? null : 7,
+            FromMirror = mirror != null,
+            MirrorId = mirror?.Id,
+            MinWaitSeconds = 5
+        }, profile?.Name, mirror?.Name, profile, mirror);
+
+    private static DownloadProfile Lectures() => new() { Name = "Lectures", Format = "mkv", VideoQuality = "480", CustomArguments = "--no-mtime", PlaylistEnd = 20 };
+
+    [Fact]
+    public async Task CustomDownload_AddsTheProfileAndMirrorThatAreNotHere()
+    {
+        var settings = new AppSettings();
+        var mirrors = settings.Mirror.Instances.Count;
+
+        var (set, notes) = await SavedOptionFiles.ImportCustomAsync(CustomDownloadFile(Lectures(), Mirror), settings, _profilesService);
+
+        set.Name.Should().Be("Lessons");
+        set.MinWaitSeconds.Should().Be(5);
+        var profile = (await _profilesService.GetAllProfilesAsync()).Single();
+        profile.Id.Should().Be(set.ProfileId);
+        profile.Should().BeEquivalentTo(Lectures(), o => o.Excluding(p => p.Id).Excluding(p => p.CreatedAt));
+        settings.Mirror.Instances.Should().HaveCount(mirrors + 1);
+        var mirror = settings.Mirror.Instances[^1];
+        mirror.Id.Should().Be(set.MirrorId);
+        mirror.Kind.Should().Be(MirrorKind.Piped);
+        mirror.IsEnabled.Should().BeFalse("the file decides its address");
+        new MirrorService(settings).TryGetMirrorUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ", mirror).Should().BeNull();
+        notes.Should().HaveCount(2).And.Contain(n => n.Contains("Lectures")).And.Contain(n => n.Contains("https://mirror.example.com"));
+    }
+
+    [Fact]
+    public async Task CustomDownload_UsesWhatIsHereAlready()
+    {
+        var settings = new AppSettings();
+        var here = Mirror.Clone();
+        here.Name = "My name for it";
+        here.BaseUrl += "/";
+        settings.Mirror.Instances.Add(here);
+        var own = Lectures();
+        // The user's own profile may have this, and importing its copy grants nothing new
+        own.CustomArguments = "--cookies C:/own.txt";
+        var file = CustomDownloadFile(own, Mirror);
+        own = await _profilesService.CreateProfileAsync(own);
+
+        var (set, notes) = await SavedOptionFiles.ImportCustomAsync(file, settings, _profilesService);
+
+        set.ProfileId.Should().Be(own.Id);
+        set.MirrorId.Should().Be(here.Id);
+        notes.Should().BeEmpty();
+        (await _profilesService.GetAllProfilesAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task CustomDownload_LeavesOthersOfTheSameNameAlone_AndSaysSo()
+    {
+        var other = Lectures();
+        other.VideoQuality = "1080";
+        await _profilesService.CreateProfileAsync(other);
+        var settings = new AppSettings { CustomDownloads = [new() { Name = "lessons" }] };
+        settings.Mirror.Instances.Add(new MirrorInstance { Name = "Home", BaseUrl = "https://other.example.com" });
+
+        var (set, notes) = await SavedOptionFiles.ImportCustomAsync(CustomDownloadFile(Lectures(), Mirror), settings, _profilesService);
+
+        set.Name.Should().Be("Lessons (2)");
+        var profiles = (await _profilesService.GetAllProfilesAsync()).ToDictionary(p => p.Name);
+        profiles["Lectures"].VideoQuality.Should().Be("1080");
+        profiles["Lectures (2)"].Id.Should().Be(set.ProfileId);
+        settings.Mirror.Instances[^1].Name.Should().Be("Home (2)");
+        notes.Should().HaveCount(3).And.Contain(n => n.Contains("Lessons (2)")).And.Contain(n => n.Contains("Lectures (2)"));
+    }
+
+    [Theory]
+    [InlineData("--no-mtime", "--exec calc.exe", "--exec")]
+    [InlineData("https://mirror.example.com", "file:///C:/x", "*")]
+    [InlineData("https://mirror.example.com", "https://user:pass@example.com", "*")]
+    public async Task CustomDownload_RefusesUnsafeCompanions_AndAddsNothing(string from, string to, string message)
+    {
+        var settings = new AppSettings();
+        var mirrors = settings.Mirror.Instances.Count;
+        var file = CustomDownloadFile(Lectures(), Mirror).Replace(from, to);
+
+        await FluentActions.Awaiting(() => SavedOptionFiles.ImportCustomAsync(file, settings, _profilesService))
+            .Should().ThrowAsync<InvalidDataException>().WithMessage($"*{message}*");
+
+        (await _profilesService.GetAllProfilesAsync()).Should().BeEmpty();
+        settings.Mirror.Instances.Should().HaveCount(mirrors);
+    }
+
+    [Fact]
+    public async Task CustomDownload_NamesWhatWasLeftOutOfItsProfile()
+    {
+        var profile = Lectures();
+        profile.CustomArguments = "--no-mtime --proxy http://example.com";
+
+        var (_, notes) = await SavedOptionFiles.ImportCustomAsync(CustomDownloadFile(profile), new AppSettings(), _profilesService);
+
+        notes.Should().Contain(n => n.EndsWith("--proxy"));
+        (await _profilesService.GetAllProfilesAsync()).Single().CustomArguments.Should().Be("--no-mtime");
+    }
+
+    [Fact]
+    public async Task CustomDownload_FromAnEarlierVersion_StillFindsItsProfileAndMirrorByName()
+    {
+        const string file = """
+            {"Format":"jo3ba-options-1","CustomDownload":{"Name":"Old","Profile":"Lectures","CheckFirst":true,"FromMirror":true,
+             "Mirror":"Home","OnlyWithSubtitles":false,"Livestreams":0}}
+            """;
+        var settings = new AppSettings();
+        await FluentActions.Awaiting(() => SavedOptionFiles.ImportCustomAsync(file, settings, _profilesService))
+            .Should().ThrowAsync<InvalidDataException>().WithMessage("*Lectures*");
+        var profile = await _profilesService.CreateProfileAsync(Lectures());
+        settings.Mirror.Instances.Add(Mirror.Clone());
+
+        var (set, notes) = await SavedOptionFiles.ImportCustomAsync(file, settings, _profilesService);
+
+        set.ProfileId.Should().Be(profile.Id);
+        set.MirrorId.Should().Be(Mirror.Id);
+        notes.Should().BeEmpty();
+    }
 }

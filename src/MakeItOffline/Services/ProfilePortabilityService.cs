@@ -15,7 +15,8 @@ public sealed record ProfileImportResult(
     int ImportedCount,
     int SkippedCount,
     IReadOnlyList<string> ImportedNames,
-    IReadOnlyList<string> SkippedReasons);
+    IReadOnlyList<string> SkippedReasons,
+    IReadOnlyList<string> Notes);
 
 /// <summary>
 /// Exports and imports <see cref="DownloadProfile"/> option sets as portable JSON files.
@@ -156,6 +157,7 @@ public static class ProfilePortabilityService
 
         var importedNames = new List<string>();
         var skippedReasons = new List<string>();
+        var notes = new List<string>();
 
         foreach (var candidate in candidates)
         {
@@ -168,8 +170,8 @@ public static class ProfilePortabilityService
 
             try
             {
-                if (ProfileValidator.NamesAFilePlace(candidate.PostProcessorArguments))
-                    throw new ArgumentException(Loc.T("Profile.ImportedFilePlace"));
+                if (MakeSafe(candidate) is { } note)
+                    notes.Add(note);
                 var created = await profilesService.CreateProfileAsync(candidate);
                 existingNames.Add(created.Name);
                 importedNames.Add(created.Name);
@@ -182,7 +184,45 @@ public static class ProfilePortabilityService
             }
         }
 
-        return new ProfileImportResult(importedNames.Count, skippedReasons.Count, importedNames, skippedReasons);
+        return new ProfileImportResult(importedNames.Count, skippedReasons.Count, importedNames, skippedReasons, notes);
+    }
+
+    /// <summary>
+    /// Makes a profile from a file safe to keep. Throws when it can't be used at all; returns what was left out of its
+    /// extra arguments, in plain words, or null.
+    /// </summary>
+    internal static string? MakeSafe(DownloadProfile profile)
+    {
+        if (ProfileValidator.Validate(profile) is { } problem)
+            throw new ArgumentException(problem);
+        if (ProfileValidator.NamesAFilePlace(profile.PostProcessorArguments))
+            throw new ArgumentException(Loc.T("Profile.ImportedFilePlace"));
+
+        var (arguments, leftOut) = ProfileValidator.WithoutUnsafeForImport(profile.CustomArguments);
+        profile.CustomArguments = arguments;
+        return leftOut.Count == 0 ? null : Loc.F("OptionFile.ProfileArgumentsLeftOut", profile.Name, string.Join(", ", leftOut));
+    }
+
+    /// <summary>One profile's options, to put in another file (a custom download brings its profile along).</summary>
+    internal static JsonElement ToElement(DownloadProfile profile) => JsonSerializer.SerializeToElement(ToDto(profile), JsonOptions);
+
+    /// <summary>The profile of <see cref="ToElement"/>.</summary>
+    internal static DownloadProfile FromElement(JsonElement element) =>
+        FromDto(element.Deserialize<ExportedProfileDto>(JsonOptions) ?? throw new JsonException());
+
+    /// <summary>Whether two profiles download the same way, whatever they are called.</summary>
+    internal static bool SameOptions(DownloadProfile one, DownloadProfile other)
+    {
+        static string Options(DownloadProfile profile)
+        {
+            // Through a file and back, as an imported one was
+            var dto = ToDto(FromDto(ToDto(profile)));
+            dto.Name = string.Empty;
+            dto.Description = null;
+            return JsonSerializer.Serialize(dto, JsonOptions);
+        }
+
+        return Options(one) == Options(other);
     }
 
     private static string MakeUniqueName(string baseName, HashSet<string> existingNames)

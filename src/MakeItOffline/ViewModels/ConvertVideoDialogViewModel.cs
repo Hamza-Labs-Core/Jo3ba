@@ -43,7 +43,6 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
     /// <summary>What is added to the converted file's name; "{ext}" is the new extension. Empty adds "_{ext}".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OutputNameExample))]
     private string _fileNameEnding = string.Empty;
 
     /// <summary>The name an option set is saved under.</summary>
@@ -54,7 +53,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     /// <summary>The name the converted file will get, without its folder.</summary>
     public string OutputNameExample => string.IsNullOrWhiteSpace(SourceFilePath)
         ? string.Empty
-        : FFmpegOptionSet.FileName(Path.GetFileNameWithoutExtension(SourceFilePath), FileNameEnding, SelectedPreset?.OutputFormat ?? "mp4");
+        : Path.GetFileName(FileNameFor(_targets.Count > 0 && InputOf(_targets[0]) is { Length: > 0 } input ? input : SourceFilePath));
 
     /// <summary>The saved option set that is chosen, or null for a built-in preset.</summary>
     public FFmpegOptionSet? SelectedOptionSet => SelectedPreset == null || Presets.IndexOf(SelectedPreset) < BuiltInCount
@@ -73,11 +72,11 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     private string _targetVideoTitle = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OutputNameExample))]
+    [NotifyCanExecuteChangedFor(nameof(StartConversionCommand))]
     private string _sourceFilePath = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PresetSummary), nameof(OutputNameExample), nameof(SelectedOptionSet), nameof(IsOptionSetSelected))]
+    [NotifyPropertyChangedFor(nameof(PresetSummary), nameof(SelectedOptionSet), nameof(IsOptionSetSelected), nameof(MakesVideo), nameof(CanOptimise))]
     [NotifyCanExecuteChangedFor(nameof(DeleteOptionSetCommand))]
     private ConversionPreset _selectedPreset;
 
@@ -121,20 +120,22 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         _conversionServiceFactory = conversionServiceFactory;
         _logger = LoggerService.ForContext<ConvertVideoDialogViewModel>();
         _selectedPreset = Presets.First();
-        _additionalArgs = _selectedPreset.AdditionalArgs ?? string.Empty;
+        OptimisationChoices = MakeOptimisationChoices();
+        ShowOptions(OptionsOf(_selectedPreset));
     }
 
     partial void OnSelectedPresetChanged(ConversionPreset value)
     {
         if (value == null)
             return;
-        AdditionalArgs = value.AdditionalArgs ?? string.Empty;
         var set = SelectedOptionSet;
-        EncoderSpeedIndex = set?.EncoderSpeed is { } speed ? Math.Max(0, Array.IndexOf(FFmpegOptionSet.EncoderSpeeds, speed) + 1) : 0;
-        FileNameEnding = set?.FileNameEnding ?? string.Empty;
+        ShowOptions(set ?? OptionsOf(value));
         if (set != null)
             OptionSetName = set.Name;
     }
+
+    private static FFmpegOptionSet OptionsOf(ConversionPreset preset) =>
+        FFmpegOptionSet.From(preset.Name, preset, preset.AdditionalArgs, null, null);
 
     /// <summary>The built-in presets and the saved option sets, as Settings has them now.</summary>
     internal void LoadOptionSets()
@@ -167,8 +168,14 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
             return;
         }
 
-        var speed = EncoderSpeedIndex > 0 ? FFmpegOptionSet.EncoderSpeeds[EncoderSpeedIndex - 1] : null;
-        var set = FFmpegOptionSet.From(name, SelectedPreset, AdditionalArgs, speed, FileNameEnding);
+        var set = CurrentOptions(name);
+        if (FFmpegOptionProblems.Of(set) is { } problem)
+        {
+            IsError = true;
+            StatusText = problem;
+            return;
+        }
+
         settings.FFmpegOptionSets ??= [];
         var replaced = settings.FFmpegOptionSets.RemoveAll(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) > 0;
         settings.FFmpegOptionSets.Add(set);
@@ -233,6 +240,8 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
             SelectedPreset = Presets[^1];
             IsError = false;
             StatusText = Loc.F("OptionFile.Imported", set.Name);
+            if (set.DeletesOriginal())
+                StatusText += Environment.NewLine + Loc.T("OptionFile.DeletesOriginal");
         }
         catch (Exception ex)
         {
@@ -277,9 +286,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         SourceFilePath = video.FilePath ?? string.Empty;
         LoadOptionSets();
         SelectedPreset = Presets.First();
-        AdditionalArgs = SelectedPreset.AdditionalArgs ?? string.Empty;
-        EncoderSpeedIndex = 0;
-        FileNameEnding = string.Empty;
+        ShowOptions(OptionsOf(SelectedPreset));
         OptionSetName = string.Empty;
         Progress = 0;
         StatusText = string.IsNullOrWhiteSpace(SourceFilePath)
@@ -296,9 +303,8 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     private string BuildOutputPath(string inputPath)
     {
         var dir = Path.GetDirectoryName(inputPath) ?? string.Empty;
-        var stem = Path.GetFileNameWithoutExtension(inputPath);
-        var ext = (SelectedPreset?.OutputFormat ?? "mp4").TrimStart('.');
-        var name = FFmpegOptionSet.FileName(stem, FileNameEnding, ext);
+        var name = FileNameFor(inputPath);
+        var ext = Path.GetExtension(name).TrimStart('.');
         var candidate = Path.Combine(dir, name);
 
         // Never the source itself (an empty ending with the same extension), and never a file that is there
@@ -312,6 +318,8 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         return candidate;
     }
 
+    private string FileNameFor(string inputPath) => CurrentOptions(string.Empty).FileNameFor(inputPath);
+
     private bool CanStartConversion() => !IsConverting && !string.IsNullOrWhiteSpace(SourceFilePath);
 
     [RelayCommand(CanExecute = nameof(CanStartConversion))]
@@ -320,38 +328,30 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(SourceFilePath) || SelectedPreset == null)
             return;
 
-        if (_targets.Count <= 1 && !File.Exists(SourceFilePath))
+        var set = CurrentOptions(SelectedPreset.Name);
+        var inputPath = _targets.Count > 0 ? InputOf(_targets[0]) : SourceFilePath;
+        var problem = FFmpegOptionProblems.Of(set) ??
+                      (_targets.Count <= 1 && !File.Exists(inputPath) ? MissingInput(inputPath) : null);
+        if (problem != null)
         {
             IsError = true;
-            StatusText = Loc.F("ConvertVideoDialog.SourceFileWasNotFound", SourceFilePath);
-            _logger.LogWarning("Cannot convert missing file: {FilePath}", SourceFilePath);
+            StatusText = problem;
+            _logger.LogWarning("Cannot convert {FilePath}: {Problem}", inputPath, problem);
             return;
         }
 
-        var preset = new ConversionPreset
-        {
-            Name = SelectedPreset.Name,
-            OutputFormat = SelectedPreset.OutputFormat,
-            VideoCodec = SelectedPreset.VideoCodec,
-            AudioCodec = SelectedPreset.AudioCodec,
-            VideoBitrate = SelectedPreset.VideoBitrate,
-            AudioBitrate = SelectedPreset.AudioBitrate,
-            Resolution = SelectedPreset.Resolution,
-            CRF = SelectedPreset.CRF,
-            AdditionalArgs = FFmpegOptionSet.WithEncoderSpeed(
-                string.IsNullOrWhiteSpace(AdditionalArgs) ? null : AdditionalArgs.Trim(),
-                EncoderSpeedIndex > 0 ? FFmpegOptionSet.EncoderSpeeds[EncoderSpeedIndex - 1] : null)
-        };
+        var preset = PresetToRun(set);
 
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
         if (_targets.Count > 1)
         {
-            await ConvertSeveralAsync(preset, _cts.Token);
+            await ConvertSeveralAsync(preset, set, _cts.Token);
             return;
         }
 
-        var outputPath = BuildOutputPath();
+        var target = _targets.FirstOrDefault();
+        var outputPath = BuildOutputPath(inputPath);
 
         IsConverting = true;
         IsError = false;
@@ -366,7 +366,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
         _logger.LogInformation(
             "Starting format conversion: Input={Input}, Output={Output}, Preset={Preset}",
-            SourceFilePath, outputPath, preset.Name);
+            inputPath, outputPath, preset.Name);
 
         try
         {
@@ -390,12 +390,18 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
             });
 
             var resultPath = await Task.Run(
-                () => service.ConvertVideoAsync(SourceFilePath, outputPath, preset, progressReporter, _cts.Token),
+                () => service.ConvertVideoAsync(inputPath, outputPath, preset, progressReporter, _cts.Token),
                 _cts.Token);
 
             Progress = 100;
             OutputFilePath = resultPath;
             StatusText = Loc.F("ConvertVideoDialog.ConvertedTo", Path.GetFileName(resultPath));
+            if (target != null && await FinishAsync(target, inputPath, resultPath, set) is { Count: > 0 } left)
+            {
+                IsError = true;
+                StatusText = string.Join(Environment.NewLine, left.Prepend(StatusText));
+            }
+
             OperationsHistoryService.Instance.Complete(op, OperationStatus.Completed);
             _logger.LogInformation("Format conversion succeeded: Output={Output}", resultPath);
         }
@@ -419,8 +425,11 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         }
     }
 
+    private Task<IReadOnlyList<string>> FinishAsync(Video video, string input, string output, FFmpegOptionSet set) =>
+        FinishConversion?.Invoke(video, input, output, set) ?? Task.FromResult<IReadOnlyList<string>>([]);
+
     /// <summary>Converts every target, one after the other. One that fails is named at the end and does not stop the rest.</summary>
-    private async Task ConvertSeveralAsync(ConversionPreset preset, CancellationToken cancellationToken)
+    private async Task ConvertSeveralAsync(ConversionPreset preset, FFmpegOptionSet set, CancellationToken cancellationToken)
     {
         var targets = _targets;
         IsConverting = true;
@@ -449,11 +458,11 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
                 }
 
                 Show(0);
-                var input = video.FilePath ?? string.Empty;
+                var input = InputOf(video);
                 try
                 {
                     if (!File.Exists(input))
-                        throw new FileNotFoundException(Loc.F("ConvertVideoDialog.SourceFileWasNotFound", input));
+                        throw new FileNotFoundException(MissingInput(input));
 
                     var output = BuildOutputPath(input);
                     var progress = new InlineProgress<double>(percent =>
@@ -467,6 +476,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
                     OutputFilePath = await Task.Run(() => service.ConvertVideoAsync(input, output, preset, progress, cancellationToken), cancellationToken);
                     converted++;
                     _logger.LogInformation("Format conversion succeeded ({Number} of {Count}): Output={Output}", number + 1, targets.Count, OutputFilePath);
+                    failures.AddRange((await FinishAsync(video, input, OutputFilePath, set)).Select(left => $"{video.Title}: {left}"));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

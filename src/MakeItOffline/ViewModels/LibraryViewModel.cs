@@ -322,7 +322,16 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel = new FolderTreeViewModel(folderRepository) { DownloadOptions = DownloadOptions };
         ConvertDialog = new ConvertVideoDialogViewModel(() =>
             App.ServiceProvider?.GetService<IConversionService>()
-            ?? new ConversionService(_settings ?? new AppSettings(), _videoRepository, _logger));
+            ?? new ConversionService(_settings ?? new AppSettings(), _videoRepository, _logger))
+        {
+            FinishConversion = async (video, input, output, options) =>
+            {
+                var problems = await new ConvertedOriginals(_contextFactory, new FileTrash(_logger), _logger).FinishAsync(video, input, output, options);
+                if (options.DeletesOriginal() || options.RenameThumbnail)
+                    await RefreshAsync();
+                return problems;
+            }
+        };
         FolderTreeViewModel.SelectedFolderChanged += OnLibraryFolderChosen;
         FolderTreeViewModel.SourceChosen += OnLibraryFolderSourceChosen;
         FolderTreeViewModel.ContentChanged += (_, _) => _ = LoadPageAsync(CurrentPage);

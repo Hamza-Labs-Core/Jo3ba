@@ -287,9 +287,9 @@ public static class SettingsPortabilityService
                 continue;
             }
 
-            if (name == nameof(AppSettings.FFmpegOptionSets) && !SavedOptionFiles.AreSafe(value))
+            if (name == nameof(AppSettings.FFmpegOptionSets) && SavedOptionFiles.ProblemOf(value) is { } setsProblem)
             {
-                skipped.Add(new SettingsSkip(name, Loc.T("OptionFile.Arguments")));
+                skipped.Add(new SettingsSkip(name, setsProblem));
                 continue;
             }
 
