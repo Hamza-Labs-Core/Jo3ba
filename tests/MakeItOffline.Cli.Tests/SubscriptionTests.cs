@@ -617,6 +617,42 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Scan_ShouldAddTheFilesTheChannelDoesNotHaveYet()
+    {
+        const string name = "Added speaker";
+        await app.SeedChannelWithFilesOnDiskAsync(name);
+        try
+        {
+            string folder;
+            await using (var context = app.OpenDatabase())
+                folder = (await context.Channels.SingleAsync(c => c.Name == name)).DownloadFolder!;
+            await File.WriteAllTextAsync(Path.Combine(folder, "file name.mp4"), "video");
+            await File.WriteAllTextAsync(Path.Combine(folder, "file name.info.json"),
+                "{\"id\": \"addedscan01\", \"title\": \"A talk only on disk\", \"webpage_url\": \"https://www.youtube.com/watch?v=addedscan01\", \"upload_date\": \"20200102\"}");
+            await app.RunAsync("vm", "run", "Subscriptions.Refresh");
+            await app.RunAsync("wait", $"row:{name}", "--timeout", "30");
+
+            await app.RunAsync("click", $"row:{name} >> Scan files of {name}");
+            await app.RunAsync("wait", "text:1 files added as new videos", "--timeout", "60");
+
+            await using (var context = app.OpenDatabase())
+            {
+                var added = await context.Videos.Include(v => v.Channel).SingleAsync(v => v.Url == "https://www.youtube.com/watch?v=addedscan01");
+                added.Title.Should().Be("A talk only on disk");
+                added.Channel!.Name.Should().Be(name);
+                added.Status.Should().Be(DownloadStatus.Complete);
+                added.UploadDate.Should().Be(new DateTime(2020, 1, 2));
+            }
+
+            await app.RunAsync("click", "Dismiss scan");
+        }
+        finally
+        {
+            await app.ForgetChannelAsync(name);
+        }
+    }
+
+    [Fact]
     public async Task ScanAll_ShouldScanEveryChannelsFolder()
     {
         var finished = await app.SeedChannelWithFilesOnDiskAsync("Scanned by all");

@@ -64,6 +64,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     /// <inheritdoc />
     public event EventHandler<DownloadItem>? DownloadEnded;
+
+    /// <inheritdoc />
+    public event EventHandler<DownloadItem>? DownloadCancelled;
     public int MaxConcurrentDownloads { get; set; }
     public int ActiveDownloadCount => _activeDownloads.Count;
 
@@ -264,7 +267,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         bool skipLibrary, string? saveFolder, Models.DownloadChoices choices)
         => AddOneAsync(url, priority, vpnRoute, profileId, null, downloadSections, skipLibrary, saveFolder, choices);
 
-    /// <returns>Whether it was added; false when it is already queued.</returns>
+    /// <returns>Whether it was added; false when it is already queued or has no address.</returns>
     private async Task<bool> AddOneAsync(string url, Models.DownloadPriority priority, string? vpnRoute, int? profileId, Guid? batchId, string? downloadSections = null, bool skipLibrary = false, string? saveFolder = null,
         Models.DownloadChoices? choices = null, int? speedLimitKbps = null)
     {
@@ -272,6 +275,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         skipLibrary |= choices.Unlisted != null;
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("AddToQueueAsync started: URL={Url}, Priority={Priority}, ProfileId={ProfileId}", url, priority, profileId?.ToString() ?? "none");
+
+        // A video a file scan added can have no address: nothing can download it
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            _logger.LogWarning("Not queued: the video has no address");
+            return false;
+        }
 
         await _queueLock.WaitAsync();
         try
@@ -908,6 +918,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             await UpdateQueueItemAsync(item);
 
             _logger.LogInformation("Cancelled download: {Url}", item.Url);
+            // A running one says so itself once it has stopped
+            if (!IsReserved(item))
+                RaiseDownloadEnded(item);
         }
     }
 
@@ -1635,11 +1648,14 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     private void RaiseDownloadEnded(DownloadItem item)
     {
-        if ((item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) && !item.EndedAsCheckedOnly) || _isShuttingDown)
+        if (_isShuttingDown)
+            return;
+        var ended = item.Status is Models.DownloadStatus.Complete or Models.DownloadStatus.Failed || item.EndedAsCheckedOnly;
+        if (!ended && item.Status != Models.DownloadStatus.Cancelled)
             return;
         try
         {
-            DownloadEnded?.Invoke(this, item);
+            (ended ? DownloadEnded : DownloadCancelled)?.Invoke(this, item);
         }
         catch (Exception ex)
         {

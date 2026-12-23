@@ -1,26 +1,25 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>
-/// The extensions of finished video and audio files: all of Tartube's (<c>formats.VIDEO_FORMAT_LIST</c> and
-/// <c>AUDIO_FORMAT_LIST</c>), and the other video types Jo3ba's file scan knows. Most common first.
-/// </summary>
+/// <summary>The kinds of file a scan takes for a video or an audio download: Tartube's formats, and others in use.</summary>
 public static class MediaFileTypes
 {
-    public static IReadOnlyList<string> Video { get; } =
-        [".mp4", ".webm", ".mkv", ".avi", ".flv", ".ogg", ".3gp", ".mov", ".m4v", ".wmv", ".ogv"];
+    public static readonly HashSet<string> Video = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".webm", ".mkv", ".avi", ".mov", ".flv", ".m4v", ".wmv", ".3gp", ".ogv"
+    };
 
-    public static IReadOnlyList<string> Audio { get; } =
-        [".mp3", ".m4a", ".opus", ".flac", ".wav", ".aac", ".vorbis"];
+    /// <summary>Tartube lists .ogg with the video formats; sites use it for audio.</summary>
+    public static readonly HashSet<string> Audio = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp3", ".m4a", ".opus", ".ogg", ".flac", ".wav", ".aac", ".vorbis", ".mka"
+    };
 
-    public static IReadOnlyList<string> All { get; } = [.. Video, .. Audio];
-
-    private static readonly HashSet<string> Known = new(All, StringComparer.OrdinalIgnoreCase);
+    public static readonly HashSet<string> All = new([.. Video, .. Audio], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether the file name has a video or audio extension.</summary>
-    public static bool IsMedia(string file) => Known.Contains(Path.GetExtension(file));
+    public static bool IsMedia(string file) => All.Contains(Path.GetExtension(file));
 }

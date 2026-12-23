@@ -200,6 +200,13 @@ public partial class AppSettings : ObservableObject
     private bool _autoDeleteKeepFavorites = true;
 
     /// <summary>
+    /// Auto-delete also runs each time the downloads are done, not only once a day (Tartube:
+    /// <c>auto_delete_asap_flag</c>, off there too).
+    /// </summary>
+    [ObservableProperty]
+    private bool _autoDeleteAfterDownloads;
+
+    /// <summary>
     /// Empty the Temporary folder when Jo3ba closes: its videos leave the library and their files in the Temporary
     /// folder are deleted (on by default, as in Tartube). Files outside that folder are never touched.
     /// </summary>

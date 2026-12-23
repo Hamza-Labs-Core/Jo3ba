@@ -282,6 +282,117 @@ public class QueueViewModelTests
         _mockQueueManager.Verify(q => q.AddToQueueAsync(It.Is<string>(u => u.Contains("list000000")), DownloadPriority.Normal, null, 6), Times.Exactly(2));
     }
 
+    /// <summary>Add URL with a playlist of ten videos, a list yt-dlp returns as the profile's options ask for it.</summary>
+    private async Task<(QueueViewModel ViewModel, MakeItOffline.Tests.Helpers.FakeYtDlpRunner Runner, List<string> Queued)> PlaylistWithProfileAsync(
+        MakeItOffline.Avalonia.Models.Data.DownloadProfile profile, int listed, params string[] downloaded)
+    {
+        var runner = new MakeItOffline.Tests.Helpers.FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>(true, [],
+                new YoutubeDLSharp.Metadata.VideoData
+                {
+                    Title = "Talks",
+                    Entries = Enumerable.Range(1, listed).Select(i => new YoutubeDLSharp.Metadata.VideoData { ID = $"list{i:0000000}", Title = $"Talk {i}" }).ToArray()
+                }))
+        };
+        var repository = new Mock<MakeItOffline.Avalonia.Data.Repositories.IProfileRepository>();
+        repository.Setup(r => r.GetAllAsync()).ReturnsAsync([profile]);
+        repository.Setup(r => r.GetByIdAsync(profile.Id)).ReturnsAsync(profile);
+        var library = new Mock<MakeItOffline.Avalonia.Data.Repositories.IVideoRepository>();
+        library.Setup(l => l.IsDownloadedByVideoIdAsync(It.IsIn(downloaded))).ReturnsAsync(true);
+        var queued = new List<string>();
+        _mockQueueManager.Setup(q => q.AddToQueueAsync(It.IsAny<string>(), DownloadPriority.Normal, null, profile.Id))
+            .Callback((string url, DownloadPriority _, string? _, int? _) => queued.Add(url[^2..].TrimStart('0')));
+        var viewModel = new QueueViewModel(_mockQueueManager.Object, new Mock<ILoggerService>().Object, new Mock<IBatchImportService>().Object,
+            new PlaylistInfoService("yt-dlp", new Mock<ILoggerService>().Object, null, runner), profilesService: new ProfilesService(repository.Object)).WithoutTimers();
+        viewModel.Videos = library.Object;
+        viewModel.ShowAddUrlDialogCommand.Execute(null);
+        await viewModel.ProfileChoicesLoaded;
+        viewModel.SelectedProfile = viewModel.AvailableProfiles.Single(p => p.Id == profile.Id);
+        viewModel.NewUrl = "https://www.youtube.com/playlist?list=PLprofile";
+        await viewModel.AddUrlCommand.ExecuteAsync(null);
+        await viewModel.PlaylistNoteShown;
+        return (viewModel, runner, queued);
+    }
+
+    [Fact]
+    public async Task DownloadPlaylist_ShouldAskForTheProfilesRangeAndOrder()
+    {
+        var (viewModel, runner, queued) = await PlaylistWithProfileAsync(new()
+        {
+            Id = 9,
+            Name = "Some",
+            PlaylistStart = 2,
+            PlaylistEnd = 4,
+            PlaylistOrder = PlaylistOrder.Reverse
+        }, listed: 5);
+        viewModel.PlaylistNote.Should().Be("Only what the profile Some takes is added: items 2 to 4, Reversed (oldest first)");
+
+        await viewModel.DownloadPlaylistCommand.ExecuteAsync(null);
+
+        var options = runner.FetchCalls[^1].Options!.ToString();
+        options.Should().Contain("--playlist-start 2").And.Contain("--playlist-end 4").And.Contain("--playlist-reverse").And.Contain("--flat-playlist");
+        queued.Should().Equal(["1", "2", "3"], "three items were asked for, whatever comes back");
+        viewModel.IsAddUrlDialogOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DownloadPlaylist_ShouldAskForTheProfilesItemList()
+    {
+        var (viewModel, runner, queued) = await PlaylistWithProfileAsync(new() { Id = 9, Name = "Some", PlaylistItems = "1,3,5-7" }, listed: 5);
+
+        await viewModel.DownloadPlaylistCommand.ExecuteAsync(null);
+
+        runner.FetchCalls[^1].Options!.ToString().Should().Contain("--playlist-items").And.Contain("1,3,5-7");
+        queued.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task DownloadPlaylist_ShouldTakeAtMostTheProfilesNumberOfNewVideos()
+    {
+        var (viewModel, _, queued) = await PlaylistWithProfileAsync(new() { Id = 9, Name = "Some", MaxNewDownloads = 2 }, listed: 5, "list0000001", "list0000003");
+        viewModel.PlaylistNote.Should().Be("Only what the profile Some takes is added: at most 2 videos not downloaded yet");
+
+        await viewModel.DownloadPlaylistCommand.ExecuteAsync(null);
+
+        queued.Should().Equal("2", "4");
+    }
+
+    [Fact]
+    public async Task DownloadPlaylist_WhenTheProfileLeavesNothing_ShouldSaySo()
+    {
+        var (viewModel, _, queued) = await PlaylistWithProfileAsync(new() { Id = 9, Name = "Some", MaxNewDownloads = 2 }, listed: 1, "list0000001");
+
+        await viewModel.DownloadPlaylistCommand.ExecuteAsync(null);
+
+        queued.Should().BeEmpty();
+        viewModel.IsAddUrlDialogOpen.Should().BeTrue();
+        viewModel.PlaylistNote.Should().StartWith("Nothing to add");
+
+        viewModel.SelectedProfile = ProfileChoice.UseSettings;
+        await viewModel.PlaylistNoteShown;
+        viewModel.PlaylistNote.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task DownloadPlaylist_WhenItCannotBeRead_ShouldSaySo(bool withRange, bool throws)
+    {
+        var (viewModel, runner, queued) = await PlaylistWithProfileAsync(new() { Id = 9, Name = "Some", PlaylistItems = withRange ? "1-3" : null }, listed: 2);
+        runner.FetchHandler = (_, _, _) => throws
+            ? throw new System.IO.IOException("no yt-dlp")
+            : Task.FromResult(new YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>(false, ["ERROR: no connection"], null!));
+
+        await viewModel.DownloadPlaylistCommand.ExecuteAsync(null);
+
+        queued.Should().BeEmpty();
+        viewModel.IsAddUrlDialogOpen.Should().BeTrue();
+        viewModel.PlaylistNote.Should().StartWith("The playlist could not be read");
+    }
+
     [Fact]
     public async Task AddUrlCommand_WhenEmpty_ShouldNotCallQueueManager()
     {

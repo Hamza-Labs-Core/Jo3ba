@@ -200,6 +200,18 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AChosenVideoWithoutAnAddress_ShouldNotBeQueued()
+    {
+        var ordinary = await AddVideoAsync("ordinary001");
+
+        var outcome = await Runner().RunAsync(Set(CustomDownloadLivestreams.All),
+            CustomDownloadTargets.ForVideos([new Video { Url = string.Empty, Title = "Home video" }, ordinary]));
+
+        outcome.Queued.Should().Be(1);
+        _queue.QueueItems.Should().ContainSingle(q => q.Url == ordinary.Url);
+    }
+
+    [Fact]
     public async Task SecondRun_WithOtherFilters_ShouldLookAgain()
     {
         var video = await AddVideoAsync("leftout0001");

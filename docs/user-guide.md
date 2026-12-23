@@ -638,6 +638,13 @@ The **Tools** menu in the Library header has:
   downloads. **Settings → Library & storage → Scan Files** chooses how names and titles are compared: automatic, the
   whole name, only the first characters, or all but the last ones. A part that fits several files or videos matches
   none of them.
+  - Media files that no video of the library has, audio files too, are added as new videos, with the details of their
+    `.info.json` file if there is one. Auto-delete counts their days from the scan, not from the file's date.
+  - A file that may belong to a video still waiting for its download is named in the result and not added.
+  - If a file was added without a web address and a check lists its video later, the next scan joins the two and keeps
+    the marks, tags and watch history.
+  - **Remove from library only** keeps the file, so the next scan adds the video again. To keep it out, delete the
+    file or move it out of the scanned folders.
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
   contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
   unless you tick **Also delete files**, which asks first.
@@ -792,7 +799,7 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
   kept. Only videos uploaded within the chosen number of days are looked at (0: any age). It is off at first, because
   every check then reads the whole list, which takes longer. The mark goes away when the video is listed again.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
-  downloaded.
+  downloaded. Files no video has are added, as in [**Scan Files**](#tools).
 
 ### A channel's menu
 
@@ -946,7 +953,8 @@ automatically; download them yourself, for example with **Download All**. Videos
   channel is added a few videos at a time.
 
 A download profile has the same fields. A channel or playlist without a range of its own uses its profile's;
-**Use the profile's** clears its own range. **To item** may not be before **From item**.
+**Use the profile's** clears its own range. **To item** may not be before **From item**. A playlist you add by its address
+follows the fields and the order of the profile chosen for it.
 
 A download profile's **Order** reads the list as it is, reversed (oldest first) or in random order (yt-dlp's
 `--playlist-reverse` and `--playlist-random`). With reversed or random order, **Stop checking a channel after known videos** (Settings → Subscriptions)
@@ -1221,7 +1229,8 @@ Switching reloads the Library, Subscriptions and Queue.
   they turn on. Set **Older than** N days, **Only if watched** and **Keep favourites**; an item can have its own
   number of days. **Count from the upload date** counts the days from the upload instead of the download.
   **Remove from the library, keep the files** takes the videos out of the library and deletes nothing; a later check
-  can list them again.
+  can list them again, and so can **Scan Files**. **Auto-delete also runs after downloads** runs it each time all
+  downloads have ended, too.
   - Archived videos (**Archive (keep)**), files used by another video and files on a disconnected drive are never
     deleted.
   - Files are deleted permanently, not moved to the recycle bin. The video stays in the library as removed;

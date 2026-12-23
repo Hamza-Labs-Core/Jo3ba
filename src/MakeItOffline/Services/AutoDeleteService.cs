@@ -118,6 +118,31 @@ public static class AutoDeleteRunner
     }
 
     /// <summary>
+    /// Runs auto-delete now, remembers when it ran and saves the settings. An error is logged, not thrown.
+    /// </summary>
+    /// <param name="deleted">Told what the run deleted, when it deleted something (the OS notification).</param>
+    public static async Task RunAsync(IAutoDeleteService autoDelete, Func<AppSettings> settings, IOperationsHistoryService? history,
+        Func<AppSettings, Task> saveSettings, Func<DateTime>? utcNow = null, CancellationToken cancellationToken = default,
+        Action<AutoDeleteResult>? deleted = null)
+    {
+        var logger = LoggerService.ForContext<AutoDeleteService>();
+        try
+        {
+            var result = await RecordAsync(autoDelete, history, cancellationToken);
+            var current = settings();
+            current.AutoDeleteLastRunUtc = utcNow?.Invoke() ?? DateTime.UtcNow;
+            await saveSettings(current);
+            logger.LogInformation("Background {Summary}", result.Summary);
+            if (result.Deleted > 0)
+                deleted?.Invoke(result);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Background auto-delete failed");
+        }
+    }
+
+    /// <summary>
     /// Waits <paramref name="firstDelay"/> (5 minutes after startup), then every <paramref name="interval"/> runs
     /// auto-delete when it is due, remembers when it ran and saves the settings.
     /// </summary>
@@ -127,7 +152,6 @@ public static class AutoDeleteRunner
         Func<DateTime>? utcNow = null, CancellationToken cancellationToken = default, Action<AutoDeleteResult>? deleted = null)
     {
         var logger = LoggerService.ForContext<AutoDeleteService>();
-        utcNow ??= () => DateTime.UtcNow;
         try
         {
             await Task.Delay(firstDelay, cancellationToken);
@@ -138,13 +162,7 @@ public static class AutoDeleteRunner
                     if (autoDelete.IsDue())
                     {
                         logger.LogInformation("Auto-delete is due: running in the background");
-                        var result = await RecordAsync(autoDelete, history, cancellationToken);
-                        var current = settings();
-                        current.AutoDeleteLastRunUtc = utcNow();
-                        await saveSettings(current);
-                        logger.LogInformation("Background {Summary}", result.Summary);
-                        if (result.Deleted > 0)
-                            deleted?.Invoke(result);
+                        await RunAsync(autoDelete, settings, history, saveSettings, utcNow, cancellationToken, deleted);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

@@ -38,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
   download skipped because of it says so.
 - The Library can be sorted by **Database order**.
+- **Scan Files** and **Scan** add media files that no video of the library has, and find audio files as well as video.
+  Files that may belong to a video still waiting for its download are named instead of added.
+- A playlist added by its address follows the range, item list, maximum and order of the chosen download profile.
+- **Auto-delete also runs after downloads**: a switch in **Settings → Library & storage**.
 - **Tidy files…** can run on one channel, playlist or library folder from its menu, and can remove videos without a web
   address.
 - A listed video can be downloaded temporarily from its menu.
@@ -66,6 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A removed channel or playlist could stay in the Subscriptions list until it was opened again.
 - **Tidy files** missed videos whose stored path is relative to the download folder.
 - Only 4 downloads ran at once, even when more were allowed.
+- **Scan** gave an old file found on disk its old date as the download date, so auto-delete could delete it soon after.
+  The days now count from the scan.
+- **Scan** could take a file for a video of another site with the same ID.
+- Jo3ba now says when a playlist could not be read, instead of adding nothing.
 - The **Convert** button could stay grey after a video was chosen.
 - Cancelling a conversion now stops FFmpeg and removes the unfinished file.
 - Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
