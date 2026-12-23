@@ -187,6 +187,10 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE DownloadProfiles DROP COLUMN ExternalDownloaderArgs;
                 ALTER TABLE DownloadProfiles DROP COLUMN Aria2Path;
                 ALTER TABLE DownloadProfiles DROP COLUMN StreamlinkPath;
+                ALTER TABLE DownloadProfiles DROP COLUMN ThumbnailPlacement;
+                ALTER TABLE DownloadProfiles DROP COLUMN DescriptionPlacement;
+                ALTER TABLE DownloadProfiles DROP COLUMN InfoJsonPlacement;
+                ALTER TABLE DownloadProfiles DROP COLUMN SubtitlePlacement;
                 """);
         }
         await new DatabaseService(_path).InitializeAsync();
@@ -198,6 +202,8 @@ public sealed class SchemaRepairTests : IDisposable
         var profile = await upgraded.DownloadProfiles.SingleAsync(p => p.Name == "Old");
         profile.ExternalDownloader.Should().BeNull();
         profile.ExternalDownloaderArgs.Should().BeNull();
+        profile.ThumbnailPlacement.Should().BeNull();
+        profile.SubtitlePlacement.Should().BeNull();
     }
 
     [Fact]

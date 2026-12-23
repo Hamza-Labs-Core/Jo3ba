@@ -1847,7 +1847,7 @@ public partial class DownloadService
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
                 // Before Settings move or delete the .info.json they are in
                 var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
-                ArrangeCompanionFiles(videoEntity, outputPath, terminal);
+                ArrangeCompanionFiles(videoEntity, outputPath, profile, terminal);
                 if (item.IsTemporary)
                 {
                     var temporary = Path.Combine(DownloadFolder, TemporaryVideos.FolderName);
@@ -4710,21 +4710,21 @@ public partial class DownloadService
 
     /// <summary>
     /// Moves the thumbnail, description, video details and subtitles into their sub-folders, or deletes them, as
-    /// Settings → Downloads say (Tartube's "move to sub-folder" and "keep" options). Done after everything that
+    /// the profile or Settings → Downloads say (Tartube's "move to sub-folder" and "keep" options). Done after everything that
     /// reads them during the download (embedding, dubbed tracks).
     /// </summary>
-    private void ArrangeCompanionFiles(Video videoEntity, string outputPath, TerminalInstance terminal)
+    private void ArrangeCompanionFiles(Video videoEntity, string outputPath, DownloadProfile? profile, TerminalInstance terminal)
     {
-        if (string.IsNullOrWhiteSpace(outputPath) || CompanionFilePlacer.AllNextToVideo(_settings.Download))
+        if (string.IsNullOrWhiteSpace(outputPath) || CompanionFilePlacer.AllNextToVideo(_settings.Download, profile))
             return;
         try
         {
             var placed = CompanionFilePlacer.Arrange(videoEntity, outputPath, Data.MisplacedVideoMover.CompanionFiles(videoEntity),
-                _settings.Download, _logger);
+                _settings.Download, _logger, profile);
             foreach (var file in placed)
             {
                 terminal.AppendLine(file.To == null
-                    ? $"Deleted {Path.GetFileName(file.From)} (Settings: delete after the download)"
+                    ? $"Deleted {Path.GetFileName(file.From)} (delete after the download)"
                     : $"Moved {Path.GetFileName(file.From)} to {Path.GetFileName(Path.GetDirectoryName(file.To))}");
             }
         }

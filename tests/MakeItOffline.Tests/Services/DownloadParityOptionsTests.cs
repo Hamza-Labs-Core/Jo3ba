@@ -392,6 +392,30 @@ public sealed class DownloadParityOptionsTests : IDisposable
     }
 
     [Fact]
+    public async Task CompanionFiles_ShouldGoWhereTheProfileSays_AndWhereItSaysNothingAsSettingsSay()
+    {
+        var settings = Settings();
+        settings.Download.InfoJsonPlacement = CompanionPlacement.SubFolder;
+        settings.Download.ThumbnailPlacement = CompanionPlacement.DeleteAfterDownload;
+        var profile = new DownloadProfile
+        {
+            Name = "Own places",
+            ThumbnailPlacement = CompanionPlacement.NextToVideo,
+            DescriptionPlacement = CompanionPlacement.DeleteAfterDownload,
+            SubtitlePlacement = CompanionPlacement.SubFolder
+        };
+        var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFiles("Video.webm", "Video.info.json", "Video.jpg", "Video.description", "Video.en.vtt") };
+
+        var (_, _, result) = await DownloadAsync(settings, profile, runner: runner);
+
+        result.Should().BeTrue();
+        File.Exists(Path.Combine(_folder, "Video.jpg")).Should().BeTrue();
+        File.Exists(Path.Combine(_folder, "Video.description")).Should().BeFalse();
+        File.Exists(Path.Combine(_folder, ".subs", "Video.en.vtt")).Should().BeTrue();
+        File.Exists(Path.Combine(_folder, ".data", "Video.info.json")).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task CompanionFiles_ByDefault_ShouldStayNextToTheVideo()
     {
         var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFiles("Video.webm", "Video.info.json", "Video.jpg") };

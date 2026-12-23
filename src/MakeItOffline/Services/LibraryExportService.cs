@@ -1072,6 +1072,10 @@ public class LibraryExportService : ILibraryExportService
             HlsSplitDiscontinuity = profile.HlsSplitDiscontinuity,
             ForceWriteArchive = profile.ForceWriteArchive,
             ExtractorArguments = profile.ExtractorArguments,
+            ThumbnailPlacement = profile.ThumbnailPlacement,
+            DescriptionPlacement = profile.DescriptionPlacement,
+            InfoJsonPlacement = profile.InfoJsonPlacement,
+            SubtitlePlacement = profile.SubtitlePlacement,
             OnlyCustomArguments = profile.OnlyCustomArguments,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
@@ -1348,6 +1352,10 @@ public class LibraryExportService : ILibraryExportService
         profile.HlsSplitDiscontinuity = export.HlsSplitDiscontinuity;
         profile.ForceWriteArchive = export.ForceWriteArchive;
         profile.ExtractorArguments = export.ExtractorArguments;
+        profile.ThumbnailPlacement = export.ThumbnailPlacement;
+        profile.DescriptionPlacement = export.DescriptionPlacement;
+        profile.InfoJsonPlacement = export.InfoJsonPlacement;
+        profile.SubtitlePlacement = export.SubtitlePlacement;
         profile.OnlyCustomArguments = export.OnlyCustomArguments;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;

@@ -107,6 +107,36 @@
                             <TextBlock Text="{DynamicResource Loc.Profile.PostProcessorArgumentsHint}" Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
+                        <!-- Where the thumbnail, description, video details and subtitles go once the download is done -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Loc.Settings.Downloads.WhereTheyGo}" Classes="SectionHeader"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Downloads.ThumbnailPlacement}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.ThumbnailPlacementName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding PlacementChoices}" SelectedItem="{Binding SelectedThumbnailPlacement}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Downloads.DescriptionPlacement}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.DescriptionPlacementName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding PlacementChoices}" SelectedItem="{Binding SelectedDescriptionPlacement}"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Downloads.InfoJsonPlacement}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.InfoJsonPlacementName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding PlacementChoices}" SelectedItem="{Binding SelectedInfoJsonPlacement}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.Downloads.SubtitlePlacement}"/>
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.SubtitlePlacementName}" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding PlacementChoices}" SelectedItem="{Binding SelectedSubtitlePlacement}"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource Loc.Settings.Downloads.WhereTheyGoNote}" Classes="Meta" TextWrapping="Wrap"/>
+                        </StackPanel>
+
                         <!-- Network: the profile's own limits, address and IP version; empty follows Settings -->
                         <StackPanel Spacing="6">
                             <TextBlock Text="{DynamicResource Loc.Profile.Network}" Classes="SectionHeader"/>

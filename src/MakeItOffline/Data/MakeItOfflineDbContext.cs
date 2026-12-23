@@ -430,6 +430,10 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(p => p.SubtitleFormatList).HasMaxLength(100);
             entity.Property(p => p.ThrottledRate).HasMaxLength(20);
             entity.Property(p => p.ExtractorArguments).HasMaxLength(1000);
+            entity.Property(p => p.ThumbnailPlacement).HasConversion<string>().HasMaxLength(20);
+            entity.Property(p => p.DescriptionPlacement).HasConversion<string>().HasMaxLength(20);
+            entity.Property(p => p.InfoJsonPlacement).HasConversion<string>().HasMaxLength(20);
+            entity.Property(p => p.SubtitlePlacement).HasConversion<string>().HasMaxLength(20);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);

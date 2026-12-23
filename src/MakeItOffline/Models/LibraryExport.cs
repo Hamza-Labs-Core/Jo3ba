@@ -460,6 +460,10 @@ public class ExportDownloadProfile
     public bool HlsSplitDiscontinuity { get; set; }
     public bool ForceWriteArchive { get; set; }
     public string? ExtractorArguments { get; set; }
+    public CompanionPlacement? ThumbnailPlacement { get; set; }
+    public CompanionPlacement? DescriptionPlacement { get; set; }
+    public CompanionPlacement? InfoJsonPlacement { get; set; }
+    public CompanionPlacement? SubtitlePlacement { get; set; }
     public bool OnlyCustomArguments { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }

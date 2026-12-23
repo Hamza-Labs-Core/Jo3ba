@@ -304,6 +304,27 @@ public sealed class MetadataRefreshServiceTests : IDisposable
         saved.ThumbnailFilePath.Should().BeNull();
     }
 
+    [Fact]
+    public async Task SideFiles_ShouldGoWhereTheVideosProfileSays()
+    {
+        var video = await AddDownloadedAsync("Old title");
+        var profile = new DownloadProfile
+        {
+            Name = "Own places",
+            InfoJsonPlacement = CompanionPlacement.SubFolder,
+            ThumbnailPlacement = CompanionPlacement.DeleteAfterDownload
+        };
+        _context.DownloadProfiles.Add(profile);
+        await _context.SaveChangesAsync();
+        await _context.Videos.Where(v => v.Id == video.Id).ExecuteUpdateAsync(set => set.SetProperty(v => v.DownloadProfileId, profile.Id));
+
+        await Service().RefreshAsync([video.Id], "Old title");
+
+        File.Exists(Path.Combine(_folder, ".data", "Old title.info.json")).Should().BeTrue();
+        File.Exists(Path.Combine(_folder, "Old title.info.json")).Should().BeFalse();
+        (await _videos.GetByIdAsync(video.Id))!.ThumbnailFilePath.Should().BeNull();
+    }
+
     // ===== Reload from the files =====
 
     private const string InfoJson = """

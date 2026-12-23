@@ -2255,6 +2255,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:Write a post-processor argument as Name:arguments");
         await LookAsync();
         await DoAsync("type", "Profile post-processor arguments", "Merger:-v quiet");
+        await DoAsync("set", "Profile thumbnail place", "In a sub-folder");
+        await DoAsync("set", "Profile description place", "Deleted after the download");
+        await DoAsync("set", "Profile video details place", "In a sub-folder");
+        await DoAsync("set", "Profile subtitles place", "Next to the video");
+        await LookAsync();
         await DoAsync("set", "Profile connection timeout", "30");
         await DoAsync("set", "Profile retries", "3");
         await DoAsync("set", "Profile page retries", "2");
