@@ -14,8 +14,13 @@ internal static class LibraryListFormat
     public static LibraryExport? TryRead(string text)
     {
         var start = text.TrimStart();
-        if (start.StartsWith("Title,Uploader,Url,", StringComparison.OrdinalIgnoreCase))
-            return ReadCsv(start);
+        // The two separators of its export
+        foreach (var separator in ",|")
+        {
+            if (start.StartsWith($"Title{separator}Uploader{separator}Url{separator}", StringComparison.OrdinalIgnoreCase))
+                return ReadCsv(start, separator);
+        }
+
         return start.StartsWith("# Channels", StringComparison.Ordinal) || start.StartsWith("# Playlists", StringComparison.Ordinal)
                || start.StartsWith("# Videos", StringComparison.Ordinal) ? ReadAddresses(start) : null;
     }
@@ -46,11 +51,14 @@ internal static class LibraryListFormat
         return export;
     }
 
-    private static LibraryExport ReadCsv(string text)
+    private static LibraryExport ReadCsv(string text, char separator)
     {
         var export = Create("CSV");
-        var rows = ReadRows(text);
-        var columns = rows[0].Select((name, index) => (name, index)).ToDictionary(c => c.name, c => c.index, StringComparer.OrdinalIgnoreCase);
+        var rows = ReadRows(text, separator);
+        // Of a column that is there twice, the first counts
+        var columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (index, name) in rows[0].Index())
+            columns.TryAdd(name, index);
         foreach (var row in rows.Skip(1))
         {
             string? Cell(string column) => columns.TryGetValue(column, out var i) && i < row.Count && row[i].Length > 0 ? row[i] : null;
@@ -89,8 +97,8 @@ internal static class LibraryListFormat
         return export;
     }
 
-    /// <summary>The rows of a CSV text; a quoted cell may hold commas, quotes (doubled) and line breaks.</summary>
-    private static List<List<string>> ReadRows(string text)
+    /// <summary>The rows of a CSV text; a quoted cell may hold separators, quotes (doubled) and line breaks.</summary>
+    private static List<List<string>> ReadRows(string text, char separator)
     {
         var rows = new List<List<string>>();
         var row = new List<string>();
@@ -106,7 +114,7 @@ internal static class LibraryListFormat
             }
             else if (c == '"')
                 quoted = !quoted;
-            else if (!quoted && (c == ',' || c == '\n'))
+            else if (!quoted && (c == separator || c == '\n'))
             {
                 row.Add(cell.ToString());
                 cell.Clear();

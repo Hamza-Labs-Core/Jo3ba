@@ -200,6 +200,8 @@ public partial class FileScannerService
             (video.FilePath, video.Status, video.FileRemovedAt) = (file, entry.Status, null);
         video.FileSizeBytes = entry.FileSizeBytes ?? video.FileSizeBytes;
         video.DownloadedAt = entry.DownloadedAt ?? video.DownloadedAt;
+        video.FileAddedAt = entry.FileAddedAt ?? video.FileAddedAt;
+        video.TartubeMarksAt ??= entry.TartubeMarksAt;
         video.ThumbnailFilePath = entry.ThumbnailFilePath ?? video.ThumbnailFilePath;
         video.InfoJsonPath = entry.InfoJsonPath ?? video.InfoJsonPath;
         video.FileHash = entry.FileHash ?? video.FileHash;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ namespace MakeItOffline.Avalonia.Services.Import;
 
 /// <summary>
 /// Importing Tartube's videos: new ones are added with their file, and ones that are in the library already get what
-/// they lack. A video is known by its address; one without an address (Tartube's Refresh adds those for files it finds)
+/// they lack. A video is known by its address, in any form the site has for it; one without an address (Tartube's Refresh adds those for files it finds)
 /// by its file.
 /// </summary>
 public partial class TartubeImportService
@@ -29,29 +30,36 @@ public partial class TartubeImportService
     {
         // The same import time for the marks of every video
         var importTime = DateTime.UtcNow;
-        var entries = videos.Select(v => new TartubeVideoEntry(v.Video, v.Parent)).ToList();
-        var finder = new TartubeFileFinder(options.TartubeDownloadsPath, folderTree);
-        await Task.Run(() => finder.Reserve(entries));
-        foreach (var row in await _dbContext.Videos.AsNoTracking()
-                     .Where(v => v.FilePath != null || v.UnlinkedFilePath != null)
-                     .Select(v => new { v.Id, v.FilePath, v.UnlinkedFilePath }).ToListAsync())
-        {
-            finder.AddLinked(string.IsNullOrEmpty(row.FilePath) ? row.UnlinkedFilePath : row.FilePath, row.Id);
-        }
-
+        // Those with an address first, so that a copy of one without an address does not come before it
+        var entries = videos.Select(v => new TartubeVideoEntry(v.Video, v.Parent)).OrderBy(e => string.IsNullOrWhiteSpace(e.Video.Source)).ToList();
         // A video in both a channel and a playlist is in Tartube twice, and only one of them may have the file
         var copies = entries.Where(e => !string.IsNullOrWhiteSpace(e.Video.Source))
-            .ToLookup(e => e.Video.Source!, StringComparer.Ordinal);
+            .ToLookup(e => SubscriptionEntries.KeyOf(e.Video.Source!), StringComparer.Ordinal);
+        var finder = new TartubeFileFinder(options.TartubeDownloadsPath, folderTree);
+        await Task.Run(() => finder.Reserve(entries));
+        var known = new Dictionary<string, (int Id, bool HasFile)>(StringComparer.Ordinal);
+        foreach (var row in await _dbContext.Videos.AsNoTracking().OrderBy(v => v.Id)
+                     .Select(v => new { v.Id, v.Url, v.FilePath, v.UnlinkedFilePath }).ToListAsync())
+        {
+            var key = row.Url.Length > 0 ? SubscriptionEntries.KeyOf(row.Url) : null;
+            var hasFile = !string.IsNullOrEmpty(row.FilePath);
+            if (key != null && (!known.TryGetValue(key, out var other) || (hasFile && !other.HasFile)))
+                known[key] = (row.Id, hasFile);
+            // A file that Tartube says is another's is free for that one: this video loses it below
+            if (!hasFile || key == null || !copies.Contains(key) || !finder.BelongsToAnother(row.FilePath!, [.. copies[key]]))
+                finder.AddLinked(hasFile ? row.FilePath : row.UnlinkedFilePath, row.Id);
+        }
+
+        var disk = new StoredFiles(options.TartubeDownloadsPath);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var withoutFile = 0;
         var current = 0;
 
         foreach (var batch in entries.Chunk(VideoBatchSize))
         {
-            var urls = batch.Select(e => e.Video.Source).Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u!).Distinct().ToList();
-            var rows = (await _dbContext.Videos.Where(v => urls.Contains(v.Url)).OrderBy(v => v.Id).ToListAsync())
-                .GroupBy(v => v.Url, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.FirstOrDefault(v => !string.IsNullOrEmpty(v.FilePath)) ?? g.First(), StringComparer.Ordinal);
+            var ids = batch.Where(e => !string.IsNullOrWhiteSpace(e.Video.Source))
+                .Select(e => known.GetValueOrDefault(SubscriptionEntries.KeyOf(e.Video.Source!)).Id).Distinct().ToList();
+            var rows = await _dbContext.Videos.Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id);
             var added = new List<(Video Video, TartubeVideoEntry Entry)>();
             var comments = new List<(int VideoId, IReadOnlyList<VideoComment> Comments)>();
 
@@ -67,6 +75,12 @@ public partial class TartubeImportService
                     if (string.IsNullOrWhiteSpace(source.Source))
                     {
                         all = [entry];
+                        if (finder.IsCopyWithoutAddress(entry))
+                        {
+                            stats.SkippedVideos++;
+                            continue;
+                        }
+
                         file = finder.Find(all, includeLinked: true);
                         if (file == null || finder.IsTakenNow(file.Path))
                         {
@@ -80,15 +94,16 @@ public partial class TartubeImportService
                     }
                     else
                     {
-                        all = copies[source.Source].ToList();
-                        if (!seen.Add(source.Source))
+                        var key = SubscriptionEntries.KeyOf(source.Source);
+                        all = copies[key].ToList();
+                        if (!seen.Add(key))
                         {
                             stats.SkippedVideos++;
                             continue;
                         }
 
-                        existing = rows.GetValueOrDefault(source.Source);
-                        file = existing == null || options.RescanFilePaths || LacksFile(existing) || HasFileOfAnother(finder, existing, all)
+                        existing = rows.GetValueOrDefault(known.GetValueOrDefault(key).Id);
+                        file = existing == null || options.RescanFilePaths || LacksFile(existing, disk) || HasFileOfAnother(finder, existing, all)
                             ? finder.Find(all, existing?.Id)
                             : null;
                     }
@@ -101,11 +116,15 @@ public partial class TartubeImportService
                     if (existing == null)
                     {
                         if (source.DlFlag == true || file != null)
-                            _mapper.ApplyFile(mapped, all, file, finder, entry.Parent);
+                            _mapper.ApplyFile(mapped, all, file, finder, entry.Parent, importTime);
                         if (file != null)
                             finder.Link(file, null);
                         if (options.ImportUserMarks)
+                        {
                             stats.CountMarks(ApplyMarksOfCopies(mapped, all, importTime, includeNew: true));
+                            mapped.TartubeMarksAt = importTime;
+                        }
+
                         // Library folders are given by address, so a video without one gets its folder here
                         if (mapped.Url.Length == 0 && options.ImportFolders && folderTree?.FolderOfVideo(source) is { } folder)
                             mapped.FolderId = idMapping.GetFolderId(folder);
@@ -116,19 +135,36 @@ public partial class TartubeImportService
                     }
 
                     var filled = _mapper.FillGaps(existing, mapped);
+                    var hasFileOfAnother = HasFileOfAnother(finder, existing, all);
+                    if (TartubeDataMapper.HasOldDate(existing, all))
+                    {
+                        // Auto-delete counts from now at the earliest, not from Tartube's date
+                        existing.FileAddedAt = importTime;
+                        filled = true;
+                    }
+
                     if (options.RescanFilePaths && (file != null || source.DlFlag == true))
                     {
-                        _mapper.ApplyFile(existing, all, file, finder, entry.Parent);
+                        // A file elsewhere, on a drive that may be away, is not lost because Tartube's folder does not have it
+                        if (file != null || hasFileOfAnother || (existing.FileRemovedAt == null && (string.IsNullOrEmpty(existing.FilePath) || disk.IsGone(existing.FilePath))))
+                            _mapper.ApplyFile(existing, all, file, finder, entry.Parent, importTime);
                         stats.FilesRescanned++;
                         filled = true;
                     }
-                    else if (file != null && (LacksFile(existing) || HasFileOfAnother(finder, existing, all)))
+                    else if (file == null && hasFileOfAnother)
+                    {
+                        _logger?.LogInformation("Video {VideoId} ({Title}) had the file of another Tartube video, and loses it: {Path}",
+                            existing.Id, existing.Title, existing.FilePath);
+                        TartubeDataMapper.TakeFileAway(existing);
+                        filled = true;
+                    }
+                    else if (file != null && (hasFileOfAnother || LacksFile(existing, disk)))
                     {
                         _logger?.LogInformation("Found the file of video {VideoId} ({Title}) that is in the library: {Path} (was {Before})",
                             existing.Id, existing.Title, file.Path, existing.FilePath ?? "none");
                         existing.ThumbnailFilePath = null;
                         existing.InfoJsonPath = null;
-                        _mapper.ApplyFile(existing, all, file, finder, entry.Parent);
+                        _mapper.ApplyFile(existing, all, file, finder, entry.Parent, importTime);
                         filled = true;
                     }
 
@@ -140,8 +176,14 @@ public partial class TartubeImportService
                         filled = true;
                     }
 
-                    if (options.ImportUserMarks)
-                        stats.CountMarks(ApplyMarksOfCopies(existing, all, importTime, includeNew: false));
+                    // Once: a mark that was taken off in Jo3ba since does not come back
+                    if (options.ImportUserMarks && existing.TartubeMarksAt == null)
+                    {
+                        if (!TartubeDataMapper.WasImported(existing, all))
+                            stats.CountMarks(ApplyMarksOfCopies(existing, all, importTime, includeNew: false));
+                        existing.TartubeMarksAt = importTime;
+                    }
+
                     if (TartubeDataMapper.CommentsOf(source) is { Count: > 0 } thread)
                         comments.Add((existing.Id, thread));
                     if (filled)
@@ -166,7 +208,7 @@ public partial class TartubeImportService
             await _dbContext.SaveChangesAsync();
             _dbContext.ChangeTracker.Clear();
             foreach (var (video, entry) in added)
-                MapVideoIds(video.Url.Length == 0 ? [entry] : copies[video.Url], video.Id, idMapping);
+                MapVideoIds(video.Url.Length == 0 ? [entry] : copies[SubscriptionEntries.KeyOf(video.Url)], video.Id, idMapping);
 
             comments.AddRange(added.Select(a => (a.Video.Id, TartubeDataMapper.CommentsOf(a.Entry.Video))).Where(c => c.Item2.Count > 0));
             await KeepCommentsAsync(comments, stats);
@@ -243,12 +285,82 @@ public partial class TartubeImportService
     }
 
     /// <summary>
-    /// Whether the video has no file and nobody took it away on purpose: not a video marked as not downloaded, nor one
-    /// whose file auto-delete removed, nor one being downloaded now.
+    /// Whether the video has no file, or one that is gone, and nobody took it away on purpose: not a video marked as not
+    /// downloaded, nor one whose file auto-delete removed, nor one being downloaded now.
     /// </summary>
-    private static bool LacksFile(Video video) =>
-        string.IsNullOrEmpty(video.FilePath) && string.IsNullOrEmpty(video.UnlinkedFilePath) &&
-        video.FileRemovedAt == null && video.Status != DownloadStatus.Downloading;
+    private static bool LacksFile(Video video, StoredFiles disk) =>
+        string.IsNullOrEmpty(video.UnlinkedFilePath) && video.MarkedNotDownloadedAt == null && video.FileRemovedAt == null &&
+        video.Status != DownloadStatus.Downloading && (string.IsNullOrEmpty(video.FilePath) || disk.IsGone(video.FilePath));
+
+    /// <summary>Whether the files the library knows are there; each drive is asked for once.</summary>
+    private sealed class StoredFiles(string? downloadsPath)
+    {
+        private readonly Dictionary<string, bool> _drives = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The file is not there, and its drive is: one that is not connected says nothing about it.</summary>
+        public bool IsGone(string path)
+        {
+            if (LibraryVideoRemover.FullPath(path, downloadsPath) is not { } full || DiskSpace.RootOf(full) is not { } root)
+                return false;
+            if (!_drives.TryGetValue(root, out var there))
+                _drives[root] = there = Directory.Exists(root);
+            if (!there || File.Exists(full))
+                return false;
+            // Elsewhere than on Windows a drive is a folder, which stays or goes when it is taken off
+            return OperatingSystem.IsWindows() || !MountFolders.Any(f => full.StartsWith(f, StringComparison.Ordinal)) || Directory.Exists(Path.GetDirectoryName(full));
+        }
+
+        private static readonly string[] MountFolders = ["/media/", "/mnt/", "/run/media/", "/Volumes/"];
+    }
+
+    private const int PathBatchSize = 500;
+
+    /// <summary>
+    /// Earlier versions stored paths inside Tartube's folder without that folder, which made it the app's download folder
+    /// at the end. An import of another library changes that folder, so every path becomes a full one first.
+    /// </summary>
+    private async Task StoreFullPathsAsync(ImportOptions options)
+    {
+        string? Full(string? stored)
+        {
+            if (string.IsNullOrEmpty(stored) || Path.IsPathRooted(stored))
+                return stored;
+            // An import that was stopped left paths in Tartube's folder, which was not the download folder yet
+            var folders = new[] { options.DownloadFolder, options.TartubeDownloadsPath }.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+            var paths = folders.Select(f => LibraryVideoRemover.FullPath(stored, f)).OfType<string>().ToList();
+            return paths.FirstOrDefault(File.Exists) ?? paths.FirstOrDefault() ?? stored;
+        }
+
+        var relative = (await _dbContext.Videos.AsNoTracking().Where(v => v.FilePath != null || v.UnlinkedFilePath != null)
+                .Select(v => new { v.Id, v.FilePath, v.UnlinkedFilePath }).ToListAsync())
+            .Where(v => Full(v.FilePath) != v.FilePath || Full(v.UnlinkedFilePath) != v.UnlinkedFilePath).Select(v => v.Id).ToList();
+        foreach (var ids in relative.Chunk(PathBatchSize))
+        {
+            foreach (var video in await _dbContext.Videos.Where(v => ids.Contains(v.Id)).ToListAsync())
+            {
+                var unlinked = Full(video.UnlinkedFilePath);
+                video.FilePath = Full(video.FilePath);
+                video.UnlinkedFilePath = unlinked;
+            }
+
+            await _dbContext.SaveChangesAsync();
+            _dbContext.ChangeTracker.Clear();
+        }
+
+        if (relative.Count > 0)
+            _logger?.LogInformation("Stored the full path of {Count} videos before the import", relative.Count);
+    }
+
+    /// <summary>Counts and names what could not be read, in the result.</summary>
+    private static void NoteUnreadable(TartubeExport export, ImportStatistics stats)
+    {
+        if (export.SkippedItems is not { Count: > 0 } skipped)
+            return;
+        const int named = 20;
+        stats.UnreadableItems.AddRange(skipped);
+        stats.Warnings.Add($"{skipped.Count} {(skipped.Count == 1 ? "item" : "items")} of the Tartube database could not be read and {(skipped.Count == 1 ? "was" : "were")} skipped: " +
+                           string.Join(", ", skipped.Take(named)) + (skipped.Count > named ? ", …" : ""));
+    }
 
     /// <summary>Earlier versions matched files by title, and gave "Part 2" the file of "Part 1".</summary>
     private static bool HasFileOfAnother(TartubeFileFinder finder, Video video, IReadOnlyList<TartubeVideoEntry> copies) =>

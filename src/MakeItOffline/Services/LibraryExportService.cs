@@ -835,10 +835,10 @@ public class LibraryExportService : ILibraryExportService
                 }
                 else if (strategy == ImportMergeStrategy.Merge)
                 {
-                    var status = existing.Status;
                     MergeVideoData(exportVideo, existing);
-                    if (export.NamesOnly)
-                        existing.Status = status;
+                    // A list of names says nothing certain about files
+                    if (!export.NamesOnly)
+                        MergeFile(exportVideo, existing);
                     existing.FolderId ??= FolderIdOf(exportVideo.FolderPath, folders);
                     await _videoRepository.UpdateAsync(existing);
                     result.Statistics.VideosUpdated++;
@@ -1027,6 +1027,9 @@ public class LibraryExportService : ILibraryExportService
             Status = (Models.Data.DownloadStatus)(int)video.Status, // Cast from Data.DownloadStatus to Models.DownloadStatus
             CreatedAt = video.CreatedAt,
             DownloadedAt = video.DownloadedAt,
+            FileAddedAt = video.FileAddedAt,
+            TartubeMarksAt = video.TartubeMarksAt,
+            MarkedNotDownloadedAt = video.MarkedNotDownloadedAt,
             ErrorMessage = video.ErrorMessage,
             WarningMessage = video.WarningMessage,
             DontCheck = video.DontCheck,
@@ -1266,6 +1269,7 @@ public class LibraryExportService : ILibraryExportService
         video.Status = (Models.Data.DownloadStatus)(int)export.Status; // Cast from Models.DownloadStatus to Data.DownloadStatus
         video.CreatedAt = export.CreatedAt;
         video.DownloadedAt = export.DownloadedAt;
+        video.FileAddedAt = export.FileAddedAt;
         video.ErrorMessage = export.ErrorMessage;
         video.DontCheck = export.DontCheck;
         video.DontDownload = export.DontDownload;
@@ -1283,6 +1287,8 @@ public class LibraryExportService : ILibraryExportService
 
         // What older files do not hold stays as it is
         video.UnlinkedFilePath = export.UnlinkedFilePath ?? video.UnlinkedFilePath;
+        video.MarkedNotDownloadedAt = export.MarkedNotDownloadedAt ?? video.MarkedNotDownloadedAt;
+        video.TartubeMarksAt = export.TartubeMarksAt ?? video.TartubeMarksAt;
         video.WarningMessage = export.WarningMessage ?? video.WarningMessage;
         video.Timestamps = export.Timestamps ?? video.Timestamps;
         video.Slices = export.Slices ?? video.Slices;
@@ -1319,20 +1325,57 @@ public class LibraryExportService : ILibraryExportService
         existing.Slices ??= export.Slices;
         existing.VpnRoute ??= export.VpnRoute;
         existing.WarningMessage ??= export.WarningMessage;
+        existing.TartubeMarksAt ??= export.TartubeMarksAt;
         if (export.Livestream is { } live && existing.LiveStatus == VideoLiveStatus.NotLive && existing.LiveStatusChangedAt == null)
             ApplyLivestream(live, existing);
-        if (string.IsNullOrEmpty(existing.FilePath))
+        if (string.IsNullOrEmpty(existing.FilePath) && export.IsMissing == true && !existing.IsMissing)
         {
-            if (export.IsMissing == true && !existing.IsMissing)
-            {
-                existing.IsMissing = true;
-                existing.MissingDetectedAt = export.MissingDetectedAt;
-                existing.MissingReason = export.MissingReason;
-            }
-
-            existing.FileRemovedAt ??= export.FileRemovedAt;
-            existing.UnlinkedFilePath ??= export.UnlinkedFilePath;
+            existing.IsMissing = true;
+            existing.MissingDetectedAt = export.MissingDetectedAt;
+            existing.MissingReason = export.MissingReason;
         }
+    }
+
+    /// <summary>
+    /// The file and the status together, so that they always agree. What the library knows of a file stays: one that is
+    /// there, one that auto-delete removed, and one the video had when it was marked as not downloaded.
+    /// </summary>
+    private static void MergeFile(ExportVideo export, Video existing)
+    {
+        if (!string.IsNullOrEmpty(existing.FilePath) || !string.IsNullOrEmpty(existing.UnlinkedFilePath) ||
+            existing.MarkedNotDownloadedAt != null || existing.FileRemovedAt != null ||
+            existing.Status is Models.Data.DownloadStatus.Complete or Models.Data.DownloadStatus.Downloading)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(export.FilePath))
+        {
+            existing.FilePath = export.FilePath;
+            existing.FileSizeBytes = export.FileSizeBytes ?? existing.FileSizeBytes;
+            existing.Format = export.Format ?? existing.Format;
+            existing.Quality = export.Quality ?? existing.Quality;
+            existing.ThumbnailFilePath = export.ThumbnailFilePath ?? existing.ThumbnailFilePath;
+            existing.InfoJsonPath = export.InfoJsonPath ?? existing.InfoJsonPath;
+            existing.SeparateFiles = export.SeparateFiles ?? existing.SeparateFiles;
+            existing.FileHash = export.FileHash;
+        }
+
+        if (!string.IsNullOrEmpty(export.FilePath) || export.Status == Models.Data.DownloadStatus.Complete)
+        {
+            existing.Status = Models.Data.DownloadStatus.Complete;
+            existing.ErrorMessage = null;
+            existing.DownloadedAt = export.DownloadedAt;
+            existing.FileAddedAt = export.FileAddedAt;
+            existing.FileRemovedAt = export.FileRemovedAt;
+            return;
+        }
+
+        existing.UnlinkedFilePath = export.UnlinkedFilePath;
+        existing.MarkedNotDownloadedAt = export.MarkedNotDownloadedAt;
+        // A download that ran in the other library does not run here
+        if (export.Status != Models.Data.DownloadStatus.Downloading)
+            existing.Status = export.Status;
     }
 
     /// <summary>Marks of the file are added; a merge never takes a mark away.</summary>
@@ -1388,15 +1431,6 @@ public class LibraryExportService : ILibraryExportService
         existing.AlwaysSimulate |= export.AlwaysSimulate;
         MergeMarks(export, existing);
         MergeDetails(export, existing);
-
-        // Don't overwrite successful downloads with failures
-        if (existing.Status == Models.Data.DownloadStatus.Complete &&
-            (Models.Data.DownloadStatus)(int)export.Status == Models.Data.DownloadStatus.Failed)
-        {
-            return;
-        }
-
-        existing.Status = (Models.Data.DownloadStatus)(int)export.Status;
     }
 
     private void MapExportToChannel(ExportChannel export, Channel channel)
@@ -2070,7 +2104,7 @@ public class LibraryExportService : ILibraryExportService
             target.MaxDownloadsAtOnce = schedule.MaxDownloadsAtOnce;
             target.SkipWhenBusy = schedule.SkipWhenBusy;
             target.Exclusive = schedule.Exclusive;
-            await SetScheduleTargetsAsync(context, target, schedule, channels, folders, result, cancellationToken);
+            await SetScheduleTargetsAsync(context, target, schedule, channels, folders, export.IsPart, result, cancellationToken);
             if (existing == null)
             {
                 target.CreatedAt = schedule.CreatedAt == default ? DateTime.UtcNow : schedule.CreatedAt;
@@ -2110,19 +2144,26 @@ public class LibraryExportService : ILibraryExportService
 
     /// <summary>
     /// Gives a schedule the channels, playlists and library folders of the file, found by address or path. One that is not in the library is
-    /// left out with a warning.
+    /// left out with a warning. When only a part of the file is imported (<paramref name="addOnly"/>), the targets it has stay.
     /// </summary>
     private static async Task SetScheduleTargetsAsync(MakeItOfflineDbContext context, ScheduledDownload target, ExportScheduledDownload schedule,
-        ChannelsByAddress channels, IReadOnlyDictionary<string, int> folders, ImportResult result, CancellationToken cancellationToken)
+        ChannelsByAddress channels, IReadOnlyDictionary<string, int> folders, bool addOnly, ImportResult result, CancellationToken cancellationToken)
     {
         if (schedule.TargetChannelUrls.Count == 0 && schedule.TargetPlaylistUrls.Count == 0 && schedule.TargetFolderPaths.Count == 0)
             return;
 
-        target.Targets.Clear();
+        if (!addOnly)
+            target.Targets.Clear();
+        void Add(ScheduledDownloadTarget added)
+        {
+            if (!target.Targets.Any(t => (t.ChannelId, t.PlaylistId, t.FolderId) == (added.ChannelId, added.PlaylistId, added.FolderId)))
+                target.Targets.Add(added);
+        }
+
         foreach (var url in schedule.TargetChannelUrls)
         {
             if (channels.Find(url) is { } channel)
-                target.Targets.Add(new ScheduledDownloadTarget { ChannelId = channel.Id });
+                Add(new ScheduledDownloadTarget { ChannelId = channel.Id });
             else
                 result.Warnings.Add($"Schedule {schedule.Name}: its channel {url} is not in the library.");
         }
@@ -2131,7 +2172,7 @@ public class LibraryExportService : ILibraryExportService
         {
             var playlist = await context.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Url == url, cancellationToken);
             if (playlist != null)
-                target.Targets.Add(new ScheduledDownloadTarget { PlaylistId = playlist.Id });
+                Add(new ScheduledDownloadTarget { PlaylistId = playlist.Id });
             else
                 result.Warnings.Add($"Schedule {schedule.Name}: its playlist {url} is not in the library.");
         }
@@ -2139,7 +2180,7 @@ public class LibraryExportService : ILibraryExportService
         foreach (var path in schedule.TargetFolderPaths)
         {
             if (FolderIdOf(path, folders) is int folderId)
-                target.Targets.Add(new ScheduledDownloadTarget { FolderId = folderId });
+                Add(new ScheduledDownloadTarget { FolderId = folderId });
             else
                 result.Warnings.Add($"Schedule {schedule.Name}: its library folder {path} is not in the library.");
         }

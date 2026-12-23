@@ -64,14 +64,11 @@ public partial class TartubeImportService : ITartubeImportService
             }
 
             // Offload CPU-intensive JSON deserialization to background thread
+            var skipped = new List<string>();
             var export = await Task.Run(async () =>
             {
                 var jsonContent = await File.ReadAllTextAsync(filePath).ConfigureAwait(false);
-                return JsonSerializer.Deserialize<TartubeExport>(jsonContent, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true,
-                    AllowTrailingCommas = true
-                });
+                return JsonSerializer.Deserialize<TartubeExport>(jsonContent, TartubeJson.Options(skipped));
             }).ConfigureAwait(false);
 
             if (export == null)
@@ -82,6 +79,10 @@ public partial class TartubeImportService : ITartubeImportService
                     ErrorMessage = "Failed to parse JSON file"
                 };
             }
+
+            export.SkippedItems = [.. export.SkippedItems ?? [], .. skipped];
+            if (export.SkippedItems.Count > 0)
+                _logger?.LogWarning("{Count} items of the Tartube database could not be read: {Names}", export.SkippedItems.Count, string.Join(", ", export.SkippedItems.Take(100)));
 
             _logger?.LogInformation("Successfully loaded Tartube export (version {Version})", export.ScriptVersion);
 
@@ -196,7 +197,18 @@ public partial class TartubeImportService : ITartubeImportService
         // Offload CPU-intensive tree traversal to background thread to avoid blocking UI
         var finder = new TartubeFileFinder(options.TartubeDownloadsPath,
             TartubeFolderTree.Build(data.Export.DbDict, options.SystemFoldersToSkip));
-        await Task.Run(() => CountMediaObjects(data.Export.DbDict, null, options, stats, finder)).ConfigureAwait(false);
+        await Task.Run(() =>
+        {
+            var downloaded = new List<TartubeVideoEntry>();
+            CountMediaObjects(data.Export.DbDict, null, options, stats, downloaded);
+            if (string.IsNullOrEmpty(options.TartubeDownloadsPath))
+                return;
+
+            // Looked for as the import does
+            finder.Reserve(downloaded);
+            stats.FilesFound = downloaded.Count(entry => finder.Find([entry]) != null);
+            stats.FilesMissing = downloaded.Count - stats.FilesFound;
+        }).ConfigureAwait(false);
         if (options.ImportFolders)
         {
             stats.TotalFolders = TartubeFolderTree.Build(data.Export.DbDict, options.SystemFoldersToSkip).Folders.Count;
@@ -212,7 +224,7 @@ public partial class TartubeImportService : ITartubeImportService
     /// Recursively count all media objects - runs synchronously on background thread (called via Task.Run)
     /// </summary>
     private static void CountMediaObjects(Dictionary<string, TartubeMediaObject>? dbDict, TartubeMediaObject? parent, ImportOptions options,
-        ImportStatistics stats, TartubeFileFinder finder)
+        ImportStatistics stats, List<TartubeVideoEntry> downloaded)
     {
         if (dbDict == null) return;
 
@@ -229,14 +241,8 @@ public partial class TartubeImportService : ITartubeImportService
                     stats.CountMarks(TartubeDataMapper.MarksOf(obj));
                 }
 
-                // Looked for as the import does
-                if (obj.DlFlag == true && !string.IsNullOrEmpty(options.TartubeDownloadsPath))
-                {
-                    if (finder.Find([new TartubeVideoEntry(obj, parent)]) != null)
-                        stats.FilesFound++;
-                    else
-                        stats.FilesMissing++;
-                }
+                if (obj.DlFlag == true)
+                    downloaded.Add(new TartubeVideoEntry(obj, parent));
             }
             else if (obj.IsChannel)
             {
@@ -250,7 +256,7 @@ public partial class TartubeImportService : ITartubeImportService
             // Recursively count children
             if (obj.DbDict != null && obj.DbDict.Count > 0)
             {
-                CountMediaObjects(obj.DbDict, obj.IsContainer ? obj : parent, options, stats, finder);
+                CountMediaObjects(obj.DbDict, obj.IsContainer ? obj : parent, options, stats, downloaded);
             }
         }
     }
@@ -269,6 +275,9 @@ public partial class TartubeImportService : ITartubeImportService
         // NO TRANSACTION - commit each item immediately for incremental progress
         try
         {
+            NoteUnreadable(data.Export, stats);
+            await StoreFullPathsAsync(options);
+
             // Phase 1: First pass - collect all objects by type
             progress?.Report(new ImportProgress
             {
@@ -720,6 +729,7 @@ public partial class TartubeImportService : ITartubeImportService
             }
 
             _logger?.LogInformation("Found {Count} channel files to import", jsonFiles.Length);
+            await StoreFullPathsAsync(options);
 
             // Process each channel file individually (memory efficient - only one channel in memory at a time)
             for (int i = 0; i < jsonFiles.Length; i++)
@@ -749,6 +759,8 @@ public partial class TartubeImportService : ITartubeImportService
                         stats.Errors.Add($"Failed to load {fileName}: {channelResult.ErrorMessage}");
                         continue;
                     }
+
+                    NoteUnreadable(channelResult.Data.Export, stats);
 
                     // Import this channel using existing ImportAsync method
                     var idMapping = new TartubeIdMapping();  // Fresh mapping for each channel

@@ -76,6 +76,12 @@ public class ImportOptions
     public string? TartubeDownloadsPath { get; set; }
 
     /// <summary>
+    /// The app's download folder before the import, which paths of the library that are not full paths are in; null when
+    /// it is not known, then they are in Tartube's.
+    /// </summary>
+    public string? DownloadFolder { get; set; }
+
+    /// <summary>
     /// If true, channels/playlists/videos that already exist (by URL) are kept as they are; only what a video lacks
     /// (description, uploader, file, timestamps) is filled in.
     /// If false, update existing entries with new data
@@ -116,8 +122,8 @@ public class ImportOptions
     public HashSet<string> SystemFoldersToSkip { get; set; } = new(TartubeFolderTree.DefaultSystemFolders, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// If true, keep Tartube's favourite, bookmark, waiting (watch later), archive and new marks. Marks are only
-    /// ever turned on, also for videos that were imported before, so importing again brings back lost marks.
+    /// If true, keep Tartube's favourite, bookmark, waiting (watch later), archive and new marks. A video gets them once:
+    /// importing again leaves them as they were changed in Jo3ba since.
     /// </summary>
     public bool ImportUserMarks { get; set; } = true;
 }
@@ -179,6 +185,9 @@ public class ImportStatistics
     public int UpdatedVideos { get; set; }
     public int SkippedVideos { get; set; }
     public int FailedVideos { get; set; }
+
+    /// <summary>What names the items of Tartube's database that could not be read and were skipped.</summary>
+    public List<string> UnreadableItems { get; } = new();
 
     /// <summary>Tartube folders to import as library folders (system folders not counted).</summary>
     public int TotalFolders { get; set; }

@@ -105,6 +105,7 @@ public sealed record ImportSelection(IReadOnlySet<string> Keys, bool Videos)
     /// </summary>
     public void ApplyTo(LibraryExport export)
     {
+        export.IsPart = true;
         var places = new Places(export);
         bool HasFolder(string? path) => string.IsNullOrWhiteSpace(path) || Keys.Contains(FolderKey(path));
 

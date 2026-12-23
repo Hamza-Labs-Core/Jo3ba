@@ -32,6 +32,10 @@ public class TartubeExport
     /// </summary>
     [JsonPropertyName("db_dict")]
     public Dictionary<string, TartubeMediaObject> DbDict { get; set; } = new();
+
+    /// <summary>What names the items that could not be read, written by convert_tartube_db.py and added to when the file is read.</summary>
+    [JsonPropertyName("skipped_items")]
+    public List<string>? SkippedItems { get; set; }
 }
 
 /// <summary>
@@ -275,7 +279,7 @@ public class TartubeMediaObject
     /// </summary>
     public TimeSpan? GetDurationTimeSpan()
     {
-        if (Duration == null) return null;
+        if (Duration is null or < 0) return null;
         return TimeSpan.FromSeconds(Duration.Value);
     }
 }

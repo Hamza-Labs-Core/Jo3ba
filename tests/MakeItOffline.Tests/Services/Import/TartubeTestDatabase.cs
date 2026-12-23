@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.Import;
 using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
@@ -51,6 +52,9 @@ internal sealed class TartubeTestDatabase : IDisposable
         File.WriteAllText(file, file.EndsWith(".json", StringComparison.Ordinal) ? "{}" : "media");
     }
 
+    /// <summary>The app's settings, whose download folder an import changes; null for none.</summary>
+    public ISettingsService? Settings { get; set; }
+
     public async Task<ImportStatistics> ImportAsync(Action<ImportOptions>? change = null)
     {
         var options = new ImportOptions { TartubeDownloadsPath = Downloads };
@@ -71,7 +75,8 @@ internal sealed class TartubeTestDatabase : IDisposable
     }
 
     private TartubeImportCoordinator Coordinator(MakeItOfflineDbContext context) => new(new TartubeImportService(
-        context, new ChannelRepository(Factory), new PlaylistRepository(Factory), new VideoRepository(Factory), new TartubeDataMapper()));
+        context, new ChannelRepository(Factory), new PlaylistRepository(Factory), new VideoRepository(Factory), new TartubeDataMapper()),
+        settingsService: Settings);
 
     private static void Run(params string[] arguments)
     {

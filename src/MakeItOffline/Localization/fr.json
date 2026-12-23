@@ -1168,7 +1168,7 @@
   "ImportWizard.Warnings2": "⚠ Avertissements :",
   "ImportWizard.TartubeSFoldersSuchAs": "Les dossiers Tartube comme Musique ou Science deviennent des dossiers de bibliothèque avec leurs chaînes. Les fichiers sur le disque ne sont pas déplacés.",
   "ImportWizard.ImportFoldersAsLibraryFolders": "Importer les dossiers (comme dossiers de bibliothèque)",
-  "ImportWizard.KeepsTartubeSFavouriteBookmark": "Conserve les marques Tartube favori, signet, en attente (à regarder plus tard), archivé et nouveau. Réimporter ajoute des marques aux vidéos déjà importées et n'en retire jamais.",
+  "ImportWizard.KeepsTartubeSFavouriteBookmark": "Conserve les marques Tartube favori, signet, en attente (à regarder plus tard), archivé et nouveau. Chaque vidéo les reçoit une seule fois ; réimporter ne change pas les marques que vous avez ajoutées ou retirées dans Jo3ba.",
   "ImportWizard.ImportFavouritesBookmarksWatchLater": "Importer favoris, signets, à regarder plus tard et archives",
   "ImportWizard.ImportVideos": "Importer les vidéos",
   "ImportWizard.ImportPlaylists": "Importer les playlists",

@@ -381,4 +381,40 @@ public sealed class LibraryTidyScopeTests : IDisposable
         found.Should().Be(50_000);
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3), "walking all names for each folder takes far longer");
     }
+
+    [Fact]
+    public async Task WhatIsSavedWithAMarkedVideosFile_ShouldStay()
+    {
+        var talks = await AddChannelAsync("talks");
+        await AddVideoAsync("Shared", talks.Id);
+        // Marked as not downloaded: its file stays on disk, and with it what was saved with it
+        var marked = await AddVideoAsync("Shared", extension: ".webm");
+        await using (var context = _factory.CreateDbContext())
+        {
+            var video = await context.Videos.SingleAsync(v => v.Id == marked.Id);
+            (video.UnlinkedFilePath, video.FilePath, video.Status) = (video.FilePath, null, DownloadStatus.Queued);
+            await context.SaveChangesAsync();
+        }
+
+        // On its own its file has no video, so only the library says that the description can be its
+        File.Delete(Path.Combine(_library, "Shared.webm"));
+
+        var plan = await Service().ScanAsync(DeleteDescriptions, scope: new TidyScope(TidyScopeKind.Channel, talks.Id, "talks"));
+
+        Changed(plan).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ARelativePath_ShouldBeLookedForInTheDownloadFolder()
+    {
+        var talks = await AddChannelAsync("talks");
+        var video = await AddVideoAsync("Talk", talks.Id);
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Id == video.Id).ExecuteUpdateAsync(set => set.SetProperty(v => v.FilePath, "Talk.mp4"));
+
+        var plan = await Service().ScanAsync(DeleteDescriptions with { CheckMissingFiles = true });
+
+        plan.Items.Should().NotContain(i => i.Kind == TidyItemKind.FileMissing);
+        Changed(plan).Should().Equal("Talk.description");
+    }
 }

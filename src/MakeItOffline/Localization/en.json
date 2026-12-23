@@ -1168,7 +1168,7 @@
   "ImportWizard.Warnings2": "⚠ Warnings:",
   "ImportWizard.TartubeSFoldersSuchAs": "Tartube's folders such as Music or Science become library folders with their channels in them. Files on disk are not moved.",
   "ImportWizard.ImportFoldersAsLibraryFolders": "Import folders (as library folders)",
-  "ImportWizard.KeepsTartubeSFavouriteBookmark": "Keeps Tartube's favourite, bookmark, waiting (watch later), archive and new marks. Importing again adds marks to videos imported before and never removes one.",
+  "ImportWizard.KeepsTartubeSFavouriteBookmark": "Keeps Tartube's favourite, bookmark, waiting (watch later), archive and new marks. Each video gets them once; importing again does not change marks you set or removed in Jo3ba.",
   "ImportWizard.ImportFavouritesBookmarksWatchLater": "Import favourites, bookmarks, watch-later and archive marks",
   "ImportWizard.ImportVideos": "Import videos",
   "ImportWizard.ImportPlaylists": "Import playlists",

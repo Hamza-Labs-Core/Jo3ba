@@ -67,6 +67,10 @@ public class LibraryExport
     [JsonIgnore]
     public bool NamesOnly { get; set; }
 
+    /// <summary>Only a part of the file was chosen: a schedule the library has keeps its other targets.</summary>
+    [JsonIgnore]
+    public bool IsPart { get; set; }
+
     /// <summary>Videos such a list names without an address or a file; they cannot be imported.</summary>
     [JsonIgnore]
     public int VideosWithoutAddress { get; set; }
@@ -186,6 +190,15 @@ public class ExportVideo
     public Data.DownloadStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
+
+    /// <summary>When Jo3ba got a file that was downloaded earlier (<see cref="Video.FileAddedAt"/>).</summary>
+    public DateTime? FileAddedAt { get; set; }
+
+    /// <summary>When Tartube's marks were taken over (<see cref="Video.TartubeMarksAt"/>).</summary>
+    public DateTime? TartubeMarksAt { get; set; }
+
+    /// <summary>When it was marked as not downloaded (<see cref="Video.MarkedNotDownloadedAt"/>).</summary>
+    public DateTime? MarkedNotDownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
     public string? WarningMessage { get; set; }
     public bool IsFavorite { get; set; }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Models.Import;
@@ -29,6 +30,11 @@ public sealed class TartubeFileFinder
     /// <summary>A piece yt-dlp downloads before joining video and audio: "title.f137.mp4".</summary>
     private static readonly Regex FormatPiece = new(@"\.f\d+(-\d+)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex Brackets = new(@"\[([\w-]+)\]", RegexOptions.Compiled);
+
+    /// <summary>Lower-case, capitalized or upper-case words, joined by - or _.</summary>
+    private static readonly Regex OrdinaryWords = new("^(?:[A-Z]?[a-z]*|[A-Z]+)(?:[-_]+(?:[A-Z]?[a-z]*|[A-Z]+))*$", RegexOptions.Compiled);
+
     private static readonly StringComparer Names =
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
@@ -39,6 +45,9 @@ public sealed class TartubeFileFinder
     private readonly Dictionary<string, Dictionary<string, string>> _folders = new(Names);
     private readonly Dictionary<string, TartubeMediaObject> _stored = new(Names);
     private readonly Dictionary<string, int> _linked = new(Names);
+    private readonly HashSet<string> _wanted = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, List<string>>> _ids = new(Names);
+    private int _longestId;
 
     public TartubeFileFinder(string? downloadsPath, TartubeFolderTree? tree = null)
     {
@@ -46,12 +55,17 @@ public sealed class TartubeFileFinder
         _tree = tree;
     }
 
-    /// <summary>Notes which files Tartube's own names already give to a video, so no other video gets them by its ID.</summary>
+    /// <summary>
+    /// Call first, with every video that will be looked for. Notes which files Tartube's own names already give to a
+    /// video, so no other video gets them by its ID; one with an address comes before its copy without one.
+    /// </summary>
     public void Reserve(IEnumerable<TartubeVideoEntry> videos)
     {
-        foreach (var entry in videos)
+        foreach (var entry in videos.Where(v => v.Video.DlFlag == true).OrderBy(v => string.IsNullOrWhiteSpace(v.Video.Source)))
         {
-            if (entry.Video.DlFlag == true && ByStoredName(entry) is { } file)
+            if (IdOf(entry.Video) is { } id && _wanted.Add(id))
+                _longestId = Math.Max(_longestId, id.Length);
+            if (ByStoredName(entry) is { } file)
                 _stored.TryAdd(Key(file), entry.Video);
         }
     }
@@ -72,9 +86,17 @@ public sealed class TartubeFileFinder
     /// <summary>Whether the file was already given to a video in this import that has no row yet.</summary>
     public bool IsTakenNow(string path) => _linked.TryGetValue(Key(path), out var id) && id == NewRow;
 
-    /// <summary>Whether Tartube's stored names give this file to a video that is none of <paramref name="copies"/>.</summary>
+    /// <summary>
+    /// Whether Tartube's stored names give this file to a video that is none of <paramref name="copies"/>, and to none of these.
+    /// </summary>
     public bool BelongsToAnother(string path, IReadOnlyList<TartubeVideoEntry> copies) =>
-        _stored.TryGetValue(Key(path), out var owner) && copies.All(c => !ReferenceEquals(c.Video, owner));
+        _stored.TryGetValue(Key(path), out var owner) && copies.All(c => !ReferenceEquals(c.Video, owner)) &&
+        !copies.Any(c => c.Video.DlFlag == true && ByStoredName(c) is { } own && Names.Equals(Key(own), Key(path)));
+
+    /// <summary>Whether the video is a copy without an address of one that has an address and the same file.</summary>
+    public bool IsCopyWithoutAddress(TartubeVideoEntry entry) =>
+        string.IsNullOrWhiteSpace(entry.Video.Source) && entry.Video.DlFlag == true && ByStoredName(entry) is { } file &&
+        _stored.TryGetValue(Key(file), out var owner) && !string.IsNullOrWhiteSpace(owner.Source);
 
     /// <summary>
     /// The file of a video that Tartube says is downloaded. A video can be in Tartube more than once; the first copy
@@ -107,17 +129,6 @@ public sealed class TartubeFileFinder
         return string.IsNullOrWhiteSpace(folder) ? null : folder;
     }
 
-    /// <summary>A path inside Tartube's downloads folder without that folder, else the whole path.</summary>
-    public string ToStore(string path)
-    {
-        if (_downloadsPath == null)
-            return path;
-        var relative = Path.GetRelativePath(_downloadsPath, path);
-        return Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            ? path
-            : relative;
-    }
-
     private string Key(string path) => Path.GetFullPath(VideoPlayerService.ResolveVideoFilePath(path, _downloadsPath)!);
 
     private string? ByStoredName(TartubeVideoEntry entry)
@@ -145,13 +156,13 @@ public sealed class TartubeFileFinder
             stems = new[] { video.Name, video.Nickname }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!).ToArray();
         }
 
-        if (whole != null && MediaFileTypes.IsMedia(whole) && files.TryGetValue(whole, out var exact))
+        if (whole != null && MediaFileTypes.IsMedia(whole) && files.TryGetValue(OneForm(whole), out var exact))
             return exact;
         foreach (var stem in stems)
         {
             foreach (var extension in MediaFileTypes.All)
             {
-                if (files.TryGetValue(stem + extension, out var other))
+                if (files.TryGetValue(OneForm(stem) + extension, out var other))
                     return other;
             }
         }
@@ -159,42 +170,78 @@ public sealed class TartubeFileFinder
         return null;
     }
 
-    private string? ById(TartubeVideoEntry entry, Func<string, bool> free)
-    {
-        var id = string.IsNullOrWhiteSpace(entry.Video.Vid)
-            ? DuplicateDetectionService.ExtractId(entry.Video.Source)
-            : entry.Video.Vid.Trim();
-        if (id == null || id.Length < ShortestId)
-            return null;
+    private string? ById(TartubeVideoEntry entry, Func<string, bool> free) =>
+        IdOf(entry.Video) is { } id && FolderOf(entry.Parent) is { } folder && IdsIn(folder).TryGetValue(id, out var files)
+            ? files.FirstOrDefault(free)
+            : null;
 
-        return FilesIn(FolderOf(entry.Parent))
-            .Where(f => MediaFileTypes.IsMedia(f.Key) && HasId(Path.GetFileNameWithoutExtension(f.Key), id) && free(f.Value))
-            .OrderBy(f => f.Key, StringComparer.Ordinal)
-            .Select(f => f.Value)
-            .FirstOrDefault();
+    private static string? IdOf(TartubeMediaObject video)
+    {
+        var id = string.IsNullOrWhiteSpace(video.Vid) ? DuplicateDetectionService.ExtractId(video.Source) : video.Vid.Trim();
+        return id == null || id.Length < ShortestId ? null : id;
+    }
+
+    /// <summary>The media files of a folder by the ID in their name, by name; the names are read once for all videos.</summary>
+    private Dictionary<string, List<string>> IdsIn(string folder)
+    {
+        if (_ids.TryGetValue(folder, out var known))
+            return known;
+
+        var ids = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var (name, path) in FilesIn(folder).Where(f => MediaFileTypes.IsMedia(f.Key)).OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            if (IdIn(Path.GetFileNameWithoutExtension(name)) is not { } id)
+                continue;
+            if (!ids.TryGetValue(id, out var files))
+                ids[id] = files = [];
+            files.Add(path);
+        }
+
+        return _ids[folder] = ids;
     }
 
     /// <summary>
-    /// Whether the name holds the ID as a whole, in the forms yt-dlp and youtube-dl write: "Title [ID]", "Title-ID",
-    /// "Title.ID" or "ID". Letters around it make it another word; a piece of an unfinished download does not count.
+    /// The ID of one of Tartube's videos that the name of a file holds, in the forms yt-dlp and youtube-dl write:
+    /// "Title [ID]", "Title-ID", "Title.ID" or "ID". Without brackets it must be a whole token that can be no ordinary
+    /// word or date, and the only one; an ID in brackets always comes first. A piece of an unfinished download has none.
     /// </summary>
-    private static bool HasId(string name, string id)
+    private string? IdIn(string name)
     {
         if (FormatPiece.IsMatch(name))
-            return false;
-        for (var at = name.IndexOf(id, StringComparison.Ordinal); at >= 0; at = name.IndexOf(id, at + 1, StringComparison.Ordinal))
+            return null;
+        // yt-dlp puts the ID last: one before it is part of the title
+        var inBrackets = Brackets.Matches(name).Select(m => m.Groups[1].Value).LastOrDefault(id => _wanted.Contains(id) || (id.Length == 11 && !IsOrdinary(id)));
+        if (inBrackets != null)
+            return _wanted.Contains(inBrackets) ? inBrackets : null;
+
+        var wanted = _wanted.GetAlternateLookup<ReadOnlySpan<char>>();
+        string? found = null;
+        for (var start = 0; start <= name.Length - ShortestId; start++)
         {
-            var end = at + id.Length;
-            var startsFree = at == 0 || !(char.IsLetterOrDigit(name[at - 1]) || name[at - 1] == '_');
-            var endsFree = end == name.Length || !(char.IsLetterOrDigit(name[end]) || name[end] is '_' or '-');
-            if (startsFree && endsFree)
-                return true;
+            if (start > 0 && (char.IsLetterOrDigit(name[start - 1]) || name[start - 1] == '_'))
+                continue;
+            for (var end = start + ShortestId; end <= Math.Min(name.Length, start + _longestId); end++)
+            {
+                if (end < name.Length && (char.IsLetterOrDigit(name[end]) || name[end] is '_' or '-'))
+                    continue;
+                if (!wanted.TryGetValue(name.AsSpan(start, end - start), out var id) || IsOrdinary(id) || id == found)
+                    continue;
+                if (found != null)
+                    return null;
+                found = id;
+            }
         }
 
-        return false;
+        return found;
     }
 
-    /// <summary>The files directly in a folder, by name; empty when it cannot be read.</summary>
+    /// <summary>Whether an ID could as well be words ("self-titled", "Programming") or a date or other short number.</summary>
+    private static bool IsOrdinary(string id) => id.All(char.IsAsciiDigit) ? id.Length < 9 : OrdinaryWords.IsMatch(id);
+
+    /// <summary>
+    /// The files directly in a folder, by name; empty when it cannot be read. macOS and Windows may write an accent as a
+    /// sign of its own: the names are compared in one form, and the paths keep the name the disk has.
+    /// </summary>
     private Dictionary<string, string> FilesIn(string? folder)
     {
         if (folder == null)
@@ -208,7 +255,7 @@ public sealed class TartubeFileFinder
             if (Directory.Exists(folder))
             {
                 foreach (var file in Directory.EnumerateFiles(folder))
-                    files.TryAdd(Path.GetFileName(file), file);
+                    files.TryAdd(OneForm(Path.GetFileName(file)), file);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -219,12 +266,25 @@ public sealed class TartubeFileFinder
         return _folders[folder] = files;
     }
 
+    private static string OneForm(string name)
+    {
+        try
+        {
+            return name.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            // Not valid Unicode, which a file name can be
+            return name;
+        }
+    }
+
     private TartubeFoundFile? Describe(string path)
     {
         try
         {
             var folder = Path.GetDirectoryName(path)!;
-            var stem = Path.GetFileNameWithoutExtension(path);
+            var stem = OneForm(Path.GetFileNameWithoutExtension(path));
             var beside = FilesIn(folder);
             var thumbnail = ThumbnailExtensions.Select(e => beside.GetValueOrDefault(stem + e)).FirstOrDefault(f => f != null)
                             ?? ThumbnailExtensions.Select(e => FilesIn(Path.Combine(folder, ".thumbs")).GetValueOrDefault(stem + e)).FirstOrDefault(f => f != null);

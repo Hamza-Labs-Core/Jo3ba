@@ -378,4 +378,25 @@ public sealed class TemporaryVideosTests : IDisposable
         File.Exists(outside).Should().BeTrue();
         File.Exists(inside).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ATemporaryDownloadOfAMarkedVideo_ShouldLeaveTheFileItHadKnown()
+    {
+        var own = MakeFile(Path.Combine(_downloads, "Own.mp4"));
+        var file = MakeFile(Path.Combine(TemporaryFolder, "Talk.mp4"));
+        var video = await AddAsync("Talk", null, change: v => (v.UnlinkedFilePath, v.Status) = (own, DownloadStatus.Queued));
+        await using (var context = _factory.CreateDbContext())
+        {
+            // As the download service saves a finished temporary download
+            var saved = await context.Videos.SingleAsync(v => v.Id == video.Id);
+            (saved.TemporaryEntry, saved.IsTemporary) = (TemporaryVideos.EntryOf(saved), true);
+            (saved.FilePath, saved.Status) = (file, DownloadStatus.Complete);
+            await context.SaveChangesAsync();
+        }
+
+        await _temporary.EmptyAsync();
+
+        (await FindAsync(video.Id))!.Should().BeEquivalentTo(new { FilePath = (string?)null, UnlinkedFilePath = own, Status = DownloadStatus.Queued });
+        File.Exists(own).Should().BeTrue();
+    }
 }

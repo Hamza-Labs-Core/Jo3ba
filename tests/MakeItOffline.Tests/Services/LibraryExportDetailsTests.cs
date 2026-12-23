@@ -221,4 +221,104 @@ public sealed class LibraryExportDetailsTests : IDisposable
         kept.IsMissing.Should().BeTrue();
         kept.ClipOfVideoId.Should().Be(5);
     }
+
+    private async Task<Video> MergedAsync(Action<Video> source, Action<Video> target)
+    {
+        var from = Video("aaaaaaaaaaa", "Talk");
+        source(from);
+        await using (var context = _source.CreateDbContext())
+        {
+            context.Videos.Add(from);
+            await context.SaveChangesAsync();
+        }
+
+        var to = Video("aaaaaaaaaaa", "Talk");
+        target(to);
+        await using (var context = _target.CreateDbContext())
+        {
+            context.Videos.Add(to);
+            await context.SaveChangesAsync();
+        }
+
+        await RoundTripAsync(ImportMergeStrategy.Merge);
+        await using var check = _target.CreateDbContext();
+        return await check.Videos.AsNoTracking().SingleAsync();
+    }
+
+    private static void HasFile(Video video) => (video.FilePath, video.Status, video.DownloadedAt, video.FileSizeBytes) = ("C:/Videos/Talk.mp4", DownloadStatus.Complete, Day, 7);
+
+    private static void IsMarked(Video video) => (video.UnlinkedFilePath, video.Status) = ("C:/Videos/Mine.mp4", DownloadStatus.Queued);
+
+    [Fact]
+    public async Task AMerge_ShouldKeepADownloadedVideoDownloaded()
+    {
+        foreach (var status in new[] { DownloadStatus.Queued, DownloadStatus.Downloading, DownloadStatus.Failed })
+        {
+            await using (var context = _source.CreateDbContext())
+                await context.Videos.ExecuteDeleteAsync();
+            await using (var context = _target.CreateDbContext())
+                await context.Videos.ExecuteDeleteAsync();
+
+            (await MergedAsync(v => v.Status = status, HasFile)).Should().BeEquivalentTo(new { FilePath = "C:/Videos/Talk.mp4", Status = DownloadStatus.Complete });
+        }
+    }
+
+    [Fact]
+    public async Task AMerge_ShouldTakeTheFileWithTheStatus() =>
+        (await MergedAsync(HasFile, _ => { })).Should().BeEquivalentTo(new
+        {
+            FilePath = "C:/Videos/Talk.mp4",
+            Status = DownloadStatus.Complete,
+            DownloadedAt = Day,
+            FileSizeBytes = 7L
+        });
+
+    [Fact]
+    public async Task AMerge_ShouldLeaveAVideoMarkedAsNotDownloadedSo() =>
+        (await MergedAsync(HasFile, IsMarked)).Should().BeEquivalentTo(new
+        {
+            FilePath = (string?)null,
+            UnlinkedFilePath = "C:/Videos/Mine.mp4",
+            Status = DownloadStatus.Queued,
+            DownloadedAt = (DateTime?)null
+        });
+
+    [Fact]
+    public async Task AMerge_ShouldNotCallAMarkedVideoOfTheFileNotDownloaded_WhenTheLibraryHasIt() =>
+        (await MergedAsync(IsMarked, HasFile)).Should().BeEquivalentTo(new
+        {
+            FilePath = "C:/Videos/Talk.mp4",
+            UnlinkedFilePath = (string?)null,
+            Status = DownloadStatus.Complete
+        });
+
+    [Fact]
+    public async Task ImportingAPartOfAFile_ShouldOnlyAddToTheTargetsOfASchedule()
+    {
+        foreach (var (factory, names) in new[] { (_source, new[] { "A", "B" }), (_target, new[] { "B", "C" }) })
+        {
+            await using var context = factory.CreateDbContext();
+            var schedule = new ScheduledDownload { Name = "Nightly", NextRunTime = DateTime.UtcNow.AddDays(1) };
+            foreach (var name in names)
+                schedule.Targets.Add(new ScheduledDownloadTarget { Channel = new Channel { Name = name, Url = $"https://www.youtube.com/@{name}", CreatedAt = Day } });
+            context.ScheduledDownloads.Add(schedule);
+            await context.SaveChangesAsync();
+        }
+
+        var file = System.IO.Path.GetTempFileName();
+        try
+        {
+            await using (var stream = File.Create(file))
+                await Service(_source).ExportLibraryToStreamAsync(stream, includeSettings: false);
+            var selection = new MakeItOffline.Avalonia.Services.Import.ImportSelection(new HashSet<string> { "channel:https://www.youtube.com/@A" }, true);
+            (await Service(_target).ImportLibraryAsync(file, ImportMergeStrategy.Merge, selection)).Success.Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        await using var check = _target.CreateDbContext();
+        (await check.ScheduledDownloads.SelectMany(s => s.Targets).Select(t => t.Channel!.Name).ToListAsync()).Should().BeEquivalentTo("A", "B", "C");
+    }
 }

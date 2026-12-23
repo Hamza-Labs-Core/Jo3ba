@@ -956,7 +956,7 @@ public partial class DownloadService
             }
 
             DownloadArchive.ApplyBesideVideos(options, _settings.Download, item);
-            ApplyRedownload(options, item);
+            ApplyRedownload(options, item, videoEntity);
 
             // Typed output templates need the video's final folder.
             ApplyTypeOutputs(options, profile, fileNames, options.Output ?? currentOutput);
@@ -1689,7 +1689,7 @@ public partial class DownloadService
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item);
-                    ApplyRedownload(mirrorOptions, item);
+                    ApplyRedownload(mirrorOptions, item, videoEntity);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyPickedChoices(mirrorOptions, item, _logger);
                     ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);

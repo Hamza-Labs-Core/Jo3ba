@@ -156,7 +156,7 @@ public sealed class TartubeRealDatabaseTests : IDisposable
         for (var i = 0; i < SongTypes.Length; i++)
         {
             videos[$"Song {i}"].Status.Should().Be(DownloadStatus.Complete);
-            videos[$"Song {i}"].FilePath.Should().Be(Path.Combine("Music", "Songs", $"Song {i}{SongTypes[i]}"));
+            videos[$"Song {i}"].FilePath.Should().Be(Path.Combine(_tartube.Downloads, "Music", "Songs", $"Song {i}{SongTypes[i]}"));
         }
     }
 
@@ -203,12 +203,12 @@ public sealed class TartubeRealDatabaseTests : IDisposable
         var stats = await ImportAsync();
 
         var videos = await VideosAsync();
-        videos["A long talk about history, Part 1"].FilePath.Should().Be(Path.Combine("Talks", "A long talk about history, Part 1.mp4"));
+        videos["A long talk about history, Part 1"].FilePath.Should().Be(Path.Combine(_tartube.Downloads, "Talks", "A long talk about history, Part 1.mp4"));
         videos["A long talk about history, Part 2"].FilePath.Should().BeNull("the only file with a similar title is Part 1's, and its own is unfinished");
         videos["A long talk about history, Part 2"].Status.Should().Be(DownloadStatus.Queued, "Tartube's flag alone is not trusted");
-        videos["Renamed talk"].FilePath.Should().Be(Path.Combine("Talks", "New name [talkpart_03].mkv"));
-        videos["Other type"].FilePath.Should().Be(Path.Combine("Talks", "Other type.mkv"), "Tartube's player tries other types too");
-        videos["Not downloaded"].FilePath.Should().Be(Path.Combine("Both", "Not downloaded.mp4"), "the copy in the playlist has the file");
+        videos["Renamed talk"].FilePath.Should().Be(Path.Combine(_tartube.Downloads, "Talks", "New name [talkpart_03].mkv"));
+        videos["Other type"].FilePath.Should().Be(Path.Combine(_tartube.Downloads, "Talks", "Other type.mkv"), "Tartube's player tries other types too");
+        videos["Not downloaded"].FilePath.Should().Be(Path.Combine(_tartube.Downloads, "Both", "Not downloaded.mp4"), "the copy in the playlist has the file");
         videos.Values.Where(v => v.FilePath != null).Select(v => v.FilePath).Should().OnlyHaveUniqueItems();
         stats.FilesMissing.Should().Be(1);
     }
@@ -231,8 +231,8 @@ public sealed class TartubeRealDatabaseTests : IDisposable
         await using var context = _tartube.Factory.CreateDbContext();
         var videos = await context.Videos.Include(v => v.Folder).Where(v => v.Url == "").OrderBy(v => v.Title).ToListAsync();
         videos.Select(v => (v.Title, v.FilePath, v.Status, v.Folder!.Name)).Should().Equal(
-            ("Holiday 1", Path.Combine("Unsorted Videos", "Holiday 1.mp4"), DownloadStatus.Complete, "Unsorted Videos"),
-            ("Holiday 2", Path.Combine("Unsorted Videos", "Holiday 2.mp3"), DownloadStatus.Complete, "Unsorted Videos"));
+            ("Holiday 1", Path.Combine(_tartube.Downloads, "Unsorted Videos", "Holiday 1.mp4"), DownloadStatus.Complete, "Unsorted Videos"),
+            ("Holiday 2", Path.Combine(_tartube.Downloads, "Unsorted Videos", "Holiday 2.mp3"), DownloadStatus.Complete, "Unsorted Videos"));
         videos.Should().OnlyContain(v => !v.ShowDownloadAction, "there is nowhere to download it from");
         stats.Warnings.Should().ContainSingle(w => w.StartsWith("1 videos have no address"));
     }
@@ -287,7 +287,9 @@ public sealed class TartubeRealDatabaseTests : IDisposable
         var videos = await VideosAsync();
         await new VideoStateService(_tartube.Factory).SetDownloadedAsync([videos["Song 0"].Id], downloaded: false);
         await ChangeAsync("Song 1", v => (v.FileRemovedAt, v.FilePath) = (DateTime.UtcNow, null));
-        await ChangeAsync("Song 2", v => (v.FilePath, v.Description) = ("C:/moved/Song 2.opus", "Mine"));
+        Put("moved", "Song 2.opus");
+        var moved = Path.Combine(_tartube.Downloads, "moved", "Song 2.opus");
+        await ChangeAsync("Song 2", v => (v.FilePath, v.Description) = (moved, "Mine"));
         await ChangeAsync("Holiday 1", v => v.Description = "At the sea");
         await ChangeAsync("A long talk about history, Part 1", v =>
         {
@@ -304,7 +306,7 @@ public sealed class TartubeRealDatabaseTests : IDisposable
         videos["Song 0"].Should().BeEquivalentTo(new { FilePath = (string?)null, Status = DownloadStatus.Queued }, "it was marked as not downloaded");
         videos["Song 0"].UnlinkedFilePath.Should().NotBeNull();
         videos["Song 1"].FilePath.Should().BeNull("its file was removed on purpose");
-        videos["Song 2"].Should().BeEquivalentTo(new { FilePath = "C:/moved/Song 2.opus", Description = "Mine" });
+        videos["Song 2"].Should().BeEquivalentTo(new { FilePath = moved, Description = "Mine" });
         videos["Holiday 1"].Description.Should().Be("At the sea");
         videos["My title"].Timestamps.Should().Be("[]");
     }

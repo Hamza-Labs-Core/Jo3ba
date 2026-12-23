@@ -59,8 +59,11 @@ public class Video
         set
         {
             _filePath = value;
-            if (!string.IsNullOrEmpty(value))
-                UnlinkedFilePath = null;
+            // A temporary download goes again, and leaves the entry as it was
+            if (string.IsNullOrEmpty(value) || TemporaryEntry != TemporaryEntry.None)
+                return;
+            UnlinkedFilePath = null;
+            MarkedNotDownloadedAt = null;
         }
     }
 
@@ -69,6 +72,12 @@ public class Video
     /// downloaded links it again. Null otherwise. Added by SchemaRepair.
     /// </summary>
     public string? UnlinkedFilePath { get; set; }
+
+    /// <summary>
+    /// When the video was marked as not downloaded, until it has a file or is marked as downloaded: yt-dlp's archive
+    /// still lists it, and its next download must not be skipped for that. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? MarkedNotDownloadedAt { get; set; }
 
     public string? PartialFilePath { get; set; }  // Path to .part file for resume capability
     public long? FileSizeBytes { get; set; }
@@ -135,6 +144,18 @@ public class Video
 
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
+
+    /// <summary>
+    /// When Jo3ba got a file that was downloaded earlier (<see cref="DownloadedAt"/>), as an import does: auto-delete
+    /// counts from here, never from the old date. Null when both are the same. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? FileAddedAt { get; set; }
+
+    /// <summary>
+    /// When Tartube's marks were taken over. Another import leaves the marks alone, so one that was taken off in Jo3ba
+    /// does not come back. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? TartubeMarksAt { get; set; }
     public string? ErrorMessage { get; set; }
 
     /// <summary>

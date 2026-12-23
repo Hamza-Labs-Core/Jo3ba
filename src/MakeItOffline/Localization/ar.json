@@ -1168,7 +1168,7 @@
   "ImportWizard.Warnings2": "⚠ تحذيرات:",
   "ImportWizard.TartubeSFoldersSuchAs": "تصبح مجلدات Tartube مثل Music أو Science مجلدات مكتبة تحتوي قنواتها. لا تُنقل الملفات على القرص.",
   "ImportWizard.ImportFoldersAsLibraryFolders": "استيراد المجلدات (كمجلدات مكتبة)",
-  "ImportWizard.KeepsTartubeSFavouriteBookmark": "يحتفظ بعلامات Tartube للمفضلة والإشارة المرجعية والانتظار (المشاهدة لاحقًا) والأرشيف والجديد. الاستيراد مجددًا يضيف علامات إلى الفيديوهات المستوردة سابقًا ولا يزيل أيًا منها.",
+  "ImportWizard.KeepsTartubeSFavouriteBookmark": "يحتفظ بعلامات Tartube للمفضلة والإشارة المرجعية والانتظار (المشاهدة لاحقًا) والأرشيف والجديد. يحصل كل فيديو عليها مرة واحدة؛ والاستيراد مجددًا لا يغيّر العلامات التي وضعتها أو أزلتها في Jo3ba.",
   "ImportWizard.ImportFavouritesBookmarksWatchLater": "استيراد علامات المفضلة والإشارات المرجعية والمشاهدة لاحقًا والأرشيف",
   "ImportWizard.ImportVideos": "استيراد الفيديوهات",
   "ImportWizard.ImportPlaylists": "استيراد قوائم التشغيل",

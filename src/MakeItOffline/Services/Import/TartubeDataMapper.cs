@@ -96,9 +96,9 @@ public class TartubeDataMapper
         LivestreamFeedReader.ToStore(rss, defaultFeed) is { } feed && SubscriptionUrls.IsWebAddress(feed) ? feed : null;
 
     /// <summary>
-    /// Resolves the download folder Tartube uses for a channel, playlist or folder:
+    /// Resolves the download folder Tartube uses for a channel, playlist or folder, as its get_actual_dir() does:
     /// 1. <c>external_dir</c> when set (a full path outside Tartube's data folder);
-    /// 2. <c>master_dbid</c> when pointing to another container (follows chains, stops on loops or missing targets);
+    /// 2. the folder that the container <c>master_dbid</c> points to has in the folder tree, whatever that one uses itself;
     /// 3. otherwise the container's own position in the Tartube folder tree.
     /// </summary>
     public static TartubeResolvedDestination ResolveContainerFolder(
@@ -107,55 +107,27 @@ public class TartubeDataMapper
         TartubeFolderTree? tree = null,
         IReadOnlyList<string>? parentFolders = null)
     {
-        var visited = new HashSet<TartubeMediaObject>(ReferenceEqualityComparer.Instance) { source };
-        var current = source;
-
-        while (true)
+        string? reason = null;
+        if (!string.IsNullOrWhiteSpace(source.ExternalDir))
         {
-            if (!string.IsNullOrWhiteSpace(current.ExternalDir))
-            {
-                var externalPath = current.ExternalDir.Trim();
-                return ReferenceEquals(current, source)
-                    ? new TartubeResolvedDestination(externalPath, TartubeDestinationKind.ExternalDirectory)
-                    : new TartubeResolvedDestination(externalPath, TartubeDestinationKind.AlternativeContainer, current.DbId);
-            }
-
-            if (current.MasterDbId is { } masterDbId && masterDbId != current.DbId)
-            {
-                var target = tree?.ContainerByDbId(masterDbId);
-                if (target == null)
-                {
-                    var fallback = GetTreeFolder(source, tartubeDownloadsPath, parentFolders ?? tree?.DiskParentsOf(source));
-                    return new TartubeResolvedDestination(
-                        fallback,
-                        fallback == null ? TartubeDestinationKind.None : TartubeDestinationKind.FolderTree,
-                        FallbackReason: $"master_dbid {masterDbId} not found in Tartube export");
-                }
-
-                if (!visited.Add(target))
-                {
-                    var fallback = GetTreeFolder(source, tartubeDownloadsPath, parentFolders ?? tree?.DiskParentsOf(source));
-                    return new TartubeResolvedDestination(
-                        fallback,
-                        fallback == null ? TartubeDestinationKind.None : TartubeDestinationKind.FolderTree,
-                        FallbackReason: $"master_dbid cycle detected at dbid {masterDbId}");
-                }
-
-                current = target;
-                continue;
-            }
-
-            var effectiveParents = ReferenceEquals(current, source)
-                ? parentFolders ?? tree?.DiskParentsOf(source)
-                : tree?.DiskParentsOf(current);
-            var folder = GetTreeFolder(current, tartubeDownloadsPath, effectiveParents);
-            if (folder == null)
-                return new TartubeResolvedDestination(null, TartubeDestinationKind.None);
-
-            return ReferenceEquals(current, source)
-                ? new TartubeResolvedDestination(folder, TartubeDestinationKind.FolderTree)
-                : new TartubeResolvedDestination(folder, TartubeDestinationKind.AlternativeContainer, current.DbId);
+            var external = source.ExternalDir.Trim();
+            if (Path.IsPathFullyQualified(external))
+                return new TartubeResolvedDestination(external, TartubeDestinationKind.ExternalDirectory);
+            // "D:\Videos" in a database that came from Windows is no folder on Linux, nor the other way round
+            reason = $"external_dir {external} is not a folder of this system";
         }
+
+        if (source.MasterDbId is { } master && master != source.DbId)
+        {
+            var target = tree?.ContainerByDbId(master);
+            if (target != null && GetTreeFolder(target, tartubeDownloadsPath, tree!.DiskParentsOf(target)) is { } shared)
+                return new TartubeResolvedDestination(shared, TartubeDestinationKind.AlternativeContainer, master, reason);
+            if (target == null)
+                reason ??= $"master_dbid {master} not found in Tartube export";
+        }
+
+        var folder = GetTreeFolder(source, tartubeDownloadsPath, parentFolders ?? tree?.DiskParentsOf(source));
+        return new TartubeResolvedDestination(folder, folder == null ? TartubeDestinationKind.None : TartubeDestinationKind.FolderTree, FallbackReason: reason);
     }
 
     /// <summary>
@@ -205,7 +177,8 @@ public class TartubeDataMapper
         {
             var finder = new TartubeFileFinder(tartubeDownloadsPath, folderTree);
             TartubeVideoEntry[] entry = [new(source, parent)];
-            ApplyFile(video, entry, finder.Find(entry), finder, parent);
+            finder.Reserve(entry);
+            ApplyFile(video, entry, finder.Find(entry), finder, parent, DateTime.UtcNow);
         }
 
         return video;
@@ -232,7 +205,6 @@ public class TartubeDataMapper
             FileSizeBytes = source.FileSize,
             Duration = source.GetDurationTimeSpan(),
             Format = source.FileExt?.TrimStart('.').ToUpperInvariant(),
-            DownloadedAt = received,
             CreatedAt = received ?? DateTime.UtcNow,
             ChannelId = GetChannelId(parent, idMapping),
             Status = DownloadStatus.Queued,
@@ -272,27 +244,34 @@ public class TartubeDataMapper
 
     /// <summary>
     /// Gives the video the file found for it, or notes that Tartube's file is not there: Tartube's downloaded flag
-    /// alone never makes a video downloaded.
+    /// alone never makes a video downloaded. The library shows the date Tartube got the file, and auto-delete counts
+    /// from <paramref name="now"/>, when Jo3ba got it.
     /// </summary>
-    public void ApplyFile(Video video, IReadOnlyList<TartubeVideoEntry> copies, TartubeFoundFile? file, TartubeFileFinder finder, TartubeMediaObject? parent)
+    public void ApplyFile(Video video, IReadOnlyList<TartubeVideoEntry> copies, TartubeFoundFile? file, TartubeFileFinder finder,
+        TartubeMediaObject? parent, DateTime now)
     {
         if (file != null)
         {
-            video.FilePath = finder.ToStore(file.Path);
+            if (!AppPaths.SameStoredPath(video.FilePath, file.Path))
+                video.FileAddedAt = now;
+            // Always the full path: the app's download folder may change
+            video.FilePath = file.Path;
             video.FileSizeBytes = file.SizeBytes;
             video.Format = Path.GetExtension(file.Path).TrimStart('.').ToUpperInvariant();
             video.Status = DownloadStatus.Complete;
             video.ErrorMessage = null;
             video.ThumbnailFilePath = file.Thumbnail ?? video.ThumbnailFilePath;
             video.InfoJsonPath = file.InfoJson ?? video.InfoJsonPath;
-            video.DownloadedAt ??= copies.Select(c => c.Video.GetReceiveDateTime()).FirstOrDefault(d => d != null) ?? DateTime.UtcNow;
+            video.DownloadedAt ??= copies.Select(c => c.Video.GetReceiveDateTime()).FirstOrDefault(d => d != null) ?? now;
+            video.FileRemovedAt = null;
+            if (video.MissingReason == MissingVideoDetector.MissingOnDiskReason)
+                (video.IsMissing, video.MissingDetectedAt, video.MissingReason) = (false, null, null);
             _logger?.LogDebug("Tartube video {DbId}: file {Path}", copies[0].Video.DbId, file.Path);
             return;
         }
 
         var folder = finder.FolderOf(parent);
-        video.FilePath = null;
-        video.Status = DownloadStatus.Queued;
+        TakeFileAway(video);
         video.ErrorMessage = $"File not found in Tartube's folder: {folder ?? "(unknown)"}";
         if (copies.Any(c => c.Video.MissingFlag == true))
         {
@@ -304,6 +283,30 @@ public class TartubeDataMapper
         _logger?.LogWarning("Tartube video {DbId} ({Title}) is downloaded in Tartube, but its file is not in {Folder}",
             copies[0].Video.DbId, video.Title, folder);
     }
+
+    /// <summary>The video has no file; what was recorded with it goes too.</summary>
+    public static void TakeFileAway(Video video)
+    {
+        if (!string.IsNullOrEmpty(video.FilePath))
+            (video.FileSizeBytes, video.ThumbnailFilePath, video.InfoJsonPath) = (null, null, null);
+        video.FilePath = null;
+        video.DownloadedAt = null;
+        video.FileAddedAt = null;
+        video.Status = DownloadStatus.Queued;
+    }
+
+    /// <summary>
+    /// Whether an earlier version of the import gave the video its file, and Tartube's date as the date of its download.
+    /// </summary>
+    public static bool HasOldDate(Video video, IReadOnlyList<TartubeVideoEntry> copies) =>
+        video.FileAddedAt == null && !string.IsNullOrEmpty(video.FilePath) && video.DownloadedAt != null &&
+        copies.Any(c => c.Video.GetReceiveDateTime() == video.DownloadedAt);
+
+    /// <summary>
+    /// Whether an import made the video: it has Tartube's date as the date it was added, which no check gives it.
+    /// </summary>
+    public static bool WasImported(Video video, IReadOnlyList<TartubeVideoEntry> copies) =>
+        copies.Any(c => c.Video.GetReceiveDateTime() == video.CreatedAt);
 
     /// <summary>
     /// Fills what a video of the library lacks from Tartube, for a second import. A value that is there is never
@@ -366,10 +369,10 @@ public class TartubeDataMapper
         var slices = new List<VideoTimestamp>();
         foreach (var slice in Items(source.SliceList).Where(s => s.ValueKind == JsonValueKind.Object))
         {
-            if (Number(slice, "start_time") is not { } start || start < 0)
+            if (Seconds(slice, "start_time") is not { } start)
                 continue;
             // Without an end, the slice goes on to the end of the video
-            var end = Number(slice, "stop_time") ?? source.Duration;
+            var end = Seconds(slice, "stop_time") ?? source.Duration;
             slices.Add(new VideoTimestamp(TimeSpan.FromSeconds(start), end > start ? TimeSpan.FromSeconds(end.Value) : null, Text(slice, "category") ?? string.Empty));
         }
 
@@ -385,7 +388,7 @@ public class TartubeDataMapper
                 Text(c, "parent"),
                 Text(c, "author") ?? string.Empty,
                 Text(c, "text")!,
-                (long?)Number(c, "likes"),
+                Number(c, "likes") is >= 0 and < 9e18 and { } likes ? (long)likes : null,
                 Number(c, "timestamp") is > 0 and < 253402300800 and { } posted ? DateTimeOffset.FromUnixTimeSeconds((long)posted).UtcDateTime : null,
                 IsPinned: false,
                 c.TryGetProperty("fav_flag", out var favorite) && favorite.ValueKind == JsonValueKind.True,
@@ -398,17 +401,15 @@ public class TartubeDataMapper
     private static string? Lines(JsonElement? list) =>
         FirstText(string.Join("\n", Items(list).Select(Text).Where(t => !string.IsNullOrWhiteSpace(t))));
 
-    private static string? Text(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.String => value.GetString(),
-        JsonValueKind.Number => value.GetRawText(),
-        _ => null
-    };
+    private static string? Text(JsonElement value) => TartubeJson.Text(value);
 
     private static string? Text(JsonElement item, string name) => item.TryGetProperty(name, out var value) ? Text(value) : null;
 
     private static double? Number(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) ? number : null;
+
+    /// <summary>A place in a video; null for one no video has.</summary>
+    private static double? Seconds(JsonElement item, string name) => Number(item, name) is >= 0 and < int.MaxValue and { } seconds ? seconds : null;
 
     /// <summary>
     /// Turns on the marks that Tartube has on <paramref name="source"/>: fav_flag (favourite), bookmark_flag,
