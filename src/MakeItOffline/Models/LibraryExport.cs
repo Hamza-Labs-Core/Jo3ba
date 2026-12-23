@@ -124,6 +124,9 @@ public class ExportVideo
 {
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public required string Url { get; set; }
     public required string Title { get; set; }
     public string? Description { get; set; }
@@ -195,6 +198,9 @@ public class ExportChannel
 
     /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? DownloadProfileName { get; set; }
@@ -242,6 +248,9 @@ public class ExportPlaylist
 
     /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? ChannelUrl { get; set; }
@@ -275,6 +284,9 @@ public class ExportFolder
 {
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public required string Path { get; set; }
     public required string Name { get; set; }
     public string? Description { get; set; }

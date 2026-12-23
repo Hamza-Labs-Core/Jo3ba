@@ -91,6 +91,34 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AlwaysSimulate_ShouldOnlyCheckTheVideoAndSaySo()
+    {
+        const string id = "simulate001";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = Url(id), Title = "Listed title", AlwaysSimulate = true, Status = DownloadStatus.Queued });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+
+            await WaitForStatusAsync(id, "Checked only");
+            (await app.RunAsync("rows", Items)).Should().Contain("Always simulate").And.NotContain("Failed").And.NotContain("Complete");
+            Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
+            await using var context = app.OpenDatabase();
+            (await context.Videos.SingleAsync(v => v.Url == Url(id))).Title.Should().Be($"Fake video {id}");
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Url == Url(id)).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task FailedMerge_ShouldMergeIntoMkvInstead()
     {
         // FFmpeg cannot merge this video and audio into WebM ("Conversion failed!"); MKV takes any mix

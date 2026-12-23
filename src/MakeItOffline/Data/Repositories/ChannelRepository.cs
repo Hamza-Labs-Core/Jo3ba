@@ -146,6 +146,16 @@ public class ChannelRepository : IChannelRepository
             throw new InvalidOperationException($"Channel not found: ID {channelId}");
     }
 
+    public async Task SetAlwaysSimulateAsync(int channelId, bool alwaysSimulate)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Channels
+            .Where(item => item.Id == channelId)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.AlwaysSimulate, alwaysSimulate));
+        if (changed == 0)
+            throw new InvalidOperationException($"Channel not found: ID {channelId}");
+    }
+
     public async Task SetPlaylistRangeAsync(int channelId, Models.PlaylistRange range)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

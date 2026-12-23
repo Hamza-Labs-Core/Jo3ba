@@ -691,11 +691,23 @@ public partial class SubscriptionService : ISubscriptionService
             channelId, dontCheck, dontDownload);
     }
 
+    public async Task SetChannelAlwaysSimulateAsync(int channelId, bool alwaysSimulate)
+    {
+        await _channelRepository.SetAlwaysSimulateAsync(channelId, alwaysSimulate);
+        _logger.LogInformation("Channel switch set: ChannelId={ChannelId}, AlwaysSimulate={AlwaysSimulate}", channelId, alwaysSimulate);
+    }
+
     public async Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload)
     {
         await _playlistRepository.SetSwitchesAsync(playlistId, dontCheck, dontDownload);
         _logger.LogInformation("Playlist switches set: PlaylistId={PlaylistId}, DontCheck={DontCheck}, DontDownload={DontDownload}",
             playlistId, dontCheck, dontDownload);
+    }
+
+    public async Task SetPlaylistAlwaysSimulateAsync(int playlistId, bool alwaysSimulate)
+    {
+        await _playlistRepository.SetAlwaysSimulateAsync(playlistId, alwaysSimulate);
+        _logger.LogInformation("Playlist switch set: PlaylistId={PlaylistId}, AlwaysSimulate={AlwaysSimulate}", playlistId, alwaysSimulate);
     }
 
     public async Task SetChannelVpnRouteAsync(int channelId, string? vpnRoute)

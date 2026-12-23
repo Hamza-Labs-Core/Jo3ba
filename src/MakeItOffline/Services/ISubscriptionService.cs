@@ -105,8 +105,14 @@ public interface ISubscriptionService
     /// </summary>
     Task SetChannelSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
 
+    /// <summary>Sets the channel's "Always simulate" switch (see <see cref="AlwaysSimulate"/>).</summary>
+    Task SetChannelAlwaysSimulateAsync(int channelId, bool alwaysSimulate);
+
     /// <summary>Sets the playlist's "Don't check" and "Don't download" switches. It stays subscribed either way.</summary>
     Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload);
+
+    /// <summary>Sets the playlist's "Always simulate" switch (see <see cref="AlwaysSimulate"/>).</summary>
+    Task SetPlaylistAlwaysSimulateAsync(int playlistId, bool alwaysSimulate);
 
     /// <summary>Sets or clears a playlist's VPN route; null follows App default.</summary>
     Task SetPlaylistVpnRouteAsync(int playlistId, string? vpnRoute);

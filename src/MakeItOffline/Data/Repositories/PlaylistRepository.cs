@@ -153,6 +153,16 @@ public class PlaylistRepository : IPlaylistRepository
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
 
+    public async Task SetAlwaysSimulateAsync(int playlistId, bool alwaysSimulate)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.AlwaysSimulate, alwaysSimulate));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
     public async Task SetPlaylistRangeAsync(int playlistId, Models.PlaylistRange range)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

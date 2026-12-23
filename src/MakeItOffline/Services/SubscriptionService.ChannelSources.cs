@@ -160,7 +160,7 @@ public partial class SubscriptionService
 
     /// <summary>
     /// The channel's settings are the defaults of its tabs and playlists: auto-download, route, download folder,
-    /// profile, library folder and the two switches.
+    /// profile, library folder and its switches.
     /// </summary>
     private static void CopyChannelSettings(Channel channel, Playlist playlist)
     {
@@ -171,6 +171,7 @@ public partial class SubscriptionService
         playlist.LibraryFolderId = channel.LibraryFolderId;
         playlist.DontCheck = channel.DontCheck;
         playlist.DontDownload = channel.DontDownload;
+        playlist.AlwaysSimulate = channel.AlwaysSimulate;
     }
 
     /// <summary>A playlist already in the library with the same playlist ID or address.</summary>

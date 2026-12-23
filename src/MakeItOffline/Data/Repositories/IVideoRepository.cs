@@ -99,6 +99,12 @@ public interface IVideoRepository
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
 
     /// <summary>
+    /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its
+    /// playlists, or a library folder above any of them. Null when a download of it downloads.
+    /// </summary>
+    Task<Services.SimulatedDownload?> FindAlwaysSimulateAsync(string url);
+
+    /// <summary>
     /// Library videos whose address contains this video ID (at most 50), each with its channel and playlists as
     /// the downloads list shows them, for the "already in your library" warning.
     /// </summary>

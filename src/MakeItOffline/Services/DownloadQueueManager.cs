@@ -1403,6 +1403,18 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     terminal,
                     item.CancellationTokenSource?.Token ?? CancellationToken.None);
 
+                if (result && item.CheckedOnly)
+                {
+                    // "Always simulate": the video was checked. Nothing was downloaded, and nothing went wrong
+                    stopwatch.Stop();
+                    item.Status = Models.DownloadStatus.Cancelled;
+                    item.CompletedDate = DateTime.UtcNow;
+                    item.RetryCount = attempt - 1;
+                    item.NextRetryAt = null;
+                    _logger.LogInformation("Download only checked its video (Always simulate): Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
+                    break;
+                }
+
                 if (result)
                 {
                     success = true;

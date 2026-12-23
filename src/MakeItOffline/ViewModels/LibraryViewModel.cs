@@ -1246,13 +1246,17 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            // Update status to queued for re-download
-            video.Status = Models.Data.DownloadStatus.Queued;
-            video.FilePath = null;
-            video.FileSizeBytes = null;
-            await _videoRepository.UpdateAsync(video);
+            // With "Always simulate" on no new file comes, so the video keeps the one it has
+            if (await _videoRepository.FindAlwaysSimulateAsync(video.Url) == null)
+            {
+                // Update status to queued for re-download
+                video.Status = Models.Data.DownloadStatus.Queued;
+                video.FilePath = null;
+                video.FileSizeBytes = null;
+                await _videoRepository.UpdateAsync(video);
+                _logger.LogInformation("Video {Title} marked for re-download; adding it to the download queue", video.Title);
+            }
 
-            _logger.LogInformation("Video {Title} marked for re-download; adding it to the download queue", video.Title);
             await QueueVideosAsync([video]);
         }
         catch (Exception ex)

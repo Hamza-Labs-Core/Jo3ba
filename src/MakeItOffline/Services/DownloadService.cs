@@ -485,7 +485,10 @@ public partial class DownloadService
     /// <param name="profile">Optional download profile for quality/format settings</param>
     /// <param name="terminal">Optional terminal instance for output. If null, one will be acquired from pool.</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>True if download succeeded, false otherwise</returns>
+    /// <returns>
+    /// True if the download succeeded, or if it only had to check the video (<see cref="DownloadItem.CheckedOnly"/>);
+    /// false otherwise
+    /// </returns>
     public async Task<bool> DownloadVideoAsync(
         DownloadItem item,
         DownloadProfile? profile,
@@ -516,6 +519,9 @@ public partial class DownloadService
             }
 
             await LoadLibraryDefaultsAsync(item);
+            // Looked up at each start, as Tartube does: the switch may have changed since the download was queued
+            item.CheckedOnly = false;
+            item.Simulated = AlwaysSimulate.AppliesTo(item) ? await _videoRepository.FindAlwaysSimulateAsync(item.Url) : null;
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();
@@ -640,6 +646,9 @@ public partial class DownloadService
         RouteAttempt routeAttempt,
         CancellationToken cancellationToken)
     {
+        if (item.Simulated is { } simulated)
+            return await CheckInsteadAsync(item, simulated, profile, terminal, activeRoute, cancellationToken);
+
         SyncRunnerSettings();
         var stopwatch = Stopwatch.StartNew();
         var downloadId = Guid.NewGuid();
@@ -755,26 +764,7 @@ public partial class DownloadService
             // Without any of them the download follows Settings: a default profile never applies by itself.
             if (profile == null)
             {
-                var from = videoEntity.DownloadProfile != null ? "video"
-                    : videoEntity.Channel?.DownloadProfile != null ? "channel"
-                    : null;
-                profile = videoEntity.DownloadProfile ?? videoEntity.Channel?.DownloadProfile;
-                if (profile == null && videoEntity.Id > 0)
-                {
-                    var playlistProfile = await _videoRepository.GetPlaylistProfileAsync(videoEntity.Id);
-                    if (playlistProfile != null)
-                    {
-                        profile = playlistProfile.Profile;
-                        from = $"playlist '{playlistProfile.PlaylistName}'";
-                    }
-                }
-
-                if (profile == null && item.LibraryDefaults?.FolderProfile is { } folderProfile)
-                {
-                    profile = folderProfile;
-                    from = "library folder";
-                }
-
+                (profile, var from) = await FindLibraryProfileAsync(item, videoEntity);
                 if (profile != null)
                 {
                     _logger.LogInformation("Using profile from {Source}: ProfileId={ProfileId}, ProfileName={ProfileName}, Url={Url}",

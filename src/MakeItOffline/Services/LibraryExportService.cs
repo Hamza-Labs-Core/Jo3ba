@@ -895,6 +895,7 @@ public class LibraryExportService : ILibraryExportService
             ErrorMessage = video.ErrorMessage,
             DontCheck = video.DontCheck,
             DontDownload = video.DontDownload,
+            AlwaysSimulate = video.AlwaysSimulate,
             IsFavorite = video.IsFavorite,
             FavoriteChangedAt = video.FavoriteChangedAt,
             IsArchived = video.IsArchived,
@@ -935,6 +936,7 @@ public class LibraryExportService : ILibraryExportService
             AutoDownload = channel.AutoDownload,
             DontCheck = channel.DontCheck,
             DontDownload = channel.DontDownload,
+            AlwaysSimulate = channel.AlwaysSimulate,
             LastChecked = channel.LastChecked,
             CreatedAt = channel.CreatedAt,
             // Channels are read without their profile, so its name comes from the id
@@ -964,6 +966,7 @@ public class LibraryExportService : ILibraryExportService
             AutoDownload = playlist.AutoDownload,
             DontCheck = playlist.DontCheck,
             DontDownload = playlist.DontDownload,
+            AlwaysSimulate = playlist.AlwaysSimulate,
             LastChecked = playlist.LastChecked,
             CreatedAt = playlist.CreatedAt,
             ChannelUrl = playlist.ChannelId.HasValue && channelUrlMap.ContainsKey(playlist.ChannelId.Value)
@@ -1092,6 +1095,7 @@ public class LibraryExportService : ILibraryExportService
         video.ErrorMessage = export.ErrorMessage;
         video.DontCheck = export.DontCheck;
         video.DontDownload = export.DontDownload;
+        video.AlwaysSimulate = export.AlwaysSimulate;
         video.IsFavorite = export.IsFavorite;
         video.FavoriteChangedAt = export.FavoriteChangedAt;
         video.IsArchived = export.IsArchived;
@@ -1154,6 +1158,7 @@ public class LibraryExportService : ILibraryExportService
 
         existing.DontCheck |= export.DontCheck;
         existing.DontDownload |= export.DontDownload;
+        existing.AlwaysSimulate |= export.AlwaysSimulate;
         MergeMarks(export, existing);
 
         // Don't overwrite successful downloads with failures
@@ -1178,6 +1183,7 @@ public class LibraryExportService : ILibraryExportService
         channel.AutoDownload = export.AutoDownload;
         channel.DontCheck = export.DontCheck;
         channel.DontDownload = export.DontDownload;
+        channel.AlwaysSimulate = export.AlwaysSimulate;
         channel.LastChecked = export.LastChecked;
         channel.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         channel.CreatedAt = export.CreatedAt;
@@ -1220,6 +1226,7 @@ public class LibraryExportService : ILibraryExportService
             existing.AutoDownload = export.AutoDownload;
             existing.DontCheck = export.DontCheck;
             existing.DontDownload = export.DontDownload;
+            existing.AlwaysSimulate = export.AlwaysSimulate;
         }
 
         ApplyFolderUrlsAndRoute(export, existing, replace: false);
@@ -1235,6 +1242,7 @@ public class LibraryExportService : ILibraryExportService
         playlist.AutoDownload = export.AutoDownload;
         playlist.DontCheck = export.DontCheck;
         playlist.DontDownload = export.DontDownload;
+        playlist.AlwaysSimulate = export.AlwaysSimulate;
         playlist.LastChecked = export.LastChecked;
         playlist.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         playlist.CreatedAt = export.CreatedAt;
@@ -1257,6 +1265,7 @@ public class LibraryExportService : ILibraryExportService
             existing.AutoDownload = export.AutoDownload;
             existing.DontCheck = export.DontCheck;
             existing.DontDownload = export.DontDownload;
+            existing.AlwaysSimulate = export.AlwaysSimulate;
         }
 
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder) && string.IsNullOrWhiteSpace(existing.DownloadFolder))
@@ -1364,6 +1373,7 @@ public class LibraryExportService : ILibraryExportService
                 Path = paths[f.Id],
                 DontCheck = f.DontCheck,
                 DontDownload = f.DontDownload,
+                AlwaysSimulate = f.AlwaysSimulate,
                 Name = f.Name,
                 Description = f.Description,
                 Color = f.Color,
@@ -1677,6 +1687,7 @@ public class LibraryExportService : ILibraryExportService
                     Icon = info?.Icon,
                     DontCheck = info?.DontCheck ?? false,
                     DontDownload = info?.DontDownload ?? false,
+                    AlwaysSimulate = info?.AlwaysSimulate ?? false,
                     SortOrder = info?.SortOrder ?? 0,
                     CreatedAt = info?.CreatedAt is { } created && created != default ? created : DateTime.UtcNow
                 };

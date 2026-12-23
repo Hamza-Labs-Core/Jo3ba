@@ -140,6 +140,21 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         return result;
     }
 
+    /// <summary>What a fetch of the video's details changes in the library.</summary>
+    internal static VideoMetadataUpdate UpdateFrom(VideoData data, string? route) => new()
+    {
+        Title = data.Title,
+        Description = data.Description,
+        Uploader = data.Uploader,
+        UploadDate = data.UploadDate,
+        Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+        ViewCount = data.ViewCount,
+        LikeCount = data.LikeCount,
+        AgeLimit = data.AgeLimit,
+        ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
+        ThumbnailUrl = route == null ? data.Thumbnail : null
+    };
+
     private enum Outcome { Refreshed, Unavailable, Failed }
 
     private async Task<(Outcome Kind, string Text)> RefreshOneAsync(Video video, CancellationToken cancellationToken)
@@ -186,18 +201,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         var wasUnavailable = video.ErrorMessage?.StartsWith("No longer available", StringComparison.Ordinal) == true;
-        await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate
+        await _videos.UpdateMetadataAsync(video.Id, UpdateFrom(data, route) with
         {
-            Title = data.Title,
-            Description = data.Description,
-            Uploader = data.Uploader,
-            UploadDate = data.UploadDate,
-            Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
-            ViewCount = data.ViewCount,
-            LikeCount = data.LikeCount,
-            AgeLimit = data.AgeLimit,
-            ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
-            ThumbnailUrl = route == null ? data.Thumbnail : null,
             ThumbnailFilePath = thumbnailFile,
             CompanionFiles = companions,
             Note = wasUnavailable ? string.Empty : null
