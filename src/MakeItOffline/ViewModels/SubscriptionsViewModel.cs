@@ -449,6 +449,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         NewSubscriptionAutoDownload = false;
         NewSubscriptionProfile = ProfileChoice.UseSettings;
         ClearNewChannelSourceChoices();
+        NewSubscriptionFolder = null;
+        FolderChoicesLoaded = LoadFolderChoicesAsync();
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
         AddResultSummary = string.Empty;
         AddResultDetails = string.Empty;
@@ -506,7 +508,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
         if (urls.Count > 1)
         {
-            await AddManySubscriptionsAsync(urls);
+            await AddManySubscriptionsAsync(NewSubscriptionLines.ToList());
             return;
         }
 
@@ -562,19 +564,19 @@ public partial class SubscriptionsViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Adds every pasted address at once: new ones are added, ones already in the library are merged or left
+    /// Adds every pasted address at once, each as the type and with the name and library folder of its line: new ones are added, ones already in the library are merged or left
     /// alone, and the dialog shows what happened to each.
     /// </summary>
-    private async Task AddManySubscriptionsAsync(IReadOnlyList<string> urls)
+    private async Task AddManySubscriptionsAsync(IReadOnlyList<NewSubscriptionLine> lines)
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
-            new { Action = "AddSubscriptions", Count = urls.Count, AutoDownload = NewSubscriptionAutoDownload });
+            new { Action = "AddSubscriptions", Count = lines.Count, AutoDownload = NewSubscriptionAutoDownload });
         IsAddingMany = true;
         AddManyDone = 0;
-        AddManyTotal = urls.Count;
+        AddManyTotal = lines.Count;
         try
         {
-            var candidates = Services.Import.SubscriptionListParser.FromUrls(urls);
+            var candidates = Services.Import.SubscriptionListParser.Deduplicate(lines.Select(l => l.ToCandidate()).ToList());
             var result = await _subscriptionService.AddManyAsync(candidates, NewSubscriptionAutoDownload,
                 _settings == null ? null : SelectedVpnRoute, new Progress<int>(done => AddManyDone = done));
             foreach (var line in result.Lines.Where(l => l.Outcome is Models.Import.AddOutcome.Added or Models.Import.AddOutcome.Resubscribed))
@@ -585,7 +587,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 new
                 {
                     Type = "Many",
-                    Count = urls.Count,
+                    Count = lines.Count,
                     result.Added,
                     result.Merged,
                     result.Resubscribed,
@@ -599,7 +601,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
-                new { Type = "Many", Count = urls.Count, Success = false, Error = ex.Message });
+                new { Type = "Many", Count = lines.Count, Success = false, Error = ex.Message });
             AddResultDetails = string.Empty;
             AddResultSummary = Loc.F("Subscriptions.AddingStoppedWhatWasAdded", ex.Message);
         }

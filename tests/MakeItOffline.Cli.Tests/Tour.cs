@@ -1526,6 +1526,16 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:Exported", "--timeout", "30");
         await LookAsync();
         await DoAsync("click", "button:Clear Ticks");
+        // Library folders: ticked for a run too, and saved in a check profile
+        await app.SeedLibraryFolderVideoAsync("Tour ticked folder video", "Tour ticked folder");
+        await DoAsync("open", "library");
+        await DoAsync("open", "subscriptions");
+        await DoAsync("click", "tab:Folders");
+        await DoAsync("wait", "Select Tour ticked folder for check");
+        await DoAsync("set", "Select Tour ticked folder for check", "on");
+        await LookAsync();
+        await DoAsync("click", "button:Clear Ticks");
+        await DoAsync("click", "tab:Channels");
     }
 
     /// <summary>The download profile dialog of a channel or playlist, opened and closed without saving.</summary>
@@ -1541,17 +1551,26 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Profile for downloads", "--gone");
     }
 
-    /// <summary>Several URLs pasted into + Add: what happened to each, and the result's buttons.</summary>
+    /// <summary>Several URLs pasted into + Add: what each is, what happened to each, and the result's buttons.</summary>
     private async Task AddManyAsync()
     {
         await DoAsync("click", "+ Add");
-        await DoAsync("type", "textbox:URL", "https://www.youtube.com/@tourmany\nhttps://www.youtube.com/@seeded");
+        await DoAsync("type", "textbox:URL", "https://www.youtube.com/@tourmany\nhttps://www.youtube.com/@seeded\nhttps://www.youtube.com/@tourleftout");
+        // Each address has its own type, name and library folder; one is left out again
+        await DoAsync("wait", "button:Leave out https://www.youtube.com/@tourleftout");
+        await DoAsync("set", "Library folder for all", "No library folder");
+        await DoAsync("set", "Type of https://www.youtube.com/@tourmany", "Playlist");
+        await DoAsync("set", "Type of https://www.youtube.com/@tourmany", "Channel");
+        await DoAsync("type", "Name of https://www.youtube.com/@tourmany", "Tour own name");
+        await DoAsync("set", "Library folder of https://www.youtube.com/@tourmany", "No library folder");
+        await LookAsync();
+        await DoAsync("click", "button:Leave out https://www.youtube.com/@tourleftout");
         await DoAsync("click", "button:Add Subscription");
         await DoAsync("wait", "text:1 added, 1 already subscribed", "--timeout", "30");
         await DoAsync("click", "expander:What happened to each URL");
         await LookAsync();
         await DoAsync("click", "button:Close");
-        await DoAsync("wait", "row:Fake tourmany", "--timeout", "30");
+        await DoAsync("wait", "row:Tour own name", "--timeout", "30");
         await app.ForgetChannelsAtAsync("@tourmany");
     }
 

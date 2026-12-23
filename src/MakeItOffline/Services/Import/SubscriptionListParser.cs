@@ -49,6 +49,16 @@ public static class SubscriptionListParser
     public static IReadOnlyList<SubscriptionCandidate> FromUrls(IEnumerable<string> urls) =>
         Deduplicate(urls.Select(url => FromAddress(url.Trim(), 0)).ToList());
 
+    /// <summary>A candidate for one address typed by the user, who says what it is, its name and its library folder.</summary>
+    public static SubscriptionCandidate FromLine(string url, SubscriptionKind kind, string? name, int? libraryFolderId)
+    {
+        var address = url.Trim();
+        var candidate = kind == SubscriptionKind.Playlist
+            ? new SubscriptionCandidate(SubscriptionKind.Playlist, address)
+            : new SubscriptionCandidate(SubscriptionKind.Channel, SubscriptionUrls.NormalizeChannelUrl(address), SubscriptionUrls.ChannelIdOf(address));
+        return candidate with { CustomName = name, LibraryFolderId = libraryFolderId };
+    }
+
     /// <summary>A candidate for one address: a playlist or a channel, with the channel ID when the address has it.</summary>
     private static SubscriptionCandidate FromAddress(string url, int line, string? title = null)
     {
@@ -171,7 +181,7 @@ public static class SubscriptionListParser
     }
 
     /// <summary>Keeps the first of each channel (by its ID, else its address) and each playlist (by its address).</summary>
-    private static IReadOnlyList<SubscriptionCandidate> Deduplicate(IReadOnlyList<SubscriptionCandidate> candidates)
+    public static IReadOnlyList<SubscriptionCandidate> Deduplicate(IReadOnlyList<SubscriptionCandidate> candidates)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var kept = new List<SubscriptionCandidate>();

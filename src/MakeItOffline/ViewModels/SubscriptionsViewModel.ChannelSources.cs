@@ -52,7 +52,11 @@ public partial class SubscriptionsViewModel
         ? ChannelSource.KindsOf(NewSubscriptionAddVideos, NewSubscriptionAddShorts, NewSubscriptionAddStreams, NewSubscriptionAddPlaylists)
         : ChannelSourceKinds.None;
 
-    partial void OnNewSubscriptionUrlChanged(string value) => OnPropertyChanged(nameof(ShowNewChannelSourceChoices));
+    partial void OnNewSubscriptionUrlChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowNewChannelSourceChoices));
+        SyncNewSubscriptionLines();
+    }
 
     private void ClearNewChannelSourceChoices()
     {

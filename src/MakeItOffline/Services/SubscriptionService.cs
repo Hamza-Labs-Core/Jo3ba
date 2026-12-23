@@ -1079,6 +1079,8 @@ public partial class SubscriptionService : ISubscriptionService
             case MatchState.Resubscribe:
                 existing!.IsSubscribed = true;
                 existing.AutoDownload = autoDownload;
+                existing.CustomName = candidate.CustomName ?? existing.CustomName;
+                existing.LibraryFolderId = candidate.LibraryFolderId ?? existing.LibraryFolderId;
                 var addedUrl = !existing.AllUrls.Any(u => SubscriptionUrls.Key(u) == SubscriptionUrls.Key(candidate.Url));
                 if (addedUrl)
                     AddUrl(existing, candidate.Url);
@@ -1095,6 +1097,8 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     Url = candidate.Url.Trim(),
                     Name = string.IsNullOrWhiteSpace(candidate.Title) ? "Loading..." : candidate.Title.Trim(),
+                    CustomName = candidate.CustomName,
+                    LibraryFolderId = candidate.LibraryFolderId,
                     ChannelId = candidate.ChannelId ?? SubscriptionUrls.ChannelIdOf(candidate.Url),
                     IsSubscribed = true,
                     AutoDownload = autoDownload,
@@ -1109,7 +1113,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var duplicate = match.PossibleDuplicateOf == null
                     ? ""
                     : $" (possible duplicate of {match.PossibleDuplicateOf}: same name, not merged)";
-                return (candidate, AddOutcome.Added, $"Added channel {channel.Name} ({channel.Url}){duplicate}", channel, null);
+                return (candidate, AddOutcome.Added, $"Added channel {channel.DisplayName} ({channel.Url}){duplicate}", channel, null);
         }
     }
 
@@ -1126,6 +1130,8 @@ public partial class SubscriptionService : ISubscriptionService
             case MatchState.Resubscribe:
                 existing!.IsSubscribed = true;
                 existing.AutoDownload = autoDownload;
+                existing.CustomName = candidate.CustomName ?? existing.CustomName;
+                existing.LibraryFolderId = candidate.LibraryFolderId ?? existing.LibraryFolderId;
                 batch.Changed(existing);
                 return (candidate, AddOutcome.Resubscribed, $"Subscribed again to playlist {existing.Name}", null, existing);
 
@@ -1137,6 +1143,8 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     Url = candidate.Url.Trim(),
                     Name = string.IsNullOrWhiteSpace(candidate.Title) ? "Loading..." : candidate.Title.Trim(),
+                    CustomName = candidate.CustomName,
+                    LibraryFolderId = candidate.LibraryFolderId,
                     PlaylistId = SubscriptionUrls.PlaylistIdOf(candidate.Url),
                     IsSubscribed = true,
                     AutoDownload = autoDownload,
@@ -1147,7 +1155,7 @@ public partial class SubscriptionService : ISubscriptionService
                 batch.AddedPlaylists.Add(playlist);
                 newPlaylists.Add(playlist);
                 matcher.Register(playlist);
-                return (candidate, AddOutcome.Added, $"Added playlist {playlist.Name} ({playlist.Url})", null, playlist);
+                return (candidate, AddOutcome.Added, $"Added playlist {playlist.DisplayName} ({playlist.Url})", null, playlist);
         }
     }
 

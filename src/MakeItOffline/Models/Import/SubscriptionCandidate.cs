@@ -22,7 +22,14 @@ public sealed record SubscriptionCandidate(
     string Url,
     string? ChannelId = null,
     string? Title = null,
-    int LineNumber = 0);
+    int LineNumber = 0)
+{
+    /// <summary>The name the user gives it, shown instead of the site's; null keeps the site's.</summary>
+    public string? CustomName { get; init; }
+
+    /// <summary>The library folder it is put into; null puts it in none.</summary>
+    public int? LibraryFolderId { get; init; }
+}
 
 /// <summary>A line of a subscription list that is neither a channel nor a playlist.</summary>
 public sealed record UnreadableLine(int LineNumber, string Text);

@@ -8,6 +8,7 @@ using FluentAssertions;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Models.Import;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
 using Moq;
@@ -175,6 +176,45 @@ public class SubscriptionFolderTicksTests
         await vm.DeleteCheckProfileCommand.ExecuteAsync(null);
         settings.LastCheckProfileId.Should().BeNull();
         Create(settings).SelectedCheckProfile.Should().BeNull();
+    }
+
+    // ===== DL39: several addresses at once, each with its own type, name and folder =====
+
+    [Fact]
+    public async Task SeveralAddresses_ShouldEachHaveTheirOwnTypeNameAndFolder()
+    {
+        IReadOnlyList<SubscriptionCandidate>? added = null;
+        _service.Setup(s => s.AddManyAsync(It.IsAny<IReadOnlyList<SubscriptionCandidate>>(), It.IsAny<bool>(), It.IsAny<string?>(),
+                It.IsAny<IProgress<int>?>(), It.IsAny<CancellationToken>()))
+            .Callback((IReadOnlyList<SubscriptionCandidate> c, bool _, string? _, IProgress<int>? _, CancellationToken _) => added = c)
+            .ReturnsAsync(new AddManyResult([], false));
+        var vm = Create();
+        vm.ShowAddSubscriptionDialogCommand.Execute(null);
+        await vm.FolderChoicesLoaded;
+        vm.NewSubscriptionFolderChoices.Select(c => (c.Id, c.Path)).Should().Equal(
+            (null, "No library folder"), (12, "Empty"), (10, "Music"), (11, "Music / Jazz"));
+
+        vm.NewSubscriptionUrl = "https://www.youtube.com/@a";
+        vm.HasNewSubscriptionLines.Should().BeFalse("one address needs no list");
+        vm.NewSubscriptionUrl += "\nhttps://www.youtube.com/playlist?list=PLb";
+        vm.NewSubscriptionLines.Select(l => (SubscriptionKind)l.KindIndex).Should().Equal(SubscriptionKind.Channel, SubscriptionKind.Playlist);
+
+        vm.NewSubscriptionFolder = vm.NewSubscriptionFolderChoices[2];
+        vm.NewSubscriptionLines[0].Name = " My A ";
+        vm.NewSubscriptionLines[1].Folder = vm.NewSubscriptionFolderChoices[3];
+
+        // Typing on keeps what was chosen, and a new line starts with the folder for all
+        vm.NewSubscriptionUrl += "\nhttps://example.com/c\nhttps://example.com/d";
+        vm.NewSubscriptionLines[2].KindIndex = (int)SubscriptionKind.Playlist;
+        vm.RemoveNewSubscriptionLineCommand.Execute(vm.NewSubscriptionLines[3]);
+        vm.NewSubscriptionUrl.Should().NotContain("example.com/d");
+
+        await vm.AddSubscriptionCommand.ExecuteAsync(null);
+
+        added!.Select(c => (c.Kind, c.Url, c.CustomName, c.LibraryFolderId)).Should().Equal(
+            (SubscriptionKind.Channel, "https://www.youtube.com/@a", "My A", 10),
+            (SubscriptionKind.Playlist, "https://www.youtube.com/playlist?list=PLb", null, 11),
+            (SubscriptionKind.Playlist, "https://example.com/c", null, 10));
     }
 
     [Fact]

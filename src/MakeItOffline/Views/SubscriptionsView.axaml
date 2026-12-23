@@ -1282,13 +1282,54 @@
         <!-- Add Subscription Dialog -->
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsAddSubscriptionDialogOpen}"
                Background="{DynamicResource OverlayBackgroundBrush}">
-            <Border Classes="Dialog" Width="560">
+            <Border Classes="Dialog" Width="680">
                 <StackPanel Spacing="15">
                     <TextBlock Text="{DynamicResource Loc.Subscriptions.AddSubscription}" FontSize="20" FontWeight="Bold" />
 
                     <TextBox AutomationProperties.Name="URL" Text="{Binding NewSubscriptionUrl}" Watermark="{DynamicResource Loc.Subscriptions.OneChannelOrPlaylistURL}"
                              AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="34" MaxHeight="180"
                              IsEnabled="{Binding CanAddSubscription}" />
+
+                    <!-- Several addresses: what each is, its name and its library folder -->
+                    <StackPanel Spacing="6" IsVisible="{Binding HasNewSubscriptionLines}" IsEnabled="{Binding CanAddSubscription}">
+                        <Grid ColumnDefinitions="*,Auto,200" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Loc.Subscriptions.EachAddress}" Classes="SectionHeader" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource Loc.Subscriptions.FolderForAll}" FontSize="12" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding NewSubscriptionFolderChoices}"
+                                      SelectedItem="{Binding NewSubscriptionFolder}"
+                                      AutomationProperties.Name="{DynamicResource Loc.Subscriptions.FolderForAll}"
+                                      ToolTip.Tip="{DynamicResource Loc.Subscriptions.FolderForAllTip}" />
+                        </Grid>
+                        <ScrollViewer MaxHeight="220">
+                            <ItemsControl x:Name="NewSubscriptionLinesList" ItemsSource="{Binding NewSubscriptionLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:NewSubscriptionLine">
+                                        <StackPanel Spacing="2" Margin="0,0,14,8">
+                                            <TextBlock Text="{Binding Url}" Classes="Meta" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" />
+                                            <Grid ColumnDefinitions="120,*,200,Auto" ColumnSpacing="8">
+                                                <ComboBox HorizontalAlignment="Stretch" SelectedIndex="{Binding KindIndex}"
+                                                          AutomationProperties.Name="{Binding Url, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.LineTypeOf}">
+                                                    <ComboBoxItem Content="{DynamicResource Loc.BulkEdit.Channel}" />
+                                                    <ComboBoxItem Content="{DynamicResource Loc.BulkEdit.Playlist}" />
+                                                </ComboBox>
+                                                <TextBox Grid.Column="1" Text="{Binding Name}" Watermark="{DynamicResource Loc.Subscriptions.LineNameHint}"
+                                                         AutomationProperties.Name="{Binding Url, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.LineNameOf}" />
+                                                <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" SelectedItem="{Binding Folder}"
+                                                          ItemsSource="{Binding #NewSubscriptionLinesList.((vm:SubscriptionsViewModel)DataContext).NewSubscriptionFolderChoices}"
+                                                          AutomationProperties.Name="{Binding Url, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.LineFolderOf}" />
+                                                <Button Grid.Column="3" Classes="RowAction" Width="28" Height="28" VerticalAlignment="Center"
+                                                        Command="{Binding #NewSubscriptionLinesList.((vm:SubscriptionsViewModel)DataContext).RemoveNewSubscriptionLineCommand}" CommandParameter="{Binding}"
+                                                        ToolTip.Tip="{DynamicResource Loc.Subscriptions.RemoveLineTip}"
+                                                        AutomationProperties.Name="{Binding Url, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.RemoveLineOf}">
+                                                    <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" Width="12" Height="12" />
+                                                </Button>
+                                            </Grid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
 
                     <CheckBox Content="{DynamicResource Loc.Subscriptions.AutoDownloadNewVideos}" IsChecked="{Binding NewSubscriptionAutoDownload}"
                               IsEnabled="{Binding CanAddSubscription}" />
