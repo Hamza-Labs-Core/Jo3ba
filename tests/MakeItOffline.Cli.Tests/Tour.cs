@@ -1992,6 +1992,18 @@ internal sealed class Tour(AppFixture app)
             await DoAsync("wait", "button:Install / Update Streamlink");
 
         await DoAsync("click", "item:Advanced");
+        // What the terminal and the downloader log have of yt-dlp: each turned over and back
+        foreach (var choice in new[]
+                 {
+                     "Show commands", "Show output", "Show errors and warnings of checks", "Show errors and warnings of downloads",
+                     "Full commands", "Full output", "Full errors and warnings"
+                 })
+        {
+            var before = (await app.RunAsync("get", choice)).Trim();
+            await DoAsync("set", choice, before == "on" ? "off" : "on");
+            await LookAsync();
+            await DoAsync("set", choice, before);
+        }
         await DoAsync("click", "expander:Splunk logging");
         await DoAsync("set", "Enable Splunk logging", "on");
         await LookAsync();
@@ -2067,6 +2079,19 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("uncheck", "Names that also work on Windows");
         await DoAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
         await DoAsync("clear", "File-name template");
+        await DoAsync("set", "Names and folders by file type", "Thumbnail");
+        await DoAsync("type", "Folder for selected file type", "../art");
+        await LookAsync();
+        await DoAsync("type", "Folder for selected file type", "art");
+        await DoAsync("check", "Use these names as they are");
+        await DoAsync("type", "Template for selected file type", "%(id)s.%(ext)s");
+        await LookAsync();
+        await DoAsync("clear", "Template for selected file type");
+        await DoAsync("uncheck", "Use these names as they are");
+        await DoAsync("clear", "Folder for selected file type");
+        await DoAsync("set", "Names and folders by file type", "Unfinished downloads");
+        await LookAsync();
+        await DoAsync("set", "Names and folders by file type", "Subtitles");
     }
 
     private async Task ProfilesAsync()

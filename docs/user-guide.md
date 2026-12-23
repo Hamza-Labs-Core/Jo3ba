@@ -273,7 +273,7 @@ channel or playlist with **Download profile…** → **Its own file names** in i
   A sample name shows the result. The template sets the file name only; the folder is always the download folder
   or the channel's or playlist's folder, so `/`, `\` and `..` are refused, as are unknown fields and a template
   without `%(ext)s`.
-- Under **Names by file type**, select a type, enter a template and check the preview. Switch types to set more
+- Under **Names and folders by file type**, select a type, enter a template and check the preview. Switch types to set more
   names. Clear an entry to restore that type's default. Leave the main template and any custom template ending
   in `.%(ext)s`. A template only changes the name when yt-dlp creates that file.
   - For subtitles, `lesson.%(ext)s` gives `Talk.cc-lesson.ar.srt` for an Arabic SRT next to `Talk.mp4`.
@@ -284,6 +284,12 @@ channel or playlist with **Download profile…** → **Its own file names** in i
     Turn on chapter splitting in the profile. Chapters stay in the video's chapters folder.
   - Playlist thumbnails, descriptions and metadata can have independent names. A download of one video from
     a playlist usually creates only video files and their companions.
+  - **Use these names as they are** leaves out the video's name in front. The library still moves, renames and deletes
+    these files with their video. Use a field such as `%(id)s`: a name without fields is the same file for every video.
+  - **Folder for selected file type**: a folder name makes a sub-folder next to the video. A full path puts the files of
+    all videos there; they stay there when a video moves.
+  - The type **Unfinished downloads** takes only a folder. A finished video moves to its own folder. Livestream
+    recordings and youtube-dl do not use it.
 - **Only plain letters, digits, - and _**: no spaces, accents or other characters (yt-dlp's `--restrict-filenames`).
 - **Names that also work on Windows**: replaces characters Windows can't use, also on Linux and macOS
   (`--windows-filenames`).
@@ -1255,6 +1261,12 @@ which summaries to save. Turn on just the categories you need, then run the oper
 Command summaries show selected switches with values omitted. Output shows stages, errors show the
 failure category and warning count, and metadata shows duration and format and entry counts as JSON.
 Progress records changes in whole percentages. These controls leave the app logs and Queue terminal unchanged.
+
+**Downloader log: full text** also writes what yt-dlp runs and prints, word for word. Passwords, cookies and tokens are
+hidden, but titles, addresses and folders stay readable, so check the file before you share it.
+
+**Settings → Advanced → Terminal** chooses what **Queue → Terminal** shows: commands, output, progress lines, JSON, and
+the errors and warnings of checks and of downloads. Lines left out are not kept with the download either.
 
 **More options → About → System information** lists Jo3ba's version, the versions and paths of yt-dlp, FFmpeg,
 LibVLC, Node.js and Deno, the OS and the folders Jo3ba uses. **Copy system information** copies them for a bug report

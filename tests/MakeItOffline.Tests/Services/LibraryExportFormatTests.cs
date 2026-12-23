@@ -99,6 +99,22 @@ public sealed class LibraryExportFormatTests : IDisposable
     }
 
     [Fact]
+    public async Task RoundTrip_ShouldKeepTheSeparateFilesOfAVideo()
+    {
+        await SeedSourceAsync();
+        await using (var context = _source.Open())
+        {
+            (await context.Videos.SingleAsync()).SeparateFiles = "D:/Art/a.jpg\nD:/Meta/a.info.json";
+            await context.SaveChangesAsync();
+        }
+
+        await _target.ImportAsync(await ExportSourceAsync());
+
+        await using var read = _target.Open();
+        (await read.Videos.SingleAsync()).SeparateFiles.Should().Be("D:/Art/a.jpg\nD:/Meta/a.info.json");
+    }
+
+    [Fact]
     public async Task RoundTrip_ShouldKeepFoldersAddressesRulesAndSchedules_AndNeverSiteLogins()
     {
         await SeedSourceAsync();

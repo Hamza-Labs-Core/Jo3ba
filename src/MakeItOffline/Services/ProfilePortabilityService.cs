@@ -83,6 +83,8 @@ public static class ProfilePortabilityService
         public string? ReplaceCharacters { get; set; }
         public string? ReplaceCharactersWith { get; set; }
         public string? FileTypeTemplates { get; set; }
+        public string? FileTypeFolders { get; set; }
+        public bool ExactFileTypeNames { get; set; }
         public string? CustomArguments { get; set; }
     }
 
@@ -170,6 +172,9 @@ public static class ProfilePortabilityService
             {
                 if (ProfileValidator.NamesAFilePlace(candidate.PostProcessorArguments))
                     throw new ArgumentException(Loc.T("Profile.ImportedFilePlace"));
+                candidate.FileTypeFolders = FileNameRules.ImportedFolders(candidate.FileTypeFolders, out var foldersRemoved);
+                if (foldersRemoved)
+                    logger?.LogWarning("File type folders of imported profile {Profile} left out: they name a place on the disk", baseName);
                 var created = await profilesService.CreateProfileAsync(candidate);
                 existingNames.Add(created.Name);
                 importedNames.Add(created.Name);
@@ -246,6 +251,8 @@ public static class ProfilePortabilityService
         ReplaceCharacters = p.ReplaceCharacters,
         ReplaceCharactersWith = p.ReplaceCharactersWith,
         FileTypeTemplates = p.FileTypeTemplates,
+        FileTypeFolders = p.FileTypeFolders,
+        ExactFileTypeNames = p.ExactFileTypeNames,
         CustomArguments = p.CustomArguments
     };
 
@@ -294,6 +301,8 @@ public static class ProfilePortabilityService
         ReplaceCharacters = dto.ReplaceCharacters,
         ReplaceCharactersWith = dto.ReplaceCharactersWith,
         FileTypeTemplates = dto.FileTypeTemplates,
+        FileTypeFolders = dto.FileTypeFolders,
+        ExactFileTypeNames = dto.ExactFileTypeNames,
         CustomArguments = dto.CustomArguments,
         IsBuiltIn = false,
         IsDefault = false,

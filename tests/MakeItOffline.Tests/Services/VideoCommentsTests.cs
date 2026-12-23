@@ -266,6 +266,35 @@ public sealed class VideoCommentsTests : IDisposable
     }
 
     [Fact]
+    public async Task Fetch_ShouldReplaceAnInfoFileWithAFolderOfItsOwnThere()
+    {
+        var (videos, connection, _) = Library();
+        using var _c = connection;
+        var file = Path.Combine(_folder, "A talk.mp4");
+        await File.WriteAllBytesAsync(file, [1]);
+        var own = Path.Combine(_folder, "meta", "abc.info.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+        await File.WriteAllTextAsync(own, "{}");
+        var video = await AddAsync(videos, "talk", file, own);
+        video.SeparateFiles = own;
+        await videos.UpdateAsync(video);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, _) =>
+            {
+                File.WriteAllText(own, InfoJson);
+                return Task.FromResult(new RunResult<string>(true, [], string.Empty));
+            }
+        };
+
+        var result = await new VideoCommentsService(videos, new AppSettings { DownloadFolder = _folder }, runner, null).FetchAsync(video);
+
+        result.Comments.Should().HaveCount(5);
+        runner.DownloadCalls.Single().Options!.ToString().Should().Contain("infojson:" + own.Replace(".info.json", ".%(ext)s"));
+        (await videos.GetByIdAsync(video.Id))!.InfoJsonPath.Should().Be(own);
+    }
+
+    [Fact]
     public async Task Fetch_ShouldNotRunYtDlp_ForAVideoThatIsNotDownloaded()
     {
         var (videos, connection, _) = Library();

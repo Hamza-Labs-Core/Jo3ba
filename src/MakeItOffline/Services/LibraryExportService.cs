@@ -882,6 +882,7 @@ public class LibraryExportService : ILibraryExportService
             Quality = video.Quality,
             ThumbnailFilePath = video.ThumbnailFilePath,
             InfoJsonPath = video.InfoJsonPath,
+            SeparateFiles = video.SeparateFiles,
             FileHash = video.FileHash,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
@@ -1062,6 +1063,8 @@ public class LibraryExportService : ILibraryExportService
             ReplaceCharacters = profile.ReplaceCharacters,
             ReplaceCharactersWith = profile.ReplaceCharactersWith,
             FileTypeTemplates = profile.FileTypeTemplates,
+            FileTypeFolders = profile.FileTypeFolders,
+            ExactFileTypeNames = profile.ExactFileTypeNames,
             CustomArguments = profile.CustomArguments,
             Description = profile.Description,
             CreatedAt = profile.CreatedAt,
@@ -1082,6 +1085,7 @@ public class LibraryExportService : ILibraryExportService
         video.Quality = export.Quality;
         video.ThumbnailFilePath = export.ThumbnailFilePath;
         video.InfoJsonPath = export.InfoJsonPath;
+        video.SeparateFiles = export.SeparateFiles;
         video.FileHash = export.FileHash;
         video.Uploader = export.Uploader;
         video.UploadDate = export.UploadDate;
@@ -1317,6 +1321,10 @@ public class LibraryExportService : ILibraryExportService
         profile.ReplaceCharacters = export.ReplaceCharacters;
         profile.ReplaceCharactersWith = export.ReplaceCharactersWith;
         profile.FileTypeTemplates = export.FileTypeTemplates;
+        profile.FileTypeFolders = FileNameRules.ImportedFolders(export.FileTypeFolders, out var foldersRemoved);
+        profile.ExactFileTypeNames = export.ExactFileTypeNames;
+        if (foldersRemoved)
+            _logger.LogWarning("File type folders of imported profile {Profile} left out: they name a place on the disk", export.Name);
         profile.CustomArguments = export.CustomArguments;
         // What a download would not use anyway is not kept, and neither is a file place FFmpeg would write to
         if (ProfileValidator.ValidateCustomArguments(profile.CustomArguments) is { } argumentsProblem)

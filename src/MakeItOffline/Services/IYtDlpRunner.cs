@@ -65,7 +65,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings) : IYtDlpRunne
         CancellationToken ct = default)
     {
         var log = new DownloaderLog(settings);
-        log.Start(true, overrideOptions);
+        log.Start(true, overrideOptions, url);
         if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
         {
             var fetched = await FetchWithYoutubeDlAsync(url, overrideOptions, ct).ConfigureAwait(false);
@@ -86,7 +86,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings) : IYtDlpRunne
         OptionSet? overrideOptions = null)
     {
         var log = new DownloaderLog(settings);
-        log.Start(false, overrideOptions);
+        log.Start(false, overrideOptions, url);
         if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
         {
             var downloaded = await DownloadWithYoutubeDlAsync(url, log.Track(progress), log.Observe(output), overrideOptions, ct).ConfigureAwait(false);

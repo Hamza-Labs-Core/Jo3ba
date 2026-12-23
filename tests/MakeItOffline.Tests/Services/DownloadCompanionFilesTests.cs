@@ -107,6 +107,47 @@ public sealed class DownloadCompanionFilesTests : IDisposable
         options.SubLangs.Should().Be("ar,en");
     }
 
+    [Fact]
+    public async Task Download_WithNamesAndFoldersOfTheirOwn_RecordsWhereYtDlpSavedTheFiles()
+    {
+        var settings = new AppSettings { DownloadFolder = _folder };
+        settings.Download.DownloadDubs = false;
+        settings.Download.FileNames = new FileNameRules
+        {
+            ExactTypeNames = true,
+            TypeTemplates = new() { ["thumbnail"] = "%(id)s.%(ext)s" },
+            TypeFolders = new() { ["thumbnail"] = "art", ["infojson"] = "meta", ["temp"] = "unfinished" }
+        };
+        var art = Path.Combine(_folder, "art", "abc.jpg");
+        var meta = Path.Combine(_folder, "meta", "Video.info.json");
+        string? ran = null;
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (url, progress, output, ct, options) =>
+            {
+                ran = options!.ToString();
+                foreach (var file in new[] { art, meta })
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.WriteAllText(file, "{}");
+                }
+                output!.Report($"[info] Writing video metadata as JSON to: {meta}");
+                output.Report($"[MoveFiles] Moving file \"{Path.Combine(_folder, "Video.jpg")}\" to \"{art}\"");
+                return SucceedWithFile("Video.webm")(url, progress, output, ct, options);
+            }
+        };
+        Video? saved = null;
+        var service = CreateService(settings, runner, video => saved = video);
+
+        (await service.DownloadVideoAsync(Item())).Should().BeTrue();
+
+        ran.Should().Contain("thumbnail:" + Path.Combine(_folder, "art", "%(id)s.%(ext)s"))
+            .And.Contain("home:" + _folder).And.Contain("temp:" + Path.Combine(_folder, "unfinished"));
+        saved!.SeparateFiles.Should().Be(string.Join('\n', meta, art));
+        saved.ThumbnailFilePath.Should().Be(art);
+        saved.InfoJsonPath.Should().Be(meta);
+    }
+
     private async Task<OptionSet> MainOptionsAsync(AppSettings settings, DownloadProfile? profile)
     {
         settings.Download.DownloadDubs = false;
@@ -306,11 +347,11 @@ public sealed class DownloadCompanionFilesTests : IDisposable
 
     private static DownloadItem Item() => new() { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct };
 
-    private static DownloadService CreateService(AppSettings settings, FakeYtDlpRunner runner)
+    private static DownloadService CreateService(AppSettings settings, FakeYtDlpRunner runner, Action<Video>? saved = null)
     {
         var videos = new Mock<IVideoRepository>();
         videos.Setup(repository => repository.AddAsync(It.IsAny<Video>())).ReturnsAsync((Video video) => { video.Id = 1; return video; });
-        videos.Setup(repository => repository.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video video) => video);
+        videos.Setup(repository => repository.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video video) => { saved?.Invoke(video); return video; });
         return new DownloadService(settings, videos.Object, new Mock<ILoggerService>().Object, null, runner, null);
     }
 

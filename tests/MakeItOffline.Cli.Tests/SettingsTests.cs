@@ -233,7 +233,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", "button:Title [ID]");
             await app.RunAsync("type", "Template for selected file type", "lesson.%(ext)s");
             (await app.RunAsync("text")).Should().Contain(".cc-lesson.en.srt");
-            await app.RunAsync("set", "Names by file type", "Thumbnail");
+            await app.RunAsync("set", "Names and folders by file type", "Thumbnail");
             await app.RunAsync("type", "Template for selected file type", "poster.%(ext)s");
             (await app.RunAsync("text")).Should().Contain(".art-poster.jpg");
             await app.RunAsync("check", "Only plain letters, digits, - and _ (no spaces or accents)");
@@ -269,9 +269,9 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("home");
             await app.RunAsync("open", "settings", "Downloads");
             await app.RunAsync("clear", "File-name template");
-            await app.RunAsync("set", "Names by file type", "Thumbnail");
+            await app.RunAsync("set", "Names and folders by file type", "Thumbnail");
             await app.RunAsync("clear", "Template for selected file type");
-            await app.RunAsync("set", "Names by file type", "Subtitles");
+            await app.RunAsync("set", "Names and folders by file type", "Subtitles");
             await app.RunAsync("clear", "Template for selected file type");
             await app.RunAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
             await app.RunAsync("set", "Maximum file-name length", "0");

@@ -41,6 +41,9 @@ public partial class DownloadService
             ? $"{match.Groups["option"].Value}{match.Groups["between"].Value}***"
             : match.Value));
 
+    /// <summary>What YoutubeDLSharp adds to read a video's or a list's details.</summary>
+    internal const string CheckArguments = "--dump-single-json --flat-playlist ";
+
     /// <summary>A yt-dlp command for a terminal, with passwords hidden.</summary>
     internal static string CommandText(YoutubeDLSharp.Options.OptionSet options, string url, string first = "", string? program = null) =>
         $"> {DownloaderChoice.Name(program)} " +
@@ -73,7 +76,9 @@ public partial class DownloadService
             ? await _videoRepository.GetPlaylistDownloadFolderAsync(saved.Id)
             : null;
         options.Output = OrganizeOutputPath(output, DownloadFolder, saved.Channel?.Name, saved.Channel?.DownloadFolder, playlistFolder);
-        ApplyTypeOutputs(options, profile, FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules, options.Output);
+        var fileNames = FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
+        ApplyTypeOutputs(options, profile, fileNames, options.Output);
+        UseTemporaryFolder(options, fileNames, _settings.YtDlpPath);
 
         var address = $"\"{video.Url.Trim().Replace("\"", "%22", StringComparison.Ordinal).TrimEnd('\\')}\"";
         var leaks = VpnRoutes.UsesVpn(defaults?.Route, _settings.VpnGateways) || _settings.Proxy is { RotatesList: true };

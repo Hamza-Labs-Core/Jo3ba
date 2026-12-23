@@ -732,6 +732,8 @@ public class MakeItOfflineDbContext : DbContext
             e.Property(v => v.ThumbnailFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailUrl).HasConversion(converter);
             e.Property(v => v.InfoJsonPath).HasConversion(converter);
+            e.Property(v => v.SeparateFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
             e.Property(v => v.ArchivePath).HasConversion(converter);
         });
         modelBuilder.Entity<Channel>(e =>

@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Install or update Streamlink from **Settings → Tools & updates** (Windows). Linux and macOS show how to install it.
 - youtube-dl and yt-dlc can be used as the downloader. Options they lack are left out and named in the download's
   output.
+- Each file type (thumbnail, subtitles, description and so on) can have its own name and folder, and unfinished
+  downloads can be kept in a folder of their own.
+- **Settings → Advanced → Terminal** chooses what **Queue → Terminal** shows of yt-dlp, and **Downloader log: full text**
+  whether the log keeps its full commands, output and errors.
 - The Library can be sorted by **Database order**.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
@@ -23,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
   Jo3ba comes to the front, and changing the setting needs no restart.
+- Cookies, tokens and signed addresses are now hidden in the terminal and in the downloader log.
 - Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
 - A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.
 
