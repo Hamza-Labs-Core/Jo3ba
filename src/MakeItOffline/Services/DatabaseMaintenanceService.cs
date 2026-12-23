@@ -96,7 +96,8 @@ public sealed class DatabaseMaintenanceService
         var bytesBefore = pageSizeBefore * pageCountBefore;
 
         var existingTables = await GetExistingTablesAsync(conn, cancellationToken);
-        var removed = await CleanOrphanedLinksAsync(conn, existingTables, cancellationToken);
+        var removed = await CleanOrphanedLinksAsync(conn, existingTables, cancellationToken)
+                      + await RepairForeignKeysAsync(conn, cancellationToken);
 
         // Checkpoint WAL if enabled, then VACUUM (must run outside any transaction) and refresh planner statistics.
         await ExecuteNonQueryAsync(conn, "PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken);
@@ -205,6 +206,42 @@ public sealed class DatabaseMaintenanceService
         }
 
         return removed;
+    }
+
+    /// <summary>
+    /// Repairs every reference PRAGMA foreign_key_check reports, in whatever table: a column that may be empty is
+    /// emptied, else the row goes, as it belongs to something that is gone.
+    /// </summary>
+    private static async Task<int> RepairForeignKeysAsync(DbConnection conn, CancellationToken ct)
+    {
+        var broken = new List<(string Table, long RowId, long Key)>();
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "PRAGMA foreign_key_check;";
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                if (!reader.IsDBNull(1))
+                    broken.Add((reader.GetString(0), reader.GetInt64(1), reader.GetInt64(3)));
+            }
+        }
+
+        var repaired = 0;
+        foreach (var group in broken.GroupBy(b => (b.Table, b.Key)))
+        {
+            var table = group.Key.Table.Replace("\"", "\"\"");
+            var columns = await QueryStringsAsync(conn,
+                $"SELECT \"from\" FROM pragma_foreign_key_list('{group.Key.Table.Replace("'", "''")}') WHERE id = {group.Key.Key};", ct);
+            var required = await QueryStringsAsync(conn,
+                $"SELECT name FROM pragma_table_info('{group.Key.Table.Replace("'", "''")}') WHERE \"notnull\" = 1 OR pk > 0;", ct);
+            var repair = columns.Any(c => required.Contains(c, StringComparer.OrdinalIgnoreCase))
+                ? $"DELETE FROM \"{table}\" WHERE rowid = "
+                : $"UPDATE \"{table}\" SET {string.Join(", ", columns.Select(c => $"\"{c}\" = NULL"))} WHERE rowid = ";
+            foreach (var (_, rowId, _) in group)
+                repaired += await ExecuteNonQueryAsync(conn, repair + rowId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";", ct);
+        }
+
+        return repaired;
     }
 
     private static async Task<List<string>> QueryStringsAsync(DbConnection conn, string sql, CancellationToken ct)

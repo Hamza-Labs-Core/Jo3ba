@@ -310,6 +310,8 @@ public class BackgroundPollingService : IDisposable
             var newCount = newVideosList.FindAll(v => !v.IsHeldOlderVideo).Count;
             if (newCount > 0)
                 ChannelCheckRunner.RaiseNewVideosFound("your subscriptions", newCount);
+            else
+                OperationNotices.Raise(Loc.T("OperationNotices.SubscriptionCheck"), Loc.T("Subscriptions.NoNewVideosFound"));
         }
         catch (Exception ex)
         {

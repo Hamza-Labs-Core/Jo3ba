@@ -21,9 +21,17 @@ public sealed record StorageChannel(string Name, int Count, long Bytes)
     public string Text => $"{DiskSpace.Format(Bytes)}  {Name} ({Count} video{(Count == 1 ? "" : "s")})";
 }
 
+/// <summary>How much of everything the library holds (Tartube's Statistics).</summary>
+public sealed record LibraryCounts(int Videos, int Downloaded, int Channels, int Playlists, int Folders);
+
 /// <summary>The library totals Settings > Storage shows after Analyze.</summary>
-public sealed record StorageTotals(int VideoCount, long TotalBytes, IReadOnlyList<StorageVideo> Largest, IReadOnlyList<StorageChannel> ByChannel)
+public sealed record StorageTotals(int VideoCount, long TotalBytes, IReadOnlyList<StorageVideo> Largest, IReadOnlyList<StorageChannel> ByChannel,
+    LibraryCounts Counts)
 {
+    /// <summary>"1,200 videos (900 downloaded, 300 not), 12 channels, 4 playlists and 3 library folders".</summary>
+    public string Contents => Loc.F("StorageSettings.Contents", Counts.Videos, Counts.Downloaded, Counts.Videos - Counts.Downloaded,
+        Counts.Channels, Counts.Playlists, Counts.Folders);
+
     public string Summary => $"{VideoCount} downloaded video{(VideoCount == 1 ? "" : "s")}, {DiskSpace.Format(TotalBytes)}";
 }
 
@@ -92,7 +100,11 @@ public sealed class StorageOverview
             .OrderByDescending(c => c.Bytes)
             .ToList();
 
-        var totals = new StorageTotals(count, total, top, byChannel);
+        var counts = new LibraryCounts(await context.Videos.CountAsync(cancellationToken),
+            await context.Videos.CountAsync(v => v.Status == DownloadStatus.Complete, cancellationToken),
+            await context.Channels.CountAsync(cancellationToken), await context.Playlists.CountAsync(cancellationToken),
+            await context.Folders.CountAsync(cancellationToken));
+        var totals = new StorageTotals(count, total, top, byChannel, counts);
         _logger.LogInformation("Storage analysis done: {Summary}, {Channels} channels", totals.Summary, byChannel.Count);
         return totals;
     }

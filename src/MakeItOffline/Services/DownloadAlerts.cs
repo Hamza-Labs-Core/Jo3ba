@@ -23,6 +23,7 @@ public sealed class DownloadAlerts : IDisposable
         _logger = LoggerService.ForContext<DownloadAlerts>();
         _queue.DownloadEnded += OnDownloadEnded;
         ChannelCheckRunner.NewVideosFound += OnNewVideosFound;
+        OperationNotices.Ended += OnOperationEnded;
     }
 
     /// <summary>"Title — Channel: X · Playlist: Y", as the downloads list shows it.</summary>
@@ -82,9 +83,14 @@ public sealed class DownloadAlerts : IDisposable
         }, showToast: false, screen: "Subscriptions");
     }
 
+    internal void OnOperationEnded(string name, string result) =>
+        _notifications.ShowEvent(AppEvent.OperationEnded, new AppNotification { Type = NotificationType.Info, Title = name, Message = result },
+            showToast: false, screen: "Queue");
+
     public void Dispose()
     {
         _queue.DownloadEnded -= OnDownloadEnded;
         ChannelCheckRunner.NewVideosFound -= OnNewVideosFound;
+        OperationNotices.Ended -= OnOperationEnded;
     }
 }

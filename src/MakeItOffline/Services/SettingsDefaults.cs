@@ -44,6 +44,7 @@ public static class SettingsDefaults
                 settings.DragVideoUrl = defaults.DragVideoUrl;
                 settings.DragVideoName = defaults.DragVideoName;
                 settings.DragThumbnailPath = defaults.DragThumbnailPath;
+                settings.DragVideoMessages = defaults.DragVideoMessages;
                 settings.DragSeparator = defaults.DragSeparator;
                 settings.VideoPlayer = defaults.VideoPlayer;
                 settings.ExternalPlayerPath = defaults.ExternalPlayerPath;
@@ -152,6 +153,7 @@ public static class SettingsDefaults
             case SettingsSection.Library:
                 settings.Backup.Mode = defaults.Backup.Mode;
                 settings.Backup.KeepCount = defaults.Backup.KeepCount;
+                settings.WarnBelowFreeGb = defaults.WarnBelowFreeGb;
                 settings.PauseDownloadsBelowFreeGb = defaults.PauseDownloadsBelowFreeGb;
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
                 settings.OpenTemporaryOnExit = defaults.OpenTemporaryOnExit;

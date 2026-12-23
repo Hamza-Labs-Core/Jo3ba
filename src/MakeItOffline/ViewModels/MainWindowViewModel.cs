@@ -979,11 +979,25 @@ public partial class MainWindowViewModel : ViewModelBase
         // The status bar shows the download drive's free space when it gets low (read off the UI thread every minute)
         _diskSpaceTimer = new System.Threading.Timer(_ =>
         {
-            var limit = Settings.PauseDownloadsBelowFreeGb;
+            var limit = Settings.WarnBelowFreeGb;
             var space = limit > 0 && SystemDriveInfoProvider.Instance.RootOf(Settings.DownloadFolder) is { } root
                 ? SystemDriveInfoProvider.Instance.Get(root)
                 : null;
-            Dispatcher.UIThread.Post(() => _statusBarViewModel.ShowDiskSpace(space, limit));
+            Dispatcher.UIThread.Post(() =>
+            {
+                var warned = _statusBarViewModel.HasLowDiskSpace;
+                _statusBarViewModel.ShowDiskSpace(space, limit);
+                if (warned || !_statusBarViewModel.HasLowDiskSpace)
+                    return;
+                _logger.LogWarning("The download drive is below the warning limit of {Limit} GB: {Space}", limit, _statusBarViewModel.LowDiskSpaceText);
+                _notificationService?.ShowEvent(Services.DesktopNotifications.AppEvent.LowDiskSpace, new AppNotification
+                {
+                    Type = NotificationType.Warning,
+                    Title = Loc.T("StatusBar.LowDiskSpace"),
+                    Message = _statusBarViewModel.LowDiskSpaceText,
+                    AutoDismissSeconds = 20
+                }, screen: "Queue");
+            });
         }, null, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1));
 
         // Clipboard monitoring will be initialized later
@@ -1626,6 +1640,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Check all subscriptions, each as its own operation, as the Subscriptions screen does (for the tray).</summary>
     public Task CheckAllSubscriptionsAsync() => _subscriptionsViewModel.CheckAllNowCommand.ExecuteAsync(null);
+
+    public Task DownloadAllSubscriptionsAsync() => _subscriptionsViewModel.DownloadAllAsync();
+
+    public void StopSubscriptionChecks() => _subscriptionsViewModel.StopChecks();
 
     internal Task RefreshLibraryAfterPlaybackAsync() => _libraryViewModel.RefreshCurrentPageAsync();
 

@@ -343,6 +343,16 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.WarnBelow}"
+                                 Description="{DynamicResource Loc.Settings.Library.WarnBelowDescription}"
+                                 Keywords="disk space free low warn warning gigabytes storage">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Library.WarnBelow}" Width="120"
+                                   Minimum="0" Maximum="100000" Increment="1" FormatString="0.##"
+                                   Value="{Binding Settings.WarnBelowFreeGb}"/>
+                    <TextBlock Text="{DynamicResource Loc.Settings.Library.GBFree}" Classes="Meta"/>
+                </StackPanel>
+            </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.PauseDownloadsBelow}"
                                  Description="{DynamicResource Loc.Settings.Library.WhenTheDriveAVideo}"
                                  Keywords="disk space free low pause gigabytes storage">
@@ -376,6 +386,7 @@
             <StackPanel Spacing="4" IsVisible="{Binding HasTotals}" Margin="0,0,0,8">
                 <TextBlock Text="{Binding Totals.Summary, FallbackValue={x:Null}}" FontWeight="SemiBold"
                            Classes="SettingsNote" AutomationProperties.Name="{DynamicResource Loc.Settings.Library.LibraryTotals}"/>
+                <TextBlock Text="{Binding Totals.Contents, FallbackValue={x:Null}}" Classes="SettingsNote" TextWrapping="Wrap"/>
                 <TextBlock Text="{DynamicResource Loc.Settings.Library.LargestVideos}" Classes="SettingsNote"/>
                 <ItemsControl ItemsSource="{Binding Totals.Largest, FallbackValue={x:Null}}" AutomationProperties.Name="{DynamicResource Loc.Settings.Library.LargestVideos}">
                     <ItemsControl.ItemTemplate>

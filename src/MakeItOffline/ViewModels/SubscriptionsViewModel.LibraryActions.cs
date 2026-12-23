@@ -50,6 +50,24 @@ public partial class SubscriptionsViewModel
             await RunChecksAsync(rows.Channels.ToList(), rows.Playlists.ToList());
     }
 
+    /// <summary>
+    /// Checks every channel and playlist, then queues all their videos that are not downloaded yet (Tartube's Download
+    /// all). A check that was stopped queues nothing.
+    /// </summary>
+    internal async Task DownloadAllAsync()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "DownloadAllSubscriptions" });
+        if (await RunChecksAsync(Channels.ToList(), Playlists.ToList()))
+            await DownloadPendingAsync(new FolderRows(Loc.T("TrayIconController.DownloadAll"), Channels.ToList(), Playlists.ToList()));
+    }
+
+    /// <summary>Ends the running check, and the queueing of pending videos.</summary>
+    internal void StopChecks()
+    {
+        CancelCheckAll();
+        _downloadPendingCts?.Cancel();
+    }
+
     /// <summary>The pending videos of a library folder: each once, without those of a channel or playlist with "Don't download" on.</summary>
     private async Task<IReadOnlyList<PendingDownload>> GetPendingOfFolderAsync(FolderRows rows)
     {

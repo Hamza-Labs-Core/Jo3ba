@@ -30,6 +30,12 @@ public interface ITrayHost
     /// <summary>Checks every subscription, each as its own operation, like Check All in Subscriptions.</summary>
     Task CheckAllSubscriptionsAsync();
 
+    /// <summary>Checks every subscription, then queues every video of them that is not downloaded yet.</summary>
+    Task DownloadAllSubscriptionsAsync();
+
+    /// <summary>Stops the check of the subscriptions that is running, if any.</summary>
+    void StopChecks();
+
     /// <summary>Quits the app the normal way (downloads stopped, then closed).</summary>
     void Quit();
 }
@@ -167,6 +173,24 @@ public partial class TrayViewModel : ViewModelBase
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "TrayCheckAllSubscriptions" });
         await _host.CheckAllSubscriptionsAsync();
+    }
+
+    /// <summary>Download all (Tartube's tray menu): downloads held by Stop or Pause all go on too.</summary>
+    [RelayCommand]
+    private async Task DownloadAllAsync()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "TrayDownloadAll" });
+        await _queue.ResumeAllAsync();
+        await _host.DownloadAllSubscriptionsAsync();
+    }
+
+    /// <summary>Stop (Tartube's Stop current operation): ends the running check and holds the downloads.</summary>
+    [RelayCommand]
+    private async Task StopAsync()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "TrayStop" });
+        _host.StopChecks();
+        await _queue.PauseAllAsync();
     }
 
     [RelayCommand]

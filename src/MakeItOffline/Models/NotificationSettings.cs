@@ -32,6 +32,10 @@ public partial class NotificationSettings : ObservableObject
     [ObservableProperty]
     private bool _storage = true;
 
+    /// <summary>Every operation that ends, also a check that found nothing (Tartube's notices). Off by default.</summary>
+    [ObservableProperty]
+    private bool _operations;
+
     /// <summary>Only while the window is hidden, minimised or not focused; otherwise the in-app toast is enough.</summary>
     [ObservableProperty]
     private bool _onlyWhenInBackground = true;

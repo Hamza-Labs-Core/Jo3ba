@@ -75,6 +75,7 @@ public sealed class DownloadSessionTracker
         }
 
         _logger.LogInformation("Session ended: nothing left in the queue");
+        OperationNotices.Raise(Loc.T("OperationNotices.Downloads"), Loc.T("OperationNotices.QueueIsEmpty"));
     }
 
     private void Begin(DateTime utcNow)

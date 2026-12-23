@@ -178,6 +178,12 @@ public partial class AppSettings : ObservableObject
     private int _batchStopAfterMinutes;
 
     /// <summary>
+    /// The status bar and a notification warn when the download drive has less free space than this, in GB; 0 = off.
+    /// </summary>
+    [ObservableProperty]
+    private double _warnBelowFreeGb = 4;
+
+    /// <summary>
     /// A download waits (the queue pauses) when the drive it goes to has less free space than this, in GB; 0 = off.
     /// </summary>
     [ObservableProperty]
@@ -618,6 +624,10 @@ public partial class AppSettings : ObservableObject
     /// <summary>Dragging videos out of the Library gives the paths of their thumbnails as text.</summary>
     [ObservableProperty]
     private bool _dragThumbnailPath;
+
+    /// <summary>Dragging videos out of the Library gives the errors and warnings of their last download as text.</summary>
+    [ObservableProperty]
+    private bool _dragVideoMessages;
 
     /// <summary>A line of dashes goes before each video's text when videos are dragged out of the Library.</summary>
     [ObservableProperty]

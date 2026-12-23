@@ -68,6 +68,26 @@ public sealed class VideoDragPayloadTests
     }
 
     [Fact]
+    public void Messages_ShouldGiveTheVideosErrorsAndWarnings_WhenChosen()
+    {
+        var video = Make(1, "/v/a.mp4");
+        video.ErrorMessage = "HTTP Error 403";
+        var options = VideoDragOptions.From(new AppSettings { DragVideoMessages = true });
+
+        VideoDragPayload.Build([video], options, _ => true).Text.Should().StartWith("/v/a.mp4").And.Contain("HTTP Error 403");
+        VideoDragPayload.Build([video], VideoDragOptions.Default, _ => true).Text.Should().Be("/v/a.mp4");
+    }
+
+    [Fact]
+    public void AnError_ShouldGiveItsNameAddressAndMessage()
+    {
+        var text = MakeItOffline.Avalonia.ViewModels.QueueViewModel.TextOf(new QueueErrorEntry(
+            Source: "Queue", Title: "Talk", Message: "HTTP Error 403", Url: "https://example.com/v", Timestamp: DateTime.UtcNow, DownloadQueueId: null));
+
+        text.Should().Contain("Talk").And.Contain("https://example.com/v").And.Contain("HTTP Error 403");
+    }
+
+    [Fact]
     public void Options_ShouldComeFromTheSettings()
     {
         var settings = new AppSettings { DragVideoFilePath = false, DragVideoUrl = true, DragVideoName = true, DragSeparator = true };

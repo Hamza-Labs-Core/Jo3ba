@@ -77,5 +77,7 @@ public sealed class StorageOverviewTests : IDisposable
         totals.Largest.Select(v => v.Title).Should().Equal("Video 2", "Video 1");
         totals.ByChannel.Select(c => (c.Name, c.Count, c.Bytes)).Should().Equal(("Lectures", 2, 800L), ("No channel", 1, 100L));
         totals.Summary.Should().Be("3 downloaded videos, 900 B");
+        totals.Counts.Should().Be(new LibraryCounts(Videos: 4, Downloaded: 4, Channels: 1, Playlists: 1, Folders: 0));
+        totals.Contents.Should().Contain("4 videos").And.Contain("1 channel").And.Contain("1 playlist");
     }
 }

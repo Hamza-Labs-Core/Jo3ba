@@ -1628,13 +1628,19 @@ public partial class QueueViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "CopyErrorEntry", entry.Source, entry.Title });
 
+        await CopyTextAsync(TextOf(entry));
+    }
+
+    /// <summary>An error's name, address and message as text: what copying it, or dragging it into another app, gives.</summary>
+    internal static string TextOf(QueueErrorEntry entry)
+    {
         var lines = new List<string?>
         {
             $"[{entry.TimestampFormatted}] [{entry.Source}] {entry.Title}",
             string.IsNullOrWhiteSpace(entry.Url) ? null : Loc.F("Queue.URL", entry.Url),
             Loc.F("Queue.Error", entry.Message)
         };
-        await CopyTextAsync(string.Join(Environment.NewLine, lines.Where(l => l != null)));
+        return string.Join(Environment.NewLine, lines.Where(l => l != null));
     }
 
     [RelayCommand]

@@ -122,6 +122,12 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragThumbnail}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.DragThumbnailPath}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragMessages}"
+                             Description="{DynamicResource Loc.Settings.General.DragMessagesHint}"
+                             Keywords="drag drop errors warnings messages text">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragMessages}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragVideoMessages}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragSeparator}"
                              Description="{DynamicResource Loc.Settings.General.DragSeparatorHint}"
                              Keywords="drag drop separator line dashes">
@@ -240,6 +246,12 @@
                                  Keywords="notification disk space full storage auto-delete">
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Storage}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.Storage}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Operations}"
+                                 Description="{DynamicResource Loc.General.OperationsHint}"
+                                 Keywords="notification operation end finished check nothing found update scan tidy">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Operations}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.Notifications.Operations}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Background}"
                                  Description="{DynamicResource Loc.General.BackgroundHint}"
