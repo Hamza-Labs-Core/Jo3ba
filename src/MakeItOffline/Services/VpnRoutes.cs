@@ -148,7 +148,7 @@ internal static class VpnRoutes
         options.DeleteCustomOption("--downloader-args");
         KeepFFmpegOffTheNetwork(options);
         options.AddCustomOption("--match-filter", "!is_live");
-        var defaultFormat = options.ExtractAudio == true || own.ExtractsAudio ? "bestaudio/best" : "bestvideo+bestaudio/best";
+        var defaultFormat = options.ExtractAudio == true || own.ExtractsAudio ? DownloadService.FormatForAudio(options) : DownloadService.BestFormat;
         options.Format = VpnRouteArguments.Filtered(own.Format ?? (string.IsNullOrWhiteSpace(options.Format) ? defaultFormat : options.Format), name);
         return [.. notes, .. own.Notes];
     }

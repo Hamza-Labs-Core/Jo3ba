@@ -3156,7 +3156,17 @@ public partial class DownloadService
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         (uri.Host is "youtu.be" or "youtube.com" || uri.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase));
 
-    private const string BestFormat = "bestvideo+bestaudio/best";
+    internal const string BestFormat = "bestvideo+bestaudio/best";
+
+    internal const string BestAudioFormat = "bestaudio/best";
+
+    /// <summary>What a download that extracts the sound fetches when no format is chosen: the video too when it is kept (-k).</summary>
+    internal static string FormatForAudio(OptionSet options) => KeepsVideo(options) ? BestFormat : BestAudioFormat;
+
+    /// <summary>Whether yt-dlp makes an audio file (-x), by a profile's setting or its extra arguments.</summary>
+    private static bool ExtractsAudio(OptionSet options) => options.ExtractAudio ||
+        (options.CustomOptions ?? []).SelectMany(o => o.OptionStrings)
+            .Any(flag => VpnRouteArguments.Means(flag, "--extract-audio", "--extract-") || VpnRouteArguments.HasShort(flag, 'x'));
 
     /// <summary>
     /// Translate a quality such as "best" or "1080p" to a yt-dlp format selector. Unknown values mean best.
@@ -3248,12 +3258,14 @@ public partial class DownloadService
         }
 
         // The profile's own format string wins over its quality choice
+        var choseFormat = !profile.AudioOnly && !string.IsNullOrEmpty(profile.VideoQuality) && profile.VideoQuality != "best";
         if (!string.IsNullOrWhiteSpace(profile.FormatString))
         {
             var problem = ProfileValidator.ValidateFormatString(profile.FormatString);
             if (problem == null)
             {
                 options.Format = profile.FormatString.Trim();
+                choseFormat = true;
                 _logger.LogInformation("Profile '{ProfileName}' ({ProfileId}) format string: {Format}", profile.Name, profile.Id, options.Format);
             }
             else
@@ -3288,6 +3300,9 @@ public partial class DownloadService
         // The profile's file names are applied with the channel's and Settings' (ApplyFileNames)
 
         ApplyCustomArguments(profile, options);
+        // As yt-dlp's own choice: the picture is not downloaded only to be thrown away
+        if (!choseFormat && ExtractsAudio(options))
+            options.Format = FormatForAudio(options);
 
         // Apply cookie authentication settings
         var cookieOptions = GetCookieOptionsFromSettings();
