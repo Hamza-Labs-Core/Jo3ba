@@ -151,6 +151,31 @@ public sealed class AlwaysSimulateTests : IDisposable
     }
 
     [Fact]
+    public async Task ATemporaryDownload_ShouldNotOnlyFetchTheDetails()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        _runner.DownloadCalls.Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(SavedStatus.Queued, false, TemporaryEntry.NotDownloaded)]
+    [InlineData(SavedStatus.Failed, false, TemporaryEntry.NotDownloaded)]
+    [InlineData(SavedStatus.Complete, true, TemporaryEntry.FileRemoved)]
+    [InlineData(SavedStatus.Complete, false, TemporaryEntry.None)]
+    public async Task ATemporaryDownload_ShouldRememberTheEntryItHad_AndLeaveTheArchiveAlone(SavedStatus status, bool fileRemoved, TemporaryEntry entry)
+    {
+        await SeedAsync(v => (v.Status, v.FileRemovedAt) = (status, fileRemoved ? DateTime.UtcNow : null));
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        (await SavedAsync()).Should().BeEquivalentTo(new { IsTemporary = true, TemporaryEntry = entry });
+        _runner.DownloadCalls.Should().NotBeEmpty().And.OnlyContain(call => !call.Options!.ToString().Contains("--download-archive"));
+    }
+
+    [Fact]
     public async Task WhenTheDetailsCannotBeFetched_ShouldFailWithTheReason()
     {
         await SeedAsync(v => v.AlwaysSimulate = true);
@@ -407,5 +432,69 @@ public sealed class AlwaysSimulateTests : IDisposable
 
         (await SavedAsync()).AlwaysSimulate.Should().BeTrue();
         (await _factory.CreateDbContext().Folders.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(SavedStatus.Failed)]
+    [InlineData(SavedStatus.Complete)]
+    public async Task ATemporaryDownload_OfAVideoWithAFileOfItsOwn_ShouldFailAndChangeNothing(SavedStatus status)
+    {
+        // Emptying the Temporary folder would take the video out of the library; the file can be on a drive that is not connected
+        var file = Path.Combine(_folder, "kept.mp4");
+        await SeedAsync(v => (v.Status, v.FilePath) = (status, file));
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.ErrorMessage.Should().Contain("already has a file").And.Contain(file);
+        DownloadService.IsRetryableError(item.ErrorType).Should().BeFalse();
+        _runner.DownloadCalls.Should().BeEmpty();
+        (await SavedAsync()).Should().BeEquivalentTo(new { Status = status, FilePath = file, IsTemporary = false, TemporaryEntry = TemporaryEntry.None });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATemporaryDownload_ShouldKeepTheVideosOwnThumbnailAndInfoFile(bool hadThem)
+    {
+        var thumbnail = Path.Combine(_folder, "Thumbnails", "own.jpg");
+        var info = Path.Combine(_folder, "Thumbnails", "own.info.json");
+        var temporary = Path.Combine(_folder, TemporaryVideos.FolderName);
+        foreach (var file in new[] { thumbnail, info })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, "{}");
+        }
+
+        await SeedAsync(v => (v.ThumbnailFilePath, v.InfoJsonPath) = hadThem ? (thumbnail, info) : (null, null));
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            Directory.CreateDirectory(temporary);
+            foreach (var name in new[] { "New.jpg", "New.info.json", "New.en.vtt", "New.mp4" })
+                File.WriteAllText(Path.Combine(temporary, name), "{}");
+            return Task.FromResult(new RunResult<string>(true, [], Path.Combine(temporary, "New.mp4")));
+        };
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = temporary });
+
+        item.Status.Should().Be(UiDownloadStatus.Complete, item.ErrorMessage);
+        (await SavedAsync()).Should().BeEquivalentTo(new
+        {
+            FilePath = Path.Combine(temporary, "New.mp4"),
+            ThumbnailFilePath = hadThem ? thumbnail : Path.Combine(temporary, "New.jpg"),
+            InfoJsonPath = hadThem ? info : Path.Combine(temporary, "New.info.json")
+        });
+
+        await new TemporaryVideos(_factory, new TestLoggerService(), () => _folder).EmptyAsync();
+
+        (await SavedAsync()).Should().BeEquivalentTo(new
+        {
+            Status = SavedStatus.Queued,
+            FilePath = (string?)null,
+            ThumbnailFilePath = hadThem ? thumbnail : null,
+            InfoJsonPath = hadThem ? info : null
+        });
+        File.Exists(thumbnail).Should().BeTrue();
+        Directory.EnumerateFiles(temporary).Should().BeEmpty();
     }
 }

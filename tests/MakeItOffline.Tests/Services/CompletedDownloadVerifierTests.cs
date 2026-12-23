@@ -432,16 +432,16 @@ public sealed class CompletedDownloadVerifierTests : IDisposable
     {
         // Resolving and starting ffprobe are blocking calls: they run off the caller's thread, under the time limit
         var path = Make("Talk.mp4");
+        using var checkReturned = new ManualResetEventSlim();
         var verifier = new CompletedDownloadVerifier(new FakeMediaProbe((_, _) =>
         {
-            Thread.Sleep(TimeSpan.FromSeconds(3));
+            checkReturned.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue("the check must not wait for the probe");
             return Task.FromResult<MediaProbeDetail?>(null);
         }), probeTimeout: TimeSpan.FromMilliseconds(100));
-        var watch = Stopwatch.StartNew();
 
-        var check = await verifier.VerifyAsync(Expect(path), CancellationToken.None);
+        var check = await Task.Run(() => verifier.VerifyAsync(Expect(path), CancellationToken.None)).WaitAsync(TimeSpan.FromSeconds(25));
 
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        checkReturned.Set();
         check.Verdict.Should().Be(CompletionVerdict.Inconclusive);
     }
 

@@ -110,14 +110,15 @@ public class PlaylistInfoService : IPlaylistInfoService
 
             if (result.Success && result.Data != null && result.Data.Entries != null)
             {
+                SubscriptionEntries.Prepare(result.Data, playlistUrl);
                 var videos = new List<PlaylistVideoEntry>();
                 int index = 1;
 
-                foreach (var entry in result.Data.Entries)
+                foreach (var entry in result.Data.Entries.Where(entry => !string.IsNullOrEmpty(entry.WebpageUrl)))
                 {
                     var videoEntry = new PlaylistVideoEntry
                     {
-                        Url = entry.Url ?? $"https://www.youtube.com/watch?v={entry.ID}",
+                        Url = entry.WebpageUrl,
                         Title = entry.Title ?? "Unknown Title",
                         Id = entry.ID,
                         Duration = entry.Duration,

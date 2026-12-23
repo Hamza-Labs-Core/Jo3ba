@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
   download skipped because of it says so.
 - The Library can be sorted by **Database order**.
+- **Tidy files…** can run on one channel, playlist or library folder from its menu, and can remove videos without a web
+  address.
+- A listed video can be downloaded temporarily from its menu.
+- The CSV separator can be a comma or a vertical bar, and imports read both, as well as Tartube's own lists.
+- **Don't add videos to the library** downloads a channel, playlist or folder as files only.
+- Albums, collections and other lists on a subscribed page are opened, and their videos added.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
 ### Changed
@@ -54,11 +60,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comes back if the download fails, is cancelled or the app closes.
 - **Stop recording** could lose the sound, or all of a Streamlink recording. Picture and sound are now saved together.
 - A recording that starts again no longer overwrites what was recorded before.
+- Channels and playlists on sites other than YouTube (Vimeo, Twitch, SoundCloud, Rumble and others) now store the right
+  address for each video, so their videos can be downloaded. Videos an earlier version stored with a wrong address are
+  corrected at the next check, and videos from web feeds, Nebula and Kick are no longer added twice.
+- A removed channel or playlist could stay in the Subscriptions list until it was opened again.
+- **Tidy files** missed videos whose stored path is relative to the download folder.
 - Only 4 downloads ran at once, even when more were allowed.
 - The **Convert** button could stay grey after a video was chosen.
 - Cancelling a conversion now stops FFmpeg and removes the unfinished file.
 - Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
-  Jo3ba comes to the front, and changing the setting needs no restart.
+  Jo3ba comes to the front, and changing the setting needs no restart. Only a link on a line of its own counts, so
+  copying a log no longer offers a download.
 - Cookies, tokens and signed addresses are now hidden in the terminal and in the downloader log.
 - Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
 - A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.

@@ -40,6 +40,7 @@ public class SubscriptionsViewModelTests
         var playlist = new Playlist { Id = 8, Name = "Playlist", Url = "playlist", IsSubscribed = true };
         _viewModel.Channels.Add(channel);
         _viewModel.Playlists.Add(playlist);
+        _service.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync([channel]);
         var opened = 0;
         var reloads = 0;
         var actions = new LibrarySubscriptionActions(_viewModel, () => opened++,

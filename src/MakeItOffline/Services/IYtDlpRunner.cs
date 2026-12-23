@@ -35,6 +35,9 @@ internal interface IYtDlpRunner
 /// <param name="maxProcesses">How many runs at once; more wait for one to end.</param>
 internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProcesses = 4) : IYtDlpRunner
 {
+    // YoutubeDLSharp reads the details itself, with the default settings
+    static YoutubeDlRunner() => Newtonsoft.Json.JsonConvert.DefaultSettings = () => VideoDataJson.Settings;
+
     private readonly YoutubeDL _ytdl = new(maxProcesses);
 
     public string YoutubeDLPath

@@ -45,6 +45,53 @@ public sealed class LibraryTextExportTests : IDisposable
     }
 
     [Fact]
+    public void FormatCsv_WithAVerticalBar_SeparatesWithItAndQuotesOnlyWhatHoldsIt()
+    {
+        var export = CreateSampleExport();
+        export.Videos[0].Title = "One | two, three";
+
+        var csv = LibraryTextExportFormatter.FormatCsv(export, CsvSeparator.VerticalBar);
+
+        csv.Should().StartWith("Title|Uploader|Url|Status|");
+        csv.Should().Contain("\"One | two, three\"|");
+        csv.Should().Contain("|true|false|true|false|");
+    }
+
+    [Fact]
+    public async Task EveryCsvExport_UsesTheChosenSeparator()
+    {
+        var sample = CreateSampleExport();
+        var export = new Mock<ILibraryExportService>();
+        export.SetReturnsDefault(Task.FromResult(sample));
+        export.SetupGet(e => e.CsvSeparator).Returns(CsvSeparator.VerticalBar);
+        var path = Path.Combine(_tempDir, "bars.csv");
+        async Task ShouldHaveBarsAsync(Task<(bool Success, string Message)> writing)
+        {
+            (await writing).Success.Should().BeTrue();
+            (await File.ReadAllTextAsync(path)).Should().StartWith("Title|Uploader|");
+            File.Delete(path);
+        }
+
+        await ShouldHaveBarsAsync(DataTransferViewModel.ExportAsync(export.Object, path));
+        await ShouldHaveBarsAsync(DataTransferViewModel.ExportFolderAsync(export.Object, 1, "Folder", path));
+        await ShouldHaveBarsAsync(DataTransferViewModel.ExportSourceAsync(export.Object, true, 1, "Channel", path));
+        await ShouldHaveBarsAsync(DataTransferViewModel.ExportSelectionAsync(export.Object, [1], [], [], path));
+    }
+
+    [Theory]
+    [InlineData(CsvSeparator.Comma)]
+    [InlineData(CsvSeparator.VerticalBar)]
+    public async Task AnExportedCsv_IsReadBackByTheBatchImport(CsvSeparator separator)
+    {
+        var path = Path.Combine(_tempDir, "library.csv");
+        await File.WriteAllTextAsync(path, LibraryTextExportFormatter.FormatCsv(CreateSampleExport(), separator));
+
+        var urls = await new BatchImportService(Mock.Of<ILoggerService>()).ParseUrlFileAsync(path);
+
+        urls.Should().Equal("https://example.com/watch?v=abc");
+    }
+
+    [Fact]
     public void FormatPlainTextUrls_WritesDeduplicatedUrlsRoundTrippableByUrlDropParser()
     {
         var export = CreateSampleExport();

@@ -46,6 +46,78 @@ public class ChannelCheckRunnerTests
             .ReturnsAsync(result);
     }
 
+    [Theory]
+    [InlineData(CheckTrigger.User, false)]
+    [InlineData(CheckTrigger.CheckOnlySchedule, false)]
+    [InlineData(CheckTrigger.UserDownload, true)]
+    [InlineData(CheckTrigger.Schedule, true)]
+    [InlineData(CheckTrigger.Startup, true)]
+    public async Task CheckChannel_ThatAddsNoVideos_ShouldOnlyRunWhenItDownloads(CheckTrigger trigger, bool runs)
+    {
+        GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true, NewVideos = [Found("a")] });
+        _subscriptions.Setup(s => s.AddsNoVideosAsync(7, null)).ReturnsAsync(true);
+
+        var run = await _runner.CheckChannelAsync(7, trigger);
+
+        _subscriptions.Verify(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()), runs ? Times.Once : Times.Never);
+        run.Result.Success.Should().BeTrue();
+        run.Operation.FoundVideos.Should().HaveCount(runs ? 1 : 0);
+        if (!runs)
+            run.Operation.Description.Should().Contain("adds no videos to the library").And.Contain("Download pending videos");
+    }
+
+    [Theory]
+    [InlineData(CheckTrigger.User, true, false, true)]
+    [InlineData(CheckTrigger.User, false, false, false)]
+    [InlineData(CheckTrigger.User, true, true, false)]
+    [InlineData(CheckTrigger.CheckOnlySchedule, true, false, false)]
+    public async Task CheckChannel_ThatAddsNoVideos_ShouldRunForARuleThatDownloadsFromIt(CheckTrigger trigger, bool rule, bool dontDownload, bool runs)
+    {
+        GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true, NewVideos = [] });
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "Seeded channel", Url = "https://www.youtube.com/@7", DontDownload = dontDownload });
+        _subscriptions.Setup(s => s.AddsNoVideosAsync(7, null)).ReturnsAsync(true);
+        _subscriptions.Setup(s => s.RuleDownloadsFromAsync(7, null)).ReturnsAsync(rule);
+        var runner = new ChannelCheckRunner(_subscriptions.Object, _history, title => new FakeTerminal(title), action =>
+        {
+            action();
+            return Task.CompletedTask;
+        }, new Mock<IDownloadRuleService>().Object, new Mock<IDownloadQueueManager>().Object, new AppSettings());
+
+        await runner.CheckChannelAsync(7, trigger);
+
+        _subscriptions.Verify(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()), runs ? Times.Once : Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5)]
+    public async Task QueueFound_ShouldSayWhereAVideoWithoutALibraryRowComesFrom(int? maxVideos)
+    {
+        var source = new UnlistedSource(7, null, 1);
+        var unlisted = Found("a");
+        unlisted.Unlisted = source;
+        var entry = new OperationHistoryEntry { VpnRoute = "Route" };
+        entry.AddFoundVideos([unlisted, Found("b")]);
+        var queue = new Mock<IDownloadQueueManager>();
+        IReadOnlyList<PendingDownload>? batch = null;
+        queue.Setup(q => q.AddBatchToQueueAsync(It.IsAny<IReadOnlyList<PendingDownload>>(), It.IsAny<BatchLimits>()))
+            .Callback<IReadOnlyList<PendingDownload>, BatchLimits>((items, _) => batch = items)
+            .ReturnsAsync(new DownloadBatch(BatchLimits.None, DateTime.UtcNow));
+
+        await new FoundVideoQueuer(queue.Object, action => { action(); return Task.CompletedTask; })
+            .QueueAsync(entry, maxVideos is int max ? new BatchLimits(MaxVideos: max) : null);
+
+        if (maxVideos != null)
+        {
+            batch!.Select(b => b.Unlisted).Should().Equal(source, null);
+            return;
+        }
+
+        queue.Verify(q => q.AddToQueueAsync(unlisted.Url, DownloadPriority.Normal, "Route", null, null, true, null,
+            It.Is<DownloadChoices>(c => c.Unlisted == source)), Times.Once);
+        queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=b", DownloadPriority.Normal, "Route"), Times.Once);
+    }
+
     [Fact]
     public async Task CheckChannel_ShouldKeepTheFoundVideosAndTheChannelsRouteOnTheOperation()
     {

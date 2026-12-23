@@ -53,7 +53,9 @@ public enum YtDlpErrorType
     /// <summary>The drive the video goes to is (nearly) full: the queue pauses until the user resumes it</summary>
     InsufficientDiskSpace,
     /// <summary>The download made no progress and stalled again after every restart (Settings → Downloads)</summary>
-    Stalled
+    Stalled,
+    /// <summary>A temporary download of a video that has a file of its own in the library</summary>
+    HasOwnFile
 }
 
 /// <summary>
@@ -394,10 +396,12 @@ public partial class DownloadService
 
     private async Task LoadLibraryDefaultsAsync(DownloadItem item)
     {
-        if (item.SkipLibrary || item.LibraryDefaults != null)
+        if (item.SkipLibrary && item.Unlisted == null || item.LibraryDefaults != null)
             return;
 
-        item.LibraryDefaults = await _videoRepository.GetDownloadDefaultsAsync(item.Url);
+        item.LibraryDefaults = item.Unlisted is { } unlisted
+            ? (await _videoRepository.GetUnlistedSourceAsync(unlisted))?.Defaults
+            : await _videoRepository.GetDownloadDefaultsAsync(item.Url);
         if (item.LibraryDefaults?.Source is { } source)
             item.Source = source;
         if (item.ProfileId == null)
@@ -698,6 +702,9 @@ public partial class DownloadService
                 item.SkipLibrary, item.SaveFolder ?? DownloadFolder);
             videoEntity = item.SkipLibrary ? null : await _videoRepository.GetByUrlAsync(item.Url);
 
+            if (item.IsTemporary && videoEntity != null && TemporaryVideos.HasOwnFile(videoEntity))
+                return RefuseTemporary(item, videoEntity, terminal);
+
             if (videoEntity != null)
                 await BeginRedownloadAsync(item, videoEntity, cancellationToken);
 
@@ -719,14 +726,17 @@ public partial class DownloadService
                 };
                 if (!item.SkipLibrary)
                     videoEntity = await _videoRepository.AddAsync(videoEntity);
+                await UseUnlistedSourceAsync(item, videoEntity);
             }
 
             else
             {
                 if (item.IsTemporary && !videoEntity.IsTemporary)
                 {
-                    // A temporary download of a video already in the library: its entry goes with the Temporary folder
+                    // A temporary download of a video already in the library: one that was only listed keeps its entry,
+                    // as Tartube's temporary download does; one with a file of its own never gets here
                     videoEntity.IsTemporary = true;
+                    videoEntity.TemporaryEntry = TemporaryVideos.EntryOf(videoEntity);
                     _logger.LogInformation("VideoId={VideoId} is downloaded into the Temporary folder and is now temporary", videoEntity.Id);
                 }
 
@@ -876,8 +886,9 @@ public partial class DownloadService
             // also fills the playlist fields of the name)
             var playlistPlace = !item.SkipLibrary && videoEntity.Id > 0
                 ? await _videoRepository.GetPlaylistPlaceAsync(videoEntity.Id)
-                : null;
-            var subscriptionFileNames = item.SkipLibrary ? null : videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
+                : UnlistedPlace(item);
+            // Outside the library only an unlisted download has a channel or playlist
+            var subscriptionFileNames = videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
             // A file name chosen in Add Download wins over every file-name rule
             if (ChosenFileName.Rules(item.FileName) is { } chosenName)
             {
@@ -890,7 +901,7 @@ public partial class DownloadService
             }
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
-            var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
+            var options = BuildDownloadOptions(profile, !DownloadArchive.AppliesTo(_settings.Download, item), external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
             if (!onlyOwnOptions)
                 ApplyOwnSpeedLimit(options, item, _settings, _logger);
@@ -930,7 +941,7 @@ public partial class DownloadService
             }
             var playlistFolder = !item.SkipLibrary && string.IsNullOrWhiteSpace(channelFolder)
                 ? await _videoRepository.GetPlaylistDownloadFolderAsync(videoEntity.Id)
-                : null;
+                : string.IsNullOrWhiteSpace(channelFolder) ? item.UnlistedPlaylist?.DownloadFolder : null;
             var currentOutput = options.Output ?? Path.Combine(DownloadFolder, "%(title)s.%(ext)s");
             var organizedOutput = string.IsNullOrWhiteSpace(item.SaveFolder)
                 ? OrganizeOutputPath(currentOutput, DownloadFolder, videoEntity.Channel?.Name, channelFolder, playlistFolder)
@@ -950,7 +961,7 @@ public partial class DownloadService
             }
 
             if (!onlyOwnOptions)
-                DownloadArchive.ApplyBesideVideos(options, _settings.Download, item.SkipLibrary);
+                DownloadArchive.ApplyBesideVideos(options, _settings.Download, item);
             ApplyRedownload(options, item);
 
             // Typed output templates need the video's final folder.
@@ -1094,6 +1105,8 @@ public partial class DownloadService
                 await SaveVideoAsync(item, videoEntity);
                 if (!item.SkipLibrary)
                     await _videoRepository.SaveLeftOutAsync(videoEntity.Id, customDownload, CustomDownloads.CanChange(customDownload, liveStatus), DateTime.UtcNow);
+                else if (item.Unlisted != null)
+                    await _videoRepository.SaveUnlistedLeftOutAsync(item.Url, customDownload, CustomDownloads.CanChange(customDownload, liveStatus), DateTime.UtcNow);
 
                 _logger.LogInformation("Download skipped by its custom download: DownloadId={DownloadId}, URL={Url}, CustomDownload={Name}, Reason={Reason}",
                     downloadId, item.Url, customDownload.Name, leftOut);
@@ -1682,7 +1695,7 @@ public partial class DownloadService
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
                     if (!onlyOwnOptions)
-                        DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item.SkipLibrary);
+                        DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item);
                     ApplyRedownload(mirrorOptions, item);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyPickedChoices(mirrorOptions, item, _logger);
@@ -1791,6 +1804,7 @@ public partial class DownloadService
                 videoEntity.FilePath = outputPath;
                 videoEntity.FileSizeBytes = fileSizeBytes;
 
+                var (ownThumbnail, ownInfo) = (videoEntity.ThumbnailFilePath, videoEntity.InfoJsonPath);
                 DiscoverSidecarFiles(videoEntity, outputPath, output.SideFiles());
                 // Dubbed tracks merged into the video are not saved again as files of their own
                 if (!runStreamlink && !onlyOwnOptions && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
@@ -1798,6 +1812,12 @@ public partial class DownloadService
                 // Before Settings move or delete the .info.json they are in
                 var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
                 ArrangeCompanionFiles(videoEntity, outputPath, terminal);
+                if (item.IsTemporary)
+                {
+                    var temporary = Path.Combine(DownloadFolder, TemporaryVideos.FolderName);
+                    videoEntity.ThumbnailFilePath = TemporaryVideos.KeepOwn(ownThumbnail, videoEntity.ThumbnailFilePath, temporary);
+                    videoEntity.InfoJsonPath = TemporaryVideos.KeepOwn(ownInfo, videoEntity.InfoJsonPath, temporary);
+                }
 
                 // Use metadata if available
                 if (videoData != null)
@@ -1861,6 +1881,7 @@ public partial class DownloadService
                     // later download goes without it
                     videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
+                    await RememberUnlistedAsync(item);
                     await StoreCommentsAsync(videoEntity.Id, comments);
                     await SplitIntoClipsAsync(customDownload, item, videoEntity, videoData, options, sideFileNotes, terminal, cancellationToken);
 
@@ -2150,6 +2171,24 @@ public partial class DownloadService
         return $"=== {title} [{id}] · attempt {attempt?.Number ?? 1} · route {route ?? VpnRoutes.Direct} ===";
     }
 
+    /// <summary>
+    /// A temporary download of a video that has a file of its own fails before anything changes: its entry would name
+    /// the temporary file, and leave the library with it.
+    /// </summary>
+    private bool RefuseTemporary(DownloadItem item, Video video, TerminalInstance terminal)
+    {
+        var why = Loc.F("Download.TemporaryHasFile", video.FilePath);
+        _logger.LogWarning("Not downloaded into the Temporary folder: VideoId={VideoId} has a file of its own ({FilePath}, Status={Status})",
+            video.Id, video.FilePath ?? string.Empty, video.Status);
+        item.Status = Models.DownloadStatus.Failed;
+        item.ErrorMessage = why;
+        // Trying again would find the same file
+        item.ErrorType = YtDlpErrorType.HasOwnFile;
+        item.ProgressInfo = "Failed";
+        terminal.AppendLine(why);
+        return false;
+    }
+
     private Task SaveVideoAsync(DownloadItem item, Video video)
     {
         if (video.Status == Models.Data.DownloadStatus.Complete)
@@ -2194,7 +2233,7 @@ public partial class DownloadService
 
     private OptionSet BuildDownloadOptions(
         DownloadProfile? profile,
-        bool skipLibrary,
+        bool skipArchive,
         ExternalDownloader? external,
         FileNameRules? subscriptionFileNames = null,
         PlaylistPlace? playlist = null)
@@ -2239,7 +2278,7 @@ public partial class DownloadService
         if (_settings.Download?.WriteComments == true)
             VideoComments.AddCommentOptions(options, _settings.Download.MaxComments);
 
-        if (DownloadArchive.AppliesTo(_settings.Download, skipLibrary))
+        if (!skipArchive)
             ApplyDownloadArchive(options, _settings.Download);
         external?.Apply(options);
 
