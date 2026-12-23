@@ -14,13 +14,15 @@ namespace MakeItOffline.Avalonia.Services;
 /// <param name="Address">The video's address, quoted.</param>
 /// <param name="ProfileName">The profile they come from; null when the download follows Settings.</param>
 /// <param name="TestLeaks">True when a download goes through a VPN route or a proxy list that a test would not use.</param>
-public sealed record VideoDownloadCommand(string Options, string Address, string? ProfileName, bool TestLeaks)
+/// <param name="Program">The downloader's name: yt-dlp, youtube-dl or yt-dlc.</param>
+public sealed record VideoDownloadCommand(string Options, string Address, string? ProfileName, bool TestLeaks, string Program = "yt-dlp")
 {
     /// <summary>The whole line with passwords and other secrets hidden, for the screen, the clipboard and the log.</summary>
     public string Shown => DownloadService.HideSecrets($"{Options} -- {Address}");
 
     /// <summary>The line of a test. Its options come last, so that none of a profile's own can undo them.</summary>
-    public string TestArguments => $"{Options} --simulate --no-download-archive -- {Address}";
+    public string TestArguments =>
+        $"{Options} --simulate {(DownloaderChoice.IsYoutubeDl(Program) ? "--download-archive \"\"" : "--no-download-archive")} -- {Address}";
 }
 
 public partial class DownloadService
@@ -40,8 +42,9 @@ public partial class DownloadService
             : match.Value));
 
     /// <summary>A yt-dlp command for a terminal, with passwords hidden.</summary>
-    internal static string CommandText(YoutubeDLSharp.Options.OptionSet options, string url, string first = "") =>
-        "> yt-dlp " + HideSecrets($"{first}{options.Escaped().ToString().Trim()} -- \"{YtDlpCommandLine.EscapeValue(url)}\"");
+    internal static string CommandText(YoutubeDLSharp.Options.OptionSet options, string url, string first = "", string? program = null) =>
+        $"> {DownloaderChoice.Name(program)} " +
+        HideSecrets($"{first}{YoutubeDlOptions.For(program, options).ToString().Trim()} -- \"{YtDlpCommandLine.EscapeValue(url)}\"");
 
     // yt-dlp also takes the start of a long option's name; hiding one value too many does no harm
     private static bool IsSecret(string option) => SecretOptions.Any(secret => option.Length > 2 && option.StartsWith("--", StringComparison.Ordinal)
@@ -76,6 +79,7 @@ public partial class DownloadService
         var leaks = VpnRoutes.UsesVpn(defaults?.Route, _settings.VpnGateways) || _settings.Proxy is { RotatesList: true };
         _logger.LogInformation("Showing the yt-dlp command of video {VideoId}: Profile={Profile}, OnRoute={OnRoute}",
             saved.Id, profile?.Name ?? "(Settings)", leaks);
-        return new VideoDownloadCommand(options.Escaped().ToString().Trim(), address, profile?.Name, leaks);
+        return new VideoDownloadCommand(YoutubeDlOptions.For(_settings.YtDlpPath, options).ToString().Trim(), address, profile?.Name, leaks,
+            DownloaderChoice.Name(_settings.YtDlpPath));
     }
 }

@@ -507,10 +507,11 @@ public partial class DownloadService
 
         try
         {
-            // youtube-dl and yt-dlp's older forks cannot run the options every download uses
-            if (DownloaderChoice.Problem(_settings.YtDlpPath) is { } downloaderProblem)
+            // youtube-dl cannot download a part of a video: without this the whole one would be saved as the clip
+            if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) && !string.IsNullOrWhiteSpace(item.DownloadSections))
             {
-                _logger.LogError("Download not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
+                var downloaderProblem = Loc.F("Download.ClipNeedsYtDlp", DownloaderChoice.Name(_settings.YtDlpPath));
+                _logger.LogError("Clip not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
                 terminal.AppendLine(downloaderProblem);
                 item.Status = Models.DownloadStatus.Failed;
                 item.ErrorMessage = downloaderProblem;
@@ -1110,7 +1111,8 @@ public partial class DownloadService
                 profile is not { AudioOnly: true } && string.IsNullOrWhiteSpace(profile?.FormatString) &&
                 _settings.Download is { AudioTracks: not AudioTrackChoice.Best } audioSettings)
             {
-                var tracks = MultiAudio.Apply(options, videoData, audioSettings);
+                // youtube-dl merges one audio track only
+                var tracks = DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? [] : MultiAudio.Apply(options, videoData, audioSettings);
                 mergedAudio = tracks.Count;
                 if (tracks.Count > 0)
                 {
@@ -1136,7 +1138,7 @@ public partial class DownloadService
             // progress for longer stops the run so the caller continues on another route from the part files.
             async Task<RunResult<string>> RunWatchedAsync(string url, OptionSet downloadOptions)
             {
-                terminal.AppendLine(LoginConfigFiles.Redact(CommandText(downloadOptions, url), login?.Secret));
+                terminal.AppendLine(LoginConfigFiles.Redact(CommandText(downloadOptions, url, program: _settings.YtDlpPath), login?.Secret));
                 if (!routed || item.IsLiveRecording)
                 {
                     // Not through a route: watched for a stall when Settings → Downloads restarts stalled downloads
@@ -4564,11 +4566,11 @@ public partial class DownloadService
     private sealed class OutputCaptureProgress : IProgress<string>
     {
         private static readonly Regex MergerPattern =
-            new(@"^\[Merger\] Merging formats into ""(?<path>.+)""$", RegexOptions.Compiled);
+            new(@"^\[(?:Merger|ffmpeg)\] Merging formats into ""(?<path>.+)""$", RegexOptions.Compiled);
         private static readonly Regex DestinationPattern =
-            new(@"^\[(?:download|ExtractAudio|VideoRemuxer|VideoConvertor|MoveFiles)\] Destination: (?<path>.+)$", RegexOptions.Compiled);
+            new(@"^\[(?:download|ExtractAudio|VideoRemuxer|VideoConvertor|MoveFiles|ffmpeg)\] (?:Converting video from \S+ to \S+, )?Destination: (?<path>.+)$", RegexOptions.Compiled);
         private static readonly Regex AlreadyDownloadedPattern =
-            new(@"^\[download\] (?<path>.+) has already been downloaded$", RegexOptions.Compiled);
+            new(@"^\[download\] (?<path>.+?) has already been downloaded(?: and merged)?$", RegexOptions.Compiled);
 
         private readonly IProgress<string> _inner;
         private readonly object _lock = new();

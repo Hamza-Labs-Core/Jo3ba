@@ -112,6 +112,10 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
 
         var listing = await _service.ListChannelSourcesAsync(channel.Id, ChannelSourceKinds.Shorts | ChannelSourceKinds.Playlists);
 
+        // youtube-dl knows no 1:N
+        _runner.FetchCalls.Should().NotBeEmpty()
+            .And.OnlyContain(call => YtDlpArgs.Values(call.Options!, "--playlist-items").Single().StartsWith("1-"));
+
         _runner.FetchCalls.Select(c => c.Url).Should().BeEquivalentTo(
             "https://www.youtube.com/@music/shorts", "https://www.youtube.com/@music/playlists");
         listing.Sources.Should().OnlyContain(s => s.Kind == ChannelSourceKind.Playlist);

@@ -436,6 +436,13 @@ public sealed class VideoCommentsService : IVideoCommentsService
             return new CommentFetchResult(false, [], Loc.T("Comments.DownloadFirst"));
         }
 
+        if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
+        {
+            // It would write the info file again without any comments
+            _logger.LogWarning("Get comments: {Downloader} cannot read comments", _settings.YtDlpPath);
+            return new CommentFetchResult(false, [], Loc.F("Comments.NeedYtDlp", DownloaderChoice.Name(_settings.YtDlpPath)));
+        }
+
         var maxComments = Math.Max(0, _settings.Download?.MaxComments ?? 500);
         var route = video.Channel?.VpnRoute;
         var options = VideoComments.BuildFetchOptions(video.FilePath, maxComments);

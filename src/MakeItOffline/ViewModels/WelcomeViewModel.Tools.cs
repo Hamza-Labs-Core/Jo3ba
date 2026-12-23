@@ -120,15 +120,9 @@ public partial class WelcomeViewModel
             return;
         }
 
-        if (DownloaderChoice.Problem(path) is { } problem)
-        {
-            ToolsMessage = problem;
-            return;
-        }
-
         await SaveToolPathAsync(ytDlp: path);
         YtDlpVersion = version;
-        ToolsMessage = Loc.F("Welcome.ProgramChosen", Path.GetFileName(path));
+        ToolsMessage = DownloaderChoice.Note(path) ?? Loc.F("Welcome.ProgramChosen", Path.GetFileName(path));
     }
 
     /// <summary>Uses the FFmpeg program the user chose, if it runs.</summary>

@@ -1604,7 +1604,7 @@ public partial class SubscriptionService : ISubscriptionService
         var result = new ChannelCheckResult();
         var stopwatch = Stopwatch.StartNew();
 
-        var command = new CheckCommandLog(result.ToolOutput.Add);
+        var command = new CheckCommandLog(result.ToolOutput.Add, _settings.YtDlpPath);
         var channel = await _channelRepository.GetByIdAsync(channelId);
         if (channel != null)
             ShowFirstCommand(channel.Url, channel.VpnRoute, PlaylistRange.For(channel), PlaylistOrders.For(channel), command);
@@ -1784,7 +1784,7 @@ public partial class SubscriptionService : ISubscriptionService
 
         void Log(string msg) { output(msg); result.ToolOutput.Add(msg); }
 
-        var command = new CheckCommandLog(Log);
+        var command = new CheckCommandLog(Log, _settings.YtDlpPath);
         var channel = await _channelRepository.GetByIdAsync(channelId);
         if (channel != null)
             ShowFirstCommand(channel.Url, channel.VpnRoute, PlaylistRange.For(channel), PlaylistOrders.For(channel), command);
@@ -2089,7 +2089,7 @@ public partial class SubscriptionService : ISubscriptionService
         var result = new ChannelCheckResult();
         var stopwatch = Stopwatch.StartNew();
 
-        var command = new CheckCommandLog(result.ToolOutput.Add);
+        var command = new CheckCommandLog(result.ToolOutput.Add, _settings.YtDlpPath);
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
         if (playlist != null)
             ShowFirstCommand(playlist.Url, playlist.VpnRoute, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), command);
@@ -2291,7 +2291,7 @@ public partial class SubscriptionService : ISubscriptionService
 
         void Log(string msg) { output(msg); result.ToolOutput.Add(msg); }
 
-        var command = new CheckCommandLog(Log);
+        var command = new CheckCommandLog(Log, _settings.YtDlpPath);
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
         if (playlist != null)
             ShowFirstCommand(playlist.Url, playlist.VpnRoute, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), command);

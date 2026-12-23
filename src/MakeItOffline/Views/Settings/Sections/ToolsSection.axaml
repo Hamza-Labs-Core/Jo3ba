@@ -133,6 +133,25 @@
                    AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.FFmpegStatus}"
                    IsVisible="{Binding FfmpegStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
+        <TextBlock Classes="SettingsGroupTitle" Text="Streamlink"/>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.InstalledStreamlink}"
+                             Description="{DynamicResource Loc.Settings.Tools.StreamlinkDescription}"
+                             Keywords="streamlink install update download livestream external downloader">
+            <Button Content="{Binding StreamlinkInstallButtonText}" Classes="SecondaryButton"
+                    AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.InstallOrUpdateStreamlink}"
+                    ToolTip.Tip="{DynamicResource Loc.Settings.Tools.InstallStreamlinkTip}"
+                    IsVisible="{Binding CanInstallStreamlink}"
+                    Command="{Binding InstallStreamlinkCommand}"/>
+        </settings:SettingRow>
+        <SelectableTextBlock TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding SettingsScreen.StreamlinkFound}"/>
+        <SelectableTextBlock TextWrapping="Wrap" Margin="0,4,0,0" Text="{DynamicResource Loc.Settings.Tools.StreamlinkInstallYourself}"
+                             IsVisible="{Binding !CanInstallStreamlink}"/>
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsInstallingStreamlink}" Height="4" Margin="0,4,0,0"/>
+        <TextBlock Classes="SettingsStatus" Classes.Worked="{Binding StreamlinkInstallWorked}" Classes.Failed="{Binding StreamlinkInstallFailed}"
+                   Margin="0,6,0,0" Text="{Binding StreamlinkStatusText}"
+                   AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.StreamlinkStatus}"
+                   IsVisible="{Binding StreamlinkStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
         <TextBlock Classes="SettingsGroupTitle" Text="Jo3ba"/>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.Version}"
                              Keywords="app update version upgrade release">

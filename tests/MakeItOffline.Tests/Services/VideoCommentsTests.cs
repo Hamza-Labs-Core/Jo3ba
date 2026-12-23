@@ -90,6 +90,24 @@ public sealed class VideoCommentsTests : IDisposable
     }
 
     [Fact]
+    public async Task Fetch_WithYoutubeDl_ShouldSayItCannot_WithoutRunningIt()
+    {
+        var file = Path.Combine(_folder, "talk.mp4");
+        File.WriteAllText(file, "x");
+        var video = new Video { Id = 1, Title = "A talk", Url = "https://example.com/1", FilePath = file };
+        var videos = new Moq.Mock<MakeItOffline.Avalonia.Data.Repositories.IVideoRepository>();
+        var runner = new FakeYtDlpRunner();
+
+        var result = await new VideoCommentsService(videos.Object, new AppSettings { DownloadFolder = _folder, YtDlpPath = "youtube-dl" }, runner, null)
+            .FetchAsync(video);
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().StartWith("youtube-dl").And.Contain("yt-dlp");
+        runner.FetchCalls.Should().BeEmpty();
+        runner.DownloadCalls.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Read_ShouldTellNoCommentsSavedFromNoComments()
     {
         VideoComments.Read(Encoding.UTF8.GetBytes("""{ "id": "abc", "title": "x" }""")).Should().BeNull();
