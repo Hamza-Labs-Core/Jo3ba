@@ -526,6 +526,24 @@ public partial class AppSettings : ObservableObject
     private CardSize _libraryCardSize = CardSize.Small;
 
     /// <summary>
+    /// The Library's list and gallery show the names given to renamed videos (Tartube's nicknames); off shows the
+    /// names the site has for them. On by default, like Tartube's catalogue.
+    /// </summary>
+    [ObservableProperty]
+    private bool _showNicknames = true;
+
+    /// <summary>A frame around each video in the Library's list and gallery (Tartube draws frames). On by default.</summary>
+    [ObservableProperty]
+    private bool _libraryShowFrames = true;
+
+    /// <summary>
+    /// A video's marks in the Library (new, watched, watch later, bookmarked, archived, live; Tartube draws icons).
+    /// On by default.
+    /// </summary>
+    [ObservableProperty]
+    private bool _libraryShowMarks = true;
+
+    /// <summary>
     /// What the Library's Recent view shows: videos downloaded in the last this many days, or, when 0, the videos
     /// downloaded since the latest download session started (Tartube empties its Recent folder then).
     /// </summary>

@@ -605,9 +605,9 @@ public partial class VideoRepository : IVideoRepository
         var (query, relevance) = await BuildQueryAsync(context, filter, useSearchIndex);
 
         IQueryable<Video> ordered;
-        if (filter.PlaylistId is { } playlistId && sortBy != VideoSortBy.UploadDate)
+        if (filter.PlaylistId is { } playlistId && sortBy is not (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder))
         {
-            // A playlist has an order of its own
+            // A playlist has an order of its own, unless the sort says otherwise
             ordered = query
                 .OrderBy(v => context.PlaylistVideos
                     .Where(pv => pv.PlaylistId == playlistId && pv.VideoId == v.Id)
@@ -1406,6 +1406,9 @@ public partial class VideoRepository : IVideoRepository
                       .ThenByDescending(v => v.DownloadedAt).ThenByListOrder(true)
                 : query.OrderBy(v => v.ThumbnailUrl != null && v.ThumbnailUrl != "")
                       .ThenBy(v => v.DownloadedAt).ThenByListOrder(false),
+
+            // The database's own order: the primary key, so no sort of every video is needed
+            VideoSortBy.DatabaseOrder => descending ? query.OrderByDescending(v => v.Id) : query.OrderBy(v => v.Id),
 
             _ => (descending ? query.OrderByDescending(v => v.DownloadedAt) : query.OrderBy(v => v.DownloadedAt))
                 .ThenByListOrder(descending)

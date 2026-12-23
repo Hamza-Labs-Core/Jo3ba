@@ -29,7 +29,13 @@ public enum VideoSortBy
     /// When the site published the video (newest first when descending), or about when, from a check's list. Videos
     /// without any date come last in both directions; also in a playlist, which otherwise keeps its own order.
     /// </summary>
-    UploadDate
+    UploadDate,
+
+    /// <summary>
+    /// The order the videos were added to the database (Tartube's "database order"): by ID alone, and the reverse.
+    /// Also in a playlist, which otherwise keeps its own order.
+    /// </summary>
+    DatabaseOrder
 }
 
 /// <summary>
@@ -151,8 +157,9 @@ public interface IVideoRepository
 
     /// <summary>
     /// One page of the videos that match <paramref name="filter"/>, with their channel, tags and watch state.
-    /// A playlist keeps its own order, and "continue watching" shows the most recently played first; otherwise
-    /// <paramref name="sortBy"/> orders them.
+    /// A playlist keeps its own order unless the sort is <see cref="VideoSortBy.UploadDate"/> or
+    /// <see cref="VideoSortBy.DatabaseOrder"/>, and "continue watching" shows the most recently played first;
+    /// otherwise <paramref name="sortBy"/> orders them.
     /// </summary>
     Task<IReadOnlyList<Video>> GetPageAsync(LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, CancellationToken cancellationToken = default);
 

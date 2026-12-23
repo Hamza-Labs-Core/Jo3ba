@@ -34,6 +34,9 @@ public static class SettingsDefaults
                 settings.ContinuousScrollMode = defaults.ContinuousScrollMode;
                 settings.EnableHoverPreview = defaults.EnableHoverPreview;
                 settings.LibraryCardSize = defaults.LibraryCardSize;
+                settings.ShowNicknames = defaults.ShowNicknames;
+                settings.LibraryShowFrames = defaults.LibraryShowFrames;
+                settings.LibraryShowMarks = defaults.LibraryShowMarks;
                 settings.RecentViewDays = defaults.RecentViewDays;
                 settings.DragVideoFilePath = defaults.DragVideoFilePath;
                 settings.DragVideoUrl = defaults.DragVideoUrl;
