@@ -54,7 +54,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? AudioFormat : Container;
+    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? DownloadFormats.AudioExtension(AudioFormat) : Container;
 
     partial void OnContainerChanged(string value) => UpdatePreviewExtension();
 
@@ -65,11 +65,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>Run, and awaited, after a profile is saved.</summary>
     public Func<DownloadProfile, Task>? OnSavedAsync { get; set; }
 
-    public IReadOnlyList<string> VideoQualities { get; } = ["best", "2160", "1440", "1080", "720", "480", "360", "worst"];
+    public IReadOnlyList<string> VideoQualities { get; } = DownloadFormats.VideoQualities;
 
-    public IReadOnlyList<string> Containers { get; } = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
+    public IReadOnlyList<string> Containers { get; } = DownloadFormats.Containers;
 
-    public IReadOnlyList<string> AudioFormats { get; } = ["mp3", "m4a", "opus", "best"];
+    public IReadOnlyList<string> AudioFormats { get; } = DownloadFormats.AudioFormats;
 
     public IReadOnlyList<string> AudioQualities { get; } = ["128", "192", "320", "best"];
 
@@ -216,13 +216,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>The first choice of the thumbnail list: jpg, as Settings save them.</summary>
     public static string ThumbnailsAsSettings => Loc.T("Profile.ThumbnailsAsSettings");
 
-    private static readonly string[] VideoContainers = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
-
     /// <summary>The remux choices: keep, the usual containers, and a saved value that is not one of them.</summary>
-    [ObservableProperty] private IReadOnlyList<string> _remuxChoices = [KeepFormat, .. VideoContainers];
+    [ObservableProperty] private IReadOnlyList<string> _remuxChoices = [KeepFormat, .. DownloadFormats.Containers];
 
     /// <summary>The re-encode choices, as <see cref="RemuxChoices"/>.</summary>
-    [ObservableProperty] private IReadOnlyList<string> _recodeChoices = [KeepFormat, .. VideoContainers];
+    [ObservableProperty] private IReadOnlyList<string> _recodeChoices = [KeepFormat, .. DownloadFormats.Containers];
 
     public IReadOnlyList<string> ThumbnailChoices { get; } = [ThumbnailsAsSettings, .. ProfileValidator.ThumbnailFormats];
 
@@ -468,8 +466,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SplitChapters = profile.SplitChapters;
         RemoveChapters = profile.RemoveChapters;
         FormatString = profile.FormatString;
-        RemuxChoices = WithSaved([KeepFormat, .. VideoContainers], profile.RemuxVideo);
-        RecodeChoices = WithSaved([KeepFormat, .. VideoContainers], profile.RecodeVideo);
+        RemuxChoices = WithSaved([KeepFormat, .. DownloadFormats.Containers], profile.RemuxVideo);
+        RecodeChoices = WithSaved([KeepFormat, .. DownloadFormats.Containers], profile.RecodeVideo);
         RemuxVideo = string.IsNullOrWhiteSpace(profile.RemuxVideo) ? KeepFormat : profile.RemuxVideo.Trim();
         RecodeVideo = string.IsNullOrWhiteSpace(profile.RecodeVideo) ? KeepFormat : profile.RecodeVideo.Trim();
         ConvertThumbnails = string.IsNullOrWhiteSpace(profile.ConvertThumbnails) || !ThumbnailChoices.Contains(profile.ConvertThumbnails.Trim())

@@ -3000,20 +3000,10 @@ public partial class DownloadService
 
     private const string BestFormat = "bestvideo+bestaudio/best";
 
-    private static bool TryGetMaxHeight(string? quality, out int height)
-    {
-        return int.TryParse(quality?.TrimEnd('p', 'P'), out height) && height > 0;
-    }
-
     /// <summary>
     /// Translate a quality such as "best" or "1080p" to a yt-dlp format selector. Unknown values mean best.
     /// </summary>
-    private static string GetFormatForQuality(string? quality)
-    {
-        return TryGetMaxHeight(quality, out var height)
-            ? $"bestvideo[height<={height}]+bestaudio/best[height<={height}]"
-            : BestFormat;
-    }
+    private static string GetFormatForQuality(string? quality) => DownloadFormats.SelectorFor(quality) ?? BestFormat;
 
     /// <summary>
     /// The profile chosen when the download was added. A profile deleted since is skipped with a warning, and the
@@ -3072,7 +3062,7 @@ public partial class DownloadService
                 {
                     options.Format = "worstvideo+worstaudio/worst";
                 }
-                else if (profile.VideoQuality == "best" || TryGetMaxHeight(profile.VideoQuality, out _))
+                else if (profile.VideoQuality == "best" || DownloadFormats.TryParseQuality(profile.VideoQuality, out _, out _))
                 {
                     options.Format = GetFormatForQuality(profile.VideoQuality);
                 }
@@ -3116,11 +3106,11 @@ public partial class DownloadService
 
         // Embedding subtitles is part of the profile's subtitle choice (GetSubtitleOptionsFromSettings). The
         // profile decides embedding: Settings' embed switches are for downloads without a profile
-        if (profile.EmbedThumbnail && !profile.AudioOnly && profile.Format?.Trim().ToLowerInvariant() is "flv" or "avi")
+        if (profile.EmbedThumbnail && !DownloadFormats.CanHoldThumbnail(profile.AudioOnly, profile.Format, profile.AudioFormat))
         {
             // yt-dlp fails the whole download when a file cannot hold a picture
             _logger.LogInformation("Profile '{ProfileName}': the thumbnail is not embedded, {Container} files cannot hold one",
-                profile.Name, profile.Format);
+                profile.Name, profile.AudioOnly ? profile.AudioFormat : profile.Format);
         }
         else if (profile.EmbedThumbnail)
         {
@@ -4422,10 +4412,10 @@ public partial class DownloadService
         return result;
     }
 
-    private static readonly HashSet<string> MediaFileExtensions = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly HashSet<string> MediaFileExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mp4", ".mkv", ".webm", ".m4v", ".mov", ".avi", ".flv",
-        ".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac"
+        ".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac", ".aac"
     };
 
     private static readonly string[] ThumbnailSidecarExtensions = [".webp", ".jpg", ".jpeg", ".png"];

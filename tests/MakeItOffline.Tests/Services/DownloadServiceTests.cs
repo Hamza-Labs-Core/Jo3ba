@@ -2219,6 +2219,7 @@ public class DownloadServiceTests : IDisposable
     [InlineData("something else", BestFormat)]
     [InlineData("1080p", "bestvideo[height<=1080]+bestaudio/best[height<=1080]")]
     [InlineData("360p", "bestvideo[height<=360]+bestaudio/best[height<=360]")]
+    [InlineData("1080p60", "bestvideo[height<=1080][fps<=?60]+bestaudio/best[height<=1080]")]
     public async Task DownloadVideoAsync_WithoutProfile_ShouldUsePreferredQuality(string? quality, string expectedFormat)
     {
         _testSettings.PreferredQuality = quality!;
@@ -2240,6 +2241,25 @@ public class DownloadServiceTests : IDisposable
         await service.DownloadVideoAsync(new DownloadItem { Url = "https://example.com/later", Title = "Later" });
 
         runner.DownloadCalls[0].Options!.Format.ToString().Should().Contain("height<=480");
+    }
+
+    [Theory]
+    [InlineData("aac", AudioConversionFormat.Aac, true)]
+    [InlineData("vorbis", AudioConversionFormat.Vorbis, true)]
+    [InlineData("flac", AudioConversionFormat.Flac, true)]
+    [InlineData("wav", AudioConversionFormat.Wav, false)]
+    public async Task DownloadVideoAsync_WithAnAudioFormat_ShouldEmbedTheThumbnailOnlyWhereItFits(string format, AudioConversionFormat expected, bool embedded)
+    {
+        var runner = new FakeYtDlpRunner();
+        var profile = new DownloadProfile { Name = "Audio", AudioOnly = true, AudioFormat = format, AudioQuality = "192", EmbedThumbnail = true, EmbedMetadata = true };
+
+        await CreateService(runner: runner).DownloadVideoAsync(new DownloadItem { Url = "https://example.com/audio", Title = "Audio" }, profile);
+
+        var options = runner.DownloadCalls[0].Options!;
+        options.AudioFormat.Should().Be(expected);
+        options.EmbedThumbnail.Should().Be(embedded, "yt-dlp fails a WAV download whose thumbnail is to be embedded");
+        options.EmbedMetadata.Should().BeTrue();
+        options.ToString().Should().Contain("--audio-quality \"192K\"").And.Contain($"--audio-format \"{format}\"");
     }
 
     #endregion

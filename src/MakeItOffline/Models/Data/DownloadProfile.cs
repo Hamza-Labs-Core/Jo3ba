@@ -40,7 +40,7 @@ public class DownloadProfile
     public string? Format { get; set; }
 
     /// <summary>
-    /// Video quality selector (e.g., "1080", "720", "best", "worst")
+    /// Video quality selector (e.g., "1080", "720", "1080p60", "best", "worst"), see <see cref="DownloadFormats.VideoQualities"/>
     /// </summary>
     public string? VideoQuality { get; set; }
 
@@ -55,7 +55,7 @@ public class DownloadProfile
     public bool AudioOnly { get; set; }
 
     /// <summary>
-    /// Audio format for audio-only downloads (e.g., "mp3", "m4a", "opus")
+    /// Audio format for audio-only downloads (e.g., "mp3", "m4a", "flac"), see <see cref="DownloadFormats.AudioFormats"/>
     /// </summary>
     public string? AudioFormat { get; set; }
 
@@ -537,33 +537,8 @@ public class DownloadProfile
             return "worstvideo+worstaudio/worst";
         }
 
-        // Parse resolution from quality string (e.g., "1080" or "1080p")
-        var resolution = ParseResolution(VideoQuality);
-
-        if (resolution > 0)
-        {
-            return $"bestvideo[height<={resolution}]+bestaudio/best[height<={resolution}]";
-        }
-
-        // If we can't parse it, use it as-is (advanced format strings)
-        return VideoQuality;
-    }
-
-    /// <summary>
-    /// Parse resolution from string (e.g., "1080p" -> 1080)
-    /// </summary>
-    private static int ParseResolution(string qualityString)
-    {
-        if (string.IsNullOrEmpty(qualityString))
-            return 0;
-
-        // Remove 'p' suffix and try to parse
-        var resString = qualityString.TrimEnd('p', 'P');
-
-        if (int.TryParse(resString, out var resolution))
-            return resolution;
-
-        return 0;
+        // A height such as "1080", "1080p" or "1080p60"; anything else is used as it is (advanced format strings)
+        return DownloadFormats.SelectorFor(VideoQuality) ?? VideoQuality;
     }
 
     /// <summary>
@@ -582,7 +557,7 @@ public class DownloadProfile
         if (!string.IsNullOrWhiteSpace(FormatString))
             parts.Add($"format {FormatString.Trim()}");
         else if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
-            parts.Add($"{VideoQuality}p");
+            parts.Add(VideoQuality.Contains('p', StringComparison.OrdinalIgnoreCase) ? VideoQuality : $"{VideoQuality}p");
         else
             parts.Add("Best quality");
 
