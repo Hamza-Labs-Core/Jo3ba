@@ -20,6 +20,9 @@ public interface ISubscriptionService
 
     Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
 
+    /// <summary>The streams of the channel or playlist that are live now and not downloaded.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
+
     // Channel subscription operations
     Task<Channel> SubscribeToChannelAsync(string url, bool autoDownload = false);
     Task<Channel> SubscribeToChannelAsync(string url, bool autoDownload, string? vpnRoute);

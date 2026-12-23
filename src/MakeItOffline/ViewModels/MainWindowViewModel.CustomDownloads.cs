@@ -244,7 +244,7 @@ public partial class MainWindowViewModel
         _downloadQueueManager == null || _customDownloadSubscriptions == null
             ? null
             : new CustomDownloadRunner(_customDownloadSubscriptions, _customDownloadChecks, _downloadQueueManager,
-                App.ServiceProvider?.GetService<IFolderRepository>(), _logger);
+                App.ServiceProvider?.GetService<IFolderRepository>(), _logger, App.ServiceProvider?.GetService<ILivestreamRecorder>());
 
     [RelayCommand]
     private void CloseCustomDownload() => IsCustomDownloadOpen = false;

@@ -47,6 +47,9 @@ public interface IVideoRepository
     Task<IReadOnlyDictionary<int, int>> GetPendingCountsAsync(bool playlists);
     Task<(int Pending, int Today, int ThisWeek)> GetSubscriptionVideoStatsAsync(DateTime today);
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>The streams of a subscribed channel or playlist that are live now and not downloaded, with their channel.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
     Task<Video?> GetByIdAsync(int id);
     /// <summary>
     /// Get video by ID with change tracking enabled for editing navigation collections.

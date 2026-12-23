@@ -1805,6 +1805,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download YouTube videos from a mirror first", "on");
         await DoAsync("set", "Only videos with subtitles", "on");
         await DoAsync("set", "Cut each video into clips at its timestamps", "on");
+        await DoAsync("set", "combobox:Livestreams in this custom download", "Only finished livestreams");
         await LookAsync();
         await DoAsync("click", "button:Remove this custom download");
         await DoAsync("wait", "Custom download name", "--gone");

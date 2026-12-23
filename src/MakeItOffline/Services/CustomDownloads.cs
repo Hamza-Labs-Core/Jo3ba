@@ -35,11 +35,21 @@ public static class CustomDownloads
         if (data == null)
             return null;
 
-        var isStream = LiveStatusText.FromVideoData(data) != VideoLiveStatus.NotLive;
-        if (set.Livestreams == CustomDownloadLivestreams.Skip && isStream)
-            return Loc.F("CustomDownloads.LeftOutLivestream", set.Name);
-        if (set.Livestreams == CustomDownloadLivestreams.Only && !isStream)
-            return Loc.F("CustomDownloads.LeftOutNotLivestream", set.Name);
+        var status = LiveStatusText.FromVideoData(data);
+        var finished = LiveStatusText.IsFinished(status);
+        var broadcasting = !finished && status != VideoLiveStatus.NotLive;
+        var leftOut = set.Livestreams switch
+        {
+            CustomDownloadLivestreams.Skip when broadcasting || finished => "CustomDownloads.LeftOutLivestream",
+            CustomDownloadLivestreams.Only when !broadcasting && !finished => "CustomDownloads.LeftOutNotLivestream",
+            CustomDownloadLivestreams.SkipBroadcasting when broadcasting => "CustomDownloads.LeftOutBroadcasting",
+            CustomDownloadLivestreams.SkipFinished when finished => "CustomDownloads.LeftOutFinished",
+            CustomDownloadLivestreams.OnlyBroadcasting when !broadcasting => "CustomDownloads.LeftOutNotBroadcasting",
+            CustomDownloadLivestreams.OnlyFinished when !finished => "CustomDownloads.LeftOutNotFinished",
+            _ => null
+        };
+        if (leftOut != null)
+            return Loc.F(leftOut, set.Name);
 
         if (set.OnlyWithSubtitles)
         {

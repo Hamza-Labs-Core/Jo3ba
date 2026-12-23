@@ -170,11 +170,13 @@ public partial class VideoRepository
         "https://www.youtube.com/watch[?]v=UC" + string.Concat(Enumerable.Repeat("[A-Za-z0-9_-]", 22));
 
     private static IQueryable<Video> Pending(MakeItOfflineDbContext context, HashSet<int> blocked) =>
+        NotDownloaded(context, blocked).Where(v => v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live);
+
+    private static IQueryable<Video> NotDownloaded(MakeItOfflineDbContext context, HashSet<int> blocked) =>
         context.Videos.Where(v => !v.DontDownload && (v.FolderId == null || !blocked.Contains(v.FolderId.Value)) &&
             PendingStatuses.Contains(v.Status) && !v.IsMissing &&
             string.IsNullOrEmpty(v.FilePath) && !string.IsNullOrEmpty(v.Url) &&
             !EF.Functions.Glob(v.Url, ChannelListingPattern) &&
-            v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
             !context.Videos.Any(copy => copy.Url == v.Url && copy.Status == DownloadStatus.Complete &&
                 !copy.IsMissing && !string.IsNullOrEmpty(copy.FilePath)));
 
@@ -243,5 +245,21 @@ public partial class VideoRepository
                 .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId, null))
                 .ToListAsync());
         return items.DistinctBy(item => item.Url).ToList();
+    }
+
+    public async Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId)
+    {
+        if (channelId == null == (playlistId == null))
+            throw new ArgumentException("Specify either channelId or playlistId.");
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var blocked = (await FolderSwitches.LoadAsync(context)).NoDownloads;
+        return await NotDownloaded(context, blocked).AsNoTracking().Include(v => v.Channel)
+            .Where(v => v.LiveStatus == VideoLiveStatus.Live &&
+                (channelId != null
+                    ? v.ChannelId == channelId && v.Channel!.IsSubscribed
+                    : v.PlaylistVideos.Any(p => p.PlaylistId == playlistId && p.Playlist.IsSubscribed)))
+            .OrderByDescending(v => v.CreatedAt)
+            .ToListAsync();
     }
 }

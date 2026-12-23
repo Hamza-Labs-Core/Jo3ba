@@ -2568,6 +2568,9 @@ public partial class SubscriptionService : ISubscriptionService
     public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId) =>
         _videoRepository.GetPendingDownloadsAsync(channelId, playlistId);
 
+    public Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId) =>
+        _videoRepository.GetLiveNowAsync(channelId, playlistId);
+
     public async Task<SubscriptionStats> GetSubscriptionStatsAsync()
     {
         var videos = await _videoRepository.GetSubscriptionVideoStatsAsync(DateTime.UtcNow.Date);

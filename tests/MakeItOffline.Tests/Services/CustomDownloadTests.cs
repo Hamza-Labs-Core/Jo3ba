@@ -69,6 +69,53 @@ public sealed class CustomDownloadTests : IDisposable
         CustomDownloads.WhyLeftOut(set, new VideoData { LiveStatus = LiveStatus.NotLive }).Should().Contain("Streams");
     }
 
+    [Theory]
+    [InlineData(CustomDownloadLivestreams.All, true, true, true, true, true)]
+    [InlineData(CustomDownloadLivestreams.Skip, true, false, false, false, false)]
+    [InlineData(CustomDownloadLivestreams.Only, false, true, true, true, true)]
+    [InlineData(CustomDownloadLivestreams.SkipBroadcasting, true, false, false, true, true)]
+    [InlineData(CustomDownloadLivestreams.SkipFinished, true, true, true, false, false)]
+    [InlineData(CustomDownloadLivestreams.OnlyBroadcasting, false, true, true, false, false)]
+    [InlineData(CustomDownloadLivestreams.OnlyFinished, false, false, false, true, true)]
+    public void WhyLeftOut_ShouldTellBroadcastingFromFinishedLivestreams(CustomDownloadLivestreams choice,
+        bool ordinary, bool upcoming, bool live, bool postLive, bool wasLive)
+    {
+        var set = new CustomDownload { Name = "S", Livestreams = choice };
+        bool Keeps(LiveStatus status) => CustomDownloads.WhyLeftOut(set, new VideoData { LiveStatus = status }) == null;
+
+        new[] { Keeps(LiveStatus.NotLive), Keeps(LiveStatus.IsUpcoming), Keeps(LiveStatus.IsLive), Keeps(LiveStatus.PostLive), Keeps(LiveStatus.WasLive) }
+            .Should().Equal(ordinary, upcoming, live, postLive, wasLive);
+    }
+
+    [Theory]
+    [InlineData(0, CustomDownloadLivestreams.All)]
+    [InlineData(1, CustomDownloadLivestreams.Skip)]
+    [InlineData(2, CustomDownloadLivestreams.Only)]
+    public void SavedLivestreamChoices_ShouldKeepTheirMeaning(int saved, CustomDownloadLivestreams meaning)
+    {
+        System.Text.Json.JsonSerializer.Deserialize<CustomDownload>($$"""{"Name":"Old","Livestreams":{{saved}}}""")!
+            .Livestreams.Should().Be(meaning);
+    }
+
+    [Fact]
+    public async Task Run_OnlyBroadcasting_ShouldRecordTheLiveStreams_AndQueueNoOtherVideo()
+    {
+        var world = new World();
+        world.Channels.Add(Channel(1, "One"));
+        world.Pending[(1, null)] = [new PendingDownload("https://y/ordinary", null, null)];
+        world.LiveNow[(1, null)] = [new Video { Url = "https://y/live", Title = "Live" }, new Video { Url = "https://y/recording", Title = "Recording" }];
+        world.QueueItems.Add(new DownloadItem { Url = "https://y/recording", Status = UiDownloadStatus.Downloading });
+        var set = new CustomDownload { Name = "Live only", Livestreams = CustomDownloadLivestreams.OnlyBroadcasting };
+
+        var outcome = await world.Runner().RunAsync(set, CustomDownloadTargets.Channel(1));
+
+        outcome.Should().Be(new CustomDownloadOutcome(1, 1, 1, 1, 0));
+        world.Recorder.Verify(r => r.RecordAsync(It.Is<Video>(v => v.Url == "https://y/live")), Times.Once);
+        world.Recorder.VerifyNoOtherCalls();
+        world.Queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+            It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Never);
+    }
+
     [Fact]
     public void WhyLeftOut_ShouldNeedCreatorSubtitles_NotTheChatOfALivestream()
     {
@@ -495,6 +542,8 @@ public sealed class CustomDownloadTests : IDisposable
         public List<Playlist> Playlists { get; } = [];
         public List<Folder> Folders { get; } = [];
         public Dictionary<(int?, int?), IReadOnlyList<PendingDownload>> Pending { get; } = [];
+        public Dictionary<(int?, int?), IReadOnlyList<Video>> LiveNow { get; } = [];
+        public Mock<ILivestreamRecorder> Recorder { get; } = new();
         public ObservableCollection<DownloadItem> QueueItems { get; } = [];
         public Mock<IChannelCheckRunner> Checks { get; } = new();
         public Mock<IDownloadQueueManager> Queue { get; } = new();
@@ -506,13 +555,16 @@ public sealed class CustomDownloadTests : IDisposable
             subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(() => Playlists);
             subscriptions.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>()))
                 .ReturnsAsync((int? channel, int? playlist) => Pending.TryGetValue((channel, playlist), out var items) ? items : Array.Empty<PendingDownload>());
+            subscriptions.Setup(s => s.GetLiveNowAsync(It.IsAny<int?>(), It.IsAny<int?>()))
+                .ReturnsAsync((int? channel, int? playlist) => LiveNow.TryGetValue((channel, playlist), out var items) ? items : []);
+            Recorder.Setup(r => r.RecordAsync(It.IsAny<Video>())).ReturnsAsync(true);
             var done = new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult { Success = true });
             Checks.Setup(c => c.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>())).ReturnsAsync(done);
             Checks.Setup(c => c.CheckPlaylistAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>())).ReturnsAsync(done);
             Queue.SetupGet(q => q.QueueItems).Returns(QueueItems);
             var folders = new Mock<IFolderRepository>();
             folders.Setup(f => f.GetAllAsync()).ReturnsAsync(() => Folders);
-            return new CustomDownloadRunner(subscriptions.Object, Checks.Object, Queue.Object, folders.Object, new Mock<ILoggerService>().Object);
+            return new CustomDownloadRunner(subscriptions.Object, Checks.Object, Queue.Object, folders.Object, new Mock<ILoggerService>().Object, Recorder.Object);
         }
     }
 }

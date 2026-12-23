@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
+using Video = MakeItOffline.Avalonia.Models.Data.Video;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -49,11 +50,14 @@ public sealed class CustomDownloadRunner
     private readonly IChannelCheckRunner? _checks;
     private readonly IDownloadQueueManager _queue;
     private readonly IFolderRepository? _folders;
+    private readonly ILivestreamRecorder? _recorder;
     private readonly ILoggerService _logger;
 
+    /// <param name="recorder">Records the live streams of a custom download that wants only broadcasting livestreams.</param>
     public CustomDownloadRunner(ISubscriptionService subscriptions, IChannelCheckRunner? checks, IDownloadQueueManager queue,
-        IFolderRepository? folders, ILoggerService? logger = null)
+        IFolderRepository? folders, ILoggerService? logger = null, ILivestreamRecorder? recorder = null)
     {
+        _recorder = recorder;
         _subscriptions = subscriptions;
         _checks = checks;
         _queue = queue;
@@ -107,6 +111,13 @@ public sealed class CustomDownloadRunner
                 }
             }
 
+            if (set.Livestreams == CustomDownloadLivestreams.OnlyBroadcasting)
+            {
+                // The pending videos are all something else, so they need not be looked at one by one
+                await RecordAsync(await _subscriptions.GetLiveNowAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false)).ConfigureAwait(false);
+                continue;
+            }
+
             var pending = await _subscriptions.GetPendingDownloadsAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false);
             await QueueAsync(pending).ConfigureAwait(false);
         }
@@ -117,12 +128,46 @@ public sealed class CustomDownloadRunner
         _logger.LogInformation("Custom download {Name} ({Id}) done: {@Outcome}", set.Name, set.Id, outcome);
         return outcome;
 
+        HashSet<string> ActiveUrls() => (_queue.QueueItems ?? [])
+            .Where(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
+            .Select(q => q.Url)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        async Task RecordAsync(IReadOnlyList<Video> streams)
+        {
+            if (_recorder == null)
+            {
+                _logger.LogWarning("Custom download {Name} cannot record here; {Count} live stream(s) left out", set.Name, streams.Count);
+                return;
+            }
+
+            var active = ActiveUrls();
+            foreach (var stream in streams)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!seen.Add(stream.Url))
+                    continue;
+                if (active.Contains(stream.Url))
+                {
+                    already++;
+                    continue;
+                }
+
+                try
+                {
+                    if (await _recorder.RecordAsync(stream).ConfigureAwait(false))
+                        queued++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Custom download {Name} could not record {Url}", set.Name, stream.Url);
+                }
+            }
+        }
+
         async Task QueueAsync(IEnumerable<PendingDownload> items)
         {
-            var active = (_queue.QueueItems ?? [])
-                .Where(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
-                .Select(q => q.Url)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var active = ActiveUrls();
             foreach (var item in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
