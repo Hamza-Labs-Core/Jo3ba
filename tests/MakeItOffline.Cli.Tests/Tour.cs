@@ -2523,6 +2523,22 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "#ChannelMetadataRefreshDialog >> button:Close", "--timeout", "60");
         await LookAsync();
         await DoAsync("click", "#ChannelMetadataRefreshDialog >> button:Close");
+
+        // One video from the Library, whose details take a while: it can be cancelled meanwhile
+        const string late = "lateinfo001";
+        await LiveSeeds.AddLivestreamAsync(app, late, MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.NotLive);
+        await DoAsync("home");
+        await DoAsync("set", "Show", "All Videos");
+        await DoAsync("type", "Search videos...", late);
+        await DoAsync("wait", $"#VideoListBox >> row:{late}", "--timeout", "30");
+        await DoAsync("menu", $"#VideoListBox >> row:{late}", "Refresh metadata");
+        await DoAsync("wait", "#LibraryActionResult >> button:Cancel");
+        await LookAsync();
+        await DoAsync("click", "#LibraryActionResult >> button:Cancel");
+        await DoAsync("wait", "#LibraryActionResult >> button:Cancel", "--gone", "--timeout", "30");
+        await DoAsync("click", "#LibraryActionResult >> button:Dismiss");
+        await DoAsync("clear", "Search videos...");
+        await LiveSeeds.ForgetVideosAtAsync(app, late);
         await app.ForgetChannelAsync("Tour refresh");
         await DoAsync("vm", "run", "Subscriptions.Refresh");
     }

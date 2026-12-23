@@ -292,7 +292,7 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     // ===== Reload from the files =====
 
     private const string InfoJson = """
-        {"id":"x","title":"Title in the file","description":"Text in the file","uploader":"Author","upload_date":"20250203",
+        {"title":"Title in the file","description":"Text in the file","uploader":"Author","upload_date":"20250203",
          "duration":61.5,"view_count":1234,"like_count":null,"age_limit":18,"comments":[{"id":"1","text":"Hello","author":"A"}]}
         """;
 
@@ -365,6 +365,56 @@ public sealed class MetadataRefreshServiceTests : IDisposable
         (await _videos.GetByIdAsync(none.Id))!.Title.Should().Be("None");
         (await _videos.GetByIdAsync(broken.Id))!.Title.Should().Be("Broken");
         _summaries.Should().Equal("Reloaded 1, 2 not reloaded");
+    }
+
+    [Fact]
+    public async Task Reload_ShouldReadOddFiles_AndGoOnAfterAVideoThatFails()
+    {
+        var half = await AddDownloadedAsync("Half", "half0000001");
+        var fails = await AddDownloadedAsync("Fails", "fails000001");
+        var good = await AddDownloadedAsync("Good", "good0000001");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Half.info.json"), """{"title":"Cat \ud83d","duration":1e300,"uploader":"Author"}""");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Fails.info.json"), InfoJson);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Good.info.json"), InfoJson);
+        var service = new MetadataRefreshService(_videos, _subscriptions.Object, _settings, _runner, null, _ => new SummaryLog(_summaries), null, null,
+            (path, _) => path.Contains("Fails") ? throw new InvalidOperationException("odd") : Task.FromResult<TimeSpan?>(null));
+
+        var result = await service.ReloadFromFilesAsync([half.Id, fails.Id, good.Id], "3 videos");
+
+        result.Summary.Should().Be("Reloaded 2, 1 not reloaded");
+        result.Lines[1].Should().StartWith("[2/3] Not reloaded, odd");
+        var saved = (await _videos.GetByIdAsync(half.Id))!;
+        saved.Title.Should().Be("Cat \ufffd");
+        saved.Uploader.Should().Be("Author");
+        saved.Duration.Should().BeNull();
+        (await _videos.GetByIdAsync(good.Id))!.Title.Should().Be("Title in the file");
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", """{"id":"other000001"}""", false)]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", """{"id":"other000001","webpage_url":"https://www.youtube.com/watch?v=other000001"}""", false)]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", """{"id":"mine0000001"}""", true)]
+    [InlineData("https://youtu.be/mine0000001?t=5", """{"webpage_url":"https://www.youtube.com/watch?v=mine0000001"}""", true)]
+    [InlineData("https://example.com/v/1", """{"id":"9","webpage_url":"https://example.com/v/2"}""", false)]
+    [InlineData("https://example.com/v/1", """{"id":"9","webpage_url":"http://www.example.com/v/1/"}""", true)]
+    [InlineData("https://example.com/short", """{"id":"9","webpage_url":"https://example.com/v/1","original_url":"https://example.com/short"}""", true)]
+    [InlineData("https://example.com/v/1", """{"id":"9"}""", true)]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", "{}", true)]
+    [InlineData("", """{"id":"other000001","webpage_url":"https://www.youtube.com/watch?v=other000001"}""", true)]
+    public void AnInfoFile_ShouldBeOfTheVideo(string url, string info, bool itsOwn) =>
+        MetadataRefreshService.IsAbout(new Video { Url = url, Title = "x" }, System.Text.Encoding.UTF8.GetBytes(info)).Should().Be(itsOwn);
+
+    [Fact]
+    public async Task Reload_ShouldRefuseTheInfoFileOfAnotherVideo()
+    {
+        var video = await AddDownloadedAsync("Mine", "mine0000001");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Mine.info.json"), """{"id":"other000001","title":"Other"}""");
+
+        var result = await Service().ReloadFromFilesAsync([video.Id], "Mine");
+
+        result.Reloaded.Should().Be(0);
+        result.Lines.Single().Should().Contain("is of another video: Mine");
+        (await _videos.GetByIdAsync(video.Id))!.Title.Should().Be("Mine");
     }
 
     private sealed class SummaryLog(List<string> summaries) : IOperationLog

@@ -219,6 +219,48 @@ public sealed class LibraryViewModelLivestreamTests : IDisposable, IAsyncLifetim
         _viewModel.SelectedVideos.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MetadataOfManyVideos_ShouldBeReadOffTheUiThread_UntilItIsCancelled(bool fromFiles)
+    {
+        using var started = new ManualResetEventSlim();
+        var caller = Environment.CurrentManagedThreadId;
+        var worker = caller;
+        async Task WorkAsync(CancellationToken token)
+        {
+            worker = Environment.CurrentManagedThreadId;
+            started.Set();
+            await Task.Delay(Timeout.Infinite, token);
+        }
+
+        _refresh.Setup(r => r.ReloadFromFilesAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (IReadOnlyList<int> _, string _, CancellationToken token) =>
+            {
+                await WorkAsync(token);
+                return new MetadataReloadResult(0, 0, []);
+            });
+        _refresh.Setup(r => r.RefreshAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (IReadOnlyList<int> _, string _, CancellationToken token) =>
+            {
+                await WorkAsync(token);
+                return new MetadataRefreshResult(0, 0, 0, []);
+            });
+        _viewModel.SelectedVideos.Add(new Video { Id = 1, Url = "a", Title = "a" });
+        _viewModel.SelectedVideos.Add(new Video { Id = 2, Url = "b", Title = "b" });
+
+        var running = (fromFiles ? _viewModel.ReloadMetadataCommand : _viewModel.RefreshMetadataCommand).ExecuteAsync(null);
+        started.Wait(TimeSpan.FromSeconds(20)).Should().BeTrue();
+        worker.Should().NotBe(caller);
+        _viewModel.IsRefreshingMetadata.Should().BeTrue();
+        _viewModel.CancelMetadataRefreshCommand.Execute(null);
+        await running.WaitAsync(TimeSpan.FromSeconds(20));
+
+        _viewModel.IsRefreshingMetadata.Should().BeFalse();
+        _viewModel.IsActionError.Should().BeFalse();
+        _viewModel.ActionResult.Should().StartWith("Cancelled");
+    }
+
     [Fact]
     public async Task ReloadMetadata_ShouldReadTheFilesOfOneVideoOrOfTheSelection()
     {

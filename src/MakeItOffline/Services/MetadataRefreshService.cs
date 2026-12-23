@@ -175,7 +175,19 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             for (var index = 0; index < videoIds.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var (done, text) = await ReloadOneAsync(videoIds[index], cancellationToken);
+                bool done;
+                string text;
+                try
+                {
+                    (done, text) = await ReloadOneAsync(videoIds[index], cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // One video must not keep the others from being reloaded
+                    _logger.LogError(ex, "Metadata not reloaded: VideoId={VideoId}", videoIds[index]);
+                    (done, text) = (false, $"Not reloaded, {ex.Message}: video {videoIds[index]}");
+                }
+
                 if (done)
                     reloaded++;
                 lines.Add($"[{index + 1}/{videoIds.Count}] {text}");
@@ -213,6 +225,12 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             return (false, path == null ? $"Not reloaded, no .info.json file: {video.Title}" : $"Not reloaded, could not read {path}: {video.Title}");
         }
 
+        if (!IsAbout(video, bytes!))
+        {
+            _logger.LogWarning("Metadata not reloaded, the info file is of another video: VideoId={VideoId}, Url={Url}, InfoFile={InfoFile}", video.Id, video.Url, path!);
+            return (false, $"Not reloaded, {path} is of another video: {video.Title}");
+        }
+
         long? size = null;
         TimeSpan? duration = null;
         if (!string.IsNullOrEmpty(video.FilePath) && new FileInfo(video.FilePath) is { Exists: true } file)
@@ -234,6 +252,23 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         return (true, update.Title is { Length: > 0 } title && title != video.Title ? $"Reloaded: {video.Title} → {title}" : $"Reloaded: {video.Title}");
     }
 
+    /// <summary>
+    /// Whether the info file can be this video's: files that were moved or renamed can lie next to another one. Only an
+    /// address, or the site's ID where the video's address holds it, tells; a video without an address may take any.
+    /// </summary>
+    internal static bool IsAbout(Video video, byte[] json)
+    {
+        if (!SubscriptionUrls.IsWebAddress(video.Url))
+            return true;
+
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        string? Text(string name) => document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? VideoComments.Text(value) : null;
+        var keys = new[] { Text("webpage_url"), Text("original_url") }.Where(SubscriptionUrls.IsWebAddress).Select(url => SubscriptionEntries.KeyOf(url!)).ToList();
+        if (Text("id") is { Length: > 0 } id && (keys.Count > 0 || DuplicateDetectionService.ExtractId(video.Url) != null))
+            keys.Add(id);
+        return keys.Count == 0 || keys.Contains(SubscriptionEntries.KeyOf(video.Url), StringComparer.Ordinal);
+    }
+
     /// <summary>What an .info.json says about its video; null when it is not one.</summary>
     internal static VideoMetadataUpdate? ReadInfoFile(byte[] json)
     {
@@ -244,7 +279,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             if (info.ValueKind != JsonValueKind.Object)
                 return null;
 
-            string? Text(string name) => info.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            string? Text(string name) => info.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? VideoComments.Text(value) : null;
             double? Number(string name) => info.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
 
             return new VideoMetadataUpdate
@@ -253,7 +288,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
                 Description = Text("description"),
                 Uploader = Text("uploader") ?? Text("channel"),
                 UploadDate = VideoComments.ReadUploadDate(json),
-                Duration = Number("duration") is { } seconds and > 0 ? TimeSpan.FromSeconds(seconds) : null,
+                Duration = Number("duration") is { } seconds and > 0 && seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null,
                 ViewCount = (long?)Number("view_count"),
                 LikeCount = (long?)Number("like_count"),
                 AgeLimit = (int?)Number("age_limit")
