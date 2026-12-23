@@ -350,7 +350,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
 
             if (!string.IsNullOrEmpty(result.ErrorMessage))
             {
-                StatusText = result.ErrorMessage;
+                StatusText = Loc.Shown(result.ErrorMessage);
             }
             else if (result.Pairs.Count == 0)
             {
@@ -477,7 +477,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
                     failed++;
                     row.HasFailed = true;
                     row.StatusLabel = Loc.T("Common.Failed");
-                    row.StatusDetail = result.ErrorMessage;
+                    row.StatusDetail = Loc.Shown(result.ErrorMessage);
                 }
 
                 ProgressPercent = (double)(i + 1) / targets.Count * 100.0;
@@ -599,7 +599,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
                     refused++;
                     row.HasFailed = true;
                     row.StatusLabel = Loc.T("SplitDownloadRepair.CheckFailed");
-                    row.StatusDetail = result.ErrorMessage;
+                    row.StatusDetail = Loc.Shown(result.ErrorMessage);
                 }
 
                 ProgressPercent = (double)(i + 1) / targets.Count * 100.0;
@@ -674,7 +674,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
             {
                 row.HasFailed = true;
                 row.StatusLabel = Loc.T("Library.DeleteFailed");
-                row.StatusDetail = result.ErrorMessage;
+                row.StatusDetail = Loc.Shown(result.ErrorMessage);
                 StatusText = result.ErrorMessage ?? Loc.F("SplitDownloadRepair.CouldNotDeleteSplitFiles2", row.Title);
             }
         }
@@ -683,7 +683,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
             row.IsMerging = false;
             row.HasFailed = true;
             row.StatusLabel = Loc.T("Library.DeleteFailed");
-            row.StatusDetail = ex.Message;
+            row.StatusDetail = Loc.Shown(ex.Message);
             _logger.LogError(ex, "Could not delete split files for {Stem}", row.Title);
             StatusText = Loc.F("SplitDownloadRepair.CouldNotDeleteSplitFiles", ex.Message);
         }

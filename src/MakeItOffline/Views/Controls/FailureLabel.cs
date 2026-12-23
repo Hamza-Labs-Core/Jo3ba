@@ -70,6 +70,6 @@ public sealed class FailureLabel : TextBlock
         Classes.Set("Access", category == "Access");
         Classes.Set("Provider", category == "Provider");
         Text = label;
-        ToolTip.SetTip(this, message);
+        ToolTip.SetTip(this, Loc.Shown(message));
     }
 }

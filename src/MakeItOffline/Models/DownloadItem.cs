@@ -140,7 +140,7 @@ public partial class DownloadItem : ShownObject
     private string? _profileName;
 
     /// <summary>"Profile: 720p" when a profile was chosen, else null (the row then shows no profile line).</summary>
-    public string? ProfileDisplay => string.IsNullOrWhiteSpace(ProfileName) ? null : $"Profile: {ProfileName}";
+    public string? ProfileDisplay => string.IsNullOrWhiteSpace(ProfileName) ? null : Loc.F("ChannelPlaylist.Profile", ProfileName);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VpnRouteDisplay))]
@@ -419,7 +419,7 @@ public partial class DownloadItem : ShownObject
             DownloadStatus.Complete => Loc.F("Queue.CompleteWithSize", FormatBytes(TotalBytes)),
             DownloadStatus.Failed => Loc.F("Queue.FailedWith", ErrorMessage),
             DownloadStatus.Cancelled => Loc.T("MainWindow.Cancelled"),
-            _ => ProgressInfo
+            _ => Loc.Shown(ProgressInfo)
         };
 
     /// <summary>A download that is not running receives nothing: no speed or time left is shown.</summary>

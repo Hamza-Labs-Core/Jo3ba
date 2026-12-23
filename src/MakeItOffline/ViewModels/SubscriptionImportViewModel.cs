@@ -304,7 +304,7 @@ public partial class SubscriptionImportViewModel : ViewModelBase
             log.Finish(result.Failed == 0, result.Summary);
 
             ResultDetails = result.Details;
-            ResultSummary = result.Summary;
+            ResultSummary = Loc.Shown(result.Summary);
             _logger.LogInformation("Subscriptions imported: File={File}, {Summary}", FileName, result.Summary);
             await _refresh();
 

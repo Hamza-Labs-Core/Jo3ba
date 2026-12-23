@@ -299,7 +299,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         }
         catch (InvalidOperationException ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
             _logger.LogWarning("Download profile {ProfileId} ({ProfileName}) was not deleted: {Error}", row.Id, row.Name, ex.Message);
         }
         catch (Exception ex)

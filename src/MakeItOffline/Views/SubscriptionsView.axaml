@@ -425,7 +425,7 @@
                                                 <controls:FailureLabel Message="{Binding LastCheckError}" SourceUrl="{Binding Url}"/>
                                                 <TextBlock Text="{DynamicResource Loc.Subscriptions.CheckWarnings}" Classes="Meta" Foreground="{DynamicResource WarningBrush}"
                                                            IsVisible="{Binding LastCheckWarnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                           ToolTip.Tip="{Binding LastCheckWarnings}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckWarnings}"/>
+                                                           ToolTip.Tip="{Binding LastCheckWarnings, Converter={x:Static loc:ShownTextConverter.Instance}}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckWarnings}"/>
                                             </StackPanel>
 
                                             <!-- Actions: the everyday ones, then the rest in a menu -->
@@ -871,7 +871,7 @@
                                                 <controls:FailureLabel Message="{Binding LastCheckError}" SourceUrl="{Binding Url}"/>
                                                 <TextBlock Text="{DynamicResource Loc.Subscriptions.CheckWarnings}" Classes="Meta" Foreground="{DynamicResource WarningBrush}"
                                                            IsVisible="{Binding LastCheckWarnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                           ToolTip.Tip="{Binding LastCheckWarnings}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckWarnings}"/>
+                                                           ToolTip.Tip="{Binding LastCheckWarnings, Converter={x:Static loc:ShownTextConverter.Instance}}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckWarnings}"/>
                                             </StackPanel>
 
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

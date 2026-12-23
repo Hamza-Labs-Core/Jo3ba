@@ -105,7 +105,7 @@ public partial class MainWindowViewModel
             var progress = new Progress<string>(status => FfmpegStatusText = status);
             var result = await installer.InstallOrUpdateAsync(progress: progress);
 
-            FfmpegStatusText = result.Message;
+            FfmpegStatusText = Loc.Shown(result.Message);
             FfmpegActionSucceeded = result.Success;
 
             if (result.Success && !string.IsNullOrWhiteSpace(result.ExecutablePath))
@@ -176,7 +176,7 @@ public partial class MainWindowViewModel
                 await _settingsService.SaveSettingsAsync(Settings);
             }
 
-            StreamlinkStatusText = result.Message;
+            StreamlinkStatusText = Loc.Shown(result.Message);
             StreamlinkInstallSucceeded = result.Success;
         }
         catch (Exception ex)

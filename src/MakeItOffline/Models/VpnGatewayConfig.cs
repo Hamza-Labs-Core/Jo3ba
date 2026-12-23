@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -61,19 +62,19 @@ public partial class ManagedVpnRoute : ShownObject
     private string? _lastExitIp;
 
     [JsonIgnore]
-    public string ToggleButtonText => IsRunning ? "Stop" : "Start";
+    public string ToggleButtonText => IsRunning ? Loc.T("Queue.Stop") : Loc.T("Queue.Start");
 
     [JsonIgnore]
     public string StatusDisplayText => IsBusy
-        ? StatusMessage
+        ? Loc.Shown(StatusMessage)
         : IsRunning
-            ? string.Join(" · ", new[]
+            ? Loc.Join(" · ", new[]
                 {
-                    "Running",
+                    Loc.Shown("Running"),
                     CurrentServer,
                     string.IsNullOrWhiteSpace(LastExitIp) && CurrentServer == null ? $"127.0.0.1:{Port}" : LastExitIp
                 }.Where(part => !string.IsNullOrWhiteSpace(part)))
-            : StatusMessage;
+            : Loc.Shown(StatusMessage);
 }
 
 /// <summary>

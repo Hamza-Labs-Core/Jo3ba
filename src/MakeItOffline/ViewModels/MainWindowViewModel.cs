@@ -1854,7 +1854,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var result = await _vpnGatewayManager.ImportWireGuardConfigsFromFolderAsync(folder);
             VpnImportStatus = result.Errors.Count > 0
                 ? $"{result.Message} {string.Join(" ", result.Errors)}"
-                : result.Message;
+                : Loc.Shown(result.Message);
             OnPropertyChanged(nameof(ManagedVpnRoutes));
             OnPropertyChanged(nameof(HasManagedVpnRoutes));
             OnPropertyChanged(nameof(AvailableVpnRoutes));

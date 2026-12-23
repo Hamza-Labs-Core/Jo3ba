@@ -409,7 +409,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         Dispatcher.UIThread.Post(() =>
         {
             ProgressPercentage = progress.PercentComplete;
-            ProgressMessage = progress.Message;
+            ProgressMessage = Loc.Shown(progress.Message);
             CurrentFile = progress.CurrentFile;
 
             // Update current file progress

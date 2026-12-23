@@ -149,7 +149,7 @@ public partial class WelcomeViewModel
         try
         {
             var result = await InstallYtDlpProgram();
-            ToolsMessage = result.Message;
+            ToolsMessage = Loc.Shown(result.Message);
             if (result.Success && result.ExecutablePath != null)
             {
                 await SaveToolPathAsync(ytDlp: result.ExecutablePath);

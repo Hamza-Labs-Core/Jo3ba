@@ -130,7 +130,7 @@ public partial class RestoreBackupViewModel : ViewModelBase
         try
         {
             var staged = await _backups.StageRestoreAsync(ChosenPath);
-            CheckText = staged.Message;
+            CheckText = Loc.Shown(staged.Message);
             if (!staged.Success)
             {
                 CanRestore = false;

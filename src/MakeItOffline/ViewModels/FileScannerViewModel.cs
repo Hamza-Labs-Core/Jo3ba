@@ -166,7 +166,7 @@ public partial class FileScannerViewModel : ShownObject
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    StatusMessage = p.Message;
+                    StatusMessage = Loc.Shown(p.Message);
                     ProgressPercent = p.ProgressPercent;
                     ProcessedItems = p.ProcessedItems;
                     TotalItems = p.TotalItems;
@@ -262,7 +262,7 @@ public partial class FileScannerViewModel : ShownObject
 
             if (!result.Success)
             {
-                ErrorMessage = result.ErrorMessage;
+                ErrorMessage = Loc.Shown(result.ErrorMessage);
                 StatusMessage = Loc.T("FileScanner.ScanFailed2");
                 _logger?.LogError("Scan failed: {Error}", result.ErrorMessage);
                 return;
@@ -284,7 +284,7 @@ public partial class FileScannerViewModel : ShownObject
         catch (Exception ex)
         {
             ScanSuccessful = false;
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
             StatusMessage = Loc.T("FileScanner.ScanFailedWithError");
             _logger?.LogError(ex, "Error during scan");
         }

@@ -85,7 +85,7 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
         try { await action(); }
         catch (Exception ex)
         {
-            Message = ex.Message;
+            Message = Loc.Shown(ex.Message);
             _logger.LogWarning("Library operation failed: {Error}", ex.Message);
         }
         finally

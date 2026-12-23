@@ -1,6 +1,7 @@
 using System;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -24,23 +25,47 @@ public partial class AppNotification : ShownObject
     /// <summary>
     /// Notification title
     /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LogText))]
+    public string Title
+    {
+        get => _title;
+        set
+        {
+            if (SetProperty(ref _title, Loc.Shown(value)))
+                OnPropertyChanged(nameof(LogText));
+        }
+    }
+
     private string _title = string.Empty;
 
     /// <summary>
     /// Notification message body
     /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LogText))]
+    public string Message
+    {
+        get => _message;
+        set
+        {
+            if (SetProperty(ref _message, Loc.Shown(value)))
+                OnPropertyChanged(nameof(LogText));
+        }
+    }
+
     private string _message = string.Empty;
 
     /// <summary>
     /// What "Copy" puts on the clipboard for an error or warning, e.g. the exception message and when it happened.
     /// The message is copied when this is empty.
     /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LogText))]
+    public string? Details
+    {
+        get => _details;
+        set
+        {
+            if (SetProperty(ref _details, Loc.Shown(value)))
+                OnPropertyChanged(nameof(LogText));
+        }
+    }
+
     private string? _details;
 
     /// <summary>What the toast's Copy button copies.</summary>

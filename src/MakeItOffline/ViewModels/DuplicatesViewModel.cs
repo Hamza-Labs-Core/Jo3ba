@@ -23,7 +23,7 @@ public sealed partial class DuplicateGroupHeaderItem : DuplicateListItem
     public DuplicateGroupHeaderItem(DuplicateGroupRow group)
     {
         Group = group;
-        Reason = group.Reason;
+        Reason = Loc.Shown(group.Reason);
         CountLabel = Loc.F("Duplicates.CopiesFormat", group.Videos.Count);
     }
 
@@ -89,7 +89,7 @@ public sealed partial class DuplicateVideoRow : DuplicateListItem
 /// <summary>A group of videos that are the same.</summary>
 public sealed class DuplicateGroupRow(DuplicateGroup group) : ShownItem
 {
-    public string Reason { get; } = group.Reason;
+    public string Reason { get; } = Loc.Shown(group.Reason);
 
     public ObservableCollection<DuplicateVideoRow> Videos { get; } = new(group.Videos.Select(v => new DuplicateVideoRow(v)));
 }

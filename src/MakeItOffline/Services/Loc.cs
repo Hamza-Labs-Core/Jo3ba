@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -57,8 +58,41 @@ public static class Loc
     public static string Text(FormattableString text)
     {
         var args = text.GetArguments();
-        return Remember(string.Format(Culture, text.Format, args), new Recipe(null, text.Format, args));
+        return Remember(string.Format(Culture, text.Format, Translated(args)), new Recipe(null, text.Format, args));
     }
+
+    /// <summary>
+    /// What a window shows for a text of a service: a state, a result or an error that is saved, compared or logged
+    /// in English (<see cref="SavedTexts"/>) in the interface language, and anything else, like the words of
+    /// yt-dlp or a title, as it is.
+    /// </summary>
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? Shown(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return text;
+        if (Again(text) is { } again)
+            return again;
+        if (SavedTexts.Find(text, everyLanguage: true) is { } saved)
+            return F(saved.Key, saved.Values);
+        if (!text.Contains('\n'))
+            return text;
+
+        var lines = text.Split('\n');
+        var shown = Array.ConvertAll(lines, line => Shown(line.TrimEnd('\r')));
+        return shown.Zip(lines).All(pair => pair.First == pair.Second.TrimEnd('\r')) ? text : Join("\n", shown);
+    }
+
+    /// <summary>
+    /// <paramref name="args"/> with the sentences of a service among them in the interface language, so that
+    /// "Could not save: {0}" reads the same language to its end. Single words are left alone: a title can be one.
+    /// </summary>
+    private static object?[] Translated(object?[] args) => _service is null or { CurrentLanguage: "en" }
+        ? args
+        : Array.ConvertAll(args, arg => arg is string text && text.Contains(' ') && !Recipes.TryGetValue(text, out _)
+                                        && SavedTexts.Find(text, everyLanguage: false) is { } saved
+            ? F(saved.Key, saved.Values)
+            : arg);
 
     /// <summary><paramref name="parts"/> one after the other, following the interface language.</summary>
     public static string Together(params string?[] parts) => Join(string.Empty, parts);
@@ -69,7 +103,7 @@ public static class Loc
         // The separator is a part too: it can be a word, like " and "
         var args = parts.Cast<object?>().Prepend(separator).ToArray();
         var pattern = string.Join("{0}", Enumerable.Range(1, args.Length - 1).Select(i => $"{{{i}}}"));
-        return Remember(string.Format(Culture, pattern, args), new Recipe(null, pattern, args));
+        return Remember(string.Format(Culture, pattern, Translated(args)), new Recipe(null, pattern, args));
     }
 
     /// <summary>
@@ -86,7 +120,7 @@ public static class Loc
         var args = Array.ConvertAll(recipe.Args, arg => arg is string part ? Again(part) ?? part : arg);
         return recipe.Key != null
             ? F(recipe.Key, args)
-            : Remember(string.Format(Culture, recipe.Pattern!, args), new Recipe(null, recipe.Pattern, args));
+            : Remember(string.Format(Culture, recipe.Pattern!, Translated(args)), new Recipe(null, recipe.Pattern, args));
     }
 
     private static string Remember(string text, Recipe recipe)
@@ -141,7 +175,7 @@ public static class Loc
     {
         try
         {
-            return Remember(string.Format(CountForms.Current, T(key), args), new Recipe(key, null, args));
+            return Remember(string.Format(CountForms.Current, T(key), Translated(args)), new Recipe(key, null, args));
         }
         catch (FormatException)
         {

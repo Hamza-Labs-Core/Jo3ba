@@ -303,7 +303,7 @@
                                                         <Panel IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Failed}">
                                                             <controls:FailureLabel Message="{Binding ErrorMessage}" SourceUrl="{Binding Url}"/>
                                                         </Panel>
-                                                    <TextBlock Text="{Binding ProgressInfo}"
+                                                    <TextBlock Text="{Binding ProgressInfo, Converter={x:Static loc:ShownTextConverter.Instance}}"
                                                               IsVisible="{Binding Status, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static models:DownloadStatus.Failed}}"
                                                                   FontSize="12"
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -318,12 +318,12 @@
                                                     </StackPanel>
 
                                                     <!-- Error Message (Only for Failed) -->
-                                                    <TextBlock Text="{Binding ErrorMessage}"
+                                                    <TextBlock Text="{Binding ErrorMessage, Converter={x:Static loc:ShownTextConverter.Instance}}"
                                                               FontSize="12"
                                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                               MaxLines="4"
                                                               TextTrimming="CharacterEllipsis"
-                                                              ToolTip.Tip="{Binding ErrorMessage}"
+                                                              ToolTip.Tip="{Binding ErrorMessage, Converter={x:Static loc:ShownTextConverter.Instance}}"
                                                               IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Failed}"/>
                                                 </StackPanel>
 
@@ -614,13 +614,13 @@
                                                         <!-- Info -->
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Title, Converter={x:Static loc:ShownTextConverter.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
                                                                 <Border Classes="Chip">
                                                                     <TextBlock Text="{Binding OperationType}"/>
                                                                 </Border>
                                                             </StackPanel>
                                                             <controls:FailureLabel Message="{Binding ErrorMessage}"/>
-                                                            <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"
+                                                            <TextBlock Text="{Binding Description, Converter={x:Static loc:ShownTextConverter.Instance}}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                             <!-- Progress bar for in-progress items -->
@@ -1211,7 +1211,7 @@
                             <Run Text="  ·  "/>
                             <Run Text="{Binding DetailsItem.VpnRouteDisplay}"/>
                         </TextBlock>
-                        <SelectableTextBlock Text="{Binding DetailsItem.ErrorMessage}" TextWrapping="Wrap"
+                        <SelectableTextBlock Text="{Binding DetailsItem.ErrorMessage, Converter={x:Static loc:ShownTextConverter.Instance}}" TextWrapping="Wrap"
                                              Foreground="{DynamicResource ErrorBrush}"
                                              IsVisible="{Binding DetailsItem.ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <!-- A failed download that kept its part files resumes from them: show it is not lost -->
@@ -1223,7 +1223,7 @@
                                   AutomationProperties.Name="{DynamicResource Loc.Queue.DownloadWarnings}"
                                   IsVisible="{Binding DetailsItem.HasWarnings}">
                             <ScrollViewer MaxHeight="140" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                                <SelectableTextBlock Text="{Binding DetailsItem.Warnings}" FontFamily="Consolas,Menlo,monospace"
+                                <SelectableTextBlock Text="{Binding DetailsItem.Warnings, Converter={x:Static loc:ShownTextConverter.Instance}}" FontFamily="Consolas,Menlo,monospace"
                                                      FontSize="12" TextWrapping="Wrap"/>
                             </ScrollViewer>
                         </Expander>

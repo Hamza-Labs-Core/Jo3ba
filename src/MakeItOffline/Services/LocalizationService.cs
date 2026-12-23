@@ -59,6 +59,9 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         new("de", "Deutsch")
     ];
 
+    /// <summary>The codes of <see cref="AvailableLanguages"/>.</summary>
+    internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de"];
+
     public LocalizationService(AppSettings settings, ILoggerService logger, SettingsService? settingsService = null)
     {
         _settings = settings;
@@ -204,7 +207,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     /// language was chosen.
     /// </summary>
     internal static IReadOnlyList<string> InEveryLanguage(string key) => EveryLanguage.GetOrAdd(key,
-        static key => new[] { "en", "ar", "es", "fr", "de" }.Select(code => LoadCatalog(code)[key]).ToList());
+        static key => Codes.Select(code => LoadCatalog(code)[key]).ToList());
 
     internal static string Resolve(string key, IReadOnlyDictionary<string, string> strings,
         IReadOnlyDictionary<string, string> english) =>

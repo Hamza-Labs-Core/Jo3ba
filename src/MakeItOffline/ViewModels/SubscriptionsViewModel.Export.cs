@@ -64,7 +64,7 @@ public partial class SubscriptionsViewModel
             var channels = (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList();
             var playlists = (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList();
             var result = await SubscriptionListExporter.WriteFileAsync(path, format, channels, playlists);
-            message = result.Message;
+            message = Loc.Shown(result.Message);
         }
         catch (Exception ex)
         {

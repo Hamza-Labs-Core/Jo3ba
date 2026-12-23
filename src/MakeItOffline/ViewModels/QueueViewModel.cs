@@ -433,7 +433,7 @@ public partial class QueueViewModel : ViewModelBase
                     : item.Title;
                 var message = string.IsNullOrWhiteSpace(item.ErrorMessage)
                     ? Loc.T("General.Failed")
-                    : item.ErrorMessage;
+                    : Loc.Shown(item.ErrorMessage);
                 var when = item.CompletedDate ?? item.StartedDate ?? item.AddedDate;
                 entries.Add(new QueueErrorEntry(Loc.T("Action.Download"), title, message, item.Url, when, item.QueueId));
             }
@@ -442,7 +442,7 @@ public partial class QueueViewModel : ViewModelBase
             {
                 var message = string.IsNullOrWhiteSpace(op.ErrorMessage)
                     ? (string.IsNullOrWhiteSpace(op.Description) ? Loc.T("Queue.OperationFailed") : op.Description)
-                    : op.ErrorMessage;
+                    : Loc.Shown(op.ErrorMessage);
                 var when = op.EndTime ?? op.StartTime;
                 entries.Add(new QueueErrorEntry(op.OperationType.ToString(), op.Title, message, null, when, null));
             }

@@ -644,7 +644,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
             _logger.LogWarning("Profile '{ProfileName}' was not saved: {Error}", Name, ex.Message);
         }
         catch (Exception ex)

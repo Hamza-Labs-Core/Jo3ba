@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:vm="clr-namespace:MakeItOffline.Avalonia.ViewModels"
              xmlns:data="using:MakeItOffline.Avalonia.Models.Data"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
@@ -236,11 +237,11 @@
                                             <TextBlock Text="{Binding NextRunDisplay}" Classes="Meta" />
                                             <TextBlock Text="{Binding LastRunDisplay}" Classes="Meta" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding LastResult}" Classes="Meta" TextWrapping="Wrap"
+                                        <TextBlock Text="{Binding LastResult, Converter={x:Static loc:ShownTextConverter.Instance}}" Classes="Meta" TextWrapping="Wrap"
                                                    IsVisible="{Binding LastResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=OneWay}" OnContent="On" OffContent="Off"
+                                        <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=OneWay}" OnContent="{DynamicResource Loc.Library.OnForThisStream}" OffContent="{DynamicResource Loc.Library.OffForThisStream}"
                                                       Command="{Binding $parent[ItemsControl].((vm:ScheduledDownloadViewModel)DataContext).ToggleScheduleCommand}"
                                                       CommandParameter="{Binding}"
                                                       AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleOn}" ToolTip.Tip="{DynamicResource Loc.SchedulesTab.SwitchThisScheduleOnOr}" />

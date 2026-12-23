@@ -891,7 +891,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             else
             {
                 _logger.LogError(e.Exception, "Player error: {Message}", e.Message);
-                ErrorMessage = e.Message;
+                ErrorMessage = Loc.Shown(e.Message);
             }
             HasError = true;
         });

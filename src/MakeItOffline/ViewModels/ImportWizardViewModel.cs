@@ -334,7 +334,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             using var progress = new OperationProgress<ImportProgress>(p =>
             {
                 ProgressPercent = p.PercentComplete;
-                ProgressMessage = p.Message ?? GetPhaseMessage(p.Phase);
+                ProgressMessage = Loc.Shown(p.Message) ?? GetPhaseMessage(p.Phase);
 
                 _logger?.LogDebug(
                     "Import progress: {Phase} - {Percent}% - {Message}",
@@ -363,7 +363,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             // Update results
             ImportSuccessful = result.Success;
             ImportResult = result.Data;
-            ErrorMessage = result.ErrorMessage ?? string.Empty;
+            ErrorMessage = Loc.Shown(result.ErrorMessage) ?? string.Empty;
             Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(warning));
             Errors = result.Data?.Errors.ConvertAll(error => new ShownLabel(error)) ?? [];
 

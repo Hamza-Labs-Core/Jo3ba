@@ -151,7 +151,7 @@ public partial class VideoCutViewModel : ShownObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not save the slices of video {VideoId}", Video.Id);
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
         }
     }
 
@@ -219,7 +219,7 @@ public partial class VideoCutViewModel : ShownObject
                 else
                 {
                     StatusText = Loc.T("Clips.VideoNotChanged");
-                    ErrorMessage = result.Message;
+                    ErrorMessage = Loc.Shown(result.Message);
                 }
             }
         }
@@ -232,7 +232,7 @@ public partial class VideoCutViewModel : ShownObject
         {
             _logger.LogError(ex, "{Mode} of video {VideoId} failed", Mode, Video.Id);
             StatusText = Loc.T("Clips.VideoNotChanged");
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
         }
         finally
         {

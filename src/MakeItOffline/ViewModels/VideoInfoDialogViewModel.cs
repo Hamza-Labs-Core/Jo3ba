@@ -147,7 +147,7 @@ public partial class VideoInfoDialogViewModel : ShownObject
             var change = await _properties.SetFileAsync(Video.Id, path);
             if (change.Video is not { } saved)
             {
-                EditMessage = change.Problem;
+                EditMessage = Loc.Shown(change.Problem);
                 return;
             }
 

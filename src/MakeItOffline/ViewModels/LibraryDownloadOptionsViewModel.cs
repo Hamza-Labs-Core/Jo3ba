@@ -73,7 +73,7 @@ public partial class LibraryDownloadOptionsViewModel(
         catch (Exception ex)
         {
             logger.LogError(ex, "Could not load library download options for {Id}", _id);
-            Error = ex.Message;
+            Error = Loc.Shown(ex.Message);
         }
         IsOpen = true;
     }

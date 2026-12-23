@@ -41,7 +41,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
         _getSettings = getSettings;
         _queue = queue;
         _logger = LoggerService.ForContext<BackupSettingsViewModel>();
-        StatusText = backups.LastProblem;
+        StatusText = Loc.Shown(backups.LastProblem);
         Refresh();
     }
 

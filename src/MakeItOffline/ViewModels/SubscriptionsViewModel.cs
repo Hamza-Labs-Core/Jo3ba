@@ -560,7 +560,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             foreach (var line in result.Lines.Where(l => l.Outcome is Models.Import.AddOutcome.Added or Models.Import.AddOutcome.Resubscribed))
                 await ApplyNewSubscriptionProfileAsync(line.ChannelId, line.PlaylistId);
             AddResultDetails = result.Details;
-            AddResultSummary = result.Summary;
+            AddResultSummary = Loc.Shown(result.Summary);
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
                 new
                 {
@@ -1484,7 +1484,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         }
         catch (ArgumentException ex)
         {
-            EditUrlsError = ex.Message;
+            EditUrlsError = Loc.Shown(ex.Message);
         }
         catch (Exception ex)
         {
@@ -1529,7 +1529,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not open the feed {Url}", address);
-            EditUrlsError = ex.Message;
+            EditUrlsError = Loc.Shown(ex.Message);
         }
     }
 

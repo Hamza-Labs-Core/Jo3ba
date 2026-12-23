@@ -131,7 +131,7 @@ public class Video : ShownItem
     /// <summary>Its error and warnings, for the marker's tooltip and its details.</summary>
     [NotMapped]
     public string? ErrorsAndWarningsText => HasErrorsOrWarnings
-        ? string.Join("\n\n", new[] { ErrorMessage, WarningMessage }.Where(t => !string.IsNullOrWhiteSpace(t)))
+        ? Loc.Join("\n\n", new[] { ErrorMessage, WarningMessage }.Where(t => !string.IsNullOrWhiteSpace(t)).Select(Loc.Shown))
         : null;
 
     // Livestreams: what the last check or the livestream watcher saw

@@ -58,7 +58,7 @@ public partial class UrlReplaceRow : ShownObject
 
     public bool CanApply => Change.CanApply;
 
-    public string? Problem => Change.Problem;
+    public string? Problem => Loc.Shown(Change.Problem);
 
     public bool HasProblem => Change.Problem != null;
 
