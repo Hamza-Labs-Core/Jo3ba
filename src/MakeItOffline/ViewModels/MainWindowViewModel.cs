@@ -1125,21 +1125,20 @@ public partial class MainWindowViewModel : ViewModelBase
         // Subscribe to clipboard URL detection events
         clipboardService.UrlDetected += OnUrlDetected;
 
-        // Turning clipboard watching on or off in Settings takes effect right away
+        // Changing how the clipboard is watched in Settings takes effect right away
         Settings.ClipboardMonitor.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(ClipboardMonitorSettings.Enabled))
+            if (e.PropertyName is not (nameof(ClipboardMonitorSettings.Enabled)
+                or nameof(ClipboardMonitorSettings.ContinuousMonitoring)
+                or nameof(ClipboardMonitorSettings.PollingIntervalSeconds)))
             {
                 return;
             }
 
+            clipboardService.StopMonitoring();
             if (Settings.ClipboardMonitor.Enabled)
             {
                 _ = clipboardService.StartMonitoringAsync();
-            }
-            else
-            {
-                clipboardService.StopMonitoring();
             }
         };
 

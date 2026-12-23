@@ -38,6 +38,24 @@ public class ClipboardMonitorServiceTests : IDisposable
         // Cleanup if needed
     }
 
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    public async Task CheckOnFocus_ShouldLookAtTheClipboardOnce_WhenWatchingIsOn(bool enabled, bool continuous, int reads)
+    {
+        var read = 0;
+        var settings = new ClipboardMonitorSettings { Enabled = enabled, ContinuousMonitoring = continuous };
+        var service = new ClipboardMonitorService(_logger, settings)
+        {
+            ReadText = () => { read++; return Task.FromResult<string?>("not a link"); }
+        };
+        await service.StartMonitoringAsync();
+
+        await service.CheckOnFocusAsync();
+
+        read.Should().Be(reads);
+    }
+
     #region URL Parsing Tests
 
     [Theory]
