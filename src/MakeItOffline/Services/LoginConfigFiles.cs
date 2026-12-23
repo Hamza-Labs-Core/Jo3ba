@@ -38,6 +38,8 @@ public static class LoginConfigFiles
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         using (var writer = new StreamWriter(new FileStream(file, options), new System.Text.UTF8Encoding(false)))
         {
+            // Without this first line yt-dlp reads the file in the system's own encoding, and "ä" or Arabic becomes another password
+            writer.WriteLine("# coding: utf-8");
             writer.WriteLine("# Written by Jo3ba for one download; deleted when it ends");
             foreach (var (option, value) in lines)
                 writer.WriteLine($"{option} {Quote(value)}");
