@@ -22,7 +22,7 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
     private UrlDetectionResult? _detectedUrl;
 
     [ObservableProperty]
-    private string _title = "Loading...";
+    private string _title = Loc.T("Common.Loading");
 
     [ObservableProperty]
     private string _description = string.Empty;
@@ -37,7 +37,7 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
     private bool _showSubscribeButton = false;
 
     [ObservableProperty]
-    private string _platform = "Unknown";
+    private string _platform = Loc.T("Common.Unknown");
 
     [ObservableProperty]
     private string _urlTypeText = "URL";
@@ -201,7 +201,8 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
         return result.UrlType switch
         {
             UrlType.Video => Loc.T("ClipboardNotification.VideoDetected"),
-            UrlType.Channel => $"Channel Detected: {result.ChannelUsername ?? result.ChannelId ?? "Unknown"}",
+            UrlType.Channel => Loc.F("ClipboardNotification.ChannelDetected",
+                result.ChannelUsername ?? result.ChannelId ?? Loc.T("Common.Unknown")),
             UrlType.Playlist => Loc.T("Queue.PlaylistDetected"),
             UrlType.Short => Loc.T("ClipboardNotification.YouTubeShortDetected"),
             UrlType.LiveStream => Loc.T("ClipboardNotification.LiveStreamDetected"),

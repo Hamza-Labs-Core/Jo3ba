@@ -180,20 +180,21 @@ public partial class SubscriptionsViewModel
         var what = name ?? Loc.T("Subscriptions.ScanAll");
         if (!result.Success)
             return result.MissingFolders.Count > 0 && result.FoldersScanned.Count == 0
-                ? $"{what}: none of its folders is there. Is the drive connected? ({string.Join(", ", result.MissingFolders.Take(3))})"
-                : $"{what}: the scan failed. {result.ErrorMessage}";
+                ? Loc.F("Subscriptions.NoFoldersAreThere", what, string.Join(", ", result.MissingFolders.Take(3)))
+                : Loc.F("Subscriptions.NameTheScanFailed", what, result.ErrorMessage);
 
         var parts = new List<string>();
         if (result.TotalVideosWithoutPaths == 0)
-            parts.Add("every video already has its file");
+            parts.Add(Loc.T("Subscriptions.EveryVideoAlreadyHasItsFile"));
         else if (result.MatchedVideos == 0)
-            parts.Add($"none of the {result.TotalVideosWithoutPaths:N0} videos without a file is in its folders");
+            parts.Add(Loc.F("Subscriptions.NoneOfTheVideosWithout", result.TotalVideosWithoutPaths.ToString("N0", Loc.Culture)));
         else
-            parts.Add($"{result.MatchedVideos:N0} found on disk and marked downloaded, {result.NotFound:N0} not found");
+            parts.Add(Loc.F("Subscriptions.FoundOnDiskMarkedDownloaded", result.MatchedVideos.ToString("N0", Loc.Culture),
+                result.NotFound.ToString("N0", Loc.Culture)));
         if (result.ThumbnailsMatched > 0)
-            parts.Add($"{result.ThumbnailsMatched:N0} thumbnails added");
+            parts.Add(Loc.F("Subscriptions.ThumbnailsAdded", result.ThumbnailsMatched.ToString("N0", Loc.Culture)));
         if (result.UnfinishedFilesSkipped > 0)
-            parts.Add($"{result.UnfinishedFilesSkipped:N0} unfinished downloads skipped");
+            parts.Add(Loc.F("Subscriptions.UnfinishedDownloadsSkipped", result.UnfinishedFilesSkipped.ToString("N0", Loc.Culture)));
 
         var text = $"{what}: {string.Join("; ", parts)}.";
         // A channel's scan also tries folders where it may have been saved; only Scan all's folders are all real ones

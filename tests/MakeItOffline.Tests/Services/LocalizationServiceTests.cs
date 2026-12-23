@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Avalonia.Controls;
 using Avalonia.Media;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
@@ -206,20 +207,32 @@ public class LocalizationServiceTests
         Assert.Equal(own.Name, CultureInfo.CurrentCulture.Name);
     }
 
+    /// <summary>German formats, English words: other test classes that run at the same time keep their English texts.</summary>
+    private sealed class GermanFormatService : ILocalizationService
+    {
+        public IReadOnlyList<InterfaceLanguage> AvailableLanguages { get; } = [];
+        public string CurrentLanguage => "en";
+        public bool IsRightToLeft => false;
+        public FlowDirection CurrentFlowDirection => FlowDirection.LeftToRight;
+        public CultureInfo DisplayCulture { get; } = CultureInfo.GetCultureInfo("de");
+        public ResourceDictionary Resources { get; } = new();
+        public string this[string key] => null!;
+        public event EventHandler? LanguageChanged { add { } remove { } }
+        public void SetLanguage(string code) { }
+    }
+
     [Fact]
     public async System.Threading.Tasks.Task NumbersInTextsUseTheDisplayCultureOnEveryThread()
     {
-        using var service = Create();
-        service.SetLanguage("de");
-        Loc.Use(service);
+        Loc.Use(new GermanFormatService());
         try
         {
             Assert.Equal("de", Loc.Culture.Name);
             var onThisThread = Loc.F("DownloadRules.CouldNotDelete", 1.5, "B");
             var onAnotherThread = await System.Threading.Tasks.Task.Run(() => Loc.F("DownloadRules.CouldNotDelete", 1.5, "B"));
 
-            var expected = Loc.T("DownloadRules.CouldNotDelete").Replace("{0}", "1,5").Replace("{1}", "B");
-            Assert.Equal(expected, onThisThread);
+            // 1.5 has a comma in German, on a thread of any other culture too
+            Assert.Equal("Could not delete 1,5: B", onThisThread);
             Assert.Equal(onThisThread, onAnotherThread);
         }
         finally

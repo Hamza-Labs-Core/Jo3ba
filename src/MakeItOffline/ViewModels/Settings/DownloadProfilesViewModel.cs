@@ -17,7 +17,7 @@ namespace MakeItOffline.Avalonia.ViewModels.Settings;
 /// </summary>
 public sealed class DownloadProfileRow(DownloadProfile profile, int usageCount)
 {
-    public const string BuiltInEditTip = "Built-in profiles cannot be changed — clone it";
+    public static string BuiltInEditTip => Loc.T("DownloadProfiles.BuiltInProfilesCannotBeChanged");
 
     public DownloadProfile Profile { get; } = profile;
 
@@ -123,7 +123,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             DefaultExtension = "json",
             FileTypeChoices =
             [
-                new FilePickerFileType("JSON files") { Patterns = ["*.json"] }
+                new FilePickerFileType(Loc.T("Common.JSONFiles")) { Patterns = ["*.json"] }
             ]
         });
 
@@ -176,8 +176,8 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("JSON files") { Patterns = ["*.json"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("Common.JSONFiles")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
 

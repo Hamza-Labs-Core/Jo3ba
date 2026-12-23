@@ -155,7 +155,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
     public string SelectedFilesText =>
         SelectedSubtitles.Count == 1
             ? Loc.T("TranslateSubtitleDialog.T1SubtitleFileSelected")
-            : $"{SelectedSubtitles.Count} subtitle files selected";
+            : Loc.F("TranslateSubtitleDialog.SubtitleFilesSelected", SelectedSubtitles.Count);
 
     /// <summary>
     /// Whether cost estimate exists

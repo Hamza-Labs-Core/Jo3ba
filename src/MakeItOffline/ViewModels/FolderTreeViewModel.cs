@@ -688,12 +688,12 @@ public partial class FolderTreeViewModel : ViewModelBase
             return null;
 
         if (target.Id == folder.Id)
-            return $"\"{folder.Name}\" cannot be put inside itself.";
+            return Loc.F("FolderTree.CannotBePutInsideItself", folder.Name);
 
         for (var parent = target.Parent; parent != null; parent = parent.Parent)
         {
             if (parent.Id == folder.Id)
-                return $"\"{folder.Name}\" cannot be put inside its own subfolder \"{target.Name}\".";
+                return Loc.F("FolderTree.CannotBePutInsideItsOwn", folder.Name, target.Name);
         }
 
         return null;
@@ -713,12 +713,12 @@ public partial class FolderTreeViewModel : ViewModelBase
         }
 
         if (folder.ParentFolderIdNow == target?.Id)
-            return ($"\"{folder.Name}\" is already there.", false);
+            return (Loc.F("FolderTree.IsAlreadyThere", folder.Name), false);
 
         try
         {
             if (target != null && await _folderRepository.NameExistsAsync(folder.Name, target.Id, folder.Id))
-                return ($"\"{target.Name}\" already has a library folder called \"{folder.Name}\".", true);
+                return (Loc.F("FolderTree.AlreadyHasALibraryFolder", target.Name, folder.Name), true);
 
             await _folderRepository.MoveAsync(folder.Id, target?.Id);
             _logger.LogInformation("Library folder {FolderId} {Name} moved into {TargetId}", folder.Id, folder.Name, target?.Id.ToString() ?? "top");

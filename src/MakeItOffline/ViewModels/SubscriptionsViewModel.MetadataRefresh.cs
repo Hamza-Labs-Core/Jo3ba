@@ -70,7 +70,7 @@ public partial class SubscriptionsViewModel
 
         MetadataRefreshResult = null;
         MetadataRefreshText = all.Count == 0
-            ? $"{channel.Name} has no videos in the library."
+            ? Loc.F("Subscriptions.HasNoVideosInTheLibrary", channel.Name)
             : Loc.F("Subscriptions.RefreshTheMetadataOfAll", all.Count, channel.Name, downloaded);
         MetadataRefreshChannel = channel;
     }

@@ -152,11 +152,12 @@ public partial class QueueViewModel : ViewModelBase
             .First();
         var where = best.MatchType switch
         {
-            MatchType.Queued => $"is already in the download queue ({best.Details?.Replace("In the download queue (", "").TrimEnd(')') ?? "waiting"})",
-            MatchType.Channel => "is a channel already in your library",
-            _ => "is already in your library"
+            MatchType.Queued => Loc.F("Queue.IsAlreadyInTheDownloadQueue",
+                best.Details?.Replace("In the download queue (", "").TrimEnd(')') ?? Loc.T("Queue.Waiting")),
+            MatchType.Channel => Loc.T("Queue.IsAChannelAlreadyInYourLibrary"),
+            _ => Loc.T("Queue.IsAlreadyInYourLibrary")
         };
-        var text = $"'{best.VideoTitle}' {where}.";
+        var text = Loc.F("Queue.DuplicateFound", best.VideoTitle, where);
         if (!string.IsNullOrWhiteSpace(best.Source) && best.MatchType != MatchType.Channel)
             text += $" {best.Source}.";
         if (!string.IsNullOrWhiteSpace(best.FilePath))
@@ -1014,7 +1015,7 @@ public partial class QueueViewModel : ViewModelBase
                 Loc.F("Queue.Status", DetailsItem.Status, DetailsItem.VpnRouteDisplay),
                 string.IsNullOrEmpty(DetailsItem.ErrorMessage) ? null : DetailsItem.ErrorMessage,
                 DetailsItem.PartialSummary,
-                DetailsItem.HasWarnings ? $"Warnings:{Environment.NewLine}{DetailsItem.Warnings}" : null,
+                DetailsItem.HasWarnings ? Loc.F("Queue.WarningsList", Environment.NewLine, DetailsItem.Warnings) : null,
                 "",
                 DetailsOutput
             }.Where(line => line != null));

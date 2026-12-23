@@ -261,17 +261,17 @@ public partial class LibraryViewModel
                 ? await context.Channels.AsNoTracking().FirstOrDefaultAsync(c => c.Id == channelId)
                 : null;
             if (filter.ChannelId != null && channel == null)
-                missing.Add("channel");
+                missing.Add(Loc.T("ClipboardNotification.Channel"));
 
             var playlist = filter.PlaylistId is { } playlistId
                 ? await context.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlistId)
                 : null;
             if (filter.PlaylistId != null && playlist == null)
-                missing.Add("playlist");
+                missing.Add(Loc.T("ClipboardNotification.Playlist"));
 
             var folder = filter.LibraryFolderId is { } folderId ? FolderTreeViewModel?.FindFolder(folderId) : null;
             if (filter.LibraryFolderId != null && folder == null)
-                missing.Add("library folder");
+                missing.Add(Loc.T("ContainerDetails.LibraryFolder"));
 
             if (filter.TagId is { } tagId && !await context.Tags.AnyAsync(t => t.Id == tagId))
             {
@@ -330,7 +330,7 @@ public partial class LibraryViewModel
 
         if (missing.Count > 0)
         {
-            ShowResult($"Some parts of this search no longer exist ({string.Join(", ", missing)}); the rest is shown.", isError: false);
+            ShowResult(Loc.F("Library.SomePartsOfThisSearch", string.Join(", ", missing)), isError: false);
             _logger.LogWarning("Saved search {Id} refers to parts that no longer exist: {Missing}", search.Id, string.Join(", ", missing));
         }
 

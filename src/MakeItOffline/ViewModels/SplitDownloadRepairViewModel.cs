@@ -53,7 +53,7 @@ public sealed partial class SplitDownloadRow : ObservableObject
     }
 
     public string FolderDetails => Pair.MergedFileAlreadyExists && !string.IsNullOrEmpty(Pair.ExistingMergedPath)
-        ? $"{Pair.Folder}  ·  Existing: {Path.GetFileName(Pair.ExistingMergedPath)}"
+        ? Loc.F("SplitDownloadRepair.FolderExisting", Pair.Folder, Path.GetFileName(Pair.ExistingMergedPath))
         : Pair.Folder;
 
     [ObservableProperty]
@@ -234,8 +234,8 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
         : Loc.T("SplitDownloadRepair.VerifyDeleteSelected");
 
     public string OriginalsModeHint => DeleteOriginals
-        ? "Deletes the original split video and audio files automatically after the merged file is created and verified (sidecar .info.json and thumbnails are kept)."
-        : "Keeps the original split files on disk after merging. You can verify any merged file with ffprobe and delete leftover split files anytime using 'Check & Delete Splits'.";
+        ? Loc.T("SplitDownloadRepair.OriginalsModeDeleteHint")
+        : Loc.T("SplitDownloadRepair.OriginalsModeKeepHint");
 
     partial void OnIsBusyChanged(bool value) => NotifySelectionChanged();
 
@@ -320,7 +320,9 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
 
             var progress = new Progress<SplitScanProgress>(p =>
             {
-                ProgressText = $"Scanned {p.FoldersScanned} folder{(p.FoldersScanned == 1 ? "" : "s")} · {p.FilesExamined} files · {p.PairsFound} split pair{(p.PairsFound == 1 ? "" : "s")} found";
+                ProgressText = Loc.F(p.FoldersScanned == 1 ? "SplitDownloadRepair.Scanned1Folder" : "SplitDownloadRepair.ScannedFolders", p.FoldersScanned)
+                    + " · " + Loc.F("SplitDownloadRepair.FilesExamined", p.FilesExamined)
+                    + " · " + Loc.F(p.PairsFound == 1 ? "SplitDownloadRepair.OneSplitPairFound" : "SplitDownloadRepair.SplitPairsFound", p.PairsFound);
             });
 
             var result = await Task.Run(
@@ -349,16 +351,19 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
             else if (result.Pairs.Count == 0)
             {
                 var skippedNote = result.PartialFilesSkipped > 0
-                    ? $" ({result.PartialFilesSkipped} incomplete .part/.temp file{(result.PartialFilesSkipped == 1 ? "" : "s")} skipped)"
+                    ? Loc.F(result.PartialFilesSkipped == 1 ? "SplitDownloadRepair.OneIncompleteFileSkipped" : "SplitDownloadRepair.IncompleteFilesSkipped",
+                        result.PartialFilesSkipped)
                     : string.Empty;
-                StatusText = $"No split video + audio downloads found across {result.FoldersScanned.Count} folder{(result.FoldersScanned.Count == 1 ? "" : "s")}{skippedNote}.";
+                StatusText = Loc.F(result.FoldersScanned.Count == 1 ? "SplitDownloadRepair.NoSplitsAcross1Folder" : "SplitDownloadRepair.NoSplitsAcrossFolders",
+                    result.FoldersScanned.Count) + skippedNote;
             }
             else
             {
                 var readyCount = result.Pairs.Count(p => !p.MergedFileAlreadyExists);
                 var existingCount = result.Pairs.Count - readyCount;
                 var existingNote = existingCount > 0 ? Loc.F("SplitDownloadRepair.AlreadyHaveAMergedFile", existingCount) : string.Empty;
-                StatusText = $"Found {result.Pairs.Count} split download{(result.Pairs.Count == 1 ? "" : "s")}: {readyCount} ready to merge{existingNote}.";
+                StatusText = Loc.F(result.Pairs.Count == 1 ? "SplitDownloadRepair.Found1SplitDownload" : "SplitDownloadRepair.FoundNSplitDownloads", result.Pairs.Count)
+                    + ": " + Loc.F(readyCount == 1 ? "SplitDownloadRepair.OneReadyToMerge" : "SplitDownloadRepair.NReadyToMerge", readyCount) + existingNote + ".";
             }
         }
         catch (OperationCanceledException)
@@ -471,7 +476,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
                 LibraryChanged?.Invoke();
 
             StatusText = failed == 0
-                ? $"Repaired {succeeded} split download{(succeeded == 1 ? "" : "s")}."
+                ? Loc.F(succeeded == 1 ? "SplitDownloadRepair.Repaired1SplitDownload" : "SplitDownloadRepair.RepairedNSplitDownloads", succeeded)
                 : Loc.F("SplitDownloadRepair.RepairedFailedCheckIndividualRows", succeeded, failed);
         }
         catch (OperationCanceledException)
@@ -485,7 +490,8 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
             if (succeeded > 0)
                 LibraryChanged?.Invoke();
 
-            StatusText = $"Stopped after repairing {succeeded} of {targets.Count} split download{(targets.Count == 1 ? "" : "s")}.";
+            StatusText = Loc.F(targets.Count == 1 ? "SplitDownloadRepair.StoppedAfterRepairing1" : "SplitDownloadRepair.StoppedAfterRepairingN",
+                succeeded, targets.Count);
         }
         catch (Exception ex)
         {
@@ -573,8 +579,9 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
                     var freedText = BackupService.FormatSize(result.ReclaimedBytes);
                     var probeNote = result.MergedProbe != null ? Loc.T("SplitDownloadRepair.MergedFilePassedFfprobeCheck") : Loc.T("SplitDownloadRepair.MergedFileVerified");
                     row.StatusDetail = result.DeletedFileCount > 0
-                        ? $"{probeNote} · Deleted {result.DeletedFileCount} split file{(result.DeletedFileCount == 1 ? "" : "s")} ({freedText} freed)"
-                        : $"{probeNote} · Split files were already gone";
+                        ? probeNote + " · " + Loc.F(result.DeletedFileCount == 1 ? "SplitDownloadRepair.Deleted1SplitFile" : "SplitDownloadRepair.DeletedNSplitFiles",
+                            result.DeletedFileCount, freedText)
+                        : probeNote + " · " + Loc.T("SplitDownloadRepair.SplitFilesWereAlreadyGone");
                 }
                 else
                 {
@@ -592,7 +599,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
 
             var freedSummary = BackupService.FormatSize(totalReclaimed);
             StatusText = refused == 0
-                ? $"Verified & cleaned {cleaned} split download{(cleaned == 1 ? "" : "s")} ({freedSummary} freed)."
+                ? Loc.F(cleaned == 1 ? "SplitDownloadRepair.VerifiedCleaned1" : "SplitDownloadRepair.VerifiedCleanedN", cleaned, freedSummary)
                 : Loc.F("SplitDownloadRepair.CleanedFreedKeptWhoseMerged", cleaned, freedSummary, refused);
         }
         catch (OperationCanceledException)
@@ -606,7 +613,8 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
             if (cleaned > 0)
                 LibraryChanged?.Invoke();
 
-            StatusText = $"Stopped after cleaning {cleaned} of {targets.Count} item{(targets.Count == 1 ? "" : "s")}.";
+            StatusText = Loc.F(targets.Count == 1 ? "SplitDownloadRepair.StoppedAfterCleaning1" : "SplitDownloadRepair.StoppedAfterCleaningN",
+                cleaned, targets.Count);
         }
         catch (Exception ex)
         {
@@ -647,7 +655,8 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
                 Rows.Remove(row);
                 var freedText = BackupService.FormatSize(result.ReclaimedBytes);
                 StatusText = result.DeletedFileCount > 0
-                    ? $"Deleted {result.DeletedFileCount} split file{(result.DeletedFileCount == 1 ? "" : "s")} for '{row.Title}' ({freedText} freed)."
+                    ? Loc.F(result.DeletedFileCount == 1 ? "SplitDownloadRepair.Deleted1SplitFileFor" : "SplitDownloadRepair.DeletedNSplitFilesFor",
+                        result.DeletedFileCount, row.Title, freedText)
                     : Loc.F("SplitDownloadRepair.SplitFilesForWereAlready", row.Title);
             }
             else

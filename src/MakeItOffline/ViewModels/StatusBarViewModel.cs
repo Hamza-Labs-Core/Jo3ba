@@ -224,22 +224,22 @@ public partial class StatusBarViewModel : ViewModelBase
 
                 if (downloadJobs > 0 && otherJobs == 0)
                 {
-                    StatusSummary = $"{downloadJobs} download{(downloadJobs > 1 ? "s" : "")} active";
+                    StatusSummary = Loc.F(downloadJobs == 1 ? "StatusBar.OneDownloadActive" : "StatusBar.DownloadsActive", downloadJobs);
                 }
                 else if (downloadJobs == 0 && otherJobs > 0)
                 {
-                    StatusSummary = $"{otherJobs} background job{(otherJobs > 1 ? "s" : "")} running";
+                    StatusSummary = Loc.F(otherJobs == 1 ? "StatusBar.OneBackgroundJobRunning" : "StatusBar.BackgroundJobsRunning", otherJobs);
                 }
                 else
                 {
-                    StatusSummary = $"{runningJobs.Count} jobs running";
+                    StatusSummary = Loc.F("StatusBar.JobsRunning", runningJobs.Count);
                 }
             }
         }
         else
         {
             var queuedCount = ActiveJobs.Count(j => j.Status == BackgroundJobStatus.Queued);
-            StatusSummary = $"{queuedCount} job{(queuedCount > 1 ? "s" : "")} queued";
+            StatusSummary = Loc.F(queuedCount == 1 ? "StatusBar.OneJobQueued" : "StatusBar.JobsQueued", queuedCount);
             OverallProgress = 0;
             TotalDownloadSpeed = 0;
         }

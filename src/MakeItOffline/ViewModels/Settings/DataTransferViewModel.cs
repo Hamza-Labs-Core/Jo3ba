@@ -76,7 +76,9 @@ public partial class DataTransferViewModel : ViewModelBase
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var (text, urlCount) = LibraryTextExportFormatter.FormatPlainTextUrls(written);
                 await WholeFile.WriteTextAsync(path, text);
-                var message = $"Exported {urlCount} URL{(urlCount == 1 ? "" : "s")} to text file: {path}";
+                var message = urlCount == 1
+                    ? Loc.F("DataTransfer.Exported1URLTo", path)
+                    : Loc.F("DataTransfer.ExportedURLsTo", urlCount, path);
                 logger.LogInformation("Plain-text URL export finished: {Message}", message);
                 return (true, message);
             }
@@ -86,7 +88,7 @@ public partial class DataTransferViewModel : ViewModelBase
 
             var meta = jsonWritten.Metadata;
             var jsonMessage = Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount) +
-                              $"{meta.FolderCount} library folders, {meta.DownloadRuleCount} rules and {meta.ScheduledDownloadCount} schedules to {path}";
+                              Loc.F("DataTransfer.FoldersRulesSchedulesTo", meta.FolderCount, meta.DownloadRuleCount, meta.ScheduledDownloadCount, path);
             logger.LogInformation("Export finished: {Message}", jsonMessage);
             return (true, jsonMessage);
         }
@@ -192,10 +194,10 @@ public partial class DataTransferViewModel : ViewModelBase
             DefaultExtension = "json",
             FileTypeChoices =
             [
-                new FilePickerFileType("Jo3ba export (JSON)") { Patterns = ["*.json"] },
-                new FilePickerFileType("CSV spreadsheet") { Patterns = ["*.csv"] },
-                new FilePickerFileType("Plain-text URL list") { Patterns = ["*.txt"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("DataTransfer.Jo3baExportJSON")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("DataTransfer.CSVSpreadsheet")) { Patterns = ["*.csv"] },
+                new FilePickerFileType(Loc.T("DataTransfer.PlainTextURLList")) { Patterns = ["*.txt"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
         if (string.IsNullOrEmpty(path))
@@ -258,7 +260,7 @@ public partial class ImportDataViewModel : ViewModelBase
     [
         new(ImportMergeStrategy.Skip, Loc.T("DataTransfer.SkipExisting"), Loc.T("DataTransfer.OnlyAddWhatIsNot")),
         new(ImportMergeStrategy.Merge, Loc.T("DataTransfer.UpdateExisting"), Loc.T("DataTransfer.AddWhatIsNewAnd2")),
-        new(ImportMergeStrategy.Overwrite, "Replace", Loc.T("DataTransfer.AddWhatIsNewAnd"))
+        new(ImportMergeStrategy.Overwrite, Loc.T("DataTransfer.Replace"), Loc.T("DataTransfer.AddWhatIsNewAnd"))
     ];
 
     public event Action? CloseRequested;
@@ -299,7 +301,7 @@ public partial class ImportDataViewModel : ViewModelBase
         {
             FilePath = null;
             FileSummary = null;
-            ResultText = $"{Path.GetFileName(path)} is not a Jo3ba export.";
+            ResultText = Loc.F("DataTransfer.IsNotAJo3baExport", Path.GetFileName(path));
             _logger.LogWarning("Not an export file: {Path}", path);
             return;
         }
@@ -309,11 +311,11 @@ public partial class ImportDataViewModel : ViewModelBase
     }
 
     internal static string Describe(ExportMetadata metadata) =>
-        $"Exported {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}" +
+        Loc.F("DataTransfer.ExportedAt", metadata.ExportedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Loc.Culture)) +
         (string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion)) +
         Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount) +
-        $"{metadata.PlaylistCount} playlists, {metadata.FolderCount} library folders, {metadata.TagCount} tags, " +
-        $"{metadata.CollectionCount} collections, {metadata.DownloadRuleCount} rules, {metadata.ScheduledDownloadCount} schedules.";
+        Loc.F("DataTransfer.ExportDetails", metadata.PlaylistCount, metadata.FolderCount, metadata.TagCount,
+            metadata.CollectionCount, metadata.DownloadRuleCount, metadata.ScheduledDownloadCount);
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     private async Task ImportAsync()

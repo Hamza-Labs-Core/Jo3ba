@@ -198,8 +198,8 @@ public partial class VideoInfoDialogViewModel : ObservableObject
     public bool HasTitleOnSite => Video.IsRenamed;
     public string Url => Video.Url ?? string.Empty;
     public string Description => Video.Description ?? Loc.T("VideoInfoDialog.NoDescriptionAvailable");
-    public string Uploader => Video.Uploader ?? "Unknown";
-    public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? "Unknown";
+    public string Uploader => Video.Uploader ?? Loc.T("Common.Unknown");
+    public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? Loc.T("Common.Unknown");
     public string Status => Video.Status.ToString();
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live".</summary>
     public string? LiveStatus => Video.LiveBadge;
@@ -209,18 +209,18 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 
     public string Duration => Video.Duration.HasValue
         ? Video.Duration.Value.ToString(@"hh\:mm\:ss")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public string FileSize => Video.FileSizeBytes.HasValue
         ? FormatFileSize(Video.FileSizeBytes.Value)
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
-    public string Format => Video.Format ?? "Unknown";
-    public string Quality => Video.Quality ?? "Unknown";
+    public string Format => Video.Format ?? Loc.T("Common.Unknown");
+    public string Quality => Video.Quality ?? Loc.T("Common.Unknown");
 
     public string UploadDate => Video.UploadDate.HasValue
         ? Video.UploadDate.Value.ToString("yyyy-MM-dd")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public string DownloadedAt => Video.DownloadedAt.HasValue
         ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm")
@@ -228,11 +228,11 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 
     public string ViewCount => Video.ViewCount.HasValue
         ? Video.ViewCount.Value.ToString("N0")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public string LikeCount => Video.LikeCount.HasValue
         ? Video.LikeCount.Value.ToString("N0")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public bool HasFilePath => !string.IsNullOrEmpty(Video.FilePath);
 

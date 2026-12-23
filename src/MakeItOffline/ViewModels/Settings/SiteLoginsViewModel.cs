@@ -267,9 +267,9 @@ public partial class SiteLoginsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(FormSite))
             return Loc.T("SiteLogins.EnterTheSiteEG");
         if (string.IsNullOrEmpty(domain))
-            return $"'{FormSite.Trim()}' is not a site address.";
+            return Loc.F("SiteLogins.IsNotASiteAddress", FormSite.Trim());
         if (EditingId == null && Logins.Any(l => string.Equals(l.Site, domain, StringComparison.OrdinalIgnoreCase)))
-            return $"There is already a login for {domain}. Edit it instead.";
+            return Loc.F("SiteLogins.AlreadyALoginFor", domain);
         if (UseCookiesFile)
             return string.IsNullOrWhiteSpace(FormCookiesFile) ? Loc.T("SiteLogins.ChooseTheCookiesFileCookies") : null;
         if (string.IsNullOrWhiteSpace(FormUsername))
@@ -374,7 +374,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
         FormCookiesFile = best.Path;
         var others = found.Count(f => f.HasSite == best.HasSite) - 1;
         CookiesFileHint = Loc.F("SiteLogins.FoundIn", Path.GetFileName(best.Path), best.FolderName) +
-                          (best.HasSite ? $", with cookies for {domain}." : ".") +
+                          (best.HasSite ? Loc.F("SiteLogins.WithCookiesFor", domain) : ".") +
                           (others > 0 ? Loc.F("SiteLogins.ItSTheNewestOf", others + 1) : string.Empty);
     }
 

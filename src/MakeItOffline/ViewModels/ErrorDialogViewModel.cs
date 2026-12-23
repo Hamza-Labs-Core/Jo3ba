@@ -12,7 +12,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 public partial class ErrorDialogViewModel : ViewModelBase
 {
     [ObservableProperty]
-    private string _title = "Error";
+    private string _title = Loc.T("Common.Error");
 
     [ObservableProperty]
     private string _message = string.Empty;
@@ -60,7 +60,7 @@ public partial class ErrorDialogViewModel : ViewModelBase
                 var clipboard = TopLevel.GetTopLevel(desktop.MainWindow)?.Clipboard;
                 if (clipboard != null)
                 {
-                    var errorText = $"{Title}\n\n{Message}\n\nTechnical Details:\n{TechnicalDetails}";
+                    var errorText = $"{Title}\n\n{Message}\n\n{Loc.T("ErrorDialog.TechnicalDetails")}\n{TechnicalDetails}";
                     await clipboard.SetTextAsync(errorText);
                 }
             }

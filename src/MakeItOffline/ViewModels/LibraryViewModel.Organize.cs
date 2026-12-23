@@ -151,7 +151,7 @@ public partial class LibraryViewModel
             await editor.InitializeForVideosAsync(ids);
 
         TagEditorTitle = ids.Count == 1
-            ? $"Tags of \"{video?.Title ?? SelectedVideos[0].Title}\""
+            ? Loc.F("Library.TagsOf", video?.Title ?? SelectedVideos[0].Title)
             : Loc.F("Library.TagsOfVideosATag", ids.Count);
         TagEditor = editor;
         _logger.LogInformation("Tag editor opened for {Count} videos", ids.Count);
@@ -462,7 +462,9 @@ public partial class LibraryViewModel
 
         _videosToCollect = ids;
         PickedCollection = null;
-        CollectionPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : Loc.F("Library.AddVideosTo", ids.Count);
+        CollectionPickerTitle = ids.Count == 1
+            ? Loc.F("Library.AddVideoTo", video?.Title ?? SelectedVideos[0].Title)
+            : Loc.F("Library.AddVideosTo", ids.Count);
         IsCollectionPickerOpen = true;
         _logger.LogInformation("Choosing a collection for {Count} videos", ids.Count);
     }
@@ -543,7 +545,7 @@ public partial class LibraryViewModel
         await LoadPageAsync(CurrentPage);
     }
 
-    private static string CountVideos(int count) => count == 1 ? Loc.T("Library.T1Video") : $"{count} videos";
+    private static string CountVideos(int count) => count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", count);
 
     // ---------------------------------------------------------------- Dragging onto library folders
 

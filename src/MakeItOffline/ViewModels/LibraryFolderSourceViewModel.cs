@@ -37,5 +37,5 @@ public sealed class LibraryFolderSourceViewModel : ViewModelBase
     /// <summary>A channel or playlist has nothing inside it in the tree; kept for the tree's item style.</summary>
     public bool IsExpanded { get; set; }
 
-    public string ToolTip => $"{KindName} \"{Name}\": all of its videos are in this library folder, also ones downloaded later.";
+    public string ToolTip => Loc.F("LibraryFolderSource.ToolTip", KindName, Name);
 }

@@ -1544,7 +1544,7 @@ public partial class MainWindowViewModel : ViewModelBase
             FileName = ChosenFileName.Normalize(DownloadFileName),
             SkipLibrary = SkipLibrary,
             SaveFolder = SaveFolder,
-            Title = "Fetching video info...",
+            Title = Loc.T("MainWindow.FetchingInfo"),
             Status = DownloadStatus.Queued,
             ProgressInfo = Loc.T("MainWindow.FetchingInfo")
         };
@@ -1836,7 +1836,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var count = await _vpnGatewayManager.UnblockProtonServersAsync();
             VpnImportStatus = count == 0
                 ? Loc.T("MainWindow.NoProtonServersWereBlocked")
-                : $"Cleared {count} blocked Proton {(count == 1 ? "server" : "servers")}.";
+                : Loc.F(count == 1 ? "MainWindow.Cleared1BlockedProtonServer" : "MainWindow.ClearedBlockedProtonServers", count);
             await RefreshProtonServerSummaryAsync();
         }
         catch (Exception ex)
@@ -1927,7 +1927,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             item.Status = DownloadStatus.Queued;
             item.Progress = 0;
-            item.ProgressInfo = "Retrying...";
+            item.ProgressInfo = Loc.T("MainWindow.Retrying");
 
             // Restart download in background
             _ = Task.Run(async () =>
@@ -2165,7 +2165,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             if (!success)
             {
-                YtDlpUpdateStatusText = "yt-dlp update failed. See Queue → Terminal for the output.";
+                YtDlpUpdateStatusText = Loc.T("MainWindow.YtDlpUpdateFailedSeeTerminal");
                 YtDlpUpdateSucceeded = false;
                 _logger.LogWarning("yt-dlp update from Settings failed");
                 UpdateService.ShowUpdateFailure(_notificationService, updater);
@@ -2179,7 +2179,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var updated = !string.IsNullOrEmpty(before) && !string.Equals(before, version, StringComparison.OrdinalIgnoreCase);
             YtDlpUpdateStatusText = updated
                 ? Loc.F("MainWindow.UpdatedYtDlpFromTo", before, version)
-                : $"yt-dlp {version} is the latest version.";
+                : Loc.F("MainWindow.YtDlpIsTheLatestVersion", version);
             YtDlpUpdateSucceeded = true;
             // A toast too, since the result line can be out of view and a check that finds nothing new is quick
             _notificationService?.ShowSuccess(updated ? Loc.T("MainWindow.YtDlpUpdated") : Loc.T("MainWindow.YtDlpIsUpToDate"), YtDlpUpdateStatusText);
@@ -2188,7 +2188,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating yt-dlp from Settings");
-            YtDlpUpdateStatusText = $"yt-dlp update failed: {ex.Message}";
+            YtDlpUpdateStatusText = Loc.F("MainWindow.YtDlpUpdateFailedWith", ex.Message);
             YtDlpUpdateSucceeded = false;
         }
         finally
@@ -2301,5 +2301,5 @@ public partial class MainWindowViewModel : ViewModelBase
 /// </summary>
 public sealed record ProtonBrowserOption(string Name, string Path, bool IsSupported = true)
 {
-    public override string ToString() => IsSupported ? Name : $"{Name} (not supported)";
+    public override string ToString() => IsSupported ? Name : Loc.F("MainWindow.NotSupported", Name);
 }

@@ -421,7 +421,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportPhase.ImportingVideos => Loc.T("ImportWizard.ImportingVideos"),
             ImportPhase.CreatingRelationships => Loc.T("ImportWizard.CreatingRelationships"),
             ImportPhase.Complete => Loc.T("ImportWizard.ImportComplete"),
-            _ => "Processing..."
+            _ => Loc.T("ImportWizard.Processing")
         };
     }
 
@@ -430,15 +430,19 @@ public partial class ImportWizardViewModel : ViewModelBase
         if (ImportResult == null)
             return Loc.T("ImportWizard.NoResults");
 
-        var customDestinations = ImportResult.TotalCustomDownloadFolders > 0
-            ? $", {ImportResult.TotalCustomDownloadFolders} custom download folder{(ImportResult.TotalCustomDownloadFolders == 1 ? "" : "s")} ({ImportResult.ExternalDownloadFolders} external, {ImportResult.AlternativeDownloadFolders} alternative)"
-            : string.Empty;
+        var customDestinations = ImportResult.TotalCustomDownloadFolders switch
+        {
+            1 => Loc.F("ImportWizard.OneCustomDownloadFolder", ImportResult.ExternalDownloadFolders, ImportResult.AlternativeDownloadFolders),
+            > 1 => Loc.F("ImportWizard.CustomDownloadFolders", ImportResult.TotalCustomDownloadFolders,
+                ImportResult.ExternalDownloadFolders, ImportResult.AlternativeDownloadFolders),
+            _ => string.Empty
+        };
 
-        return $"{ImportResult.TotalImported} items imported " +
+        return Loc.F("ImportWizard.ItemsImported", ImportResult.TotalImported) +
                Loc.F("ImportWizard.Channels2", ImportResult.ImportedChannels) +
-               $"{ImportResult.ImportedPlaylists} playlists, " +
-               $"{ImportResult.ImportedFolders} folders, " +
-               $"{ImportResult.ImportedVideos} videos{customDestinations})";
+               Loc.F("ImportWizard.SummaryPlaylists", ImportResult.ImportedPlaylists) +
+               Loc.F("ImportWizard.SummaryFolders", ImportResult.ImportedFolders) +
+               Loc.F("ImportWizard.SummaryVideos", ImportResult.ImportedVideos) + customDestinations + ")";
     }
 
     private static string GetDefaultTartubeDownloadsPath()

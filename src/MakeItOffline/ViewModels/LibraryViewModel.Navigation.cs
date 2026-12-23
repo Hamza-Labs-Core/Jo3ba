@@ -402,7 +402,7 @@ public partial class LibraryViewModel
         if (existing == null)
         {
             _logger.LogWarning("Folder of {What} is not available: {Folder}", what, folder);
-            ActionResult = $"{folder} is not available. Is its drive connected?";
+            ActionResult = Loc.F("Library.IsNotAvailableDrive", folder);
             IsActionError = true;
             return;
         }
@@ -417,7 +417,7 @@ public partial class LibraryViewModel
             _logger.LogInformation("Opened folder of {What}: {Folder}", what, existing);
             if (!string.Equals(existing, folder, StringComparison.OrdinalIgnoreCase))
             {
-                ActionResult = $"{folder} does not exist yet; opened {existing}";
+                ActionResult = Loc.F("Library.DoesNotExistYetOpened", folder, existing);
                 IsActionError = false;
             }
         }

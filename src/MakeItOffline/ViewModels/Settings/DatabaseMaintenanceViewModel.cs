@@ -74,7 +74,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
                 IsError = true;
                 var integrityDetail = report.IntegrityMessages.Count == 1 &&
                                       string.Equals(report.IntegrityMessages[0], "ok", StringComparison.OrdinalIgnoreCase)
-                    ? "SQLite pages OK"
+                    ? Loc.T("DatabaseMaintenance.SQLitePagesOK")
                     : string.Join("; ", report.IntegrityMessages.Take(3));
                 StatusText = Loc.F("DatabaseMaintenance.IssuesFoundForeignKeyIssue", integrityDetail, report.ForeignKeyIssues, report.OrphanedLinks);
             }
@@ -106,8 +106,9 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
         {
             var result = await Task.Run(_tidy);
             var orphanText = result.OrphanedRowsRemoved == 0
-                ? "no orphaned links"
-                : $"{result.OrphanedRowsRemoved} orphaned {(result.OrphanedRowsRemoved == 1 ? "link" : "links")} cleaned";
+                ? Loc.T("DatabaseMaintenance.NoOrphanedLinks")
+                : Loc.F(result.OrphanedRowsRemoved == 1 ? "DatabaseMaintenance.OneOrphanedLinkCleaned" : "DatabaseMaintenance.OrphanedLinksCleaned",
+                    result.OrphanedRowsRemoved);
             var spaceText = result.BytesReclaimed > 0
                 ? $"{FormatBytes(result.BytesReclaimed)} reclaimed (now {FormatBytes(result.BytesAfter)})"
                 : $"size {FormatBytes(result.BytesAfter)}";

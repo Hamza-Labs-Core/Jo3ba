@@ -39,7 +39,7 @@ public partial class AboutDialogViewModel : ViewModelBase
     /// yt-dlp version
     /// </summary>
     [ObservableProperty]
-    private string _ytDlpVersion = "Unknown";
+    private string _ytDlpVersion = Loc.T("Common.Unknown");
 
     /// <summary>
     /// .NET runtime version
@@ -54,7 +54,7 @@ public partial class AboutDialogViewModel : ViewModelBase
     /// <summary>
     /// Copyright text
     /// </summary>
-    public string Copyright => $"© {DateTime.Now.Year} Jo3ba Contributors";
+    public string Copyright => Loc.F("AboutDialog.Copyright", DateTime.Now.Year);
 
     /// <summary>
     /// Project description

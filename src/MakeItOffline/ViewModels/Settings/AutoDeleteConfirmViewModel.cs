@@ -126,14 +126,14 @@ public static class AutoDeleteText
     {
         var which = new List<string>();
         if (settings.AutoDeleteOnlyWatched)
-            which.Add("only watched ones");
-        which.Add(settings.AutoDeleteKeepFavorites ? "favourites are kept" : "favourites are deleted too");
+            which.Add(Loc.T("AutoDeleteConfirm.OnlyWatchedOnes"));
+        which.Add(settings.AutoDeleteKeepFavorites ? Loc.T("AutoDeleteConfirm.FavouritesAreKept") : Loc.T("AutoDeleteConfirm.FavouritesAreDeletedToo"));
         var counted = settings.AutoDeleteCountFromUploadDate ? " " + Loc.T("AutoDeleteConfirm.DaysCountFromTheUploadDate") : "";
         if (settings.AutoDeleteRemoveFromLibraryOnly)
             return Loc.F("AutoDeleteConfirm.DownloadedVideosRemovedFromLibrary", whose, days) +
-                   $"{string.Join(", and ", which)}. Archived videos are never removed." + counted;
+                   Loc.F("AutoDeleteConfirm.WhichArchivedNeverRemoved", string.Join(Loc.T("AutoDeleteConfirm.AndJoin"), which)) + counted;
         return Loc.F("AutoDeleteConfirm.DownloadedVideoFilesOlderThan", whose, days) +
-               $"{string.Join(", and ", which)}. Archived videos are never deleted, nor files on a drive that is not connected. " +
+               Loc.F("AutoDeleteConfirm.WhichArchivedNeverDeleted", string.Join(Loc.T("AutoDeleteConfirm.AndJoin"), which)) +
                Loc.T("AutoDeleteConfirm.TheVideosStayInThe") + counted;
     }
 

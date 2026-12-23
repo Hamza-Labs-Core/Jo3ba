@@ -251,7 +251,8 @@ public partial class DuplicatesViewModel : ViewModelBase
             RebuildDisplayItems();
             StatusText = groups.Count == 0
                 ? Loc.T("Duplicates.NoDuplicatesFound")
-                : $"Found {groups.Count} group{(groups.Count == 1 ? "" : "s")} of duplicates ({groups.Sum(g => g.Videos.Count)} videos).";
+                : Loc.F(groups.Count == 1 ? "Duplicates.Found1Group" : "Duplicates.FoundGroups", groups.Count,
+                    groups.Sum(g => g.Videos.Count));
         }
         catch (OperationCanceledException)
         {
@@ -287,7 +288,7 @@ public partial class DuplicatesViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "OpenDuplicateFolder", FilePath = filePath, Folder = folder });
         if (existing == null && (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)))
         {
-            StatusText = $"{folder ?? "Its folder"} is not available.";
+            StatusText = Loc.F("Duplicates.IsNotAvailable", folder ?? Loc.T("Duplicates.ItsFolder"));
             return;
         }
 
@@ -298,7 +299,7 @@ public partial class DuplicatesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not reveal {FilePath}", filePath ?? existing ?? string.Empty);
-            StatusText = $"Could not open {folder ?? filePath}: {ex.Message}";
+            StatusText = Loc.F("Library.CouldNotOpen", folder ?? filePath, ex.Message);
         }
     }
 
@@ -355,7 +356,7 @@ public partial class DuplicatesViewModel : ViewModelBase
             RebuildDisplayItems();
 
             StatusText = deleteFiles
-                ? $"Removed {row.Title} from the library and deleted {deleted} file{(deleted == 1 ? "" : "s")}."
+                ? Loc.F(deleted == 1 ? "Duplicates.RemovedAndDeleted1File" : "Duplicates.RemovedAndDeletedFiles", row.Title, deleted)
                     + (shared == 0 ? "" : " " + (shared == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", shared)))
                 : Loc.F("Duplicates.RemovedFromTheLibraryIts", row.Title);
             LibraryChanged?.Invoke();

@@ -101,7 +101,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     public string PresetSummary => SelectedPreset == null
         ? string.Empty
         : string.IsNullOrEmpty(SelectedPreset.VideoCodec)
-            ? $"Audio-only · .{SelectedPreset.OutputFormat} · {SelectedPreset.AudioCodec ?? "copy"} {SelectedPreset.AudioBitrate ?? ""}".Trim()
+            ? $"{Loc.T("ConvertVideoDialog.AudioOnly")} · .{SelectedPreset.OutputFormat} · {SelectedPreset.AudioCodec ?? "copy"} {SelectedPreset.AudioBitrate ?? ""}".Trim()
             : $".{SelectedPreset.OutputFormat} · {SelectedPreset.VideoCodec} + {SelectedPreset.AudioCodec ?? "copy"}" +
               (string.IsNullOrEmpty(SelectedPreset.Resolution) ? "" : $" · {SelectedPreset.Resolution}");
 

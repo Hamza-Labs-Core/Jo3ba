@@ -913,7 +913,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (existing == null)
         {
             _logger.LogWarning("Folder of {What} is not available: {Folder}", what, folder);
-            _ = ShowCheckStatusAsync($"{folder} is not available. Is its drive connected?", 5000);
+            _ = ShowCheckStatusAsync(Loc.F("Library.IsNotAvailableDrive", folder), 5000);
             return;
         }
 
@@ -922,7 +922,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             SystemShell.Start(new System.Diagnostics.ProcessStartInfo { FileName = existing, UseShellExecute = true });
             _logger.LogInformation("Opened folder of {What}: {Folder}", what, existing);
             if (!string.Equals(existing, folder, StringComparison.OrdinalIgnoreCase))
-                _ = ShowCheckStatusAsync($"{folder} does not exist yet; opened {existing}", 5000);
+                _ = ShowCheckStatusAsync(Loc.F("Library.DoesNotExistYetOpened", folder, existing), 5000);
         }
         catch (Exception ex)
         {
@@ -1012,15 +1012,15 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 .OrderByDescending(g => g.Count())
                 .ThenBy(g => g.Key.ChannelName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
-            lines.Add($"{videos.Count} video(s) of {channels.Count} channel(s) are in {appFolder}. They move to:");
+            lines.Add(Loc.F("Subscriptions.VideosOfChannelsAreIn", videos.Count, channels.Count, appFolder));
             lines.AddRange(channels.Take(15).Select(g => $"• {g.Key.ChannelName} → {g.Key.TargetFolder} ({g.Count()})"));
             if (channels.Count > 15)
-                lines.Add($"…and {channels.Count - 15} more channel(s)");
+                lines.Add(Loc.F("Subscriptions.AndMoreChannels", channels.Count - 15));
             lines.Add(Loc.T("Subscriptions.ThumbnailsInfoFilesAndSubtitles"));
         }
 
         if (leftoverFiles > 0)
-            lines.Add($"{leftoverFiles} thumbnail, subtitle and info file(s) in {appFolder} belong to videos already in their folders. They move next to their videos.");
+            lines.Add(Loc.F("Subscriptions.CompanionFilesBelongToVideos", leftoverFiles, appFolder));
         lines.Add(Loc.T("Subscriptions.TheLibraryKeepsTrackOf"));
         return string.Join(Environment.NewLine, lines);
     }
@@ -1054,7 +1054,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 lines.Add(Loc.F("Subscriptions.MovedOfThumbnailSubtitleAnd", result.FilesMoved, leftovers.Count));
             if (result.Skipped.Count > 0)
             {
-                lines.Add($"{result.Skipped.Count} stayed where they are:");
+                lines.Add(Loc.F("Subscriptions.NStayedWhereTheyAre", result.Skipped.Count));
                 lines.AddRange(result.Skipped.Select(reason => "• " + reason));
             }
 
@@ -1321,11 +1321,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 await _subscriptionService.SetPlaylistDownloadFolderAsync(playlist.Id, raw);
 
             var name = EditingDownloadFolderName;
-            var savedLabel = string.IsNullOrWhiteSpace(raw) ? "default library folder" : raw.Trim();
+            var savedLabel = string.IsNullOrWhiteSpace(raw) ? Loc.T("Subscriptions.DefaultLibraryFolder") : raw.Trim();
             EditingDownloadFolderOf = null;
             EditDownloadFolderError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{name}: folder set to {savedLabel}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.FolderSetTo", name, savedLabel));
         }
         catch (ArgumentException ex)
         {
@@ -1409,7 +1409,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             EditingVpnRouteOf = null;
             EditVpnRouteError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{name}: VPN route set to {selected ?? VpnRoutes.Default}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.VPNRouteSetTo", name, selected ?? VpnRoutes.Default));
         }
         catch (Exception ex)
         {
@@ -1839,7 +1839,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (IsChannelDetailsOpen)
             CloseChannelDetails();
 
-        NavigateToChannelVideos?.Invoke(channel.Id, channel.Name ?? "Channel");
+        NavigateToChannelVideos?.Invoke(channel.Id, channel.Name ?? Loc.T("ClipboardNotification.Channel"));
     }
 
     [RelayCommand]
@@ -1850,7 +1850,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         // The Library hosts the playlist's details panel too: close it so it does not cover the videos
         PlaylistDetails.IsOpen = false;
-        NavigateToPlaylistVideos?.Invoke(playlist.Id, playlist.Name ?? "Playlist");
+        NavigateToPlaylistVideos?.Invoke(playlist.Id, playlist.Name ?? Loc.T("ClipboardNotification.Playlist"));
     }
 
 
@@ -2021,8 +2021,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             0 => IsCancellingCheck ? Loc.T("Subscriptions.CancellingCheck") : Loc.T("Subscriptions.FinishingChecks"),
             1 => Loc.F("Subscriptions.Checking", names[0]),
-            _ when activeCount <= 3 => $"Checking {activeCount} in parallel: {string.Join(", ", names)}...",
-            _ => $"Checking {activeCount} in parallel: {string.Join(", ", names)}..."
+            _ when activeCount <= 3 => Loc.F("Subscriptions.CheckingInParallel", activeCount, string.Join(", ", names)),
+            _ => Loc.F("Subscriptions.CheckingInParallel", activeCount, string.Join(", ", names))
         };
 
         PostToUi(() =>

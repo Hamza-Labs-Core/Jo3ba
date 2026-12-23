@@ -117,23 +117,23 @@ public partial class SettingsViewModel : ViewModelBase
 
     public IReadOnlyList<SettingsCategory> Categories { get; } =
     [
-        new(SettingsSection.General, "General", Loc.T("Settings.ThemeAndClipboard"),
+        new(SettingsSection.General, Loc.T("Settings.General"), Loc.T("Settings.ThemeAndClipboard"),
             "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"),
-        new(SettingsSection.Downloads, "Downloads", Loc.T("Settings.FolderHowManyAtOnce"),
+        new(SettingsSection.Downloads, Loc.T("Settings.Downloads"), Loc.T("Settings.FolderHowManyAtOnce"),
             "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"),
         new(SettingsSection.Quality, Loc.T("Settings.Quality"), Loc.T("Settings.QualityProfilesSponsorBlock"),
             "M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 12H9.5v-2h-2v2H6V9h1.5v2.5h2V9H11v6zm2-6h4c.55 0 1 .45 1 1v4c0 .55-.45 1-1 1h-4V9zm1.5 4.5h2v-3h-2v3z"),
-        new(SettingsSection.Subtitles, "Subtitles", Loc.T("Settings.WhichSubtitlesAreSaved"),
+        new(SettingsSection.Subtitles, Loc.T("Settings.Subtitles"), Loc.T("Settings.WhichSubtitlesAreSaved"),
             "M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z"),
-        new(SettingsSection.Subscriptions, "Subscriptions", Loc.T("Settings.CheckingChannelsForNewVideos"),
+        new(SettingsSection.Subscriptions, Loc.T("Settings.Subscriptions"), Loc.T("Settings.CheckingChannelsForNewVideos"),
             "M20 8H4V6h16v2zm-2-6H6v2h12V2zm4 10v8c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2v-8c0-1.1.9-2 2-2h16c1.1 0 2 .9 2 2zm-6 4l-6-3.27v6.53L16 16z"),
-        new(SettingsSection.Network, "Network", Loc.T("Settings.CookiesSpeedLimitVPNProxy"),
+        new(SettingsSection.Network, Loc.T("Settings.Network"), Loc.T("Settings.CookiesSpeedLimitVPNProxy"),
             "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"),
         new(SettingsSection.Library, Loc.T("Settings.Library"), Loc.T("Settings.ExportDataFolderBackups"),
             "M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"),
-        new(SettingsSection.Tools, Loc.T("Settings.Tools"), "yt-dlp, FFmpeg, app updates",
+        new(SettingsSection.Tools, Loc.T("Settings.Tools"), Loc.T("Settings.ToolsYtDlpFfmpegAppUpdates"),
             "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"),
-        new(SettingsSection.Advanced, "Advanced", Loc.T("Settings.LoggingResetEverything"),
+        new(SettingsSection.Advanced, Loc.T("Settings.Advanced"), Loc.T("Settings.LoggingResetEverything"),
             "M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z")
     ];
 
@@ -222,9 +222,9 @@ public partial class SettingsViewModel : ViewModelBase
             ? string.Empty
             : total switch
             {
-                0 => $"No setting matches \"{SearchText.Trim()}\". Try another word, like \"folder\" or \"proxy\".",
-                1 => "1 setting matches",
-                _ => $"{total} settings match"
+                0 => Loc.F("Settings.NoSettingMatches", SearchText.Trim()),
+                1 => Loc.T("Settings.OneSettingMatches"),
+                _ => Loc.F("Settings.SettingsMatch", total)
             };
     }
 
@@ -249,8 +249,8 @@ public partial class SettingsViewModel : ViewModelBase
 
     public bool IsSaved => SaveState == SettingsSaveState.Saved;
 
-    public const string IdleText = "Changes are saved automatically";
-    public const string SavedText = "All changes saved";
+    public static string IdleText => Loc.T("Settings.ChangesAreSavedAutomatically");
+    public static string SavedText => Loc.T("Settings.AllChangesSaved");
 
     /// <summary>Start watching for changes: Settings was opened.</summary>
     /// <remarks>
@@ -815,7 +815,7 @@ public partial class SettingsViewModel : ViewModelBase
             options.AddRange(DetectedBrowsers.Select(b => new CookieBrowserOption(b.Id, b.Name, Loc.T("Settings.Found"))));
             options.AddRange(BrowserDetector.Supported
                 .Where(b => FoundBrowser(b.Id) == null && (b.Id != "safari" || OperatingSystem.IsMacOS()))
-                .Select(b => new CookieBrowserOption(b.Id, b.Name, "Not found")));
+                .Select(b => new CookieBrowserOption(b.Id, b.Name, Loc.T("Settings.NotFound"))));
             return options;
         }
     }
@@ -874,7 +874,7 @@ public partial class SettingsViewModel : ViewModelBase
 
             var saved = Settings.Download.BrowserProfile;
             if (!string.IsNullOrEmpty(saved) && options.All(o => o.Id != saved))
-                options.Add(new BrowserProfileOption(saved, $"{saved} (not found)"));
+                options.Add(new BrowserProfileOption(saved, Loc.F("Settings.NotFoundFormat", saved)));
             return options;
         }
     }
@@ -905,12 +905,12 @@ public partial class SettingsViewModel : ViewModelBase
             {
                 return DetectedBrowsers.Count == 0
                     ? Loc.T("Settings.NoSupportedBrowserWasFound")
-                    : $"Found on this computer: {string.Join(", ", DetectedBrowsers.Select(b => b.Name))}.";
+                    : Loc.F("Settings.FoundOnThisComputer", string.Join(", ", DetectedBrowsers.Select(b => b.Name)));
             }
 
             var found = FoundBrowser(choice.Id);
             if (found == null)
-                return $"{choice.Label} wasn't found on this computer. yt-dlp will still look in its usual folder.";
+                return Loc.F("Settings.WasNotFoundOnThisComputer", choice.Label);
             if (found.IsChromiumBased && OperatingSystem.IsWindows())
             {
                 return Loc.F("Settings.OnWindowsEncryptsItsCookies", choice.Label) +
