@@ -99,6 +99,22 @@ public sealed class LibraryExportFormatTests : IDisposable
     }
 
     [Fact]
+    public async Task RoundTrip_ShouldKeepTheSeparateFilesOfAVideo()
+    {
+        await SeedSourceAsync();
+        await using (var context = _source.Open())
+        {
+            (await context.Videos.SingleAsync()).SeparateFiles = "D:/Art/a.jpg\nD:/Meta/a.info.json";
+            await context.SaveChangesAsync();
+        }
+
+        await _target.ImportAsync(await ExportSourceAsync());
+
+        await using var read = _target.Open();
+        (await read.Videos.SingleAsync()).SeparateFiles.Should().Be("D:/Art/a.jpg\nD:/Meta/a.info.json");
+    }
+
+    [Fact]
     public async Task RoundTrip_ShouldKeepFoldersAddressesRulesAndSchedules_AndNeverSiteLogins()
     {
         await SeedSourceAsync();
@@ -291,11 +307,11 @@ public sealed class LibraryExportFormatTests : IDisposable
         var since = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
         await using (var context = _source.Open())
         {
-            var music = new Folder { Name = "Music", DontCheck = true };
+            var music = new Folder { Name = "Music", DontCheck = true, AlwaysSimulate = true };
             context.Folders.Add(music);
             await context.SaveChangesAsync();
-            var channel = new Channel { Url = "https://www.youtube.com/@band", Name = "Band", LibraryFolderId = music.Id, CreatedAt = DateTime.UtcNow };
-            var playlist = new Playlist { Url = "https://www.youtube.com/playlist?list=PLlive", Name = "Live", LibraryFolderId = music.Id, CreatedAt = DateTime.UtcNow };
+            var channel = new Channel { Url = "https://www.youtube.com/@band", Name = "Band", LibraryFolderId = music.Id, AlwaysSimulate = true, CreatedAt = DateTime.UtcNow };
+            var playlist = new Playlist { Url = "https://www.youtube.com/playlist?list=PLlive", Name = "Live", LibraryFolderId = music.Id, AlwaysSimulate = true, CreatedAt = DateTime.UtcNow };
             var tag = new Tag { Name = "concert", CreatedAt = DateTime.UtcNow };
             var collection = new Collection { Name = "Best of", CreatedAt = DateTime.UtcNow };
             var video = new Video
@@ -303,6 +319,7 @@ public sealed class LibraryExportFormatTests : IDisposable
                 Url = "https://www.youtube.com/watch?v=bbbbbbbbbbb",
                 Title = "Song",
                 DontDownload = true,
+                AlwaysSimulate = true,
                 Channel = channel,
                 Status = DownloadStatus.Complete,
                 CreatedAt = DateTime.UtcNow,
@@ -331,6 +348,10 @@ public sealed class LibraryExportFormatTests : IDisposable
         var imported = await target.Videos.Include(v => v.Tags).Include(v => v.Collections).SingleAsync();
         folder.DontCheck.Should().BeTrue();
         folder.DontDownload.Should().BeFalse();
+        folder.AlwaysSimulate.Should().BeTrue();
+        (await target.Channels.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+        (await target.Playlists.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+        imported.AlwaysSimulate.Should().BeTrue();
         imported.DontDownload.Should().BeTrue();
         imported.DontCheck.Should().BeFalse();
         imported.IsNew.Should().BeTrue();

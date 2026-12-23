@@ -154,7 +154,7 @@ public partial class DownloadService
         video.PartialFilePath = null;
         video.Status = Models.Data.DownloadStatus.Complete;
         video.DownloadedAt = DateTime.UtcNow;
-        DiscoverSidecarFiles(video, path);
+        DiscoverSidecarFiles(video, path, output.SideFiles());
         await SaveVideoAsync(item, video);
 
         item.FilePath = path;

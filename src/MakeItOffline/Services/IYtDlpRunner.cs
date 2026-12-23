@@ -67,7 +67,14 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         CancellationToken ct = default)
     {
         var log = new DownloaderLog(settings);
-        log.Start(true, overrideOptions);
+        log.Start(true, overrideOptions, url);
+        if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
+        {
+            var fetched = await FetchWithYoutubeDlAsync(url, overrideOptions, ct).ConfigureAwait(false);
+            log.Finish(fetched.Success, fetched.ErrorOutput, fetched.Data);
+            return fetched;
+        }
+
         var result = await _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
         log.Finish(result.Success, result.ErrorOutput, result.Data);
         return result;
@@ -81,7 +88,14 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         OptionSet? overrideOptions = null)
     {
         var log = new DownloaderLog(settings);
-        log.Start(false, overrideOptions);
+        log.Start(false, overrideOptions, url);
+        if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
+        {
+            var downloaded = await DownloadWithYoutubeDlAsync(url, log.Track(progress), log.Observe(output), overrideOptions, ct).ConfigureAwait(false);
+            log.Finish(downloaded.Success, downloaded.ErrorOutput);
+            return downloaded;
+        }
+
         var result = await _ytdl.RunVideoDownload(
             url,
             progress: log.Track(progress),
@@ -90,5 +104,58 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
             overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
         log.Finish(result.Success, result.ErrorOutput);
         return result;
+    }
+
+    // ===== youtube-dl and yt-dlc: YoutubeDLSharp's own calls add options only yt-dlp has =====
+
+    private async Task<RunResult<VideoData>> FetchWithYoutubeDlAsync(string url, OptionSet? overrideOptions, CancellationToken ct)
+    {
+        var defaults = YoutubeDlDefaults();
+        defaults.DumpSingleJson = true;
+        defaults.FlatPlaylist = true;
+        using var prepared = Prepare(defaults, overrideOptions, null);
+        var run = await _ytdl.RunWithOptions([url], prepared.Options, ct).ConfigureAwait(false);
+        return new RunResult<VideoData>(run.Success, run.ErrorOutput, YoutubeDlOptions.ReadVideoData(run.Data)!);
+    }
+
+    private async Task<RunResult<string>> DownloadWithYoutubeDlAsync(
+        string url, IProgress<DownloadProgress>? progress, IProgress<string>? output, OptionSet? overrideOptions, CancellationToken ct)
+    {
+        var defaults = YoutubeDlDefaults();
+        defaults.Format = "bestvideo+bestaudio/best";
+        using var prepared = Prepare(defaults, overrideOptions, output);
+        var run = await _ytdl.RunWithOptions(url, prepared.Options, ct, progress, output).ConfigureAwait(false);
+        // The library's own result has no spaces left in the path; the download reads the path from the output lines
+        return new RunResult<string>(run.Success, run.ErrorOutput, string.Empty);
+    }
+
+    private OptionSet YoutubeDlDefaults()
+    {
+        var options = new OptionSet
+        {
+            IgnoreErrors = true,
+            IgnoreConfig = true,
+            NoPlaylist = true,
+            Newline = true,
+            Output = System.IO.Path.Combine(OutputFolder ?? string.Empty, OutputFileTemplate),
+            // youtube-dl works without FFmpeg when it is given a place where there is none
+            FfmpegLocation = FfmpegSplitMediaTool.ResolveExecutable(FFmpegPath, "ffmpeg")
+        };
+        options.AddCustomOption("--encoding", "utf-8");
+        return options;
+    }
+
+    private YoutubeDlOptions Prepare(OptionSet defaults, OptionSet? overrideOptions, IProgress<string>? output)
+    {
+        var prepared = YoutubeDlOptions.Prepare(overrideOptions == null ? defaults : defaults.OverrideOptions(overrideOptions));
+        if (prepared.LeftOut.Count > 0)
+        {
+            var name = DownloaderChoice.Name(YoutubeDLPath);
+            var leftOut = string.Join(", ", prepared.LeftOut);
+            LoggerService.ForContext<YoutubeDlRunner>().LogWarning("Left out, {Downloader} does not have them: {Options}", name, leftOut);
+            output?.Report($"Left out, {name} does not have them: {leftOut}");
+        }
+
+        return prepared;
     }
 }

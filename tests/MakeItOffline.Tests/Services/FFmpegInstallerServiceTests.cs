@@ -140,12 +140,9 @@ public sealed class FFmpegInstallerServiceTests : IDisposable
     }
 
     [Fact]
-    public void DownloaderPresets_OfferOnlyYtDlpBuilds()
+    public void DownloaderPresets_OfferYtDlpFirst_AndYoutubeDl()
     {
-        FFmpegInstallerService.DownloaderPresets.Should().Contain("yt-dlp");
-        FFmpegInstallerService.DownloaderPresets.Should().NotContain("youtube-dl", "youtube-dl cannot run the options every download uses");
-        FFmpegInstallerService.DownloaderPresets.Should().NotContain("yt-dlc");
-        FFmpegInstallerService.DownloaderPresets.Should().OnlyContain(p => !DownloaderChoice.IsUnsupported(p));
+        FFmpegInstallerService.DownloaderPresets.Should().StartWith("yt-dlp").And.Contain("youtube-dl", "Tartube offers it too");
     }
 
     private static void WriteZipEntry(ZipArchive zip, string entryName, string content)

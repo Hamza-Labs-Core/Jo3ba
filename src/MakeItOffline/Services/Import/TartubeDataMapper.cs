@@ -61,6 +61,7 @@ public class TartubeDataMapper
             // Tartube's "Disable checking and downloading" and "Just check, don't download"
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
+            AlwaysSimulate = source.DlSimFlag == true,
             LastChecked = ParseDateTime(source.LastChecked),
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
@@ -91,6 +92,7 @@ public class TartubeDataMapper
             // Tartube's "Disable checking and downloading" and "Just check, don't download"
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
+            AlwaysSimulate = source.DlSimFlag == true,
             LastChecked = ParseDateTime(source.LastChecked),
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
@@ -314,6 +316,7 @@ public class TartubeDataMapper
             // Basic info
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
+            AlwaysSimulate = source.DlSimFlag == true,
             Url = source.Source ?? string.Empty,
             Title = source.Nickname ?? source.Name ?? "Unknown Video",
             Description = source.Description ?? source.ShortDescription,

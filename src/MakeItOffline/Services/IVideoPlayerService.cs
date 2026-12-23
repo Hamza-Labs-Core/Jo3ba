@@ -104,6 +104,12 @@ public interface IVideoPlayerService : IDisposable
     event EventHandler? TracksChanged;
 
     /// <summary>
+    /// The files the library recorded for the next video to load because they have a name or folder of their own: its
+    /// subtitles are offered and its info file gives the spoken language. Read by <see cref="LoadMedia"/>.
+    /// </summary>
+    System.Collections.Generic.IReadOnlyList<string> SeparateFiles { get => []; set { } }
+
+    /// <summary>
     /// Load and prepare a video file for playback
     /// </summary>
     /// <param name="filePath">Path to the video file</param>

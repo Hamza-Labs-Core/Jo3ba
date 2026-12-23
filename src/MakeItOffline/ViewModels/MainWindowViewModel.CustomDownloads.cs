@@ -35,12 +35,15 @@ public partial class MainWindowViewModel
     internal void RefreshCustomDownloads()
     {
         CustomFileMessage = null;
-        CustomDownloadMirrors = [MirrorChoice.Active, .. (Settings.Mirror?.Instances ?? []).Select(m => new MirrorChoice(m.Id, m.Name))];
+        CustomDownloadMirrors = MirrorChoices();
         CustomDownloadRows.Clear();
         foreach (var set in Settings.CustomDownloads ?? [])
             CustomDownloadRows.Add(new CustomDownloadRow(this, set));
         _ = LoadCustomDownloadProfilesAsync();
     }
+
+    private IReadOnlyList<MirrorChoice> MirrorChoices() =>
+        [MirrorChoice.Active, .. (Settings.Mirror?.Instances ?? []).Select(m => new MirrorChoice(m.Id, m.Name))];
 
     [ObservableProperty]
     private string? _customFileMessage;
@@ -53,14 +56,18 @@ public partial class MainWindowViewModel
         CustomFileMessage = null;
         try
         {
-            var profiles = await ProfileChoice.LoadAsync(_profilesService, _logger);
-            var json = SavedOptionFiles.Export(set, profiles.FirstOrDefault(p => p.Id == set.ProfileId)?.Name,
-                Settings.Mirror?.Instances?.FirstOrDefault(m => m.Id == set.MirrorId)?.Name);
+            var profile = set.ProfileId is { } id && _profilesService != null
+                ? (await _profilesService.GetAllProfilesAsync()).FirstOrDefault(p => p.Id == id)
+                : null;
+            var mirror = Settings.Mirror?.Instances?.FirstOrDefault(m => m.Id == set.MirrorId);
+            var json = SavedOptionFiles.Export(set, profile?.Name, mirror?.Name, profile, mirror);
             var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ExportCustom"), "custom-download.json");
             if (string.IsNullOrWhiteSpace(path))
                 return;
             await SavedOptionFiles.SaveAsync(path, json);
             CustomFileMessage = Loc.F("OptionFile.Exported", set.Name);
+            if (profile != null && ProfilePortabilityService.LeftOutOfExport([profile]) is { } leftOut)
+                CustomFileMessage += Environment.NewLine + leftOut;
         }
         catch (Exception ex)
         {
@@ -78,13 +85,19 @@ public partial class MainWindowViewModel
             if (string.IsNullOrWhiteSpace(path))
                 return;
             var json = await SavedOptionFiles.LoadAsync(path);
+            var (set, notes) = await SavedOptionFiles.ImportCustomAsync(json, Settings, _profilesService);
+            // The lists have to have the new profile and mirror before the row picks them
+            CustomDownloadMirrors = MirrorChoices();
+            SettingsScreen.Mirrors.RefreshFromSettings();
             await LoadCustomDownloadProfilesAsync();
-            var set = SavedOptionFiles.ImportCustom(json, Settings, CustomDownloadProfiles);
+            await DownloadProfiles.LoadAsync();
             Settings.CustomDownloads ??= [];
             Settings.CustomDownloads.Add(set);
             CustomDownloadRows.Add(new CustomDownloadRow(this, set));
             await SettingsScreen.CheckForChangesAsync();
-            CustomFileMessage = Loc.F("OptionFile.Imported", set.Name);
+            CustomFileMessage = string.Join(Environment.NewLine, notes.Prepend(Loc.F("OptionFile.Imported", set.Name)));
+            _logger.LogInformation("Custom download imported: {Name} ({Id}), Profile={Profile}, Mirror={Mirror}, Notes={Notes}",
+                set.Name, set.Id, set.ProfileId?.ToString() ?? "(own)", set.MirrorId ?? "(none)", notes);
         }
         catch (Exception ex)
         {

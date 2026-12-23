@@ -32,6 +32,48 @@ public static partial class ProfileValidator
         "--js-runtimes", "--update", "-U", "--update-to"
     ];
 
+    /// <summary>
+    /// Options the user's own profiles may have, but not a profile from a file, which can come from a stranger: they
+    /// read files or logins of this computer, write elsewhere, send downloads through another server, or hand FFmpeg
+    /// arguments past <see cref="NamesAFilePlace"/>, or change what is downloaded through the video's own fields.
+    /// </summary>
+    private static readonly string[] NotFromAFile =
+    [
+        "--cookies", "--cookies-from-browser", "--netrc", "--netrc-location", "-n", "--load-info", "--load-info-json",
+        "--client-certificate", "--client-certificate-key", "--client-certificate-password", "--cache-dir", "--rm-cache-dir",
+        "--write-pages", "--enable-file-urls", "--proxy", "--geo-verification-proxy", "--cn-verification-proxy",
+        "--no-check-certificates", "--no-check-certificate", "--sponsorblock-api", "--remote-components",
+        "--postprocessor-args", "--ppa", "--parse-metadata", "--replace-in-metadata", "--metadata-from-title"
+    ];
+
+    /// <summary>yt-dlp's long options that take a value (it also takes the start of their names).</summary>
+    private static readonly string[] LongOptionsWithValue =
+    [
+        "--add-headers", "--age-limit", "--alias", "--ap-mso", "--ap-password", "--ap-username", "--audio-format", "--audio-quality",
+        "--autonumber-size", "--autonumber-start", "--batch-file", "--break-match-filters", "--buffer-size", "--cache-dir",
+        "--client-certificate", "--client-certificate-key", "--client-certificate-password", "--cn-verification-proxy", "--color",
+        "--compat-options", "--concat-playlist", "--concurrent-fragments", "--config-locations", "--convert-subs",
+        "--convert-subtitles", "--convert-thumbnails", "--cookies", "--cookies-from-browser", "--date", "--dateafter", "--datebefore",
+        "--default-search", "--download-archive", "--download-sections", "--downloader", "--downloader-args", "--encoding", "--exec",
+        "--exec-before-download", "--external-downloader", "--external-downloader-args", "--extractor-args", "--extractor-retries",
+        "--ffmpeg-location", "--file-access-retries", "--fixup", "--format", "--format-sort", "--fragment-retries",
+        "--geo-bypass-country", "--geo-bypass-ip-block", "--geo-verification-proxy", "--http-chunk-size", "--ies", "--impersonate",
+        "--js-runtimes", "--limit-rate", "--load-info-json", "--match-filters", "--match-title", "--max-downloads", "--max-filesize",
+        "--max-sleep-interval", "--max-views", "--merge-output-format", "--metadata-from-title", "--min-filesize",
+        "--min-sleep-interval", "--min-views", "--netrc-cmd", "--netrc-location", "--output", "--output-na-placeholder",
+        "--parse-metadata", "--password", "--paths", "--playlist-end", "--playlist-items", "--playlist-start", "--plugin-dirs",
+        "--postprocessor-args", "--ppa", "--preset-alias", "--print", "--print-to-file", "--progress-delta", "--progress-template",
+        "--proxy", "--rate-limit", "--recode-video", "--referer", "--reject-title", "--remote-components", "--remove-chapters",
+        "--remux-video", "--replace-in-metadata", "--retries", "--retry-sleep", "--skip-playlist-after-errors", "--sleep-interval",
+        "--sleep-requests", "--sleep-subtitles", "--socket-timeout", "--source-address", "--sponskrub-args", "--sponskrub-location",
+        "--sponsorblock-api", "--sponsorblock-chapter-title", "--sponsorblock-mark", "--sponsorblock-remove", "--srt-langs",
+        "--sub-format", "--sub-langs", "--throttled-rate", "--trim-file-names", "--trim-filenames", "--twofactor", "--update-to",
+        "--use-extractors", "--use-postprocessor", "--user-agent", "--username", "--video-password", "--wait-for-video", "--xff"
+    ];
+
+    /// <summary>Options without a value that are also the start of one with a value.</summary>
+    private static readonly string[] FlagsThatStartOthers = ["--geo-bypass", "--netrc", "--progress", "--sponskrub", "--update"];
+
     /// <summary>Options of their own that are also the start of a forbidden one.</summary>
     private static readonly string[] AllowedStarts = ["--netrc", "--print"];
 
@@ -251,6 +293,13 @@ public static partial class ProfileValidator
         PostProcessorLines(postProcessorArguments).Any(line => FilePlace().IsMatch(line[(line.IndexOf(':') + 1)..]));
 
     /// <summary>
+    /// The FFmpeg arguments of an imported profile's post-processors that may not travel (<see cref="FFmpegArgumentGuard"/>).
+    /// </summary>
+    public static IReadOnlyList<string> RefusedPostProcessorArguments(string? postProcessorArguments) =>
+        PostProcessorLines(postProcessorArguments)
+            .SelectMany(line => FFmpegArgumentGuard.Refused(line[(line.IndexOf(':') + 1)..])).Distinct().ToList();
+
+    /// <summary>
     /// --ppa: one <c>NAME:ARGUMENTS</c> per line, the name as yt-dlp writes it (<c>Merger</c>, <c>Merger+ffmpeg_o</c>).
     /// </summary>
     public static string? ValidatePostProcessorArguments(string? arguments)
@@ -350,6 +399,77 @@ public static partial class ProfileValidator
     /// <summary>Whether yt-dlp must not be given this option (in any of its spellings).</summary>
     public static bool IsForbidden(string flag, string? value = null) => ForbiddenName(flag) != null || AllowsUnsafeFiles(flag, value);
 
+    /// <summary>
+    /// The extra arguments of an imported profile without those of <see cref="NotFromAFile"/>, and the names of the
+    /// ones left out. Unchanged when there are none. The arguments must be valid (<see cref="ValidateCustomArguments"/>).
+    /// </summary>
+    public static (string? Arguments, IReadOnlyList<string> LeftOut) WithoutUnsafeForImport(string? arguments)
+    {
+        var parsed = ParseArguments(arguments);
+        var leftOut = parsed.Where(a => IsUnsafeFromAFile(a.Flag, a.Value)).Select(a => a.Flag).Distinct().ToList();
+        if (leftOut.Count == 0)
+            return (arguments, []);
+
+        var kept = parsed.Where(a => !IsUnsafeFromAFile(a.Flag, a.Value))
+            .Select(a => a.Value == null ? a.Flag : $"{a.Flag} {Quoted(a.Value)}").ToList();
+        return (kept.Count == 0 ? null : string.Join(' ', kept), leftOut);
+    }
+
+    /// <summary>
+    /// Why the extra arguments of an imported profile can't be used, or null. A word after an option that takes none is
+    /// one more address to yt-dlp, and an option without its value takes the next option for it. The arguments must be
+    /// valid (<see cref="ValidateCustomArguments"/>).
+    /// </summary>
+    public static string? ValidateImportedValues(string? arguments)
+    {
+        foreach (var (flag, value) in ParseArguments(arguments))
+        {
+            var takesValue = TakesNextWord(flag);
+            if (!takesValue && value != null)
+                return Loc.F("Profile.ImportedStrayWord", value, flag);
+            if (takesValue && string.IsNullOrEmpty(value))
+                return Loc.F("Profile.ImportedValueMissing", flag);
+        }
+
+        return null;
+    }
+
+    private static bool TakesNextWord(string flag)
+    {
+        if (flag.StartsWith("--", StringComparison.Ordinal))
+            return !FlagsThatStartOthers.Contains(flag, StringComparer.Ordinal) &&
+                   LongOptionsWithValue.Any(name => name.StartsWith(flag, StringComparison.Ordinal));
+        // Joined short options: the first one that takes a value has the rest of the word, when there is any
+        var index = flag.IndexOfAny(ShortOptionsWithValue.ToCharArray(), 1);
+        return index >= 0 && index == flag.Length - 1;
+    }
+
+    private static string Quoted(string value) =>
+        value.Contains('"') ? $"'{value}'" : value.Length == 0 || value.Contains('\'') || value.Any(char.IsWhiteSpace) ? $"\"{value}\"" : value;
+
+    private static bool IsUnsafeFromAFile(string flag, string? value)
+    {
+        if (flag.StartsWith("--", StringComparison.Ordinal))
+        {
+            // Extractor arguments can name another server, or a file with a login
+            if (flag.StartsWith("--extractor-a", StringComparison.Ordinal))
+                return value != null && ServerInValue().IsMatch(value);
+            return NotFromAFile.Any(name => name.StartsWith(flag, StringComparison.Ordinal));
+        }
+
+        foreach (var letter in flag.Skip(1))
+        {
+            if (NotFromAFile.Contains($"-{letter}", StringComparer.Ordinal))
+                return true;
+            if (ShortOptionsWithValue.Contains(letter))
+                break;
+        }
+        return false;
+    }
+
+    [GeneratedRegex(@"://|(url|host|hostname|server|file|path|script|home)=", RegexOptions.IgnoreCase)]
+    private static partial Regex ServerInValue();
+
     private static bool AllowsUnsafeFiles(string flag, string? value) =>
         flag.StartsWith("--comp", StringComparison.Ordinal) && value != null &&
         value.Split(',', StringSplitOptions.TrimEntries).Any(v => v is "all" or "allow-unsafe-ext");
@@ -405,11 +525,15 @@ public static partial class ProfileValidator
     }
 
     /// <summary>
-    /// An option starts with '-'; "-1" or "-5.5" is a value, except yt-dlp's -4 and -6 (--force-ipv4, --force-ipv6).
+    /// An option starts with '-'; "-1" or "-5.5" is a value, except yt-dlp's -4 and -6 (--force-ipv4, --force-ipv6),
+    /// also joined with other short options ("-4x").
     /// </summary>
     private static bool IsOption(string token) =>
-        token is "-4" or "-6" ||
+        token is "-4" or "-6" || JoinedIpVersion().IsMatch(token) ||
         (token.Length > 1 && token[0] == '-' && !char.IsDigit(token[1]) && token[1] != '.');
+
+    [GeneratedRegex(@"\A-[46]+[A-Za-z]")]
+    private static partial Regex JoinedIpVersion();
 
     private static string? ForbiddenName(string token)
     {

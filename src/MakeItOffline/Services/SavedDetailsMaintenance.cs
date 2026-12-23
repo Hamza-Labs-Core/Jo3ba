@@ -15,7 +15,7 @@ public sealed record SavedDetailsResult(int Videos, int Found);
 
 /// <summary>
 /// The timestamps and comments the library keeps, for every video at once (LI34, Tartube's System preferences → Files →
-/// Update). No file is changed: chapters and comments stay in the .info.json files.
+/// Update). No file is changed: chapters and comments stay in the .info.json files that have them.
 /// </summary>
 public sealed class SavedDetailsMaintenance
 {
@@ -78,16 +78,19 @@ public sealed class SavedDetailsMaintenance
         return new SavedDetailsResult(cleared, 0);
     }
 
-    /// <summary>Reads the comments of every video's .info.json again, for searching.</summary>
+    /// <summary>
+    /// Reads the comments of every video's .info.json again, for searching and, when Settings say so, to keep them in
+    /// the database. A thread kept there whose file is gone stays.
+    /// </summary>
     public async Task<SavedDetailsResult> RebuildCommentsAsync(CancellationToken cancellationToken = default)
     {
         var index = _comments();
-        await index.ClearAsync(cancellationToken).ConfigureAwait(false);
-        var result = await index.IndexMissingAsync(cancellationToken).ConfigureAwait(false);
+        await index.ClearAsync(keepThreads: true, cancellationToken).ConfigureAwait(false);
+        var result = await index.IndexMissingAsync(storeThreads: true, cancellationToken).ConfigureAwait(false);
         return new SavedDetailsResult(result.Videos, result.WithComments);
     }
 
-    /// <summary>Forgets the comments kept for searching; the .info.json files keep theirs.</summary>
+    /// <summary>Forgets the comments kept in the database; the .info.json files keep theirs.</summary>
     public async Task<SavedDetailsResult> ClearCommentsAsync(CancellationToken cancellationToken = default) =>
-        new(await _comments().ClearAsync(cancellationToken).ConfigureAwait(false), 0);
+        new(await _comments().ClearAsync(cancellationToken: cancellationToken).ConfigureAwait(false), 0);
 }

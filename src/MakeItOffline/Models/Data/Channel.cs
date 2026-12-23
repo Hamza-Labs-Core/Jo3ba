@@ -125,11 +125,22 @@ public partial class Channel : ObservableObject
     [NotifyPropertyChangedFor(nameof(DontDownloadMenuHeader))]
     private bool _dontDownload;
 
+    /// <summary>
+    /// "Always simulate" (Tartube's <c>dl_sim_flag</c>): a download of one of its videos, also one asked for by hand,
+    /// only fetches the details (see <see cref="Services.AlwaysSimulate"/>). Added by SchemaRepair.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AlwaysSimulateMenuHeader))]
+    private bool _alwaysSimulate;
+
     [NotMapped]
     public string DontCheckMenuHeader => Services.SubscriptionSwitches.DontCheckMenuHeader(DontCheck);
 
     [NotMapped]
     public string DontDownloadMenuHeader => Services.SubscriptionSwitches.DontDownloadMenuHeader(DontDownload);
+
+    [NotMapped]
+    public string AlwaysSimulateMenuHeader => Services.SubscriptionSwitches.AlwaysSimulateMenuHeader(AlwaysSimulate);
 
     /// <summary>
     /// Favourite channel: new videos discovered for this channel are automatically marked as favourites.

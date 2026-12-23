@@ -48,6 +48,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<SiteCredential> SiteCredentials { get; set; } = null!;
     public DbSet<VpnServer> VpnServers { get; set; } = null!;
     public DbSet<VideoCommentText> VideoCommentTexts { get; set; } = null!;
+    public DbSet<VideoCommentThread> VideoCommentThreads { get; set; } = null!;
 
     public MakeItOfflineDbContext()
     {
@@ -487,6 +488,17 @@ public class MakeItOfflineDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        // The comment threads kept in the database (DL27); removed with its video
+        modelBuilder.Entity<VideoCommentThread>(entity =>
+        {
+            entity.HasKey(c => c.VideoId);
+            entity.Property(c => c.VideoId).ValueGeneratedNever();
+            entity.HasOne(c => c.Video)
+                .WithOne()
+                .HasForeignKey<VideoCommentThread>(c => c.VideoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         // WatchHistory configuration
         modelBuilder.Entity<WatchHistory>(entity =>
         {
@@ -721,6 +733,8 @@ public class MakeItOfflineDbContext : DbContext
             e.Property(v => v.ThumbnailFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailUrl).HasConversion(converter);
             e.Property(v => v.InfoJsonPath).HasConversion(converter);
+            e.Property(v => v.SeparateFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
             e.Property(v => v.ArchivePath).HasConversion(converter);
         });
         modelBuilder.Entity<Channel>(e =>

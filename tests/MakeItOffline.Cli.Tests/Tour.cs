@@ -82,8 +82,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Show", "All Videos");
         await DoAsync("clear", "Search videos...");
         await LookAsync();
-        // Sort by upload date, then back to the default
+        // Sort by upload date and by database order, then back to the default
         await DoAsync("set", "Sort by", "Upload Date");
+        await LookAsync();
+        await DoAsync("set", "Sort by", "Database order");
         await LookAsync();
         await DoAsync("set", "Sort by", "Date Downloaded");
         await DoAsync("menu", "More options", "View Logs");
@@ -885,6 +887,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Convert format…");
         await DoAsync("wait", "#ConvertVideoDialog >> button:Start conversion");
         await LookAsync();
+        await DoAsync("vm", "set", "Library.ConvertDialog.QualityIndex", "1");
+        await DoAsync("set", "expander:More options", "on");
+        await DoAsync("wait", "#ConvertMoreOptions >> textbox:Command");
+        await LookAsync();
+        await DoAsync("scroll", "40", "#ConvertMoreOptions");
+        await LookAsync();
+        await DoAsync("vm", "set", "Library.ConvertDialog.OutputIndex", "1");
+        await LookAsync();
         await DoAsync("click", "#ConvertVideoDialog >> button:Close convert dialog");
         await DoAsync("click", "button:Clear");
     }
@@ -1367,13 +1377,15 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
-        // "Don't check" and "Don't download": on from the menu (the row shows both), then off again from the menu
+        // "Don't check", "Don't download" and "Always simulate": on from the menu (the row shows both), then off again from the menu
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't check");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't download");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Always simulate");
         await LookAsync();
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow checks");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow downloads");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Stop simulating");
 
         // The same switches in the channel's details
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
@@ -1760,6 +1772,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Recent view shows the last", "7");
         await DoAsync("set", "Card size", "Small");
 
+        // What the Library shows: nicknames, frames around videos and their marks
+        await DoAsync("set", "Show nicknames", "off");
+        await DoAsync("set", "Draw frames", "off");
+        await DoAsync("set", "Show marks", "off");
+        await LookAsync();
+        await DoAsync("set", "Show nicknames", "on");
+        await DoAsync("set", "Draw frames", "on");
+        await DoAsync("set", "Show marks", "on");
+
         // Playback: another player program shows its program, the players found and its arguments
         await DoAsync("set", "Play videos with", "Another program");
         await LookAsync();
@@ -1971,8 +1992,28 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "JavaScript runtime", "Automatic (yt-dlp's choice)");
         await DoAsync("wait", "Runtime program", "--gone");
+        // Streamlink: an install as it runs and as it ends, without downloading it
+        await DoAsync("vm", "set", "MainWindow.IsInstallingStreamlink", "true");
+        await DoAsync("vm", "set", "MainWindow.StreamlinkStatusText", "Downloading and installing Streamlink…");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsInstallingStreamlink", "false");
+        await DoAsync("vm", "set", "MainWindow.StreamlinkStatusText", "");
+        if (OperatingSystem.IsWindows())
+            await DoAsync("wait", "button:Install / Update Streamlink");
 
         await DoAsync("click", "item:Advanced");
+        // What the terminal and the downloader log have of yt-dlp: each turned over and back
+        foreach (var choice in new[]
+                 {
+                     "Show commands", "Show output", "Show errors and warnings of checks", "Show errors and warnings of downloads",
+                     "Full commands", "Full output", "Full errors and warnings"
+                 })
+        {
+            var before = (await app.RunAsync("get", choice)).Trim();
+            await DoAsync("set", choice, before == "on" ? "off" : "on");
+            await LookAsync();
+            await DoAsync("set", choice, before);
+        }
         await DoAsync("click", "expander:Splunk logging");
         await DoAsync("set", "Enable Splunk logging", "on");
         await LookAsync();
@@ -2048,6 +2089,19 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("uncheck", "Names that also work on Windows");
         await DoAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
         await DoAsync("clear", "File-name template");
+        await DoAsync("set", "Names and folders by file type", "Thumbnail");
+        await DoAsync("type", "Folder for selected file type", "../art");
+        await LookAsync();
+        await DoAsync("type", "Folder for selected file type", "art");
+        await DoAsync("check", "Use these names as they are");
+        await DoAsync("type", "Template for selected file type", "%(id)s.%(ext)s");
+        await LookAsync();
+        await DoAsync("clear", "Template for selected file type");
+        await DoAsync("uncheck", "Use these names as they are");
+        await DoAsync("clear", "Folder for selected file type");
+        await DoAsync("set", "Names and folders by file type", "Unfinished downloads");
+        await LookAsync();
+        await DoAsync("set", "Names and folders by file type", "Subtitles");
     }
 
     private async Task ProfilesAsync()

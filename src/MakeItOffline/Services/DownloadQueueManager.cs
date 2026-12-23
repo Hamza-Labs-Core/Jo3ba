@@ -276,7 +276,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             // Check for duplicates
-            if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete) is { } waiting)
+            if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
                 // Re-download of a video whose ordinary download does not run: that one downloads it again
@@ -885,6 +885,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             item.Status == Models.DownloadStatus.Queued ||
             item.Status == Models.DownloadStatus.Paused)
         {
+            item.CheckedOnly = false;
             item.Status = Models.DownloadStatus.Cancelled;
             item.ProgressInfo = "Cancelled";
             _ = StopProcess(item);
@@ -1413,6 +1414,18 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     terminal,
                     item.CancellationTokenSource?.Token ?? CancellationToken.None);
 
+                if (result && item.CheckedOnly)
+                {
+                    // "Always simulate": the video was checked. Nothing was downloaded, and nothing went wrong
+                    stopwatch.Stop();
+                    item.Status = Models.DownloadStatus.Cancelled;
+                    item.CompletedDate = DateTime.UtcNow;
+                    item.RetryCount = attempt - 1;
+                    item.NextRetryAt = null;
+                    _logger.LogInformation("Download only checked its video (Always simulate): Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
+                    break;
+                }
+
                 if (result)
                 {
                     success = true;
@@ -1606,7 +1619,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     private void RaiseDownloadEnded(DownloadItem item)
     {
-        if (item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) || _isShuttingDown)
+        if ((item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) && !item.EndedAsCheckedOnly) || _isShuttingDown)
             return;
         try
         {
@@ -1668,6 +1681,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
         dbItem.IsRedownload = item.IsRedownload;
+        dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
         await _queueRepository.UpdateAsync(dbItem);
     }
@@ -1702,7 +1716,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
-            ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",
+            CheckedOnly = dbItem.CheckedOnlyReason != null,
+            ProgressInfo = dbItem.CheckedOnlyReason ?? (dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued"),
             DownloadedBytes = dbItem.Status == Models.Data.DownloadStatus.Complete ? dbItem.FileSizeBytes ?? 0 : 0,
             TotalBytes = dbItem.FileSizeBytes ?? 0,
             Domain = ExtractDomain(dbItem.Url), // Extract domain from URL

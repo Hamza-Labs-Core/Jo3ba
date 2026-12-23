@@ -39,12 +39,18 @@
         <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
             <ComboBox ItemsSource="{Binding TypeNames}" SelectedIndex="{Binding TypeIndex}" HorizontalAlignment="Stretch"
                       AutomationProperties.Name="{DynamicResource Loc.FileNames.TypeTitle}"/>
-            <TextBox Grid.Column="1" Text="{Binding TypeTemplate}" Watermark="{Binding TypeHint}"
+            <TextBox Grid.Column="1" Text="{Binding TypeTemplate}" Watermark="{Binding TypeHint}" IsEnabled="{Binding CanNameType}"
                      AutomationProperties.Name="{DynamicResource Loc.FileNames.TypeTemplate}"/>
         </Grid>
+        <TextBox Text="{Binding TypeFolder}" Watermark="{DynamicResource Loc.FileNames.TypeFolderWatermark}"
+                 AutomationProperties.Name="{DynamicResource Loc.FileNames.TypeFolder}"
+                 ToolTip.Tip="{DynamicResource Loc.FileNames.TypeFolder}"/>
         <TextBlock Text="{Binding TypePreview}" FontSize="11" TextWrapping="Wrap"
                    IsVisible="{Binding TypePreview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <CheckBox Content="{DynamicResource Loc.FileNames.ExactTypeNames}" IsChecked="{Binding ExactTypeNames}"
+                  ToolTip.Tip="{DynamicResource Loc.FileNames.ExactTypeNamesHint}"/>
         <TextBlock Text="{DynamicResource Loc.FileNames.TypeHint}" Classes="Meta" TextWrapping="Wrap"/>
+        <TextBlock Text="{DynamicResource Loc.FileNames.TypeFolderHint}" Classes="Meta" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                    IsVisible="{Binding HasError}"/>
 

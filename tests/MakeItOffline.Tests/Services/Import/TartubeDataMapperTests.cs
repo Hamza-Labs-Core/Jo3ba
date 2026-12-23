@@ -55,11 +55,11 @@ public sealed class TartubeDataMapperTests
         var video = mapper.MapVideo(Container("video"), null);
         var folder = TartubeFolderTree.Build(new() { ["9"] = Container("folder") }).Folders.Single();
 
-        video.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload });
-        folder.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload });
+        video.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true });
+        folder.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true });
 
-        channel.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
-        playlist.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
+        channel.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true, IsSubscribed = true });
+        playlist.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true, IsSubscribed = true });
     }
 
     [Fact]

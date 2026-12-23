@@ -67,7 +67,9 @@ public sealed class DownloadAndWatch
     internal static IReadOnlyList<string> ArgumentsFor(string url, AppSettings? settings = null)
     {
         // Check availability before handing a signed address to LibVLC. Some formats resolve but return HTTP 403.
-        var args = new List<string> { "--get-url", "--format", StreamFormat, "--check-formats", "--no-playlist" };
+        var args = new List<string> { "--get-url", "--format", StreamFormat, "--no-playlist" };
+        if (!DownloaderChoice.IsYoutubeDl(settings?.YtDlpPath))
+            args.Insert(3, "--check-formats");
         if (settings != null)
         {
             foreach (var (option, value) in DownloadExtras.RuntimeOptions(settings))

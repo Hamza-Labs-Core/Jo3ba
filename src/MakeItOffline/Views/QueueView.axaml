@@ -296,7 +296,7 @@
 
                                                     <!-- Progress Info -->
                                                     <StackPanel Orientation="Horizontal" Spacing="12">
-                                                        <TextBlock Text="{Binding Status}"
+                                                        <TextBlock Text="{Binding StatusText}"
                                                               FontSize="12"
                                                               FontWeight="Bold"
                                                               Foreground="{Binding Status, Converter={StaticResource StatusToColorConverter}}"/>
@@ -1207,7 +1207,7 @@
                                              IsVisible="{Binding DetailsItem.FilePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <TextBlock Classes="Meta">
                             <Run Text="{DynamicResource Loc.Common.Status}"/>
-                            <Run Text="{Binding DetailsItem.Status}"/>
+                            <Run Text="{Binding DetailsItem.StatusText}"/>
                             <Run Text="  ·  "/>
                             <Run Text="{Binding DetailsItem.VpnRouteDisplay}"/>
                         </TextBlock>

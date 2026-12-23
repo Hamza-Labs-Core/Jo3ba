@@ -69,6 +69,9 @@ public interface IChannelRepository
     /// <summary>Sets its "Don't check" and "Don't download" switches. Throws when the channel is gone.</summary>
     Task SetSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
 
+    /// <summary>Sets its "Always simulate" switch. Throws when the channel is gone.</summary>
+    Task SetAlwaysSimulateAsync(int channelId, bool alwaysSimulate);
+
     /// <summary>Updates the cached local avatar and/or banner file paths for a channel.</summary>
     Task UpdateMediaPathsAsync(int channelId, string? thumbnailFilePath, string? bannerFilePath);
 

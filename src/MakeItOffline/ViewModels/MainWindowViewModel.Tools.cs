@@ -8,7 +8,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
-/// Settings -> Tools &amp; updates commands for downloader binary presets and FFmpeg version check / install.
+/// Settings -> Tools &amp; updates commands for downloader binary presets, FFmpeg version check / install and the Streamlink install.
 /// Kept in a dedicated partial file to keep external-tool management modular.
 /// </summary>
 public partial class MainWindowViewModel
@@ -130,6 +130,64 @@ public partial class MainWindowViewModel
         finally
         {
             IsInstallingFFmpeg = false;
+        }
+    }
+
+    // ===== Streamlink (DL61) =====
+
+    /// <summary>Overrideable in unit tests so installing never reaches the network.</summary>
+    internal Func<Task<StreamlinkInstallResult>> InstallStreamlinkProgram { get; set; } =
+        () => new StreamlinkInstallerService().InstallOrUpdateAsync();
+
+    /// <summary>Streamlink publishes programs for Windows only; elsewhere the page says how to install it.</summary>
+    public bool CanInstallStreamlink { get; } = OperatingSystem.IsWindows();
+
+    [ObservableProperty]
+    private string _streamlinkStatusText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StreamlinkInstallWorked), nameof(StreamlinkInstallFailed))]
+    private bool? _streamlinkInstallSucceeded;
+
+    public bool StreamlinkInstallWorked => StreamlinkInstallSucceeded == true;
+    public bool StreamlinkInstallFailed => StreamlinkInstallSucceeded == false;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StreamlinkInstallButtonText))]
+    private bool _isInstallingStreamlink;
+
+    public string StreamlinkInstallButtonText =>
+        IsInstallingStreamlink ? Loc.T("MainWindow.Installing") : Loc.T("Settings.Tools.InstallOrUpdateStreamlink");
+
+    /// <summary>Installs Streamlink into the app's tools folder and uses it as the "streamlink" external downloader.</summary>
+    [RelayCommand]
+    private async Task InstallStreamlinkAsync()
+    {
+        IsInstallingStreamlink = true;
+        StreamlinkInstallSucceeded = null;
+        StreamlinkStatusText = Loc.T("Settings.Tools.StreamlinkDownloading");
+        _logger.LogInformation("User started the Streamlink install from Settings");
+        try
+        {
+            var result = await InstallStreamlinkProgram();
+            if (result is { Success: true, ExecutablePath: { } program })
+            {
+                SettingsScreen.UseStreamlink(program);
+                await _settingsService.SaveSettingsAsync(Settings);
+            }
+
+            StreamlinkStatusText = result.Message;
+            StreamlinkInstallSucceeded = result.Success;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error installing Streamlink");
+            StreamlinkStatusText = Loc.F("Settings.Tools.StreamlinkInstallFailed", ex.Message);
+            StreamlinkInstallSucceeded = false;
+        }
+        finally
+        {
+            IsInstallingStreamlink = false;
         }
     }
 }

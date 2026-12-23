@@ -486,7 +486,10 @@ public partial class DownloadService
     /// <param name="profile">Optional download profile for quality/format settings</param>
     /// <param name="terminal">Optional terminal instance for output. If null, one will be acquired from pool.</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>True if download succeeded, false otherwise</returns>
+    /// <returns>
+    /// True if the download succeeded, or if it only had to check the video (<see cref="DownloadItem.CheckedOnly"/>);
+    /// false otherwise
+    /// </returns>
     public async Task<bool> DownloadVideoAsync(
         DownloadItem item,
         DownloadProfile? profile,
@@ -505,10 +508,11 @@ public partial class DownloadService
 
         try
         {
-            // youtube-dl and yt-dlp's older forks cannot run the options every download uses
-            if (DownloaderChoice.Problem(_settings.YtDlpPath) is { } downloaderProblem)
+            // youtube-dl cannot download a part of a video: without this the whole one would be saved as the clip
+            if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) && !string.IsNullOrWhiteSpace(item.DownloadSections))
             {
-                _logger.LogError("Download not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
+                var downloaderProblem = Loc.F("Download.ClipNeedsYtDlp", DownloaderChoice.Name(_settings.YtDlpPath));
+                _logger.LogError("Clip not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
                 terminal.AppendLine(downloaderProblem);
                 item.Status = Models.DownloadStatus.Failed;
                 item.ErrorMessage = downloaderProblem;
@@ -517,6 +521,9 @@ public partial class DownloadService
             }
 
             await LoadLibraryDefaultsAsync(item);
+            // Looked up at each start, as Tartube does: the switch may have changed since the download was queued
+            item.CheckedOnly = false;
+            item.Simulated = AlwaysSimulate.AppliesTo(item) ? await _videoRepository.FindAlwaysSimulateAsync(item.Url) : null;
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();
@@ -641,6 +648,9 @@ public partial class DownloadService
         RouteAttempt routeAttempt,
         CancellationToken cancellationToken)
     {
+        if (item.Simulated is { } simulated)
+            return await CheckInsteadAsync(item, simulated, profile, terminal, activeRoute, cancellationToken);
+
         SyncRunnerSettings();
         var stopwatch = Stopwatch.StartNew();
         var downloadId = Guid.NewGuid();
@@ -671,7 +681,7 @@ public partial class DownloadService
         Video? videoEntity = null;
         AppliedLogin? login = null;
         // This run's own lines: closed when it ends, so a stopped process cannot write into the next download
-        var output = new DownloadOutput(terminal, attempt, attempt?.RunId);
+        var output = new DownloadOutput(terminal, attempt, attempt?.RunId, _settings);
         var outputCapture = new OutputCaptureProgress(output);
         long? fileSizeBytes = null;
         double? durationSeconds = null;
@@ -761,26 +771,7 @@ public partial class DownloadService
             // Without any of them the download follows Settings: a default profile never applies by itself.
             if (profile == null)
             {
-                var from = videoEntity.DownloadProfile != null ? "video"
-                    : videoEntity.Channel?.DownloadProfile != null ? "channel"
-                    : null;
-                profile = videoEntity.DownloadProfile ?? videoEntity.Channel?.DownloadProfile;
-                if (profile == null && videoEntity.Id > 0)
-                {
-                    var playlistProfile = await _videoRepository.GetPlaylistProfileAsync(videoEntity.Id);
-                    if (playlistProfile != null)
-                    {
-                        profile = playlistProfile.Profile;
-                        from = $"playlist '{playlistProfile.PlaylistName}'";
-                    }
-                }
-
-                if (profile == null && item.LibraryDefaults?.FolderProfile is { } folderProfile)
-                {
-                    profile = folderProfile;
-                    from = "library folder";
-                }
-
+                (profile, var from) = await FindLibraryProfileAsync(item, videoEntity);
                 if (profile != null)
                 {
                     _logger.LogInformation("Using profile from {Source}: ProfileId={ProfileId}, ProfileName={ProfileName}, Url={Url}",
@@ -836,6 +827,9 @@ public partial class DownloadService
             var watchdogLock = new object();
             using var progressReporter = new OperationProgress<DownloadProgress>(p =>
             {
+                // yt-dlp's errors and warnings come with the progress, not with its output
+                if (p.State == DownloadState.Error && p.Data != null)
+                    output.ReportError(p.Data);
                 // Update download item with progress
                 if (p.State == DownloadState.PostProcessing)
                 {
@@ -1064,7 +1058,9 @@ public partial class DownloadService
                     // Predict the partial file path from the file-name rules, as yt-dlp will name it
                     var extension = videoData.Extension ?? "mp4";
                     var expectedFileName = FileNameTemplate.PredictFileName(fileNames, videoData, extension, playlistPlace);
-                    var expectedPartialPath = Path.Combine(Path.GetDirectoryName(organizedOutput)!, $"{expectedFileName}.part");
+                    var outputFolder = Path.GetDirectoryName(organizedOutput)!;
+                    var expectedPartialPath = Path.Combine(
+                        (item.IsLiveRecording || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
 
                     videoEntity.PartialFilePath = expectedPartialPath;
                     await SaveVideoAsync(item, videoEntity);
@@ -1127,7 +1123,8 @@ public partial class DownloadService
                 profile is not { AudioOnly: true } && string.IsNullOrWhiteSpace(profile?.FormatString) &&
                 _settings.Download is { AudioTracks: not AudioTrackChoice.Best } audioSettings)
             {
-                var tracks = MultiAudio.Apply(options, videoData, audioSettings);
+                // youtube-dl merges one audio track only
+                var tracks = DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? [] : MultiAudio.Apply(options, videoData, audioSettings);
                 mergedAudio = tracks.Count;
                 if (tracks.Count > 0)
                 {
@@ -1153,7 +1150,7 @@ public partial class DownloadService
             // progress for longer stops the run so the caller continues on another route from the part files.
             async Task<RunResult<string>> RunWatchedAsync(string url, OptionSet downloadOptions)
             {
-                terminal.AppendLine(LoginConfigFiles.Redact(CommandText(downloadOptions, url), login?.Secret));
+                output.ReportCommand(downloadOptions, url);
                 if (!routed || item.IsLiveRecording)
                 {
                     if (item.IsLiveRecording)
@@ -1355,9 +1352,18 @@ public partial class DownloadService
                     AddFinalPathOutput(downloadOptions, record);
                     // From here the attempt may write the video's files: an unproven file then keeps it on this route
                     routeAttempt.TransferStarted = true;
-                    var run = await RunWatchedAsync(url, downloadOptions);
-                    runRecords[run] = ReadFinalPath(record, _logger);
-                    return run;
+                    // A recording stays in the video's folder: stopping it finishes the file where it is
+                    var backToVideoFolder = item.IsLiveRecording ? null : UseTemporaryFolder(downloadOptions, fileNames, _settings.YtDlpPath);
+                    try
+                    {
+                        var run = await RunWatchedAsync(url, downloadOptions);
+                        runRecords[run] = ReadFinalPath(record, _logger);
+                        return run;
+                    }
+                    finally
+                    {
+                        backToVideoFolder?.Invoke();
+                    }
                 }
 
                 // A run that stalled is started again, and resumes from its part file, up to the restarts set in
@@ -1762,10 +1768,12 @@ public partial class DownloadService
                 videoEntity.FilePath = outputPath;
                 videoEntity.FileSizeBytes = fileSizeBytes;
 
-                DiscoverSidecarFiles(videoEntity, outputPath);
+                DiscoverSidecarFiles(videoEntity, outputPath, output.SideFiles());
                 // Dubbed tracks merged into the video are not saved again as files of their own
                 if (!runStreamlink && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
+                // Before Settings move or delete the .info.json they are in
+                var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
                 ArrangeCompanionFiles(videoEntity, outputPath, terminal);
 
                 // Use metadata if available
@@ -1830,6 +1838,7 @@ public partial class DownloadService
                     // later download goes without it
                     videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
+                    await StoreCommentsAsync(videoEntity.Id, comments);
                     await SplitIntoClipsAsync(customDownload, item, videoEntity, videoData, options, sideFileNotes, terminal, cancellationToken);
 
                     stopwatch.Stop();
@@ -3594,24 +3603,29 @@ public partial class DownloadService
     /// <summary>The longest a metadata fetch through a VPN route may take before the route counts as failed.</summary>
     internal TimeSpan RoutedFetchLimit { get; set; } = TimeSpan.FromMinutes(2);
 
+    /// <summary>How many times longer a fetch may take that reads the comments too (in Tartube 5 minutes rather than 1).</summary>
+    private const int CommentsFetchFactor = 5;
+
     /// <summary>
     /// Fetches the video's details. Through a VPN route the fetch has a time limit, so a dead route fails in
     /// minutes rather than after yt-dlp's own retries.
     /// </summary>
-    private async Task<RunResult<VideoData>?> FetchMetadataAsync(string url, OptionSet fetchOptions, string? route, CancellationToken cancellationToken)
+    private async Task<RunResult<VideoData>?> FetchMetadataAsync(string url, OptionSet fetchOptions, string? route, CancellationToken cancellationToken,
+        bool withComments = false)
     {
         if (route == null || VpnRoutes.IsDirect(route))
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: fetchOptions, ct: cancellationToken);
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(RoutedFetchLimit);
+        var longest = withComments ? RoutedFetchLimit * CommentsFetchFactor : RoutedFetchLimit;
+        limit.CancelAfter(longest);
         try
         {
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: fetchOptions, ct: limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            var reason = $"No answer through VPN route {route} within {(int)RoutedFetchLimit.TotalSeconds} seconds while loading the video page.";
+            var reason = $"No answer through VPN route {route} within {(int)longest.TotalSeconds} seconds while loading the video page.";
             _logger.LogWarning("Event: {Event}, Route={Route}, Url={Url}, Reason={Reason}", LogEvents.VpnRouteStalled, route, url, reason);
             return new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: {reason}"], null!);
         }
@@ -4253,6 +4267,30 @@ public partial class DownloadService
         return extension.Length > 0 ? extension.ToLowerInvariant() : reportedExtension;
     }
 
+    /// <summary>
+    /// Has yt-dlp keep the unfinished files in the folder set for them (--paths temp:) and move the finished ones to the
+    /// video's folder. --paths only works with a template without a full path, so what --paths can take of it goes in
+    /// --paths home: (<see cref="FileTypeNames.SplitForPaths"/>). Returns what
+    /// puts the options back, or null when no folder is set or <paramref name="program"/> is youtube-dl, which has no --paths.
+    /// </summary>
+    internal static Action? UseTemporaryFolder(OptionSet options, FileNameRules fileNames, string? program = null)
+    {
+        var output = options.Output;
+        if (DownloaderChoice.IsYoutubeDl(program) || Path.GetDirectoryName(output) is not { Length: > 0 } folder ||
+            FileTypeNames.TemporaryPath(fileNames, folder) is not { } temporary)
+            return null;
+        var (home, rest) = FileTypeNames.SplitForPaths(folder);
+        // A "~" that starts an output is the user's home folder
+        options.Output = Path.Combine(rest.StartsWith('~') ? "." : string.Empty, rest, Path.GetFileName(output)!);
+        options.AddCustomOption("--paths", "home:" + FileTypeNames.EscapeForPaths(home));
+        options.AddCustomOption("--paths", "temp:" + FileTypeNames.EscapeForPaths(temporary));
+        return () =>
+        {
+            options.DeleteCustomOption("--paths");
+            options.Output = output;
+        };
+    }
+
     /// <summary>The yt-dlp option that writes the final file's path into a file.</summary>
     internal const string FinalPathOption = "--print-to-file after_move:filepath";
 
@@ -4481,9 +4519,10 @@ public partial class DownloadService
     }
 
     /// <summary>
-    /// Discovers thumbnail (.webp/.jpg/.jpeg/.png) and metadata (.info.json) sidecar files next to the downloaded video.
+    /// Discovers thumbnail (.webp/.jpg/.jpeg/.png) and metadata (.info.json) sidecar files next to the downloaded video,
+    /// and records those yt-dlp reported (<paramref name="reported"/>) under a name or in a folder of their own.
     /// </summary>
-    private void DiscoverSidecarFiles(Video videoEntity, string outputPath)
+    private void DiscoverSidecarFiles(Video videoEntity, string outputPath, IReadOnlyList<string> reported)
     {
         try
         {
@@ -4512,6 +4551,7 @@ public partial class DownloadService
 
                     // Subtitles (and a thumbnail in .thumbs) written beside it, so the library keeps track of them
                     Data.MisplacedVideoMover.RecordCompanions(videoEntity, Data.MisplacedVideoMover.CompanionFiles(outputPath));
+                    Data.SeparateFiles.Record(videoEntity, outputPath, reported);
                 }
             }
         }
@@ -4539,7 +4579,7 @@ public partial class DownloadService
             return;
         try
         {
-            var placed = CompanionFilePlacer.Arrange(videoEntity, outputPath, Data.MisplacedVideoMover.CompanionFiles(outputPath),
+            var placed = CompanionFilePlacer.Arrange(videoEntity, outputPath, Data.MisplacedVideoMover.CompanionFiles(videoEntity),
                 _settings.Download, _logger);
             foreach (var file in placed)
             {
@@ -4554,14 +4594,39 @@ public partial class DownloadService
         }
     }
 
+    /// <summary>The comments the download saved in its .info.json, when Settings keep them in the database (DL27).</summary>
+    private async Task<IReadOnlyList<VideoComment>> ReadCommentsToStoreAsync(DownloadItem item, Video video, CancellationToken cancellationToken)
+    {
+        if (item.SkipLibrary || _settings.Download?.StoreComments != true || VideoComments.FindInfoFile(video) is not { } path)
+            return [];
+        var bytes = await VideoComments.ReadInfoFileAsync(path, cancellationToken);
+        return bytes == null ? [] : VideoComments.Read(bytes) ?? [];
+    }
+
+    /// <summary>Keeps the comments in the database. A failure is logged: the download itself succeeded.</summary>
+    private async Task StoreCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments)
+    {
+        if (comments.Count == 0)
+            return;
+        try
+        {
+            await _videoRepository.SaveCommentsAsync(videoId, comments);
+            _logger.LogInformation("Comments kept in the database: VideoId={VideoId}, Count={Count}", videoId, comments.Count);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Could not keep the comments of video {VideoId} in the database: {Error}", videoId, ex.Message);
+        }
+    }
+
     private sealed class OutputCaptureProgress : IProgress<string>
     {
         private static readonly Regex MergerPattern =
-            new(@"^\[Merger\] Merging formats into ""(?<path>.+)""$", RegexOptions.Compiled);
+            new(@"^\[(?:Merger|ffmpeg)\] Merging formats into ""(?<path>.+)""$", RegexOptions.Compiled);
         private static readonly Regex DestinationPattern =
-            new(@"^\[(?:download|ExtractAudio|VideoRemuxer|VideoConvertor|MoveFiles)\] Destination: (?<path>.+)$", RegexOptions.Compiled);
+            new(@"^\[(?:download|ExtractAudio|VideoRemuxer|VideoConvertor|MoveFiles|ffmpeg)\] (?:Converting video from \S+ to \S+, )?Destination: (?<path>.+)$", RegexOptions.Compiled);
         private static readonly Regex AlreadyDownloadedPattern =
-            new(@"^\[download\] (?<path>.+) has already been downloaded$", RegexOptions.Compiled);
+            new(@"^\[download\] (?<path>.+?) has already been downloaded(?: and merged)?$", RegexOptions.Compiled);
 
         private readonly IProgress<string> _inner;
         private readonly object _lock = new();

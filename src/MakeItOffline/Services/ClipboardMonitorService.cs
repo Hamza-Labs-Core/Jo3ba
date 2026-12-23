@@ -27,6 +27,9 @@ public class ClipboardMonitorService : IClipboardMonitorService
 
     public bool IsMonitoring { get; private set; }
 
+    /// <summary>Reads the clipboard's text; a test gives its own.</summary>
+    internal Func<Task<string?>>? ReadText { get; set; }
+
     // YouTube URL patterns
     private static readonly Regex YoutubeVideoRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/)([a-zA-Z0-9_-]{11})",
@@ -135,11 +138,17 @@ public class ClipboardMonitorService : IClipboardMonitorService
         return await CheckClipboardAsync();
     }
 
+    public async Task CheckOnFocusAsync()
+    {
+        if (IsMonitoring && !_settings.ContinuousMonitoring)
+            await CheckClipboardAsync();
+    }
+
     private async Task<UrlDetectionResult?> CheckClipboardAsync()
     {
         try
         {
-            var text = await GetClipboardTextAsync();
+            var text = await (ReadText ?? GetClipboardTextAsync)();
 
             if (string.IsNullOrWhiteSpace(text))
             {

@@ -180,6 +180,12 @@
                            Minimum="0" Maximum="100000" Increment="100" FormatString="0"
                            Value="{Binding Settings.Download.MaxComments}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.StoreComments}"
+                             Description="{DynamicResource Loc.Settings.Downloads.StoreCommentsDescription}"
+                             Keywords="comments database store keep info json">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StoreComments}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.StoreComments}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DubbedAudioTracks}"
                              Description="{DynamicResource Loc.Settings.Downloads.OtherLanguageSoundtracksTheCreator}"
                              Keywords="dub language audio track">

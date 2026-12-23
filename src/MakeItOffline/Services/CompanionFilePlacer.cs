@@ -101,7 +101,8 @@ public static class CompanionFilePlacer
     /// <summary>
     /// Moves or deletes the files next to <paramref name="videoPath"/> (<paramref name="companions"/>) as
     /// <paramref name="settings"/> say, and records the result in <paramref name="video"/>: a moved file's new path,
-    /// no path for a deleted one. Files already in a sub-folder stay where they are. A file that cannot be moved or
+    /// no path for a deleted one. Files already in a sub-folder, or in the folder the user gave their type, stay where they
+    /// are; "delete after the download" holds for the latter too. A file that cannot be moved or
     /// deleted stays next to the video, with a warning.
     /// </summary>
     public static IReadOnlyList<Placed> Arrange(Video video, string videoPath, IEnumerable<string> companions,
@@ -117,13 +118,13 @@ public static class CompanionFilePlacer
 
         foreach (var file in companions.ToList())
         {
-            if (KindOf(file) is not { } kind ||
-                !string.Equals(Path.GetDirectoryName(file), videoFolder, StringComparison.OrdinalIgnoreCase))
-            {
+            if (KindOf(file) is not { } kind)
                 continue;
-            }
 
             var placement = PlacementFor(kind, settings);
+            if (!string.Equals(Path.GetDirectoryName(file), videoFolder, StringComparison.OrdinalIgnoreCase) &&
+                !(placement == CompanionPlacement.DeleteAfterDownload && Data.SeparateFiles.Contains(video, file)))
+                continue;
             try
             {
                 if (placement == CompanionPlacement.SubFolder)
@@ -159,6 +160,7 @@ public static class CompanionFilePlacer
     private static void Record(Video video, string from, string? to, Kind kind)
     {
         bool Same(string? path) => string.Equals(path, from, StringComparison.OrdinalIgnoreCase);
+        video.SeparateFiles = Data.SeparateFiles.Map(video.SeparateFiles, path => Same(path) ? to : path);
         switch (kind)
         {
             case Kind.Thumbnail when Same(video.ThumbnailFilePath):
