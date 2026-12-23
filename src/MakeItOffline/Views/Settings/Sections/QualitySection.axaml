@@ -21,6 +21,15 @@
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T720p}" Tag="720p"/>
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T480p}" Tag="480p"/>
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T360p}" Tag="360p"/>
+                <!-- The less common ones after the usual ones -->
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T4320p8K}" Tag="4320p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T240p}" Tag="240p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T144p}" Tag="144p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T4320p60}" Tag="4320p60"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T2160p60}" Tag="2160p60"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1440p60}" Tag="1440p60"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1080p60}" Tag="1080p60"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T720p60}" Tag="720p60"/>
             </ComboBox>
         </settings:SettingRow>
 

@@ -198,6 +198,25 @@ public sealed class LivestreamFeedTests : IDisposable
         await service.Invoking(s => s.SetChannelFeedAsync(channel.Id, "not an address")).Should().ThrowAsync<ArgumentException>();
     }
 
+    [Theory]
+    [InlineData("https://www.youtube.com/channel/UCzzzzzzzzzzzzzzzzzzzzzz/videos", "UCzzzzzzzzzzzzzzzzzzzzzz")]
+    [InlineData("https://www.youtube.com/@another", null)]
+    [InlineData("https://www.youtube.com/@another/streams", null)]
+    [InlineData("https://www.youtube.com/@feed/streams", ChannelId)]
+    [InlineData("https://m.youtube.com/@Feed/", ChannelId)]
+    public async Task ChangingTheAddressToAnotherChannel_StopsReadingTheOldFeed(string address, string? expected)
+    {
+        _feed = AtomFeed();
+        var channel = await AddChannelAsync();
+        var service = Service();
+
+        await service.UpdateChannelUrlsAsync(channel.Id, [address]);
+        await service.CheckChannelForNewVideosWithDetailsAsync(channel.Id);
+
+        _feedsRead.Should().Equal(expected == null ? [] : [$"https://www.youtube.com/feeds/videos.xml?channel_id={expected}"]);
+        (await _channels.GetByIdAsync(channel.Id))!.ChannelId.Should().Be(expected, "without an ID in the address, a check fills it in");
+    }
+
     [Fact]
     public void Parse_IgnoresEntriesWithoutAWebAddress()
     {

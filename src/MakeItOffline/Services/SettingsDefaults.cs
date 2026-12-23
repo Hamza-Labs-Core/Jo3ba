@@ -264,6 +264,7 @@ public static class SettingsDefaults
     {
         target.LimitEnabled = defaults.LimitEnabled;
         target.LimitKbps = defaults.LimitKbps;
+        target.LimitIsForAllDownloads = defaults.LimitIsForAllDownloads;
         target.ScheduleEnabled = defaults.ScheduleEnabled;
         target.TimedLimitsEnabled = defaults.TimedLimitsEnabled;
         target.ScheduleStart = defaults.ScheduleStart;

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
@@ -42,6 +43,33 @@ public partial class LibraryViewModel
                         : Loc.F("Rename.RenamedWithFiles", result.Title, result.FilesRenamed)
                     : Loc.F("Rename.RenamedTo", result.Title));
             });
+    }
+
+    /// <summary>
+    /// "Download with name…" and "Download again with name…": asks for the file name, then queues the video with it. A
+    /// video that has a file keeps it until the new one is there. The name its file has already changes nothing.
+    /// </summary>
+    [RelayCommand]
+    private void DownloadWithName(Video? video)
+    {
+        if (video is not { CanDownloadWithName: true })
+            return;
+
+        var again = video.IsDownloaded;
+        var nameNow = again ? Path.GetFileNameWithoutExtension(video.FilePath) ?? string.Empty : string.Empty;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "DownloadWithName", VideoId = video.Id, video.Title, Again = again });
+        RenameDialog.Open(Loc.T(again ? "Library.DownloadAgainWithNameHeading" : "Library.DownloadWithNameHeading"), nameNow, null,
+            Loc.T(again ? "Library.DownloadAgainWithNameHint" : "Library.DownloadWithNameHint"), canRenameFile: false,
+            async (typed, _) =>
+            {
+                var name = ChosenFileName.Normalize(typed) ?? throw new RenameRefusedException(Loc.T("Rename.TypeAFileName"));
+                if (ChosenFileName.Validate(typed) is { } problem)
+                    throw new RenameRefusedException(problem);
+                if (name != nameNow)
+                    await QueueVideosAsync([video], again, name);
+            },
+            saveLabel: Loc.T(again ? "Library.DownloadAgain" : "Library.DownloadVideo"));
     }
 
     /// <summary>F2 in the video list: renames the chosen video.</summary>

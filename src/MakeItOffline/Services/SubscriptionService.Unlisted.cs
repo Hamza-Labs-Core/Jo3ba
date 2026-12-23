@@ -68,8 +68,9 @@ public partial class SubscriptionService
     /// they come from (<see cref="Video.Unlisted"/>); those in the library already are returned as any check does.
     /// "Stop after N known videos" is not used: without rows a failed download could not be found again behind them.
     /// </summary>
+    /// <param name="countFound">Counts each video that is not in the library; gives the limit when the check is to stop there.</param>
     private async Task<ChannelCheckResult> ListUnlistedAsync(Channel? channel, Playlist? playlist, Action<string>? output, CancellationToken cancellationToken,
-        CheckCommandLog? command = null)
+        CheckCommandLog? command = null, Func<string?>? countFound = null)
     {
         var name = channel?.Name ?? playlist!.Name;
         var folder = channel != null ? channel.LibraryFolderId : playlist!.LibraryFolderId;
@@ -160,6 +161,11 @@ public partial class SubscriptionService
 
                 result.NewVideos.Add(files.Switches.ForQueue(video, folder));
                 Log($"  {(existing == null ? "Not in the library" : "In the library, not downloaded")}: {entry.ID} - {entry.Title ?? "Untitled"}");
+                if (existing == null && StopsAtRunLimit(countFound, name, output == null ? null : line => { output(line); result.ToolOutput.Add(line); }) != null)
+                {
+                    result.StoppedEarly = true;
+                    break;
+                }
             }
 
             result.Success = true;

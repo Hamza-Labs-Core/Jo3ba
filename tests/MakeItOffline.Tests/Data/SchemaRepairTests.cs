@@ -43,6 +43,7 @@ public sealed class SchemaRepairTests : IDisposable
             await old.SaveChangesAsync();
             await old.Database.ExecuteSqlRawAsync("""
                 ALTER TABLE DownloadQueue DROP COLUMN IsRedownload;
+                ALTER TABLE DownloadQueue DROP COLUMN CheckOnly;
                 DROP TABLE RedownloadCopies;
                 """);
         }
@@ -50,6 +51,7 @@ public sealed class SchemaRepairTests : IDisposable
         await new DatabaseService(_path).InitializeAsync();
         await using var upgraded = Open();
         (await upgraded.DownloadQueue.SingleAsync()).IsRedownload.Should().BeFalse();
+        (await upgraded.DownloadQueue.SingleAsync()).CheckOnly.Should().BeFalse();
         upgraded.RedownloadCopies.Add(new RedownloadCopy { VideoId = 7, SetAside = [new SetAsideFile("a.mp4", "a.mp4.old")] });
         await upgraded.SaveChangesAsync();
         (await upgraded.RedownloadCopies.AsNoTracking().SingleAsync()).SetAside.Should().Equal(new SetAsideFile("a.mp4", "a.mp4.old"));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
@@ -33,8 +34,19 @@ public sealed record MetadataRefreshResult(int Refreshed, int Unavailable, int F
     public string Details => string.Join(Environment.NewLine, Lines.Prepend(Summary));
 }
 
+/// <summary>What reading the metadata from the files on disk did.</summary>
+public sealed record MetadataReloadResult(int Reloaded, int NotReloaded, IReadOnlyList<string> Lines)
+{
+    /// <summary>"Reloaded 48, 2 not reloaded".</summary>
+    public string Summary => NotReloaded > 0 ? $"Reloaded {Reloaded}, {NotReloaded} not reloaded" : $"Reloaded {Reloaded}";
+
+    /// <summary>The summary and what happened to each video, for the result panel.</summary>
+    public string Details => string.Join(Environment.NewLine, Lines.Prepend(Summary));
+}
+
 /// <summary>
-/// Refreshes the title, description, counts and thumbnail of videos without downloading them again.
+/// Refreshes the title, description, counts and thumbnail of videos without downloading them again, from the site or
+/// from the files saved with them.
 /// </summary>
 public interface IMetadataRefreshService
 {
@@ -44,6 +56,13 @@ public interface IMetadataRefreshService
     /// renamed, moved or downloaded again.
     /// </summary>
     Task<MetadataRefreshResult> RefreshAsync(IReadOnlyList<int> videoIds, string title, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads the videos' details from their .info.json files again, and the size and length from the video files
+    /// (Tartube's "Reload metadata"). Nothing is fetched and no file is changed, so it works offline and for a video that
+    /// is gone from the site. A video without an info file is left as it is.
+    /// </summary>
+    Task<MetadataReloadResult> ReloadFromFilesAsync(IReadOnlyList<int> videoIds, string title, CancellationToken cancellationToken = default);
 }
 
 public sealed class MetadataRefreshService : IMetadataRefreshService
@@ -56,6 +75,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly Func<string, string, Task<bool>> _saveThumbnail;
     private readonly Func<DateTime> _now;
+    private readonly Func<string, CancellationToken, Task<TimeSpan?>> _probeDuration;
     private readonly ILoggerService _logger;
 
     public MetadataRefreshService(IVideoRepository videos, ISubscriptionService subscriptions, DownloadService downloads, AppSettings settings)
@@ -71,7 +91,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         Action<OptionSet>? siteAccess,
         Func<string, IOperationLog>? operationLog,
         Func<string, string, Task<bool>>? saveThumbnail,
-        Func<DateTime>? now)
+        Func<DateTime>? now,
+        Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null)
     {
         _videos = videos;
         _subscriptions = subscriptions;
@@ -81,6 +102,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         _operationLog = operationLog ?? QueueOperationLog.Start;
         _saveThumbnail = saveThumbnail ?? DownloadThumbnailAsync;
         _now = now ?? (() => DateTime.Now);
+        _probeDuration = probeDuration ??
+            ((path, token) => new FfmpegHoverPreviewFrameExtractor().ProbeDurationAsync(path, settings.FFmpegPath, token));
         _logger = LoggerService.ForContext<MetadataRefreshService>();
     }
 
@@ -138,6 +161,143 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         log.Finish(failed == 0, result.Summary);
         _logger.LogInformation("Metadata refresh finished: {Title}, {Summary}", title, result.Summary);
         return result;
+    }
+
+    public async Task<MetadataReloadResult> ReloadFromFilesAsync(IReadOnlyList<int> videoIds, string title, CancellationToken cancellationToken = default)
+    {
+        using var activity = new LibraryActivity();
+        _logger.LogInformation("Metadata reload from files started: {Title}, Videos={Count}", title, videoIds.Count);
+        var log = _operationLog($"Reload metadata from files: {title}");
+        var lines = new List<string>();
+        var reloaded = 0;
+        try
+        {
+            for (var index = 0; index < videoIds.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                bool done;
+                string text;
+                try
+                {
+                    (done, text) = await ReloadOneAsync(videoIds[index], cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // One video must not keep the others from being reloaded
+                    _logger.LogError(ex, "Metadata not reloaded: VideoId={VideoId}", videoIds[index]);
+                    (done, text) = (false, $"Not reloaded, {ex.Message}: video {videoIds[index]}");
+                }
+
+                if (done)
+                    reloaded++;
+                lines.Add($"[{index + 1}/{videoIds.Count}] {text}");
+                log.Line(lines[^1]);
+                log.Progress(index + 1, videoIds.Count);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            var cancelled = new MetadataReloadResult(reloaded, lines.Count - reloaded, lines);
+            log.Finish(false, $"Cancelled. {cancelled.Summary}");
+            _logger.LogInformation("Metadata reload from files cancelled: {Title}, {Summary}", title, cancelled.Summary);
+            throw;
+        }
+
+        var result = new MetadataReloadResult(reloaded, lines.Count - reloaded, lines);
+        log.Finish(true, result.Summary);
+        _logger.LogInformation("Metadata reload from files finished: {Title}, {Summary}", title, result.Summary);
+        return result;
+    }
+
+    private async Task<(bool Reloaded, string Text)> ReloadOneAsync(int videoId, CancellationToken cancellationToken)
+    {
+        var video = await _videos.GetByIdAsync(videoId);
+        if (video == null)
+            return (false, $"Not in the library any more: {videoId}");
+
+        var path = VideoComments.FindInfoFile(video) ??
+            (string.IsNullOrEmpty(video.FilePath) ? null : CompanionFilePlacer.FindInfoJson(video.FilePath));
+        var bytes = path == null ? null : await VideoComments.ReadInfoFileAsync(path, cancellationToken);
+        var update = bytes == null ? null : ReadInfoFile(bytes);
+        if (update == null)
+        {
+            _logger.LogInformation("Metadata not reloaded: VideoId={VideoId}, InfoFile={InfoFile}", video.Id, path ?? "(none)");
+            return (false, path == null ? $"Not reloaded, no .info.json file: {video.Title}" : $"Not reloaded, could not read {path}: {video.Title}");
+        }
+
+        if (!IsAbout(video, bytes!))
+        {
+            _logger.LogWarning("Metadata not reloaded, the info file is of another video: VideoId={VideoId}, Url={Url}, InfoFile={InfoFile}", video.Id, video.Url, path!);
+            return (false, $"Not reloaded, {path} is of another video: {video.Title}");
+        }
+
+        long? size = null;
+        TimeSpan? duration = null;
+        if (!string.IsNullOrEmpty(video.FilePath) && new FileInfo(video.FilePath) is { Exists: true } file)
+        {
+            size = file.Length;
+            duration = await _probeDuration(video.FilePath, cancellationToken);
+        }
+
+        await _videos.UpdateMetadataAsync(video.Id, update with
+        {
+            FileSizeBytes = size,
+            Duration = duration ?? update.Duration,
+            CompanionFiles = [path!]
+        });
+        if (_settings.Download?.StoreComments == true && VideoComments.Read(bytes) is { Count: > 0 } comments)
+            await _videos.SaveCommentsAsync(video.Id, comments, cancellationToken);
+        _logger.LogInformation("Metadata reloaded: VideoId={VideoId}, InfoFile={InfoFile}, Size={Size}, Duration={Duration}",
+            video.Id, path!, (object?)size ?? "(no file)", (object?)duration ?? "(not measured)");
+        return (true, update.Title is { Length: > 0 } title && title != video.Title ? $"Reloaded: {video.Title} → {title}" : $"Reloaded: {video.Title}");
+    }
+
+    /// <summary>
+    /// Whether the info file can be this video's: files that were moved or renamed can lie next to another one. Only an
+    /// address, or the site's ID where the video's address holds it, tells; a video without an address may take any.
+    /// </summary>
+    internal static bool IsAbout(Video video, byte[] json)
+    {
+        if (!SubscriptionUrls.IsWebAddress(video.Url))
+            return true;
+
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        string? Text(string name) => document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? VideoComments.Text(value) : null;
+        var keys = new[] { Text("webpage_url"), Text("original_url") }.Where(SubscriptionUrls.IsWebAddress).Select(url => SubscriptionEntries.KeyOf(url!)).ToList();
+        if (Text("id") is { Length: > 0 } id && (keys.Count > 0 || DuplicateDetectionService.ExtractId(video.Url) != null))
+            keys.Add(id);
+        return keys.Count == 0 || keys.Contains(SubscriptionEntries.KeyOf(video.Url), StringComparer.Ordinal);
+    }
+
+    /// <summary>What an .info.json says about its video; null when it is not one.</summary>
+    internal static VideoMetadataUpdate? ReadInfoFile(byte[] json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            var info = document.RootElement;
+            if (info.ValueKind != JsonValueKind.Object)
+                return null;
+
+            string? Text(string name) => info.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? VideoComments.Text(value) : null;
+            double? Number(string name) => info.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
+
+            return new VideoMetadataUpdate
+            {
+                Title = Text("title"),
+                Description = Text("description"),
+                Uploader = Text("uploader") ?? Text("channel"),
+                UploadDate = VideoComments.ReadUploadDate(json),
+                Duration = Number("duration") is { } seconds and > 0 && seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null,
+                ViewCount = (long?)Number("view_count"),
+                LikeCount = (long?)Number("like_count"),
+                AgeLimit = (int?)Number("age_limit")
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>What a fetch of the video's details changes in the library.</summary>
@@ -228,12 +388,19 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     }
 
     /// <summary>
-    /// Writes the info file, thumbnail (and description) next to the video under its own name, replacing the old
-    /// ones. Returns the side files now there, or null when yt-dlp failed.
+    /// Writes the info file, thumbnail and description under the video's own name, replacing the old ones, as Settings →
+    /// Downloads → Saved with each video say: a file that is off there, or deleted after a download, is not written, and
+    /// one with a sub-folder goes there. Returns the side files now there, or null when yt-dlp failed.
     /// </summary>
     private async Task<IReadOnlyList<string>?> WriteSideFilesAsync(Video video, string? route, CancellationToken cancellationToken)
     {
-        var options = BuildSideFileOptions(video.FilePath!, _settings.Download?.WriteDescription ?? true);
+        var options = BuildSideFileOptions(video.FilePath!, _settings.Download);
+        if (!options.WriteInfoJson && !options.WriteThumbnail && !options.WriteDescription)
+        {
+            _logger.LogInformation("No side files to write, as Settings say: VideoId={VideoId}", video.Id);
+            return [];
+        }
+
         var separate = ReplaceSeparateFiles(options, video);
         VpnRoutes.Apply(options, _settings.VpnGateways, route);
         _siteAccess(options);
@@ -249,9 +416,23 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             return null;
         }
 
-        // A separately named thumbnail is recorded last: its picture is the one the library shows
-        return MisplacedVideoMover.CompanionFiles(video).Concat(separate.Where(File.Exists))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // Only what was written now is moved: other files next to the video stay as they are
+        var stem = Path.Combine(Path.GetDirectoryName(video.FilePath) ?? string.Empty, Path.GetFileNameWithoutExtension(video.FilePath)!);
+        var written = new List<string>();
+        if (options.WriteInfoJson)
+            written.Add(stem + ".info.json");
+        if (options.WriteThumbnail)
+            written.Add(stem + ".jpg");
+        if (options.WriteDescription)
+            written.Add(stem + ".description");
+        written = written.Where(File.Exists).ToList();
+        var placed = CompanionFilePlacer.Arrange(video, video.FilePath!, written, _settings.Download, _logger);
+        written = written.Select(file => placed.FirstOrDefault(p => p.From == file)?.To ?? file).ToList();
+
+        // The files written now are recorded last, and a separately named thumbnail after them: its picture is the one the library shows
+        separate = separate.Where(File.Exists).ToList();
+        return MisplacedVideoMover.CompanionFiles(video).Except(written.Concat(separate), StringComparer.OrdinalIgnoreCase)
+            .Concat(written).Concat(separate).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>
@@ -283,21 +464,27 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     /// <summary>
     /// yt-dlp options that write only the side files, next to <paramref name="videoFile"/> and under its name, so they
     /// replace the old ones in the layout the library relies on (Title.info.json, Title.jpg, Title.description).
+    /// Only the files <paramref name="settings"/> keep are written.
     /// </summary>
-    internal static OptionSet BuildSideFileOptions(string videoFile, bool writeDescription)
+    internal static OptionSet BuildSideFileOptions(string videoFile, DownloadSettings? settings)
     {
+        bool Keeps(CompanionFilePlacer.Kind kind, bool written) =>
+            written && CompanionFilePlacer.PlacementFor(kind, settings) != CompanionPlacement.DeleteAfterDownload;
+
+        var thumbnail = Keeps(CompanionFilePlacer.Kind.Thumbnail, settings?.WriteThumbnail ?? true);
         var folder = Path.GetDirectoryName(videoFile) ?? string.Empty;
         var name = Path.GetFileNameWithoutExtension(videoFile);
         var options = new OptionSet
         {
             SkipDownload = true,
-            WriteInfoJson = true,
-            WriteThumbnail = true,
-            ConvertThumbnails = "jpg",
-            WriteDescription = writeDescription,
+            WriteInfoJson = Keeps(CompanionFilePlacer.Kind.InfoJson, settings?.WriteInfoJson ?? true),
+            WriteThumbnail = thumbnail,
+            WriteDescription = Keeps(CompanionFilePlacer.Kind.Description, settings?.WriteDescription ?? true),
             // A "%" in the name would be read as a field of the template
             Output = Path.Combine(folder, EscapeTemplate(name) + ".%(ext)s")
         };
+        if (thumbnail)
+            options.ConvertThumbnails = "jpg";
         options.AddCustomOption("--force-overwrites", true);
         options.AddCustomOption("--encoding", "utf-8");
         options.AddCustomOption("--no-quiet", true);

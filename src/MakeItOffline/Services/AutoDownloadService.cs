@@ -36,31 +36,12 @@ public class AutoDownloadService
     }
 
     /// <summary>
-    /// Check all subscriptions and queue videos for auto-download
-    /// </summary>
-    public async Task<int> CheckAndQueueNewVideosAsync()
-    {
-        var queuedCount = 0;
-
-        try
-        {
-            // Check all subscriptions for new videos
-            var newVideos = await _subscriptionService.CheckAllSubscriptionsForNewVideosAsync();
-
-            // Queue videos using the overload that accepts a collection
-            queuedCount = await QueueVideosForAutoDownloadAsync(newVideos);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error checking for new videos");
-        }
-
-        return queuedCount;
-    }
-
-    /// <summary>
     /// Queue already-fetched videos for auto-download (used by BackgroundPollingService to avoid duplicate checks)
     /// </summary>
+    /// <remarks>
+    /// Their batch's time limit counts from now, not from the start of the checks: checks that take longer than the limit
+    /// would otherwise leave nothing to download, every time.
+    /// </remarks>
     public async Task<int> QueueVideosForAutoDownloadAsync(IEnumerable<Video> videos)
     {
         var queuedCount = 0;
@@ -133,7 +114,10 @@ public class AutoDownloadService
             }
 
             if (batch is { Count: > 0 })
-                queuedCount += (await _downloadQueue.AddBatchToQueueAsync(batch, limits)).Queued;
+            {
+                var queued = await _downloadQueue.AddBatchToQueueAsync(batch, limits);
+                queuedCount += queued.Queued;
+            }
 
             _logger.LogInformation("Queued {Count} videos for auto-download, Limits={Limits}", queuedCount, limits.Describe());
         }
@@ -215,29 +199,4 @@ public class AutoDownloadService
     private async Task<string?> GetChannelRouteAsync(Video video) => video.ChannelId is int channelId
         ? (await _subscriptionService.GetChannelByIdAsync(channelId))?.VpnRoute
         : null;
-
-    /// <summary>
-    /// Get statistics about auto-downloaded videos
-    /// </summary>
-    public async Task<AutoDownloadStats> GetStatsAsync()
-    {
-        var stats = await _subscriptionService.GetSubscriptionStatsAsync();
-
-        return new AutoDownloadStats
-        {
-            NewVideosToday = stats.NewVideosToday,
-            NewVideosThisWeek = stats.NewVideosThisWeek,
-            SubscriptionsWithAutoDownload = stats.SubscribedChannels // Simplified
-        };
-    }
-}
-
-/// <summary>
-/// Statistics about auto-download functionality
-/// </summary>
-public class AutoDownloadStats
-{
-    public int NewVideosToday { get; set; }
-    public int NewVideosThisWeek { get; set; }
-    public int SubscriptionsWithAutoDownload { get; set; }
 }

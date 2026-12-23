@@ -26,7 +26,6 @@ public class DatabaseBenchmarkTests : IDisposable
     private readonly MakeItOfflineDbContext _context;
     private readonly TestDbContextFactory _contextFactory;
     private readonly VideoRepository _repository;
-    private readonly VideoCacheService _cacheService;
     private readonly ITestOutputHelper _output;
 
     public DatabaseBenchmarkTests(ITestOutputHelper output)
@@ -45,8 +44,7 @@ public class DatabaseBenchmarkTests : IDisposable
         _context.Database.EnsureCreated();
         _contextFactory = new TestDbContextFactory(options);
 
-        _cacheService = new VideoCacheService();
-        _repository = new VideoRepository(_contextFactory, _cacheService);
+        _repository = new VideoRepository(_contextFactory);
     }
 
     public void Dispose()
@@ -185,30 +183,6 @@ public class DatabaseBenchmarkTests : IDisposable
     }
 
     [Fact]
-    public async Task GetTotalCountAsync_WithCache_ShouldBeInstantOnSecondCall()
-    {
-        // Arrange
-        await GenerateTestVideosAsync(1000);
-
-        // First call (cache miss)
-        await _repository.GetTotalCountAsync();
-
-        var stopwatch = Stopwatch.StartNew();
-
-        // Act - Second call (cache hit)
-        var count = await _repository.GetTotalCountAsync();
-
-        stopwatch.Stop();
-        var elapsedMs = stopwatch.ElapsedMilliseconds;
-
-        // Assert
-        count.Should().Be(1000);
-        elapsedMs.Should().BeLessThan(5, $"Cached count query took {elapsedMs}ms, should be < 5ms");
-
-        _output.WriteLine($"GetTotalCountAsync cached (1k videos): {elapsedMs}ms");
-    }
-
-    [Fact]
     public async Task GetPagedAsync_WithStatusFilter_ShouldUseCompositeIndex()
     {
         // Arrange
@@ -264,14 +238,14 @@ public class DatabaseBenchmarkTests : IDisposable
     }
 
     [Fact]
-    public async Task MultipleQueries_ShouldBenefitFromCaching()
+    public async Task RepeatedCounts_ShouldStayFast()
     {
         // Arrange
         await GenerateTestVideosAsync(1000);
 
         var stopwatch = Stopwatch.StartNew();
 
-        // Act - Multiple count queries (should hit cache after first)
+        // Act
         var count1 = await _repository.GetTotalCountAsync();
         var count2 = await _repository.GetTotalCountAsync();
         var count3 = await _repository.GetTotalCountAsync();
@@ -283,7 +257,7 @@ public class DatabaseBenchmarkTests : IDisposable
         count1.Should().Be(1000);
         count2.Should().Be(1000);
         count3.Should().Be(1000);
-        avgTimeMs.Should().BeLessThan(20, $"Average query time was {avgTimeMs:F2}ms, should be < 20ms with caching");
+        avgTimeMs.Should().BeLessThan(20, $"Average query time was {avgTimeMs:F2}ms, should be < 20ms");
 
         _output.WriteLine($"Average query time for 3 count calls: {avgTimeMs:F2}ms");
     }

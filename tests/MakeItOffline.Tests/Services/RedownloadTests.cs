@@ -182,6 +182,32 @@ public sealed class RedownloadTests : IAsyncLifetime
         (await EntryAsync()).FilePath.Should().Be(PathOf("Talk, renamed.webm"));
     }
 
+    [Fact]
+    public async Task ANameTypedForAWaitingDownload_ShouldNameItsFile_AndReplaceTheOldOne()
+    {
+        string? output = null;
+        _runner.DownloadHandler = (_, _, _, _, options) =>
+        {
+            output = options!.Output;
+            File.WriteAllText(PathOf("50% talk.mp4"), "the new copy!");
+            return Task.FromResult(new RunResult<string>(true, [], PathOf("50% talk.mp4")));
+        };
+        var queue = await QueueAsync(paused: true);
+        await queue.AddToQueueAsync(Url);
+
+        await queue.AddToQueueAsync(Url, DownloadPriority.Normal, null, null, null, false, null, new DownloadChoices(FileName: "50% talk", IsRedownload: true));
+
+        var item = queue.QueueItems.Should().ContainSingle().Which;
+        await using (var context = _factory.CreateDbContext())
+            (await context.DownloadQueue.SingleAsync()).FileName.Should().Be("50% talk", "it keeps the name after a restart");
+        await queue.ResumeAllAsync();
+        await TestWait.UntilAsync(() => item.Status == DownloadStatus.Complete);
+        await SettledAsync(item);
+        output.Should().Be(PathOf("50%% talk.%(ext)s"));
+        Directory.GetFiles(_folder).Should().Equal(PathOf("50% talk.mp4"));
+        (await EntryAsync()).FilePath.Should().Be(PathOf("50% talk.mp4"));
+    }
+
     [Theory]
     [InlineData(ArchivePlace.OneFile)]
     [InlineData(ArchivePlace.BesideVideos)]

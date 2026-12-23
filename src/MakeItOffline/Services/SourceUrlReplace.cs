@@ -153,8 +153,7 @@ public sealed class SourceUrlReplace
                 if (await context.Channels.FirstOrDefaultAsync(c => c.Id == item.Id) is not { } channel)
                     continue;
                 before.Add(new SourceUrls(SourceKind.Channel, channel.Id, channel.DisplayName, channel.AllUrls));
-                channel.Url = item.Urls[0];
-                channel.ExtraUrls = item.Urls.Count > 1 ? string.Join("\n", item.Urls.Skip(1)) : null;
+                ChannelTabs.SetAddresses(channel, item.Urls);
             }
             else
             {

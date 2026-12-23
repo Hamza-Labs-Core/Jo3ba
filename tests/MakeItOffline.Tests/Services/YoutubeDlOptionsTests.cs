@@ -246,6 +246,29 @@ public sealed class YoutubeDlOptionsTests : IDisposable
         progress.Should().Contain(p => Math.Abs(p - 0.42f) < 0.001f);
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("18", true)]
+    public async Task Download_ShouldPassAFormat_OnlyWhenThereIsOne(string? format, bool passed)
+    {
+        foreach (var ytDlp in new[] { false, true })
+        {
+            var runner = Runner(string.Empty);
+            if (ytDlp)
+            {
+                var program = Path.Combine(_folder, OperatingSystem.IsWindows() ? "yt-dlp.cmd" : "yt-dlp");
+                File.Copy(runner.YoutubeDLPath, program);
+                runner.YoutubeDLPath = program;
+            }
+
+            var options = Custom("-x");
+            options.Format = format;
+            await runner.RunVideoDownloadAsync("https://example.com/1", overrideOptions: options);
+
+            Given.Contains(" -f ", StringComparison.Ordinal).Should().Be(passed, Given);
+        }
+    }
+
     [Fact]
     public async Task Fetch_ShouldReadYoutubeDlsDetails()
     {

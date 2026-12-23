@@ -95,6 +95,12 @@ public interface IVideoRepository
     Task<Video?> GetByUrlAsync(string url);
 
     /// <summary>
+    /// Whether another video has its file in <paramref name="folder"/> under <paramref name="name"/> (without extension),
+    /// as a video or audio file of any kind.
+    /// </summary>
+    Task<bool> IsFileNameOfAnotherVideoAsync(string folder, string name, int videoId);
+
+    /// <summary>
     /// Compares the downloaded videos of a channel or playlist with its whole list on the site: those marked
     /// <see cref="Services.MissingVideoDetector.RemovedFromListReason"/> that are listed again lose the mark, and with
     /// <paramref name="markRemoved"/> those no longer listed get it.
@@ -339,6 +345,7 @@ public sealed record VideoMetadataUpdate
     public long? LikeCount { get; init; }
     public int? AgeLimit { get; init; }
     public long? ExpectedFileSizeBytes { get; init; }
+    public long? FileSizeBytes { get; init; }
     public string? ThumbnailUrl { get; init; }
     public string? ThumbnailFilePath { get; init; }
     public IReadOnlyList<string> CompanionFiles { get; init; } = [];

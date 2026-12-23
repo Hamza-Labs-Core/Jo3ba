@@ -50,6 +50,9 @@ public class DownloadQueueItem
     /// <summary>Downloads a library video again, in place of its old copy. Added by SchemaRepair.</summary>
     public bool IsRedownload { get; set; }
 
+    /// <summary>Only puts the video in the library with its details, and downloads nothing. Added by SchemaRepair.</summary>
+    public bool CheckOnly { get; set; }
+
     /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
     public int? SpeedLimitKbps { get; set; }
 

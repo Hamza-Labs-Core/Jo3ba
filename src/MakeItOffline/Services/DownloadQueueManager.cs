@@ -303,15 +303,22 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         await _queueLock.WaitAsync();
         try
         {
-            // Check for duplicates
-            if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly) is { } waiting)
+            // A video that waits only to be added to the library does not keep it from being downloaded: the download takes
+            // its place, or comes beside it when it stays out of the library itself
+            var same = QueueItems.Where(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly).ToList();
+            var addingOnly = choices.CheckOnly ? null
+                : same.FirstOrDefault(q => q.CheckOnly && !IsReserved(q) && q.Status != Models.DownloadStatus.Downloading);
+            if (same.FirstOrDefault(q => q != addingOnly) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
-                // Re-download of a video whose ordinary download does not run: that one downloads it again
-                if (choices.IsRedownload && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
+                // Re-download of a video whose ordinary download does not run, or a name typed for its file: that one
+                // downloads it again, or under that name
+                var fileName = ChosenFileName.Normalize(choices.FileName);
+                if ((choices.IsRedownload || fileName != null) && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
                     waiting.Status != Models.DownloadStatus.Downloading)
                 {
-                    waiting.IsRedownload = true;
+                    waiting.IsRedownload |= choices.IsRedownload;
+                    waiting.FileName = fileName ?? waiting.FileName;
                     await UpdateQueueItemAsync(waiting);
                 }
 
@@ -334,6 +341,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 FileName = ChosenFileName.Normalize(choices.FileName),
                 CustomDownloadId = string.IsNullOrWhiteSpace(choices.CustomDownloadId) ? null : choices.CustomDownloadId,
                 IsRedownload = choices.IsRedownload && !skipLibrary,
+                CheckOnly = choices.CheckOnly && !skipLibrary,
                 BatchId = batchId,
                 SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
@@ -351,10 +359,23 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             _logger.LogDebug("Queue item persisted to database: QueueId={QueueId}, DatabaseId={DatabaseId}",
                 queueItem.QueueId, dbItem.Id);
 
+            var place = -1;
             await RunOnUIThreadAsync(() =>
             {
-                QueueItems.Add(queueItem);
+                if (addingOnly != null && !skipLibrary)
+                    place = QueueItems.IndexOf(addingOnly);
+                if (place < 0)
+                    QueueItems.Add(queueItem);
+                else
+                    QueueItems[place] = queueItem;
             });
+            if (place >= 0)
+            {
+                if (await _queueRepository.GetByQueueIdAsync(addingOnly!.QueueId) is { } replaced)
+                    await _queueRepository.DeleteAsync(replaced.Id);
+                await ReorderQueuePositionsAsync();
+                _logger.LogInformation("{Url} was waiting only to be added to the library; it is downloaded instead", url);
+            }
 
             stopwatch.Stop();
 
@@ -409,12 +430,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst)
     {
-        var batch = new DownloadBatch(limits, UtcNow()) { IsQueueing = true };
-        _batches[batch.Id] = batch;
-        _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}, Running={Running}",
-            items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
-        await SaveBatchAsync(batch);
-
+        var batch = await OpenBatchAsync(limits, UtcNow());
         try
         {
             await addFirst(batch);
@@ -424,6 +440,24 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             _logger.LogError(ex, "Could not queue the recordings of batch {BatchId}", batch.Id);
         }
 
+        await AddToBatchAsync(batch, items);
+        await CloseBatchAsync(batch);
+        return batch;
+    }
+
+    public async Task<DownloadBatch> OpenBatchAsync(BatchLimits limits, DateTime startedUtc)
+    {
+        var batch = new DownloadBatch(limits, startedUtc) { IsQueueing = true };
+        _batches[batch.Id] = batch;
+        _logger.LogInformation("Batch started: BatchId={BatchId}, Limits={Limits}, Running={Running}",
+            batch.Id, limits.Describe(), limits.DescribeRunning());
+        await SaveBatchAsync(batch);
+        return batch;
+    }
+
+    public async Task AddToBatchAsync(DownloadBatch batch, IReadOnlyList<PendingDownload> items)
+    {
+        var limits = batch.Limits;
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)
         {
@@ -440,11 +474,17 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             }
         }
 
-        batch.IsQueueing = false;
-        _logger.LogInformation("Batch {BatchId} queued: {Queued} of {Count} videos", batch.Id, batch.Queued, items.Count);
-        await EnforceBatchLimitsAsync();
-        return batch;
+        _logger.LogInformation("Batch {BatchId}: {Count} more videos, {Queued} queued in all", batch.Id, items.Count, batch.Queued);
     }
+
+    public async Task CloseBatchAsync(DownloadBatch batch)
+    {
+        batch.IsQueueing = false;
+        await EnforceBatchLimitsAsync();
+    }
+
+    public string? LimitReached(DownloadBatch batch) =>
+        BatchLimiter.Reached(batch.Limits, ItemsOf(batch.Id), batch.StartedUtc, UtcNow(), batch.NotListed);
 
     private List<DownloadItem> ItemsOf(Guid batchId) => QueueItems.ToList().Where(q => q.BatchId == batchId).ToList();
 
@@ -1431,6 +1471,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             item.StartedDate = DateTime.UtcNow;
             item.Status = Models.DownloadStatus.Downloading;
             item.ProgressInfo = "Starting download...";
+            item.BatchDownloadsAtOnce = item.BatchId is Guid batchId && _batches.TryGetValue(batchId, out var batch) && batch.Limits.MaxAtOnce > 0
+                ? batch.Limits.MaxAtOnce
+                : null;
 
             await UpdateQueueItemAsync(item);
             _logger.LogDebug("Queue item status updated to Downloading: QueueId={QueueId}", item.QueueId);
@@ -1461,13 +1504,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
                 if (result && item.CheckedOnly)
                 {
-                    // "Always simulate": the video was checked. Nothing was downloaded, and nothing went wrong
+                    // "Always simulate", or only added to the library: the video was checked. Nothing was downloaded, and nothing went wrong
                     stopwatch.Stop();
                     item.Status = Models.DownloadStatus.Cancelled;
                     item.CompletedDate = DateTime.UtcNow;
                     item.RetryCount = attempt - 1;
                     item.NextRetryAt = null;
-                    _logger.LogInformation("Download only checked its video (Always simulate): Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
+                    _logger.LogInformation("Download only checked its video: Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
                     break;
                 }
 
@@ -1702,6 +1745,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             AutoSubtitles = item.AutoSubtitles,
             CustomDownloadId = item.CustomDownloadId,
             IsRedownload = item.IsRedownload,
+            CheckOnly = item.CheckOnly,
             SpeedLimitKbps = item.SpeedLimitKbps,
             BatchId = item.BatchId,
             Title = item.Title,
@@ -1733,6 +1777,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
         dbItem.IsRedownload = item.IsRedownload;
+        dbItem.CheckOnly = item.CheckOnly;
+        dbItem.FileName = item.FileName;
         dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
         await _queueRepository.UpdateAsync(dbItem);
@@ -1767,6 +1813,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             AutoSubtitles = dbItem.AutoSubtitles,
             CustomDownloadId = dbItem.CustomDownloadId,
             IsRedownload = dbItem.IsRedownload,
+            CheckOnly = dbItem.CheckOnly,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,

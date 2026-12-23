@@ -46,6 +46,12 @@ public sealed record IpVersionOption(IpVersion Version, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>What the speed limits are for, as the Settings list shows it.</summary>
+public sealed record SpeedLimitScopeOption(bool AllDownloads, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>A choice of days for the timed limits, as the Settings list shows it.</summary>
 public sealed record TimedLimitDaysOption(TimedLimitDays Days, string Label)
 {
@@ -391,6 +397,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedIpVersion));
         OnPropertyChanged(nameof(SelectedGeoBypass));
         OnPropertyChanged(nameof(SelectedTimedLimitDays));
+        OnPropertyChanged(nameof(SelectedSpeedLimitScope));
         OnPropertyChanged(nameof(UsesGeoBypassCountry));
         OnPropertyChanged(nameof(UsesGeoBypassIpBlock));
         Mirrors.RefreshFromSettings();
@@ -1071,6 +1078,29 @@ public partial class SettingsViewModel : ViewModelBase
 
             Settings.Network.IpVersion = value.Version;
             _logger.LogInformation("IP version changed to {IpVersion}", value.Version);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<SpeedLimitScopeOption> SpeedLimitScopes { get; } =
+    [
+        new(false, Loc.T("Settings.Network.LimitForEach")),
+        new(true, Loc.T("Settings.Network.LimitForAll"))
+    ];
+
+    /// <summary>Whether the speed limits are for each download or for all of them together.</summary>
+    public SpeedLimitScopeOption SelectedSpeedLimitScope
+    {
+        get => SpeedLimitScopes.First(s => s.AllDownloads == Settings.Bandwidth.LimitIsForAllDownloads);
+        set
+        {
+            if (value == null || value.AllDownloads == Settings.Bandwidth.LimitIsForAllDownloads)
+            {
+                return;
+            }
+
+            Settings.Bandwidth.LimitIsForAllDownloads = value.AllDownloads;
+            _logger.LogInformation("Speed limits are for all downloads together: {AllDownloads}", value.AllDownloads);
             OnPropertyChanged();
         }
     }
