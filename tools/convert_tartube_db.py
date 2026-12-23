@@ -448,7 +448,7 @@ class TartubeConverter:
 
             # DON'T use prepare_export() - it returns incomplete data
             # Use manual extraction to get ALL fields from __dict__
-            # This ensures we capture thumbnails, dl_flag, and all metadata
+            # This ensures we capture dl_flag, the description and all metadata
 
             # Fallback: manual extraction with ALL important fields
             obj_dict = {
@@ -493,12 +493,6 @@ class TartubeConverter:
                     obj_dict['file_name'] = getattr(obj, 'file_name', None)
                 if 'file_ext' not in obj_dict:
                     obj_dict['file_ext'] = getattr(obj, 'file_ext', None)
-                if 'file_dir' not in obj_dict:
-                    obj_dict['file_dir'] = getattr(obj, 'file_dir', None)
-
-                # Ensure thumbnail
-                if 'thumbnail' not in obj_dict:
-                    obj_dict['thumbnail'] = getattr(obj, 'thumbnail', None)
 
             self._update_stats(obj_type)
             return obj_dict

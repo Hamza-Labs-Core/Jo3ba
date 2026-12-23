@@ -76,7 +76,8 @@ public class ImportOptions
     public string? TartubeDownloadsPath { get; set; }
 
     /// <summary>
-    /// If true, skip channels/playlists/videos that already exist (by URL)
+    /// If true, channels/playlists/videos that already exist (by URL) are kept as they are; only what a video lacks
+    /// (description, uploader, file, timestamps) is filled in.
     /// If false, update existing entries with new data
     /// </summary>
     public bool SkipDuplicates { get; set; } = true;
@@ -92,11 +93,6 @@ public class ImportOptions
     /// If true, mark all imported channels as subscribed
     /// </summary>
     public bool MarkChannelsAsSubscribed { get; set; } = true;
-
-    /// <summary>
-    /// If true, enable auto-download for imported channels (if they had it in Tartube)
-    /// </summary>
-    public bool PreserveAutoDownloadSettings { get; set; } = false;
 
     /// <summary>
     /// If true, import playlists

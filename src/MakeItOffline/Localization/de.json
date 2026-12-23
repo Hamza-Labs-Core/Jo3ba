@@ -1157,7 +1157,6 @@
   "ImportWizard.ImportFavouritesBookmarksWatchLater": "Favoriten, Lesezeichen, Später ansehen und Archiv-Markierungen importieren",
   "ImportWizard.ImportVideos": "Videos importieren",
   "ImportWizard.ImportPlaylists": "Playlists importieren",
-  "ImportWizard.PreserveTartubeAutoDownloadSettings": "Tartube-Einstellungen für automatischen Download übernehmen",
   "ImportWizard.MarkAllChannelsAsSubscribed": "Alle Kanäle als abonniert markieren",
   "ImportWizard.SkipDuplicatesDonTImport": "Duplikate überspringen (vorhandene Kanäle/Videos nicht importieren)",
   "ImportWizard.UsedToValidateDownloadedFiles": "💡 Dient zur Prüfung heruntergeladener Dateien. Netzwerkpfade werden unterstützt (SMB-, NFS-, GVFS-Mounts)",

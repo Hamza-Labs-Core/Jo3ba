@@ -1157,7 +1157,6 @@
   "ImportWizard.ImportFavouritesBookmarksWatchLater": "Importer favoris, signets, à regarder plus tard et archives",
   "ImportWizard.ImportVideos": "Importer les vidéos",
   "ImportWizard.ImportPlaylists": "Importer les playlists",
-  "ImportWizard.PreserveTartubeAutoDownloadSettings": "Conserver les réglages de téléchargement automatique de Tartube",
   "ImportWizard.MarkAllChannelsAsSubscribed": "Marquer toutes les chaînes comme suivies",
   "ImportWizard.SkipDuplicatesDonTImport": "Ignorer les doublons (ne pas importer les chaînes/vidéos existantes)",
   "ImportWizard.UsedToValidateDownloadedFiles": "💡 Sert à valider les fichiers téléchargés. Chemins réseau acceptés (montages SMB, NFS, GVFS)",

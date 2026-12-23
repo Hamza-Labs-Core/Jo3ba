@@ -45,9 +45,6 @@ public partial class ImportWizardViewModel : ViewModelBase
     private bool _markChannelsAsSubscribed = true;
 
     [ObservableProperty]
-    private bool _preserveAutoDownloadSettings = false;
-
-    [ObservableProperty]
     private bool _importPlaylists = true;
 
     [ObservableProperty]
@@ -402,7 +399,6 @@ public partial class ImportWizardViewModel : ViewModelBase
             TartubeDownloadsPath = string.IsNullOrWhiteSpace(TartubeDownloadsPath) ? null : TartubeDownloadsPath,
             SkipDuplicates = SkipDuplicates,
             MarkChannelsAsSubscribed = MarkChannelsAsSubscribed,
-            PreserveAutoDownloadSettings = PreserveAutoDownloadSettings,
             ImportPlaylists = ImportPlaylists,
             ImportVideos = ImportVideos,
             ImportUserMarks = ImportUserMarks,

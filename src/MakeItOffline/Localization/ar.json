@@ -1157,7 +1157,6 @@
   "ImportWizard.ImportFavouritesBookmarksWatchLater": "استيراد علامات المفضلة والإشارات المرجعية والمشاهدة لاحقًا والأرشيف",
   "ImportWizard.ImportVideos": "استيراد الفيديوهات",
   "ImportWizard.ImportPlaylists": "استيراد قوائم التشغيل",
-  "ImportWizard.PreserveTartubeAutoDownloadSettings": "الحفاظ على إعدادات التنزيل التلقائي في Tartube",
   "ImportWizard.MarkAllChannelsAsSubscribed": "تعليم كل القنوات كمشترك بها",
   "ImportWizard.SkipDuplicatesDonTImport": "تخطي المكررات (عدم استيراد القنوات والفيديوهات الموجودة)",
   "ImportWizard.UsedToValidateDownloadedFiles": "💡 يُستخدم للتحقق من الملفات المنزّلة. يدعم مسارات الشبكة (SMB وNFS وGVFS)",
