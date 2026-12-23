@@ -3557,7 +3557,7 @@
                   <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Source}" HorizontalAlignment="Stretch"
                             ItemsSource="{Binding SourceChoices}" SelectedIndex="{Binding SourceIndex}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="4" IsEnabled="{Binding UsesOptions}">
+                <StackPanel Grid.Column="1" Spacing="4" IsEnabled="{Binding CanChooseOutput}">
                   <TextBlock Text="{DynamicResource Loc.ConvertVideoDialog.Output}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                   <ComboBox AutomationProperties.Name="{DynamicResource Loc.ConvertVideoDialog.Output}" HorizontalAlignment="Stretch"
                             ItemsSource="{Binding OutputChoices}" SelectedIndex="{Binding OutputIndex}" />

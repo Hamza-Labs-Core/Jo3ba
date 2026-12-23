@@ -144,6 +144,20 @@ public sealed class ConversionCommandTests(ITestOutputHelper log)
         One(set).Should().Be("-c:v libx264 -crf 23 -an");
     }
 
+    [Theory]
+    [InlineData(FFmpegOutput.Media)]
+    [InlineData(FFmpegOutput.Gif)]
+    public void AThumbnail_OnlyBecomesAPicture(FFmpegOutput chosen)
+    {
+        var set = H264();
+        set.AdditionalArgs = null;
+        set.Output = chosen;
+        set.Source = FFmpegSource.Thumbnail;
+
+        set.FileNameFor("talk.png").Should().Be("talk_png.png");
+        One(set, "png").Should().Be("-frames:v 1 -update 1");
+    }
+
     // ===== With FFmpeg itself, where it is installed =====
 
     public static TheoryData<string, FFmpegOptionSet, string, string?> RealConversions()

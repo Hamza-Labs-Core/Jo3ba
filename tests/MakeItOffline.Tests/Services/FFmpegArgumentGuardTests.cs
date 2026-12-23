@@ -26,6 +26,7 @@ public sealed class FFmpegArgumentGuardTests
     [InlineData("-ss 00:01:30 -t 12.5 -r 30000/1001 -s 1280x720 -aspect 16:9")]
     [InlineData("-metadata title=Lecture -metadata:s:a:0 language=eng -c:s copy")]
     [InlineData("-maxrate 2.5M -bufsize 5M -strict -2 -ac 2 -ar 48000 -f matroska")]
+    [InlineData("-af loudnorm -v quiet")]
     [InlineData("-rc vbr -cq 23 -multipass fullres -spatial-aq 1")]
     public void EncodingArguments_MayTravel(string? arguments) =>
         FFmpegArgumentGuard.Refused(arguments).Should().BeEmpty();
@@ -61,6 +62,8 @@ public sealed class FFmpegArgumentGuardTests
     [InlineData("-x264-params ref=4:qpfile=x", "-x264-params ref=4:qpfile=x")]
     [InlineData("-x265-params csv=x.bat", "-x265-params csv=x.bat")]
     [InlineData("-x265-params recon=x.bat", "-x265-params recon=x.bat")]
+    [InlineData("-af loudnorm=-24:7:-2:0:0:99:-70:0:true:false:json:../../evil.bat", "-af loudnorm=-24:7:-2:0:0:99:-70:0:true:false:json:../../evil.bat")]
+    [InlineData("-af loudnorm=I=-24:evil.bat", "-af loudnorm=I=-24:evil.bat")]
     // Addresses and devices
     [InlineData("-f mpegts tcp://example.com:80", "tcp://example.com:80")]
     [InlineData("-init_hw_device opencl", "-init_hw_device opencl")]

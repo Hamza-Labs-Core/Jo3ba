@@ -65,6 +65,11 @@ internal static class SavedOptionFiles
         return candidate;
     }
 
+    /// <summary>Whether <paramref name="name"/> is one <see cref="AvailableName"/> made of <paramref name="original"/>: "Name (2)".</summary>
+    private static bool IsNumbered(string name, string original) =>
+        name.Length > original.Length && name.StartsWith(original, StringComparison.OrdinalIgnoreCase) &&
+        Regex.IsMatch(name[original.Length..], @"\A \([0-9]{1,9}\)\z");
+
     /// <summary>
     /// The custom download as a file, with its profile and mirror. Without <paramref name="profileOptions"/> or
     /// <paramref name="mirrorOptions"/> only their names are in it, as earlier versions wrote it.
@@ -147,7 +152,9 @@ internal static class SavedOptionFiles
             }
 
             var sameName = existing.Where(p => string.Equals(p.Name, wanted.Name, StringComparison.OrdinalIgnoreCase)).ToList();
-            var same = sameName.FirstOrDefault(p => ProfilePortabilityService.SameOptions(p, wanted));
+            // Also one that an earlier import added beside another of this name
+            var candidates = sameName.Concat(existing.Where(p => IsNumbered(p.Name, wanted.Name))).ToList();
+            var same = candidates.FirstOrDefault(p => ProfilePortabilityService.SameOptions(p, wanted));
             if (same == null)
             {
                 string? leftOut;
@@ -160,12 +167,18 @@ internal static class SavedOptionFiles
                     throw new InvalidDataException(Loc.F("OptionFile.ProfileRefused", data.Profile!, ex.Message));
                 }
 
-                var name = wanted.Name;
-                wanted.Name = AvailableName(name, existing.Select(p => p.Name));
-                same = await profiles.CreateProfileAsync(wanted);
-                notes.Add(sameName.Count == 0
-                    ? Loc.F("OptionFile.ProfileAdded", same.Name)
-                    : Loc.F("OptionFile.ProfileAddedBeside", name, same.Name));
+                // An earlier import left the same out
+                same = candidates.FirstOrDefault(p => ProfilePortabilityService.SameOptions(p, wanted));
+                if (same == null)
+                {
+                    var name = wanted.Name;
+                    wanted.Name = AvailableName(name, existing.Select(p => p.Name));
+                    same = await profiles.CreateProfileAsync(wanted);
+                    notes.Add(sameName.Count == 0
+                        ? Loc.F("OptionFile.ProfileAdded", same.Name)
+                        : Loc.F("OptionFile.ProfileAddedBeside", name, same.Name));
+                }
+
                 if (leftOut != null)
                     notes.Add(leftOut);
             }

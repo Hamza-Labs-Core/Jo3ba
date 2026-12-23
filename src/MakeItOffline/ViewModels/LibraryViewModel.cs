@@ -326,7 +326,8 @@ public partial class LibraryViewModel : ViewModelBase
         {
             FinishConversion = async (video, input, output, options) =>
             {
-                var problems = await new ConvertedOriginals(_contextFactory, new FileTrash(_logger), _logger).FinishAsync(video, input, output, options);
+                var problems = await new ConvertedOriginals(_contextFactory, new FileTrash(_logger), _logger, GetDownloadFolder)
+                    .FinishAsync(video, input, output, options);
                 if (options.DeletesOriginal() || options.RenameThumbnail)
                     await RefreshAsync();
                 return problems;

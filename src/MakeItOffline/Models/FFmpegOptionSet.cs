@@ -92,8 +92,15 @@ public sealed class FFmpegOptionSet
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public FFmpegSource Source { get; set; }
 
+    /// <summary>What is made; from a thumbnail always a picture, whatever is set (as in Tartube).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public FFmpegOutput Output { get; set; }
+    public FFmpegOutput Output
+    {
+        get => Source == FFmpegSource.Thumbnail ? FFmpegOutput.Thumbnail : _output;
+        set => _output = value;
+    }
+
+    private FFmpegOutput _output;
 
     /// <summary>The extension of the new file; empty is the one of what is made.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

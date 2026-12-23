@@ -50,11 +50,6 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveOptionSetCommand))]
     private string _optionSetName = string.Empty;
 
-    /// <summary>The name the converted file will get, without its folder.</summary>
-    public string OutputNameExample => string.IsNullOrWhiteSpace(SourceFilePath)
-        ? string.Empty
-        : Path.GetFileName(FileNameFor(_targets.Count > 0 && InputOf(_targets[0]) is { Length: > 0 } input ? input : SourceFilePath));
-
     /// <summary>The saved option set that is chosen, or null for a built-in preset.</summary>
     public FFmpegOptionSet? SelectedOptionSet => SelectedPreset == null || Presets.IndexOf(SelectedPreset) < BuiltInCount
         ? null
@@ -122,6 +117,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         _selectedPreset = Presets.First();
         OptimisationChoices = MakeOptimisationChoices();
         ShowOptions(OptionsOf(_selectedPreset));
+        UpdatePreview();
     }
 
     partial void OnSelectedPresetChanged(ConversionPreset value)
@@ -283,10 +279,14 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         var video = videos[0];
         _targets = videos;
         TargetVideoTitle = videos.Count == 1 ? video.Title : Loc.F("ConvertVideoDialog.VideosTarget", videos.Count);
-        SourceFilePath = video.FilePath ?? string.Empty;
-        LoadOptionSets();
-        SelectedPreset = Presets.First();
-        ShowOptions(OptionsOf(SelectedPreset));
+        ChangeSeveral(() =>
+        {
+            SourceFilePath = video.FilePath ?? string.Empty;
+            LoadOptionSets();
+            SelectedPreset = Presets.First();
+            ShowOptions(OptionsOf(SelectedPreset));
+        });
+        UpdatePreview();
         OptionSetName = string.Empty;
         Progress = 0;
         StatusText = string.IsNullOrWhiteSpace(SourceFilePath)
@@ -320,6 +320,9 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
     private string FileNameFor(string inputPath) => CurrentOptions(string.Empty).FileNameFor(inputPath);
 
+    /// <summary>Keeps the library from being switched while it is used; replaced in tests.</summary>
+    internal LibraryActivityTracker Activity { get; set; } = LibraryActivityTracker.Global;
+
     private bool CanStartConversion() => !IsConverting && !string.IsNullOrWhiteSpace(SourceFilePath);
 
     [RelayCommand(CanExecute = nameof(CanStartConversion))]
@@ -342,6 +345,8 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
 
         var preset = PresetToRun(set);
 
+        // The library can't be switched until the original and the thumbnail are done, too
+        using var activity = Activity.Enter();
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
         if (_targets.Count > 1)

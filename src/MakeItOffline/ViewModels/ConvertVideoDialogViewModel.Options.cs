@@ -55,7 +55,7 @@ public partial class ConvertVideoDialogViewModel
     public IReadOnlyList<OptimisationChoice> OptimisationChoices { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDeleteOriginal))]
+    [NotifyPropertyChangedFor(nameof(CanDeleteOriginal), nameof(CanChooseOutput))]
     private int _sourceIndex;
 
     [ObservableProperty]
@@ -112,11 +112,14 @@ public partial class ConvertVideoDialogViewModel
     private bool _deleteOriginal;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesOptions), nameof(MakesMedia), nameof(MakesGif), nameof(MakesVideo), nameof(CanOptimise))]
+    [NotifyPropertyChangedFor(nameof(UsesOptions), nameof(CanChooseOutput), nameof(MakesMedia), nameof(MakesGif), nameof(MakesVideo), nameof(CanOptimise))]
     private bool _onlyAdditionalArgs;
 
     /// <summary>The options of the window are used, and not only the additional arguments.</summary>
     public bool UsesOptions => !OnlyAdditionalArgs;
+
+    /// <summary>A thumbnail only becomes another picture.</summary>
+    public bool CanChooseOutput => UsesOptions && Source == FFmpegSource.Video;
 
     public bool MakesMedia => UsesOptions && Output == FFmpegOutput.Media;
 
@@ -133,20 +136,45 @@ public partial class ConvertVideoDialogViewModel
     /// <summary>Not after only a picture was taken from the video.</summary>
     public bool CanDeleteOriginal => Source == FFmpegSource.Thumbnail || Output != FFmpegOutput.Thumbnail;
 
+    /// <summary>The name the converted file will get, without its folder.</summary>
+    public string OutputNameExample { get; private set; } = string.Empty;
+
     /// <summary>The FFmpeg command of the options as they are now, for the first video.</summary>
-    public string CommandPreview
+    public string CommandPreview { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Makes both texts again, with the new name computed once: a slow expression for the name takes up to a quarter
+    /// of a second each time.
+    /// </summary>
+    private void UpdatePreview()
     {
-        get
+        if (SelectedPreset == null)
+            return;
+        var set = CurrentOptions(SelectedPreset.Name);
+        var input = Path.GetFileName(_targets.Count > 0 ? InputOf(_targets[0]) : SourceFilePath);
+        if (string.IsNullOrEmpty(input))
+            input = Source == FFmpegSource.Thumbnail ? "thumbnail.jpg" : "video.mp4";
+        var name = set.FileNameFor(input);
+        OutputNameExample = string.IsNullOrWhiteSpace(SourceFilePath) ? string.Empty : name;
+        CommandPreview = FFmpegOptionProblems.Of(set) ?? ConversionCommand.Describe(PresetToRun(set), input, name);
+        base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(OutputNameExample)));
+        base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(CommandPreview)));
+    }
+
+    private bool _changingSeveral;
+
+    /// <summary>Changes several options without making the texts each time; the caller makes them afterwards.</summary>
+    private void ChangeSeveral(Action change)
+    {
+        var before = _changingSeveral;
+        _changingSeveral = true;
+        try
         {
-            if (SelectedPreset == null)
-                return string.Empty;
-            var set = CurrentOptions(SelectedPreset.Name);
-            if (FFmpegOptionProblems.Of(set) is { } problem)
-                return problem;
-            var input = Path.GetFileName(_targets.Count > 0 ? InputOf(_targets[0]) : SourceFilePath);
-            if (string.IsNullOrEmpty(input))
-                input = Source == FFmpegSource.Thumbnail ? "thumbnail.jpg" : "video.mp4";
-            return ConversionCommand.Describe(PresetToRun(set), input, set.FileNameFor(input));
+            change();
+        }
+        finally
+        {
+            _changingSeveral = before;
         }
     }
 
@@ -155,7 +183,8 @@ public partial class ConvertVideoDialogViewModel
 
     private FFmpegSource Source => SourceIndex == 1 ? FFmpegSource.Thumbnail : FFmpegSource.Video;
 
-    private FFmpegOutput Output => Enum.IsDefined((FFmpegOutput)OutputIndex) ? (FFmpegOutput)OutputIndex : FFmpegOutput.Media;
+    private FFmpegOutput Output => Source == FFmpegSource.Thumbnail ? FFmpegOutput.Thumbnail
+        : Enum.IsDefined((FFmpegOutput)OutputIndex) ? (FFmpegOutput)OutputIndex : FFmpegOutput.Media;
 
     private string? VideoEncoder => VideoEncoderIndex > 0 ? FFmpegOptionSet.VideoEncoders[VideoEncoderIndex - 1] : SelectedPreset?.VideoCodec;
 
@@ -176,8 +205,8 @@ public partial class ConvertVideoDialogViewModel
         ];
     }
 
-    /// <summary>Fills the options from a saved set, or from a built-in preset.</summary>
-    private void ShowOptions(FFmpegOptionSet set)
+    /// <summary>Fills the options from a saved set, or from a built-in preset; without <see cref="UpdatePreview"/>.</summary>
+    private void ShowOptions(FFmpegOptionSet set) => ChangeSeveral(() =>
     {
         SourceIndex = (int)set.Source;
         OutputIndex = (int)set.Output;
@@ -202,7 +231,7 @@ public partial class ConvertVideoDialogViewModel
         RenameThumbnail = set.RenameThumbnail;
         DeleteOriginal = set.DeleteOriginal;
         OnlyAdditionalArgs = set.OnlyAdditionalArgs;
-    }
+    });
 
     /// <summary>The preset with every option as it is now, as a set named <paramref name="name"/>.</summary>
     private FFmpegOptionSet CurrentOptions(string name)
@@ -260,6 +289,10 @@ public partial class ConvertVideoDialogViewModel
         ? Loc.T("ConvertVideoDialog.NoThumbnail")
         : Loc.F("ConvertVideoDialog.SourceFileWasNotFound", input);
 
+    /// <summary>A thumbnail only becomes a picture; back at the video, the choice starts at the preset's output.</summary>
+    partial void OnSourceIndexChanged(int value) =>
+        ChangeSeveral(() => OutputIndex = (int)(Source == FFmpegSource.Thumbnail ? FFmpegOutput.Thumbnail : FFmpegOutput.Media));
+
     /// <summary>
     /// A built-in preset's own arguments are for its encoder: they go when something else is made, and come back.
     /// </summary>
@@ -269,24 +302,25 @@ public partial class ConvertVideoDialogViewModel
         if (IsOptionSetSelected || own.Length == 0)
             return;
         if (Output == FFmpegOutput.Media && AdditionalArgs.Length == 0)
-            AdditionalArgs = own;
+            ChangeSeveral(() => AdditionalArgs = own);
         else if (Output != FFmpegOutput.Media && AdditionalArgs == own)
-            AdditionalArgs = string.Empty;
+            ChangeSeveral(() => AdditionalArgs = string.Empty);
     }
 
     private static readonly HashSet<string> NotOptions =
     [
         nameof(CommandPreview), nameof(OutputNameExample), nameof(IsOpen), nameof(IsConverting), nameof(Progress), nameof(StatusText),
-        nameof(IsError), nameof(OutputFilePath), nameof(HasOutputFile), nameof(OptionSetName), nameof(TargetVideoTitle)
+        nameof(IsError), nameof(OutputFilePath), nameof(HasOutputFile), nameof(OptionSetName), nameof(TargetVideoTitle),
+        // These follow from another property, which changes with them
+        nameof(PresetSummary), nameof(SelectedOptionSet), nameof(IsOptionSetSelected), nameof(MakesMedia), nameof(MakesGif), nameof(MakesVideo),
+        nameof(CanOptimise), nameof(CanDeleteOriginal), nameof(CanChooseOutput), nameof(IsTwoPass), nameof(UsesOptions)
     ];
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.PropertyName == null || NotOptions.Contains(e.PropertyName))
-            return;
-        base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(OutputNameExample)));
-        base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(CommandPreview)));
+        if (!_changingSeveral && e.PropertyName != null && !NotOptions.Contains(e.PropertyName))
+            UpdatePreview();
     }
 
     private static string? Text(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

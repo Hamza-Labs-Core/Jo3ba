@@ -193,4 +193,13 @@ public sealed class SavedOptionFilesTests
         var json = $$"""{"Format":"jo3ba-options-1","FFmpeg":{"Name":"Example",{{setting}}} }""";
         FluentActions.Invoking(() => SavedOptionFiles.ImportFFmpeg(json, new AppSettings())).Should().Throw<InvalidDataException>();
     }
+
+    [Fact]
+    public void FFmpeg_ImportedThumbnailSets_MakeAPicture()
+    {
+        const string json = """{"Format":"jo3ba-options-1","FFmpeg":{"Name":"Example","Output":1,"Source":1,"DeleteOriginal":true} }""";
+        SavedOptionFiles.ImportFFmpeg(json, new AppSettings()).Output.Should().Be(FFmpegOutput.Thumbnail);
+        System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{"FFmpegOptionSets":[{"Name":"Saved","Source":1}]}""")!
+            .FFmpegOptionSets.Single().Output.Should().Be(FFmpegOutput.Thumbnail);
+    }
 }

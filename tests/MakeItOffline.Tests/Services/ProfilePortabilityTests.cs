@@ -299,4 +299,109 @@ public class ProfilePortabilityTests : IDisposable
         set.MirrorId.Should().Be(Mirror.Id);
         notes.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("-4oC:/elsewhere/x.%(ext)s", "-o")]
+    [InlineData("--no-mtime -4PC:/elsewhere", "-P")]
+    [InlineData("-46xo%(title)s", "-o")]
+    [InlineData("-6U", "-U")]
+    [InlineData("--no-mtime http://evil.example/x.mp4", "http://evil.example/x.mp4")]
+    [InlineData("--no-mtime=http://evil.example/x.mp4", "http://evil.example/x.mp4")]
+    [InlineData("-4 http://evil.example/x.mp4", "http://evil.example/x.mp4")]
+    [InlineData("-f18 http://evil.example/x.mp4", "http://evil.example/x.mp4")]
+    [InlineData("--geo-bypass http://evil.example/x.mp4", "http://evil.example/x.mp4")]
+    // yt-dlp takes the next option for the missing value, and the address stands alone
+    [InlineData("--user-agent --referer http://evil.example/x.mp4", "--user-agent")]
+    [InlineData("--referer '' --user-agent http://evil.example/x.mp4", "--referer")]
+    [InlineData("-xf --referer http://evil.example/x.mp4", "-xf")]
+    // Three words belong to it, not one
+    [InlineData("--replace-in-metadata title a http://evil.example/x.mp4", "a")]
+    [InlineData("--no-mtime --replace-in-metadata title a http://evil.example/x.mp4", "a")]
+    [InlineData("-R 3 --replace-in-metadata title http://evil.example/x.mp4", "http://evil.example/x.mp4")]
+    public async Task ImportFromFile_RefusesArgumentsThatHideOthersOrAnAddress(string arguments, string named)
+    {
+        var result = await ImportAsync(new DownloadProfile { Name = "From elsewhere", CustomArguments = arguments });
+
+        result.ImportedCount.Should().Be(0);
+        result.SkippedReasons.Should().ContainSingle().Which.Should().Contain(named);
+    }
+
+    [Theory]
+    [InlineData("-4n --no-mtime", "--no-mtime", "-4n")]
+    [InlineData("--parse-metadata 'before_dl:http\\://evil.example/x:%(url)s'", null, "--parse-metadata")]
+    [InlineData("--no-mtime --replace-in-metadata x", "--no-mtime", "--replace-in-metadata")]
+    public async Task ImportFromFile_LeavesOutLoginsAndChangedFields(string arguments, string? kept, string leftOut)
+    {
+        var result = await ImportAsync(new DownloadProfile { Name = "From elsewhere", CustomArguments = arguments });
+
+        result.Notes.Should().ContainSingle().Which.Should().EndWith(leftOut);
+        (await _profilesService.GetAllProfilesAsync()).Single().CustomArguments.Should().Be(kept);
+    }
+
+    [Theory]
+    [InlineData("-R 7 -4 --retries -1 -6")]
+    [InlineData("-xf best -fbestaudio -N4 --sub-lang en --match-filter 'duration > 60' --age-limit=18")]
+    [InlineData("--progress --geo-bypass-country DE -4x")]
+    public async Task ImportFromFile_KeepsOrdinaryArguments(string arguments)
+    {
+        (await ImportAsync(new DownloadProfile { Name = "From elsewhere", CustomArguments = arguments })).ImportedCount.Should().Be(1);
+        (await _profilesService.GetAllProfilesAsync()).Single().CustomArguments.Should().Be(arguments);
+    }
+
+    [Theory]
+    [InlineData("--parse-metadata title:%(artist)s")]
+    [InlineData("--some-new-option value --proxy http://example.com")]
+    [InlineData("--no-mtime value")]
+    public void TheUsersOwnProfiles_MayStillHaveThem(string arguments) =>
+        ProfileValidator.ValidateCustomArguments(arguments).Should().BeNull();
+
+    [Theory]
+    [InlineData("Metadata:-c copy -f mpegts http:127.0.0.1:8078/x", "http:127.0.0.1:8078/x")]
+    [InlineData("Merger:-c copy\nMetadata:-c copy -f mpegts evil.bat -c copy", "evil.bat")]
+    public async Task ImportFromFile_RefusesPostProcessorArgumentsThatWriteElsewhere(string arguments, string named)
+    {
+        var profile = new DownloadProfile { Name = "From elsewhere", PostProcessorArguments = arguments };
+        ProfileValidator.Validate(profile).Should().BeNull("the user's own profiles may have them");
+
+        (await ImportAsync(profile)).SkippedReasons.Should().ContainSingle().Which.Should().EndWith(named);
+    }
+
+    private async Task<ProfileImportResult> ImportAsync(DownloadProfile profile)
+    {
+        var path = Path.Combine(_tempDir, "from-elsewhere.json");
+        await ProfilePortabilityService.ExportToFileAsync([profile], path);
+        return await ProfilePortabilityService.ImportFromFileAsync(_profilesService, path);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CustomDownload_ImportedAgain_UsesTheProfileOfTheFirstTime(bool nameIsTaken)
+    {
+        if (nameIsTaken)
+            await _profilesService.CreateProfileAsync(new DownloadProfile { Name = "Lectures", Format = "mp4" });
+        var profile = Lectures();
+        profile.CustomArguments = "--no-mtime --proxy http://example.com";
+        var file = CustomDownloadFile(profile);
+
+        var (first, _) = await SavedOptionFiles.ImportCustomAsync(file, new AppSettings(), _profilesService);
+        var (second, notes) = await SavedOptionFiles.ImportCustomAsync(file, new AppSettings(), _profilesService);
+
+        second.ProfileId.Should().Be(first.ProfileId);
+        (await _profilesService.GetAllProfilesAsync()).Should().HaveCount(nameIsTaken ? 2 : 1);
+        notes.Should().ContainSingle().Which.Should().EndWith("--proxy");
+    }
+
+    [Fact]
+    public async Task Export_SaysThatTheExternalDownloaderIsLeftOut()
+    {
+        var vm = new DownloadProfilesViewModel(_profilesService);
+        await vm.ExportProfilesToPathAsync(Path.Combine(_tempDir, "a.json"), new DownloadProfile { Name = "Plain" });
+        vm.StatusMessage.Should().NotContain("Plain");
+
+        await vm.ExportProfilesToPathAsync(Path.Combine(_tempDir, "b.json"), new DownloadProfile { Name = "Fast", ExternalDownloader = "aria2c" });
+
+        vm.StatusMessage.Should().Contain("Fast");
+        (await File.ReadAllTextAsync(Path.Combine(_tempDir, "b.json"))).Should().NotContain("aria2c");
+    }
 }

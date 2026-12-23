@@ -66,6 +66,8 @@ public partial class MainWindowViewModel
                 return;
             await SavedOptionFiles.SaveAsync(path, json);
             CustomFileMessage = Loc.F("OptionFile.Exported", set.Name);
+            if (profile != null && ProfilePortabilityService.LeftOutOfExport([profile]) is { } leftOut)
+                CustomFileMessage += Environment.NewLine + leftOut;
         }
         catch (Exception ex)
         {

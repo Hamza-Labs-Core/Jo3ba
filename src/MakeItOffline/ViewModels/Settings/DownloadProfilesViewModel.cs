@@ -151,6 +151,8 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             var profiles = selected == null ? (await _profiles.GetAllProfilesAsync()).ToList() : [selected];
             await ProfilePortabilityService.ExportToFileAsync(profiles, filePath);
             StatusMessage = Loc.F("DownloadProfiles.ExportedProfileSTo", profiles.Count, Path.GetFileName(filePath));
+            if (ProfilePortabilityService.LeftOutOfExport(profiles) is { } leftOut)
+                StatusMessage += Environment.NewLine + leftOut;
             _logger.LogInformation("Exported {Count} download profiles to {FilePath}", profiles.Count, filePath);
         }
         catch (Exception ex)

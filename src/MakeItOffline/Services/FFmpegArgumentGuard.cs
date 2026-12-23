@@ -40,6 +40,7 @@ internal static partial class FFmpegArgumentGuard
             Whole(Number)),
         (Set("-tune"), Whole($@"{Word}(,{Word}){{0,5}}")),
         (Set("-b -maxrate -minrate -bufsize -ab -vb"), Whole(Rate)),
+        (Set("-v -loglevel"), Whole("quiet|panic|fatal|error|warning|info|verbose|debug|trace")),
         (Set("-r"), Whole(@"[0-9]{1,6}(\.[0-9]{1,6})?(/[0-9]{1,6})?")),
         (Set("-s"), Whole("[0-9]{1,5}x[0-9]{1,5}|[a-z0-9]{2,12}")),
         (Set("-aspect"), Whole(@"[0-9]{1,5}(:[0-9]{1,5}|\.[0-9]{1,6})?")),
@@ -149,7 +150,9 @@ internal static partial class FFmpegArgumentGuard
         return Filters.Contains(parts[0]) &&
                (parts.Length == 1 || (FilterValue().IsMatch(parts[1]) &&
                                       !parts[1].Contains("file", StringComparison.OrdinalIgnoreCase) &&
-                                      !SlashAtStart().IsMatch(parts[1])));
+                                      !SlashAtStart().IsMatch(parts[1]) &&
+                                      // Its last value without a name is the file the measurements go to
+                                      (parts[0] != "loudnorm" || parts[1].Split(':').All(value => value.Contains('=')))));
     }
 
     private static FrozenSet<string> Set(string names) =>

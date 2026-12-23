@@ -197,10 +197,26 @@ public static class ProfilePortabilityService
             throw new ArgumentException(problem);
         if (ProfileValidator.NamesAFilePlace(profile.PostProcessorArguments))
             throw new ArgumentException(Loc.T("Profile.ImportedFilePlace"));
+        if (ProfileValidator.RefusedPostProcessorArguments(profile.PostProcessorArguments) is { Count: > 0 } refused)
+            throw new ArgumentException(Loc.F("OptionFile.Arguments", string.Join(", ", refused)));
 
         var (arguments, leftOut) = ProfileValidator.WithoutUnsafeForImport(profile.CustomArguments);
+        if (ProfileValidator.ValidateImportedValues(arguments) is { } argumentsProblem)
+            throw new ArgumentException(argumentsProblem);
         profile.CustomArguments = arguments;
         return leftOut.Count == 0 ? null : Loc.F("OptionFile.ProfileArgumentsLeftOut", profile.Name, string.Join(", ", leftOut));
+    }
+
+    /// <summary>
+    /// What an exported file does not have of these profiles, in plain words, or null: the external downloader is a
+    /// program on this computer, and would be refused on another.
+    /// </summary>
+    internal static string? LeftOutOfExport(IEnumerable<DownloadProfile> profiles)
+    {
+        var names = profiles
+            .Where(p => !string.IsNullOrWhiteSpace(p.ExternalDownloader) || !string.IsNullOrWhiteSpace(p.ExternalDownloaderArgs))
+            .Select(p => p.Name).ToList();
+        return names.Count == 0 ? null : Loc.F("OptionFile.DownloaderLeftOut", string.Join(", ", names));
     }
 
     /// <summary>One profile's options, to put in another file (a custom download brings its profile along).</summary>
