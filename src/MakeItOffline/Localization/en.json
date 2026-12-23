@@ -2521,7 +2521,7 @@
   "DataTransfer.Exporting": "Exporting…",
   "DataTransfer.CouldNotExportTo": "Could not export to {0}: {1}",
   "DataTransfer.ExportedVideosChannelsPlaylists": "Exported {0} videos, {1} channels, {2} playlists, ",
-  "DataTransfer.ExportedVideosToCSV": "Exported {0} videos to CSV: {1}",
+  "DataTransfer.ExportedToCSV": "Exported {0} videos, {1} channels and {2} playlists to CSV: {3}",
   "DownloadProfiles.SavedTheProfile": "Saved the profile '{0}'.",
   "DownloadProfiles.TheProfileCouldNotBe": "The profile '{0}' could not be read: {1}",
   "DownloadProfiles.TheProfileNoLongerExists": "The profile '{0}' no longer exists.",

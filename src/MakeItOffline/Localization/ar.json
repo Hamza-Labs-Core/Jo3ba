@@ -2521,7 +2521,7 @@
   "DataTransfer.Exporting": "جارٍ التصدير…",
   "DataTransfer.CouldNotExportTo": "تعذّر التصدير إلى {0}: {1}",
   "DataTransfer.ExportedVideosChannelsPlaylists": "صُدّر {0} فيديو، {1} قناة، {2} قائمة تشغيل، ",
-  "DataTransfer.ExportedVideosToCSV": "صُدّر {0} فيديو إلى CSV: {1}",
+  "DataTransfer.ExportedToCSV": "صُدّر {0} فيديو و{1} قناة و{2} قائمة تشغيل إلى CSV: {3}",
   "DownloadProfiles.SavedTheProfile": "حُفظ ملف التعريف '{0}'.",
   "DownloadProfiles.TheProfileCouldNotBe": "تعذّرت قراءة ملف التعريف '{0}': {1}",
   "DownloadProfiles.TheProfileNoLongerExists": "ملف التعريف '{0}' لم يعد موجودًا.",

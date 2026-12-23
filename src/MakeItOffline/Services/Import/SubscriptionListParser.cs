@@ -29,7 +29,13 @@ public static class SubscriptionListParser
                      || fileName?.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) == true;
         var candidates = new List<SubscriptionCandidate>();
         var unreadable = new List<UnreadableLine>();
-        if (isOpml)
+        if (!isOpml && LibraryListFormat.TryReadCsv(text) is { } own)
+        {
+            // Jo3ba's own spreadsheet: its videos and folders are no subscriptions
+            candidates.AddRange(own.Channels.Select(c => FromAddress(c.Url, 0, c.Name) with { Kind = SubscriptionKind.Channel }));
+            candidates.AddRange(own.Playlists.Select(p => new SubscriptionCandidate(SubscriptionKind.Playlist, p.Url, null, p.Name)));
+        }
+        else if (isOpml)
             ReadOpml(text, candidates, unreadable);
         else
             ReadLines(text, candidates, unreadable);

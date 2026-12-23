@@ -211,6 +211,57 @@ public sealed class ImportFileFormatsTests : IDisposable
         video.Tags.Select(t => t.Name).Should().BeEquivalentTo("Light", "Heat");
     }
 
+    [Theory]
+    [InlineData(CsvSeparator.Comma)]
+    [InlineData(CsvSeparator.VerticalBar)]
+    public async Task ACsvOfThisApp_ShouldComeBackWithTheChannelPlaylistsAndFoldersOfItsVideos(CsvSeparator separator)
+    {
+        string first = Watch("aaaaaaaaaaa"), second = Watch("bbbbbbbbbbb");
+        var export = new LibraryExport
+        {
+            Metadata = new ExportMetadata { Version = "2.0" },
+            Folders =
+            [
+                new ExportFolder { Path = "Science", Name = "Science", CreatedAt = DateTime.UtcNow },
+                new ExportFolder { Path = "Science/Physics", Name = "Physics", CreatedAt = DateTime.UtcNow },
+                new ExportFolder { Path = "Empty", Name = "Empty", CreatedAt = DateTime.UtcNow }
+            ],
+            Channels =
+            [
+                new ExportChannel { Url = Channel, Name = "Lab, Inc. | News", IsSubscribed = true, LibraryFolderPath = "Science/Physics", CreatedAt = DateTime.UtcNow },
+                new ExportChannel { Url = "https://example.com/@seen", Name = "Only seen", CreatedAt = DateTime.UtcNow }
+            ],
+            Playlists =
+            [
+                new ExportPlaylist { Url = Playlist, Name = "Talks", IsSubscribed = true, ChannelUrl = Channel, LibraryFolderPath = "Science", VideoUrls = [second, "file:C:/Videos/own.mp4", first], CreatedAt = DateTime.UtcNow },
+                new ExportPlaylist { Url = "https://example.com/playlist?list=other", Name = "Other", VideoUrls = [first], CreatedAt = DateTime.UtcNow }
+            ],
+            Videos =
+            [
+                new ExportVideo { Url = first, Title = "First", ChannelUrl = Channel, Status = DownloadStatus.Queued },
+                new ExportVideo { Url = second, Title = "Second", ChannelUrl = Channel, Status = DownloadStatus.Queued },
+                new ExportVideo { Url = "", Title = "Own", Status = DownloadStatus.Complete, FilePath = "C:/Videos/own.mp4" }
+            ]
+        };
+
+        var result = await _service.ImportLibraryAsync(Write("library.csv", LibraryTextExportFormatter.FormatCsv(export, separator)));
+
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        await using var context = _factory.CreateDbContext();
+        var channel = await context.Channels.SingleAsync(c => c.Url == Channel);
+        channel.Name.Should().Be("Lab, Inc. | News");
+        channel.IsSubscribed.Should().BeTrue();
+        (await context.Folders.SingleAsync(f => f.Id == channel.LibraryFolderId)).Name.Should().Be("Physics");
+        (await context.Channels.SingleAsync(c => c.Url != Channel)).IsSubscribed.Should().BeFalse("it was not subscribed to");
+        (await context.Folders.Select(f => f.Name).ToListAsync()).Should().BeEquivalentTo("Science", "Physics", "Empty");
+        (await context.Videos.Where(v => v.ChannelId == channel.Id).Select(v => v.Title).ToListAsync()).Should().BeEquivalentTo("First", "Second");
+        var playlist = await context.Playlists.SingleAsync(p => p.Url == Playlist);
+        playlist.ChannelId.Should().Be(channel.Id);
+        (await context.PlaylistVideos.Where(pv => pv.PlaylistId == playlist.Id).OrderBy(pv => pv.Position).Select(pv => pv.Video.Title).ToListAsync())
+            .Should().Equal("Second", "Own", "First");
+        (await context.PlaylistVideos.CountAsync(pv => pv.Playlist.Name == "Other")).Should().Be(1);
+    }
+
     [Fact]
     public async Task TheAddressListOfThisApp_ShouldBeImported()
     {

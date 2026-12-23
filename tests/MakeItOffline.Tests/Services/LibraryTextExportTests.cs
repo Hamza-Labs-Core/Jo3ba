@@ -37,7 +37,7 @@ public sealed class LibraryTextExportTests : IDisposable
 
         var csv = LibraryTextExportFormatter.FormatCsv(export);
 
-        csv.Should().StartWith("Title,Uploader,Url,Status,UploadDate,Duration,FileSizeBytes,Format,Quality,IsFavorite,IsArchived,IsWatchLater,IsBookmarked,FolderPath,Tags,FilePath");
+        csv.Should().StartWith("Title,Uploader,Url,Status,UploadDate,Duration,FileSizeBytes,Format,Quality,IsFavorite,IsArchived,IsWatchLater,IsBookmarked,FolderPath,Tags,FilePath,Type,ChannelUrl,PlaylistUrls,PlaylistPositions");
         csv.Should().Contain("\"Episode 1, \"\"Intro\"\"\"");
         csv.Should().Contain("https://example.com/watch?v=abc");
         csv.Should().Contain("tech; history");
@@ -205,6 +205,23 @@ public sealed class LibraryTextExportTests : IDisposable
 
         read!.Videos.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new { Url = "https://example.com/a", Title = "One, two | three \"four\"", FilePath = "C:/a|b,c.mp4" });
+    }
+
+    [Theory]
+    [InlineData(CsvSeparator.Comma)]
+    [InlineData(CsvSeparator.VerticalBar)]
+    public void OurOwnCsv_ShouldGiveTheSubscriptionImportItsChannelsAndPlaylistsOnly(CsvSeparator separator)
+    {
+        var export = CreateSampleExport();
+        export.Videos[0].Title = "Two\nlines";
+        export.Videos[0].ChannelUrl = "https://example.com/@creator";
+
+        var list = MakeItOffline.Avalonia.Services.Import.SubscriptionListParser.Parse(LibraryTextExportFormatter.FormatCsv(export, separator), "library.csv");
+
+        list.Unreadable.Should().BeEmpty();
+        list.Candidates.Select(s => (s.Kind, s.Url, s.Title)).Should().Equal(
+            (MakeItOffline.Avalonia.Models.Import.SubscriptionKind.Channel, "https://example.com/@creator", "Creator"),
+            (MakeItOffline.Avalonia.Models.Import.SubscriptionKind.Playlist, "https://example.com/playlist?list=PL1", "Series"));
     }
 
     [Fact]
