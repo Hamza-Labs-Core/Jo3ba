@@ -628,6 +628,9 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_localization != null)
             ApplyLanguage(_localization);
+
+        // What the windows show already is read again, in the new words and the new format of dates and numbers
+        ShownText.Refresh();
     }
 
     private void ApplyLanguage(ILocalizationService localization)

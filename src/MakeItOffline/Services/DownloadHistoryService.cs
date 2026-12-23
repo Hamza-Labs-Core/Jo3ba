@@ -31,20 +31,20 @@ public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Vid
     /// <summary>The bar's label under the chart, in the interface's culture.</summary>
     public string Label => Category ?? Period switch
     {
-        HistoryPeriod.Month => Start.ToString("MMM yyyy", CultureInfo.CurrentCulture),
-        _ => Start.ToString("MMM d", CultureInfo.CurrentCulture)
+        HistoryPeriod.Month => Start.ToString("MMM yyyy", Loc.Culture),
+        _ => Start.ToString("MMM d", Loc.Culture)
     };
 
     /// <summary>What the bar's tooltip says.</summary>
     public string Text => Category != null
-        ? Loc.F("DownloadHistory.CategoryText", Category, Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes))
+        ? Loc.F("DownloadHistory.CategoryText", Category, Videos.ToString("N0", Loc.Culture), DiskSpace.Format(Bytes))
         : Loc.F(Period switch
         {
             HistoryPeriod.Week => "DownloadHistory.WeekOf",
             HistoryPeriod.Month => "DownloadHistory.MonthOf",
             _ => "DownloadHistory.DayOf"
-        }, Period == HistoryPeriod.Month ? Start.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : Start.ToString("D", CultureInfo.CurrentCulture),
-            Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes));
+        }, Period == HistoryPeriod.Month ? Start.ToString("MMMM yyyy", Loc.Culture) : Start.ToString("D", Loc.Culture),
+            Videos.ToString("N0", Loc.Culture), DiskSpace.Format(Bytes));
 }
 
 /// <summary>What a history graph shows, like Tartube's graph data types.</summary>
@@ -123,14 +123,14 @@ public static class HistoryCategories
     }
 
     private static string SizeName(long bytes) => bytes >= 1_000_000_000
-        ? (bytes / 1_000_000_000).ToString(CultureInfo.CurrentCulture) + " GB"
-        : (bytes / 1_000_000).ToString(CultureInfo.CurrentCulture) + " MB";
+        ? (bytes / 1_000_000_000).ToString(Loc.Culture) + " GB"
+        : (bytes / 1_000_000).ToString(Loc.Culture) + " MB";
 
     private static string DurationName(long seconds) => seconds switch
     {
-        >= 3600 => (seconds / 3600).ToString(CultureInfo.CurrentCulture) + " h",
-        >= 60 => (seconds / 60).ToString(CultureInfo.CurrentCulture) + " min",
-        _ => seconds.ToString(CultureInfo.CurrentCulture) + " s"
+        >= 3600 => (seconds / 3600).ToString(Loc.Culture) + " h",
+        >= 60 => (seconds / 60).ToString(Loc.Culture) + " min",
+        _ => seconds.ToString(Loc.Culture) + " s"
     };
 
     /// <summary>One bar per range, empty ones too, smallest first.</summary>

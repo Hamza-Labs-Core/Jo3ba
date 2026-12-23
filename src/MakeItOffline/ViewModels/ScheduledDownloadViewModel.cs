@@ -39,10 +39,10 @@ public partial class WeekdayChoice : ObservableObject
     public required DayOfWeek Day { get; init; }
 
     /// <summary>"Mon".</summary>
-    public string Short => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[(int)Day];
+    public string Short => Loc.Culture.DateTimeFormat.AbbreviatedDayNames[(int)Day];
 
     /// <summary>"Monday".</summary>
-    public string Long => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.DayNames[(int)Day];
+    public string Long => Loc.Culture.DateTimeFormat.DayNames[(int)Day];
 
     [ObservableProperty]
     private bool _isChecked;

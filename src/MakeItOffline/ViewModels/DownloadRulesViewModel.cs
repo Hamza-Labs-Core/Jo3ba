@@ -54,7 +54,7 @@ public sealed class RuleRow
     /// <summary>"3 matches, last 01/12/2026 02:00", or "No matches yet".</summary>
     public string MatchText => Rule.MatchCount == 0
         ? Loc.T("DownloadRules.NoMatchesYet")
-        : $"{Rule.MatchCount} {(Rule.MatchCount == 1 ? "match" : "matches")}, last {(Rule.LastMatchedAt is { } last ? DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : "never")}";
+        : $"{Rule.MatchCount} {(Rule.MatchCount == 1 ? "match" : "matches")}, last {(Rule.LastMatchedAt is { } last ? DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime().ToString("g", Loc.Culture) : "never")}";
 }
 
 /// <summary>One condition being edited: its type and the value editor of that type.</summary>

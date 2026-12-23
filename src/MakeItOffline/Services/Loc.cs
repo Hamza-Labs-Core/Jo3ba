@@ -24,6 +24,12 @@ public static class Loc
         _service?[key] ?? English.Value.GetValueOrDefault(key, key);
 
     /// <summary>
+    /// The culture for dates, times and numbers shown in the window (<see cref="ILocalizationService.DisplayCulture"/>):
+    /// text built on any thread uses it, so a number in a sentence reads like one in a view.
+    /// </summary>
+    public static CultureInfo Culture => _service?.DisplayCulture ?? CultureInfo.CurrentCulture;
+
+    /// <summary>
     /// The text for <paramref name="key"/> with <paramref name="args"/> put in its {0}, {1}... places.
     /// A translation whose places don't match falls back to the English text rather than failing.
     /// </summary>
@@ -31,14 +37,14 @@ public static class Loc
     {
         try
         {
-            return string.Format(CultureInfo.CurrentCulture, T(key), args);
+            return string.Format(Culture, T(key), args);
         }
         catch (FormatException)
         {
             var english = English.Value.GetValueOrDefault(key, key);
             try
             {
-                return string.Format(CultureInfo.CurrentCulture, english, args);
+                return string.Format(Culture, english, args);
             }
             catch (FormatException)
             {

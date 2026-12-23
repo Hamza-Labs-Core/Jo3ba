@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -318,7 +318,7 @@ public class ScheduledDownload
     /// <summary>"Mon, Wed, Fri".</summary>
     public static string DescribeWeekdays(ScheduleWeekdays days)
     {
-        var names = CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
+        var names = Loc.Culture.DateTimeFormat.AbbreviatedDayNames;
         var order = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
         return string.Join(", ", order.Where(d => days.HasFlag(ToFlag(d))).Select(d => names[(int)d]));
     }

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -133,7 +132,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
 
     /// <summary>The totals of the time shown, under the graph.</summary>
     public string SummaryText => !HasPeriod
-        ? Loc.F("DownloadHistory.SummaryAll", Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
+        ? Loc.F("DownloadHistory.SummaryAll", Buckets.Sum(b => b.Videos).ToString("N0", Loc.Culture),
             DiskSpace.Format(Buckets.Sum(b => b.Bytes)))
         : Loc.F(SelectedPeriod.Period switch
         {
@@ -141,7 +140,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
             HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
             _ => "DownloadHistory.SummaryDays"
         },
-        Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
+        Buckets.Sum(b => b.Videos).ToString("N0", Loc.Culture),
         DiskSpace.Format(Buckets.Sum(b => b.Bytes)),
         DownloadHistoryBuckets.BarCount(SelectedPeriod.Period));
 

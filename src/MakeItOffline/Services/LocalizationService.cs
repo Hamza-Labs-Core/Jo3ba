@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Avalonia.Controls;
@@ -18,21 +19,34 @@ public interface ILocalizationService
     string CurrentLanguage { get; }
     bool IsRightToLeft { get; }
     FlowDirection CurrentFlowDirection { get; }
+
+    /// <summary>
+    /// The culture for dates, times and numbers shown in the window. English is the language of an
+    /// installation whose language was never chosen, so English keeps the computer's own format; so does
+    /// the computer's language. Every other language brings its own format.
+    /// </summary>
+    CultureInfo DisplayCulture { get; }
+
     ResourceDictionary Resources { get; }
     string this[string key] { get; }
     event EventHandler? LanguageChanged;
     void SetLanguage(string code);
 }
 
-/// <summary>Updates the application's merged resources on the UI thread and persists runtime language changes.</summary>
+/// <summary>
+/// Updates the application's merged resources on the UI thread, persists runtime language changes, and sets
+/// the culture the window formats dates, times and numbers with.
+/// </summary>
 public sealed class LocalizationService : ILocalizationService, IDisposable
 {
     private readonly AppSettings _settings;
     private readonly SettingsService? _settingsService;
     private readonly ILoggerService _logger;
     private readonly IReadOnlyDictionary<string, string> _english = LoadCatalog("en");
+    private readonly CultureInfo _systemCulture = (CultureInfo)CultureInfo.CurrentCulture.Clone();
     private IReadOnlyDictionary<string, string> _strings;
     private InterfaceLanguage _language;
+    private bool _cultureApplied;
     private bool _disposed;
 
     public IReadOnlyList<InterfaceLanguage> AvailableLanguages { get; } =
@@ -64,6 +78,10 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     public string CurrentLanguage => _language.Code;
     public bool IsRightToLeft => _language.IsRightToLeft;
     public FlowDirection CurrentFlowDirection => IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
+    /// <inheritdoc />
+    public CultureInfo DisplayCulture { get; private set; } = CultureInfo.CurrentCulture;
+
     public ResourceDictionary Resources { get; } = new();
     public string this[string key] => Resolve(key, _strings, _english);
     public event EventHandler? LanguageChanged;
@@ -85,6 +103,8 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             return;
         _disposed = true;
         _settings.PropertyChanged -= OnSettingsPropertyChanged;
+        if (_cultureApplied)
+            CultureInfo.CurrentCulture = _systemCulture;
     }
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -144,8 +164,37 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         return AvailableLanguages[0];
     }
 
+    /// <summary>
+    /// The culture for dates, times and numbers in the window for <paramref name="code"/>: the computer's own
+    /// (<paramref name="systemCulture"/>) for English, the default, and for the computer's language; otherwise
+    /// the language's, without a region.
+    /// </summary>
+    internal static CultureInfo DisplayCultureFor(string code, CultureInfo systemCulture, CultureInfo uiCulture) =>
+        code == "en"
+        || string.Equals(code, systemCulture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, uiCulture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
+            ? systemCulture
+            : CultureInfo.GetCultureInfo(code);
+
+    /// <summary>
+    /// Bindings, controls and view models on the UI thread format with <see cref="CultureInfo.CurrentCulture"/>,
+    /// so the window reads it from there. Parsing, storing, logging and the arguments of tools name their
+    /// culture themselves and are not touched. Without an application (unit tests) no thread is changed.
+    /// </summary>
+    private void ApplyDisplayCulture()
+    {
+        if (global::Avalonia.Application.Current == null)
+            return;
+
+        CultureInfo.CurrentCulture = DisplayCulture;
+        _cultureApplied = true;
+    }
+
     private void ApplyResources()
     {
+        DisplayCulture = DisplayCultureFor(CurrentLanguage, _systemCulture, CultureInfo.CurrentUICulture);
+        ApplyDisplayCulture();
+
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };
         foreach (var key in _english.Keys)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -156,6 +157,76 @@ public class LocalizationServiceTests
         Assert.Equal(localization["Settings.General"], settingsVm.SelectedTitle);
         Assert.Equal(localization["Settings.Network"], settingsVm.Categories.Single(c => c.Section == SettingsSection.Network).Title);
         Assert.Equal(localization["Action.Filters"], filtersVm.ButtonLabel);
+    }
+
+    [Fact]
+    public void DatesAndNumbersKeepTheComputersFormatForEnglishAndTheComputersLanguage()
+    {
+        var computer = CultureInfo.GetCultureInfo("de-AT");
+        var display = CultureInfo.GetCultureInfo("en-US");
+
+        Assert.Same(computer, LocalizationService.DisplayCultureFor("en", computer, display));
+        Assert.Same(computer, LocalizationService.DisplayCultureFor("de", computer, display));
+        Assert.Same(computer, LocalizationService.DisplayCultureFor("fr", computer, CultureInfo.GetCultureInfo("fr-CA")));
+        foreach (var code in new[] { "es", "fr", "ar" })
+            Assert.Equal(code, LocalizationService.DisplayCultureFor(code, computer, display).Name);
+    }
+
+    [Theory]
+    [InlineData("de")]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("ar")]
+    public void AChosenLanguageKeepsTheGregorianCalendarAndWesternDigits(string code)
+    {
+        var english = CultureInfo.GetCultureInfo("en-US");
+        var culture = LocalizationService.DisplayCultureFor(code, english, english);
+
+        Assert.IsType<GregorianCalendar>(culture.DateTimeFormat.Calendar);
+        Assert.All(1234567890.ToString(culture), c => Assert.InRange(c, '0', '9'));
+    }
+
+    [Fact]
+    public void TheDisplayCultureFollowsTheLanguageAndIsSetBeforeListenersAreTold()
+    {
+        using var service = Create();
+        var own = CultureInfo.CurrentCulture;
+        var german = LocalizationService.DisplayCultureFor("de", own, CultureInfo.CurrentUICulture);
+
+        Assert.Equal(own.Name, service.DisplayCulture.Name);
+        service.LanguageChanged += (_, _) =>
+            Assert.Equal(service.CurrentLanguage == "de" ? german.Name : own.Name, service.DisplayCulture.Name);
+        service.SetLanguage("de");
+        Assert.Equal(german.Name, service.DisplayCulture.Name);
+        service.SetLanguage("unknown");
+        Assert.Equal("en", service.CurrentLanguage);
+        Assert.Equal(own.Name, service.DisplayCulture.Name);
+
+        // Unit tests run without an application: no thread changes its culture
+        Assert.Equal(own.Name, CultureInfo.CurrentCulture.Name);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task NumbersInTextsUseTheDisplayCultureOnEveryThread()
+    {
+        using var service = Create();
+        service.SetLanguage("de");
+        Loc.Use(service);
+        try
+        {
+            Assert.Equal("de", Loc.Culture.Name);
+            var onThisThread = Loc.F("DownloadRules.CouldNotDelete", 1.5, "B");
+            var onAnotherThread = await System.Threading.Tasks.Task.Run(() => Loc.F("DownloadRules.CouldNotDelete", 1.5, "B"));
+
+            var expected = Loc.T("DownloadRules.CouldNotDelete").Replace("{0}", "1,5").Replace("{1}", "B");
+            Assert.Equal(expected, onThisThread);
+            Assert.Equal(onThisThread, onAnotherThread);
+        }
+        finally
+        {
+            Loc.Use(null);
+            Assert.Equal(CultureInfo.CurrentCulture, Loc.Culture);
+        }
     }
 
     private static string FindRepoRoot()

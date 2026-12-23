@@ -254,9 +254,9 @@ public class BackgroundPollingService : IDisposable
         var local = TimeZoneInfo.ConvertTime(at, zone);
         var today = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), zone).Date;
         var when = local.Date == today
-            ? local.ToString("t", CultureInfo.CurrentCulture)
-            : local.ToString("g", CultureInfo.CurrentCulture);
-        return string.Format(CultureInfo.CurrentCulture, text("Subscriptions.NextCheckAt"), when);
+            ? local.ToString("t", Loc.Culture)
+            : local.ToString("g", Loc.Culture);
+        return string.Format(Loc.Culture, text("Subscriptions.NextCheckAt"), when);
     }
 
     /// <summary>

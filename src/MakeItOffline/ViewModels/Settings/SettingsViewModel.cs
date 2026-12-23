@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -1133,8 +1132,8 @@ public partial class SettingsViewModel : ViewModelBase
     public string BandwidthLimitText => FormatSpeed(Settings.Bandwidth.LimitKbps);
 
     public static string FormatSpeed(int kilobytesPerSecond) => kilobytesPerSecond >= 1024
-        ? string.Format(CultureInfo.CurrentCulture, "= {0:0.#} MB/s", kilobytesPerSecond / 1024.0)
-        : string.Format(CultureInfo.CurrentCulture, "= {0} KB/s", kilobytesPerSecond);
+        ? string.Format(Loc.Culture, "= {0:0.#} MB/s", kilobytesPerSecond / 1024.0)
+        : string.Format(Loc.Culture, "= {0} KB/s", kilobytesPerSecond);
 
     /// <summary>Set the speed limit to one of the quick choices, in KB/s.</summary>
     [RelayCommand]

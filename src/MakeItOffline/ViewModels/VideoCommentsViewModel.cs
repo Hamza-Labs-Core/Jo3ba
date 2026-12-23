@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -25,9 +24,9 @@ public sealed class CommentLineViewModel
         Author = string.IsNullOrWhiteSpace(comment.Author) ? Loc.T("Comments.UnknownAuthor") : comment.Author;
         Text = comment.Text;
         DateText = comment.PostedAt is { } posted
-            ? posted.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+            ? posted.ToLocalTime().ToString("g", Loc.Culture)
             : string.Empty;
-        LikesText = comment.LikeCount is { } likes and > 0 ? Loc.F("Comments.Likes", likes.ToString("N0", CultureInfo.CurrentCulture)) : string.Empty;
+        LikesText = comment.LikeCount is { } likes and > 0 ? Loc.F("Comments.Likes", likes.ToString("N0", Loc.Culture)) : string.Empty;
         Depth = line.Depth;
         Indent = new Thickness(line.Depth * IndentPerLevel, 0, 0, 0);
         IsReply = line.Depth > 0;
@@ -172,12 +171,12 @@ public partial class VideoCommentsViewModel : ObservableObject
         foreach (var line in VideoComments.Arrange(_comments, Sort, SearchText))
             Lines.Add(new CommentLineViewModel(line));
 
-        var total = _comments.Count.ToString("N0", CultureInfo.CurrentCulture);
+        var total = _comments.Count.ToString("N0", Loc.Culture);
         Summary = _comments.Count == 0
             ? Loc.T("Comments.VideoHasNone")
             : string.IsNullOrWhiteSpace(SearchText)
                 ? Loc.F("Comments.Count", total)
-                : Loc.F("Comments.Found", Lines.Count.ToString("N0", CultureInfo.CurrentCulture), total);
+                : Loc.F("Comments.Found", Lines.Count.ToString("N0", Loc.Culture), total);
     }
 
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanGetComments));

@@ -47,7 +47,7 @@ public static partial class LiveStatusText
     public static string? Badge(VideoLiveStatus status, DateTime? startsAt) => status switch
     {
         VideoLiveStatus.Upcoming => startsAt is { } start
-            ? $"Upcoming · starts {ToLocal(start).ToString("ddd HH:mm", CultureInfo.CurrentCulture)}"
+            ? $"Upcoming · starts {ToLocal(start).ToString("ddd HH:mm", Loc.Culture)}"
             : "Upcoming",
         VideoLiveStatus.Live => "● Live",
         VideoLiveStatus.WasLive or VideoLiveStatus.PostLive => "Was live",
