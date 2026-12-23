@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -11,6 +12,7 @@ using MakeItOffline.Tests.Helpers;
 using Moq;
 using Xunit;
 using QueueDownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
+using Folder = MakeItOffline.Avalonia.Models.Data.Folder;
 
 namespace MakeItOffline.Tests.ViewModels;
 
@@ -21,6 +23,8 @@ public sealed class QueueAddMultipleTests
     private const string One = "https://example.com/1", Two = "https://example.com/2";
     private readonly Mock<IDownloadQueueManager> _queue = new();
     private readonly AppSettings _settings = new() { DownloadFolder = Path.GetTempPath() };
+    private readonly Mock<IDuplicateDetectionService> _duplicates = new();
+    private readonly Mock<IBatchImportService> _files = new();
     private readonly QueueViewModel _viewModel;
     private int _saves;
 
@@ -29,13 +33,17 @@ public sealed class QueueAddMultipleTests
         _queue.SetupGet(q => q.QueueItems).Returns(new ObservableCollection<DownloadItem>());
         _queue.SetupProperty(q => q.MaxConcurrentDownloads, 3);
         _queue.Setup(q => q.GetStatisticsAsync()).ReturnsAsync(new DownloadQueueStatistics());
+        _duplicates.Setup(d => d.CheckForDuplicatesAsync(It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync((string url, System.Threading.CancellationToken _) => new DuplicateCheckResult { CheckedUrl = url });
         _viewModel = Create();
     }
 
     private QueueViewModel Create()
     {
-        var viewModel = new QueueViewModel(_queue.Object, new Mock<ILoggerService>().Object, new Mock<IBatchImportService>().Object, settings: _settings).WithoutTimers();
+        var viewModel = new QueueViewModel(_queue.Object, new Mock<ILoggerService>().Object, _files.Object,
+            duplicateDetectionService: _duplicates.Object, settings: _settings).WithoutTimers();
         viewModel.PendingSaveDelay = TimeSpan.Zero;
+        viewModel.ReadLibraryFolders = () => Task.FromResult<IReadOnlyCollection<Folder>>(
+            [new Folder { Id = 1, Name = "Music" }, new Folder { Id = 2, Name = "Jazz", ParentFolderId = 1 }]);
         viewModel.SaveSettings = _ =>
         {
             _saves++;
@@ -46,6 +54,66 @@ public sealed class QueueAddMultipleTests
 
     private void VerifyOutside(string url, string? folder, Times times) => _queue.Verify(q =>
         q.AddToQueueAsync(url, QueueDownloadPriority.Normal, It.IsAny<string?>(), null, null, true, folder), times);
+
+    private void VerifyInFolder(string url, DownloadChoices choices, Times times) => _queue.Verify(q =>
+        q.AddToQueueAsync(url, QueueDownloadPriority.Normal, It.IsAny<string?>(), null, null, false, null, choices), times);
+
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(true, null)]
+    [InlineData(false, 2)]
+    public async Task ALibraryFolder_OrOnlyAdding_ShouldQueueEachUrlWithThem(bool addOnly, int? folder)
+    {
+        _viewModel.OpenAddMultiple([One, Two], skipLibrary: false);
+        _viewModel.MultipleAddOnly.Should().BeFalse();
+        _viewModel.MultipleFolder!.Id.Should().BeNull();
+        _viewModel.MultipleFolderChoices.Select(c => c.Path).Should().Equal(Loc.T("Subscriptions.NoLibraryFolder"), "Music", "Music / Jazz");
+        _viewModel.MultipleAddOnly = addOnly;
+        _viewModel.MultipleFolder = _viewModel.MultipleFolderChoices.Single(c => c.Id == folder);
+
+        await _viewModel.AddMultipleCommand.ExecuteAsync(null);
+
+        var choices = new DownloadChoices(CheckOnly: addOnly) { LibraryFolderId = folder };
+        VerifyInFolder(One, choices, Times.Once());
+        VerifyInFolder(Two, choices, Times.Once());
+        _viewModel.IsAddMultipleDialogOpen.Should().BeFalse();
+        _viewModel.OpenAddMultiple([One], skipLibrary: false);
+        _viewModel.MultipleAddOnly.Should().BeFalse();
+        _viewModel.MultipleFolder!.Id.Should().BeNull("each list chooses its own folder");
+    }
+
+    [Fact]
+    public async Task OnlyAdding_ShouldLeaveOutWhatIsAlreadyThere_AndSayHowMany()
+    {
+        _duplicates.Setup(d => d.CheckForDuplicatesAsync(One, It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(new DuplicateCheckResult
+        {
+            CheckedUrl = One,
+            Matches = [new DuplicateMatch { VideoTitle = "One", VideoUrl = One, MatchType = MakeItOffline.Avalonia.Models.MatchType.UrlExact }]
+        });
+        _viewModel.OpenAddMultiple([One, Two], skipLibrary: false);
+        _viewModel.MultipleAddOnly = true;
+
+        await _viewModel.AddMultipleCommand.ExecuteAsync(null);
+
+        var choices = new DownloadChoices(CheckOnly: true);
+        VerifyInFolder(One, choices, Times.Never());
+        VerifyInFolder(Two, choices, Times.Once());
+        _viewModel.IsAddMultipleDialogOpen.Should().BeTrue();
+        _viewModel.MultipleUrls.Should().Be(One);
+        _viewModel.AddMultipleError.Should().Be(Loc.F("Queue.AlreadyThereStay", 1));
+    }
+
+    [Fact]
+    public async Task ImportFile_ShouldOpenTheDialogWithItsUrls()
+    {
+        _files.Setup(f => f.ParseUrlFileAsync("list.txt")).ReturnsAsync([One, Two]);
+
+        await _viewModel.ImportUrlFileAsync("list.txt");
+
+        _viewModel.IsAddMultipleDialogOpen.Should().BeTrue();
+        _viewModel.MultipleUrls.Should().Be(One + Environment.NewLine + Two);
+        _queue.Verify(q => q.AddBatchToQueueAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<QueueDownloadPriority>()), Times.Never());
+    }
 
     [Fact]
     public async Task OutsideTheLibrary_ShouldQueueEachUrlIntoTheFolder()

@@ -1181,11 +1181,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "Clear entire queue");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        await app.SeedLibraryFolderVideoAsync(null, "Tour list folder");
         await DoAsync("click", "Add multiple URLs");
         await DoAsync("check", "Classic mode (don't add to library)");
         await DoAsync("vm", "set", "Queue.AddMultipleError", "Example");
         await LookAsync();
-        await DoAsync("click", "button:Cancel");
+        await DoAsync("uncheck", "Classic mode (don't add to library)");
+        await DoAsync("set", "Library folder for these videos", "Tour list folder");
+        await DoAsync("check", "checkbox:Add to the library without downloading");
+        await DoAsync("type", "textbox:URLs", "https://www.youtube.com/watch?v=intofolder1");
+        await LookAsync();
+        await DoAsync("click", "button:Add All");
         await DuplicateWarningAsync();
         await DoAsync("click", "#AddUrlButton");
         await LookAsync();

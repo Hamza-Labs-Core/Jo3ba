@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
+using Folder = MakeItOffline.Avalonia.Models.Data.Folder;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
@@ -21,6 +24,10 @@ public partial class QueueViewModel
     internal Func<AppSettings, Task> SaveSettings { get; set; } = settings =>
         (App.ServiceProvider?.GetService(typeof(ISettingsService)) as ISettingsService)?.SaveSettingsAsync(settings) ?? Task.CompletedTask;
 
+    /// <summary>Reads the library folders to choose from; replaced in tests.</summary>
+    internal Func<Task<IReadOnlyCollection<Folder>>> ReadLibraryFolders { get; set; } = async () =>
+        App.ServiceProvider?.GetService(typeof(IFolderRepository)) is IFolderRepository folders ? (await folders.GetAllAsync()).ToList() : [];
+
     /// <summary>How long typing may pause before the kept addresses are saved.</summary>
     internal TimeSpan PendingSaveDelay { get; set; } = TimeSpan.FromSeconds(1);
 
@@ -32,6 +39,17 @@ public partial class QueueViewModel
     /// <summary>Download without a library entry, into <see cref="MultipleSaveFolder"/>.</summary>
     [ObservableProperty]
     private bool _multipleSkipLibrary;
+
+    /// <summary>Only put the videos in the library with their details, listed as not downloaded (Tartube's Add videos).</summary>
+    [ObservableProperty]
+    private bool _multipleAddOnly;
+
+    /// <summary>"No library folder", then every library folder.</summary>
+    public ObservableCollection<LibraryFolderChoice> MultipleFolderChoices { get; } = [LibraryFolderChoice.None];
+
+    /// <summary>The library folder the videos go in.</summary>
+    [ObservableProperty]
+    private LibraryFolderChoice? _multipleFolder = LibraryFolderChoice.None;
 
     [ObservableProperty]
     private string _multipleSaveFolder = string.Empty;
@@ -108,6 +126,8 @@ public partial class QueueViewModel
             ResetVpnRoute();
             MultipleSaveFolder = _settings == null ? string.Empty : DownloadService.AppDownloadFolder(_settings);
             MultipleSkipLibrary = skipLibrary;
+            MultipleAddOnly = false;
+            _ = LoadMultipleFoldersAsync();
         }
         else
         {
@@ -118,6 +138,22 @@ public partial class QueueViewModel
         OnPropertyChanged(nameof(RememberPendingUrls));
         MultipleUrls = string.Join(Environment.NewLine, Lines(kept).Concat(urls).Distinct(StringComparer.Ordinal));
         IsAddMultipleDialogOpen = true;
+    }
+
+    private async Task LoadMultipleFoldersAsync()
+    {
+        MultipleFolderChoices.Clear();
+        MultipleFolderChoices.Add(LibraryFolderChoice.None);
+        MultipleFolder = MultipleFolderChoices[0];
+        try
+        {
+            foreach (var choice in LibraryFolderChoice.From(await ReadLibraryFolders()).Skip(1))
+                MultipleFolderChoices.Add(choice);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not read the library folders for Add multiple URLs");
+        }
     }
 
     [RelayCommand]
@@ -137,7 +173,17 @@ public partial class QueueViewModel
         var route = VpnRoutes.Selection(SelectedVpnRoute);
         try
         {
-            if (!MultipleSkipLibrary)
+            if (!MultipleSkipLibrary && (MultipleAddOnly || MultipleFolder?.Id != null))
+            {
+                var present = await AddToFolderAsync(urls, route);
+                if (present.Count > 0)
+                {
+                    MultipleUrls = string.Join(Environment.NewLine, present);
+                    AddMultipleError = Loc.F("Queue.AlreadyThereStay", present.Count);
+                    return;
+                }
+            }
+            else if (!MultipleSkipLibrary)
             {
                 await QueueBatchOnRouteAsync(urls, route);
             }
@@ -169,6 +215,32 @@ public partial class QueueViewModel
             MultipleUrls = string.Join(Environment.NewLine, urls);
             AddMultipleError = Loc.F("AddDownload.CouldNotAdd", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Queues each URL for the chosen library folder, to be downloaded or only added with its details, and takes it out of
+    /// <paramref name="urls"/>. As in Tartube, a video that is already there is not added again: those are returned.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> AddToFolderAsync(List<string> urls, string? route)
+    {
+        var choices = new DownloadChoices(CheckOnly: MultipleAddOnly) { LibraryFolderId = MultipleFolder?.Id };
+        var present = new List<string>();
+        foreach (var url in urls.ToList())
+        {
+            if (MultipleAddOnly && await DescribeDuplicateOfAsync(url) != null)
+            {
+                present.Add(url);
+                continue;
+            }
+
+            await _queueManager.RemoveEndedAsync(url);
+            await _queueManager.AddToQueueAsync(url, DownloadPriority.Normal, route, null, null, false, null, choices);
+            urls.Remove(url);
+        }
+
+        _logger.LogInformation("Added URLs for a library folder: AddOnly={AddOnly}, Folder={Folder}, AlreadyThere={AlreadyThere}",
+            MultipleAddOnly, MultipleFolder?.Id, present.Count);
+        return present;
     }
 
     /// <summary>Raised to open <see cref="OpenAddMultiple"/> with a download's address.</summary>

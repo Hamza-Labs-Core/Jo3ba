@@ -225,6 +225,18 @@ public partial class VideoRepository : IVideoRepository
         return new LibraryDownloadDefaults(source, route, profile, folderProfile);
     }
 
+    public async Task<LibraryDownloadDefaults?> GetFolderDefaultsAsync(int folderId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var folders = await context.Folders.AsNoTracking()
+            .Select(f => new { f.Id, f.ParentFolderId, f.Name, f.AlwaysSimulate })
+            .ToDictionaryAsync(f => f.Id, f => (f.ParentFolderId, f.Name, f.AlwaysSimulate));
+        if (!folders.ContainsKey(folderId))
+            return null;
+        var defaults = await WithFolderDefaultsAsync(context, [folderId], null, null, null);
+        return defaults with { SimulatingFolder = AlwaysSimulate.FolderAbove(folders, [folderId]) };
+    }
+
     public async Task<SimulatedDownload?> FindAlwaysSimulateAsync(string url)
     {
         if (string.IsNullOrWhiteSpace(url))

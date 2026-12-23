@@ -410,6 +410,15 @@ public partial class DownloadService
         await FillProfileNameAsync(item);
     }
 
+    /// <summary>The library folder chosen for a video this download adds to the library; null when none was, or it is gone.</summary>
+    private async Task<int?> ChosenFolderAsync(DownloadItem item)
+    {
+        if (item.LibraryFolderId is not int folderId || await _videoRepository.GetFolderDefaultsAsync(folderId) != null)
+            return item.LibraryFolderId;
+        _logger.LogWarning("The library folder {FolderId} chosen for {Url} no longer exists; the video goes in none", folderId, item.Url);
+        return null;
+    }
+
     private async Task LoadLibraryDefaultsAsync(DownloadItem item)
     {
         if (item.SkipLibrary && item.Unlisted == null || item.LibraryDefaults != null)
@@ -417,7 +426,8 @@ public partial class DownloadService
 
         item.LibraryDefaults = item.Unlisted is { } unlisted
             ? (await _videoRepository.GetUnlistedSourceAsync(unlisted))?.Defaults
-            : await _videoRepository.GetDownloadDefaultsAsync(item.Url);
+            : await _videoRepository.GetDownloadDefaultsAsync(item.Url)
+              ?? (item.LibraryFolderId is int folderId ? await _videoRepository.GetFolderDefaultsAsync(folderId) : null);
         if (item.LibraryDefaults?.Source is { } source)
             item.Source = source;
         if (item.ProfileId == null)
@@ -547,6 +557,10 @@ public partial class DownloadService
                 item.Simulated = new SimulatedDownload((await _videoRepository.GetByUrlAsync(item.Url))?.Id ?? 0, null, AddsToLibrary: true);
             else
                 item.Simulated = AlwaysSimulate.AppliesTo(item) ? await _videoRepository.FindAlwaysSimulateAsync(item.Url) : null;
+            if (item is { Simulated: null, LibraryFolderId: int folderId } && AlwaysSimulate.AppliesTo(item) &&
+                (await _videoRepository.GetFolderDefaultsAsync(folderId))?.SimulatingFolder is { } simulating &&
+                await _videoRepository.GetByUrlAsync(item.Url) == null)
+                item.Simulated = new SimulatedDownload(0, simulating, AddsToLibrary: true);
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();
@@ -740,7 +754,8 @@ public partial class DownloadService
                     Status = Models.Data.DownloadStatus.Downloading,
                     DownloadProfileId = profile?.Id,
                     CreatedAt = DateTime.UtcNow,
-                    IsTemporary = item.IsTemporary
+                    IsTemporary = item.IsTemporary,
+                    FolderId = await ChosenFolderAsync(item)
                 };
                 if (!item.SkipLibrary)
                     videoEntity = await _videoRepository.AddAsync(videoEntity);

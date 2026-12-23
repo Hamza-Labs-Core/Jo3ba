@@ -121,6 +121,12 @@ public partial class DownloadItem : ObservableObject
     /// </summary>
     public bool CheckOnly { get; set; }
 
+    /// <summary>
+    /// The library folder the video goes in when this download adds it to the library; its profile, route and "Always
+    /// simulate" count for the download. Kept across restarts.
+    /// </summary>
+    public int? LibraryFolderId { get; set; }
+
     /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
     internal bool RecordingTimedOut { get; set; }
 

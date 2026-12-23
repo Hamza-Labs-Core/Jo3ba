@@ -306,13 +306,52 @@ public sealed class AlwaysSimulateTests : IDisposable
         }
     }
 
+    // ===== Add multiple URLs: into a library folder (DL1) =====
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ALibraryFolder_ShouldGetTheVideo_AndItsProfileAndSwitchCount(bool checkOnly, bool alwaysSimulate)
+    {
+        var profile = new DownloadProfile { Name = "Of the folder", FormatString = "18" };
+        var folder = new Folder { Name = "Jazz", ParentFolder = new Folder { Name = "Music", DownloadProfile = profile, AlwaysSimulate = alwaysSimulate } };
+        _context.Add(folder);
+        await _context.SaveChangesAsync();
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            var path = Path.Combine(_folder, "Video.mp4");
+            File.WriteAllBytes(path, new byte[16]);
+            return Task.FromResult(new RunResult<string>(true, [], path));
+        };
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, CheckOnly = checkOnly, LibraryFolderId = folder.Id });
+
+        var only = checkOnly || alwaysSimulate;
+        _runner.DownloadCalls.Should().HaveCount(only ? 0 : 1);
+        item.CheckedOnly.Should().Be(only);
+        item.ProfileName.Should().Be("Of the folder");
+        var saved = await SavedAsync();
+        saved.FolderId.Should().Be(folder.Id);
+        saved.Status.Should().Be(only ? SavedStatus.Queued : SavedStatus.Complete);
+    }
+
+    [Fact]
+    public async Task ALibraryFolderDeletedMeanwhile_ShouldLeaveTheVideoInNone()
+    {
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, CheckOnly = true, LibraryFolderId = 99 });
+
+        (await SavedAsync()).FolderId.Should().BeNull();
+    }
+
     // ===== Add Download: "Add to the library without downloading" (DL1) =====
 
     [Fact]
     public async Task CheckOnly_ShouldPutTheVideoInTheLibrary_NotDownloaded_AndSurviveARestart()
     {
         var profile = new DownloadProfile { Name = "Later" };
-        _context.Add(profile);
+        var folder = new Folder { Name = "Jazz" };
+        _context.AddRange(profile, folder);
         await _context.SaveChangesAsync();
         var settings = Settings();
         var logger = new TestLoggerService();
@@ -323,7 +362,7 @@ public sealed class AlwaysSimulateTests : IDisposable
         var first = Queue();
         await TestWait.ForAsync(first.QueueLoaded);
         await first.PauseAllAsync();
-        await first.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, profile.Id, null, false, null, new DownloadChoices(CheckOnly: true));
+        await first.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, profile.Id, null, false, null, new DownloadChoices(CheckOnly: true) { LibraryFolderId = folder.Id });
 
         var queue = Queue();
         try
@@ -337,7 +376,7 @@ public sealed class AlwaysSimulateTests : IDisposable
             item.ProgressInfo.Should().Be("It is in the library with its details, not downloaded.");
             _runner.DownloadCalls.Should().BeEmpty();
             var saved = await SavedAsync();
-            saved.Should().BeEquivalentTo(new { Url, Title = "Title on the site", Uploader = "Someone", Status = SavedStatus.Queued, DownloadProfileId = (int?)profile.Id });
+            saved.Should().BeEquivalentTo(new { Url, Title = "Title on the site", Uploader = "Someone", Status = SavedStatus.Queued, DownloadProfileId = (int?)profile.Id, FolderId = (int?)folder.Id });
             saved.ShowDownloadAction.Should().BeTrue("it can be downloaded from the library");
             saved.AlwaysSimulate.Should().BeFalse();
         }
