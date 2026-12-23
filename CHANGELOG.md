@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Always simulate**: a switch on channels, playlists, library folders and videos that makes every download only
+  fetch the details. The queue shows **Checked only** and why.
+- **Settings → Downloads → Keep comments in the database too** (off by default): comments stay readable and searchable
+  when the `.info.json` file is gone.
+- The Library can be sorted by **Database order**.
+- **Settings → General** has switches for nicknames, frames and marks in the Library.
+
+### Fixed
+
+- Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
+  Jo3ba comes to the front, and changing the setting needs no restart.
+- Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
+- A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.
+
 ## [1.0.0-beta.33] - 2026-12-22
 
 ### Added

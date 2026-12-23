@@ -160,7 +160,8 @@ the custom download and click **Run custom download**. Each video is queued as a
 subtitle or livestream choice leaves out shows **Skipped by its custom download** in the queue and stays not
 downloaded. Channels and playlists with **Don't download** on are left out.
 - **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
-  Vimeo or Dailymotion link, the app offers to download it. **Add copied links to the queue without asking**
+  Vimeo or Dailymotion link, the app offers to download it. Jo3ba looks when its window comes to
+  the front, or always with **Check the clipboard all the time**. **Add copied links to the queue without asking**
   skips the question.
 - The tray icon's menu has **Add download…**.
 
@@ -373,7 +374,7 @@ checks each video, so it is slower than word search on a large library. Add a wo
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
 under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
-created or upload date. The arrow next to it turns the order around: for upload date, newest or oldest first. The
+created, upload date or database order (the order in which videos were added). The arrow next to it turns the order around: for upload date, newest or oldest first. The
 sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
 playlist's own order). Videos that are not downloaded are placed by the approximate date a check
 found, and equal ones follow the site's order. Videos without any date, such as YouTube Shorts that are not
@@ -502,6 +503,10 @@ to get them:
   downloading it again. Fetching again replaces the saved comments with the current ones.
 
 **Settings → Downloads → Most comments per video** limits how many are fetched (500 by default; 0 fetches all).
+
+**Settings → Downloads → Keep comments in the database too** also stores the comments Jo3ba gets in its database, so
+they can be read and searched when the `.info.json` file is gone. It is off by default: the database can grow a lot. For
+videos you already have, use **Settings → Library & storage → Read comments again**.
 
 ### Timestamps, clips and slices
 
@@ -817,7 +822,7 @@ A check pinned to one Proton connection stays on that connection. It never switc
 
 ### Don't check, don't download
 
-A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have two switches,
+A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have three switches,
 and a channel's **Details** has them as check boxes. A row with a switch on shows a **Don't check** or **Don't
 download** label.
 
@@ -826,6 +831,10 @@ download** label.
 - **Don't download**: checks still add its new videos to the library, but nothing downloads them by itself.
   Auto-download, rules, schedules, livestream recording and **Download Pending** leave it out. Its own
   **Download (N)** button asks you to turn the switch off first.
+
+- **Always simulate**: every download of its videos only fetches the details, also one you start yourself. No file is
+  saved, and the queue shows **Checked only** with the reason. Library folders and single videos have it too, under
+  **Download options…** in their menu. Clips and livestream recordings still download.
 
 To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
 the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
@@ -972,7 +981,7 @@ save by themselves. Each page has **Reset to defaults**.
 
 | Page | What is on it |
 |---|---|
-| General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
+| General | Interface language, theme, layout style; library scrolling and hover preview; nicknames, frames and marks in the Library; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
 | Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; retries of failed downloads, the waits before them (longer when the site limits downloads) and a wait after a failed download; waits yt-dlp makes between requests, downloads and subtitle files; extra yt-dlp arguments used only to list formats and subtitles; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), the audio tracks of a video with several languages (one, every language, or chosen languages, all in the one file), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
@@ -1146,8 +1155,8 @@ Switching reloads the Library, Subscriptions and Queue.
 - **Check database** checks the database for errors. **Tidy & compact** cleans broken links and frees unused space.
 - **Timestamps of all videos**: **Read timestamps again** saves each video's chapters, or the times in its description.
   Timestamps you typed are replaced where a video has its own. **Clear timestamps** forgets the saved ones.
-- **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching. The
-  `.info.json` files are never changed.
+- **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching and
+  the comments kept in the database, when that is on. The `.info.json` files are never changed.
 
 ### Storage and auto-delete
 
