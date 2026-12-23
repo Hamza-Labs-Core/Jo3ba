@@ -55,7 +55,7 @@ public class TartubeDataMapper
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             AlwaysSimulate = source.DlSimFlag == true,
-            DontAddVideos = source.DlNoDbFlag == true,
+            DontAddVideos = source.DontAddVideos,
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
         };
@@ -82,7 +82,7 @@ public class TartubeDataMapper
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             AlwaysSimulate = source.DlSimFlag == true,
-            DontAddVideos = source.DlNoDbFlag == true,
+            DontAddVideos = source.DontAddVideos,
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
         };
@@ -311,7 +311,8 @@ public class TartubeDataMapper
     /// </summary>
     public bool FillGaps(Video existing, Video mapped)
     {
-        var before = (existing.Description, existing.Uploader, existing.UploadDate, existing.Duration, existing.Timestamps, existing.Slices);
+        var before = (existing.ChannelId, existing.Description, existing.Uploader, existing.UploadDate, existing.Duration, existing.Timestamps, existing.Slices);
+        existing.ChannelId ??= mapped.ChannelId;
         if (string.IsNullOrWhiteSpace(existing.Description))
             existing.Description = mapped.Description;
         if (string.IsNullOrWhiteSpace(existing.Uploader))
@@ -320,7 +321,7 @@ public class TartubeDataMapper
         existing.Duration ??= mapped.Duration;
         existing.Timestamps ??= mapped.Timestamps;
         existing.Slices ??= mapped.Slices;
-        return before != (existing.Description, existing.Uploader, existing.UploadDate, existing.Duration, existing.Timestamps, existing.Slices);
+        return before != (existing.ChannelId, existing.Description, existing.Uploader, existing.UploadDate, existing.Duration, existing.Timestamps, existing.Slices);
     }
 
     /// <summary>Takes Tartube's details over the ones in the library ("Skip duplicates" off); a title the user gave stays.</summary>

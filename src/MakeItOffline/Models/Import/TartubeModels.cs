@@ -159,8 +159,13 @@ public class TartubeMediaObject
     [JsonPropertyName("live_time")]
     public double? LiveTime { get; set; }
 
+    /// <summary>The place of a video in its playlist, as the site gives it.</summary>
     [JsonPropertyName("index")]
     public int? Index { get; set; }
+
+    /// <summary>The place in Tartube's list of its parent, written by convert_tartube_db.py; not Tartube's own field.</summary>
+    [JsonPropertyName("child_position")]
+    public int? ChildPosition { get; set; }
 
     /// <summary>A folder Tartube made itself, which the user cannot delete (its system folders).</summary>
     [JsonPropertyName("fixed_flag")]
@@ -187,6 +192,12 @@ public class TartubeMediaObject
 
     [JsonPropertyName("dl_disable_flag")]
     public bool? DownloadDisabled { get; set; }
+
+    /// <summary>
+    /// Whether downloads are only saved to disk. The three switches turn each other off in Tartube; where a database has
+    /// more than one, the stricter one counts.
+    /// </summary>
+    public bool DontAddVideos => DlNoDbFlag == true && DownloadDisabled != true && DlSimFlag != true;
 
     // Helper properties - use smart detection that considers both Type and URL patterns
     public bool IsVideo => Type.Equals("video", StringComparison.OrdinalIgnoreCase);

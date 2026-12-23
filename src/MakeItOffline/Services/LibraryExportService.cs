@@ -470,7 +470,7 @@ public class LibraryExportService : ILibraryExportService
             var addedVideos = await ImportVideosAsync(export, mergeStrategy, result, channels, folders, videos, cancellationToken);
             await ImportClipLinksAsync(export.Videos, mergeStrategy, addedVideos, videos, cancellationToken);
             await ImportVideoTagsAsync(export.Videos, mergeStrategy, addedVideos, videos, cancellationToken);
-            await ImportPlaylistVideosAsync(export.Playlists, mergeStrategy, result, videos, cancellationToken);
+            await ImportPlaylistVideosAsync(export, mergeStrategy, result, videos, cancellationToken);
 
             // 6. Import collections (depend on videos)
             await ImportCollectionsAsync(export.Collections, mergeStrategy, result, addedVideos, videos, cancellationToken);
@@ -1954,23 +1954,28 @@ public class LibraryExportService : ILibraryExportService
     }
 
     /// <summary>Puts the videos of each playlist back in it (new playlists, or any with Update or Replace).</summary>
-    private async Task ImportPlaylistVideosAsync(List<ExportPlaylist> exportPlaylists, ImportMergeStrategy strategy, ImportResult result,
+    private async Task ImportPlaylistVideosAsync(LibraryExport export, ImportMergeStrategy strategy, ImportResult result,
         VideosByReference videos, CancellationToken cancellationToken)
     {
         if (_contextFactory == null)
             return;
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-        foreach (var exportPlaylist in exportPlaylists.Where(p => p.VideoUrls.Count > 0))
+        foreach (var exportPlaylist in export.Playlists.Where(p => p.VideoUrls.Count > 0))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var playlist = await context.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Url == exportPlaylist.Url, cancellationToken);
             if (playlist == null)
                 continue;
             var member = await context.Set<PlaylistVideo>().AnyAsync(pv => pv.PlaylistId == playlist.Id, cancellationToken);
-            if (member && strategy == ImportMergeStrategy.Skip)
+            // A list of names changes nothing of a playlist it knows, but the videos it misses are added
+            if (member && strategy == ImportMergeStrategy.Skip && !export.NamesOnly)
                 continue;
-            var ids = await context.Videos.AsNoTracking().Where(v => exportPlaylist.VideoUrls.Contains(v.Url)).Select(v => v.Id).ToListAsync(cancellationToken);
-            ids.AddRange(exportPlaylist.VideoUrls.Select(videos.IdWithoutAddress).OfType<int>());
+            var byAddress = (await context.Videos.AsNoTracking().Where(v => exportPlaylist.VideoUrls.Contains(v.Url))
+                    .Select(v => new { v.Id, v.Url }).ToListAsync(cancellationToken))
+                .ToLookup(v => v.Url, v => v.Id, StringComparer.Ordinal);
+            // In the order of the file, which is the playlist's
+            var ids = exportPlaylist.VideoUrls.SelectMany(reference =>
+                videos.IdWithoutAddress(reference) is int id ? [id] : byAddress[reference]).ToList();
             try
             {
                 await _playlistRepository.AddVideosAsync(playlist.Id, ids);

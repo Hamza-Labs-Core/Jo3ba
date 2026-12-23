@@ -185,6 +185,13 @@ class TartubeConverter:
             if obj_dict:
                 converted[dbid] = (obj_dict, self._get_parent_dbid(obj))
 
+        # The order Tartube shows a container's videos in; the registry has them in the order they were added
+        for obj in media_reg.values():
+            for position, child in enumerate(getattr(obj, 'child_list', None) or []):
+                child_dbid = getattr(child, 'dbid', None)
+                if child_dbid in converted:
+                    converted[child_dbid][0]['child_position'] = position
+
         export = self._new_export()
         for dbid, (obj_dict, parent_dbid) in converted.items():
             if self._has_converted_ancestry(dbid, converted):

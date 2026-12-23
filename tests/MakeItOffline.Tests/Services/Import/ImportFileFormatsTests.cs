@@ -377,4 +377,55 @@ public sealed class ImportFileFormatsTests : IDisposable
         export.ScheduledDownloads.Select(s => s.Name).Should().Equal("Lab nightly", "All");
         export.ScheduledDownloads[0].TargetChannelUrls.Should().Equal(Channel);
     }
+
+    private static string PlaylistsOfTartube(params (string Name, string Url, string[] Ids)[] playlists) => $$"""
+        { "script_name": "tartube", "script_version": "2.5.100", "save_date": "03 Mar 2026", "save_time": "10:20:30", "file_type": "db_export",
+          "db_dict": { {{string.Join(",", playlists.Select((p, i) => $$"""
+            "{{i + 1}}": { "type": "playlist", "dbid": {{i + 1}}, "name": "{{p.Name}}", "source": "{{p.Url}}", "db_dict": { {{string.Join(",", p.Ids.Select((id, v) => $$"""
+              "{{100 * (i + 1) + v}}": { "type": "video", "dbid": {{100 * (i + 1) + v}}, "name": "{{id}}", "source": "{{Watch(id)}}", "db_dict": {} }
+              """))}} } }
+            """))}} } }
+        """;
+
+    private async Task<List<string>> VideosOfAsync(string playlist)
+    {
+        await using var context = _factory.CreateDbContext();
+        return await context.PlaylistVideos.Where(l => l.Playlist.Name == playlist).OrderBy(l => l.Position).Select(l => l.Video.Title).ToListAsync();
+    }
+
+    [Theory]
+    [InlineData(ImportMergeStrategy.Skip)]
+    [InlineData(ImportMergeStrategy.Merge)]
+    public async Task PlaylistsOfATartubeExport_ShouldKeepTheirOrder_AndGetWhatIsMissing(ImportMergeStrategy strategy)
+    {
+        const string other = "https://www.youtube.com/playlist?list=PLother";
+        // The other playlist's videos come first in the library, in another order
+        var first = PlaylistsOfTartube(("Other", other, ["a", "b", "c"]), ("Mix", Playlist, ["c", "a", "d"]));
+        (await _service.ImportLibraryAsync(Write("first.json", first))).Success.Should().BeTrue();
+        (await VideosOfAsync("Mix")).Should().Equal("c", "a", "d");
+
+        var second = PlaylistsOfTartube(("Mix", Playlist, ["f", "d", "e", "c", "a", "b"]));
+        (await _service.ImportLibraryAsync(Write("second.json", second), strategy)).Success.Should().BeTrue();
+
+        (await VideosOfAsync("Mix")).Should().Equal(["c", "a", "d", "f", "e", "b"], "what is there keeps its place");
+        (await VideosOfAsync("Other")).Should().Equal("a", "b", "c");
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.CountAsync()).Should().Be(6);
+    }
+
+    [Fact]
+    public async Task ChoosingOnePlaylist_ShouldBringItsVideosInOrder_AndTheOtherPlaylistLater()
+    {
+        const string other = "https://www.youtube.com/playlist?list=PLother";
+        var path = Write("export.json", PlaylistsOfTartube(("Other", other, ["a", "b", "c"]), ("Mix", Playlist, ["c", "a", "d"])));
+        ImportSelection Only(string url) => new(new HashSet<string> { "playlist:" + url }, true);
+
+        (await _service.ImportLibraryAsync(path, ImportMergeStrategy.Skip, Only(Playlist))).Success.Should().BeTrue();
+        (await VideosOfAsync("Mix")).Should().Equal("c", "a", "d");
+        (await VideosOfAsync("Other")).Should().BeEmpty();
+
+        (await _service.ImportLibraryAsync(path, ImportMergeStrategy.Skip, Only(other))).Success.Should().BeTrue();
+        (await VideosOfAsync("Other")).Should().Equal("a", "b", "c");
+        (await VideosOfAsync("Mix")).Should().Equal("c", "a", "d");
+    }
 }

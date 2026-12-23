@@ -93,7 +93,11 @@ public partial class TartubeImportService
                             : null;
                     }
 
-                    var mapped = _mapper.MapDetails(source, entry.Parent, idMapping);
+                    // The channel of whichever copy is in one: a playlist's copy may come first
+                    var channel = all.Select(c => c.Parent).FirstOrDefault(p => p != null && idMapping.GetChannelId(p.DbId) != null);
+                    var mapped = _mapper.MapDetails(source, channel ?? entry.Parent, idMapping);
+                    if (existing != null)
+                        MapVideoIds(all, existing.Id, idMapping);
                     if (existing == null)
                     {
                         if (source.DlFlag == true || file != null)
@@ -161,6 +165,8 @@ public partial class TartubeImportService
             await _videoRepository.AddBatchAsync(added.Select(a => a.Video));
             await _dbContext.SaveChangesAsync();
             _dbContext.ChangeTracker.Clear();
+            foreach (var (video, entry) in added)
+                MapVideoIds(video.Url.Length == 0 ? [entry] : copies[video.Url], video.Id, idMapping);
 
             comments.AddRange(added.Select(a => (a.Video.Id, TartubeDataMapper.CommentsOf(a.Entry.Video))).Where(c => c.Item2.Count > 0));
             await KeepCommentsAsync(comments, stats);
@@ -186,6 +192,54 @@ public partial class TartubeImportService
             stats.MarkedVideosSummary, videos.Count(v => v.Video.NewFlag == true));
         _logger?.LogInformation("Files found: {Found}, missing: {Missing}, looked up again: {Rescanned}",
             stats.FilesFound, stats.FilesMissing, stats.FilesRescanned);
+    }
+
+    private static void MapVideoIds(IEnumerable<TartubeVideoEntry> copies, int videoId, TartubeIdMapping idMapping)
+    {
+        foreach (var copy in copies)
+            idMapping.AddVideoMapping(copy.Video.DbId, videoId);
+    }
+
+    /// <summary>
+    /// Puts the videos in the playlists that hold them in Tartube, in its order: by the index of the site, and those
+    /// without one after them as Tartube lists them. A video that is in the playlist already stays where it is, and
+    /// missing ones come after those. Nothing in Jo3ba takes a single video out of a playlist, so a missing one was
+    /// never there (earlier versions made no links) or its video was removed from the library and is imported again.
+    /// </summary>
+    private async Task LinkPlaylistVideosAsync(
+        List<TartubeMediaObject> playlists,
+        List<(TartubeMediaObject Video, TartubeMediaObject? Parent)> videos,
+        ImportStatistics stats,
+        TartubeIdMapping idMapping)
+    {
+        // By address: Tartube may have a playlist twice, which is one here
+        var members = videos.Where(v => v.Parent is { IsPlaylist: true } && !string.IsNullOrWhiteSpace(v.Parent.Source))
+            .ToLookup(v => v.Parent!.Source!, v => v.Video, StringComparer.Ordinal);
+        foreach (var playlist in playlists)
+        {
+            if (idMapping.GetPlaylistId(playlist.DbId) is not { } playlistId)
+                continue;
+            var ids = members[playlist.Source!]
+                .OrderBy(v => v.Index ?? int.MaxValue).ThenBy(v => v.ChildPosition ?? int.MaxValue)
+                .Select(v => idMapping.GetVideoId(v.DbId)).OfType<int>().ToList();
+            if (ids.Count == 0)
+                continue;
+
+            try
+            {
+                var added = await _playlistRepository.AddVideosAsync(playlistId, ids);
+                stats.RelationshipsCreated += added;
+                _logger?.LogDebug("Tartube playlist {Name}: {Added} of {Count} videos added to playlist {PlaylistId}",
+                    playlist.Name, added, ids.Count, playlistId);
+            }
+            catch (Exception ex)
+            {
+                stats.Errors.Add($"Failed to add the videos of playlist {playlist.Name}: {ex.Message}");
+                _logger?.LogError(ex, "Failed to add the videos of Tartube playlist {Name}", playlist.Name);
+            }
+        }
+
+        _logger?.LogInformation("Added {Count} videos to {Playlists} playlists", stats.RelationshipsCreated, playlists.Count);
     }
 
     /// <summary>

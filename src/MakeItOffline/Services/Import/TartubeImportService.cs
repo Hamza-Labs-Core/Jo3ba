@@ -351,6 +351,11 @@ public partial class TartubeImportService : ITartubeImportService
                 await ImportVideosAsync(allVideos, options, stats, idMapping, progress, folderTree);
             }
 
+            if (options is { ImportVideos: true, ImportPlaylists: true })
+            {
+                await LinkPlaylistVideosAsync(allPlaylists, allVideos, stats, idMapping);
+            }
+
             if (options.ImportFolders)
             {
                 await PutInLibraryFoldersAsync(folderTree, allChannels, allPlaylists, allVideos, options, stats, idMapping);
