@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -44,6 +45,7 @@ public partial class DownloadService
             profile ??= await FindChosenProfileAsync(item);
             if (profile == null && await _videoRepository.GetByUrlAsync(item.Url) is { } video)
                 (profile, _) = await FindLibraryProfileAsync(item, video);
+            item.SkipListAfterErrors = ProfileAdvancedOptions.ErrorsBeforeSkipping(profile);
             var options = BuildFetchOptions(profile);
             login = await ApplyAuthenticationOptions(item.Url, options);
             ApplyListProxy(options, item);
@@ -66,6 +68,8 @@ public partial class DownloadService
             if (withComments)
                 await StoreCommentsAsync(simulated.VideoId, VideoComments.FromFetched(data.Comments));
             await SaveCheckedDetailsAsync(item, simulated, data, activeRoute);
+            if (profile?.ForceWriteArchive == true)
+                await ListInArchiveAsync(item.Url, data, terminal);
             terminal.AppendLine(new string('-', 50));
             terminal.AppendLine(item.ProgressInfo);
             return true;
@@ -110,6 +114,46 @@ public partial class DownloadService
         item.Status = Models.DownloadStatus.Cancelled;
         _logger.LogInformation("Checked only, no file downloaded: VideoId={VideoId}, Title={Title}, URL={Url}",
             simulated.VideoId, data.Title ?? item.Title, item.Url);
+    }
+
+    /// <summary>
+    /// The profile's --force-write-archive: the checked video is listed in the download archive (when Settings use one)
+    /// as if it had been downloaded, so later downloads skip it. A file that cannot be written does not fail the check.
+    /// </summary>
+    private async Task ListInArchiveAsync(string url, VideoData data, TerminalInstance terminal)
+    {
+        if (_settings.Download is not { UseDownloadArchive: true } settings ||
+            string.IsNullOrWhiteSpace(data.ID) || string.IsNullOrWhiteSpace(data.ExtractorKey))
+            return;
+
+        try
+        {
+            var path = settings.ResolveDownloadArchivePath() ?? DownloadArchive.PathBeside(await OutputOfAsync(url));
+            if (path == null)
+                return;
+            var added = DownloadArchive.Add(path, data.ExtractorKey, data.ID);
+            _logger.LogInformation("Checked video {Outcome} the download archive (profile): VideoId={VideoId}, Archive={Archive}",
+                added ? "listed in" : "was already in", data.ID, path);
+            terminal.AppendLine(added ? $"Listed in the download archive: {path}" : $"Already in the download archive: {path}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Checked video not listed in the download archive: VideoId={VideoId}, Error={Error}", data.ID, ex.Message);
+            terminal.AppendLine($"Not listed in the download archive: {ex.Message}");
+        }
+    }
+
+    /// <summary>Where a download of the library's video would be saved.</summary>
+    private async Task<string> OutputOfAsync(string url)
+    {
+        var video = await _videoRepository.GetByUrlAsync(url);
+        var channelFolder = video?.Channel?.DownloadFolder;
+        if (string.IsNullOrWhiteSpace(channelFolder) && video?.ChannelId is int channelId)
+            channelFolder = await _videoRepository.GetChannelFolderAsync(channelId, DownloadFolder, TartubeLibraryFolder());
+        var playlistFolder = video != null && string.IsNullOrWhiteSpace(channelFolder)
+            ? await _videoRepository.GetPlaylistDownloadFolderAsync(video.Id)
+            : null;
+        return OrganizeOutputPath(Path.Combine(DownloadFolder, "%(title)s.%(ext)s"), DownloadFolder, video?.Channel?.Name, channelFolder, playlistFolder);
     }
 
     private void FailCheck(DownloadItem item, TerminalInstance terminal, YtDlpErrorType errorType, string error)

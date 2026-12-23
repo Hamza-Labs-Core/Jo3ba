@@ -366,6 +366,38 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task New_ShouldSaveTheAdvancedOptions_AndAnEditOrCloneKeepsThem()
+    {
+        _viewModel.NewProfileCommand.Execute(null);
+        var editor = _viewModel.Editor;
+        editor.Name = "Everything";
+        editor.SubtitleMode = ProfileEditorViewModel.CustomSubtitles;
+        editor.SubtitleFormatList = "srt vtt";
+        editor.CanSave.Should().BeFalse("the formats need a slash between");
+        editor.SubtitleFormatList = " srt/vtt/best ";
+        editor.ThrottledRate = "slow";
+        editor.CanSave.Should().BeFalse("it is no speed");
+        editor.ThrottledRate = " 100K ";
+        editor.SkipPlaylistAfterErrors = 3;
+        editor.BreakOnExisting = editor.BreakOnReject = editor.WritePlaylistMetafiles = editor.VideoMultistreams = editor.PreferFreeFormats =
+            editor.AllowUnplayableFormats = editor.KeepFullInfoJson = editor.HlsSplitDiscontinuity = editor.ForceWriteArchive = true;
+        editor.CanSave.Should().BeTrue();
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        var saved = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Everything");
+        _viewModel.Editor.OpenEdit(saved);
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        var edited = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Everything");
+        _viewModel.Editor.OpenClone(edited);
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        var clone = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Everything copy");
+
+        var expected = Services.ProfileAdvancedOptionsTests.NewFields(Services.ProfileAdvancedOptionsTests.Everything());
+        foreach (var profile in new[] { saved, edited, clone })
+            Services.ProfileAdvancedOptionsTests.NewFields(profile).Should().BeEquivalentTo(expected);
+    }
+
+    [Fact]
     public async Task New_ShouldSaveTheNetworkAndPostProcessingChoices_AndACloneKeepsThem()
     {
         _viewModel.NewProfileCommand.Execute(null);

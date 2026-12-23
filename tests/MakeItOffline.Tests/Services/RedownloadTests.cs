@@ -182,10 +182,13 @@ public sealed class RedownloadTests : IAsyncLifetime
         (await EntryAsync()).FilePath.Should().Be(PathOf("Talk, renamed.webm"));
     }
 
-    [Fact]
-    public async Task ARedownload_ShouldLeaveTheArchiveOut_AndAnOrdinaryDownloadNot()
+    [Theory]
+    [InlineData(ArchivePlace.OneFile)]
+    [InlineData(ArchivePlace.BesideVideos)]
+    public async Task ARedownload_ShouldLeaveTheArchiveOut_AndAnOrdinaryDownloadNot(ArchivePlace place)
     {
         _settings.Download.UseDownloadArchive = true;
+        _settings.Download.ArchivePlace = place;
         _settings.Download.DownloadArchivePath = PathOf("archive.txt");
         Saves("Talk.mp4");
         var queue = await QueueAsync();

@@ -126,6 +126,23 @@ public class ProfilePortabilityTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportAndImport_KeepsTheAdvancedOptions()
+    {
+        await _profilesService.CreateProfileAsync(ProfileAdvancedOptionsTests.Everything());
+        var path = Path.Combine(_tempDir, "advanced.json");
+        var viewModel = new DownloadProfilesViewModel(_profilesService);
+        await viewModel.LoadAsync();
+        await viewModel.ExportProfilesToPathAsync(path);
+        await viewModel.ImportProfilesFromPathAsync(path);
+
+        var all = (await _profilesService.GetAllProfilesAsync()).ToList();
+
+        all.Should().HaveCount(2).And.OnlyContain(p => p.ForceWriteArchive);
+        ProfileAdvancedOptionsTests.NewFields(all.Single(p => p.Name.EndsWith("(imported)", StringComparison.Ordinal)))
+            .Should().BeEquivalentTo(ProfileAdvancedOptionsTests.NewFields(ProfileAdvancedOptionsTests.Everything()));
+    }
+
+    [Fact]
     public async Task ImportFromFile_RejectsUnsafeCustomArguments_AndImportsValidOnes()
     {
         var json = """

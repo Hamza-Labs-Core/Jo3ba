@@ -135,16 +135,18 @@ public sealed class LibraryTidyService
     private readonly Func<bool> _probeAvailable;
     private readonly IFileTrash _trash;
     private readonly Func<string?> _archive;
+    private readonly Func<bool> _archivesBesideVideos;
     private readonly ILoggerService _logger;
 
     public LibraryTidyService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, AppSettings settings)
         : this(contextFactory, () => settings.DownloadFolder, ProbeFor(settings, out var available), available, null, null,
             () => settings.Download?.DownloadArchiveLocation())
     {
+        _archivesBesideVideos = () => settings.Download?.ArchivePlace == ArchivePlace.BesideVideos;
     }
 
     internal LibraryTidyService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, Func<string?> downloadFolder,
-        IMediaDetailProbe? probe, Func<bool>? probeAvailable, IFileTrash? trash, ILoggerService? logger, Func<string?>? archive = null)
+        IMediaDetailProbe? probe, Func<bool>? probeAvailable, IFileTrash? trash, ILoggerService? logger, Func<string?>? archive = null, Func<bool>? archivesBesideVideos = null)
     {
         _contextFactory = contextFactory;
         _downloadFolder = downloadFolder;
@@ -153,6 +155,7 @@ public sealed class LibraryTidyService
         _logger = logger ?? LoggerService.ForContext<LibraryTidyService>();
         _trash = trash ?? new FileTrash(_logger);
         _archive = archive ?? (() => null);
+        _archivesBesideVideos = archivesBesideVideos ?? (() => false);
     }
 
     private static IMediaDetailProbe ProbeFor(AppSettings settings, out Func<bool> available)
@@ -237,8 +240,11 @@ public sealed class LibraryTidyService
         var plan = await Task.Run(() => ScanVideosAsync(inside, folders, options, probe, progress, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
-        if (options.DeleteDownloadArchive && FindArchive() is { } archive)
-            plan.Insert(0, new TidyItem(TidyItemKind.DeleteArchive, 0, Loc.T("Tidy.ArchiveTitle"), archive));
+        if (options.DeleteDownloadArchive)
+        {
+            var archives = await Task.Run(() => FindArchives(folders), cancellationToken).ConfigureAwait(false);
+            plan.InsertRange(0, archives.Select(archive => new TidyItem(TidyItemKind.DeleteArchive, 0, Loc.T("Tidy.ArchiveTitle"), archive)));
+        }
 
         _logger.LogInformation(
             "Tidy files: scanned {Videos} videos ({Outside} outside the library's folders) in {Elapsed} ms: {Found} found, {Changes} changes",
@@ -246,15 +252,23 @@ public sealed class LibraryTidyService
         return new TidyPlan(plan, inside.Count, outside, folders, playableSkipped);
     }
 
+    /// <summary>The one download archive, or those beside the videos in <paramref name="folders"/>, as Settings keep it.</summary>
+    private List<string> FindArchives(IReadOnlyList<string> folders)
+    {
+        if (!_archivesBesideVideos())
+            return CheckedArchive(_archive()) is { } one ? [one] : [];
+        return DownloadArchive.FindBesideVideos(folders).Select(CheckedArchive).OfType<string>().ToList();
+    }
+
     /// <summary>
     /// The download archive, when it is there and holds what yt-dlp writes in one ("youtube dQw4w9WgXcQ"): its path can
     /// be typed in Settings, and another file of the user's is never deleted for it.
     /// </summary>
-    private string? FindArchive()
+    private string? CheckedArchive(string? path)
     {
         try
         {
-            if (_archive() is not { Length: > 0 } path || !File.Exists(path))
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return null;
             var full = Path.GetFullPath(path);
             var lines = File.ReadLines(full).Where(l => !string.IsNullOrWhiteSpace(l)).Take(20).ToList();
@@ -470,7 +484,7 @@ public sealed class LibraryTidyService
         var deleted = 0;
         var moved = 0;
         var converted = 0;
-        var archive = changes.Any(i => i.Kind == TidyItemKind.DeleteArchive) ? FindArchive() : null;
+        var archives = changes.Any(i => i.Kind == TidyItemKind.DeleteArchive) ? FindArchives(folders) : [];
         var problems = new List<string>();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         foreach (var item in changes)
@@ -480,8 +494,8 @@ public sealed class LibraryTidyService
             {
                 if (item.Kind == TidyItemKind.DeleteArchive)
                 {
-                    // Not in the library's folders: only the archive the settings name now may go
-                    if (archive == null || !AppPaths.SamePath(archive, item.Path))
+                    // Can be outside the library's folders: only an archive the settings use now may go
+                    if (archives.Find(a => AppPaths.SamePath(a, item.Path)) is not { } archive)
                     {
                         problems.Add(Loc.F("Tidy.ProblemGone", item.Path));
                         continue;

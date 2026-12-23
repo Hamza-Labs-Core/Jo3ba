@@ -424,6 +424,9 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(p => p.PostProcessorArguments).HasMaxLength(1000);
             entity.Property(p => p.SourceAddress).HasMaxLength(50);
             entity.Property(p => p.IpVersion).HasConversion<string>().HasMaxLength(10);
+            // Added to older databases as 0 (off) and null (none)
+            entity.Property(p => p.SubtitleFormatList).HasMaxLength(100);
+            entity.Property(p => p.ThrottledRate).HasMaxLength(20);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);

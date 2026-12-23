@@ -251,10 +251,22 @@ public class DownloadSettings
     /// </summary>
     public string? DownloadArchivePath { get; set; }
 
-    /// <summary>Returns the resolved archive file path when enabled, or null when disabled.</summary>
+    /// <summary>One archive for all downloads (default), or one beside the videos in each folder.</summary>
+    public ArchivePlace ArchivePlace { get; set; } = ArchivePlace.OneFile;
+
+    /// <summary>
+    /// Use the archive for downloads that are not added to the library too (Tartube: "Create an archive file when
+    /// downloading from the Classic Mode tab"). Default: false.
+    /// </summary>
+    public bool ArchiveOutsideLibrary { get; set; }
+
+    /// <summary>
+    /// Returns the path of the one archive file, or null when the archive is off or each folder has its own
+    /// (<see cref="Services.DownloadArchive"/>).
+    /// </summary>
     public string? ResolveDownloadArchivePath()
     {
-        return UseDownloadArchive ? DownloadArchiveLocation() : null;
+        return UseDownloadArchive && ArchivePlace == ArchivePlace.OneFile ? DownloadArchiveLocation() : null;
     }
 
     /// <summary>Where the archive file is or would be, also while it is not used.</summary>
@@ -410,6 +422,8 @@ public class DownloadSettings
             SponsorBlockApiUrl = SponsorBlockApiUrl,
             UseDownloadArchive = UseDownloadArchive,
             DownloadArchivePath = DownloadArchivePath,
+            ArchivePlace = ArchivePlace,
+            ArchiveOutsideLibrary = ArchiveOutsideLibrary,
             FileNames = FileNames.Clone()
         };
     }

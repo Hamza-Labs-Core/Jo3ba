@@ -29,6 +29,8 @@ public interface IPlaylistRepository
     Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null);
     /// <summary>A check read the whole list, so nothing is left from when checks read only its first items.</summary>
     Task SetWholeListReadAsync(int id);
+    /// <summary>The list a check got through; empty while one is under way. Changes nothing else.</summary>
+    Task SetReadListAsync(int id, string list);
     /// <summary>Sets the feed read for new livestreams; null uses the site's own. Changes nothing else.</summary>
     Task SetFeedAsync(int id, string? feedUrl);
     Task DeleteAsync(int id);

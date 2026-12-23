@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -97,6 +98,8 @@ public static partial class ProfileValidator
             ?? ValidatePostProcessorArguments(profile.PostProcessorArguments)
             ?? NetworkArguments.DescribeLimits(profile.SocketTimeoutSeconds, profile.Retries, profile.ExtractorRetries)
             ?? NetworkArguments.DescribeSourceAddressProblem(profile.SourceAddress)
+            ?? SubtitleArgs.DescribeFormatListProblem(profile.SubtitleFormatList)
+            ?? ProfileAdvancedOptions.DescribeProblem(profile.ThrottledRate, profile.SkipPlaylistAfterErrors)
             ?? ValidateExternalDownloader(profile.ExternalDownloader)
             ?? ValidateExternalDownloaderArgs(profile.ExternalDownloaderArgs, profile.ExternalDownloader);
     }

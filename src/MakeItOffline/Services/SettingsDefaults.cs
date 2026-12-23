@@ -96,6 +96,8 @@ public static class SettingsDefaults
                     download.FileNames = defaults.Download.FileNames.Clone();
                     download.UseDownloadArchive = defaults.Download.UseDownloadArchive;
                     download.DownloadArchivePath = defaults.Download.DownloadArchivePath;
+                    download.ArchivePlace = defaults.Download.ArchivePlace;
+                    download.ArchiveOutsideLibrary = defaults.Download.ArchiveOutsideLibrary;
                 });
                 break;
 
@@ -118,6 +120,7 @@ public static class SettingsDefaults
                 settings.SubscriptionBackgroundChecks = defaults.SubscriptionBackgroundChecks;
                 settings.StopCheckAfterKnownVideos = defaults.StopCheckAfterKnownVideos;
                 settings.StopPlaylistCheckAfterKnownVideos = defaults.StopPlaylistCheckAfterKnownVideos;
+                settings.CountFilteredVideosAsKnown = defaults.CountFilteredVideosAsKnown;
                 settings.TrackRemovedVideos = defaults.TrackRemovedVideos;
                 settings.TrackRemovedWithinDays = defaults.TrackRemovedWithinDays;
                 settings.BatchStopAfterVideos = defaults.BatchStopAfterVideos;

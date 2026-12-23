@@ -137,6 +137,32 @@ public class VideoRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetDownloadDefaults_ShouldNameTheChannelOrPlaylistADownloadBelongsTo()
+    {
+        var channel = new Channel { Url = "https://example.org/c", Name = "Channel" };
+        var plain = new Playlist { Url = "https://example.org/a", Name = "A plain" };
+        var profiled = new Playlist { Url = "https://example.org/b", Name = "B with a profile" };
+        var video = new Video { Url = "https://example.org/v", Title = "Talk", Channel = channel };
+        var listed = new Video { Url = "https://example.org/l", Title = "Only listed" };
+        var alone = new Video { Url = "https://example.org/alone", Title = "Alone" };
+        _context.AddRange(alone,
+            new PlaylistVideo { Playlist = plain, Video = video }, new PlaylistVideo { Playlist = profiled, Video = video },
+            new PlaylistVideo { Playlist = plain, Video = listed });
+        await _context.SaveChangesAsync();
+        async Task<string?> KeyAsync(Video of) => (await _repository.GetDownloadDefaultsAsync(of.Url))!.SourceKey;
+
+        (await KeyAsync(alone)).Should().BeNull();
+        (await KeyAsync(listed)).Should().Be($"playlist:{plain.Id}");
+        (await KeyAsync(video)).Should().Be($"channel:{channel.Id}");
+        profiled.DownloadProfile = new DownloadProfile { Name = "Music" };
+        await _context.SaveChangesAsync();
+        (await KeyAsync(video)).Should().Be($"playlist:{profiled.Id}", "its profile is the one that is used");
+        channel.DownloadProfile = new DownloadProfile { Name = "HD" };
+        await _context.SaveChangesAsync();
+        (await KeyAsync(video)).Should().Be($"channel:{channel.Id}");
+    }
+
+    [Fact]
     public async Task GetPlaylistProfileAsync_ShouldReturnTheFirstPlaylistWithAProfile()
     {
         var mp3 = new DownloadProfile { Name = "Audio Only (MP3)", AudioOnly = true, AudioFormat = "mp3" };

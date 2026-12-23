@@ -515,15 +515,18 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await PageAsync("Subscriptions");
             await app.RunAsync("set", "Stop after known videos", "5");
             await app.RunAsync("set", "Also for playlists", "on");
+            await app.RunAsync("set", "Count videos that rules leave out", "on");
             await SaveAsync();
 
             var settings = app.ReadSettings();
             settings.StopCheckAfterKnownVideos.Should().Be(5);
             settings.StopPlaylistCheckAfterKnownVideos.Should().BeTrue();
+            settings.CountFilteredVideosAsKnown.Should().BeTrue();
         }
         finally
         {
             await app.RunAsync("set", "Also for playlists", "off");
+            await app.RunAsync("set", "Count videos that rules leave out", "off");
             await app.RunAsync("set", "Stop after known videos", "0");
             await SaveAsync();
         }

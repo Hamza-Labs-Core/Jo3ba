@@ -938,7 +938,9 @@ public partial class SettingsViewModel : ViewModelBase
         new(ProxyType.Http, "HTTP"),
         new(ProxyType.Https, "HTTPS"),
         new(ProxyType.Socks4, "SOCKS4"),
-        new(ProxyType.Socks5, "SOCKS5")
+        new(ProxyType.Socks4a, "SOCKS4A"),
+        new(ProxyType.Socks5, "SOCKS5"),
+        new(ProxyType.Socks5h, "SOCKS5H")
     ];
 
     /// <summary>

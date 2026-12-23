@@ -27,7 +27,7 @@ public partial class DownloadService
     private Task SetOldCopyAsideAsync(DownloadItem item, Video video) =>
         item.IsRedownload && OldCopies != null ? OldCopies.SetAsideAsync(video) : Task.CompletedTask;
 
-    /// <summary>A re-download leaves yt-dlp's archive out, which lists the video already.</summary>
+    /// <summary>A re-download leaves yt-dlp's archive out, which lists the video already. Called once every archive is added.</summary>
     private static void ApplyRedownload(OptionSet options, DownloadItem item)
     {
         if (item.IsRedownload)

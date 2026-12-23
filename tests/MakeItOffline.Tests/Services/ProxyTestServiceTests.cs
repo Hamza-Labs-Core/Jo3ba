@@ -391,4 +391,15 @@ public class ProxyTestServiceTests
                 It.IsAny<object?[]>()),
             Times.AtLeastOnce);
     }
+
+    [Theory]
+    [InlineData(ProxyType.Socks4a, "socks4a")]
+    [InlineData(ProxyType.Socks5, "socks5")]
+    [InlineData(ProxyType.Socks5h, "socks5")]
+    public void ProxyAddress_ShouldBeOneDotNetKnows(ProxyType type, string scheme)
+    {
+        var address = ProxyTestService.ProxyAddress(new ProxySettings { IsEnabled = true, ProxyType = type, Host = "proxy.example.com", Port = 1080 });
+
+        address.Should().Be(new Uri($"{scheme}://proxy.example.com:1080"));
+    }
 }

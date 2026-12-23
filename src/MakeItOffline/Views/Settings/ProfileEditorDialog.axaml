@@ -162,6 +162,14 @@
                                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSubtitleFormat}" Width="240"
                                               ItemsSource="{Binding SubtitleFormats}" SelectedItem="{Binding SubtitleFormat}"/>
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{DynamicResource Loc.Settings.SubtitleSettings.FormatList}" VerticalAlignment="Center"/>
+                                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.SubtitleFormatListName}" Width="200"
+                                             FlowDirection="LeftToRight" MaxLength="100"
+                                             Watermark="{DynamicResource Loc.Settings.SubtitleSettings.FormatListExample}"
+                                             Text="{Binding SubtitleFormatList}"/>
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource Loc.Profile.SubtitleFormatListHint}" Classes="Meta" TextWrapping="Wrap"/>
                                 <CheckBox Content="{DynamicResource Loc.Common.EmbedInVideoFile}" AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileEmbedSubtitles}"
                                           IsChecked="{Binding EmbedSubtitles}"/>
                             </StackPanel>
@@ -249,6 +257,56 @@
                             <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileDownloaderArguments}" Text="{Binding ExternalDownloaderArgs}"
                                      Watermark="{DynamicResource Loc.Settings.ProfileEditor.DownloaderArgumentsOptional}"/>
                         </StackPanel>
+
+                        <!-- yt-dlp options few people need; each acts where Jo3ba runs yt-dlp for it (ProfileAdvancedOptions) -->
+                        <Expander Name="ProfileAdvancedOptions" Classes="SettingsAdvanced" Header="{DynamicResource Loc.Profile.AdvancedOptions}">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{DynamicResource Loc.Profile.AdvancedChecks}" Classes="SectionHeader"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.BreakOnExisting}" AutomationProperties.Name="{DynamicResource Loc.Profile.BreakOnExistingName}"
+                                          IsChecked="{Binding BreakOnExisting}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.BreakOnExistingHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.BreakOnReject}" AutomationProperties.Name="{DynamicResource Loc.Profile.BreakOnRejectName}"
+                                          IsChecked="{Binding BreakOnReject}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.BreakOnRejectHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.PlaylistFiles}" AutomationProperties.Name="{DynamicResource Loc.Profile.PlaylistFilesName}"
+                                          IsChecked="{Binding WritePlaylistMetafiles}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.PlaylistFilesHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{DynamicResource Loc.Profile.SkipAfterErrors}" VerticalAlignment="Center"/>
+                                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.SkipAfterErrorsName}" Width="160"
+                                                   Minimum="1" Maximum="1000" Increment="1" FormatString="0"
+                                                   Watermark="{DynamicResource Loc.PlaylistRange.NoLimit}"
+                                                   Value="{Binding SkipPlaylistAfterErrors}"/>
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource Loc.Profile.SkipAfterErrorsHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.AdvancedDownloads}" Classes="SectionHeader" Margin="0,8,0,0"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{DynamicResource Loc.Profile.ThrottledRate}" VerticalAlignment="Center"/>
+                                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.ThrottledRateName}" Width="140" MaxLength="20"
+                                             FlowDirection="LeftToRight" Watermark="{DynamicResource Loc.Profile.ThrottledRateExample}"
+                                             Text="{Binding ThrottledRate}"/>
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource Loc.Profile.ThrottledRateHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.VideoMultistreams}" AutomationProperties.Name="{DynamicResource Loc.Profile.VideoMultistreamsName}"
+                                          IsChecked="{Binding VideoMultistreams}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.VideoMultistreamsHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.PreferFreeFormats}" AutomationProperties.Name="{DynamicResource Loc.Profile.PreferFreeFormatsName}"
+                                          IsChecked="{Binding PreferFreeFormats}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.PreferFreeFormatsHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.UnplayableFormats}" AutomationProperties.Name="{DynamicResource Loc.Profile.UnplayableFormatsName}"
+                                          IsChecked="{Binding AllowUnplayableFormats}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.UnplayableFormatsHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.HlsSplit}" AutomationProperties.Name="{DynamicResource Loc.Profile.HlsSplitName}"
+                                          IsChecked="{Binding HlsSplitDiscontinuity}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.HlsSplitHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.FullInfoJson}" AutomationProperties.Name="{DynamicResource Loc.Profile.FullInfoJsonName}"
+                                          IsChecked="{Binding KeepFullInfoJson}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.FullInfoJsonHint}" Classes="Meta" TextWrapping="Wrap"/>
+                                <CheckBox Content="{DynamicResource Loc.Profile.ForceArchive}" AutomationProperties.Name="{DynamicResource Loc.Profile.ForceArchiveName}"
+                                          IsChecked="{Binding ForceWriteArchive}"/>
+                                <TextBlock Text="{DynamicResource Loc.Profile.ForceArchiveHint}" Classes="Meta" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Expander>
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.ExtraYtDlpArguments}" Classes="SectionHeader"/>

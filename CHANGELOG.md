@@ -31,11 +31,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A livestream recording that receives nothing for 3 minutes is ended and saved. **Settings → Subscriptions → End a
   recording after** changes the time.
 - Up to 32 downloads can run at the same time (10 before).
+- Download profiles have an **Advanced yt-dlp options** section with eleven more options, such as stopping a check at the
+  first downloaded video or skipping the rest of a playlist after failed downloads.
+- The single proxy can be SOCKS4A or SOCKS5H.
+- Subtitles can be asked for with your own list of formats, such as `srt/vtt/best`.
+- The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
+  download skipped because of it says so.
 - The Library can be sorted by **Database order**.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
 ### Changed
 
+- **Stop checking a channel after known videos** counts all known videos, downloaded or not, and a new video in between no
+  longer starts the count again. Checks don't stop early until one has got through the whole list. Videos that rules
+  leave out can count too.
 - A custom download no longer reads the details of the videos it left out again on every run.
 - Profiles and FFmpeg options from a file are checked more strictly. What is left out or refused is named.
 

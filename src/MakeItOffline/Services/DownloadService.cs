@@ -784,6 +784,8 @@ public partial class DownloadService
                 }
             }
 
+            item.SkipListAfterErrors = ProfileAdvancedOptions.ErrorsBeforeSkipping(profile);
+
             // Paused or cancelled while the download got ready (the row already showed Pause): that status stays,
             // and the run ends here instead of starting yt-dlp
             if (cancellationToken.IsCancellationRequested)
@@ -885,7 +887,6 @@ public partial class DownloadService
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
-            ApplyRedownload(options, item);
             ApplyPickedChoices(options, item, _logger);
             ApplyOwnSpeedLimit(options, item, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
@@ -942,6 +943,9 @@ public partial class DownloadService
                 _logger.LogInformation("Download is not organized into a folder: ChannelId={ChannelId}, OutputPath={OutputPath}",
                     videoEntity.ChannelId?.ToString() ?? "(none)", currentOutput);
             }
+
+            DownloadArchive.ApplyBesideVideos(options, _settings.Download, item.SkipLibrary);
+            ApplyRedownload(options, item);
 
             // Typed output templates need the video's final folder.
             ApplyTypeOutputs(options, profile, fileNames, options.Output ?? currentOutput);
@@ -1667,11 +1671,12 @@ public partial class DownloadService
                 if (login?.ConfigFile != null || login?.OtherConfigFile != null)
                 {
                     mirrorOptions = BuildOptionsFromProfile(profile, mirrorDownloadUrl);
-                    ApplyRedownload(mirrorOptions, item);
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
                     ApplyListProxy(mirrorOptions, item);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
+                    DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item.SkipLibrary);
+                    ApplyRedownload(mirrorOptions, item);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyPickedChoices(mirrorOptions, item, _logger);
                     ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);
@@ -1762,7 +1767,8 @@ public partial class DownloadService
                 else
                 {
                     var reportedPath = (runRecords.TryGetValue(result, out var record) ? record : null) ?? result.Data;
-                    outputPath = ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
+                    outputPath = await FindUnmergedVideoAsync(reportedPath, options, outputCapture, videoData, cancellationToken)
+                        ?? ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
                 }
 
                 await EnsureNewFileAsync(item, outputPath, outputCapture.ReusedFinishedFile);
@@ -1895,7 +1901,9 @@ public partial class DownloadService
                     item.TotalBytes = fileSizeBytes ?? item.TotalBytes;
                     item.DownloadedBytes = item.TotalBytes;
                     item.FileSizeBytes = fileSizeBytes ?? 0;
-                    item.ProgressInfo = usedMirrorFallback
+                    item.ProgressInfo = string.IsNullOrEmpty(outputPath) && DownloadArchive.IsUsedBy(options)
+                        ? DownloadArchive.SkippedInfo
+                        : usedMirrorFallback
                         ? "Complete (via mirror)"
                         : usedFallback
                             ? "Complete in low quality. Update yt-dlp for the best quality"
@@ -2157,6 +2165,7 @@ public partial class DownloadService
         ApplyCookieAuthenticationFromSettings(options);
         ApplyNetworkSettings(options, limitSpeed: false, profile);
         ApplyJavaScriptRuntime(options);
+        ProfileAdvancedOptions.ApplyToFetch(options, profile);
         DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
 
         return options;
@@ -2211,7 +2220,7 @@ public partial class DownloadService
         if (_settings.Download?.WriteComments == true)
             VideoComments.AddCommentOptions(options, _settings.Download.MaxComments);
 
-        if (!skipLibrary)
+        if (DownloadArchive.AppliesTo(_settings.Download, skipLibrary))
             ApplyDownloadArchive(options, _settings.Download);
         external?.Apply(options);
 
@@ -2274,7 +2283,7 @@ public partial class DownloadService
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        options.AddCustomOption("--download-archive", archivePath);
+        options.AddCustomOption("--download-archive", DownloadArchive.EscapePath(archivePath));
     }
 
     /// <summary>
@@ -3119,6 +3128,7 @@ public partial class DownloadService
         }
 
         ApplyConversions(options, profile, _logger);
+        ProfileAdvancedOptions.ApplyToDownload(options, profile, flag => HasCustomArgument(profile, flag), _logger);
 
         // The profile's file names are applied with the channel's and Settings' (ApplyFileNames)
 

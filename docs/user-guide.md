@@ -228,6 +228,11 @@ at once.
 
 Up to 32 downloads can run at the same time. **Downloads from one site at the same time** still applies.
 
+yt-dlp can keep a download archive, a list of what it downloaded, and skip those videos later (**Settings → Downloads**,
+off by default). Choose **Where the archive is kept**: one file, or a `ytdl-archive.txt` in each folder with its videos.
+**Also outside the library** uses it for downloads that are not added to the library. A download skipped because of the
+archive says so.
+
 ---
 
 ## Download profiles
@@ -250,6 +255,8 @@ Download profiles**.
   - **Faults in a file**: what yt-dlp does about known faults (fix when possible, nothing, only warn, always fix).
   - **Post-processor arguments**: one per line, as yt-dlp's `--ppa` takes them, such as
     `Merger+ffmpeg_o:-movflags +faststart`.
+- **Advanced yt-dlp options** holds rarely needed options. Those under **Channels and playlists** act when the list is
+  checked or while its videos wait in the queue. The others act on each download.
 - Under **Network**, a profile can have its own timeout, retries, page retries, source address and IP version. Empty
   fields follow Settings → Network.
 - **Chapters** (needs FFmpeg; without it the video downloads whole and a notice says why):
@@ -901,9 +908,11 @@ once when the app starts.
 
 In **Settings → Subscriptions**:
 
-- **Stop checking a channel after known videos**: stop after this many videos in a row that are already in the
-  library (0 checks all). Switch on **Also for playlists** to stop playlist checks the same way. Channels and
-  playlists download what their check found, so the limit also ends their downloads.
+- **Stop checking a channel after known videos**: stop after this many videos that are already in the
+  library, downloaded or not (0 checks all). A new video in between does not start the count again. Until a check has
+  got through the whole list once, checks do not stop early. Switch on **Also for playlists** to stop playlist checks
+  the same way, and **Count videos that rules leave out** to count those too. Channels and playlists download what
+  their check found, so the limit also ends their downloads.
 - **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
   minutes. The limits also apply after Jo3ba is closed and opened again; the minutes count from when the batch was
   queued.
@@ -1024,7 +1033,8 @@ save by themselves. Each page has **Reset to defaults**.
 
 On **Settings → Subtitles**: turn on **Save subtitles**, choose **All languages** or **Chosen languages**, and
 optionally **Include auto-generated** and **Include live chat**. **Subtitle format** asks the site for SRT, VTT or
-ASS; **Convert to this format** converts when the site lacks it. **Embed in video file** also puts them in the
+ASS. In **Own format list**, write formats in order with a slash between, such as `srt/vtt/best`: the first one the site
+has is used. **Convert to this format** converts when the site lacks it. **Embed in video file** also puts them in the
 video. Converting and embedding need FFmpeg. Subtitles are saved next to the video as `Title.language.ext`. A
 download profile can follow these settings, save no subtitles, or choose its own.
 
@@ -1110,7 +1120,8 @@ All in **Settings → Network**.
   encryption** (for a network where secure connections fail; few sites still allow it). Downloads and checks use all of them,
   and a profile's extra arguments win over them.
 - **Proxy**: **Use a proxy**, then a **Proxy mode**:
-  - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4 or SOCKS5), **Server** (without `http://`), **Port**, and
+  - **One proxy**: **Kind** (HTTP, HTTPS, SOCKS4, SOCKS4A, SOCKS5 or SOCKS5H; SOCKS4A and SOCKS5H
+    let the proxy look up site names), **Server** (without `http://`), **Port**, and
     **User name** and **Password** if the proxy needs them.
   - **Rotate through a list**: one proxy per line, like `socks5://user:password@host:1080` or `http://host:8080`.
     Lines starting with `#` are skipped. Each new download takes the next proxy. When a site blocks a proxy,

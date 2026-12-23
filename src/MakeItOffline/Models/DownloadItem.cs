@@ -30,6 +30,12 @@ public partial class DownloadItem : ObservableObject
 
     internal LibraryDownloadDefaults? LibraryDefaults { get; set; }
 
+    /// <summary>
+    /// The profile's --skip-playlist-after-errors: how many failed downloads take the waiting ones of the same channel
+    /// or playlist off the queue. Set when the download starts; null when the profile does not ask for it.
+    /// </summary>
+    internal int? SkipListAfterErrors { get; set; }
+
     /// <summary>The download profile chosen when the download was added, or null to follow Settings.</summary>
     public int? ProfileId { get; init; }
 

@@ -1857,6 +1857,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Remove this custom download");
         await DoAsync("wait", "Custom download name", "--gone");
         await DoAsync("set", "Use yt-dlp download archive", "on");
+        await DoAsync("set", "Where the archive is kept", "In each folder, with its videos");
+        await DoAsync("set", "Also outside the library", "on");
+        await LookAsync();
+        await DoAsync("set", "Also outside the library", "off");
+        await DoAsync("set", "Where the archive is kept", "One file for all downloads");
         await DoAsync("click", "button:aria2c (8 connections)");
         await LookAsync();
         await DoAsync("set", "External downloader", "Built-in (yt-dlp)");
@@ -2089,6 +2094,12 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("check", "Embed in video file");
         await DoAsync("check", "Include auto-generated");
         await LookAsync();
+        await DoAsync("type", "Own format list", "srt, vtt");
+        await DoAsync("wait", "text:Write subtitle formats with a slash between");
+        await LookAsync();
+        await DoAsync("type", "Own format list", "srt/vtt/best");
+        await LookAsync();
+        await DoAsync("clear", "Own format list");
         await DoAsync("click", "Remove English");
         await LookAsync();
         await DoAsync("uncheck", "Save subtitles");
@@ -2178,6 +2189,19 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Profile page retries", "2");
         await DoAsync("type", "Profile source address", "192.0.2.5");
         await DoAsync("set", "Profile IP version", "IPv4 only");
+        await LookAsync();
+        await DoAsync("type", "Profile own subtitle format list", "srt/vtt/best");
+        await DoAsync("click", "Advanced yt-dlp options");
+        await DoAsync("check", "Profile stop check at downloaded video");
+        await DoAsync("check", "Profile stop check at left out video");
+        await DoAsync("check", "Profile save playlist files");
+        await DoAsync("set", "Profile skip rest after errors", "3");
+        await DoAsync("type", "Profile throttled rate", "slow");
+        await DoAsync("wait", "text:Write the speed as a number");
+        await LookAsync();
+        await DoAsync("type", "Profile throttled rate", "100K");
+        foreach (var option in new[] { "several video streams", "prefer free formats", "allow unplayable formats", "split HLS streams", "full info json", "force write archive" })
+            await DoAsync("check", $"Profile {option}");
         await LookAsync();
         await DoAsync("check", "Audio only");
         await DoAsync("vm", "set", "ProfileEditor.ErrorMessage", "Example");

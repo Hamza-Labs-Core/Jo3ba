@@ -214,6 +214,9 @@ internal sealed partial class YoutubeDlOptions : IDisposable
                 return step.Groups["step"].Value.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase)
                     ? [new Argument(name, argument.Value[step.Length..])]
                     : null;
+            // youtube-dl knows no socks5h; its socks5 always has the proxy look up names (make_socks_conn_class: remote DNS)
+            case "--proxy" or "--geo-verification-proxy" when argument.Value.StartsWith("socks5h://", StringComparison.OrdinalIgnoreCase):
+                return [new Argument(name, "socks5" + argument.Value["socks5h".Length..])];
             case "--output" or "-o":
                 return OutputType().IsMatch(argument.Value) ? null : [new Argument(name, Template(argument.Value))];
             case "--format" or "-f":

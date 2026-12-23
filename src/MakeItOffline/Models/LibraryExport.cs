@@ -417,6 +417,7 @@ public class ExportDownloadProfile
     public bool DownloadAllSubtitles { get; set; }
     public ProfileSubtitleMode SubtitleMode { get; set; }
     public SubtitleFormat? SubtitleFormat { get; set; }
+    public string? SubtitleFormatList { get; set; }
     public SponsorBlockMode? SponsorBlockMode { get; set; }
     public bool SplitChapters { get; set; }
     public string? RemoveChapters { get; set; }
@@ -438,6 +439,17 @@ public class ExportDownloadProfile
     public int? MaxNewDownloads { get; set; }
     public string? PlaylistItems { get; set; }
     public PlaylistOrder PlaylistOrder { get; set; }
+    public bool BreakOnExisting { get; set; }
+    public bool BreakOnReject { get; set; }
+    public int? SkipPlaylistAfterErrors { get; set; }
+    public bool WritePlaylistMetafiles { get; set; }
+    public string? ThrottledRate { get; set; }
+    public bool VideoMultistreams { get; set; }
+    public bool PreferFreeFormats { get; set; }
+    public bool AllowUnplayableFormats { get; set; }
+    public bool KeepFullInfoJson { get; set; }
+    public bool HlsSplitDiscontinuity { get; set; }
+    public bool ForceWriteArchive { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }
