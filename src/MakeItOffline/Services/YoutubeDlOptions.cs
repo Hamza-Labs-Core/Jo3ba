@@ -327,10 +327,11 @@ internal sealed partial class YoutubeDlOptions : IDisposable
                 continue;
             try
             {
-                var data = JsonConvert.DeserializeObject<VideoData>(line);
+                var data = JsonConvert.DeserializeObject<VideoData>(line, VideoDataJson.Settings);
                 foreach (var entry in data?.Entries ?? [])
                 {
-                    if (entry != null && !string.IsNullOrEmpty(entry.ID) && entry.Url == entry.ID && entry.ID.Length == 11)
+                    if (entry != null && !string.IsNullOrEmpty(entry.ID) && entry.Url == entry.ID && entry.ID.Length == 11 &&
+                        entry.ExtractorKey is null or "Youtube")
                         entry.Url = $"https://www.youtube.com/watch?v={entry.ID}";
                 }
 

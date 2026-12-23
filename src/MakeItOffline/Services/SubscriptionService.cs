@@ -35,6 +35,12 @@ public partial class SubscriptionService : ISubscriptionService
     private readonly LivestreamFeedReader _feeds;
     private readonly VideoThumbnailSaver _thumbnails;
 
+    /// <summary>
+    /// Takes the ended downloads of an address out of the queue. Trying one again after a check corrected the address of
+    /// its video would add the old address to the library as another video.
+    /// </summary>
+    internal Func<string, Task>? RemoveEndedDownload { get; set; }
+
     /// <summary>The VPN route a check last succeeded on. Only a hint for which route to fetch pictures through.</summary>
     private volatile string? _workingRoute;
 
@@ -375,7 +381,7 @@ public partial class SubscriptionService : ISubscriptionService
         foreach (var list in lists)
         {
             starts.Add(entries.Count);
-            entries.AddRange(list.Where(entry => string.IsNullOrEmpty(entry.WebpageUrl) || seen.Add(entry.WebpageUrl)));
+            entries.AddRange(list.Where(entry => string.IsNullOrEmpty(entry.WebpageUrl) || seen.Add(SubscriptionEntries.KeyOf(entry.WebpageUrl))));
         }
 
         return (entries.ToArray(), starts.ToArray());
@@ -1445,7 +1451,7 @@ public partial class SubscriptionService : ISubscriptionService
     private async Task<SubscriptionFileCheck> StartFileCheckAsync(Channel? channel = null, Playlist? playlist = null) => new()
     {
         Switches = await FolderSwitches.LoadAsync(_folders),
-        OtherSiteChannelId = channel?.AllUrls.All(SubscriptionEntries.IsOtherSite) == true ? channel.Id : null,
+        OtherSiteChannelId = channel?.AllUrls.Any(SubscriptionEntries.IsOtherSite) == true ? channel.Id : null,
         OtherSitePlaylistId = SubscriptionEntries.IsOtherSite(playlist?.Url) ? playlist!.Id : null
     };
 
@@ -1478,8 +1484,22 @@ public partial class SubscriptionService : ISubscriptionService
             return (null, true);
         }
 
+        if (SubscriptionEntries.IsList(entry))
+        {
+            log?.Invoke($"  Skipped list, it is no video: {entry.ID}");
+            return (null, true);
+        }
+
         var placeholder = IsPlaceholder(entry);
         var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder, files, entry.WebpageUrl);
+        foreach (var replaced in files.ReplacedAddresses)
+        {
+            _logger.LogInformation("Address of a video corrected by a check: From={From}, To={To}", replaced, entry.WebpageUrl);
+            if (RemoveEndedDownload != null)
+                await RemoveEndedDownload(replaced);
+        }
+
+        files.ReplacedAddresses.Clear();
         if (existing != null && files.SkipCheck(existing))
         {
             playlistVideoIds?.Add(existing.Id);
@@ -1545,7 +1565,9 @@ public partial class SubscriptionService : ISubscriptionService
                     var index = -1;
                     var files = await StartFileCheckAsync(channel);
                     var pictures = new List<(Video Video, VideoData Entry)>();
-                    foreach (var entry in entries.Take(MaxEntries(channel, starts)))
+                    var nested = new NestedLists(this, entries, starts, limit, channel.VpnRoute,
+                        () => ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name), null, default);
+                    await foreach (var entry in nested.ReadAsync(MaxEntries(channel, starts)))
                     {
                         index++;
                         if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
@@ -1586,8 +1608,8 @@ public partial class SubscriptionService : ISubscriptionService
                     await SaveListOrderAsync(listOrder, channel);
                     await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
-                        older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
-                    await CompareWithListAsync(channel, entries, result.ErrorOutput);
+                        older.ReadEverything(limit.StoppedEarly, newVideos.Count, nested.Errors(result.ErrorOutput)));
+                    await CompareWithListAsync(channel, nested.Listed, nested.Errors(result.ErrorOutput));
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
                 }
             }
@@ -1702,9 +1724,12 @@ public partial class SubscriptionService : ISubscriptionService
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
             var files = await StartFileCheckAsync(channel);
             var pictures = new List<(Video Video, VideoData Entry)>();
-            foreach (var entry in entryList.Take(MaxEntries(channel, starts)))
+            var nested = new NestedLists(this, entryList, starts, limit, channel.VpnRoute,
+                () => ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, result.ToolOutput.Add), result.ToolOutput.Add, default);
+            await foreach (var entry in nested.ReadAsync(MaxEntries(channel, starts)))
             {
                 processed++;
+                totalToProcess = nested.Total;
                 if (!limit.ShouldRead(processed - 1))
                     continue;
 
@@ -1752,8 +1777,9 @@ public partial class SubscriptionService : ISubscriptionService
             await SaveListOrderAsync(listOrder, channel);
             await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, result.ToolOutput.Add, default);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
-                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
-            await CompareWithListAsync(channel, entryList, fetchResult.ErrorOutput, result.ToolOutput.Add);
+                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), result.ToolOutput.Add);
+            await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
+            result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
@@ -1871,10 +1897,13 @@ public partial class SubscriptionService : ISubscriptionService
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
             var files = await StartFileCheckAsync(channel);
             var pictures = new List<(Video Video, VideoData Entry)>();
-            foreach (var entry in entryList.Take(MaxEntries(channel, starts)))
+            var nested = new NestedLists(this, entryList, starts, limit, channel.VpnRoute,
+                () => ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, Log), Log, cancellationToken);
+            await foreach (var entry in nested.ReadAsync(MaxEntries(channel, starts)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 processed++;
+                totalToProcess = nested.Total;
                 if (!limit.ShouldRead(processed - 1))
                     continue;
 
@@ -1922,8 +1951,9 @@ public partial class SubscriptionService : ISubscriptionService
             await SaveListOrderAsync(listOrder, channel);
             await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
-                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
-            await CompareWithListAsync(channel, entryList, fetchResult.ErrorOutput, Log);
+                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
+            await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), Log);
+            result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
@@ -2005,7 +2035,9 @@ public partial class SubscriptionService : ISubscriptionService
                     var limit = PlaylistKnownVideoLimit();
                     var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entries.Length);
                     var index = -1;
-                    foreach (var entry in entries.Take(MaxEntries(playlist)))
+                    var nested = new NestedLists(this, entries, [0], limit, playlist.VpnRoute,
+                        () => ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name), null, default);
+                    await foreach (var entry in nested.ReadAsync(MaxEntries(playlist)))
                     {
                         index++;
                         if (string.IsNullOrEmpty(entry.ID))
@@ -2071,8 +2103,8 @@ public partial class SubscriptionService : ISubscriptionService
                     await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
                     await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
-                        older.ReadEverything(limit.StoppedEarly, newVideos.Count, result.ErrorOutput));
-                    await CompareWithListAsync(playlist, entries, result.ErrorOutput);
+                        older.ReadEverything(limit.StoppedEarly, newVideos.Count, nested.Errors(result.ErrorOutput)));
+                    await CompareWithListAsync(playlist, nested.Listed, nested.Errors(result.ErrorOutput));
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
                 }
             }
@@ -2171,9 +2203,12 @@ public partial class SubscriptionService : ISubscriptionService
             var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = PlaylistKnownVideoLimit();
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
-            foreach (var entry in entryList.Take(MaxEntries(playlist)))
+            var nested = new NestedLists(this, entryList, [0], limit, playlist.VpnRoute,
+                () => ReachedMaxNew(PlaylistRange.For(playlist), result.NewVideos.Count, playlist.Name, result.ToolOutput.Add), result.ToolOutput.Add, default);
+            await foreach (var entry in nested.ReadAsync(MaxEntries(playlist)))
             {
                 processed++;
+                totalToProcess = nested.Total;
                 if (string.IsNullOrEmpty(entry.ID))
                 {
                     result.ToolOutput.Add($"  [{processed}/{totalToProcess}] Skipped: no ID");
@@ -2250,8 +2285,9 @@ public partial class SubscriptionService : ISubscriptionService
             await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
             await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, result.ToolOutput.Add, default);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
-                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), result.ToolOutput.Add);
-            await CompareWithListAsync(playlist, entryList, fetchResult.ErrorOutput, result.ToolOutput.Add);
+                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), result.ToolOutput.Add);
+            await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
+            result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
@@ -2366,10 +2402,13 @@ public partial class SubscriptionService : ISubscriptionService
             var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = PlaylistKnownVideoLimit();
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
-            foreach (var entry in entryList.Take(MaxEntries(playlist)))
+            var nested = new NestedLists(this, entryList, [0], limit, playlist.VpnRoute,
+                () => ReachedMaxNew(PlaylistRange.For(playlist), result.NewVideos.Count, playlist.Name, Log), Log, cancellationToken);
+            await foreach (var entry in nested.ReadAsync(MaxEntries(playlist)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 processed++;
+                totalToProcess = nested.Total;
                 if (string.IsNullOrEmpty(entry.ID))
                 {
                     Log($"  [{processed}/{totalToProcess}] Skipped: no ID");
@@ -2446,8 +2485,9 @@ public partial class SubscriptionService : ISubscriptionService
             await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
             await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
-                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, fetchResult.ErrorOutput), Log);
-            await CompareWithListAsync(playlist, entryList, fetchResult.ErrorOutput, Log);
+                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
+            await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), Log);
+            result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();

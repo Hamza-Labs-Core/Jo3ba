@@ -92,24 +92,28 @@ public partial class VideoRepository
         check ??= new SubscriptionFileCheck();
         var primary = await videos.Where(v => v.Url == url)
             .OrderByDescending(v => v.Status == DownloadStatus.Complete).ThenBy(v => v.Id).FirstOrDefaultAsync();
-        if (url != watchUrl + videoId && await WrongAddressAsync(context, videoId, check) is { } wrong)
+        if (SubscriptionEntries.IsOtherSite(url))
         {
-            var row = context.Videos.Where(v => v.Id == wrong.Id && v.Url == watchUrl + videoId &&
-                v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading);
-            if (primary != null || (await OtherLinksAsync(context, check))[SubscriptionEntries.KeyOf(url)].Any())
+            primary ??= await SmuggledCopyAsync(context, url, check);
+            if (await WrongAddressAsync(context, videoId, check) is { } wrong)
             {
-                // The video is in the library with its own address too: this one can never be downloaded
-                await MarkUnavailableAsync(row);
-            }
-            else if (wrong.Queued)
-            {
-                // The queue finds the video by the address it was added with
-                return await videos.FirstOrDefaultAsync(v => v.Id == wrong.Id);
-            }
-            else
-            {
-                await CorrectAddressAsync(row, url);
-                primary = await videos.FirstOrDefaultAsync(v => v.Id == wrong.Id && v.Url == url);
+                var row = context.Videos.Where(v => v.Id == wrong && v.Url == watchUrl + videoId &&
+                    v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading);
+                if (primary != null || (await OtherLinksAsync(context, check))[SubscriptionEntries.KeyOf(url)].Any())
+                {
+                    // The video is in the library with its own address too: this one can never be downloaded
+                    await MarkUnavailableAsync(row);
+                }
+                else if ((await QueuedAddressesAsync(context, check)).Contains(watchUrl + videoId))
+                {
+                    return await videos.FirstOrDefaultAsync(v => v.Id == wrong);
+                }
+                else
+                {
+                    if (await CorrectAddressAsync(row, url) > 0)
+                        await RemoveEndedDownloadsAsync(context, watchUrl + videoId, check);
+                    primary = await videos.FirstOrDefaultAsync(v => v.Id == wrong && v.Url == url);
+                }
             }
         }
 
@@ -177,7 +181,7 @@ public partial class VideoRepository
     /// The video of the checked channel or playlist that has a YouTube address although it is on another site: earlier
     /// versions gave every video one. Null for a video that was downloaded.
     /// </summary>
-    private static async Task<(int Id, bool Queued)?> WrongAddressAsync(MakeItOfflineDbContext context, string videoId, SubscriptionFileCheck check)
+    private static async Task<int?> WrongAddressAsync(MakeItOfflineDbContext context, string videoId, SubscriptionFileCheck check)
     {
         if (check.OtherSiteChannelId == null && check.OtherSitePlaylistId == null)
             return null;
@@ -185,9 +189,6 @@ public partial class VideoRepository
         const string watchUrl = SubscriptionEntries.YouTubeWatchUrl;
         if (check.WrongAddresses == null)
         {
-            var queued = (await context.DownloadQueue.AsNoTracking()
-                .Where(q => q.Status == DownloadStatus.Queued || q.Status == DownloadStatus.Downloading || q.Status == DownloadStatus.Paused)
-                .Select(q => q.Url).ToListAsync()).ToHashSet(StringComparer.Ordinal);
             var videos = context.Videos.AsNoTracking();
             videos = check.OtherSiteChannelId is { } channel
                 ? videos.Where(v => v.ChannelId == channel)
@@ -199,10 +200,47 @@ public partial class VideoRepository
                 .Select(v => new { v.Id, v.Url })
                 .ToListAsync())
                 .DistinctBy(v => v.Url)
-                .ToDictionary(v => v.Url[watchUrl.Length..], v => (v.Id, queued.Contains(v.Url)), StringComparer.Ordinal);
+                .ToDictionary(v => v.Url[watchUrl.Length..], v => v.Id, StringComparer.Ordinal);
         }
 
         return check.WrongAddresses.TryGetValue(videoId, out var wrong) ? wrong : null;
+    }
+
+    private static async Task<IReadOnlySet<string>> QueuedAddressesAsync(MakeItOfflineDbContext context, SubscriptionFileCheck check) =>
+        check.QueuedAddresses ??= (await context.DownloadQueue.AsNoTracking()
+            .Where(q => q.Status == DownloadStatus.Queued || q.Status == DownloadStatus.Downloading || q.Status == DownloadStatus.Paused)
+            .Select(q => q.Url).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The video stored with another value of what yt-dlp adds to the address (<see cref="SubscriptionEntries.SmuggledPart"/>).
+    /// One that is still to be downloaded gets the new value. Reads a range of the index on Url, not the library.
+    /// </summary>
+    private static async Task<Video?> SmuggledCopyAsync(MakeItOfflineDbContext context, string url, SubscriptionFileCheck check)
+    {
+        var address = SubscriptionEntries.WithoutSmuggledPart(url);
+        var first = address + SubscriptionEntries.SmuggledPart;
+        var end = address + "#__youtubedl_smugglf";
+        var videos = context.Videos.AsNoTracking();
+        var stored = await videos.Where(v => v.Url == address || (string.Compare(v.Url, first) >= 0 && string.Compare(v.Url, end) < 0))
+            .OrderByDescending(v => v.Status == DownloadStatus.Complete).ThenBy(v => v.Id).FirstOrDefaultAsync();
+        if (stored == null || url == address || stored.Status is DownloadStatus.Complete or DownloadStatus.Downloading ||
+            !string.IsNullOrEmpty(stored.FilePath) || (await QueuedAddressesAsync(context, check)).Contains(stored.Url))
+            return stored;
+
+        var changed = await context.Videos.Where(v => v.Id == stored.Id && v.Url == stored.Url &&
+                v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading)
+            .ExecuteUpdateAsync(set => set.SetProperty(v => v.Url, url));
+        if (changed > 0)
+            await RemoveEndedDownloadsAsync(context, stored.Url, check);
+        return await videos.FirstOrDefaultAsync(v => v.Id == stored.Id);
+    }
+
+    /// <summary>Trying an ended download again would add its old address to the library as another video.</summary>
+    private static async Task RemoveEndedDownloadsAsync(MakeItOfflineDbContext context, string oldUrl, SubscriptionFileCheck check)
+    {
+        await context.DownloadQueue.Where(q => q.Url == oldUrl && (q.Status == DownloadStatus.Failed || q.Status == DownloadStatus.Cancelled))
+            .ExecuteDeleteAsync();
+        check.ReplacedAddresses.Add(oldUrl);
     }
 
     /// <summary>Gives a video its own address, and takes back the failure the wrong one caused.</summary>

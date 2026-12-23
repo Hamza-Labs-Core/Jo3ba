@@ -1,5 +1,8 @@
 using System;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using YoutubeDLSharp.Metadata;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -8,9 +11,29 @@ namespace MakeItOffline.Avalonia.Services;
 /// Where the videos in a list from yt-dlp are. A YouTube video always has the address <c>watch?v=ID</c>; a video of any
 /// other site has the one yt-dlp reports.
 /// </summary>
-internal static class SubscriptionEntries
+internal static partial class SubscriptionEntries
 {
     public const string YouTubeWatchUrl = "https://www.youtube.com/watch?v=";
+
+    /// <summary>Starts what yt-dlp adds to an address for its own use, such as the page a video was found on.</summary>
+    public const string SmuggledPart = "#__youtubedl_smuggle";
+
+    /// <summary>
+    /// Whether the entry is a list of its own (an album on an artist's page, a Twitch collection), not a video. yt-dlp
+    /// does not say so in its output, so the name of the extractor decides, or the address when there is none.
+    /// </summary>
+    public static bool IsList(VideoData entry) =>
+        entry.ResultType is MetadataType.Url or MetadataType.UrlTransparent && !SubscriptionUrls.IsChannelId(entry.ID) &&
+        (string.IsNullOrEmpty(entry.ExtractorKey)
+            ? ListAddress().IsMatch(WithoutSmuggledPart(entry.Url ?? string.Empty))
+            : ListExtractor().IsMatch(entry.ExtractorKey));
+
+    /// <summary>The address without what yt-dlp added to it, which can change from one check to the next.</summary>
+    public static string WithoutSmuggledPart(string url)
+    {
+        var at = url.IndexOf(SmuggledPart, StringComparison.Ordinal);
+        return at < 0 ? url : url[..at];
+    }
 
     /// <summary>
     /// Gives every video in the list its address in <see cref="VideoData.WebpageUrl"/>, empty when the list has no
@@ -45,10 +68,11 @@ internal static class SubscriptionEntries
 
     /// <summary>
     /// What two addresses of the same video share: the video ID where it is known how the site writes it, otherwise the
-    /// address without its scheme, <c>www.</c> and last slash.
+    /// address without its scheme, <c>www.</c>, last slash and what yt-dlp added to it.
     /// </summary>
     public static string KeyOf(string url)
     {
+        url = WithoutSmuggledPart(url);
         if (DuplicateDetectionService.ExtractId(url) is { Length: > 0 } id)
             return id;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
@@ -75,6 +99,9 @@ internal static class SubscriptionEntries
         if (page == null && entry.ResultType is MetadataType.Url or MetadataType.UrlTransparent)
             page = Usable(entry.Url);
 
+        if (page != null && IsList(entry))
+            return page;
+
         var youTube = page != null ? IsYouTube(page) : IsYouTube(entry.Url);
         if (youTube && YouTubeId(page ?? entry.Url) is { } id)
             return YouTubeWatchUrl + id;
@@ -90,18 +117,29 @@ internal static class SubscriptionEntries
     private static string? Usable(string? url) => SubscriptionUrls.IsWebAddress(url) ? url!.Trim() : null;
 
     private static bool SameAddress(string url, string? other) =>
-        !string.IsNullOrEmpty(other) && SubscriptionUrls.Key(url) == SubscriptionUrls.Key(other);
+        !string.IsNullOrEmpty(other) && SubscriptionUrls.Key(WithoutSmuggledPart(url)) == SubscriptionUrls.Key(WithoutSmuggledPart(other));
 
     private static string? YouTubeId(string url) =>
         DuplicateDetectionService.ExtractId(url.Replace("youtube-nocookie.com", "youtube.com", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The end of the address, which names the video in the check's output and its picture file.</summary>
+    /// <summary>
+    /// Names the video in the check's output and its picture file: the end of the address, and a hash of all of it
+    /// because the end alone can be the same for every episode.
+    /// </summary>
     private static string IdOf(string url)
     {
         if (DuplicateDetectionService.ExtractId(url) is { Length: > 0 } id)
             return id;
-        var uri = new Uri(url);
-        var name = uri.AbsolutePath.TrimEnd('/').Split('/')[^1] + uri.Query;
-        return name.Length > 0 ? name : uri.Host;
+        var name = string.Concat(new Uri(url).AbsolutePath.TrimEnd('/').Split('/')[^1]
+            .Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_').Take(40));
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(KeyOf(url))))[..12];
+        return name.Length > 0 ? $"{name}-{hash}" : hash;
     }
+
+    [GeneratedRegex("(?:Playlists?|Albums?|Channels?|Users?|Series|Seasons?|Shows?|Collections?|Sets?|Lists?|Tab|Courses?|Artists?|Singers?|" +
+        "Category|Folders?|Search|Groups?|Profiles?|Tags?|Topics?|Podcasts?|Programs?|Programme|Videos|Vods|Episodes|Charts?)$")]
+    private static partial Regex ListExtractor();
+
+    [GeneratedRegex(@"^https?://[^?#]*/(?:albums?|playlists?|collections?|sets|series|seasons?)/[^/?#]+/?(?:[?#]|$)|^https?://[^?#]*/playlist\?(?:[^#]*&)?list=", RegexOptions.IgnoreCase)]
+    private static partial Regex ListAddress();
 }
