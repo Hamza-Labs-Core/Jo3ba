@@ -1185,6 +1185,9 @@ public partial class DownloadService
                 }
             }
 
+            if (!onlyOwnOptions && profile is { AudioOnly: true } && AudioQuality.AllowMoreForOpus(options, profile, videoData) is { } raised)
+                _logger.LogInformation("Opus at {Rate}: every sound format of the video has at least two channels. DownloadId={DownloadId}", raised, downloadId);
+
             // Settings → Downloads → Audio tracks: every language, or the chosen ones, merged into the video. A format
             // picked in Add Download or written in the profile is the user's own choice and is left as it is
             var mergedAudio = 0;
