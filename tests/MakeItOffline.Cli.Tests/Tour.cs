@@ -1909,6 +1909,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Keyring (Linux)", "KWallet 6");
         await DoAsync("set", "Keyring (Linux)", "Automatic");
         await DoAsync("set", "Limit download speed", "on");
+        await DoAsync("set", "Speed limits are for", "All downloads together");
+        await DoAsync("set", "Speed limits are for", "Each download");
         await DoAsync("set", "Use other limits at set hours", "on");
         await DoAsync("set", "Use a proxy", "on");
         await DoAsync("set", "Enable YouTube mirrors", "on");

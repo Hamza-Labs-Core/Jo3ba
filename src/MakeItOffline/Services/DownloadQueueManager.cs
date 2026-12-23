@@ -1398,6 +1398,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             item.StartedDate = DateTime.UtcNow;
             item.Status = Models.DownloadStatus.Downloading;
             item.ProgressInfo = "Starting download...";
+            item.BatchDownloadsAtOnce = item.BatchId is Guid batchId && _batches.TryGetValue(batchId, out var batch) && batch.Limits.MaxAtOnce > 0
+                ? batch.Limits.MaxAtOnce
+                : null;
 
             await UpdateQueueItemAsync(item);
             _logger.LogDebug("Queue item status updated to Downloading: QueueId={QueueId}", item.QueueId);

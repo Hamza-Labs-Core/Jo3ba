@@ -137,6 +137,40 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ASchedulesSpeedLimitForAllDownloads_ShouldBeDividedByItsOwnNumberAtOnce()
+    {
+        _settings.MaxConcurrentDownloads = 4;
+        _settings.DelayBetweenDownloadsMs = 0;
+        _settings.Bandwidth.LimitIsForAllDownloads = true;
+        var command = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                command.TrySetResult(options!.ToString());
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, ["ERROR: [generic] x: Video unavailable"], null!));
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await queue.AddBatchToQueueAsync([new PendingDownload("https://example.org/scheduled", null, null)],
+                BatchLimits.None.Running(2, 600, DownloadPriority.Normal));
+
+            await TestWait.ForAsync(command.Task);
+            Assert.Contains("--limit-rate \"300K\"", await command.Task);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
     [Theory]
     [InlineData(2, new[] { "a1", "a2" })]
     [InlineData(null, new[] { "a1", "a2", "a3", "a4" })]

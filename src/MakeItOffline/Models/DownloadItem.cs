@@ -98,6 +98,12 @@ public partial class DownloadItem : ObservableObject
     public int? SpeedLimitKbps { get; init; }
 
     /// <summary>
+    /// How many downloads of its batch may run at once (a schedule's own number), set when it starts; null when the
+    /// batch has no number of its own. A speed limit for all downloads together is divided by it.
+    /// </summary>
+    public int? BatchDownloadsAtOnce { get; set; }
+
+    /// <summary>
     /// Downloads a library video again: its old copy is set aside when the transfer starts, and goes only once the
     /// library has the new file (<see cref="Services.RedownloadKeeper"/>). Kept across restarts.
     /// </summary>

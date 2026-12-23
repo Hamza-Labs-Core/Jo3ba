@@ -36,6 +36,7 @@ public class BandwidthSettingsTests
 
         settings.LimitEnabled.Should().BeFalse();
         settings.LimitKbps.Should().Be(1024);
+        settings.LimitIsForAllDownloads.Should().BeFalse("saved settings without the choice keep the limit for each download");
         settings.ScheduleEnabled.Should().BeFalse();
         settings.TimedLimitsEnabled.Should().BeFalse();
         settings.ScheduleStart.Should().Be(TimeSpan.Zero);
@@ -54,6 +55,33 @@ public class BandwidthSettingsTests
     public void ToYtDlpOptions_WhenEnabled_ShouldReturnLimitRate() =>
         new BandwidthSettings { LimitEnabled = true, LimitKbps = 2048 }.ToYtDlpOptions(Thursday(12))
             .Should().Equal("--limit-rate", "2048K");
+
+    [Fact]
+    public void ToYtDlpOptions_ForEachDownload_ShouldGiveEachTheWholeLimit() =>
+        new BandwidthSettings { LimitEnabled = true, LimitKbps = 2048 }.ToYtDlpOptions(Thursday(12), 4)
+            .Should().Equal(new[] { "--limit-rate", "2048K" }, "saved settings keep the limit for each download");
+
+    [Theory]
+    [InlineData(2048, 4, "512K")]
+    [InlineData(1000, 3, "333K")]
+    [InlineData(2048, 1, "2048K")]
+    [InlineData(2, 32, "1K")]
+    public void ToYtDlpOptions_ForAllDownloads_ShouldDivideTheLimit(int kbps, int atOnce, string expected) =>
+        new BandwidthSettings { LimitEnabled = true, LimitKbps = kbps, LimitIsForAllDownloads = true }
+            .ToYtDlpOptions(Thursday(12), atOnce).Should().Equal("--limit-rate", expected);
+
+    [Fact]
+    public void ToYtDlpOptions_ForAllDownloads_ShouldDivideTheTimedLimitByTheTimedNumber()
+    {
+        var settings = Timed(TimeSpan.FromHours(9), TimeSpan.FromHours(17));
+        settings.LimitIsForAllDownloads = true;
+        settings.TimedMaxConcurrentDownloads = 2;
+
+        settings.ToYtDlpOptions(Thursday(12), 4).Should().Equal("--limit-rate", "128K");
+        settings.ToYtDlpOptions(Thursday(20), 4).Should().Equal("--limit-rate", "512K");
+        settings.TimedMaxConcurrentDownloads = null;
+        settings.ToYtDlpOptions(Thursday(12), 4).Should().Equal("--limit-rate", "64K");
+    }
 
     [Fact]
     public void ToYtDlpOptions_InsideTheTimedHours_UsesTheSecondSpeed()
@@ -214,6 +242,7 @@ public class BandwidthSettingsTests
     {
         var original = Timed(new TimeSpan(9, 0, 0), new TimeSpan(17, 0, 0), TimedLimitDays.Friday);
         original.TimedMaxConcurrentDownloads = 3;
+        original.LimitIsForAllDownloads = true;
         original.TimedLimitSpeed = false;
 
         var clone = original.Clone();

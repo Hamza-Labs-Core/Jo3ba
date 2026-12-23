@@ -888,7 +888,7 @@ public partial class DownloadService
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
-            ApplyOwnSpeedLimit(options, item, _logger);
+            ApplyOwnSpeedLimit(options, item, _settings, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
             var customDownload = CustomDownloads.Find(_settings, item.CustomDownloadId);
             if (item.CustomDownloadId != null && customDownload == null)
@@ -2321,12 +2321,18 @@ public partial class DownloadService
 
     /// <summary>
     /// The download's own speed limit (from the schedule that queued it) replaces the one of Settings → Network.
-    /// None leaves the options as they are.
+    /// None leaves the options as they are. When Settings say that a limit is for all downloads together, it is
+    /// divided by how many of the schedule's downloads may run at once.
     /// </summary>
-    internal static void ApplyOwnSpeedLimit(OptionSet options, DownloadItem item, ILoggerService? logger = null)
+    internal static void ApplyOwnSpeedLimit(OptionSet options, DownloadItem item, AppSettings settings, ILoggerService? logger = null)
     {
         if (item.SpeedLimitKbps is not int kbps || kbps <= 0)
             return;
+
+        var atOnce = DownloadsAtOnceNow(settings);
+        if (item.BatchDownloadsAtOnce is int ofBatch && ofBatch > 0)
+            atOnce = Math.Min(atOnce, ofBatch);
+        kbps = settings.Bandwidth?.ShareKbps(kbps, atOnce) ?? kbps;
 
         options.DeleteCustomOption("--limit-rate");
         options.AddCustomOption("--limit-rate", $"{kbps}K");
@@ -2559,8 +2565,7 @@ public partial class DownloadService
     private void SyncThrottleCapacity()
     {
         // The timed limits of Settings → Network may allow another number of downloads during their hours
-        var usual = Math.Max(1, _settings.MaxConcurrentDownloads);
-        var desired = Math.Max(1, _settings.Bandwidth?.MaxDownloadsAt(usual, DateTime.Now) ?? usual);
+        var desired = DownloadsAtOnceNow(_settings);
         lock (_throttleSync)
         {
             var delta = desired - _throttleCapacity;
@@ -3811,7 +3816,14 @@ public partial class DownloadService
             return new List<string>();
         }
 
-        return _settings.Bandwidth.ToYtDlpOptions();
+        return _settings.Bandwidth.ToYtDlpOptions(DateTime.Now, Math.Max(1, _settings.MaxConcurrentDownloads));
+    }
+
+    /// <summary>How many downloads may run at once now: the usual number, or that of the timed limits in their hours.</summary>
+    private static int DownloadsAtOnceNow(AppSettings settings)
+    {
+        var usual = Math.Max(1, settings.MaxConcurrentDownloads);
+        return Math.Max(1, settings.Bandwidth?.MaxDownloadsAt(usual, DateTime.Now) ?? usual);
     }
 
     /// <summary>

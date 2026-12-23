@@ -608,6 +608,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await PageAsync("Network");
         await app.RunAsync("check", "Limit download speed");
         await app.RunAsync("click", "button:5 MB/s");
+        await app.RunAsync("set", "Speed limits are for", "All downloads together");
         await app.RunAsync("check", "Use other limits at set hours");
         await app.RunAsync("set", "Timed limits from", "22:00");
         await app.RunAsync("set", "Timed limits until", "06:00");
@@ -618,6 +619,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
 
         var bandwidth = app.ReadSettings().Bandwidth;
         bandwidth.LimitKbps.Should().Be(5120);
+        bandwidth.LimitIsForAllDownloads.Should().BeTrue();
         bandwidth.TimedLimitsEnabled.Should().BeTrue();
         bandwidth.ScheduleStart.Should().Be(TimeSpan.FromHours(22));
         bandwidth.ScheduleEnd.Should().Be(TimeSpan.FromHours(6));
@@ -629,6 +631,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "button:Reset Network to defaults");
         await SaveAsync();
         app.ReadSettings().Bandwidth.LimitEnabled.Should().BeFalse();
+        app.ReadSettings().Bandwidth.LimitIsForAllDownloads.Should().BeFalse();
     }
 
     [Fact]

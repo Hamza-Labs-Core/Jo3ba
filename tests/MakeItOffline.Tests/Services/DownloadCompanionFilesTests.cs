@@ -61,6 +61,20 @@ public sealed class DownloadCompanionFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_WithASpeedLimitForAllDownloads_ShouldGetItsShare()
+    {
+        var settings = new AppSettings { DownloadFolder = _folder, MaxConcurrentDownloads = 4 };
+        settings.Bandwidth.LimitEnabled = true;
+        settings.Bandwidth.LimitKbps = 2048;
+        settings.Bandwidth.LimitIsForAllDownloads = true;
+        var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFile("Video.webm") };
+
+        await CreateService(settings, runner).DownloadVideoAsync(Item());
+
+        runner.DownloadCalls.First().Options!.ToString().Should().Contain("--limit-rate \"512K\"");
+    }
+
+    [Fact]
     public async Task Download_WithAnUnfinishedProxy_ShouldNotUseIt()
     {
         var settings = new AppSettings { DownloadFolder = _folder };
