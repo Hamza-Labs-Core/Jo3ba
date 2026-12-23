@@ -1076,6 +1076,7 @@ public class SubscriptionServiceTests : IDisposable
         found.Select(video => video.Url).Should().BeEquivalentTo(
             "https://www.youtube.com/watch?v=aaaaaaaaaaa", "https://www.youtube.com/watch?v=bbbbbbbbbbb", "https://www.youtube.com/watch?v=ccccccccccc");
         (await _channelRepository.GetByIdAsync(channel.Id))!.LastCheckError.Should().BeNull("the other addresses answered");
+        found.Should().OnlyContain(video => video.FoundAt != null, "the Recent view shows what a check found");
     }
 
     [Fact]

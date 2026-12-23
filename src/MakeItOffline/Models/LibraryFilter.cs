@@ -78,8 +78,8 @@ public sealed record LibraryFilter
     /// <summary>Only bookmarked videos.</summary>
     public bool BookmarksOnly { get; init; }
 
-    /// <summary>Only videos downloaded at or after this time (UTC).</summary>
-    public DateTime? DownloadedSince { get; init; }
+    /// <summary>Only videos downloaded, or found by a check, at or after this time (UTC): the Recent view.</summary>
+    public DateTime? RecentSince { get; init; }
 
     /// <summary>Only videos with no channel and no library folder.</summary>
     public bool UnsortedOnly { get; init; }
@@ -135,6 +135,6 @@ public sealed record LibraryFilter
     public bool IsEmpty => ChannelId == null && PlaylistId == null && !FavoritesOnly && !LivestreamsOnly && !ArchivedOnly && Downloaded == null && Status == null
                            && string.IsNullOrWhiteSpace(SearchText) && LibraryFolderId == null && TagId == null
                            && CollectionId == null && WatchState == WatchStateFilter.Any
-                           && !NewOnly && !WatchLaterOnly && !BookmarksOnly && DownloadedSince == null && !UnsortedOnly && !MissingOnly && !ClipsOnly && !TemporaryOnly
+                           && !NewOnly && !WatchLaterOnly && !BookmarksOnly && RecentSince == null && !UnsortedOnly && !MissingOnly && !ClipsOnly && !TemporaryOnly
                            && !HasAdvancedFilters;
 }

@@ -235,6 +235,82 @@ public sealed class VideoRepositorySearchTests : IAsyncLifetime
         (await SearchAsync("concert -tag:lecture")).Should().Equal("Concert rehearsal", "Live concert");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Word_ShouldBeFoundInsideOtherWords_LikeInTartube(bool withIndex)
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.Videos.AddRange(
+                new Video { Url = "y", Title = "My YouTube tips", Description = "Learnt from a videographer", CreatedAt = DateTime.UtcNow },
+                new Video { Url = "t", Title = "Tube amplifiers", Uploader = "Minitube", CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        if (!withIndex)
+            await DropIndexAsync();
+
+        (await SearchAsync("tube")).Should().Equal("My YouTube tips", "Tube amplifiers");
+        (await SearchAsync("title:utub")).Should().Equal("My YouTube tips");
+        (await SearchAsync("uploader:tube")).Should().Equal("Tube amplifiers");
+        (await SearchAsync("graph tube")).Should().Equal("My YouTube tips");
+        (await SearchAsync("tube -youtube")).Should().Equal("Tube amplifiers");
+        (await SearchAsync("ube")).Should().Equal(["My YouTube tips", "Tube amplifiers"], "three letters");
+        (await SearchAsync("title:ub")).Should().Equal(["My YouTube tips", "Tube amplifiers"], "two letters inside a word");
+        (await SearchAsync("title:y")).Should().Equal(["My YouTube tips", "Physics lecture one"], "one letter");
+    }
+
+    [Fact]
+    public async Task QuotedWord_ShouldOnlyBeFoundAsAWholeWord()
+    {
+        await AddAsync("YouTube tips");
+        await AddAsync("Tube amplifiers");
+
+        (await SearchAsync("\"tube\"")).Should().Equal("Tube amplifiers");
+    }
+
+    [Fact]
+    public async Task Relevance_ShouldPutWordStartsBeforeTextInsideWords()
+    {
+        await AddAsync("All about YouTube");
+        await AddAsync("Tube amplifiers");
+        await AddAsync("Travelling", description: "We took the tube");
+
+        (await FindAsync(new LibraryFilter { SearchText = "tube" }, VideoSortBy.Relevance))
+            .Should().Equal("Tube amplifiers", "Travelling", "All about YouTube");
+    }
+
+    [Theory]
+    [InlineData("ete", "Un été à Paris")]        // accents do not matter,
+    [InlineData("ÉTÉ", "Un été à Paris")]        // nor does case
+    [InlineData("rasserie", "La brasserie")]
+    [InlineData("iet", "Việt Nam")]              // two marks on one letter
+    [InlineData("naive", "Nai\u0308ve art")]     // an accent that is a character of its own
+    [InlineData("كتبة", "المكتبة العربية")]     // inside a word with its article
+    [InlineData("بي", "المكتبة العربية")]        // two letters inside a word
+    [InlineData("в", "Привет")]
+    [InlineData("東京", "観光東京")]               // the last two letters of the title
+    [InlineData("京", "観光東京")]
+    [InlineData("光東京", "観光東京")]
+    [InlineData("\"光東\"", "観光東京")]
+    [InlineData("50%", "Sale 50% off")]
+    [InlineData("c++", "Learn C++ now")]
+    [InlineData("rock'n", "Rock'n'roll")]
+    public async Task OtherScriptsAccentsAndSigns_ShouldBeFoundAnywhere(string text, string title)
+    {
+        await AddAsync(title);
+
+        (await SearchAsync("title:" + text)).Should().Contain(title);
+    }
+
+    private async Task AddAsync(string title, string? description = null)
+    {
+        await using var context = _factory.CreateDbContext();
+        context.Videos.Add(new Video { Url = $"https://example.com/{Guid.NewGuid():N}", Title = title, Description = description, CreatedAt = DateTime.UtcNow });
+        await context.SaveChangesAsync();
+    }
+
     [Fact]
     public async Task ChineseAndJapanese_ShouldBeFoundInsideASentence()
     {

@@ -49,12 +49,12 @@ public sealed class SearchIndexSetupTests : IDisposable
     }
 
     /// <summary>The ids that the index finds for <paramref name="match"/>.</summary>
-    private async Task<long[]> MatchAsync(string match)
+    private async Task<long[]> MatchAsync(string match, string table = LibraryIndexSetup.SearchTable)
     {
         await using var connection = new SqliteConnection($"Data Source={_path}");
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT rowid FROM videos_fts WHERE videos_fts MATCH $match ORDER BY rowid";
+        command.CommandText = $"SELECT rowid FROM {table} WHERE {table} MATCH $match ORDER BY rowid";
         command.Parameters.AddWithValue("$match", match);
         await using var reader = await command.ExecuteReaderAsync();
         var ids = new System.Collections.Generic.List<long>();
@@ -88,7 +88,10 @@ public sealed class SearchIndexSetupTests : IDisposable
         foreach (var statement in new[]
                  {
                      "DROP TRIGGER IF EXISTS videos_fts_ai", "DROP TRIGGER IF EXISTS videos_fts_ad",
-                     "DROP TRIGGER IF EXISTS videos_fts_au", "DROP TABLE IF EXISTS videos_fts"
+                     "DROP TRIGGER IF EXISTS videos_fts_au", "DROP TABLE IF EXISTS videos_fts",
+                     "DROP TRIGGER IF EXISTS videos_trigrams_ai", "DROP TRIGGER IF EXISTS videos_trigrams_ad",
+                     "DROP TRIGGER IF EXISTS videos_trigrams_au", "DROP TABLE IF EXISTS videos_trigrams_vocab",
+                     "DROP TABLE IF EXISTS videos_trigrams"
                  })
         {
             await using var drop = connection.CreateCommand();
@@ -247,6 +250,73 @@ public sealed class SearchIndexSetupTests : IDisposable
         (await MatchAsync("old")).Should().HaveCount(50);
     }
 
+    private Task<long[]> InsideAsync(string text) => MatchAsync($"\"{text}\"", LibraryIndexSetup.TrigramTable);
+
+    [Fact]
+    public async Task InsertUpdateAndDelete_ShouldKeepTheThreeLetterIndexInStep()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        var id = await AddVideoAsync("YouTube", "videography", "Minitube");
+        (await InsideAsync("outub")).Should().Equal(id);
+        (await InsideAsync("eogra")).Should().Equal(id);
+
+        await using (var context = Open())
+        {
+            (await context.Videos.SingleAsync()).Title = "Gardening";
+            await context.SaveChangesAsync();
+        }
+
+        (await InsideAsync("outub")).Should().BeEmpty();
+        (await InsideAsync("arden")).Should().Equal(id);
+        (await InsideAsync("nitub")).Should().Equal(id);
+
+        await using (var context = Open())
+        {
+            context.Videos.Remove(await context.Videos.SingleAsync());
+            await context.SaveChangesAsync();
+        }
+
+        (await InsideAsync("arden")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ThreeLetterIndex_ShouldBeFilledLater_WhileVideosChange_AndGoOnAfterAnInterruption()
+    {
+        await MakeOldDatabaseAsync(1200);
+        await using (var context = Open())
+            await new LibraryIndexSetup(context) { InlineSearchIndexLimit = 10 }.RunAsync();
+
+        // Interrupted after the first batch: the app was closed
+        using (var closed = new System.Threading.CancellationTokenSource())
+        await using (var context = Open())
+        {
+            var build = new LibraryIndexSetup(context).BuildSearchIndexAsync(closed.Token);
+            while (!build.IsCompleted && !(await NamesAsync("table")).Contains(LibraryIndexSetup.TrigramTable))
+                await Task.Delay(5);
+            await Task.Delay(50);
+            await closed.CancelAsync();
+            await FluentActions.Awaiting(() => build).Should().ThrowAsync<OperationCanceledException>();
+        }
+
+        // Meanwhile a video is added, one is renamed and one is removed
+        var added = await AddVideoAsync("Brandnew");
+        await using (var context = Open())
+        {
+            (await LibraryIndexSetup.IsSearchIndexReadyAsync(context)).Should().BeFalse("not every video is in it");
+            (await context.Videos.SingleAsync(v => v.Title == "Old video 1100")).Title = "Renamed";
+            context.Videos.Remove(await context.Videos.SingleAsync(v => v.Title == "Old video 1150"));
+            await context.SaveChangesAsync();
+            var result = await new LibraryIndexSetup(context).BuildSearchIndexAsync();
+            result.Built.Should().BeTrue();
+            (await LibraryIndexSetup.IsSearchIndexReadyAsync(context)).Should().BeTrue();
+        }
+
+        (await InsideAsync("ld vide")).Should().HaveCount(1198);
+        (await InsideAsync("randne")).Should().Equal(added);
+        (await InsideAsync("ename")).Should().HaveCount(1);
+        (await InsideAsync("deo 1150")).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task BuildingTwice_ShouldDoNothingTheSecondTime()
     {
@@ -284,6 +354,7 @@ public sealed class SearchIndexSetupTests : IDisposable
 
         (await MatchAsync("changed")).Should().Equal(id);
         (await MatchAsync("original")).Should().BeEmpty();
+        (await MatchAsync("\"hanged\"", LibraryIndexSetup.TrigramTable)).Should().Equal(id);
         (await NamesAsync("trigger")).Should().Contain("videos_fts_au");
     }
 

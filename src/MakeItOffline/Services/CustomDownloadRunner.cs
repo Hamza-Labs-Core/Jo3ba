@@ -161,6 +161,7 @@ public sealed class CustomDownloadRunner
         var leftOut = 0;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var choices = new DownloadChoices(CustomDownloadId: set.Id);
+        using var session = set.CheckFirst ? DownloadSessionTracker.EnterCheck() : null;
 
         foreach (var source in sources)
         {

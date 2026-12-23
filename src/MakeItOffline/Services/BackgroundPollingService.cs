@@ -265,6 +265,7 @@ public class BackgroundPollingService : IDisposable
     public async Task CheckAllSubscriptionsAsync()
     {
         using var activity = new LibraryActivity();
+        using var session = DownloadSessionTracker.EnterCheck();
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("CheckAllSubscriptionsAsync started (background polling)");
 

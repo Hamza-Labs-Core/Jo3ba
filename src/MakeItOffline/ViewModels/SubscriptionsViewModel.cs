@@ -2123,6 +2123,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var totalCount = channelsList.Count + playlistsList.Count;
         var activeNames = new ConcurrentDictionary<string, byte>();
 
+        // One session for all of them, so the Recent view keeps what the first of them found
+        var session = DownloadSessionTracker.EnterCheck();
         try
         {
             CheckProgressTotal = totalCount;
@@ -2194,6 +2196,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         }
         finally
         {
+            session?.Dispose();
             _checkAllCts?.Dispose();
             _checkAllCts = null;
             IsCancellingCheck = false;

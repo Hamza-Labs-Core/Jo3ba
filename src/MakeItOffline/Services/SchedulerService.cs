@@ -626,6 +626,8 @@ public class SchedulerService : IDisposable
         _logger.LogInformation("Schedule {ScheduleName} checks {Count} channel(s) and playlist(s), {Mode}, limits {Limits}, downloads {Running}",
             schedule.Name, targets.Count, schedule.Mode, limits.Describe(), limits.DescribeRunning());
 
+        // One session for all of them, so the Recent view keeps what the first of them found
+        using var session = DownloadSessionTracker.EnterCheck();
         int found = 0, queued = 0, failed = 0;
         string? lastError = null;
         foreach (var target in targets)

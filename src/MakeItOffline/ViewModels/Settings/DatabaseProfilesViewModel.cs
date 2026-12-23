@@ -70,6 +70,10 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
         return Task.CompletedTask;
     });
 
+    internal string DownloadFolderOf(DatabaseProfile profile) => _profiles.DownloadFolderOf(profile);
+
+    internal Task SetDownloadFolderAsync(string id, string folder) => RunAsync(() => _profiles.SetDownloadFolderAsync(id, folder));
+
     internal Task RemoveAsync(string id) => RunAsync(() =>
     {
         _profiles.RemoveProfile(id);
@@ -100,7 +104,9 @@ public partial class DatabaseRow(DatabaseProfilesViewModel owner, DatabaseProfil
 {
     public bool IsActive => active;
     public string Path => profile.DatabasePath;
+    public string DownloadFolder => owner.DownloadFolderOf(profile);
     [ObservableProperty] private string _name = profile.Name;
+    internal Task SetDownloadFolderAsync(string folder) => owner.SetDownloadFolderAsync(profile.Id, folder);
 
     [RelayCommand] private Task SwitchAsync() => owner.SwitchAsync(profile.Id);
     [RelayCommand] private Task RenameAsync() => owner.RenameAsync(profile.Id, Name);

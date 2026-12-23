@@ -729,6 +729,7 @@ public partial class LibraryViewModel : ViewModelBase
             if (_pendingPage == null)
             {
                 TotalCount = count;
+                UpdateSearchStopped(filter.SearchText);
                 foreach (var video in pageVideos)
                     Videos.Add(video);
 

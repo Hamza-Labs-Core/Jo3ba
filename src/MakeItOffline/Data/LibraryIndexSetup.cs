@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Services;
 using Microsoft.Data.Sqlite;
@@ -82,6 +83,49 @@ public sealed partial class LibraryIndexSetup
             "INSERT INTO video_comments_fts(video_comments_fts, rowid, Text) VALUES ('delete', old.VideoId, old.Text); " +
             "INSERT INTO video_comments_fts(rowid, Text) VALUES (new.VideoId, new.Text); END")
     ];
+
+    /// <summary>The index of every three letters in a row, which finds text inside words (SE1).</summary>
+    public const string TrigramTable = "videos_trigrams";
+
+    /// <summary>
+    /// The three-letter pieces that are in the index, to look up shorter texts. Made last, so it is only there once
+    /// every video is in the index.
+    /// </summary>
+    public const string TrigramVocabulary = "videos_trigrams_vocab";
+
+    /// <summary>
+    /// The three-letter index, by video id. It holds no copy of the text, and a video can be written again or removed
+    /// without knowing its old text, so it can be filled bit by bit while the library is in use. Two spaces after each
+    /// text make its last letters the start of a piece too.
+    /// </summary>
+    internal const string TrigramTableSql =
+        "CREATE VIRTUAL TABLE videos_trigrams USING fts5(Title, Description, Uploader, content='', contentless_delete=1, " +
+        "tokenize='trigram remove_diacritics 1')";
+
+    private const string TrigramVocabularySql =
+        "CREATE VIRTUAL TABLE videos_trigrams_vocab USING fts5vocab('videos_trigrams', 'instance')";
+
+    /// <summary>Keep the three-letter index in step with <c>Videos</c>.</summary>
+    internal static IReadOnlyList<(string Name, string Sql)> TrigramTriggers { get; } =
+    [
+        ("videos_trigrams_ai",
+            "CREATE TRIGGER IF NOT EXISTS videos_trigrams_ai AFTER INSERT ON Videos BEGIN " +
+            "INSERT INTO videos_trigrams(rowid, Title, Description, Uploader) VALUES (new.Id, new.Title || '  ', new.Description || '  ', new.Uploader || '  '); END"),
+        ("videos_trigrams_ad",
+            "CREATE TRIGGER IF NOT EXISTS videos_trigrams_ad AFTER DELETE ON Videos BEGIN " +
+            "DELETE FROM videos_trigrams WHERE rowid = old.Id; END"),
+        ("videos_trigrams_au",
+            "CREATE TRIGGER IF NOT EXISTS videos_trigrams_au AFTER UPDATE OF Title, Description, Uploader ON Videos " +
+            "WHEN old.Title IS NOT new.Title OR old.Description IS NOT new.Description OR old.Uploader IS NOT new.Uploader BEGIN " +
+            "DELETE FROM videos_trigrams WHERE rowid = old.Id; " +
+            "INSERT INTO videos_trigrams(rowid, Title, Description, Uploader) VALUES (new.Id, new.Title || '  ', new.Description || '  ', new.Uploader || '  '); END")
+    ];
+
+    /// <summary>How many videos are put in the three-letter index at a time; other writes get their turn in between.</summary>
+    private const int TrigramBatch = 500;
+
+    /// <summary>How long a background fill waits between two batches: a blocked write tries again after 150 ms.</summary>
+    private static readonly TimeSpan TrigramPause = TimeSpan.FromMilliseconds(160);
 
     /// <summary>
     /// The indexes this adds. The migrations made some of them, but databases whose tables were added by
@@ -168,17 +212,17 @@ public sealed partial class LibraryIndexSetup
         return count > 0;
     }
 
-    /// <summary>Whether the search index exists and is complete; until then searches use LIKE.</summary>
+    /// <summary>Whether the search indexes exist and are complete; until then searches use LIKE.</summary>
     public static async Task<bool> IsSearchIndexReadyAsync(MakeItOfflineDbContext context)
     {
         if (!context.Database.IsSqlite())
             return false;
 
         var count = await context.Database
-            .SqlQuery<int>($"SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name = {SearchTable}")
+            .SqlQuery<int>($"SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name IN ({SearchTable}, {TrigramVocabulary})")
             .SingleAsync()
             .ConfigureAwait(false);
-        return count > 0;
+        return count == 2;
     }
 
     /// <summary>Adds what is missing and returns the names of what was added.</summary>
@@ -216,6 +260,7 @@ public sealed partial class LibraryIndexSetup
                 await ExecuteAsync(connection, $"DROP INDEX IF EXISTS \"{name}\"").ConfigureAwait(false);
 
             await SetUpSearchIndexAsync(connection, created).ConfigureAwait(false);
+            await SetUpTrigramIndexAsync(connection, created).ConfigureAwait(false);
             await SetUpCommentsSearchIndexAsync(connection, created).ConfigureAwait(false);
         }
         finally
@@ -229,20 +274,47 @@ public sealed partial class LibraryIndexSetup
     }
 
     /// <summary>
-    /// Builds the search index if it is missing, in one transaction, so that searches use it only once it is complete.
+    /// Builds what is missing of the search indexes, for use in the background: the word index in one transaction, the
+    /// three-letter index in batches. Searches use them only once they are complete; a build that was interrupted goes
+    /// on where it stopped.
     /// </summary>
-    public async Task<SearchIndexResult> BuildSearchIndexAsync()
+    public async Task<SearchIndexResult> BuildSearchIndexAsync(CancellationToken cancellationToken = default)
+    {
+        await _context.Database.OpenConnectionAsync().ConfigureAwait(false);
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            var connection = (SqliteConnection)_context.Database.GetDbConnection();
+            var built = false;
+            if (!await IsSearchIndexCompleteAsync(connection).ConfigureAwait(false))
+            {
+                await CreateSearchIndexAsync(connection).ConfigureAwait(false);
+                built = true;
+            }
+
+            if (!await IsTrigramIndexCompleteAsync(connection).ConfigureAwait(false))
+            {
+                await CreateTrigramIndexAsync(connection, TrigramPause, cancellationToken).ConfigureAwait(false);
+                built = true;
+            }
+
+            return new SearchIndexResult(built, await CountVideosAsync(connection).ConfigureAwait(false), built ? watch.ElapsedMilliseconds : 0);
+        }
+        finally
+        {
+            await _context.Database.CloseConnectionAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Builds only the word index if it is missing, which is quick; searches use LIKE until the other is there.</summary>
+    public async Task BuildWordIndexAsync()
     {
         await _context.Database.OpenConnectionAsync().ConfigureAwait(false);
         try
         {
             var connection = (SqliteConnection)_context.Database.GetDbConnection();
-            if (await IsSearchIndexCompleteAsync(connection).ConfigureAwait(false))
-            {
-                return new SearchIndexResult(false, await CountVideosAsync(connection).ConfigureAwait(false), 0);
-            }
-
-            return await CreateSearchIndexAsync(connection).ConfigureAwait(false);
+            if (!await IsSearchIndexCompleteAsync(connection).ConfigureAwait(false))
+                await CreateSearchIndexAsync(connection).ConfigureAwait(false);
         }
         finally
         {
@@ -261,12 +333,14 @@ public sealed partial class LibraryIndexSetup
         try
         {
             var connection = (SqliteConnection)_context.Database.GetDbConnection();
+            var watch = Stopwatch.StartNew();
+            await DropTrigramIndexAsync(connection).ConfigureAwait(false);
+            await CreateTrigramIndexAsync(connection, TrigramPause).ConfigureAwait(false);
             if (!await HasExpectedSearchTableAsync(connection).ConfigureAwait(false))
             {
                 return await CreateSearchIndexAsync(connection).ConfigureAwait(false);
             }
 
-            var watch = Stopwatch.StartNew();
             await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync().ConfigureAwait(false);
             foreach (var trigger in SearchTriggers)
             {
@@ -323,6 +397,108 @@ public sealed partial class LibraryIndexSetup
             // Without the index, searches use LIKE as before
             _logger.LogError(ex, "Could not set up the search index: {Error}", ex.Message);
         }
+    }
+
+    private async Task SetUpTrigramIndexAsync(SqliteConnection connection, List<string> created)
+    {
+        try
+        {
+            if (await IsTrigramIndexCompleteAsync(connection).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            var videos = await CountVideosAsync(connection).ConfigureAwait(false);
+            if (videos > InlineSearchIndexLimit)
+            {
+                SearchIndexPending = true;
+                _logger.LogInformation("The index for text inside words will be filled in the background for {Videos} videos", videos);
+                return;
+            }
+
+            await CreateTrigramIndexAsync(connection, TimeSpan.Zero).ConfigureAwait(false);
+            created.Add(TrigramTable);
+        }
+        catch (SqliteException ex)
+        {
+            // Without it, searches use LIKE
+            _logger.LogError(ex, "Could not set up the index for text inside words: {Error}", ex.Message);
+        }
+    }
+
+    /// <summary>The table is as this version makes it, with all its triggers, and every video was put in it.</summary>
+    private static async Task<bool> IsTrigramIndexCompleteAsync(SqliteConnection connection) =>
+        await ExistsAsync(connection, "table", TrigramVocabulary).ConfigureAwait(false)
+        && await CanFillTrigramIndexAsync(connection).ConfigureAwait(false);
+
+    private static async Task<bool> CanFillTrigramIndexAsync(SqliteConnection connection) =>
+        await HasExpectedTableAsync(connection, TrigramTable, TrigramTableSql).ConfigureAwait(false)
+        && await AllExistAsync(connection, TrigramTriggers).ConfigureAwait(false);
+
+    private static async Task DropTrigramIndexAsync(SqliteConnection connection)
+    {
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync().ConfigureAwait(false);
+        foreach (var trigger in TrigramTriggers)
+            await ExecuteAsync(connection, "DROP TRIGGER IF EXISTS " + trigger.Name, transaction).ConfigureAwait(false);
+        await ExecuteAsync(connection, "DROP TABLE IF EXISTS " + TrigramVocabulary, transaction).ConfigureAwait(false);
+        await ExecuteAsync(connection, "DROP TABLE IF EXISTS " + TrigramTable, transaction).ConfigureAwait(false);
+        await transaction.CommitAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Puts every video that is not there yet in the three-letter index, a batch at a time. The triggers come first,
+    /// so videos that are added, changed or removed meanwhile are right too.
+    /// </summary>
+    private async Task CreateTrigramIndexAsync(SqliteConnection connection, TimeSpan pause, CancellationToken cancellationToken = default)
+    {
+        var watch = Stopwatch.StartNew();
+        if (!await CanFillTrigramIndexAsync(connection).ConfigureAwait(false))
+        {
+            await DropTrigramIndexAsync(connection).ConfigureAwait(false);
+            await using var setUp = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await ExecuteAsync(connection, TrigramTableSql, setUp).ConfigureAwait(false);
+            foreach (var trigger in TrigramTriggers)
+                await ExecuteAsync(connection, trigger.Sql, setUp).ConfigureAwait(false);
+            await setUp.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var last = 0L;
+        while (true)
+        {
+            await using (var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+            {
+                await using var end = connection.CreateCommand();
+                end.Transaction = transaction;
+                end.CommandText = "SELECT MAX(Id) FROM (SELECT Id FROM Videos WHERE Id > $last ORDER BY Id LIMIT $count)";
+                end.Parameters.AddWithValue("$last", last);
+                end.Parameters.AddWithValue("$count", TrigramBatch);
+                if (await end.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long until)
+                {
+                    await ExecuteAsync(connection, "DROP TABLE IF EXISTS " + TrigramVocabulary, transaction).ConfigureAwait(false);
+                    await ExecuteAsync(connection, TrigramVocabularySql, transaction).ConfigureAwait(false);
+                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+
+                await using var fill = connection.CreateCommand();
+                fill.Transaction = transaction;
+                fill.CommandText =
+                    "INSERT INTO videos_trigrams(rowid, Title, Description, Uploader) " +
+                    "SELECT Id, Title || '  ', Description || '  ', Uploader || '  ' FROM Videos WHERE Id > $last AND Id <= $until " +
+                    "AND Id NOT IN (SELECT id FROM videos_trigrams_docsize WHERE id > $last AND id <= $until)";
+                fill.Parameters.AddWithValue("$last", last);
+                fill.Parameters.AddWithValue("$until", until);
+                await fill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                last = until;
+            }
+
+            if (pause > TimeSpan.Zero)
+                await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
+        }
+
+        _logger.LogInformation("Index for text inside words ready in {Elapsed} ms, database now {Size} KB",
+            watch.ElapsedMilliseconds, await DatabaseSizeKbAsync(connection).ConfigureAwait(false));
     }
 
     /// <summary>

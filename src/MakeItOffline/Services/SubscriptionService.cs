@@ -2077,6 +2077,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
                                 ChannelId = playlist.ChannelId,
                                 Status = Models.Data.DownloadStatus.Queued,
+                                FoundAt = DateTime.UtcNow,
                                 CreatedAt = DateTime.UtcNow
                             };
 
@@ -2253,6 +2254,7 @@ public partial class SubscriptionService : ISubscriptionService
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
                         ChannelId = playlist.ChannelId,
                         Status = Models.Data.DownloadStatus.Queued,
+                        FoundAt = DateTime.UtcNow,
                         CreatedAt = DateTime.UtcNow
                     };
 
@@ -2458,6 +2460,7 @@ public partial class SubscriptionService : ISubscriptionService
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
                         ChannelId = playlist.ChannelId,
                         Status = Models.Data.DownloadStatus.Queued,
+                        FoundAt = DateTime.UtcNow,
                         CreatedAt = DateTime.UtcNow
                     };
 
@@ -2743,6 +2746,7 @@ public partial class SubscriptionService : ISubscriptionService
                     LiveStatusChangedAt = DateTime.UtcNow,
                     ChannelId = channel?.Id ?? playlist!.ChannelId,
                     Status = Models.Data.DownloadStatus.Queued,
+                    FoundAt = DateTime.UtcNow,
                     CreatedAt = DateTime.UtcNow
                 };
                 video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(
@@ -2882,6 +2886,7 @@ public partial class SubscriptionService : ISubscriptionService
             LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
             ChannelId = channel.Id,
             Status = Models.Data.DownloadStatus.Queued,
+            FoundAt = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
         }, channel);
 

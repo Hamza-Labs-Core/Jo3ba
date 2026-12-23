@@ -202,6 +202,11 @@ public interface IVideoRepository
     /// </summary>
     Task<IReadOnlyList<Video>> GetPageAsync(LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Whether the regex of this search ran out of time when its videos were last read, so that some may be missing (SE3).
+    /// </summary>
+    bool WasSearchStopped(string? searchText) => false;
+
     /// <summary>How many videos match <paramref name="filter"/>.</summary>
     Task<int> CountAsync(LibraryFilter filter);
 

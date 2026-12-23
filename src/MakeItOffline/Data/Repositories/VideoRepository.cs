@@ -616,10 +616,11 @@ public partial class VideoRepository : IVideoRepository
         }
     }
 
-    private static async Task<IReadOnlyList<Video>> GetPageAsync(
+    private async Task<IReadOnlyList<Video>> GetPageAsync(
         MakeItOfflineDbContext context, LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, bool useSearchIndex, CancellationToken cancellationToken = default)
     {
-        var (query, relevance) = await BuildQueryAsync(context, filter, useSearchIndex);
+        var (query, relevance, stopped) = await BuildQueryAsync(context, filter, useSearchIndex, PatternScanLimit);
+        RememberStopped(filter.SearchText, stopped);
 
         IQueryable<Video> ordered;
         if (filter.PlaylistId is { } playlistId && sortBy is not (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder))
@@ -688,7 +689,7 @@ public partial class VideoRepository : IVideoRepository
     private async Task<int> CountAsync(LibraryFilter filter, bool useSearchIndex)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var (query, _) = await BuildQueryAsync(context, filter, useSearchIndex);
+        var (query, _, _) = await BuildQueryAsync(context, filter, useSearchIndex, PatternScanLimit);
         return await query.CountAsync();
     }
 
@@ -703,8 +704,9 @@ public partial class VideoRepository : IVideoRepository
     /// <summary>
     /// The videos that match <paramref name="filter"/>, and how to order them by relevance when the search can rank them.
     /// </summary>
-    private static async Task<(IQueryable<Video> Query, Func<IQueryable<Video>, IQueryable<Video>>? Relevance)> BuildQueryAsync(
-        MakeItOfflineDbContext context, LibraryFilter filter, bool useSearchIndex)
+    /// <returns>Also whether a regex search ran out of time (<paramref name="patternLimit"/>), so that videos are left out.</returns>
+    private static async Task<(IQueryable<Video> Query, Func<IQueryable<Video>, IQueryable<Video>>? Relevance, bool Stopped)> BuildQueryAsync(
+        MakeItOfflineDbContext context, LibraryFilter filter, bool useSearchIndex, TimeSpan? patternLimit = null)
     {
         IQueryable<Video> query = context.Videos.AsNoTracking();
 
@@ -783,9 +785,9 @@ public partial class VideoRepository : IVideoRepository
             query = query.Where(v => v.IsBookmarked);
         }
 
-        if (filter.DownloadedSince is { } since)
+        if (filter.RecentSince is { } since)
         {
-            query = query.Where(v => v.DownloadedAt != null && v.DownloadedAt >= since);
+            query = query.Where(v => v.DownloadedAt >= since || v.FoundAt >= since);
         }
 
         if (filter.UnsortedOnly)
@@ -817,13 +819,13 @@ public partial class VideoRepository : IVideoRepository
             _ => query
         };
 
-        query = await ApplyPatternsAsync(context, query, filter.SearchText, filter.SearchIn);
+        (query, var stopped) = await ApplyPatternsAsync(context, query, filter.SearchText, filter.SearchIn, patternLimit ?? DefaultPatternScanLimit);
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText) &&
             (filter.ChannelId != null || filter.PlaylistId != null || filter.LibraryFolderId != null || filter.CollectionId != null))
             query = await ExcludeForeignFilesAsync(context, query);
 
-        return (query, relevance);
+        return (query, relevance, stopped);
     }
 
     /// <summary>
@@ -840,7 +842,7 @@ public partial class VideoRepository : IVideoRepository
             COALESCE(SUM(v."IsBookmarked"), 0) AS "Bookmarks",
             COALESCE(SUM(v."IsFavorite"), 0) AS "Favorites",
             COALESCE(SUM(CASE WHEN COALESCE(w."Watched", 0) = 0 THEN 1 ELSE 0 END), 0) AS "Unwatched",
-            COALESCE(SUM(CASE WHEN v."DownloadedAt" IS NOT NULL AND v."DownloadedAt" >= @recentSince THEN 1 ELSE 0 END), 0) AS "Recent",
+            COALESCE(SUM(CASE WHEN v."DownloadedAt" >= @recentSince OR v."FoundAt" >= @recentSince THEN 1 ELSE 0 END), 0) AS "Recent",
             COALESCE(SUM(CASE WHEN v."ChannelId" IS NULL AND v."FolderId" IS NULL THEN 1 ELSE 0 END), 0) AS "Unsorted",
             COALESCE(SUM(v."IsMissing"), 0) AS "Missing",
             COALESCE(SUM(v."IsArchived"), 0) AS "Archived",
@@ -873,7 +875,7 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.IsBookmarked),
                 g.Count(v => v.IsFavorite),
                 g.Count(v => !context.WatchHistories.Any(w => w.VideoId == v.Id && w.IsWatched)),
-                g.Count(v => v.DownloadedAt >= since),
+                g.Count(v => v.DownloadedAt >= since || v.FoundAt >= since),
                 g.Count(v => v.ChannelId == null && v.FolderId == null),
                 g.Count(v => v.IsMissing),
                 g.Count(v => (v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)) || v.FileRemovedAt != null),

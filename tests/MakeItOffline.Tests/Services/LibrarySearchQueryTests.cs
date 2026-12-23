@@ -170,9 +170,9 @@ public sealed class LibrarySearchQueryTests : IAsyncLifetime
     [InlineData("Привет мир", false)]
     [InlineData("مرحبا", false)]
     [InlineData("plain", false)]
-    public void ChineseAndJapanese_ShouldNeedTheLikeSearch(string input, bool expected)
+    public void ChineseAndJapanese_ShouldBeSearchedInsideASentenceEvenInQuotes(string input, bool expected)
     {
-        LibrarySearchQuery.Parse(input).NeedsLikeSearch.Should().Be(expected);
+        LibrarySearchQuery.Parse($"\"{input}\"").Groups.Single().Single().SearchesInside.Should().Be(expected);
     }
 
     [Fact]

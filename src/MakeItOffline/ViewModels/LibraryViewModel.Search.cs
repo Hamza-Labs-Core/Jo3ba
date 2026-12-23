@@ -50,6 +50,17 @@ public partial class LibraryViewModel
         SearchError = error;
     }
 
+    /// <summary>Says when the regex of the search just shown ran out of time, so that videos may be missing (SE3).</summary>
+    private void UpdateSearchStopped(string? text)
+    {
+        if (Services.Search.LibrarySearchQuery.Parse(text).PatternError == null)
+        {
+            SearchError = _videoRepository.WasSearchStopped(text)
+                ? Loc.F("Library.RegexSearchStopped", (int)VideoRepository.DefaultPatternScanLimit.TotalSeconds)
+                : null;
+        }
+    }
+
     /// <summary>The saved searches in the sidebar: favourites first, then the most recently used.</summary>
     public ObservableCollection<SavedSearch> SavedSearches { get; } = new();
 

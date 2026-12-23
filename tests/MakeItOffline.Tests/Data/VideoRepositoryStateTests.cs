@@ -138,6 +138,22 @@ public sealed class VideoRepositoryStateTests : IDisposable
     }
 
     [Fact]
+    public async Task Recent_ShouldAlsoShowWhatACheckFound_AndCountIt()
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            (await context.Videos.SingleAsync(v => v.Title == "five")).FoundAt = _now.AddDays(-1);
+            (await context.Videos.SingleAsync(v => v.Title == "three")).FoundAt = _now.AddDays(-30);
+            await context.SaveChangesAsync();
+        }
+
+        (await TitlesAsync(Show(LibraryShow.Recent))).Should().Equal("five", "four", "one");
+        (await _repository.GetSystemViewCountsAsync()).Recent.Should().Be(3);
+        (await _repository.GetSystemViewCountsAsync(new LibraryFilter { ChannelId = _channelId })).Recent
+            .Should().Be((await TitlesAsync(Show(LibraryShow.Recent, new LibraryFilter { ChannelId = _channelId }))).Length);
+    }
+
+    [Fact]
     public async Task Unsorted_ShouldShowVideosWithNoChannelAndNoLibraryFolder()
     {
         (await TitlesAsync(Show(LibraryShow.Unsorted))).Should().Equal("three");

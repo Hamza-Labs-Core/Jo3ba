@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -7,14 +8,15 @@ using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Services.Search;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
 
 /// <summary>
-/// The Library's search box and advanced filters. Search uses the full-text index when it is built, and LIKE before
-/// that, for Chinese and Japanese, and if the index fails.
+/// The Library's search box and advanced filters. Search uses the full-text indexes when they are built, and LIKE
+/// before that and if an index fails.
 /// </summary>
 public partial class VideoRepository
 {
@@ -110,77 +112,147 @@ public partial class VideoRepository
         foreach (var tag in search.ExcludedTags.Select(t => t.ToLower()))
             query = query.Where(v => !v.Tags.Any(t => t.Name.ToLower() == tag));
 
-        if (useSearchIndex && !search.NeedsLikeSearch && await LibraryIndexSetup.IsSearchIndexReadyAsync(context))
-        {
-            if (!search.UsesComments)
-                return ApplyIndexSearch(context, query, search);
-            if (await LibraryIndexSetup.IsCommentsSearchIndexReadyAsync(context))
-                return ApplyIndexSearchWithComments(context, query, search);
-        }
-
-        return ApplyLikeSearch(context, query, search);
+        return useSearchIndex && await LibraryIndexSetup.IsSearchIndexReadyAsync(context)
+            && (!search.UsesComments || await LibraryIndexSetup.IsCommentsSearchIndexReadyAsync(context))
+            ? await ApplyIndexSearchAsync(context, query, search)
+            : ApplyLikeSearch(context, query, search);
     }
 
     /// <summary>
-    /// A search that looks in the saved comments too (SE4): each group of words is matched in the videos' index and in
-    /// the comments' index, and a video found by either is kept. Ranked by the groups that do not use comments, if any.
+    /// The search with the full-text indexes: each group of words is matched on its own, by <see cref="MatchesAnyAsync"/>.
+    /// Videos with every word at the start of one of their words come first, ranked; those with a word only inside
+    /// another word, or only in their comments, come after them.
     /// </summary>
-    private static (IQueryable<Video>, Func<IQueryable<Video>, IQueryable<Video>>?) ApplyIndexSearchWithComments(
+    private static async Task<(IQueryable<Video>, Func<IQueryable<Video>, IQueryable<Video>>?)> ApplyIndexSearchAsync(
         MakeItOfflineDbContext context, IQueryable<Video> query, LibrarySearchQuery search)
     {
-        var rankBy = new List<string>();
         foreach (var group in search.Groups)
-        {
-            var main = search.MainExpression(group);
-            var comments = search.CommentExpression(group);
-            if (comments == null && main != null)
-                rankBy.Add(group.Count > 1 ? "(" + main + ")" : main);
+            query = query.Where(await MatchesAnyAsync(context, search, group));
+        if (search.Excluded.Count > 0)
+            query = query.Where(Not(await MatchesAnyAsync(context, search, search.Excluded)));
 
-            // The id lists are made outside the filters, so the database runs them as subqueries
-            if (main != null && comments != null)
-            {
-                var inVideos = VideosMatching(context, main);
-                var inComments = CommentsMatching(context, comments);
-                query = query.Where(v => inVideos.Contains(v.Id) || inComments.Contains(v.Id));
-            }
-            else if (main != null)
-            {
-                var inVideos = VideosMatching(context, main);
-                query = query.Where(v => inVideos.Contains(v.Id));
-            }
-            else if (comments != null)
-            {
-                var inComments = CommentsMatching(context, comments);
-                query = query.Where(v => inComments.Contains(v.Id));
-            }
-        }
-
-        if (search.ExcludeExpression is { } exclude)
-        {
-            var left = VideosMatching(context, exclude);
-            query = query.Where(v => !left.Contains(v.Id));
-        }
-
-        if (search.ExcludeCommentExpression is { } excludeComments)
-        {
-            var leftByComments = CommentsMatching(context, excludeComments);
-            query = query.Where(v => !leftByComments.Contains(v.Id));
-        }
-
+        var rankBy = search.Groups
+            .Where(group => search.CommentExpression(group) == null)
+            .Select(group => (Main: search.MainExpression(group), group.Count))
+            .Where(g => g.Main != null)
+            .Select(g => g.Count > 1 ? "(" + g.Main + ")" : g.Main!)
+            .ToList();
         if (rankBy.Count == 0)
             return (query, null);
 
-        // Videos found only by their comments come after those ranked by their own text
         var match = string.Join(" AND ", rankBy);
+        var first = search.Groups[0][0].Text.ToLower();
         return (query, videos =>
         {
+            // A match counts 10 in the title, 5 in the uploader and 1 in the description. The LIMIT makes the database
+            // rank once and look the videos up in the result, instead of asking the index again for every video
             var ranks = context.Database.SqlQuery<SearchRank>(
-                $"SELECT rowid AS Id, bm25(videos_fts, 10.0, 1.0, 5.0) AS Rank FROM videos_fts WHERE videos_fts MATCH {match}");
+                $"SELECT rowid AS Id, bm25(videos_fts, 10.0, 1.0, 5.0) AS Rank FROM videos_fts WHERE videos_fts MATCH {match} LIMIT -1");
             return videos
-                .OrderBy(v => ranks.Where(r => r.Id == v.Id).Select(r => (double?)r.Rank).FirstOrDefault() ?? 0.0)
-                .ThenBy(v => v.Id);
+                .GroupJoin(ranks, v => v.Id, r => r.Id, (v, r) => new { Video = v, Ranks = r })
+                .SelectMany(x => x.Ranks.DefaultIfEmpty(), (x, r) => new { x.Video, Rank = (double?)r!.Rank })
+                .OrderBy(x => x.Rank ?? 0.0)
+                .ThenByDescending(x => x.Video.Title.ToLower().Contains(first))
+                .ThenBy(x => x.Video.Id)
+                .Select(x => x.Video);
         }
         );
+    }
+
+    /// <summary>
+    /// The videos that have one of the words (SE1). A word is found anywhere in the text, like in Tartube, by the
+    /// three-letter index; quoted words are found as whole words, by the word index. One or two letters are too short
+    /// for the three-letter index: Chinese and Japanese ones are looked up as the start of its pieces, others in the
+    /// text itself, and as word starts so that accents do not matter there.
+    /// </summary>
+    private static async Task<Expression<Func<Video, bool>>> MatchesAnyAsync(
+        MakeItOfflineDbContext context, LibrarySearchQuery search, IReadOnlyList<SearchTerm> terms)
+    {
+        var words = new List<string>();
+        var inside = new List<string>();
+        var parts = new List<Expression<Func<Video, bool>>>();
+        foreach (var term in terms)
+        {
+            var fields = search.FieldsOf(term.Field);
+            if (search.MainExpression([term]) is { } word)
+            {
+                if (!term.SearchesInside || !term.IsOneWord || term.IsShort)
+                    words.Add(word);
+
+                if (term.SearchesInside && !term.IsShort)
+                    inside.Add(search.InsideExpression(term)!);
+                else if (term.SearchesInside && (term.IsCjk ? await PiecesStartingWithAsync(context, term.Text) : null) is { } pieces)
+                    inside.AddRange(pieces.Count > 0 ? [search.InsideExpression(term, pieces)!] : []);
+                else if (term.SearchesInside)
+                    parts.Add(Contains(term.Text, fields));
+            }
+
+            if (search.CommentExpression([term]) is { } comment)
+            {
+                // Comments have no three-letter index, so their text is read
+                var inComments = CommentsMatching(context, comment);
+                parts.Add(v => inComments.Contains(v.Id));
+                if (term.SearchesInside)
+                {
+                    var containing = CommentsContaining(context, term.Text);
+                    parts.Add(v => containing.Contains(v.Id));
+                }
+            }
+        }
+
+        // The id lists are made outside the filter, so the database runs them as subqueries
+        if (words.Count > 0 && inside.Count > 0)
+        {
+            var (byWord, anywhere) = (string.Join(" OR ", words), string.Join(" OR ", inside));
+            var found = context.Database.SqlQuery<int>(
+                $"SELECT rowid AS Value FROM videos_fts WHERE videos_fts MATCH {byWord} UNION ALL SELECT rowid FROM videos_trigrams WHERE videos_trigrams MATCH {anywhere}");
+            parts.Insert(0, v => found.Contains(v.Id));
+        }
+        else if (inside.Count > 0)
+        {
+            var anywhere = string.Join(" OR ", inside);
+            var found = context.Database.SqlQuery<int>($"SELECT rowid AS Value FROM videos_trigrams WHERE videos_trigrams MATCH {anywhere}");
+            parts.Insert(0, v => found.Contains(v.Id));
+        }
+        else if (words.Count > 0)
+        {
+            var found = VideosMatching(context, string.Join(" OR ", words));
+            parts.Insert(0, v => found.Contains(v.Id));
+        }
+
+        return parts.Count == 0 ? v => false : parts.Aggregate(Or);
+    }
+
+    /// <summary>The most pieces of the three-letter index one short text is looked up with; more are slower than reading.</summary>
+    private const int MaxPieces = 500;
+
+    /// <summary>The pieces of the three-letter index that start with a text of one or two letters; null when there are too many.</summary>
+    private static async Task<IReadOnlyList<string>?> PiecesStartingWithAsync(MakeItOfflineDbContext context, string text)
+    {
+        var pieces = new List<string>();
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "SELECT term FROM videos_trigrams_vocab WHERE term >= $from LIMIT 1";
+            var from = new SqliteParameter("$from", text);
+            command.Parameters.Add(from);
+            while (await command.ExecuteScalarAsync() is string piece && piece.StartsWith(text, StringComparison.Ordinal))
+            {
+                if (pieces.Count == MaxPieces)
+                    return null;
+                pieces.Add(piece);
+
+                // The next different piece, without going through every place this one is found
+                from.Value = piece + "\u0001";
+            }
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+
+        return pieces;
     }
 
     private static IQueryable<int> VideosMatching(MakeItOfflineDbContext context, string match) =>
@@ -189,20 +261,44 @@ public partial class VideoRepository
     private static IQueryable<int> CommentsMatching(MakeItOfflineDbContext context, string match) =>
         context.Database.SqlQuery<int>($"SELECT rowid AS Value FROM video_comments_fts WHERE video_comments_fts MATCH {match}");
 
-    /// <summary>The longest a regex search reads videos; what is not read by then is left out, and a warning is logged.</summary>
-    private static readonly TimeSpan PatternScanLimit = TimeSpan.FromSeconds(10);
+    private static IQueryable<int> CommentsContaining(MakeItOfflineDbContext context, string text)
+    {
+        var lower = text.ToLower();
+        return context.VideoCommentTexts.Where(c => c.Text.ToLower().Contains(lower)).Select(c => c.VideoId);
+    }
+
+    /// <summary>The longest a regex search reads videos; what is not read by then is left out, and the Library says so.</summary>
+    internal static readonly TimeSpan DefaultPatternScanLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary><see cref="DefaultPatternScanLimit"/>, unless a test sets another.</summary>
+    internal TimeSpan PatternScanLimit { get; init; } = DefaultPatternScanLimit;
+
+    /// <summary>The searches whose regex ran out of time the last time they were run.</summary>
+    private readonly ConcurrentDictionary<string, bool> _stoppedSearches = new(StringComparer.Ordinal);
+
+    public bool WasSearchStopped(string? searchText) => searchText != null && _stoppedSearches.ContainsKey(searchText);
+
+    private void RememberStopped(string? searchText, bool stopped)
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+            return;
+        if (stopped)
+            _stoppedSearches[searchText] = true;
+        else
+            _stoppedSearches.TryRemove(searchText, out _);
+    }
 
     /// <summary>
     /// The <c>re:/pattern/</c> part of a search. SQLite's full-text index cannot run regular expressions, so the videos
     /// the rest of the filter keeps are read (title, uploader and description only) and checked one by one, with a time
     /// limit for each match and for the whole read. Library queries run off the UI thread.
     /// </summary>
-    private static async Task<IQueryable<Video>> ApplyPatternsAsync(MakeItOfflineDbContext context, IQueryable<Video> query,
-        string? searchText, SearchFields searchIn = SearchFields.Default)
+    private static async Task<(IQueryable<Video> Query, bool Stopped)> ApplyPatternsAsync(MakeItOfflineDbContext context, IQueryable<Video> query,
+        string? searchText, SearchFields searchIn, TimeSpan limit)
     {
         var search = LibrarySearchQuery.Parse(searchText, searchIn);
         if (search.Patterns.Count == 0)
-            return query;
+            return (query, false);
 
         var watch = Stopwatch.StartNew();
         var matched = new List<int>();
@@ -224,7 +320,7 @@ public partial class VideoRepository
             if (search.MatchesPatterns(row.Title, row.Uploader, row.Description, row.Comments))
                 matched.Add(row.Id);
 
-            if (watch.Elapsed > PatternScanLimit)
+            if (watch.Elapsed > limit)
             {
                 stopped = true;
                 break;
@@ -233,12 +329,12 @@ public partial class VideoRepository
 
         if (stopped)
             SearchLogger.LogWarning("Regex search stopped after {Seconds} s: {Read} videos read, {Matched} matched",
-                PatternScanLimit.TotalSeconds, read, matched.Count);
+                limit.TotalSeconds, read, matched.Count);
         else
             SearchLogger.LogDebug("Regex search read {Read} videos in {Milliseconds} ms, {Matched} matched",
                 read, watch.ElapsedMilliseconds, matched.Count);
 
-        return query.Where(v => matched.Contains(v.Id));
+        return (query.Where(v => matched.Contains(v.Id)), stopped);
     }
 
     // Older scans could attach a file in another channel's folder by a partial title match.
@@ -259,39 +355,6 @@ public partial class VideoRepository
         }
 
         return excluded.Count == 0 ? query : query.Where(v => !excluded.Contains(v.Id));
-    }
-
-    private static (IQueryable<Video>, Func<IQueryable<Video>, IQueryable<Video>>?) ApplyIndexSearch(
-        MakeItOfflineDbContext context, IQueryable<Video> query, LibrarySearchQuery search)
-    {
-        Func<IQueryable<Video>, IQueryable<Video>>? relevance = null;
-        if (search.MatchExpression is { } match)
-        {
-            var found = context.Database.SqlQuery<int>(
-                $"SELECT rowid AS Value FROM videos_fts WHERE videos_fts MATCH {match}");
-            query = query.Where(v => found.Contains(v.Id));
-
-            relevance = videos =>
-            {
-                // A match counts 10 in the title, 5 in the uploader and 1 in the description
-                var ranks = context.Database.SqlQuery<SearchRank>(
-                    $"SELECT rowid AS Id, bm25(videos_fts, 10.0, 1.0, 5.0) AS Rank FROM videos_fts WHERE videos_fts MATCH {match}");
-                return videos
-                    .Join(ranks, v => v.Id, r => r.Id, (v, r) => new { Video = v, r.Rank })
-                    .OrderBy(x => x.Rank)
-                    .ThenBy(x => x.Video.Id)
-                    .Select(x => x.Video);
-            };
-        }
-
-        if (search.ExcludeExpression is { } exclude)
-        {
-            var left = context.Database.SqlQuery<int>(
-                $"SELECT rowid AS Value FROM videos_fts WHERE videos_fts MATCH {exclude}");
-            query = query.Where(v => !left.Contains(v.Id));
-        }
-
-        return (query, relevance);
     }
 
     private static (IQueryable<Video>, Func<IQueryable<Video>, IQueryable<Video>>?) ApplyLikeSearch(
@@ -338,8 +401,19 @@ public partial class VideoRepository
     /// <summary>The term's text found in one of the parts it is looked for in, ignoring case.</summary>
     private static Expression<Func<Video, bool>> Contains(MakeItOfflineDbContext context, LibrarySearchQuery search, SearchTerm term)
     {
-        var text = term.Text.ToLower();
         var fields = search.FieldsOf(term.Field);
+        var inVideo = Contains(term.Text, fields);
+        if (!fields.HasFlag(SearchFields.Comments))
+            return inVideo;
+
+        var containing = CommentsContaining(context, term.Text);
+        return Or(inVideo, v => containing.Contains(v.Id));
+    }
+
+    /// <summary>The text found in the video's own title, description or uploader, ignoring case.</summary>
+    private static Expression<Func<Video, bool>> Contains(string term, SearchFields fields)
+    {
+        var text = term.ToLower();
         var parts = new List<Expression<Func<Video, bool>>>();
         if (fields.HasFlag(SearchFields.Titles))
             parts.Add(v => v.Title.ToLower().Contains(text));
@@ -347,8 +421,6 @@ public partial class VideoRepository
             parts.Add(v => v.Description != null && v.Description.ToLower().Contains(text));
         if (fields.HasFlag(SearchFields.Uploaders))
             parts.Add(v => v.Uploader != null && v.Uploader.ToLower().Contains(text));
-        if (fields.HasFlag(SearchFields.Comments))
-            parts.Add(v => context.VideoCommentTexts.Any(c => c.VideoId == v.Id && c.Text.ToLower().Contains(text)));
         return parts.Count == 0 ? v => false : parts.Aggregate(Or);
     }
 

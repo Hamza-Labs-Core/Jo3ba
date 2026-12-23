@@ -5,6 +5,7 @@
              xmlns:settingsvm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              xmlns:services="using:MakeItOffline.Avalonia.Services"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.LibrarySection"
              x:DataType="vm:MainWindowViewModel">
 
@@ -29,7 +30,10 @@
                                     <Button Grid.Column="2" Content="{DynamicResource Loc.Settings.Library.Switch}" Command="{Binding SwitchCommand}" IsEnabled="{Binding !IsActive}"/>
                                 </Grid>
                                 <TextBlock Text="{Binding Path}" Classes="SettingsNote" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.Library.DownloadsGoTo}" Classes="SettingsNote" TextWrapping="Wrap"/>
                                 <WrapPanel>
+                                    <Button Content="{DynamicResource Loc.Common.DownloadFolder2}" Classes="SecondaryButton" Click="ChooseDatabaseFolder_Click" Margin="0,0,6,0"
+                                            ToolTip.Tip="{DynamicResource Loc.Settings.Library.ChooseTheFolderForThisDatabase}"/>
                                     <Button Content="{DynamicResource Loc.Common.OpenFolder2}" Classes="SecondaryButton" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0"/>
                                     <Button Content="{DynamicResource Loc.Settings.Library.RemoveFromList}" Classes="SecondaryButton" Command="{Binding RemoveCommand}"
                                             IsEnabled="{Binding !IsActive}" ToolTip.Tip="{DynamicResource Loc.Settings.Library.KeepsTheDatabaseFileOn}"/>

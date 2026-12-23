@@ -242,6 +242,9 @@ public class InitializationService
             {
                 StartSearchIndexBuild();
             }
+
+            if (_serviceProvider.GetService<DatabaseProfileService>() is { } databases)
+                databases.BuildSearchIndex = StartSearchIndexBuild;
         }
 
         // Load the video player engine in the background once startup is done, so the first video opens instantly
