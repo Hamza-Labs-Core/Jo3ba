@@ -1,8 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -101,52 +97,4 @@ public partial class DownloadService
                 return timedOut && !cancellationToken.IsCancellationRequested;
         }
     }
-
-    /// <summary>
-    /// The picture and the sound of a recording as one file, or null when it was written as one file or cannot be joined.
-    /// </summary>
-    private async Task<string?> JoinRecordingAsync(IReadOnlyList<string> written)
-    {
-        if (written.Count < 2)
-            return null;
-
-        string? picture = null, sound = null;
-        foreach (var file in written.OrderByDescending(f => new FileInfo(f).Length))
-        {
-            var streams = await RecordingJoiner.ProbeAsync(file, _settings.FFmpegPath);
-            if (streams is { IsVideoOnly: true })
-                picture ??= file;
-            else if (streams is { IsAudioOnly: true })
-                sound ??= file;
-        }
-
-        if (picture == null || sound == null)
-        {
-            _logger.LogWarning("The {Count} files of the recording cannot be joined; the largest is kept", written.Count);
-            return null;
-        }
-
-        var name = Path.GetFileName(picture);
-        name = SingleFormatName().Replace(name.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ? name[..^".part".Length] : name, string.Empty);
-        var folder = Path.GetDirectoryName(picture)!;
-        // Matroska takes every codec a stream can have
-        var target = Path.Combine(folder, name + ".mkv");
-        for (var n = 2; File.Exists(target); n++)
-            target = Path.Combine(folder, $"{name} ({n}).mkv");
-
-        var joined = await RecordingJoiner.MuxAsync(picture, sound, target, _settings.FFmpegPath);
-        if (joined.Success && File.Exists(target) && new FileInfo(target).Length > 0)
-        {
-            File.Delete(picture);
-            File.Delete(sound);
-            return target;
-        }
-
-        _logger.LogWarning("The picture and sound of the recording could not be joined; the picture is kept: {Error}", joined.ErrorMessage ?? string.Empty);
-        File.Delete(target);
-        return null;
-    }
-
-    [GeneratedRegex(@"\.f[\w-]+\.\w+$|\.\w+$")]
-    private static partial Regex SingleFormatName();
 }

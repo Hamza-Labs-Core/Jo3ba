@@ -717,6 +717,8 @@ public partial class DownloadService
                     _logger.LogInformation("VideoId={VideoId} is downloaded into the Temporary folder and is now temporary", videoEntity.Id);
                 }
 
+                KeepEarlierRecording(item, videoEntity, terminal);
+
                 // Check if there's a partial file we can resume from
                 if (!string.IsNullOrEmpty(videoEntity.PartialFilePath) &&
                     File.Exists(videoEntity.PartialFilePath))
@@ -1509,7 +1511,7 @@ public partial class DownloadService
             if (routeFailedEarly == null && runStreamlink)
                 routeAttempt.TransferStarted = true;
             var result = routeFailedEarly ?? (runStreamlink
-                ? await RunRecordingAsync(item, terminal, end => external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger, end), cancellationToken)
+                ? await RecordWithStreamlinkAsync(external!, item, videoEntity, Path.GetDirectoryName(organizedOutput)!, options.Proxy, output, terminal, cancellationToken)
                 : await RunDownloadAsync(downloadUrl, options));
             // Fallbacks below go through the same route: no use when the route itself failed
             bool RouteFailed() => IsRouteFailedRun(result);

@@ -226,8 +226,7 @@ public sealed class RecordingTimeoutTests : IDisposable
         using var end = new CancellationTokenSource();
         var watch = Stopwatch.StartNew();
         var recording = new ExternalDownloader(program, null, IsStreamlink: true).RecordAsync(_item, _folder, CancellationToken.None, end: end.Token);
-        await TestWait.UntilAsync(() => Directory.GetFiles(_folder, "streamlink-*.part").Length == 1);
-        await Task.Delay(1500);
+        await TestWait.UntilAsync(() => Directory.GetFiles(_folder, "*.ts.part").Any(f => new FileInfo(f).Length > 0));
         await end.CancelAsync();
         var result = await TestWait.ForAsync(recording);
 
