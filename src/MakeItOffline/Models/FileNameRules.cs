@@ -13,8 +13,9 @@ namespace MakeItOffline.Avalonia.Models;
 /// <see cref="Services.FileNameTemplate.Resolve"/>.
 /// </summary>
 /// <remarks>
-/// A template is a file name only (no folders), so nothing here is a path: the folder always comes from the
-/// channel, the playlist or Settings.
+/// A template is a file name only (no folders): the video's folder always comes from the channel, the playlist or
+/// Settings. Only <see cref="TypeFolders"/> holds folders, for the files saved with a video; they are mapped with
+/// <see cref="Services.AppPaths.MapLegacy"/> when read.
 /// </remarks>
 public sealed class FileNameRules
 {
@@ -29,12 +30,31 @@ public sealed class FileNameRules
     /// <summary>Optional yt-dlp templates keyed by output type. Empty entries use the default.</summary>
     public Dictionary<string, string>? TypeTemplates { get; set; }
 
-    public Dictionary<string, string>? NormalizedTemplates()
+    /// <summary>
+    /// Optional folders keyed by output type, or "temp" for unfinished downloads: a sub-folder of the video's folder, or
+    /// a full path. Empty entries stay in the video's folder.
+    /// </summary>
+    public Dictionary<string, string>? TypeFolders { get; set; }
+
+    /// <summary>
+    /// The names in <see cref="TypeTemplates"/> are the whole file name. Otherwise the video's name comes first.
+    /// </summary>
+    public bool ExactTypeNames { get; set; }
+
+    public Dictionary<string, string>? NormalizedTemplates() => WithoutBlanks(TypeTemplates);
+
+    public Dictionary<string, string>? NormalizedFolders() => WithoutBlanks(TypeFolders);
+
+    private static Dictionary<string, string>? WithoutBlanks(Dictionary<string, string>? texts)
     {
-        var values = TypeTemplates?.Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
+        var values = texts?.Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
             .ToDictionary(kv => kv.Key, kv => kv.Value.Trim());
         return values?.Count > 0 ? values : null;
     }
+
+    /// <summary>Folders inside the data folders the app had under its old name are read as being in the new ones.</summary>
+    internal static Dictionary<string, string>? MapFolders(Dictionary<string, string>? folders) =>
+        folders?.ToDictionary(kv => kv.Key, kv => Services.AppPaths.MapLegacy(kv.Value) ?? string.Empty);
 
     internal static Dictionary<string, string>? ReadTemplates(string? json)
     {
@@ -42,6 +62,18 @@ public sealed class FileNameRules
             return null;
         try { return JsonSerializer.Deserialize<Dictionary<string, string>>(json); }
         catch (JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// A profile from another computer: its sub-folders are kept, its full paths are not (an import cannot name a place
+    /// on this disk). <paramref name="removed"/> says whether any was left out.
+    /// </summary>
+    internal static string? ImportedFolders(string? json, out bool removed)
+    {
+        var folders = WithoutBlanks(ReadTemplates(json));
+        var kept = folders?.Where(kv => Services.FileTypeNames.IsSubFolder(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value);
+        removed = folders?.Count > (kept?.Count ?? 0);
+        return kept?.Count > 0 ? JsonSerializer.Serialize(kept) : null;
     }
 
     /// <summary>ASCII letters, digits, '-' and '_' only, spaces become '_' (--restrict-filenames).</summary>
@@ -63,6 +95,7 @@ public sealed class FileNameRules
     [JsonIgnore]
     public bool HasAny =>
         TypeTemplates?.Values.Any(t => !string.IsNullOrWhiteSpace(t)) == true ||
+        TypeFolders?.Values.Any(t => !string.IsNullOrWhiteSpace(t)) == true ||
         !string.IsNullOrWhiteSpace(Template) || RestrictToAscii || WindowsSafe || MaxLength is > 0 ||
         !string.IsNullOrEmpty(ReplaceCharacters);
 
@@ -74,6 +107,8 @@ public sealed class FileNameRules
     {
         Template = Template,
         TypeTemplates = TypeTemplates == null ? null : new(TypeTemplates),
+        TypeFolders = TypeFolders == null ? null : new(TypeFolders),
+        ExactTypeNames = ExactTypeNames,
         RestrictToAscii = RestrictToAscii,
         WindowsSafe = WindowsSafe,
         MaxLength = MaxLength,
@@ -92,7 +127,10 @@ public sealed class FileNameRules
         try
         {
             var rules = JsonSerializer.Deserialize<FileNameRules>(json, JsonOptions);
-            return rules is { HasAny: true } ? rules : null;
+            if (rules is not { HasAny: true })
+                return null;
+            rules.TypeFolders = MapFolders(rules.TypeFolders);
+            return rules;
         }
         catch (JsonException)
         {
@@ -104,6 +142,8 @@ public sealed class FileNameRules
     public FileNameRules Normalized() => new()
     {
         TypeTemplates = NormalizedTemplates(),
+        TypeFolders = NormalizedFolders(),
+        ExactTypeNames = ExactTypeNames && NormalizedTemplates() != null,
         Template = string.IsNullOrWhiteSpace(Template) ? null : Template.Trim(),
         RestrictToAscii = RestrictToAscii,
         WindowsSafe = WindowsSafe,
@@ -113,6 +153,10 @@ public sealed class FileNameRules
     };
 
     public override string ToString() =>
-        $"Template={EffectiveTemplate}, RestrictToAscii={RestrictToAscii}, WindowsSafe={WindowsSafe}, " +
+        $"Template={EffectiveTemplate}, TypeTemplates={Describe(TypeTemplates)}, ExactTypeNames={ExactTypeNames}, " +
+        $"TypeFolders={Describe(TypeFolders)}, RestrictToAscii={RestrictToAscii}, WindowsSafe={WindowsSafe}, " +
         $"MaxLength={MaxLength?.ToString() ?? "none"}, Replace={(string.IsNullOrEmpty(ReplaceCharacters) ? "none" : $"'{ReplaceCharacters}' -> '{ReplaceWith}'")}";
+
+    private static string Describe(Dictionary<string, string>? values) =>
+        WithoutBlanks(values) is { } set ? string.Join("; ", set.Select(kv => $"{kv.Key}:{kv.Value}")) : "none";
 }

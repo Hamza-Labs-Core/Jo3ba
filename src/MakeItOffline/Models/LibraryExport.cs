@@ -136,6 +136,7 @@ public class ExportVideo
     public string? Quality { get; set; }
     public string? ThumbnailFilePath { get; set; }
     public string? InfoJsonPath { get; set; }
+    public string? SeparateFiles { get; set; }
     public string? FileHash { get; set; }
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
@@ -432,6 +433,8 @@ public class ExportDownloadProfile
     public string? ReplaceCharacters { get; set; }
     public string? ReplaceCharactersWith { get; set; }
     public string? FileTypeTemplates { get; set; }
+    public string? FileTypeFolders { get; set; }
+    public bool ExactFileTypeNames { get; set; }
     public string? CustomArguments { get; set; }
     public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }

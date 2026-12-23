@@ -23,6 +23,7 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
     // Held through each whole callback, so Close waits for one in flight and nothing of it runs after
     private readonly object _gate = new();
     private readonly List<string> _destinations = [];
+    private readonly List<string> _sideFiles = [];
     private readonly string _runId = runId ?? terminal.RunId;
     private bool _closed;
 
@@ -79,6 +80,14 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
                 }
             }
 
+            if (SideFilePattern().Match(value) is { Success: true } side)
+            {
+                lock (_lock)
+                {
+                    _sideFiles.Add(side.Groups["path"].Value.Trim());
+                }
+            }
+
             if (attempt != null)
             {
                 attempt.Append(value);
@@ -111,6 +120,21 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
                 .ToList();
         }
     }
+
+    /// <summary>
+    /// The files yt-dlp says it saved with the video (description, video details, thumbnail, subtitles), at the names it
+    /// gave them last: a thumbnail is written, converted and then moved. Full paths; the disk is not looked at.
+    /// </summary>
+    public IReadOnlyList<string> SideFiles()
+    {
+        lock (_lock)
+        {
+            return _sideFiles.Where(Path.IsPathFullyQualified).Select(Path.GetFullPath).Distinct().ToList();
+        }
+    }
+
+    [GeneratedRegex(@"^\[info\] Writing .+? to: (?<path>.+)$|^\[MoveFiles\] Moving file "".+"" to ""(?<path>.+)""$")]
+    private static partial Regex SideFilePattern();
 
     [GeneratedRegex(@"^\[download\] Destination: (?<path>.+)$")]
     private static partial Regex DestinationPattern();

@@ -81,6 +81,12 @@ public class Video
     public string? FileHash { get; set; }               // SHA256 hash of video file for duplicate detection
 
     /// <summary>
+    /// Files saved with the video under a name or in a folder of their own, one full path per line
+    /// (see <see cref="MakeItOffline.Avalonia.Data.SeparateFiles"/>). Null when every file is found by the video's name.
+    /// </summary>
+    public string? SeparateFiles { get; set; }
+
+    /// <summary>
     /// Returns the best available thumbnail path (local file takes priority over URL)
     /// </summary>
     public string? ThumbnailDisplay => !string.IsNullOrEmpty(ThumbnailFilePath) ? ThumbnailFilePath : ThumbnailUrl;

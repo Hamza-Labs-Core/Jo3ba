@@ -87,6 +87,182 @@ public sealed class FileTypeNamesTests
         options.Output.Should().Be(output);
     }
 
+    private static string Args(FileNameRules rules, string videoFolder, out string? chapter)
+    {
+        FileNameTemplate.ValidateRules(rules).Should().BeNull();
+        var output = Path.Combine(videoFolder, "%(title)s.%(ext)s");
+        var options = new OptionSet { Output = output };
+        chapter = FileTypeNames.Apply(options, rules, output, Mock.Of<ILoggerService>());
+        options.Output.Should().Be(output);
+        return options.ToString();
+    }
+
+    private static readonly string Library = Path.Combine(Path.GetTempPath(), "library");
+
+    [Fact]
+    public void ExactNames_LeaveOutTheVideoName()
+    {
+        var rules = new FileNameRules
+        {
+            ExactTypeNames = true,
+            TypeTemplates = new() { ["thumbnail"] = "%(id)s.%(ext)s", ["subtitle"] = "sub %(id)s.%(ext)s" }
+        };
+
+        var args = Args(rules, Library, out _);
+
+        args.Should().Contain($"thumbnail:{Path.Combine(Library, "%(id)s.%(ext)s")}")
+            .And.Contain($"subtitle:{Path.Combine(Library, "sub %(id)s.%(ext)s")}").And.NotContain("art-");
+    }
+
+    [Fact]
+    public void Folders_AreInTheVideoFolderOrFullPaths_AndKeepTheVideoNameWithoutATemplate()
+    {
+        var art = Path.Combine(Path.GetTempPath(), "100% art");
+        var rules = new FileNameRules
+        {
+            TypeFolders = new() { ["thumbnail"] = art, ["infojson"] = "meta/info", ["chapter"] = "parts", ["temp"] = "unfinished" }
+        };
+
+        var args = Args(rules, Library, out var chapter);
+
+        args.Should().Contain("thumbnail:" + Path.Combine(Path.GetTempPath(), "100%% art", "%(title)s.%(ext)s"));
+        args.Should().Contain("infojson:" + Path.Combine(Library, "meta/info", "%(title)s.%(ext)s"));
+        args.Should().NotContain("temp:").And.NotContain("description:");
+        chapter.Should().Be("chapter:" + Path.Combine(Library, "parts", DownloadService.ChapterFileTemplate));
+    }
+
+    [Fact]
+    public void AChapterNameUsedAsItIsInItsOwnFolder_HasNoFolderPerVideo()
+    {
+        var rules = new FileNameRules
+        {
+            ExactTypeNames = true,
+            TypeTemplates = new() { ["chapter"] = "%(id)s %(section_number)03d.%(ext)s" },
+            TypeFolders = new() { ["chapter"] = "parts" }
+        };
+
+        Args(rules, Library, out var chapter);
+
+        chapter.Should().Be("chapter:" + Path.Combine(Library, "parts", "%(id)s %(section_number)03d.%(ext)s"));
+    }
+
+    [Theory]
+    [InlineData("thumbnail", "../art")]
+    [InlineData("thumbnail", "art/../../other")]
+    [InlineData("thumbnail", "%(title)s")]
+    [InlineData("thumbnail", "a:b")]
+    [InlineData("thumbnail", "art\"--exec")]
+    [InlineData("thumbnail", "art\nmore")]
+    [InlineData("thumbnail", "CON")]
+    [InlineData("thumbnail", ".")]
+    [InlineData("home", "art")]
+    [InlineData("unknown", "art")]
+    public void InvalidFolders_AreRejectedAndNeverBecomeOptions(string type, string folder)
+    {
+        var rules = new FileNameRules { TypeFolders = new() { [type] = folder } };
+        FileNameTemplate.ValidateRules(rules).Should().NotBeNullOrEmpty();
+        var options = new OptionSet();
+        FileTypeNames.Apply(options, rules, FileNameTemplate.Default, Mock.Of<ILoggerService>()).Should().BeNull();
+        options.ToString().Should().NotContain("--output");
+        FileTypeNames.TemporaryFolder(new FileNameRules { TypeFolders = new() { ["temp"] = "x", [type] = folder } }, Library).Should().BeNull();
+    }
+
+    [Fact]
+    public void FullPaths_MayNotGoUp()
+    {
+        FileTypeNames.FolderProblem(Path.Combine(Library, "art")).Should().BeNull();
+        FileTypeNames.FolderProblem(Library + "/../art").Should().NotBeNull();
+        FileTypeNames.FolderProblem("/art").Should().Be(OperatingSystem.IsWindows() ? Loc.T("FileNames.FolderNotFull") : null);
+    }
+
+    [Fact]
+    public void TemporaryFolder_KeepsSameNamedVideosOfTwoChannelsApart_AndTheOptionsArePutBack()
+    {
+        var unfinished = Path.Combine(Path.GetTempPath(), "unfinished");
+        var rules = new FileNameRules { TypeFolders = new() { ["temp"] = unfinished } };
+        var one = FileTypeNames.TemporaryFolder(rules, Path.Combine(Library, "One"))!;
+        one.Should().StartWith(unfinished).And.NotBe(FileTypeNames.TemporaryFolder(rules, Path.Combine(Library, "Two")));
+        FileTypeNames.TemporaryFolder(new FileNameRules(), Library).Should().BeNull();
+
+        var output = Path.Combine(Library, "One", "%(title)s.%(ext)s");
+        var options = new OptionSet { Output = output };
+        var before = options.ToString();
+        var back = DownloadService.UseTemporaryFolder(options, rules)!;
+
+        options.Output.Should().Be("%(title)s.%(ext)s");
+        options.ToString().Should().Contain("home:" + Path.Combine(Library, "One")).And.Contain("temp:" + one);
+        back();
+        options.ToString().Should().Be(before);
+    }
+
+    [Fact]
+    public void FoldersAndExactNames_AreKeptInJsonProfilesAndClones()
+    {
+        var rules = new FileNameRules
+        {
+            ExactTypeNames = true,
+            TypeTemplates = new() { ["thumbnail"] = "%(id)s.%(ext)s" },
+            TypeFolders = new() { ["thumbnail"] = "art", ["infojson"] = " " }
+        };
+        void Check(FileNameRules? read)
+        {
+            read!.TypeFolders.Should().Equal(new System.Collections.Generic.Dictionary<string, string> { ["thumbnail"] = "art" });
+            read.ExactTypeNames.Should().BeTrue();
+        }
+
+        Check(FileNameRules.FromJson(rules.ToJson()));
+        var profile = new DownloadProfile { Name = "Example" };
+        profile.SetFileNameRules(rules);
+        Check(profile.GetFileNameRules());
+        Check(ProfilePortabilityService.DeserializeProfiles(ProfilePortabilityService.SerializeProfiles([profile.Clone("Copy")])).Single().GetFileNameRules());
+        rules.Clone().TypeFolders!.Clear();
+        rules.TypeFolders.Should().HaveCount(2);
+        new FileNameRules { TypeFolders = new() { ["thumbnail"] = "art" } }.HasAny.Should().BeTrue();
+        new FileNameRules { ExactTypeNames = true }.HasAny.Should().BeFalse("alone it changes nothing");
+    }
+
+    [Fact]
+    public void ImportedProfiles_KeepSubFoldersAndDropFullPaths()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new System.Collections.Generic.Dictionary<string, string>
+        {
+            ["thumbnail"] = "art",
+            ["infojson"] = @"C:\Users\someone\info",
+            ["temp"] = "/tmp/x",
+            ["description"] = @"\\server\share"
+        });
+
+        FileNameRules.ReadTemplates(FileNameRules.ImportedFolders(json, out var removed)).Should().ContainSingle().Which.Value.Should().Be("art");
+        removed.Should().BeTrue();
+        FileNameRules.ImportedFolders(null, out removed).Should().BeNull();
+        removed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Editor_SetsAFolderPerTypeAndExactNames()
+    {
+        var editor = new FileNameRulesEditorViewModel { TypeIndex = 1 };
+        editor.TypeFolder = "art";
+        editor.TypePreview.Should().Be(Path.Combine("art", "How To Build Offline Archives.jpg"));
+        editor.TypeTemplate = "%(id)s.%(ext)s";
+        editor.ExactTypeNames = true;
+        editor.TypePreview.Should().Be(Path.Combine("art", "dQw4w9WgXcQ.jpg"));
+        editor.TypeIndex = FileTypeNames.FolderTypes.Length - 1;
+        editor.CanNameType.Should().BeFalse();
+        editor.TypeFolder.Should().BeNull();
+        editor.TypeFolder = "..";
+        editor.HasError.Should().BeTrue();
+        editor.TypeFolder = "unfinished";
+        editor.TypePreview.Should().Be("unfinished");
+
+        var rules = editor.ToRules();
+        editor.Load(null);
+        editor.HasAny.Should().BeFalse();
+        editor.Load(rules);
+        editor.TypeIndex.Should().Be(1, "the first type with a name or folder is shown");
+        editor.ExactTypeNames.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("Talk.Part2.cc-lesson.ar.srt")]
     [InlineData("Talk.Part2.cc-lesson.en.sub")]

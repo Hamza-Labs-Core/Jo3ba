@@ -130,7 +130,7 @@ public sealed partial class LibraryRename
                 video.OriginalTitle = null;
         }
 
-        var moves = renameFile ? PlanFileRenames(video, title) : [];
+        var moves = renameFile ? PlanFileRenames(video, title, await SeparateFiles.SharedAsync(context, video, cancellationToken)) : [];
         var done = await MoveAndSaveAsync(context, moves, videoId, title, cancellationToken);
 
         _logger.LogInformation(
@@ -154,7 +154,7 @@ public sealed partial class LibraryRename
                         .FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken)
                     ?? throw new RenameRefusedException(Loc.T("Rename.VideoGone"));
 
-        var moves = PlanFileRenames(video, newStem);
+        var moves = PlanFileRenames(video, newStem, await SeparateFiles.SharedAsync(context, video, cancellationToken));
         var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
         _logger.LogInformation("Renamed the files of VideoId={VideoId} to {Name}: FilesRenamed={Files}", videoId, newStem, done);
         return video.FilePath;
@@ -214,9 +214,9 @@ public sealed partial class LibraryRename
     /// <summary>
     /// The files to rename: the media file, the recorded thumbnail, info file, unfinished download and subtitles, and
     /// the files beside it named after it. Each keeps what follows the old name ("Talk.en.vtt" → "New.en.vtt").
-    /// Files not named after the video stay as they are.
+    /// Files not named after the video stay as they are, and so do those another video also has (<paramref name="shared"/>).
     /// </summary>
-    private static List<FileRename> PlanFileRenames(Video video, string title)
+    private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared)
     {
         if (string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath))
             throw new RenameRefusedException(Loc.T("Rename.NoFileToRename"));
@@ -236,8 +236,8 @@ public sealed partial class LibraryRename
         Add(video.PartialFilePath, path => video.PartialFilePath = path);
         foreach (var subtitle in video.SubtitleFiles)
             Add(subtitle.FilePath, path => subtitle.FilePath = path);
-        foreach (var companion in MisplacedVideoMover.CompanionFiles(video.FilePath))
-            Add(companion, _ => { });
+        foreach (var companion in MisplacedVideoMover.CompanionFiles(video))
+            Add(companion, path => SeparateFiles.Follow(video, [(companion, path)]));
 
         foreach (var move in moves)
         {
@@ -265,6 +265,10 @@ public sealed partial class LibraryRename
 
             var name = Path.GetFileName(path);
             if (!name.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase))
+                return;
+            // A file with a name of its own is named after the video only when the whole video name is in it
+            if (SeparateFiles.Contains(video, path) && (shared.Any(s => AppPaths.SameStoredPath(s, path)) ||
+                                                        (name.Length > oldStem.Length && char.IsLetterOrDigit(name[oldStem.Length]))))
                 return;
             var to = Path.Combine(Path.GetDirectoryName(path)!, newStem + name[oldStem.Length..]);
             moves.Add(new FileRename(path, to, save));

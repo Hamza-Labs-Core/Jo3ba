@@ -70,7 +70,9 @@ public partial class DownloadService
             ? await _videoRepository.GetPlaylistDownloadFolderAsync(saved.Id)
             : null;
         options.Output = OrganizeOutputPath(output, DownloadFolder, saved.Channel?.Name, saved.Channel?.DownloadFolder, playlistFolder);
-        ApplyTypeOutputs(options, profile, FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules, options.Output);
+        var fileNames = FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
+        ApplyTypeOutputs(options, profile, fileNames, options.Output);
+        UseTemporaryFolder(options, fileNames);
 
         var address = $"\"{video.Url.Trim().Replace("\"", "%22", StringComparison.Ordinal).TrimEnd('\\')}\"";
         var leaks = VpnRoutes.UsesVpn(defaults?.Route, _settings.VpnGateways) || _settings.Proxy is { RotatesList: true };

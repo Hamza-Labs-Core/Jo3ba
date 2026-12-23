@@ -109,6 +109,8 @@ public partial class AppSettings : ObservableObject
             download.Aria2Path = Map(download.Aria2Path);
             download.StreamlinkPath = Map(download.StreamlinkPath);
             download.DownloadArchivePath = Map(download.DownloadArchivePath);
+            foreach (var type in download.FileNames?.TypeFolders is { } typeFolders ? new List<string>(typeFolders.Keys) : [])
+                download.FileNames!.TypeFolders![type] = Map(download.FileNames.TypeFolders[type]) ?? string.Empty;
         }
 
         if (Livestreams is { } livestreams)

@@ -8,7 +8,11 @@ using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Typed yt-dlp outputs. Video companions keep the video's stem for discovery and moves.</summary>
+/// <summary>
+/// Typed yt-dlp outputs: a name and a folder per type. Video companions keep the video's stem, so they are found by
+/// name, unless <see cref="FileNameRules.ExactTypeNames"/> is on or the type has a folder of its own: the library then
+/// records them (<see cref="Data.SeparateFiles"/>).
+/// </summary>
 internal static class FileTypeNames
 {
     internal const string Extension = ".%(ext)s";
@@ -27,6 +31,12 @@ internal static class FileTypeNames
     };
 
     internal static readonly string[] Types = Outputs.Keys.ToArray();
+
+    /// <summary>yt-dlp's folder for unfinished downloads (--paths temp:); it has no name of its own.</summary>
+    internal const string Temporary = "temp";
+
+    /// <summary>What can have a folder: every type, and unfinished downloads.</summary>
+    internal static readonly string[] FolderTypes = [.. Types, Temporary];
 
     internal static bool IsCompanion(string type) => Outputs[type].Marker != null;
 
@@ -50,9 +60,76 @@ internal static class FileTypeNames
         return index > 0 ? index : null;
     }
 
-    internal static string Label(string type) => Loc.T(Outputs[type].LabelKey);
+    internal static string Label(string type) =>
+        type == Temporary ? Loc.T("FileNames.Type.temp") : Loc.T(Outputs[type].LabelKey);
 
-    internal static string? Validate(FileNameRules rules)
+    internal static string? Validate(FileNameRules rules) => ValidateNames(rules) ?? ValidateFolders(rules);
+
+    private static string? ValidateFolders(FileNameRules rules)
+    {
+        foreach (var (type, value) in rules.TypeFolders ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                continue;
+            if (!FolderTypes.Contains(type))
+                return Loc.T("FileNames.BadType");
+            if (FolderProblem(value.Trim()) is { } problem)
+                return $"{Label(type)} — {problem}";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Why a type cannot be saved in <paramref name="folder"/>, or null when it can: a sub-folder of the video's folder,
+    /// or a full path. Never "..", and no fields: a folder is a fixed place.
+    /// </summary>
+    internal static string? FolderProblem(string folder)
+    {
+        if (folder.Length > FileNameTemplate.MaxTemplateLength)
+            return Loc.F("FileNames.FolderTooLong", FileNameTemplate.MaxTemplateLength);
+        var full = Path.IsPathFullyQualified(folder);
+        if (!full && Path.IsPathRooted(folder))
+            return Loc.T("FileNames.FolderNotFull");
+        var names = (full ? folder[(Path.GetPathRoot(folder)?.Length ?? 0)..] : folder)
+            .Split(OperatingSystem.IsWindows() || !full ? ['/', '\\'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
+        if (names.Contains(".."))
+            return Loc.T("FileNames.FolderHasDotDot");
+        if (folder.Contains("%(", StringComparison.Ordinal))
+            return Loc.T("FileNames.FolderHasFields");
+        foreach (var name in names)
+        {
+            // A folder that is already there may have any name its system allows
+            if (folder.Any(char.IsControl) || folder.Contains('"') || ((OperatingSystem.IsWindows() || !full) && Data.LibraryRename.FileNameProblem(name) != null))
+                return Loc.F("FileNames.FolderBadName", name);
+        }
+        return null;
+    }
+
+    /// <summary>A sub-folder of the video's folder, on every system: not a full path, also not one of another system.</summary>
+    internal static bool IsSubFolder(string folder) =>
+        !Path.IsPathFullyQualified(folder) && !folder.StartsWith('/') && !folder.StartsWith('\\') && !folder.Contains(':');
+
+    /// <summary>The folder <paramref name="type"/> is saved in: its own, or the video's.</summary>
+    internal static string FolderFor(FileNameRules rules, string type, string videoFolder) =>
+        rules.NormalizedFolders()?.GetValueOrDefault(type) is { } own ? Path.Combine(videoFolder, own) : videoFolder;
+
+    /// <summary>
+    /// Where yt-dlp keeps the unfinished files of a video that goes in <paramref name="videoFolder"/>, or null when that
+    /// is the video's folder. One full path serves every channel, so each video folder has a sub-folder there: two
+    /// channels' videos of the same name never share a part file.
+    /// </summary>
+    internal static string? TemporaryFolder(FileNameRules rules, string videoFolder)
+    {
+        if (rules.NormalizedFolders()?.GetValueOrDefault(Temporary) is not { } own || Validate(rules) != null)
+            return null;
+        if (!Path.IsPathFullyQualified(own))
+            return Path.Combine(videoFolder, own);
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            OperatingSystem.IsWindows() ? videoFolder.ToUpperInvariant() : videoFolder));
+        return Path.Combine(own, Convert.ToHexString(hash)[..12].ToLowerInvariant());
+    }
+
+    private static string? ValidateNames(FileNameRules rules)
     {
         if (rules.TypeTemplates == null)
             return null;
@@ -69,7 +146,7 @@ internal static class FileTypeNames
                 problem = Loc.T("FileNames.ExtensionLast");
             if (problem == null && type == "chapter" && !FileNameTemplate.Fields(template).Contains("section_number"))
                 problem = Loc.T("FileNames.ChapterNumber");
-            if (problem == null && IsCompanion(type) && !rules.EffectiveTemplate.EndsWith(Extension, StringComparison.Ordinal))
+            if (problem == null && IsCompanion(type) && !rules.ExactTypeNames && !rules.EffectiveTemplate.EndsWith(Extension, StringComparison.Ordinal))
                 problem = Loc.T("FileNames.ExtensionLast");
             if (problem != null)
                 return $"{Label(type)} — {problem}";
@@ -77,9 +154,9 @@ internal static class FileTypeNames
         return null;
     }
 
-    internal static string Output(string type, string template, string videoName)
+    internal static string Output(string type, string template, string videoName, bool exact = false)
     {
-        if (!IsCompanion(type))
+        if (exact || !IsCompanion(type))
             return template;
         return videoName[..^Extension.Length] + "." + Outputs[type].Marker + template;
     }
@@ -87,23 +164,36 @@ internal static class FileTypeNames
     /// <summary>Chapter output is passed back so it only replaces the default when splitting is enabled.</summary>
     internal static string? Apply(OptionSet options, FileNameRules rules, string videoOutput, ILoggerService logger)
     {
-        if (rules.NormalizedTemplates() is not { } templates)
+        var templates = rules.NormalizedTemplates() ?? [];
+        var folders = rules.NormalizedFolders() ?? [];
+        var types = Types.Where(type => templates.ContainsKey(type) || folders.ContainsKey(type)).ToList();
+        if (types.Count == 0)
             return null;
         var name = Path.GetFileName(videoOutput);
-        if (Validate(rules) != null || (templates.Keys.Any(IsCompanion) && !name.EndsWith(Extension, StringComparison.Ordinal)))
+        if (Validate(rules) != null || (!rules.ExactTypeNames && templates.Keys.Any(IsCompanion) && !name.EndsWith(Extension, StringComparison.Ordinal)))
         {
-            logger.LogWarning("Invalid file type templates, using the default names");
+            logger.LogWarning("Invalid file type templates or folders, using the default names: {Problem}", Validate(rules) ?? "the video's name does not end with its extension");
             return null;
         }
         var folder = Path.GetDirectoryName(videoOutput) ?? "";
         string? chapter = null;
-        foreach (var (type, template) in templates)
+        foreach (var type in types)
         {
-            var output = Output(type, template, name);
+            // A folder is a fixed place: "100%" is not the start of a field
+            var ownFolder = folders.GetValueOrDefault(type)?.Replace("%", "%%", StringComparison.Ordinal);
+            var typeFolder = ownFolder == null ? folder : Path.Combine(folder, ownFolder);
+            var template = templates.GetValueOrDefault(type);
             if (type == "chapter")
-                chapter = "chapter:" + Path.Combine(folder, "%(title)s - chapters", output);
-            else
-                options.AddCustomOption("--output", type + ":" + Path.Combine(folder, output));
+            {
+                chapter = "chapter:" + (template == null
+                    ? Path.Combine(typeFolder, DownloadService.ChapterFileTemplate)
+                    : rules.ExactTypeNames && ownFolder != null
+                        ? Path.Combine(typeFolder, template)
+                        : Path.Combine(typeFolder, "%(title)s - chapters", template));
+                continue;
+            }
+            var output = template == null ? name : Output(type, template, name, rules.ExactTypeNames);
+            options.AddCustomOption("--output", type + ":" + Path.Combine(typeFolder, output));
         }
         return chapter;
     }

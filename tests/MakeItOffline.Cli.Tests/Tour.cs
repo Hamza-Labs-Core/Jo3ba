@@ -2046,6 +2046,19 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("uncheck", "Names that also work on Windows");
         await DoAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
         await DoAsync("clear", "File-name template");
+        await DoAsync("set", "Names and folders by file type", "Thumbnail");
+        await DoAsync("type", "Folder for selected file type", "../art");
+        await LookAsync();
+        await DoAsync("type", "Folder for selected file type", "art");
+        await DoAsync("check", "Use these names as they are");
+        await DoAsync("type", "Template for selected file type", "%(id)s.%(ext)s");
+        await LookAsync();
+        await DoAsync("clear", "Template for selected file type");
+        await DoAsync("uncheck", "Use these names as they are");
+        await DoAsync("clear", "Folder for selected file type");
+        await DoAsync("set", "Names and folders by file type", "Unfinished downloads");
+        await LookAsync();
+        await DoAsync("set", "Names and folders by file type", "Subtitles");
     }
 
     private async Task ProfilesAsync()
