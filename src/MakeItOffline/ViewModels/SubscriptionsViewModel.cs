@@ -1747,10 +1747,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     private async Task<int> RunChannelCheckAsync(Channel channel, CancellationToken cancellationToken = default) =>
         (await RunChannelCheckForRunAsync(channel, cancellationToken)).Result.NewVideos.Count;
 
-    private Task<ChannelCheckRun> RunChannelCheckForRunAsync(Channel channel, CancellationToken cancellationToken = default) =>
+    private Task<ChannelCheckRun> RunChannelCheckForRunAsync(Channel channel, CancellationToken cancellationToken = default,
+        CheckTrigger trigger = CheckTrigger.User) =>
         cancellationToken.CanBeCanceled
-            ? _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User, cancellationToken)
-            : _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User);
+            ? _checkRunner.CheckChannelAsync(channel.Id, trigger, cancellationToken)
+            : _checkRunner.CheckChannelAsync(channel.Id, trigger);
 
     /// <summary>
     /// Download Selected: queues what one check found, on its route and as one batch with the limits of Settings, as
@@ -1813,10 +1814,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     private async Task<int> RunPlaylistCheckAsync(Playlist playlist, CancellationToken cancellationToken = default) =>
         (await RunPlaylistCheckForRunAsync(playlist, cancellationToken)).Result.NewVideos.Count;
 
-    private Task<ChannelCheckRun> RunPlaylistCheckForRunAsync(Playlist playlist, CancellationToken cancellationToken = default) =>
+    private Task<ChannelCheckRun> RunPlaylistCheckForRunAsync(Playlist playlist, CancellationToken cancellationToken = default,
+        CheckTrigger trigger = CheckTrigger.User) =>
         cancellationToken.CanBeCanceled
-            ? _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User, cancellationToken)
-            : _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User);
+            ? _checkRunner.CheckPlaylistAsync(playlist.Id, trigger, cancellationToken)
+            : _checkRunner.CheckPlaylistAsync(playlist.Id, trigger);
 
     /// <summary>Opens the Schedules tab with a new schedule for this channel.</summary>
     [RelayCommand]
@@ -2072,6 +2074,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
         channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger, switches.NoChecks);
         playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger, switches.NoChecks);
+        if (!download)
+            LeaveOutUnlisted(switches, channelsList, playlistsList);
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));
@@ -2124,8 +2128,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 try
                 {
                     var run = item.IsChannel
-                        ? await RunChannelCheckForRunAsync(item.Channel!, token)
-                        : await RunPlaylistCheckForRunAsync(item.Playlist!, token);
+                        ? await RunChannelCheckForRunAsync(item.Channel!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Channel!)))
+                        : await RunPlaylistCheckForRunAsync(item.Playlist!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Playlist!)));
                     Interlocked.Add(ref totalFound, run.Result.NewVideos.Count);
                     if (queuer != null)
                         Interlocked.Add(ref totalQueued, await QueueFoundAsync(queuer, run, item.Channel, item.Playlist, limits));

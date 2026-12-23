@@ -131,6 +131,8 @@ public partial class DownloadService
             return (video.Channel.DownloadProfile, "channel");
         if (video.Id > 0 && await _videoRepository.GetPlaylistProfileAsync(video.Id) is { } playlist)
             return (playlist.Profile, $"playlist '{playlist.PlaylistName}'");
+        if (item.UnlistedPlaylist is { DownloadProfile: { } unlisted } from)
+            return (unlisted, $"playlist '{from.Name}'");
         return item.LibraryDefaults?.FolderProfile is { } folder ? (folder, "library folder") : (null, null);
     }
 }

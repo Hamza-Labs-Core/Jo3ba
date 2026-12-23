@@ -266,6 +266,9 @@
                         <MenuItem Header="{Binding Channel.AlwaysSimulateMenuHeader, FallbackValue=''}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAlwaysSimulate}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding Channel.DontAddVideosMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontAddVideosTip}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleDontAddVideos}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
@@ -468,6 +471,9 @@
                         <MenuItem Header="{Binding Playlist.AlwaysSimulateMenuHeader, FallbackValue=''}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAlwaysSimulate}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding Playlist.DontAddVideosMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontAddVideosTip}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleDontAddVideos}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
@@ -3213,7 +3219,9 @@
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DownloadOptions.DontCheck}" Margin="0,0,18,0" />
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" Margin="0,0,18,0" />
             <CheckBox Content="{DynamicResource Loc.Subscriptions.AlwaysSimulate}" IsChecked="{Binding DownloadOptions.AlwaysSimulate}"
-                      ToolTip.Tip="{DynamicResource Loc.Library.AlwaysSimulateTip}" />
+                      ToolTip.Tip="{DynamicResource Loc.Library.AlwaysSimulateTip}" Margin="0,0,18,0" />
+            <CheckBox Content="{DynamicResource Loc.Subscriptions.DontAddVideos}" IsChecked="{Binding DownloadOptions.DontAddVideos}"
+                      ToolTip.Tip="{DynamicResource Loc.Library.DontAddVideosTip}" IsVisible="{Binding DownloadOptions.IsFolder}" />
           </WrapPanel>
           <TextBlock Text="{DynamicResource Loc.Library.SwitchesHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Text="{Binding DownloadOptions.Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"

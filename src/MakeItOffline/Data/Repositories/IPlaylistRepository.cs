@@ -67,6 +67,9 @@ public interface IPlaylistRepository
 
     /// <summary>Sets its "Always simulate" switch. Throws when the playlist is gone.</summary>
     Task SetAlwaysSimulateAsync(int playlistId, bool alwaysSimulate);
+
+    /// <summary>Sets "Don't add videos to the library"; turning it on turns the other switches off.</summary>
+    Task SetDontAddVideosAsync(int playlistId, bool dontAddVideos);
     Task<Playlist?> GetAutoDownloadPlaylistForVideoAsync(int videoId);
 
     /// <summary>The playlists each of these videos is in, by video ID. Videos in none are left out.</summary>

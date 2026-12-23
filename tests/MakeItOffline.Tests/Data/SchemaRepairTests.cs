@@ -75,6 +75,13 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE Channels DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Playlists DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Videos DROP COLUMN TemporaryEntry;
+                ALTER TABLE Folders DROP COLUMN DontAddVideos;
+                ALTER TABLE Channels DROP COLUMN DontAddVideos;
+                ALTER TABLE Playlists DROP COLUMN DontAddVideos;
+                ALTER TABLE DownloadQueue DROP COLUMN UnlistedChannelId;
+                ALTER TABLE DownloadQueue DROP COLUMN UnlistedPlaylistId;
+                ALTER TABLE DownloadQueue DROP COLUMN UnlistedPosition;
+                DROP TABLE UnlistedDownloads;
                 """);
         }
 
@@ -88,7 +95,14 @@ public sealed class SchemaRepairTests : IDisposable
         video.AlwaysSimulate.Should().BeFalse();
         video.TemporaryEntry.Should().Be(TemporaryEntry.None);
         video.Folder.AlwaysSimulate.Should().BeFalse();
-        (await upgraded.Channels.SingleAsync()).AlwaysSimulate.Should().BeFalse();
+        var channel = await upgraded.Channels.SingleAsync();
+        channel.AlwaysSimulate.Should().BeFalse();
+        channel.DontAddVideos.Should().BeFalse();
+        video.Folder.DontAddVideos.Should().BeFalse();
+        (await upgraded.Playlists.CountAsync(p => p.DontAddVideos)).Should().Be(0);
+        (await upgraded.DownloadQueue.CountAsync(q => q.UnlistedChannelId != null || q.UnlistedPlaylistId != null || q.UnlistedPosition != 0)).Should().Be(0);
+        upgraded.UnlistedDownloads.Add(new UnlistedDownload { Url = "https://example.org/video", Channel = channel });
+        await upgraded.SaveChangesAsync();
     }
 
     [Fact]

@@ -171,6 +171,7 @@ public partial class SubscriptionService
         playlist.LibraryFolderId = channel.LibraryFolderId;
         playlist.DontCheck = channel.DontCheck;
         playlist.DontDownload = channel.DontDownload;
+        playlist.DontAddVideos = channel.DontAddVideos;
     }
 
     /// <summary>A playlist already in the library with the same playlist ID or address.</summary>

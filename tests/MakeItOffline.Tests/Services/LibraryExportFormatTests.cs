@@ -286,6 +286,25 @@ public sealed class LibraryExportFormatTests : IDisposable
     }
 
     [Fact]
+    public async Task RoundTrip_ShouldKeepDontAddVideos()
+    {
+        await using (var context = _source.Open())
+        {
+            context.Add(new Folder { Name = "Music", DontAddVideos = true });
+            context.Add(new Channel { Url = "https://www.youtube.com/@band", Name = "Band", DontAddVideos = true, CreatedAt = DateTime.UtcNow });
+            context.Add(new Playlist { Url = "https://www.youtube.com/playlist?list=PLlive", Name = "Live", DontAddVideos = true, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        (await _target.ImportAsync(await ExportSourceAsync())).Success.Should().BeTrue();
+
+        await using var target = _target.Open();
+        (await target.Folders.SingleAsync()).DontAddVideos.Should().BeTrue();
+        (await target.Channels.SingleAsync()).DontAddVideos.Should().BeTrue();
+        (await target.Playlists.SingleAsync()).DontAddVideos.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task RoundTrip_ShouldKeepVideoMarksTagsCollectionsAndTheLibraryFoldersOfChannelsAndPlaylists()
     {
         var since = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);

@@ -67,6 +67,12 @@ public partial class DownloadItem : ObservableObject
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
 
+    /// <summary>The channel or playlist it comes from, which adds no videos to the library; null for every other download.</summary>
+    public UnlistedSource? Unlisted { get; init; }
+
+    /// <summary>The playlist of <see cref="Unlisted"/>, as it is when the download starts.</summary>
+    internal Data.Playlist? UnlistedPlaylist { get; set; }
+
     /// <summary>Downloaded into the Temporary folder: the video is marked temporary and goes when the app closes.</summary>
     public bool IsTemporary { get; init; }
 

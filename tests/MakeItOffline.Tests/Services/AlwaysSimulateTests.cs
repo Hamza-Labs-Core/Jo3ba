@@ -133,7 +133,7 @@ public sealed class AlwaysSimulateTests : IDisposable
         await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
 
         (await SavedAsync()).Should().BeEquivalentTo(new { IsTemporary = true, TemporaryEntry = entry });
-        _runner.DownloadCalls.Should().NotBeEmpty().And.OnlyContain(call => !call.Options.ToString().Contains("--download-archive"));
+        _runner.DownloadCalls.Should().NotBeEmpty().And.OnlyContain(call => !call.Options!.ToString().Contains("--download-archive"));
     }
 
     [Fact]

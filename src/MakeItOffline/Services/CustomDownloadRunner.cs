@@ -61,7 +61,7 @@ public sealed class CustomDownloadRunner
         _logger = logger ?? LoggerService.ForContext<CustomDownloadRunner>();
     }
 
-    private sealed record Source(int? ChannelId, int? PlaylistId, string Name, bool DontCheck, bool DontDownload);
+    private sealed record Source(int? ChannelId, int? PlaylistId, string Name, bool DontCheck, bool DontDownload, bool AddsNoVideos);
 
     public async Task<CustomDownloadOutcome> RunAsync(CustomDownload set, CustomDownloadTargets targets, CancellationToken cancellationToken = default)
     {
@@ -90,8 +90,10 @@ public sealed class CustomDownloadRunner
                 continue;
             }
 
-            if (set.CheckFirst)
+            // A source that adds no videos to the library is always listed: its videos are not known from before
+            if (set.CheckFirst || source.AddsNoVideos)
             {
+                var trigger = source.AddsNoVideos ? CheckTrigger.UserDownload : CheckTrigger.User;
                 if (source.DontCheck)
                     _logger.LogInformation("Custom download {Name} does not check {Source}: Don't check is on; its known videos are queued", set.Name, source.Name);
                 else if (_checks == null)
@@ -99,11 +101,13 @@ public sealed class CustomDownloadRunner
                 else
                 {
                     var run = source.ChannelId is int channelId
-                        ? await _checks.CheckChannelAsync(channelId, CheckTrigger.User, cancellationToken).ConfigureAwait(false)
-                        : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, CheckTrigger.User, cancellationToken).ConfigureAwait(false);
+                        ? await _checks.CheckChannelAsync(channelId, trigger, cancellationToken).ConfigureAwait(false)
+                        : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, trigger, cancellationToken).ConfigureAwait(false);
                     checkedCount++;
                     _logger.LogInformation("Custom download {Name} checked {Source}: Success={Success}, New={New}",
                         set.Name, source.Name, run.Result.Success, run.Result.NewVideos.Count);
+                    await QueueAsync(UnlistedDownloads.Pending(
+                        run.Result.NewVideos.Where(v => v.Unlisted != null && !v.SkipAutomaticDownload), run.Operation.VpnRoute)).ConfigureAwait(false);
                 }
             }
 
@@ -139,7 +143,7 @@ public sealed class CustomDownloadRunner
                     // One at a time: the queue's database work must not overlap
                     await _queue.RemoveEndedAsync(item.Url).ConfigureAwait(false);
                     await _queue.AddToQueueAsync(item.Url, DownloadPriority.Normal, item.VpnRoute, set.ProfileId ?? item.ProfileId,
-                        null, false, null, choices).ConfigureAwait(false);
+                        null, item.Unlisted != null, null, choices with { Unlisted = item.Unlisted }).ConfigureAwait(false);
                     queued++;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -182,12 +186,12 @@ public sealed class CustomDownloadRunner
             .Where(c => chosenChannels.Contains(c.Id) || c.LibraryFolderId is int id && folderIds.Contains(id))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new Source(c.Id, null, c.DisplayName, c.DontCheck || switches.SkipCheck(c.LibraryFolderId),
-                    c.DontDownload || switches.SkipDownload(c.LibraryFolderId)))
+                    c.DontDownload || switches.SkipDownload(c.LibraryFolderId), switches.AddsNoVideos(c)))
             .Concat(playlists
                 .Where(p => chosenPlaylists.Contains(p.Id) || p.LibraryFolderId is int id && folderIds.Contains(id))
                 .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(p => new Source(null, p.Id, p.DisplayName, p.DontCheck || switches.SkipCheck(p.LibraryFolderId),
-                    p.DontDownload || switches.SkipDownload(p.LibraryFolderId))))
+                    p.DontDownload || switches.SkipDownload(p.LibraryFolderId), switches.AddsNoVideos(p))))
             .ToList();
 
         var missing = targets.ChannelIds.Count(id => channels.All(c => c.Id != id)) + targets.PlaylistIds.Count(id => playlists.All(p => p.Id != id));

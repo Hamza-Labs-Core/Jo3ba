@@ -208,6 +208,19 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
     }
 
     [Fact]
+    public async Task Add_ShouldGiveThePlaylistsTheChannelsDontAddVideos()
+    {
+        var channel = await SeedChannelAsync();
+        channel.DontAddVideos = true;
+        await _channels.UpdateAsync(channel);
+        var listing = await _service.ListChannelSourcesAsync(channel.Id, ChannelSourceKinds.Playlists);
+
+        await _service.AddChannelSourcesAsync(channel.Id, listing.Sources);
+
+        (await _context.Playlists.AsNoTracking().ToListAsync()).Should().NotBeEmpty().And.OnlyContain(p => p.DontAddVideos);
+    }
+
+    [Fact]
     public async Task Add_ShouldSkipWhatIsSubscribedAndSubscribeAgainWhatWasNot()
     {
         var channel = await SeedChannelAsync();

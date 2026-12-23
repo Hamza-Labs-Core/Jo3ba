@@ -46,6 +46,9 @@ public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profil
 /// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
 public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile);
 
+/// <summary>The channel or playlist of a download that gets no library row, with its download profile and defaults.</summary>
+public sealed record UnlistedSourceDetails(Channel? Channel, Playlist? Playlist, LibraryDownloadDefaults Defaults);
+
 /// <summary>
 /// Repository interface for Video entity operations
 /// </summary>
@@ -104,6 +107,15 @@ public interface IVideoRepository
     /// </summary>
     Task<string?> GetSourceAsync(string url);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
+
+    /// <summary>The channel or playlist an unlisted download comes from, as it is now; null when it was removed.</summary>
+    Task<UnlistedSourceDetails?> GetUnlistedSourceAsync(Models.UnlistedSource source);
+
+    /// <summary>The addresses already downloaded from a channel or playlist that adds no videos to the library.</summary>
+    Task<IReadOnlySet<string>> GetUnlistedDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>Remembers a finished download that got no library row, so the next check leaves it out.</summary>
+    Task AddUnlistedDownloadAsync(string url, Models.UnlistedSource source);
 
     /// <summary>
     /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its

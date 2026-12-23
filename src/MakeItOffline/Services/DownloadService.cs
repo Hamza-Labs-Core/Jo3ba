@@ -393,10 +393,12 @@ public partial class DownloadService
 
     private async Task LoadLibraryDefaultsAsync(DownloadItem item)
     {
-        if (item.SkipLibrary || item.LibraryDefaults != null)
+        if (item.SkipLibrary && item.Unlisted == null || item.LibraryDefaults != null)
             return;
 
-        item.LibraryDefaults = await _videoRepository.GetDownloadDefaultsAsync(item.Url);
+        item.LibraryDefaults = item.Unlisted is { } unlisted
+            ? (await _videoRepository.GetUnlistedSourceAsync(unlisted))?.Defaults
+            : await _videoRepository.GetDownloadDefaultsAsync(item.Url);
         if (item.LibraryDefaults?.Source is { } source)
             item.Source = source;
         if (item.ProfileId == null)
@@ -711,6 +713,7 @@ public partial class DownloadService
                 };
                 if (!item.SkipLibrary)
                     videoEntity = await _videoRepository.AddAsync(videoEntity);
+                await UseUnlistedSourceAsync(item, videoEntity);
             }
 
             else
@@ -862,8 +865,9 @@ public partial class DownloadService
             // also fills the playlist fields of the name)
             var playlistPlace = !item.SkipLibrary && videoEntity.Id > 0
                 ? await _videoRepository.GetPlaylistPlaceAsync(videoEntity.Id)
-                : null;
-            var subscriptionFileNames = item.SkipLibrary ? null : videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
+                : UnlistedPlace(item);
+            // Outside the library only an unlisted download has a channel or playlist
+            var subscriptionFileNames = videoEntity.Channel?.FileNameRules ?? playlistPlace?.Rules;
             // A file name chosen in Add Download wins over every file-name rule
             if (ChosenFileName.Rules(item.FileName) is { } chosenName)
             {
@@ -876,7 +880,7 @@ public partial class DownloadService
             }
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
-            var options = BuildDownloadOptions(profile, item.SkipLibrary || item.IsTemporary, external, subscriptionFileNames, playlistPlace);
+            var options = BuildDownloadOptions(profile, item.SkipLibrary && item.Unlisted == null || item.IsTemporary, external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
             ApplyOwnSpeedLimit(options, item, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
@@ -915,7 +919,7 @@ public partial class DownloadService
             }
             var playlistFolder = !item.SkipLibrary && string.IsNullOrWhiteSpace(channelFolder)
                 ? await _videoRepository.GetPlaylistDownloadFolderAsync(videoEntity.Id)
-                : null;
+                : string.IsNullOrWhiteSpace(channelFolder) ? item.UnlistedPlaylist?.DownloadFolder : null;
             var currentOutput = options.Output ?? Path.Combine(DownloadFolder, "%(title)s.%(ext)s");
             var organizedOutput = string.IsNullOrWhiteSpace(item.SaveFolder)
                 ? OrganizeOutputPath(currentOutput, DownloadFolder, videoEntity.Channel?.Name, channelFolder, playlistFolder)
@@ -1808,6 +1812,7 @@ public partial class DownloadService
                     // later download goes without it
                     videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
+                    await RememberUnlistedAsync(item);
                     await StoreCommentsAsync(videoEntity.Id, comments);
                     await SplitIntoClipsAsync(customDownload, item, videoEntity, videoData, options, sideFileNotes, terminal, cancellationToken);
 

@@ -434,6 +434,57 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DontAddVideos_ShouldToggleFromTheMenuAndTheDetails_AndTurnTheOthersOff()
+    {
+        const string more = "row:Seeded channel >> More actions for Seeded channel";
+        (bool NoAdds, bool Simulate) Saved()
+        {
+            using var context = app.OpenDatabase();
+            var channel = context.Channels.Single(c => c.Name == "Seeded channel");
+            return (channel.DontAddVideos, channel.AlwaysSimulate);
+        }
+
+        await app.RunAsync("menu", more, "Always simulate");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved() == (false, true)), "it is simulated");
+        await app.RunAsync("menu", more, "Don't add videos to the library");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved() == (true, false)), "it adds no videos and is not simulated");
+        await app.RunAsync("menu", more, "Details…");
+        (await app.RunAsync("get", "checkbox:Always simulate")).Should().Be("off");
+        (await app.RunAsync("get", "checkbox:Don't add videos to the library")).Should().Be("on");
+        await app.RunAsync("click", "checkbox:Don't add videos to the library");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved() == (false, false)), "it is off");
+        await app.RunAsync("click", "button:Close");
+    }
+
+    [Fact]
+    public async Task DontAddVideos_ShouldDownloadTheFilesAndAddNoVideos()
+    {
+        const string more = "row:Fake filesonly >> More actions for Fake filesonly";
+        await SubscribeAsync("https://www.youtube.com/@filesonly", "Fake filesonly");
+        try
+        {
+            await app.RunAsync("menu", more, "Don't add videos to the library");
+            await app.RunAsync("wait", "row:Fake filesonly", "--value", "Don't add videos to the library");
+            await app.RunAsync("menu", "row:Fake filesonly", "Download pending videos");
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "Start queue");
+
+            for (var i = 1; i <= 3; i++)
+                File.Exists(await SingleFileAsync($"0filesonly{i}")).Should().BeTrue();
+            await using var context = app.OpenDatabase();
+            await AppFixture.EventuallyAsync(async () => await context.UnlistedDownloads.CountAsync(d => d.Url.Contains("filesonly")) == 3, "the three downloads are remembered");
+            (await context.Videos.CountAsync(v => v.Url.Contains("filesonly"))).Should().Be(0);
+        }
+        finally
+        {
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("vm", "run", "Queue.ClearAll");
+            await app.RunAsync("open", "subscriptions");
+            await app.ForgetChannelAsync("Fake filesonly");
+        }
+    }
+
+    [Fact]
     public async Task Search_ShouldFilterChannels()
     {
         await app.RunAsync("type", "textbox:Search channels and playlists...", "no such channel");

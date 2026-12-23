@@ -268,6 +268,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         Models.DownloadChoices? choices = null, int? speedLimitKbps = null)
     {
         choices ??= Models.DownloadChoices.None;
+        skipLibrary |= choices.Unlisted != null;
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("AddToQueueAsync started: URL={Url}, Priority={Priority}, ProfileId={ProfileId}", url, priority, profileId?.ToString() ?? "none");
 
@@ -288,6 +289,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 ProfileId = profileId,
                 SkipLibrary = skipLibrary,
                 SaveFolder = saveFolder,
+                Unlisted = choices.Unlisted,
                 DownloadSections = string.IsNullOrWhiteSpace(downloadSections) ? null : downloadSections.Trim(),
                 IsTemporary = choices.IsTemporary && !skipLibrary,
                 FormatSelector = string.IsNullOrWhiteSpace(choices.FormatSelector) ? null : choices.FormatSelector.Trim(),
@@ -379,6 +381,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             try
             {
                 if (await AddOneAsync(item.Url, item.Priority ?? limits.Priority, item.VpnRoute, item.ProfileId, batch.Id,
+                        choices: item.Unlisted == null ? null : new Models.DownloadChoices { Unlisted = item.Unlisted },
                         speedLimitKbps: limits.SpeedLimitKbps))
                     batch.Queued++;
             }
@@ -1624,6 +1627,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             FileName = item.FileName,
             SkipLibrary = item.SkipLibrary,
             SaveFolder = item.SaveFolder,
+            UnlistedChannelId = item.Unlisted?.ChannelId,
+            UnlistedPlaylistId = item.Unlisted?.PlaylistId,
+            UnlistedPosition = item.Unlisted?.Position ?? 0,
             IsTemporary = item.IsTemporary,
             FormatSelector = item.FormatSelector,
             SubtitleLanguages = item.SubtitleLanguages,
@@ -1684,6 +1690,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             FileName = dbItem.FileName,
             SkipLibrary = dbItem.SkipLibrary,
             SaveFolder = dbItem.SaveFolder,
+            Unlisted = dbItem.UnlistedChannelId == null && dbItem.UnlistedPlaylistId == null
+                ? null
+                : new Models.UnlistedSource(dbItem.UnlistedChannelId, dbItem.UnlistedPlaylistId, dbItem.UnlistedPosition),
             IsTemporary = dbItem.IsTemporary,
             FormatSelector = dbItem.FormatSelector,
             SubtitleLanguages = dbItem.SubtitleLanguages,

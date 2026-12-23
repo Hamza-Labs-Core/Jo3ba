@@ -48,6 +48,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<VpnServer> VpnServers { get; set; } = null!;
     public DbSet<VideoCommentText> VideoCommentTexts { get; set; } = null!;
     public DbSet<VideoCommentThread> VideoCommentThreads { get; set; } = null!;
+    public DbSet<UnlistedDownload> UnlistedDownloads { get; set; } = null!;
 
     public MakeItOfflineDbContext()
     {
@@ -496,6 +497,14 @@ public class MakeItOfflineDbContext : DbContext
                 .WithOne()
                 .HasForeignKey<VideoCommentThread>(c => c.VideoId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Goes with its channel or playlist
+        modelBuilder.Entity<UnlistedDownload>(entity =>
+        {
+            entity.HasKey(d => d.Id);
+            entity.HasOne(d => d.Channel).WithMany().HasForeignKey(d => d.ChannelId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(d => d.Playlist).WithMany().HasForeignKey(d => d.PlaylistId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // WatchHistory configuration

@@ -26,6 +26,7 @@ public class SubscriptionSwitchesViewModelTests
     {
         public ConcurrentBag<int> Channels { get; } = new();
         public ConcurrentBag<int> Playlists { get; } = new();
+        public ConcurrentBag<CheckTrigger> Triggers { get; } = new();
 
         private static ChannelCheckRun Done() => new(
             new OperationHistoryEntry { OperationType = OperationType.Check, Title = "Check" },
@@ -37,6 +38,7 @@ public class SubscriptionSwitchesViewModelTests
         public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
         {
             Channels.Add(channelId);
+            Triggers.Add(trigger);
             return Task.FromResult(Done());
         }
 
@@ -184,6 +186,41 @@ public class SubscriptionSwitchesViewModelTests
         _subscriptions.Verify(s => s.SetChannelAlwaysSimulateAsync(1, true), Times.Once);
         _subscriptions.Verify(s => s.SetPlaylistAlwaysSimulateAsync(4, true), Times.Once);
         _subscriptions.Verify(s => s.SetPlaylistAlwaysSimulateAsync(4, false), Times.Once);
+    }
+
+    [Fact]
+    public async Task ToggleDontAddVideos_ShouldSaveAndShowIt()
+    {
+        var channel = NewChannel(1, dontDownload: true);
+        var playlist = NewPlaylist(4);
+        var vm = CreateViewModel([channel], [playlist]);
+
+        await vm.ToggleChannelDontAddVideosCommand.ExecuteAsync(channel);
+        await vm.TogglePlaylistDontAddVideosCommand.ExecuteAsync(playlist);
+        await vm.TogglePlaylistDontAddVideosCommand.ExecuteAsync(playlist);
+
+        channel.DontAddVideos.Should().BeTrue();
+        channel.DontDownload.Should().BeFalse();
+        playlist.DontAddVideos.Should().BeFalse();
+        _subscriptions.Verify(s => s.SetChannelDontAddVideosAsync(1, true), Times.Once);
+        _subscriptions.Verify(s => s.SetPlaylistDontAddVideosAsync(4, true), Times.Once);
+        _subscriptions.Verify(s => s.SetPlaylistDontAddVideosAsync(4, false), Times.Once);
+    }
+
+    [Fact]
+    public async Task ChannelThatAddsNoVideos_ShouldBeLeftOutOfCheckAll_AndListedByDownloads()
+    {
+        var channel = NewChannel(1);
+        channel.DontAddVideos = true;
+        var vm = CreateViewModel([channel, NewChannel(2)], []);
+        _subscriptions.Setup(s => s.GetPendingDownloadsAsync(1, null)).ReturnsAsync([]);
+
+        await vm.CheckAllNowCommand.ExecuteAsync(null);
+        _runner.Channels.Should().Equal(2);
+
+        await vm.DownloadPendingCommand.ExecuteAsync(channel);
+        _runner.Channels.Should().BeEquivalentTo([2, 1]);
+        _runner.Triggers.Should().BeEquivalentTo([CheckTrigger.User, CheckTrigger.UserDownload]);
     }
 
     [Fact]

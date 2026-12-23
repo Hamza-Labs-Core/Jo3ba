@@ -148,7 +148,22 @@ public class PlaylistRepository : IPlaylistRepository
             .Where(item => item.Id == playlistId)
             .ExecuteUpdateAsync(update => update
                 .SetProperty(item => item.DontCheck, dontCheck)
-                .SetProperty(item => item.DontDownload, dontDownload));
+                .SetProperty(item => item.DontDownload, dontDownload)
+                .SetProperty(item => item.DontAddVideos, item => item.DontAddVideos && !dontCheck && !dontDownload));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
+    public async Task SetDontAddVideosAsync(int playlistId, bool dontAddVideos)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.DontAddVideos, dontAddVideos)
+                .SetProperty(item => item.DontCheck, item => item.DontCheck && !dontAddVideos)
+                .SetProperty(item => item.DontDownload, item => item.DontDownload && !dontAddVideos)
+                .SetProperty(item => item.AlwaysSimulate, item => item.AlwaysSimulate && !dontAddVideos));
         if (changed == 0)
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
@@ -158,7 +173,9 @@ public class PlaylistRepository : IPlaylistRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         var changed = await context.Playlists
             .Where(item => item.Id == playlistId)
-            .ExecuteUpdateAsync(update => update.SetProperty(item => item.AlwaysSimulate, alwaysSimulate));
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.AlwaysSimulate, alwaysSimulate)
+                .SetProperty(item => item.DontAddVideos, item => item.DontAddVideos && !alwaysSimulate));
         if (changed == 0)
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }

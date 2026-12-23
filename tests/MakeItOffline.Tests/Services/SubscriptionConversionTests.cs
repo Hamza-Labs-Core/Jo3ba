@@ -34,6 +34,27 @@ public sealed class SubscriptionConversionTests : IDisposable
     public void Dispose() => _connection.Dispose();
 
     [Fact]
+    public async Task ConvertChannelToPlaylistAndBack_ShouldKeepDontAddVideos()
+    {
+        int channelId;
+        await using (var ctx = _factory.CreateDbContext())
+        {
+            var channel = new Channel { Url = "https://www.youtube.com/playlist?list=PLnoadds", Name = "Files only", DontAddVideos = true, IsSubscribed = true, CreatedAt = DateTime.UtcNow };
+            ctx.Channels.Add(channel);
+            await ctx.SaveChangesAsync();
+            channelId = channel.Id;
+        }
+
+        var playlist = await _service.ConvertChannelToPlaylistAsync(channelId);
+        await using (var ctx = _factory.CreateDbContext())
+            (await ctx.Playlists.SingleAsync(p => p.Id == playlist.TargetId)).DontAddVideos.Should().BeTrue();
+
+        var back = await _service.ConvertPlaylistToChannelAsync(playlist.TargetId);
+        await using (var ctx = _factory.CreateDbContext())
+            (await ctx.Channels.SingleAsync(c => c.Id == back.TargetId)).DontAddVideos.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ConvertChannelToPlaylistAndBack_ShouldPreserveVideosAndSettings()
     {
         int channelId;

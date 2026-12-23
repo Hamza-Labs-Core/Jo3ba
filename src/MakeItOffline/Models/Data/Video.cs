@@ -314,6 +314,9 @@ public class Video
 
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }
+
+    /// <summary>Set on a video that a check found but that is in no library row: its source adds no videos (<see cref="Services.UnlistedDownloads"/>).</summary>
+    [NotMapped] internal Models.UnlistedSource? Unlisted { get; set; }
     [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload || IsHeldOlderVideo;
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }

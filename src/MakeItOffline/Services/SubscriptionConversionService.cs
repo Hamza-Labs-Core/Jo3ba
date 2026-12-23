@@ -73,6 +73,7 @@ public sealed class SubscriptionConversionService
                 IsSubscribed = channel.IsSubscribed,
                 AutoDownload = channel.AutoDownload,
                 AlwaysSimulate = channel.AlwaysSimulate,
+                DontAddVideos = channel.DontAddVideos,
                 LastChecked = channel.LastChecked,
                 WholeListRead = channel.WholeListRead,
                 LastCheckError = channel.LastCheckError,
@@ -89,6 +90,7 @@ public sealed class SubscriptionConversionService
             playlist.IsSubscribed = playlist.IsSubscribed || channel.IsSubscribed;
             playlist.AutoDownload = playlist.AutoDownload || channel.AutoDownload;
             playlist.AlwaysSimulate = playlist.AlwaysSimulate || channel.AlwaysSimulate;
+            playlist.DontAddVideos = playlist.DontAddVideos || channel.DontAddVideos;
             playlist.DownloadFolder ??= channel.DownloadFolder;
             playlist.DownloadProfileId ??= channel.DownloadProfileId;
             playlist.LibraryFolderId ??= channel.LibraryFolderId;
@@ -175,6 +177,7 @@ public sealed class SubscriptionConversionService
                 IsSubscribed = playlist.IsSubscribed,
                 AutoDownload = playlist.AutoDownload,
                 AlwaysSimulate = playlist.AlwaysSimulate,
+                DontAddVideos = playlist.DontAddVideos,
                 LastChecked = playlist.LastChecked,
                 WholeListRead = playlist.WholeListRead,
                 LastCheckError = playlist.LastCheckError,
@@ -191,6 +194,7 @@ public sealed class SubscriptionConversionService
             channel.IsSubscribed = channel.IsSubscribed || playlist.IsSubscribed;
             channel.AutoDownload = channel.AutoDownload || playlist.AutoDownload;
             channel.AlwaysSimulate = channel.AlwaysSimulate || playlist.AlwaysSimulate;
+            channel.DontAddVideos = channel.DontAddVideos || playlist.DontAddVideos;
             channel.DownloadFolder ??= playlist.DownloadFolder;
             channel.DownloadProfileId ??= playlist.DownloadProfileId;
             channel.LibraryFolderId ??= playlist.LibraryFolderId;

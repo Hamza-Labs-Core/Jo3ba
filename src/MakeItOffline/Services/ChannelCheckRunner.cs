@@ -162,6 +162,21 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             return new ChannelCheckRun(operation, missing);
         }
 
+        if ((dontDownload || !UnlistedDownloads.Downloads(trigger)) &&
+            await _subscriptions.AddsNoVideosAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false))
+        {
+            // As in Tartube: without a library entry to make, a check that downloads nothing has nothing to do
+            var why = Loc.T("Subscriptions.NotCheckedAddsNoVideos");
+            _logger.LogInformation("Not checked: {Name} adds no videos to the library and nothing would be downloaded, Trigger={Trigger}", name, trigger);
+            await _onUi(() =>
+            {
+                operation.AppendOutput(why);
+                operation.Description = why;
+            }).ConfigureAwait(false);
+            _history.Complete(operation, OperationStatus.Completed, null);
+            return new ChannelCheckRun(operation, new ChannelCheckResult { Success = true, ChannelName = name });
+        }
+
         var terminal = _openTerminal($"Check: {name}");
         terminal.LinkTo(operation);
         try
