@@ -38,6 +38,9 @@ public class DownloadQueueItem
     /// <summary>The custom download that queued it (its id in Settings); null for any other download. Added by SchemaRepair.</summary>
     public string? CustomDownloadId { get; set; }
 
+    /// <summary>Downloads a library video again, in place of its old copy. Added by SchemaRepair.</summary>
+    public bool IsRedownload { get; set; }
+
     /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
     public int? SpeedLimitKbps { get; set; }
 

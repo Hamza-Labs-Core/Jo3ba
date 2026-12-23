@@ -167,6 +167,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             _logger.LogInformation("Loading persisted queue from database...");
+            await _downloadService.RecoverRedownloadsAsync();
 
             var persistedItems = await _queueRepository.GetAllAsync();
             _logger.LogDebug("Retrieved {Count} items from database in {Duration}ms",
@@ -275,9 +276,17 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             // Check for duplicates
-            if (QueueItems.Any(q => q.Url == url && q.Status != Models.DownloadStatus.Complete))
+            if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
+                // Re-download of a video whose ordinary download does not run: that one downloads it again
+                if (choices.IsRedownload && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
+                    waiting.Status != Models.DownloadStatus.Downloading)
+                {
+                    waiting.IsRedownload = true;
+                    await UpdateQueueItemAsync(waiting);
+                }
+
                 return false;
             }
 
@@ -295,6 +304,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 AutoSubtitles = choices.AutoSubtitles,
                 FileName = ChosenFileName.Normalize(choices.FileName),
                 CustomDownloadId = string.IsNullOrWhiteSpace(choices.CustomDownloadId) ? null : choices.CustomDownloadId,
+                IsRedownload = choices.IsRedownload && !skipLibrary,
                 BatchId = batchId,
                 SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
@@ -1562,6 +1572,16 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         {
             try
             {
+                await _downloadService.FinishRedownloadAsync(item, terminal);
+            }
+            catch (Exception ex)
+            {
+                // What was set aside is written down: the next start puts it back
+                _logger.LogError(ex, "Could not settle the re-download of {Url}", item.Url);
+            }
+
+            try
+            {
                 var success = item.Status == Models.DownloadStatus.Complete;
                 if (item.Status == Models.DownloadStatus.Failed && !_isShuttingDown)
                     HoldStartsAfterFailure(item);
@@ -1616,6 +1636,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             SubtitleLanguages = item.SubtitleLanguages,
             AutoSubtitles = item.AutoSubtitles,
             CustomDownloadId = item.CustomDownloadId,
+            IsRedownload = item.IsRedownload,
             SpeedLimitKbps = item.SpeedLimitKbps,
             BatchId = item.BatchId,
             Title = item.Title,
@@ -1646,6 +1667,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.ThumbnailUrl = item.ThumbnailUrl;
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
+        dbItem.IsRedownload = item.IsRedownload;
 
         await _queueRepository.UpdateAsync(dbItem);
     }
@@ -1675,6 +1697,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             SubtitleLanguages = dbItem.SubtitleLanguages,
             AutoSubtitles = dbItem.AutoSubtitles,
             CustomDownloadId = dbItem.CustomDownloadId,
+            IsRedownload = dbItem.IsRedownload,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,

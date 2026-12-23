@@ -1246,14 +1246,9 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            // Update status to queued for re-download
-            video.Status = Models.Data.DownloadStatus.Queued;
-            video.FilePath = null;
-            video.FileSizeBytes = null;
-            await _videoRepository.UpdateAsync(video);
-
-            _logger.LogInformation("Video {Title} marked for re-download; adding it to the download queue", video.Title);
-            await QueueVideosAsync([video]);
+            // The video keeps its file, and stays playable, until the download starts (RedownloadKeeper)
+            _logger.LogInformation("Re-download of {Title}: adding it to the download queue", video.Title);
+            await QueueVideosAsync([video], again: true);
         }
         catch (Exception ex)
         {
@@ -2042,7 +2037,7 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanExecuteBatchOperation))]
     private async Task ReDownloadSelectedAsync()
     {
-        if (_batchOperationService == null || SelectedVideos.Count == 0)
+        if (SelectedVideos.Count == 0)
             return;
 
         IsPerformingBatchOperation = true;
@@ -2050,20 +2045,9 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            using var progress = new OperationProgress<BatchOperationProgress>(p =>
-            {
-                BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
-            });
-
-            var videoIds = SelectedVideos.Select(v => v.Id).ToList();
-            var videos = SelectedVideos.ToList();
-            var queuedCount = await _batchOperationService.ReDownloadVideosAsync(videoIds, progress);
-
-            // That only marks them as not downloaded: the downloads start from the queue
-            _logger.LogInformation("Batch re-download: {QueuedCount} videos marked; adding them to the download queue", queuedCount);
-            await QueueVideosAsync(videos);
-            SelectedVideos.Clear();
+            _logger.LogInformation("Batch re-download: adding {Count} videos to the download queue", SelectedVideos.Count);
+            if (await QueueVideosAsync(SelectedVideos.ToList(), again: true))
+                SelectedVideos.Clear();
         }
         catch (Exception ex)
         {

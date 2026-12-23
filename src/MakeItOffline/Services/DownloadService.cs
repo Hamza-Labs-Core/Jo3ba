@@ -684,6 +684,9 @@ public partial class DownloadService
                 item.SkipLibrary, item.SaveFolder ?? DownloadFolder);
             videoEntity = item.SkipLibrary ? null : await _videoRepository.GetByUrlAsync(item.Url);
 
+            if (videoEntity != null)
+                await BeginRedownloadAsync(item, videoEntity, cancellationToken);
+
             // Check for partial file to resume
             bool isResuming = false;
             string? partialFilePath = null;
@@ -885,6 +888,7 @@ public partial class DownloadService
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
+            ApplyRedownload(options, item);
             ApplyPickedChoices(options, item, _logger);
             ApplyOwnSpeedLimit(options, item, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
@@ -1496,6 +1500,8 @@ public partial class DownloadService
                 return accepted;
             }
 
+            if (routeFailedEarly == null)
+                await SetOldCopyAsideAsync(item, videoEntity);
             if (routeFailedEarly == null && runStreamlink)
                 routeAttempt.TransferStarted = true;
             var result = routeFailedEarly ?? (runStreamlink
@@ -1644,6 +1650,7 @@ public partial class DownloadService
                 if (login?.ConfigFile != null || login?.OtherConfigFile != null)
                 {
                     mirrorOptions = BuildOptionsFromProfile(profile, mirrorDownloadUrl);
+                    ApplyRedownload(mirrorOptions, item);
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
                     ApplyListProxy(mirrorOptions, item);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
@@ -1721,6 +1728,9 @@ public partial class DownloadService
                     result = verified.Failed;
                 }
             }
+
+            if (result.Success)
+                await EnsureNewFileAsync(item, verifiedPath ?? runRecords.GetValueOrDefault(result) ?? result.Data, outputCapture.ReusedFinishedFile);
 
             if (result.Success && result.Data != null)
             {
@@ -4585,6 +4595,10 @@ public partial class DownloadService
                                     _reusedParts.Add(captured);
                                 }
                             }
+                            else if (!GetCapturedPaths().Contains(captured))
+                            {
+                                ReusedFinishedFile = true;
+                            }
                         }
                     }
                 }
@@ -4603,6 +4617,9 @@ public partial class DownloadService
 
         /// <summary>The file the last "[Merger] Merging formats into" line named, or null.</summary>
         public string? MergedInto { get; private set; }
+
+        /// <summary>yt-dlp found a finished file that none of this attempt's runs made, and did not download it.</summary>
+        public bool ReusedFinishedFile { get; private set; }
 
         /// <summary>Part files yt-dlp reused from an earlier download instead of downloading them.</summary>
         public IReadOnlyList<string> GetReusedParts()

@@ -65,14 +65,6 @@ public interface IBatchOperationService
     Task<int> MoveToFolderAsync(IEnumerable<int> videoIds, int? folderId, IProgress<BatchOperationProgress>? progress = null);
 
     /// <summary>
-    /// Queue multiple videos for re-download
-    /// </summary>
-    /// <param name="videoIds">Collection of video IDs to re-download</param>
-    /// <param name="progress">Optional progress reporter</param>
-    /// <returns>Number of videos successfully queued</returns>
-    Task<int> ReDownloadVideosAsync(IEnumerable<int> videoIds, IProgress<BatchOperationProgress>? progress = null);
-
-    /// <summary>
     /// Export metadata for multiple videos to JSON files
     /// </summary>
     /// <param name="videoIds">Collection of video IDs to export</param>

@@ -347,33 +347,6 @@ public class BatchOperationServiceTests : IDisposable
 
     #endregion
 
-    #region Re-download Tests
-
-    [Fact]
-    public async Task ReDownloadVideosAsync_ShouldQueueAllVideos_WhenValidIdsProvided()
-    {
-        // Arrange
-        var video1 = await CreateTestVideo("Video 1", DownloadStatus.Complete);
-        var video2 = await CreateTestVideo("Video 2", DownloadStatus.Failed);
-
-        var videoIds = new[] { video1.Id, video2.Id };
-
-        // Act
-        var queuedCount = await _service.ReDownloadVideosAsync(videoIds);
-
-        // Assert
-        queuedCount.Should().Be(2);
-        var updatedVideo1 = await _videoRepository.GetByIdAsync(video1.Id);
-        var updatedVideo2 = await _videoRepository.GetByIdAsync(video2.Id);
-
-        updatedVideo1!.Status.Should().Be(DownloadStatus.Queued);
-        updatedVideo1.FilePath.Should().BeNull();
-        updatedVideo2!.Status.Should().Be(DownloadStatus.Queued);
-        updatedVideo2.FilePath.Should().BeNull();
-    }
-
-    #endregion
-
     #region Export Tests
 
     [Fact]

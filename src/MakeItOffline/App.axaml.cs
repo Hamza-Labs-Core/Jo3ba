@@ -323,7 +323,10 @@ public partial class App : Application
             sp.GetRequiredService<IProfileRepository>(),
             sp.GetRequiredService<IMirrorService>())
         {
-            CutService = sp.GetRequiredService<IVideoCutService>()
+            CutService = sp.GetRequiredService<IVideoCutService>(),
+            OldCopies = new RedownloadKeeper(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
+                sp.GetRequiredService<IVideoRepository>(), sp.GetRequiredService<ILoggerService>(),
+                () => DownloadService.AppDownloadFolder(sp.GetRequiredService<Models.AppSettings>()))
         });
         services.AddSingleton<IThemeService, ThemeService>();
 

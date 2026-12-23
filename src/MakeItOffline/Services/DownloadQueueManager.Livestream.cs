@@ -37,6 +37,8 @@ public partial class DownloadQueueManager
                 // A download of the stream waiting in the queue would fail: it becomes the recording. A recording
                 // that failed or was cancelled starts again.
                 existing.IsLiveRecording = true;
+                // A recording never replaces a file the video has
+                existing.IsRedownload = false;
                 existing.IsWaitingForStream = waitForStream;
                 existing.LiveStartsAt = startsAt;
                 existing.Status = DownloadStatus.Queued;
