@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fetch the details. The queue shows **Checked only** and why.
 - **Settings → Downloads → Keep comments in the database too** (off by default): comments stay readable and searchable
   when the `.info.json` file is gone.
+- Install or update Streamlink from **Settings → Tools & updates** (Windows). Linux and macOS show how to install it.
+- youtube-dl and yt-dlc can be used as the downloader. Options they lack are left out and named in the download's
+  output.
 - The Library can be sorted by **Database order**.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 

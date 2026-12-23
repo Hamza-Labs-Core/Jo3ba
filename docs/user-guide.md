@@ -946,7 +946,8 @@ Jo3ba sees that it is live and asks whether to **Record** it. A Kick channel tha
 yet, and a channel page is not a list of videos, so it can't be watched as a subscription; add a past broadcast's
 own address to download it. To record with Streamlink instead, choose **streamlink** under **Settings → Downloads →
 External downloader**: Streamlink's own plugins then read the stream (current Streamlink releases have one for
-Kick). Install or update Streamlink itself with pip, Homebrew or your system's package manager; a plugin Streamlink
+Kick). On Windows, **Settings → Tools & updates → Install / Update Streamlink** downloads the official build, checks
+it and uses it. On Linux and macOS, install it with pip, Homebrew or your system's package manager; a plugin Streamlink
 doesn't have can be loaded with `--plugin-dirs <folder>` in the external downloader's arguments. Streamlink is not
 used when the site has a login in Jo3ba or the download is a clip.
 
@@ -988,7 +989,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
 | Network | Browser cookies (browser, profile, Linux keyring); site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
 | Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
-| Tools & updates | yt-dlp program and updates (only yt-dlp builds: youtube-dl and yt-dlc are refused); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; app version and updates |
+| Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
 ### Subtitles
