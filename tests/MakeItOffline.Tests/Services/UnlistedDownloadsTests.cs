@@ -227,6 +227,52 @@ public sealed class UnlistedDownloadsTests : IDisposable
         _runner.FetchCalls.Should().BeEmpty();
     }
 
+    /// <summary>What the background check does.</summary>
+    private static async Task<int> CheckAndQueueAsync(SubscriptionService service, AutoDownloadService auto) =>
+        await auto.QueueVideosForAutoDownloadAsync(await service.CheckAllSubscriptionsForNewVideosAsync());
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Listing_ShouldStopAtTheLimitOfItsRun(bool channel)
+    {
+        var id = await AddAsync(channel);
+        var run = new LimitedRun(new BatchLimits(MaxVideos: 1), downloads: false);
+        var service = Service();
+
+        var result = channel
+            ? await service.CheckChannelForNewVideosStreamingAsync(id, _ => { }, run.CountFound, default)
+            : await service.CheckPlaylistForNewVideosStreamingAsync(id, _ => { }, run.CountFound, default);
+
+        result.NewVideos.Select(v => v.Url).Should().Equal(Url("aaaaaaaaaaa"));
+        result.StoppedEarly.Should().BeTrue();
+        run.Reached.Should().Be("1 videos");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Listing_InACheckOfAll_ShouldStopAtTheLimitOfItsRun(bool channel)
+    {
+        await AddAsync(channel);
+        await using (var db = _factory.CreateDbContext())
+        {
+            await db.Channels.ExecuteUpdateAsync(u => u.SetProperty(c => c.AutoDownload, false));
+            await db.Playlists.ExecuteUpdateAsync(u => u.SetProperty(p => p.AutoDownload, false));
+        }
+
+        // A rule that can download from it is why it is listed at all
+        var rules = new DownloadRuleRepository(_factory);
+        var rule = new DownloadRule { Name = "Rule", IsEnabled = true, ConditionsJson = "[]", ActionsJson = "{}" };
+        rule.SetActions(new RuleAction { Effect = RuleEffect.Download });
+        rule.SetConditions([new() { Type = RuleConditionType.TitleContains, Value = "bbb" }]);
+        await rules.AddAsync(rule);
+        _settings.BatchStopAfterVideos = 1;
+        var service = new SubscriptionService(_channels, _playlists, _videos, _settings, _runner, folderRepository: _folders, ruleRepository: rules);
+
+        (await service.CheckAllSubscriptionsForNewVideosAsync()).Select(v => v.Url).Should().Equal(Url("aaaaaaaaaaa"));
+    }
+
     [Theory]
     [InlineData(true, 2)]
     [InlineData(false, 0)]
@@ -236,7 +282,7 @@ public sealed class UnlistedDownloadsTests : IDisposable
         var queue = new Mock<IDownloadQueueManager>();
         var service = Service();
 
-        (await new AutoDownloadService(service, queue.Object, _playlists).CheckAndQueueNewVideosAsync()).Should().Be(queued);
+        (await CheckAndQueueAsync(service, new AutoDownloadService(service, queue.Object, _playlists))).Should().Be(queued);
 
         _runner.FetchCalls.Should().HaveCount(autoDownload ? 1 : 0);
         queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), QueuePriority.Normal, "Direct", null, null, true, null,
@@ -255,7 +301,8 @@ public sealed class UnlistedDownloadsTests : IDisposable
             .Callback<IReadOnlyList<PendingDownload>, BatchLimits>((items, _) => batch = items)
             .ReturnsAsync(new DownloadBatch(BatchLimits.None, DateTime.UtcNow));
 
-        await new AutoDownloadService(Service(), queue.Object, _playlists, settings: _settings).CheckAndQueueNewVideosAsync();
+        var service = Service();
+        await CheckAndQueueAsync(service, new AutoDownloadService(service, queue.Object, _playlists, settings: _settings));
 
         batch!.Select(b => b.Unlisted).Should().Equal(new UnlistedSource(null, id, 1), new UnlistedSource(null, id, 2));
     }
@@ -397,7 +444,7 @@ public sealed class UnlistedDownloadsTests : IDisposable
         var service = new SubscriptionService(_channels, _playlists, _videos, _settings, _runner, folderRepository: _folders, ruleRepository: rules);
         var queue = new Mock<IDownloadQueueManager>();
 
-        var queued = await new AutoDownloadService(service, queue.Object, _playlists, new DownloadRuleService(rules, queue.Object)).CheckAndQueueNewVideosAsync();
+        var queued = await CheckAndQueueAsync(service, new AutoDownloadService(service, queue.Object, _playlists, new DownloadRuleService(rules, queue.Object)));
 
         queued.Should().Be(applies ? 1 : 0);
         _runner.FetchCalls.Should().HaveCount(applies ? 1 : 0);

@@ -243,9 +243,12 @@ public partial class MainWindowViewModel
 
         IsCustomDownloadRunning = true;
         CustomDownloadMessage = set.CheckFirst ? Loc.T("CustomDownloads.Checking") : Loc.T("CustomDownloads.Queueing");
+        // The limits of Settings count over all of its checks and downloads
+        var limits = BatchLimits.FromSettings(Settings);
+        var limited = limits.IsOff ? null : new LimitedRun(limits, downloads: true);
         try
         {
-            var outcome = await runner.RunAsync(set, targets, cancellationToken);
+            var outcome = await runner.RunAsync(set, targets, cancellationToken, new CustomDownloadRunOptions { Run = limited });
             CustomDownloadMessage = outcome.Describe(set);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -260,6 +263,8 @@ public partial class MainWindowViewModel
         }
         finally
         {
+            if (limited != null)
+                await limited.CompleteAsync();
             IsCustomDownloadRunning = false;
         }
     }

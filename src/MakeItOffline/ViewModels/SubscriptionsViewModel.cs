@@ -233,6 +233,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckProgressCurrent = 0;
         var found = 0;
         var completed = 0;
+        var limited = StartLimitedRun(downloads: false);
         var activeNames = new ConcurrentDictionary<string, byte>();
         try
         {
@@ -245,31 +246,44 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 CancellationToken = ct
             };
 
-            await Parallel.ForEachAsync(channelIds, options, async (id, token) =>
+            try
             {
-                var channel = await _subscriptionService.GetChannelByIdAsync(id);
-                if (channel != null)
+                await Parallel.ForEachAsync(channelIds, options, async (id, token) =>
                 {
-                    var key = $"c:{channel.Id}:{channel.Name}";
-                    activeNames[key] = 0;
+                    if (limited?.Reached != null)
+                        return;
+                    var channel = await _subscriptionService.GetChannelByIdAsync(id);
+                    if (channel != null)
+                    {
+                        var key = $"c:{channel.Id}:{channel.Name}";
+                        activeNames[key] = 0;
+                        UpdateParallelCheckMessage(activeNames);
+                        try
+                        {
+                            var added = (await RunChannelCheckForRunAsync(channel, token, limited: limited)).Result.NewVideos.Count;
+                            Interlocked.Add(ref found, added);
+                        }
+                        finally
+                        {
+                            activeNames.TryRemove(key, out _);
+                        }
+                    }
+
+                    var done = Interlocked.Increment(ref completed);
+                    PostToUi(() => CheckProgressCurrent = done);
                     UpdateParallelCheckMessage(activeNames);
-                    try
-                    {
-                        var added = await RunChannelCheckAsync(channel, token);
-                        Interlocked.Add(ref found, added);
-                    }
-                    finally
-                    {
-                        activeNames.TryRemove(key, out _);
-                    }
-                }
+                });
+            }
+            finally
+            {
+                if (limited != null)
+                    await limited.CompleteAsync();
+            }
 
-                var done = Interlocked.Increment(ref completed);
-                PostToUi(() => CheckProgressCurrent = done);
-                UpdateParallelCheckMessage(activeNames);
-            });
-
-            _logger.LogInformation("Checked imported channels: Count={Count}, Found={Found}", channelIds.Count, found);
+            _logger.LogInformation("Checked imported channels: Checked={Checked}/{Count}, Found={Found}, Limit={Limit}",
+                completed, channelIds.Count, found, limited?.Reached ?? "(not reached)");
+            if (limited?.Reached is { } reached)
+                _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, channelIds.Count), 5000);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
@@ -1761,6 +1775,16 @@ public partial class SubscriptionsViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// A run of checks, and of downloads when <paramref name="downloads"/>, whose limits of Settings count over all of it;
+    /// null without limits. It must be completed.
+    /// </summary>
+    private LimitedRun? StartLimitedRun(bool downloads)
+    {
+        var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+        return limits.IsOff ? null : new LimitedRun(limits, downloads);
+    }
+
+    /// <summary>
     /// Checks one channel as its own operation, with its live output in a terminal and a download button for what it finds.
     /// </summary>
     /// <returns>The number of videos found that are not downloaded.</returns>
@@ -1768,17 +1792,19 @@ public partial class SubscriptionsViewModel : ViewModelBase
         (await RunChannelCheckForRunAsync(channel, cancellationToken)).Result.NewVideos.Count;
 
     private Task<ChannelCheckRun> RunChannelCheckForRunAsync(Channel channel, CancellationToken cancellationToken = default,
-        CheckTrigger trigger = CheckTrigger.User) =>
-        cancellationToken.CanBeCanceled
+        CheckTrigger trigger = CheckTrigger.User, LimitedRun? limited = null) =>
+        limited != null
+            ? _checkRunner.CheckChannelAsync(channel.Id, trigger, limited, cancellationToken)
+            : cancellationToken.CanBeCanceled
             ? _checkRunner.CheckChannelAsync(channel.Id, trigger, cancellationToken)
             : _checkRunner.CheckChannelAsync(channel.Id, trigger);
 
     /// <summary>
-    /// Download Selected: queues what one check found, on its route and as one batch with the limits of Settings, as
-    /// the check's Download All button does. Nothing is queued for a channel or playlist with "Don't download" on.
+    /// Download Selected: queues what one check found, on its route. With limits in Settings, everything the run queues is
+    /// one batch. Nothing is queued for a channel or playlist with "Don't download" on.
     /// </summary>
     /// <returns>How many videos were queued.</returns>
-    private async Task<int> QueueFoundAsync(FoundVideoQueuer queuer, ChannelCheckRun run, Channel? channel, Playlist? playlist, BatchLimits limits)
+    private async Task<int> QueueFoundAsync(FoundVideoQueuer queuer, ChannelCheckRun run, Channel? channel, Playlist? playlist, LimitedRun? limited)
     {
         var name = channel?.Name ?? playlist?.Name ?? "(unknown)";
         if (!run.Result.Success || run.Operation.FoundVideos.Count == 0)
@@ -1792,7 +1818,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         try
         {
-            var queued = await queuer.QueueFoundAsync(run.Operation, limits);
+            var queued = await queuer.QueueFoundAsync(run.Operation, null, run: limited);
             _logger.LogInformation("Download Selected queued {Queued} of {Total} video(s) of {Name}", queued.Added, queued.Total, name);
             return queued.Added;
         }
@@ -1835,8 +1861,10 @@ public partial class SubscriptionsViewModel : ViewModelBase
         (await RunPlaylistCheckForRunAsync(playlist, cancellationToken)).Result.NewVideos.Count;
 
     private Task<ChannelCheckRun> RunPlaylistCheckForRunAsync(Playlist playlist, CancellationToken cancellationToken = default,
-        CheckTrigger trigger = CheckTrigger.User) =>
-        cancellationToken.CanBeCanceled
+        CheckTrigger trigger = CheckTrigger.User, LimitedRun? limited = null) =>
+        limited != null
+            ? _checkRunner.CheckPlaylistAsync(playlist.Id, trigger, limited, cancellationToken)
+            : cancellationToken.CanBeCanceled
             ? _checkRunner.CheckPlaylistAsync(playlist.Id, trigger, cancellationToken)
             : _checkRunner.CheckPlaylistAsync(playlist.Id, trigger);
 
@@ -2117,7 +2145,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var totalQueued = 0;
         var completed = 0;
         var queuer = download && _queue != null ? new FoundVideoQueuer(_queue) : null;
-        var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+        var limited = StartLimitedRun(downloads: queuer != null);
         if (download && queuer == null)
             _logger.LogWarning("Download Selected only checks: the download queue is not available");
         var totalCount = channelsList.Count + playlistsList.Count;
@@ -2141,35 +2169,49 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 CancellationToken = ct
             };
 
-            await Parallel.ForEachAsync(workItems, options, async (item, token) =>
+            try
             {
-                activeNames[item.Key] = 0;
-                UpdateParallelCheckMessage(activeNames);
-                try
+                await Parallel.ForEachAsync(workItems, options, async (item, token) =>
                 {
-                    var run = item.IsChannel
-                        ? await RunChannelCheckForRunAsync(item.Channel!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Channel!)))
-                        : await RunPlaylistCheckForRunAsync(item.Playlist!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Playlist!)));
-                    Interlocked.Add(ref totalFound, run.Result.NewVideos.Count);
-                    if (queuer != null)
-                        Interlocked.Add(ref totalQueued, await QueueFoundAsync(queuer, run, item.Channel, item.Playlist, limits));
-                }
-                finally
-                {
-                    activeNames.TryRemove(item.Key, out _);
-                }
+                    if (limited?.Reached != null)
+                        return;
+                    activeNames[item.Key] = 0;
+                    UpdateParallelCheckMessage(activeNames);
+                    try
+                    {
+                        var run = item.IsChannel
+                            ? await RunChannelCheckForRunAsync(item.Channel!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Channel!)), limited)
+                            : await RunPlaylistCheckForRunAsync(item.Playlist!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Playlist!)), limited);
+                        Interlocked.Add(ref totalFound, run.Result.NewVideos.Count);
+                        // Cancelled while its pictures were saved: what it found stays offered on the operation
+                        if (queuer != null && !token.IsCancellationRequested)
+                            Interlocked.Add(ref totalQueued, await QueueFoundAsync(queuer, run, item.Channel, item.Playlist, limited));
+                    }
+                    finally
+                    {
+                        activeNames.TryRemove(item.Key, out _);
+                    }
 
-                var done = Interlocked.Increment(ref completed);
-                PostToUi(() => CheckProgressCurrent = done);
-                UpdateParallelCheckMessage(activeNames);
-            });
+                    var done = Interlocked.Increment(ref completed);
+                    PostToUi(() => CheckProgressCurrent = done);
+                    UpdateParallelCheckMessage(activeNames);
+                });
+            }
+            finally
+            {
+                if (limited != null)
+                    await limited.CompleteAsync();
+            }
 
             CheckProgressMessage = totalFound == 0
                 ? Loc.T("Subscriptions.NoNewVideosFound")
                 : queuer != null
                     ? Loc.F("Subscriptions.DownloadSelectedQueued", totalQueued, totalFound)
                     : Loc.F("Subscriptions.FoundVideoSToDownload", totalFound);
-            _logger.LogInformation("Checked subscriptions: Found={Found}, Queued={Queued}", totalFound, totalQueued);
+            if (limited?.Reached is { } reached)
+                CheckProgressMessage += " " + Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, totalCount);
+            _logger.LogInformation("Checked subscriptions: Found={Found}, Queued={Queued}, Checked={Checked}/{Total}, Limit={Limit}",
+                totalFound, totalQueued, completed, totalCount, limited?.Reached ?? "(not reached)");
 
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();

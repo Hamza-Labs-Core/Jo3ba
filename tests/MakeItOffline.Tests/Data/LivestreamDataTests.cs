@@ -130,8 +130,25 @@ public sealed class LivestreamDataTests : IDisposable
 
         var watched = await repository.GetWatchedLivestreamsAsync(50);
 
-        watched.Select(v => v.Title).Should().Equal("Video upcoming-soon", "Video upcoming-late", "Video postlive001");
+        watched.Select(v => v.Title).Should().Equal("Video postlive001", "Video upcoming-soon", "Video upcoming-late");
         (await repository.GetWatchedLivestreamsAsync(1)).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(VideoLiveStatus.Live)]
+    [InlineData(VideoLiveStatus.PostLive)]
+    public async Task WatchedLivestreams_WithoutAStartTime_ShouldNotWaitBehindStreamsStillToCome(VideoLiveStatus status)
+    {
+        var repository = await RepositoryAsync();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 3; i++)
+            await repository.AddAsync(Stream($"upcoming-{i}", VideoLiveStatus.Upcoming, now.AddDays(i + 1)));
+        await repository.AddAsync(Stream("starting001", VideoLiveStatus.Upcoming, now.AddMinutes(-1)));
+        await repository.AddAsync(Stream("unknown0001", VideoLiveStatus.Upcoming));
+        await repository.AddAsync(Stream("running0001", status));
+
+        (await repository.GetWatchedLivestreamsAsync(3)).Select(v => v.Title)
+            .Should().Equal("Video starting001", "Video running0001", "Video upcoming-0");
     }
 
     [Fact]

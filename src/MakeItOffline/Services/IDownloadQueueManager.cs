@@ -63,6 +63,18 @@ public interface IDownloadQueueManager
 
     /// <summary>The same, with <paramref name="addFirst"/> adding recordings to the batch before the videos.</summary>
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst);
+
+    /// <summary>
+    /// Starts a batch that videos are added to bit by bit, while a run of checks finds them. Its limits hold back
+    /// downloads from the first one on; the waiting ones are taken off the queue once <see cref="CloseBatchAsync"/> was called.
+    /// </summary>
+    /// <param name="startedUtc">When the run began; the time limit counts from here.</param>
+    Task<DownloadBatch> OpenBatchAsync(BatchLimits limits, DateTime startedUtc);
+    Task AddToBatchAsync(DownloadBatch batch, IReadOnlyList<PendingDownload> items);
+    Task CloseBatchAsync(DownloadBatch batch);
+
+    /// <summary>The limit the batch reached, e.g. "20 videos", or null while it may go on.</summary>
+    string? LimitReached(DownloadBatch batch);
     Task RemoveFromQueueAsync(Guid queueId);
     Task RemoveBatchFromQueueAsync(IEnumerable<Guid> queueIds);
 

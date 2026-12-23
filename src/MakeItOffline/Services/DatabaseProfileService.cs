@@ -42,10 +42,17 @@ internal sealed class LibraryActivityTracker
 
     public void WhileIdle(Action action)
     {
+        if (!TryWhileIdle(action)) throw new InvalidOperationException(DatabaseProfileService.BusyMessage);
+    }
+
+    /// <summary>Runs the action while no check, download or other library work runs or can start; false when some runs now.</summary>
+    public bool TryWhileIdle(Action action)
+    {
         lock (_sync)
         {
-            if (_running != 0) throw new InvalidOperationException(DatabaseProfileService.BusyMessage);
+            if (_running != 0) return false;
             action();
+            return true;
         }
     }
 }

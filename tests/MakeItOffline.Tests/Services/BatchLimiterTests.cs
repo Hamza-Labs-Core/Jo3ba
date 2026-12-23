@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
 using MakeItOffline.Tests.Helpers;
+using Channel = MakeItOffline.Avalonia.Models.Data.Channel;
 using Video = MakeItOffline.Avalonia.Models.Data.Video;
 
 namespace MakeItOffline.Tests.Services;
@@ -211,6 +212,101 @@ public sealed class BatchLimiterTests : IAsyncLifetime
         batch.Stop!.Reason.Should().Be("30 minutes");
         running.Status.Should().Be(DownloadStatus.Downloading, "running downloads finish");
         _queue.QueueItems.Should().Contain(running).And.NotContain(i => i.Url.EndsWith("t2"));
+    }
+
+    [Fact]
+    public async Task BackgroundCheck_ThatTakesLongerThanTheTimeLimit_ShouldStillDownloadWhatItFound()
+    {
+        _settings.BatchStopAfterMinutes = 30;
+        var now = DateTime.UtcNow;
+        _queue.UtcNow = () => now;
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.GetChannelByIdAsync(1)).ReturnsAsync(new Channel { Id = 1, Name = "One", Url = "u", IsSubscribed = true, AutoDownload = true });
+        subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ReturnsAsync(() =>
+        {
+            now = now.AddMinutes(45);
+            return [new Video { Id = 1, Url = "https://example.com/slow", Title = "Slow", ChannelId = 1 }];
+        });
+        using var polling = new BackgroundPollingService(subscriptions.Object, _settings,
+            new AutoDownloadService(subscriptions.Object, _queue, Mock.Of<IPlaylistRepository>(), settings: _settings));
+
+        await polling.CheckAllSubscriptionsAsync();
+        await _queue.EnforceBatchLimitsAsync();
+
+        _queue.QueueItems.Select(i => i.Url).Should().Equal("https://example.com/slow");
+    }
+
+    [Fact]
+    public async Task Run_ShouldKeepOneBatchOpenForAllItsVideos_AndStopItWhenTheRunIsOver()
+    {
+        var now = Start;
+        _queue.UtcNow = () => now;
+        DownloadBatch? batch = null;
+        var run = new LimitedRun(new BatchLimits(MaxVideos: 1, MaxMinutes: 60), downloads: true, () => now) { OnBatch = b => batch = b };
+        now = Start.AddMinutes(10);
+
+        (await run.QueueAsync(_queue, [new PendingDownload("https://example.com/r1", "West", null), new PendingDownload("https://example.com/r2", "West", null)]))
+            .Added.Should().Be(2);
+        batch!.StartedUtc.Should().Be(Start, "the time counts from the start of the run");
+        run.Reached.Should().BeNull();
+        _queue.QueueItems[0].Status = DownloadStatus.Complete;
+        await _queue.EnforceBatchLimitsAsync();
+
+        run.Reached.Should().Be("1 videos");
+        batch.Stop.Should().BeNull("a check of the run may still find more");
+        (await run.QueueAsync(_queue, [new PendingDownload("https://example.com/r3", "East", null)])).Added.Should().Be(1, "only its own videos are counted");
+        _queue.QueueItems.Should().HaveCount(3).And.OnlyContain(i => i.BatchId == batch.Id);
+
+        await run.CompleteAsync();
+
+        batch.Stop!.RemovedUrls.Should().Equal("https://example.com/r2", "https://example.com/r3");
+        _queue.QueueItems.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Run_ShouldReachItsLimitByTheVideosItsChecksFindAndByItsTime()
+    {
+        var now = Start;
+        var run = new LimitedRun(new BatchLimits(MaxVideos: 2, MaxMinutes: 30), downloads: false, () => now);
+
+        run.CountFound().Should().BeNull();
+        run.TimeLeft.Should().Be(TimeSpan.FromMinutes(30));
+        run.CountFound().Should().Be("2 videos");
+        run.Reached.Should().Be("2 videos");
+
+        run = new LimitedRun(new BatchLimits(MaxMinutes: 30), downloads: true, () => now);
+        now = Start.AddMinutes(30);
+        run.Reached.Should().Be("30 minutes");
+        new LimitedRun(BatchLimits.None, downloads: true).Reached.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task FoundVideoQueuer_InARun_ShouldGiveEachCheckBackOnlyItsOwnVideos()
+    {
+        var run = new LimitedRun(new BatchLimits(MaxVideos: 1), downloads: true);
+        var queuer = new FoundVideoQueuer(_queue, action =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
+        var first = new OperationHistoryEntry { Title = "Check one" };
+        first.AddFoundVideos([Found("a")]);
+        var second = new OperationHistoryEntry { Title = "Check two" };
+        second.AddFoundVideos([Found("b"), Found("c")]);
+
+        (await queuer.QueueFoundAsync(first, null, run: run)).Added.Should().Be(1);
+        (await queuer.QueueFoundAsync(second, null, run: run)).Added.Should().Be(2);
+        second.BatchId.Should().Be(first.BatchId).And.NotBeNull();
+        second.Description.Should().Be("Queued 2 of 2 videos (stops after 1 videos)");
+
+        _queue.QueueItems.Single(i => i.Url.EndsWith("=a")).Status = DownloadStatus.Complete;
+        await run.CompleteAsync();
+
+        await TestWait.UntilAsync(() => second.HasFoundVideos, "the second check offers its videos again");
+        second.FoundVideos.Select(v => v.Title).Should().Equal("b", "c");
+        second.Description.Should().Be("Stopped after 1 videos (limit); 2 not downloaded");
+        first.HasFoundVideos.Should().BeFalse();
+        first.Description.Should().Be("Queued 1 of 1 videos (stops after 1 videos)");
     }
 
     [Fact]

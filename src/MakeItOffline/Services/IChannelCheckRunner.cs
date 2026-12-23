@@ -40,10 +40,18 @@ public interface IChannelCheckRunner
     Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
         => CheckChannelAsync(channelId, trigger);
 
+    /// <summary>Checks it as part of a run whose limits all its checks and downloads share.</summary>
+    Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken)
+        => CheckChannelAsync(channelId, trigger, cancellationToken);
+
     Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger);
 
     Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, CancellationToken cancellationToken)
         => CheckPlaylistAsync(playlistId, trigger);
+
+    /// <summary>Checks it as part of a run whose limits all its checks and downloads share.</summary>
+    Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken)
+        => CheckPlaylistAsync(playlistId, trigger, cancellationToken);
 }
 
 /// <summary>Live output of one check.</summary>

@@ -215,7 +215,7 @@ public static class VideoComments
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Text(value) : null;
 
     /// <summary>The text; yt-dlp can write half an emoji (a lone \ud83d), which GetString refuses; it becomes the replacement character.</summary>
-    private static string? Text(JsonElement value)
+    internal static string? Text(JsonElement value)
     {
         try
         {

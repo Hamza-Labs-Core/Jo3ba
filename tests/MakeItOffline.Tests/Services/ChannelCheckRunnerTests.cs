@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -270,6 +271,140 @@ public class ChannelCheckRunnerTests
         (await queuer.QueueAsync(entry)).Should().Be(1);
         queue.Verify(q => q.AddToQueueAsync(held.Url, DownloadPriority.Normal), Times.Once);
         entry.HasFoundVideos.Should().BeFalse();
+    }
+
+    /// <summary>The runner with these settings; rules send every video to the queue when there is one.</summary>
+    private ChannelCheckRunner RunnerWith(AppSettings settings, IDownloadQueueManager? queue = null)
+    {
+        var rules = new Mock<IDownloadRuleService>();
+        rules.Setup(r => r.ApplyToFoundVideosAsync(It.IsAny<IReadOnlyList<Video>>(), It.IsAny<int?>(), It.IsAny<int?>()))
+            .ReturnsAsync((IReadOnlyList<Video> videos, int? _, int? _) =>
+            {
+                var outcome = new FoundVideoRules();
+                outcome.ToDownload.AddRange(videos.Select(v => new RuleMatch(v, new DownloadRule { Name = "All", ConditionsJson = "[]", ActionsJson = "{}" })));
+                return outcome;
+            });
+        return new ChannelCheckRunner(_subscriptions.Object, _history, title => new FakeTerminal(title), action =>
+        {
+            action();
+            return Task.CompletedTask;
+        }, queue == null ? null : rules.Object, queue, settings);
+    }
+
+    [Theory]
+    [InlineData(false, false, CheckTrigger.User, true)]
+    [InlineData(true, false, CheckTrigger.User, false)]
+    [InlineData(true, true, CheckTrigger.User, true)]
+    [InlineData(true, false, CheckTrigger.CheckOnlySchedule, true)]
+    public async Task CheckInARun_ShouldCountItsFindsOnlyWhereNothingIsDownloaded(bool downloads, bool dontDownload, CheckTrigger trigger, bool counted)
+    {
+        Func<string?>? countFound = null;
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "One", Url = "u", DontDownload = dontDownload });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>())).ReturnsAsync(new ChannelCheckResult { Success = true });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<Func<string?>?>(), It.IsAny<CancellationToken>()))
+            .Callback((int _, Action<string> _, Func<string?>? count, CancellationToken _) => countFound = count)
+            .ReturnsAsync(new ChannelCheckResult { Success = true });
+
+        await _runner.CheckChannelAsync(7, trigger, new LimitedRun(new BatchLimits(MaxVideos: 1), downloads), CancellationToken.None);
+
+        (countFound?.Invoke()).Should().Be(counted ? "1 videos" : null);
+    }
+
+    [Fact]
+    public async Task CheckOnItsOwn_ShouldBeARunWithTheLimitsOfSettings()
+    {
+        _subscriptions.Setup(s => s.GetPlaylistByIdAsync(3)).ReturnsAsync(new Playlist { Id = 3, Name = "One", Url = "u" });
+        string? reached = null;
+        _subscriptions.Setup(s => s.CheckPlaylistForNewVideosStreamingAsync(3, It.IsAny<Action<string>>(), It.IsAny<Func<string?>?>(), It.IsAny<CancellationToken>()))
+            .Callback((int _, Action<string> _, Func<string?>? count, CancellationToken _) => reached = count!())
+            .ReturnsAsync(new ChannelCheckResult { Success = true });
+
+        await RunnerWith(new AppSettings { BatchStopAfterVideos = 1 }).CheckPlaylistAsync(3, CheckTrigger.User);
+
+        reached.Should().Be("1 videos");
+    }
+
+    [Fact]
+    public async Task TimeLimitOfTheRun_ShouldEndACheckUnderWay()
+    {
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "Slow", Url = "u" });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int _, Action<string> _, CancellationToken token) =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return new ChannelCheckResult { Success = true };
+            });
+        // The run began a minute ago less a moment
+        var start = DateTime.UtcNow.AddMinutes(-1).AddMilliseconds(300);
+        var first = true;
+        var run = new LimitedRun(new BatchLimits(MaxMinutes: 1), downloads: true, () =>
+        {
+            var now = first ? start : DateTime.UtcNow;
+            first = false;
+            return now;
+        });
+
+        var check = await _runner.CheckChannelAsync(7, CheckTrigger.User, run, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+
+        check.Result.Success.Should().BeFalse();
+        check.Operation.Status.Should().Be(OperationStatus.Cancelled);
+        check.Operation.Description.Should().Be("Stopped after 1 minutes (limit)");
+    }
+
+    [Fact]
+    public async Task ATimeLimitLongerThanATimerCanRun_ShouldNotFailTheCheck()
+    {
+        GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelCheckResult { Success = true });
+
+        var check = await _runner.CheckChannelAsync(7, CheckTrigger.User, new LimitedRun(new BatchLimits(MaxMinutes: 100_000), downloads: true), CancellationToken.None);
+
+        check.Result.Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CancelledAfterTheListWasRead_ShouldOfferTheVideos_AndQueueNoneOfThem()
+    {
+        using var cancel = new CancellationTokenSource();
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "Seven", Url = "u" });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                cancel.Cancel();
+                return new ChannelCheckResult { Success = true, NewVideos = [Found("v")] };
+            });
+        var queue = new Mock<IDownloadQueueManager>(MockBehavior.Strict);
+
+        var check = await RunnerWith(new AppSettings(), queue.Object).CheckChannelAsync(7, CheckTrigger.User, cancel.Token);
+
+        check.Operation.FoundVideos.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task VideosChosenByRules_ShouldJoinTheBatchOfTheRun()
+    {
+        var queue = new Mock<IDownloadQueueManager>();
+        var batch = new DownloadBatch(new BatchLimits(MaxVideos: 5), DateTime.UtcNow);
+        queue.Setup(q => q.OpenBatchAsync(It.IsAny<BatchLimits>(), It.IsAny<DateTime>())).ReturnsAsync(batch);
+        queue.Setup(q => q.AddToBatchAsync(batch, It.IsAny<IReadOnlyList<PendingDownload>>()))
+            .Returns((DownloadBatch b, IReadOnlyList<PendingDownload> items) =>
+            {
+                b.Queued += items.Count;
+                return Task.CompletedTask;
+            });
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(It.IsAny<int>())).ReturnsAsync((int id) => new Channel { Id = id, Name = $"C{id}", Url = "u" });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(It.IsAny<int>(), It.IsAny<Action<string>>()))
+            .ReturnsAsync((int id, Action<string> _) => new ChannelCheckResult { Success = true, NewVideos = [Found($"v{id}")] });
+        var runner = RunnerWith(new AppSettings(), queue.Object);
+        var run = new LimitedRun(new BatchLimits(MaxVideos: 5), downloads: true);
+
+        var first = await runner.CheckChannelAsync(1, CheckTrigger.Schedule, run, CancellationToken.None);
+        var second = await runner.CheckChannelAsync(2, CheckTrigger.Schedule, run, CancellationToken.None);
+
+        (first.Result.QueuedByRules, second.Result.QueuedByRules).Should().Be((1, 1));
+        batch.Queued.Should().Be(2);
+        queue.Verify(q => q.OpenBatchAsync(It.IsAny<BatchLimits>(), It.IsAny<DateTime>()), Times.Once);
     }
 
     [Fact]

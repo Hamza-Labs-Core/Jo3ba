@@ -1317,6 +1317,9 @@ public partial class VideoRepository : IVideoRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         var switches = await FolderSwitches.LoadAsync(context);
         var blocked = switches.NoChecks;
+        // A stream that is on, or has just ended, without a known start counts as starting now: behind the ones still to
+        // come it would never be looked at once there are more than the limit
+        var now = DateTime.UtcNow;
         var watched = await context.Videos
             .AsNoTracking()
             .Include(v => v.Channel)
@@ -1324,8 +1327,8 @@ public partial class VideoRepository : IVideoRepository
                 (v.Channel == null || v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)) &&
                 !v.PlaylistVideos.Any(link => link.Playlist.LibraryFolderId != null && blocked.Contains(link.Playlist.LibraryFolderId.Value)))
             .Where(which)
-            .OrderBy(v => v.LiveStartsAt == null)
-            .ThenBy(v => v.LiveStartsAt)
+            .OrderBy(v => v.LiveStartsAt == null && v.LiveStatus == VideoLiveStatus.Upcoming)
+            .ThenBy(v => v.LiveStartsAt ?? now)
             .ThenBy(v => v.Id)
             .Take(limit)
             .ToListAsync();
@@ -1359,6 +1362,7 @@ public partial class VideoRepository : IVideoRepository
         video.LikeCount = update.LikeCount ?? video.LikeCount;
         video.AgeLimit = update.AgeLimit ?? video.AgeLimit;
         video.ExpectedFileSizeBytes = update.ExpectedFileSizeBytes ?? video.ExpectedFileSizeBytes;
+        video.FileSizeBytes = update.FileSizeBytes ?? video.FileSizeBytes;
         video.ThumbnailUrl = update.ThumbnailUrl ?? video.ThumbnailUrl;
         video.ThumbnailFilePath = update.ThumbnailFilePath ?? video.ThumbnailFilePath;
         if (update.Note != null)

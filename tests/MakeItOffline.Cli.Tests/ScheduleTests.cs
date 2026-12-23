@@ -278,7 +278,7 @@ public sealed class ScheduleTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TwoTargetsWithALimit_ShouldStopEachBatchAtItsLimitAndSaySo()
+    public async Task TwoTargetsWithALimit_ShouldShareItAndSaySo()
     {
         await app.RunAsync("click", "tab:Channels");
         await app.RunAsync("set", "Toggle List/Grid view", "off");
@@ -306,9 +306,9 @@ public sealed class ScheduleTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("wait", "row:Two with a limit", "--value", "Fake limitone, Fake limittwo");
 
             await app.RunAsync("click", "row:Two with a limit >> Run now");
-            await app.RunAsync("wait", "text:Two with a limit: Checked 2 of 2: queued 6 of 6 videos", "--timeout", "90");
 
-            // Each channel's batch downloads 2 of its 3 videos; the third is taken off the queue
+            // The run downloads 2 videos over both channels; the rest is taken off the queue, or never checked when the
+            // downloads are that quick
             await AppFixture.EventuallyAsync(async () =>
             {
                 await using var context = app.OpenDatabase();
@@ -323,10 +323,8 @@ public sealed class ScheduleTests(AppFixture app) : IAsyncLifetime
                     .Where(q => q.Url.Contains("limitone") || q.Url.Contains("limittwo"))
                     .Select(q => new { q.Url, q.Status }).ToListAsync();
                 lastQueue = string.Join(Environment.NewLine, rows.Select(q => $"{q.Url} {q.Status}"));
-                return rows.Count == 4 && rows.All(q => q.Status == DownloadStatus.Complete)
-                       && rows.Count(q => q.Url.Contains("limitone")) == 2
-                       && rows.Count(q => q.Url.Contains("limittwo")) == 2;
-            }, "two of each channel's videos are downloaded and the rest are no longer queued", seconds: 90,
+                return rows.Count == 2 && rows.All(q => q.Status == DownloadStatus.Complete && q.Url.Contains("limitone"));
+            }, "two videos are downloaded and the rest are no longer queued", seconds: 90,
                 explain: () => Task.FromResult(lastQueue));
 
             await app.RunAsync("open", "queue");

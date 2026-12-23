@@ -519,6 +519,11 @@ video plays once its download ends. A video already downloaded just plays.
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
 renamed or moved.
 
+**Reload metadata from file** reads the title, description, date and counts from the `.info.json` file saved with the
+video, and the size and length from the video itself. It works offline and for videos that are gone from the site. An
+info file of another video is refused. For several videos, select them and use the same buttons in the toolbar;
+**Cancel** stops after the current video.
+
 ### Comments
 
 **Comments…** in a video's menu shows the comments saved with it: author, date, likes and text, with replies
@@ -817,6 +822,11 @@ To change a playlist’s address, choose **Edit URL…** from the playlist’s *
 the new address. Existing videos, the download folder and your playlist settings stay in place. If you want
 a separate playlist with its own history, use **+ Add**.
 
+**Convert to playlist** and **Convert to channel** keep the videos, all settings, schedules, rules, saved searches and
+check sets. A playlist has only one address, so a channel's extra addresses are no longer checked; the message lists
+them. If the other list already has this address, the two are merged: it keeps its own settings and takes over those it
+did not have. Pause the downloads and wait for checks to finish first.
+
 A library folder's menu has **Check for new videos** and **Download pending videos**, for every channel and playlist in
 it and its subfolders.
 
@@ -900,7 +910,8 @@ downloading".
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
   can use a cron expression instead: minute, hour, day, month and weekday, such as `0 2 * * 1-5` (weekdays at 2:00)
   or `*/30 8-18 * * MON,THU`. **At startup** can wait some minutes after the app starts.
-- **Limits** stops each batch after a number of videos, megabytes or minutes. It also sets how its downloads run: a
+- **Limits** stops a run after a number of videos, megabytes or minutes, counted over all its channels and playlists
+  together (see [Stop limits](#stop-limits)). It also sets how its downloads run: a
   speed limit (instead of the one in Settings → Network), how many run at once, and a **Priority**. Schedules due
   together run highest priority first, and their downloads go ahead in the queue. **Skip when downloads are running**
   skips a run while downloads still run or wait; **Run alone** lets only one such schedule run when several are due
@@ -931,9 +942,11 @@ In **Settings → Subscriptions**:
   got through the whole list once, checks do not stop early. Switch on **Also for playlists** to stop playlist checks
   the same way, and **Count videos that rules leave out** to count those too. Channels and playlists download what
   their check found, so the limit also ends their downloads.
-- **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
-  minutes. The limits also apply after Jo3ba is closed and opened again; the minutes count from when the batch was
-  queued.
+- **Stop each batch**: stop a run after N videos, a size or N minutes. A run is a Download All, a Download Selected or
+  a schedule, with all its channels and playlists together. Running downloads finish, and the rest are taken off the
+  queue; they stay on their check for **Download All**. The video and time limits also end the checks of the run, and
+  what a check found until then is kept. The limits also apply after Jo3ba is closed and opened again. The minutes count
+  from the start of the run, and for automatic downloads from when they are queued.
 
 ### Playlist ranges
 
