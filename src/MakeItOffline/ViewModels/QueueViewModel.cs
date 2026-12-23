@@ -628,18 +628,16 @@ public partial class QueueViewModel : ViewModelBase
             _logger.LogInformation("Downloading playlist: URL={Url}, Profile={Profile}",
                 trimmedUrl, profile.Name);
 
-            // Fetch all videos in the playlist
-            var videos = route == null
-                ? await _playlistInfoService.GetPlaylistVideosAsync(trimmedUrl)
-                : await _playlistInfoService.GetPlaylistVideosAsync(trimmedUrl, route);
+            // The videos of the playlist that the profile takes
+            var videos = await PlaylistVideosAsync(trimmedUrl, route, profile.Id);
 
             if (videos.Count == 0)
             {
-                _logger.LogWarning("No videos found in playlist: {Url}", trimmedUrl);
+                _logger.LogWarning("No videos to download in playlist: {Url}", trimmedUrl);
+                PlaylistNote = Loc.T("Queue.PlaylistNothingToDownload");
                 return;
             }
 
-            // Add all video URLs to the queue
             var videoUrls = videos.Select(v => v.Url).ToList();
             await QueueBatchOnRouteAsync(videoUrls, route, profile.Id);
 
@@ -648,6 +646,11 @@ public partial class QueueViewModel : ViewModelBase
             IsAddUrlDialogOpen = false;
             NewUrl = string.Empty;
             IsPlaylistMode = false;
+        }
+        catch (PlaylistReadException ex)
+        {
+            _logger.LogWarning("The playlist could not be read: {Url}: {Error}", NewUrl, ex.Message);
+            PlaylistNote = Loc.T("Queue.PlaylistNotRead");
         }
         catch (Exception ex)
         {

@@ -418,6 +418,12 @@
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteRemovesFromLibraryOnly}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.AutoDeleteRemoveFromLibraryOnly}"/>
             </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Library.AlsoAfterDownloads}"
+                                 Description="{DynamicResource Loc.Settings.Library.AlsoAfterDownloadsDescription}"
+                                 Keywords="auto-delete after downloads finish queue empty">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteAfterDownloads}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.AutoDeleteAfterDownloads}"/>
+            </settings:SettingRow>
             <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <Button Content="{DynamicResource Loc.Settings.Library.PreviewAutoDelete}" Classes="SecondaryButton" Margin="0,0,8,6"
                         Command="{Binding PreviewDeleteCommand}"

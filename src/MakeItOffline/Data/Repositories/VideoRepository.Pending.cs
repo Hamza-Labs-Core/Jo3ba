@@ -30,10 +30,10 @@ public partial class VideoRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         const string reason = MissingVideoDetector.RemovedFromListReason;
         var videos = context.Videos.AsNoTracking().Where(v =>
-            v.Status == DownloadStatus.Complete && v.FileRemovedAt == null &&
+            v.Url != "" && v.Status == DownloadStatus.Complete && v.FileRemovedAt == null &&
             v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
             (!v.IsMissing || v.MissingReason == reason));
-        // Only a video this list held before can be gone from it: a channel gives the videos in its list a rank. A
+        // A file a scan added without an address is in no list. Only a video this list held before can be gone from it: a channel gives the videos in its list a rank. A
         // playlist decides only about videos that are in no channel's list and in no other playlist, so that two
         // lists never disagree about one video.
         videos = channelId is { } channel

@@ -109,6 +109,12 @@ public sealed class StorageTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("wait", "button:Turn on auto-delete", "--gone");
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
             app.ReadSettings().AutoDeleteEnabled.Should().BeTrue();
+
+            app.ReadSettings().AutoDeleteAfterDownloads.Should().BeFalse("it runs once a day unless asked for");
+            await app.RunAsync("set", "Auto-delete also runs after downloads", "on");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            app.ReadSettings().AutoDeleteAfterDownloads.Should().BeTrue();
+            await app.RunAsync("set", "Auto-delete also runs after downloads", "off");
         }
         finally
         {

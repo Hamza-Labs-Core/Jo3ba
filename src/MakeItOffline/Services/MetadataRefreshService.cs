@@ -163,6 +163,13 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         _logger.LogInformation("Refreshing metadata: VideoId={VideoId}, Url={Url}, Route={Route}, File={File}",
             video.Id, video.Url, route ?? "(app default)", video.FilePath ?? "(none)");
 
+        if (string.IsNullOrWhiteSpace(video.Url))
+        {
+            // A file a scan added: the site cannot be asked about it
+            _logger.LogInformation("Metadata not refreshed, the video has no address: VideoId={VideoId}", video.Id);
+            return (Outcome.Failed, $"Failed: {video.Title}: it has no address");
+        }
+
         // Through the channel's route, like its checks: also tells whether the video is still on the site
         // As in Tartube, a check keeps comments only for a video that has none yet
         var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.HasCommentsAsync(video.Id);

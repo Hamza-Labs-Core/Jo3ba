@@ -147,6 +147,21 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AVideoWithoutAnAddress_ShouldNotBeAskedFor()
+    {
+        var video = await AddDownloadedAsync("Home video");
+        video.Url = string.Empty;
+        await _videos.UpdateAsync(video);
+
+        var result = await Service().RefreshAsync([video.Id], "Home video");
+
+        result.Failed.Should().Be(1);
+        result.Lines.Should().ContainSingle().Which.Should().Contain("it has no address");
+        _runner.FetchCalls.Should().BeEmpty();
+        _runner.DownloadCalls.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Refresh_ShouldUpdateTheFieldsAndKeepTheFileNameAfterATitleChange()
     {
         var video = await AddDownloadedAsync("Old title");

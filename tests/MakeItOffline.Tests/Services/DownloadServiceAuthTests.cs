@@ -462,9 +462,9 @@ public class DownloadServiceAuthTests : IDisposable
     {
         var login = LoginFor();
         login.Setup(s => s.DecryptPassword(It.IsAny<string>())).Throws(new MakeItOffline.Avalonia.Services.Secrets.SecretUnavailableException("other computer"));
-        var notices = new System.Collections.Generic.List<string>();
+        var notices = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var previous = DownloadService.ShowNotice;
-        DownloadService.ShowNotice = (title, _) => notices.Add(title);
+        DownloadService.ShowNotice = (title, _) => notices.Enqueue(title);
         try
         {
             var runner = new FakeYtDlpRunner();
@@ -479,7 +479,8 @@ public class DownloadServiceAuthTests : IDisposable
             await CreateService(runner, login.Object).DownloadVideoAsync(item);
 
             runner.DownloadCalls.Single().Options!.ToString().Should().NotContain("--config-locations");
-            notices.Should().ContainSingle().Which.Should().Contain("Re-enter the password for unreadable.example.com");
+            // Other tests that run meanwhile can show notices of their own
+            notices.Should().ContainSingle(n => n.Contains("unreadable.example.com")).Which.Should().Be("Re-enter the password for unreadable.example.com");
         }
         finally
         {

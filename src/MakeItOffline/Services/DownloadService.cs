@@ -3023,7 +3023,7 @@ public partial class DownloadService
         _ => false
     };
 
-    private static bool IsYouTube(string url) =>
+    internal static bool IsYouTube(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         (uri.Host is "youtu.be" or "youtube.com" || uri.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase));
 
