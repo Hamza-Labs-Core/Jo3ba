@@ -17,7 +17,8 @@ namespace MakeItOffline.Avalonia.Services;
 /// The terminal is written only while it still shows <paramref name="runId"/>, not through its shared
 /// <see cref="TerminalInstance.Mirror"/>, which belongs to whichever download holds the terminal at that moment.
 /// </remarks>
-internal sealed partial class DownloadOutput(TerminalInstance terminal, DownloadAttempt? attempt = null, string? runId = null) : IProgress<string>
+/// <param name="settings">What the Terminal tab leaves out; null shows everything.</param>
+internal sealed partial class DownloadOutput(TerminalInstance terminal, DownloadAttempt? attempt = null, string? runId = null, AppSettings? settings = null) : IProgress<string>
 {
     private readonly object _lock = new();
     // Held through each whole callback, so Close waits for one in flight and nothing of it runs after
@@ -88,15 +89,46 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
                 }
             }
 
-            if (attempt != null)
-            {
-                attempt.Append(value);
-                terminal.AppendRunLine(value, _runId);
-            }
-            else
-            {
-                terminal.AppendLine(value);
-            }
+            if (settings == null || YtDlpText.ShownInTerminal(value, settings))
+                Show(value);
+        }
+    }
+
+    /// <summary>The command of a run that starts now, when the Terminal tab shows commands.</summary>
+    public void ReportCommand(YoutubeDLSharp.Options.OptionSet options, string url)
+    {
+        if (settings is not { TerminalCommands: false })
+            ShowOpen(DownloadService.CommandText(options, url));
+    }
+
+    /// <summary>An error or warning yt-dlp printed, when the Terminal tab shows those of downloads.</summary>
+    public void ReportError(string value)
+    {
+        if (settings is { TerminalDownloadErrors: true } && !string.IsNullOrWhiteSpace(value))
+            ShowOpen(value);
+    }
+
+    private void ShowOpen(string value)
+    {
+        lock (_gate)
+        {
+            if (!_closed)
+                Show(LoginConfigFiles.Redact(value, Secret));
+        }
+    }
+
+    /// <summary>Shows a line and keeps it with the attempt.</summary>
+    private void Show(string value)
+    {
+        value = YtDlpText.Hide(value);
+        if (attempt != null)
+        {
+            attempt.Append(value);
+            terminal.AppendRunLine(value, _runId);
+        }
+        else
+        {
+            terminal.AppendLine(value);
         }
     }
 

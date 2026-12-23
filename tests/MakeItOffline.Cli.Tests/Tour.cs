@@ -1971,6 +1971,18 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Runtime program", "--gone");
 
         await DoAsync("click", "item:Advanced");
+        // What the terminal and the downloader log have of yt-dlp: each turned over and back
+        foreach (var choice in new[]
+                 {
+                     "Show commands", "Show output", "Show errors and warnings of checks", "Show errors and warnings of downloads",
+                     "Full commands", "Full output", "Full errors and warnings"
+                 })
+        {
+            var before = (await app.RunAsync("get", choice)).Trim();
+            await DoAsync("set", choice, before == "on" ? "off" : "on");
+            await LookAsync();
+            await DoAsync("set", choice, before);
+        }
         await DoAsync("click", "expander:Splunk logging");
         await DoAsync("set", "Enable Splunk logging", "on");
         await LookAsync();

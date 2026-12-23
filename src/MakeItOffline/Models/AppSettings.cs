@@ -317,6 +317,21 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _logDownloaderMetadata;
     [ObservableProperty] private bool _logDownloaderProgress;
 
+    // The downloader log's full text of yt-dlp, with passwords, cookies and tokens hidden
+    [ObservableProperty] private bool _logDownloaderFullCommands;
+    [ObservableProperty] private bool _logDownloaderFullOutput;
+    [ObservableProperty] private bool _logDownloaderFullErrors;
+    [ObservableProperty] private bool _logDownloaderLeaveOutJson = true;
+    [ObservableProperty] private bool _logDownloaderLeaveOutProgress = true;
+
+    // What the Terminal tab shows of yt-dlp; Jo3ba's own lines are always there
+    [ObservableProperty] private bool _terminalCommands = true;
+    [ObservableProperty] private bool _terminalOutput = true;
+    [ObservableProperty] private bool _terminalCheckErrors = true;
+    [ObservableProperty] private bool _terminalDownloadErrors;
+    [ObservableProperty] private bool _terminalLeaveOutJson;
+    [ObservableProperty] private bool _terminalLeaveOutProgress;
+
     /// <summary>
     /// Splunk logging configuration
     /// </summary>

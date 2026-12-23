@@ -17,6 +17,17 @@ public static class LoginConfigFiles
 {
     public const string Mask = "***";
 
+    // The passwords and codes in the files that exist now, for text that is not tied to one download (the downloader log)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> SecretsInUse = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The text with every password and code of the logins in use now replaced by ***.</summary>
+    internal static string RedactInUse(string text)
+    {
+        foreach (var secret in SecretsInUse.Values)
+            text = Redact(text, secret);
+        return text;
+    }
+
     public static string Folder => Path.Combine(AppPaths.LocalDataFolder, "temp", "logins");
 
     /// <summary>Writes the file and returns its path.</summary>
@@ -36,10 +47,16 @@ public static class LoginConfigFiles
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
         if (!OperatingSystem.IsWindows())
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        var all = lines.ToList();
+        var secrets = string.Join('\n', all
+            .Where(l => l.Option is not ("--username" or "--ap-username" or "--ap-mso") && !string.IsNullOrWhiteSpace(l.Value))
+            .Select(l => l.Value));
+        if (secrets.Length > 0)
+            SecretsInUse[file] = secrets;
         using (var writer = new StreamWriter(new FileStream(file, options), new System.Text.UTF8Encoding(false)))
         {
             writer.WriteLine("# Written by Jo3ba for one download; deleted when it ends");
-            foreach (var (option, value) in lines)
+            foreach (var (option, value) in all)
                 writer.WriteLine($"{option} {Quote(value)}");
         }
 
@@ -52,6 +69,7 @@ public static class LoginConfigFiles
     {
         if (string.IsNullOrEmpty(file))
             return;
+        SecretsInUse.TryRemove(file, out _);
         try
         {
             var folder = Path.GetDirectoryName(file);

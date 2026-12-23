@@ -39,6 +39,9 @@ public partial class DownloadService
             ? $"{match.Groups["option"].Value}{match.Groups["between"].Value}***"
             : match.Value));
 
+    /// <summary>What YoutubeDLSharp adds to read a video's or a list's details.</summary>
+    internal const string CheckArguments = "--dump-single-json --flat-playlist ";
+
     /// <summary>A yt-dlp command for a terminal, with passwords hidden.</summary>
     internal static string CommandText(YoutubeDLSharp.Options.OptionSet options, string url, string first = "") =>
         "> yt-dlp " + HideSecrets($"{first}{options.Escaped().ToString().Trim()} -- \"{YtDlpCommandLine.EscapeValue(url)}\"");

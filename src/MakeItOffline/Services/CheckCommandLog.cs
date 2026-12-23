@@ -3,15 +3,17 @@ using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Writes the yt-dlp commands of a check to its output, each before it runs, with passwords hidden.</summary>
-internal sealed class CheckCommandLog(Action<string> log)
+/// <summary>Writes the yt-dlp commands of a check to its output, each before it runs, with passwords hidden, unless the Terminal tab leaves commands out.</summary>
+internal sealed class CheckCommandLog(Action<string> log, Models.AppSettings settings)
 {
     private string? _last;
 
     public void Show(string url, OptionSet options)
     {
+        if (!settings.TerminalCommands)
+            return;
         // YoutubeDLSharp adds the first two to read a list
-        var line = DownloadService.CommandText(options, url, "--dump-single-json --flat-playlist ");
+        var line = YtDlpText.Hide(DownloadService.CommandText(options, url, DownloadService.CheckArguments));
         if (line == _last)
             return;
         _last = line;

@@ -670,7 +670,7 @@ public partial class DownloadService
         Video? videoEntity = null;
         AppliedLogin? login = null;
         // This run's own lines: closed when it ends, so a stopped process cannot write into the next download
-        var output = new DownloadOutput(terminal, attempt, attempt?.RunId);
+        var output = new DownloadOutput(terminal, attempt, attempt?.RunId, _settings);
         var outputCapture = new OutputCaptureProgress(output);
         long? fileSizeBytes = null;
         double? durationSeconds = null;
@@ -830,6 +830,9 @@ public partial class DownloadService
             var watchdogLock = new object();
             using var progressReporter = new OperationProgress<DownloadProgress>(p =>
             {
+                // yt-dlp's errors and warnings come with the progress, not with its output
+                if (p.State == DownloadState.Error && p.Data != null)
+                    output.ReportError(p.Data);
                 // Update download item with progress
                 if (p.State == DownloadState.PostProcessing)
                 {
@@ -1148,7 +1151,7 @@ public partial class DownloadService
             // progress for longer stops the run so the caller continues on another route from the part files.
             async Task<RunResult<string>> RunWatchedAsync(string url, OptionSet downloadOptions)
             {
-                terminal.AppendLine(LoginConfigFiles.Redact(CommandText(downloadOptions, url), login?.Secret));
+                output.ReportCommand(downloadOptions, url);
                 if (!routed || item.IsLiveRecording)
                 {
                     // Not through a route: watched for a stall when Settings → Downloads restarts stalled downloads
