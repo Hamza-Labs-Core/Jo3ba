@@ -118,6 +118,54 @@ public sealed class WholeListCheckTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelledWhilePicturesAreSaved_ShouldStillReturnWhatItFound(bool channel)
+    {
+        var id = await AddAsync(channel, wholeListRead: true);
+        using var cancel = new CancellationTokenSource();
+        var pictures = new VideoThumbnailSaver(_settings, null, _ =>
+        {
+            cancel.Cancel();
+            return new System.Net.Http.HttpClientHandler();
+        });
+        var service = new SubscriptionService(_channels, _playlists, _videos, _settings, new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                Title = "Source",
+                Entries = [new VideoData { ID = Id(1), Title = "One", Thumbnail = "https://example.invalid/one.jpg" }]
+            }))
+        }, thumbnails: pictures);
+
+        var result = channel
+            ? await service.CheckChannelForNewVideosStreamingAsync(id, _ => { }, cancel.Token)
+            : await service.CheckPlaylistForNewVideosStreamingAsync(id, _ => { }, cancel.Token);
+
+        cancel.IsCancellationRequested.Should().BeTrue();
+        result.Success.Should().BeTrue();
+        result.NewVideos.Select(v => v.Url).Should().Equal(Url(1));
+    }
+
+    [Fact]
+    public async Task PlaylistCheck_StoppedWhileItReads_ShouldLinkTheVideosItAdded()
+    {
+        var id = await AddAsync(channel: false, wholeListRead: true);
+        using var stop = new CancellationTokenSource();
+
+        var check = () => Service().CheckPlaylistForNewVideosStreamingAsync(id, line =>
+        {
+            if (line.Contains(Id(2)))
+                stop.Cancel();
+        }, stop.Token);
+
+        await check.Should().ThrowAsync<OperationCanceledException>();
+        await using var db = _factory.CreateDbContext();
+        (await db.Videos.CountAsync()).Should().Be(3);
+        (await db.PlaylistVideos.Where(p => p.PlaylistId == id).Select(p => p.Video.Url).ToListAsync()).Should().BeEquivalentTo([Url(0), Url(1), Url(2)]);
+    }
+
+    [Theory]
     [InlineData(false, 7)]
     [InlineData(true, 2 * Count)]
     public async Task BackgroundCheck_CountsTheVideosOfAllItsSources_UnlessTheyAreDownloaded(bool autoDownload, int expected)

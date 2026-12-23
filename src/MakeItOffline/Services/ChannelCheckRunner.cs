@@ -167,6 +167,9 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             _logger.LogInformation("Checking {Name} although Don't check is on: Trigger={Trigger}", name, trigger);
     }
 
+    /// <summary>A timer takes at most about 49 days, Settings a longer limit; no check runs that long.</summary>
+    private static readonly TimeSpan LongestTimer = TimeSpan.FromDays(30);
+
     private async Task<ChannelCheckRun> RunAsync(
         string name,
         CheckTrigger trigger,
@@ -220,7 +223,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         Func<string?>? countFound = run is { Limits.MaxVideos: > 0 } && (!run.Downloads || dontDownload || checkOnly) ? run.CountFound : null;
         using var timeUp = run?.TimeLeft == null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (run?.TimeLeft is { } left)
-            timeUp!.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            timeUp!.CancelAfter(left <= TimeSpan.Zero ? TimeSpan.Zero : left < LongestTimer ? left : LongestTimer);
         var checkToken = timeUp?.Token ?? cancellationToken;
         try
         {
@@ -234,12 +237,13 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
 
             // Rules decide first: skipped videos are not offered, Download matches are queued below
             var applied = result.Success ? await ApplyRulesAsync(result, source, Write).ConfigureAwait(false) : null;
-            if ((dontDownload || checkOnly) && applied is { ToDownload.Count: > 0 })
+            var cancelled = cancellationToken.IsCancellationRequested;
+            if ((dontDownload || checkOnly || cancelled) && applied is { ToDownload.Count: > 0 })
             {
-                // "Don't download", or a "Check only" schedule: what rules would queue stays offered with the other new videos instead
+                // "Don't download", a "Check only" schedule, or cancelled after the list was read: what rules would queue stays offered with the other new videos instead
                 result.NewVideos = result.NewVideos.Concat(applied.ToDownload.Select(m => m.Video)).ToList();
                 result.QueuedByRules = 0;
-                var why = dontDownload ? "Don't download is on" : "This schedule only checks";
+                var why = dontDownload ? "Don't download is on" : checkOnly ? "This schedule only checks" : "The check was cancelled";
                 Write($"  {why}: rules queue none of the {applied.ToDownload.Count} video(s) they chose");
                 _logger.LogInformation("Rules queue nothing from {Name}: {Why} ({Count} video(s) chosen)",
                     name, why, applied.ToDownload.Count);
@@ -298,7 +302,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             var note = !cancellationToken.IsCancellationRequested && run?.Reached is { } reached
                 ? $"Stopped after {reached} (limit)"
                 : "Cancelled by user";
-            var cancelled = new ChannelCheckResult { Success = false, ErrorMessage = note };
+            var stopped = new ChannelCheckResult { Success = false, ErrorMessage = note };
             terminal.Write($"[{DateTime.Now:HH:mm:ss}] {note}");
             await _onUi(() =>
             {
@@ -308,7 +312,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             _history.Complete(operation, OperationStatus.Cancelled, note);
             terminal.Finish(false);
             _logger.LogInformation("Check cancelled: {Name}, Trigger={Trigger}, Reason={Reason}", name, trigger, note);
-            return new ChannelCheckRun(operation, cancelled);
+            return new ChannelCheckRun(operation, stopped);
         }
         catch (Exception ex)
         {

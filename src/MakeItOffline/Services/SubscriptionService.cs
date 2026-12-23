@@ -2407,6 +2407,9 @@ public partial class SubscriptionService : ISubscriptionService
             Log($"[{DateTime.Now:HH:mm:ss}] {streamingNote}");
 
         var wasCancelled = false;
+        var playlistVideoIds = new List<int>();
+        var pictures = new List<(Video Video, VideoData Entry)>();
+        var linked = false;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -2452,11 +2455,9 @@ public partial class SubscriptionService : ISubscriptionService
             Log($"[{DateTime.Now:HH:mm:ss}] Total entries found: {entryList.Count}");
             Log($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
-            var playlistVideoIds = new List<int>();
             int processed = 0;
             string? stoppedBy = null;
             var files = await StartFileCheckAsync(playlist: playlist);
-            var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = await StartLimitAsync(playlist);
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
             var nested = new NestedLists(this, entryList, [0], limit, playlist.VpnRoute,
@@ -2547,6 +2548,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
+            linked = true;
             await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                 older.ReadEverything(limit.StoppedEarly || stoppedBy != null, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
@@ -2568,6 +2570,9 @@ public partial class SubscriptionService : ISubscriptionService
         {
             wasCancelled = true;
             stopwatch.Stop();
+            // Videos added before it was stopped are in the library already and belong to the playlist
+            if (!linked && playlistVideoIds.Count > 0)
+                await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
             Log($"[{DateTime.Now:HH:mm:ss}] Cancelled by user");
             _logger.LogInformation("Playlist check cancelled: {PlaylistName} (ID: {PlaylistId})", playlist.Name, playlistId);
             throw;
@@ -3052,7 +3057,8 @@ public partial class SubscriptionService : ISubscriptionService
 
     /// <summary>
     /// Gives the videos of a check that are not downloaded and have no picture yet the one the check found: videos
-    /// found now, and those an earlier check stored without one. Never fails the check.
+    /// found now, and those an earlier check stored without one. Never fails the check, also not when it is cancelled
+    /// here: the list is saved, so the check returns what it found.
     /// </summary>
     /// <param name="folderName">The folder under .thumbs for a video's picture.</param>
     /// <param name="background">Store only the address when the window can load it; a VPN source always needs the file.</param>
@@ -3100,7 +3106,12 @@ public partial class SubscriptionService : ISubscriptionService
 
             await _videoRepository.SetThumbnailsIfMissingAsync(updates);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            log?.Invoke($"[{DateTime.Now:HH:mm:ss}] Stopped while saving video pictures; the list itself was read and saved");
+            _logger.LogInformation("Saving the video pictures of a check was cancelled; the found videos are kept: Videos={Count}", found.Count);
+        }
+        catch (Exception ex)
         {
             _logger.LogWarning("Could not save the pictures of a check: Error={Error}", ex.Message);
         }

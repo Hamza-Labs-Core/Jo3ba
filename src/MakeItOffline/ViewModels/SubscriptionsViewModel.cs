@@ -2183,7 +2183,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
                             ? await RunChannelCheckForRunAsync(item.Channel!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Channel!)), limited)
                             : await RunPlaylistCheckForRunAsync(item.Playlist!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Playlist!)), limited);
                         Interlocked.Add(ref totalFound, run.Result.NewVideos.Count);
-                        if (queuer != null)
+                        // Cancelled while its pictures were saved: what it found stays offered on the operation
+                        if (queuer != null && !token.IsCancellationRequested)
                             Interlocked.Add(ref totalQueued, await QueueFoundAsync(queuer, run, item.Channel, item.Playlist, limited));
                     }
                     finally

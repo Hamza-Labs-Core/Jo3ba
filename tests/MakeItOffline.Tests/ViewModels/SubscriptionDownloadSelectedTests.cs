@@ -31,6 +31,7 @@ public class SubscriptionDownloadSelectedTests
     {
         public ConcurrentBag<int> Channels { get; } = new();
         public ConcurrentBag<int> Playlists { get; } = new();
+        public Action? Checked { get; set; }
 
         public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken)
         {
@@ -53,6 +54,7 @@ public class SubscriptionDownloadSelectedTests
         public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
         {
             Channels.Add(channelId);
+            Checked?.Invoke();
             return Task.FromResult(Found($"https://www.youtube.com/watch?v=c{channelId}"));
         }
 
@@ -125,6 +127,18 @@ public class SubscriptionDownloadSelectedTests
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=p3", DownloadPriority.Normal), Times.Once);
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
         _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=c2", It.IsAny<DownloadPriority>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadSelected_CancelledDuringACheck_ShouldQueueNothing()
+    {
+        var vm = CreateViewModel([NewChannel(1)], []);
+        _runner.Checked = () => vm.CancelCheckAllCommand.Execute(null);
+
+        await vm.DownloadSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().Equal(1);
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>()), Times.Never);
     }
 
     [Fact]

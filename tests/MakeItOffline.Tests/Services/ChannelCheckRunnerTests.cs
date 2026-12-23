@@ -352,6 +352,36 @@ public class ChannelCheckRunnerTests
     }
 
     [Fact]
+    public async Task ATimeLimitLongerThanATimerCanRun_ShouldNotFailTheCheck()
+    {
+        GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelCheckResult { Success = true });
+
+        var check = await _runner.CheckChannelAsync(7, CheckTrigger.User, new LimitedRun(new BatchLimits(MaxMinutes: 100_000), downloads: true), CancellationToken.None);
+
+        check.Result.Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CancelledAfterTheListWasRead_ShouldOfferTheVideos_AndQueueNoneOfThem()
+    {
+        using var cancel = new CancellationTokenSource();
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "Seven", Url = "u" });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                cancel.Cancel();
+                return new ChannelCheckResult { Success = true, NewVideos = [Found("v")] };
+            });
+        var queue = new Mock<IDownloadQueueManager>(MockBehavior.Strict);
+
+        var check = await RunnerWith(new AppSettings(), queue.Object).CheckChannelAsync(7, CheckTrigger.User, cancel.Token);
+
+        check.Operation.FoundVideos.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task VideosChosenByRules_ShouldJoinTheBatchOfTheRun()
     {
         var queue = new Mock<IDownloadQueueManager>();

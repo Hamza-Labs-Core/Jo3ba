@@ -380,14 +380,6 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits) =>
         AddBatchToQueueAsync(items, limits, _ => Task.CompletedTask);
 
-    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, DateTime startedUtc)
-    {
-        var batch = await OpenBatchAsync(limits, startedUtc);
-        await AddToBatchAsync(batch, items);
-        await CloseBatchAsync(batch);
-        return batch;
-    }
-
     public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst)
     {
         var batch = await OpenBatchAsync(limits, UtcNow());

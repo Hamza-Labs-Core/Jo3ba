@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
 using MakeItOffline.Tests.Helpers;
+using Channel = MakeItOffline.Avalonia.Models.Data.Channel;
 using Video = MakeItOffline.Avalonia.Models.Data.Video;
 
 namespace MakeItOffline.Tests.Services;
@@ -211,6 +212,28 @@ public sealed class BatchLimiterTests : IAsyncLifetime
         batch.Stop!.Reason.Should().Be("30 minutes");
         running.Status.Should().Be(DownloadStatus.Downloading, "running downloads finish");
         _queue.QueueItems.Should().Contain(running).And.NotContain(i => i.Url.EndsWith("t2"));
+    }
+
+    [Fact]
+    public async Task BackgroundCheck_ThatTakesLongerThanTheTimeLimit_ShouldStillDownloadWhatItFound()
+    {
+        _settings.BatchStopAfterMinutes = 30;
+        var now = DateTime.UtcNow;
+        _queue.UtcNow = () => now;
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.GetChannelByIdAsync(1)).ReturnsAsync(new Channel { Id = 1, Name = "One", Url = "u", IsSubscribed = true, AutoDownload = true });
+        subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ReturnsAsync(() =>
+        {
+            now = now.AddMinutes(45);
+            return [new Video { Id = 1, Url = "https://example.com/slow", Title = "Slow", ChannelId = 1 }];
+        });
+        using var polling = new BackgroundPollingService(subscriptions.Object, _settings,
+            new AutoDownloadService(subscriptions.Object, _queue, Mock.Of<IPlaylistRepository>(), settings: _settings));
+
+        await polling.CheckAllSubscriptionsAsync();
+        await _queue.EnforceBatchLimitsAsync();
+
+        _queue.QueueItems.Select(i => i.Url).Should().Equal("https://example.com/slow");
     }
 
     [Fact]

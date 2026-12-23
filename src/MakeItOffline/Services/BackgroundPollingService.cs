@@ -270,7 +270,6 @@ public class BackgroundPollingService : IDisposable
 
         try
         {
-            var startedUtc = DateTime.UtcNow;
             _logger.LogInformation("Background polling: Checking all subscriptions for new videos...");
 
             var newVideos = await _subscriptionService.CheckAllSubscriptionsForNewVideosAsync();
@@ -286,7 +285,7 @@ public class BackgroundPollingService : IDisposable
                 try
                 {
                     // Pass already-fetched videos to avoid duplicate subscription check
-                    queuedCount = await _autoDownloadService.QueueVideosForAutoDownloadAsync(newVideosList, startedUtc);
+                    queuedCount = await _autoDownloadService.QueueVideosForAutoDownloadAsync(newVideosList);
                     _logger.LogInformation("Auto-download: Queued {QueuedCount} videos for download", queuedCount);
                 }
                 catch (Exception autoDownloadEx)

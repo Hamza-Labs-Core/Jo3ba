@@ -51,10 +51,6 @@ public interface IDownloadQueueManager
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<string> urls, string? vpnRoute, BatchLimits limits);
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits);
 
-    /// <summary>The same for a run that began at <paramref name="startedUtc"/>, where its time limit counts from.</summary>
-    Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, DateTime startedUtc)
-        => AddBatchToQueueAsync(items, limits);
-
     /// <summary>The same, with <paramref name="addFirst"/> adding recordings to the batch before the videos.</summary>
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst);
 
