@@ -25,7 +25,7 @@ public partial class SubscriptionsViewModel
 
         try
         {
-            var converter = ConversionService ?? new SubscriptionConversionService(DbFactory, _logger);
+            var converter = ConversionService ?? new SubscriptionConversionService(DbFactory, _logger, _settings, _settingsService);
             var result = await converter.ConvertChannelToPlaylistAsync(channel.Id);
             if (!result.Success)
             {
@@ -52,7 +52,7 @@ public partial class SubscriptionsViewModel
 
         try
         {
-            var converter = ConversionService ?? new SubscriptionConversionService(DbFactory, _logger);
+            var converter = ConversionService ?? new SubscriptionConversionService(DbFactory, _logger, _settings, _settingsService);
             var result = await converter.ConvertPlaylistToChannelAsync(playlist.Id);
             if (!result.Success)
             {
