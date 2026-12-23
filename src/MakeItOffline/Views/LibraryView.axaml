@@ -1343,6 +1343,12 @@
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts2}"
                   Classes="OnAccentButton" />
+          <Button Content="{DynamicResource Loc.Action.ReloadMetadata}"
+                  Margin="0,0,6,4"
+                  Command="{Binding ReloadMetadataCommand}"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataOfSelectedTip}"
+                  Classes="OnAccentButton" />
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -1616,6 +1622,10 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                               CommandParameter="{Binding}"
                               ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                    <MenuItem Header="{DynamicResource Loc.Action.ReloadMetadata}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ReloadMetadataCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataTip}" />
                     <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                               CommandParameter="{Binding}"
@@ -2266,6 +2276,10 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                      <MenuItem Header="{DynamicResource Loc.Action.ReloadMetadata}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ReloadMetadataCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataTip}" />
                       <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                                 CommandParameter="{Binding}"

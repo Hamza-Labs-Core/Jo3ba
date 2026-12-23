@@ -306,6 +306,7 @@ public sealed record VideoMetadataUpdate
     public long? LikeCount { get; init; }
     public int? AgeLimit { get; init; }
     public long? ExpectedFileSizeBytes { get; init; }
+    public long? FileSizeBytes { get; init; }
     public string? ThumbnailUrl { get; init; }
     public string? ThumbnailFilePath { get; init; }
     public IReadOnlyList<string> CompanionFiles { get; init; } = [];

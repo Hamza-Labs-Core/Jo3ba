@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -324,9 +325,23 @@ public partial class LibraryViewModel
         }
     }
 
-    /// <summary>Refresh metadata of one video (its menu) or of the selected videos (the toolbar).</summary>
+    /// <summary>Refresh metadata of one video (its menu) or of the selected videos (the toolbar), from the site.</summary>
     [RelayCommand]
-    private async Task RefreshMetadataAsync(Video? video)
+    private Task RefreshMetadataAsync(Video? video) => UpdateMetadataAsync(video, async (refresh, ids, title) =>
+    {
+        var result = await refresh.RefreshAsync(ids, title);
+        return (result.Details, result.Failed > 0);
+    });
+
+    /// <summary>The same from the files saved with the videos, for when the site is out of reach or no longer has them.</summary>
+    [RelayCommand]
+    private Task ReloadMetadataAsync(Video? video) => UpdateMetadataAsync(video, async (refresh, ids, title) =>
+    {
+        var result = await refresh.ReloadFromFilesAsync(ids, title);
+        return (result.Details, result.NotReloaded > 0);
+    });
+
+    private async Task UpdateMetadataAsync(Video? video, Func<IMetadataRefreshService, IReadOnlyList<int>, string, Task<(string Details, bool IsError)>> update)
     {
         var ids = video != null ? [video.Id] : SelectedVideos.Select(v => v.Id).ToList();
         if (ids.Count == 0 || IsRefreshingMetadata)
@@ -346,10 +361,10 @@ public partial class LibraryViewModel
         try
         {
             var title = ids.Count == 1 && video != null ? video.Title : $"{ids.Count} videos";
-            var result = await refresh.RefreshAsync(ids, title);
+            var (details, isError) = await update(refresh, ids, title);
             if (video == null)
                 SelectedVideos.Clear();
-            ShowResult(result.Details, isError: result.Failed > 0);
+            ShowResult(details, isError: isError);
         }
         catch (Exception ex)
         {

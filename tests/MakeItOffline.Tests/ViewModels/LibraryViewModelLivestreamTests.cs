@@ -218,4 +218,24 @@ public sealed class LibraryViewModelLivestreamTests : IDisposable, IAsyncLifetim
         _refresh.Verify(r => r.RefreshAsync(It.Is<IReadOnlyList<int>>(ids => ids.Count == 2), "2 videos", It.IsAny<CancellationToken>()), Times.Once);
         _viewModel.SelectedVideos.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task ReloadMetadata_ShouldReadTheFilesOfOneVideoOrOfTheSelection()
+    {
+        _refresh.Setup(r => r.ReloadFromFilesAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MetadataReloadResult(1, 1, ["[1/2] Reloaded: a"]));
+
+        await _viewModel.ReloadMetadataCommand.ExecuteAsync(Stream(VideoLiveStatus.NotLive));
+
+        _refresh.Verify(r => r.ReloadFromFilesAsync(It.Is<IReadOnlyList<int>>(ids => ids.Count == 1 && ids[0] == 7), "A stream", It.IsAny<CancellationToken>()), Times.Once);
+        _viewModel.ActionResult.Should().StartWith("Reloaded 1, 1 not reloaded").And.Contain("Reloaded: a");
+
+        _viewModel.SelectedVideos.Add(new Video { Id = 1, Url = "a", Title = "a" });
+        _viewModel.SelectedVideos.Add(new Video { Id = 2, Url = "b", Title = "b" });
+        await _viewModel.ReloadMetadataCommand.ExecuteAsync(null);
+
+        _refresh.Verify(r => r.ReloadFromFilesAsync(It.Is<IReadOnlyList<int>>(ids => ids.Count == 2), "2 videos", It.IsAny<CancellationToken>()), Times.Once);
+        _refresh.Verify(r => r.RefreshAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _viewModel.SelectedVideos.Should().BeEmpty();
+    }
 }

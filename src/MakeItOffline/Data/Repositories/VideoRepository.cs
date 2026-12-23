@@ -1351,6 +1351,7 @@ public partial class VideoRepository : IVideoRepository
         video.LikeCount = update.LikeCount ?? video.LikeCount;
         video.AgeLimit = update.AgeLimit ?? video.AgeLimit;
         video.ExpectedFileSizeBytes = update.ExpectedFileSizeBytes ?? video.ExpectedFileSizeBytes;
+        video.FileSizeBytes = update.FileSizeBytes ?? video.FileSizeBytes;
         video.ThumbnailUrl = update.ThumbnailUrl ?? video.ThumbnailUrl;
         video.ThumbnailFilePath = update.ThumbnailFilePath ?? video.ThumbnailFilePath;
         if (update.Note != null)
