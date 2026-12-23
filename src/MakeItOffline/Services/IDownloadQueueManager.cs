@@ -15,6 +15,16 @@ public interface IDownloadQueueManager
 
     /// <summary>A download finished or failed for good (not paused, cancelled or about to be retried).</summary>
     event EventHandler<DownloadItem>? DownloadEnded;
+
+    /// <summary>
+    /// A download was cancelled or skipped, so nothing came of it. Apart from <see cref="DownloadEnded"/>, which tells
+    /// the user about results.
+    /// </summary>
+    event EventHandler<DownloadItem>? DownloadCancelled
+    {
+        add { }
+        remove { }
+    }
     int MaxConcurrentDownloads { get; set; }
     int ActiveDownloadCount { get; }
 

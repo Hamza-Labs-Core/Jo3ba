@@ -149,7 +149,7 @@ public partial class SubscriptionsViewModel
             ScanFilesResult = DescribeScan(name, result);
             _logger.LogInformation("File scan of {What} finished: Success={Success}, Matched={Matched}, Added={Added}, NotFound={NotFound}",
                 name ?? "everything", result.Success, result.MatchedVideos, result.AddedVideos, result.NotFound);
-            if (result.MatchedVideos > 0 || result.AddedVideos > 0)
+            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0)
             {
                 await LoadSubscriptionsAsync();
                 await LoadStatsAsync();
@@ -197,6 +197,9 @@ public partial class SubscriptionsViewModel
             parts.Add($"{result.MatchedVideos:N0} found on disk and marked downloaded, {result.NotFound:N0} not found");
         if (result.AddedVideos > 0)
             parts.Add(Loc.F("Subscriptions.FilesAddedAsNewVideos", result.AddedVideos));
+        if (result.UncertainFiles.Count > 0)
+            parts.Add(Loc.F("Subscriptions.FilesNotAddedUncertain", result.UncertainFiles.Count,
+                string.Join(", ", result.UncertainFiles.Take(3).Select(System.IO.Path.GetFileName)) + (result.UncertainFiles.Count > 3 ? ", …" : string.Empty)));
         if (result.ThumbnailsMatched > 0)
             parts.Add($"{result.ThumbnailsMatched:N0} thumbnails added");
         if (result.UnfinishedFilesSkipped > 0)

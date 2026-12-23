@@ -8,7 +8,7 @@ namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
 /// Runs auto-delete once the downloads are done (<see cref="AppSettings.AutoDeleteAfterDownloads"/>), like Tartube's
-/// "After every download operation": after a download ends and nothing is queued or downloading any more.
+/// "After every download operation": after a download ends, also a cancelled one, and nothing is queued or downloading any more.
 /// </summary>
 public sealed class AutoDeleteAfterDownloads : IDisposable
 {
@@ -31,6 +31,7 @@ public sealed class AutoDeleteAfterDownloads : IDisposable
         _run = run;
         _delay = delay ?? Task.Delay;
         _queue.DownloadEnded += OnDownloadEnded;
+        _queue.DownloadCancelled += OnDownloadEnded;
     }
 
     private bool IsOn => _settings.AutoDeleteEnabled && _settings.AutoDeleteAfterDownloads;
@@ -74,5 +75,9 @@ public sealed class AutoDeleteAfterDownloads : IDisposable
         }
     }
 
-    public void Dispose() => _queue.DownloadEnded -= OnDownloadEnded;
+    public void Dispose()
+    {
+        _queue.DownloadEnded -= OnDownloadEnded;
+        _queue.DownloadCancelled -= OnDownloadEnded;
+    }
 }

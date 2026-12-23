@@ -150,17 +150,18 @@ public class PlaylistInfoService : IPlaylistInfoService
             else
             {
                 stopwatch.Stop();
-                _logger.LogWarning("Failed to fetch playlist videos: URL={Url}, Duration={Duration}ms",
-                    playlistUrl, stopwatch.ElapsedMilliseconds);
-                return new List<PlaylistVideoEntry>();
+                var error = string.Join(" ", YtDlpOutput.GetErrors(result.ErrorOutput)).Trim();
+                _logger.LogWarning("Failed to fetch playlist videos: URL={Url}, Duration={Duration}ms, Error={Error}",
+                    playlistUrl, stopwatch.ElapsedMilliseconds, error);
+                throw new PlaylistReadException(error);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not PlaylistReadException)
         {
             stopwatch.Stop();
             _logger.LogError(ex, "Exception while fetching playlist videos: URL={Url}, Duration={Duration}ms",
                 playlistUrl, stopwatch.ElapsedMilliseconds);
-            return new List<PlaylistVideoEntry>();
+            throw new PlaylistReadException(ex.Message, ex);
         }
     }
 }

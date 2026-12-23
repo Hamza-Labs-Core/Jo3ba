@@ -374,6 +374,25 @@ public class QueueViewModelTests
         viewModel.PlaylistNote.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task DownloadPlaylist_WhenItCannotBeRead_ShouldSaySo(bool withRange, bool throws)
+    {
+        var (viewModel, runner, queued) = await PlaylistWithProfileAsync(new() { Id = 9, Name = "Some", PlaylistItems = withRange ? "1-3" : null }, listed: 2);
+        runner.FetchHandler = (_, _, _) => throws
+            ? throw new System.IO.IOException("no yt-dlp")
+            : Task.FromResult(new YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>(false, ["ERROR: no connection"], null!));
+
+        await viewModel.DownloadPlaylistCommand.ExecuteAsync(null);
+
+        queued.Should().BeEmpty();
+        viewModel.IsAddUrlDialogOpen.Should().BeTrue();
+        viewModel.PlaylistNote.Should().StartWith("The playlist could not be read");
+    }
+
     [Fact]
     public async Task AddUrlCommand_WhenEmpty_ShouldNotCallQueueManager()
     {

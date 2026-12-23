@@ -133,10 +133,9 @@ public sealed class FileScannerAddingTests : IDisposable
     }
 
     [Fact]
-    public async Task AFileWithoutInfoJson_IsAddedFromItsNameAndDate()
+    public async Task AFileWithoutInfoJson_IsAddedFromItsName()
     {
-        var date = new DateTime(2019, 5, 6, 12, 0, 0);
-        File.SetLastWriteTime(Write("A talk [dQw4w9WgXcQ].mp4"), date);
+        File.SetLastWriteTime(Write("A talk [dQw4w9WgXcQ].mp4"), new DateTime(2019, 5, 6, 12, 0, 0));
         Write("A film [Documentary].mp4");
         Write("Broken.mp4");
         Write("Broken.info.json", "{ not json");
@@ -147,7 +146,7 @@ public sealed class FileScannerAddingTests : IDisposable
 
         var videos = (await VideosAsync()).ToDictionary(v => v.Title);
         videos["A talk"].Url.Should().Be("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-        videos["A talk"].UploadDate.Should().Be(date.Date);
+        videos["A talk"].UploadDate.Should().BeNull("the file's date is not the day the video came out");
         videos["A film [Documentary]"].Url.Should().BeEmpty("a word in brackets is not an ID");
         videos["Broken"].Url.Should().BeEmpty();
         videos["Song"].Description.Should().Be("Words of the song");

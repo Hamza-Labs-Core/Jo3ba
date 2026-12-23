@@ -249,7 +249,7 @@ public sealed class CustomDownloadRunner
             liveChosen = [];
         }
 
-        await QueueAsync(liveChosen, targets.Videos.Where(v => !v.IsWaitingLivestream).Select(v => new PendingDownload(v.Url, null, null)), null)
+        await QueueAsync(liveChosen, targets.Videos.Where(v => !v.IsWaitingLivestream && !string.IsNullOrWhiteSpace(v.Url)).Select(v => new PendingDownload(v.Url, null, null)), null)
             .ConfigureAwait(false);
 
         var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded)

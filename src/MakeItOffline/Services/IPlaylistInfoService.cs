@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +26,7 @@ public interface IPlaylistInfoService
     /// <param name="playlistUrl">The playlist URL</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>List of video entries in the playlist</returns>
+    /// <exception cref="PlaylistReadException">The playlist could not be read, which is not an empty playlist.</exception>
     Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, CancellationToken cancellationToken = default);
     Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string vpnRoute, CancellationToken cancellationToken = default);
 
@@ -32,6 +34,9 @@ public interface IPlaylistInfoService
     Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, PlaylistRange range, PlaylistOrder order,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>yt-dlp could not read a playlist.</summary>
+public sealed class PlaylistReadException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
 /// Basic information about a playlist

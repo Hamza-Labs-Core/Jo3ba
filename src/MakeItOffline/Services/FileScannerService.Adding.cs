@@ -55,20 +55,27 @@ public partial class FileScannerService
     /// <summary>What an .info.json says about its video.</summary>
     internal sealed record FileDetails(
         string? Id, string? Url, string? Title, string? Uploader, DateTime? UploadDate, TimeSpan? Duration, string? Description,
-        string? ThumbnailUrl, string? Timestamps);
+        string? ThumbnailUrl, string? Timestamps, string? Site = null)
+    {
+        /// <summary>What tells the video from every other: its address, else its ID together with the site. An ID alone does not.</summary>
+        public string? Key =>
+            Url != null ? SubscriptionEntries.KeyOf(Url) : Id != null && Site != null ? $"{Site}:{Id}" : null;
+    }
 
     private sealed record Source(int Id, bool IsPlaylist, int? ChannelId, string Name, string? Folder, string Url, bool IsFavorite);
 
-    private sealed record KnownVideo(string Url, string? Id, string Title, int? ChannelId, string? FilePath);
+    private sealed record KnownVideo(string Url, string? Id, string Title, int? ChannelId, string? FilePath, bool IsQueued = false);
 
     /// <summary>The unmatched files as new videos: those of the scope's channel or playlist, or of every folder.</summary>
     private async Task AddNewVideosAsync(
         DiskFiles disk, FileScanScope scope, NewVideoFiles adding, IReadOnlyList<string> roots, HashSet<string> claimed,
+        List<Video> waiting, NameFormats formats, LeftOutFolders leaveOut, Func<string?, string?> fullPath,
         ChannelFileFolders channelFolders, FileScanResult result, IProgress<FileScanProgress>? progress, CancellationToken cancellationToken)
     {
         var owners = await FolderOwners.LoadAsync(_context, scope, adding, roots, cancellationToken);
-        var known = await KnownVideos.LoadAsync(_context, _rule, channelFolders, claimed, roots[0], cancellationToken);
-        var leaveOut = await LeftOutFolders.LoadAsync(_context, adding, disk, cancellationToken);
+        var known = await KnownVideos.LoadAsync(_context, _rule, channelFolders, claimed, formats, fullPath, cancellationToken);
+        var waitingAt = waiting.Where(v => v.Url.Length > 0 && v.ClipOfVideoId == null)
+            .DistinctBy(v => SubscriptionEntries.KeyOf(v.Url)).ToDictionary(v => SubscriptionEntries.KeyOf(v.Url), StringComparer.Ordinal);
 
         var candidates = new List<(DiskVideo File, Source? Owner)>();
         int shared = 0, leftOut = 0;
@@ -93,7 +100,10 @@ public partial class FileScannerService
         _logger?.LogInformation("File scan: {Count} files match no video. Not looked at: {Shared} in a folder of several channels or playlists, {LeftOut} temporary files or files made from a video",
             candidates.Count, shared, leftOut);
 
-        var ambiguous = 0;
+        // Every save would look through all the loaded videos for changes; one that is linked below is taken back
+        _context.ChangeTracker.Clear();
+        var uncertain = new List<string>();
+        var copies = 0;
         foreach (var batch in candidates.Chunk(AddBatchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -103,21 +113,36 @@ public partial class FileScannerService
                 i => details[i] = disk.InfoJsonFor(batch[i].File.Path) is { } info ? ReadDetails(info) : null);
 
             var added = new List<(Video Video, Source? Owner)>();
+            var linked = false;
             for (var i = 0; i < batch.Length; i++)
             {
                 var (file, owner) = batch[i];
                 try
                 {
                     var video = NewVideo(file, owner, details[i], disk);
-                    var id = details[i]?.Id ?? DuplicateDetectionService.ExtractId(video.Url);
-                    if (known.Has(file, id, video.Url))
+                    var key = video.Url.Length > 0 ? SubscriptionEntries.KeyOf(video.Url) : details[i]?.Key;
+                    if (key != null && waitingAt.Remove(key, out var own))
                     {
-                        ambiguous++;
+                        _context.Attach(own);
+                        LinkFound(own, file.Path, disk, claimed, result);
+                        result.MatchedById++;
+                        linked = true;
                         continue;
                     }
 
-                    known.Add(video, id);
-                    added.Add((video, owner));
+                    switch (known.Find(file, key, video.Url, details[i]?.Id))
+                    {
+                        case FileIs.Known:
+                            copies++;
+                            break;
+                        case FileIs.Uncertain:
+                            uncertain.Add(file.Path);
+                            break;
+                        default:
+                            known.Add(video, key);
+                            added.Add((video, owner));
+                            break;
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -127,6 +152,8 @@ public partial class FileScannerService
             }
 
             await owners.MarkFavoritesAsync(_context, added, cancellationToken);
+            if (linked && added.Count == 0)
+                await _context.SaveChangesAsync(cancellationToken);
             await SaveNewAsync(added, cancellationToken);
             foreach (var (video, owner) in added)
             {
@@ -147,8 +174,11 @@ public partial class FileScannerService
             });
         }
 
-        if (ambiguous > 0)
-            _logger?.LogInformation("File scan: {Count} files not added, a video of the library has the same ID, address or title", ambiguous);
+        result.UncertainFiles = uncertain;
+        if (copies > 0)
+            _logger?.LogInformation("File scan: {Count} files not added, a video of the library has the same ID or address", copies);
+        foreach (var file in uncertain)
+            _logger?.LogInformation("File scan: not added, it may be a video of the library that waits for its file: {Path}", file);
     }
 
     /// <summary>Saves the videos in one go, with those of a playlist at its end.</summary>
@@ -186,7 +216,6 @@ public partial class FileScannerService
     private static Video NewVideo(DiskVideo file, Source? owner, FileDetails? details, DiskFiles disk)
     {
         var name = Path.GetFileNameWithoutExtension(file.Path);
-        var written = File.GetLastWriteTime(file.Path);
         var idInName = details?.Id == null && (string.IsNullOrEmpty(owner?.Url) || DownloadService.IsYouTube(owner.Url)) ? ClearYouTubeId(name) : null;
         var title = details?.Title ?? (idInName != null ? YouTubeIdInName.Replace(name, string.Empty) : name);
         var video = new Video
@@ -199,8 +228,8 @@ public partial class FileScannerService
             Description = details?.Description ?? ReadDescription(file.Path),
             ThumbnailUrl = details?.ThumbnailUrl,
             Timestamps = details?.Timestamps,
-            // yt-dlp can give the file the upload date; Tartube takes the file's date too
-            UploadDate = details?.UploadDate ?? written.Date,
+            // The file's own date is no upload date: auto-delete would count from it
+            UploadDate = details?.UploadDate ?? DateOf(name),
             ChannelId = owner is { IsPlaylist: true } ? owner.ChannelId : owner?.Id,
             IsFavorite = owner?.IsFavorite == true,
             CreatedAt = DateTime.UtcNow
@@ -265,10 +294,15 @@ public partial class FileScannerService
         // Tartube takes this ending off, which YouTube puts on some addresses
         if (url?.IndexOf("&has_verified=", StringComparison.Ordinal) is > 0 and var ending)
             url = url[..ending];
+        if (url != null)
+            url = SubscriptionEntries.WithoutSmuggledPart(url);
+        var site = (Text("extractor_key") ?? Text("extractor"))?.ToLowerInvariant();
+        if (!SubscriptionUrls.IsWebAddress(url) && site == "youtube" && Text("id") is { } videoId)
+            url = SubscriptionEntries.YouTubeWatchUrl + videoId;
         return new FileDetails(
             Text("id"), SubscriptionUrls.IsWebAddress(url) ? url : null, Text("title"), Text("uploader") ?? Text("channel"),
             VideoComments.ReadUploadDate(bytes.Span), duration, description, SubscriptionUrls.IsWebAddress(Text("thumbnail")) ? Text("thumbnail") : null,
-            stamps.Count > 0 ? VideoTimestamps.Serialize(stamps) : null);
+            stamps.Count > 0 ? VideoTimestamps.Serialize(stamps) : null, site);
     }
 
     /// <summary>The name of the finished file an unfinished one will become, without its extension.</summary>
@@ -287,6 +321,18 @@ public partial class FileScannerService
         return stem;
     }
 
+    /// <summary>What the library says about a file no video has.</summary>
+    private enum FileIs
+    {
+        New,
+
+        /// <summary>A copy, another format or the unfinished file of a video the library has.</summary>
+        Known,
+
+        /// <summary>Maybe the file of a video that waits for one, or a copy: its title says so, but not for certain.</summary>
+        Uncertain
+    }
+
     /// <summary>The videos and running downloads the library has, to tell a new file from one of theirs.</summary>
     private sealed class KnownVideos
     {
@@ -294,52 +340,53 @@ public partial class FileScannerService
         private readonly ChannelFileFolders _channelFolders;
         private readonly HashSet<string> _files;
         private readonly HashSet<string> _stems = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _finishing = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _urls = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
+        private readonly TitleIndex<KnownVideo> _titlesInNames = new();
+        private readonly NameFormats _formats;
         private readonly Dictionary<string, List<KnownVideo>> _titles = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<KnownVideo>> _partialTitles = new(StringComparer.OrdinalIgnoreCase);
 
-        private KnownVideos(FileMatchRule rule, ChannelFileFolders channelFolders, HashSet<string> files) =>
-            (_rule, _channelFolders, _files) = (rule, channelFolders, files);
+        private KnownVideos(FileMatchRule rule, ChannelFileFolders channelFolders, HashSet<string> files, NameFormats formats) =>
+            (_rule, _channelFolders, _files, _formats) = (rule, channelFolders, files, formats);
 
         public static async Task<KnownVideos> LoadAsync(
-            MakeItOfflineDbContext context, FileMatchRule rule, ChannelFileFolders channelFolders, HashSet<string> claimed, string firstRoot,
-            CancellationToken cancellationToken)
+            MakeItOfflineDbContext context, FileMatchRule rule, ChannelFileFolders channelFolders, HashSet<string> claimed, NameFormats formats,
+            Func<string?, string?> fullPath, CancellationToken cancellationToken)
         {
-            var known = new KnownVideos(rule, channelFolders, claimed);
-            var videos = await context.Videos.AsNoTracking()
-                .Select(v => new { v.Url, v.Title, v.ChannelId, v.FilePath, v.ArchivePath, v.ClipOfVideoId })
-                .ToListAsync(cancellationToken);
-            foreach (var video in videos)
-            {
-                var path = FullPath(video.FilePath, firstRoot);
-                known.AddFile(path);
-                known.AddFile(FullPath(video.ArchivePath, firstRoot));
-                // A clip has its video's address, but is not that video
-                if (video.ClipOfVideoId == null && !video.Url.Contains("#clip=", StringComparison.Ordinal))
-                    known.Add(new KnownVideo(video.Url, DuplicateDetectionService.ExtractId(video.Url), video.Title, video.ChannelId, path));
-            }
-
-            // A download that just finished its file is in the queue until the library has it
+            var known = new KnownVideos(rule, channelFolders, claimed, formats);
+            // The queue first: a download that finishes meanwhile is then in one of the two
             var queued = await context.DownloadQueue.AsNoTracking()
                 .Where(q => q.Status != DownloadStatus.Complete && q.Status != DownloadStatus.Failed && q.Status != DownloadStatus.Cancelled)
                 .Select(q => new { q.Url, q.Title })
                 .ToListAsync(cancellationToken);
             foreach (var item in queued)
-                known.Add(new KnownVideo(item.Url, DuplicateDetectionService.ExtractId(item.Url), item.Title ?? string.Empty, null, null));
-            return known;
-        }
+                known.Add(new KnownVideo(item.Url, DuplicateDetectionService.ExtractId(item.Url), item.Title ?? string.Empty, null, null, IsQueued: true));
 
-        private static string? FullPath(string? path, string firstRoot)
-        {
-            try
+            var videos = await context.Videos.AsNoTracking()
+                .Select(v => new { v.Url, v.Title, v.OriginalTitle, v.ChannelId, v.FilePath, v.PartialFilePath, v.ArchivePath, v.ClipOfVideoId, v.Status })
+                .ToListAsync(cancellationToken);
+            foreach (var video in videos)
             {
-                return VideoPlayerService.ResolveVideoFilePath(path, firstRoot) is { } resolved ? Path.GetFullPath(resolved) : null;
+                var path = fullPath(video.FilePath);
+                known.AddFile(path);
+                known.AddFile(fullPath(video.ArchivePath));
+                // The name its download is about to finish under
+                if (fullPath(video.PartialFilePath) is { } partial)
+                {
+                    known._stems.Add(UnfinishedStem(partial));
+                    // Unfinished files can have a folder of their own, which the finished one leaves
+                    if (video.Status == DownloadStatus.Downloading)
+                        known._finishing.Add(Path.GetFileName(UnfinishedStem(partial)));
+                }
+
+                // A clip has its video's address, but is not that video
+                if (video.ClipOfVideoId == null && !video.Url.Contains("#clip=", StringComparison.Ordinal))
+                    known.Add(new KnownVideo(video.Url, DuplicateDetectionService.ExtractId(video.Url), video.OriginalTitle ?? video.Title, video.ChannelId, path));
             }
-            catch (ArgumentException)
-            {
-                return null;
-            }
+
+            return known;
         }
 
         private static string Stem(string path) => Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path));
@@ -357,7 +404,8 @@ public partial class FileScannerService
             if (video.Id != null)
                 _ids.Add(video.Id);
             if (!string.IsNullOrWhiteSpace(video.Url))
-                _urls.Add(video.Url);
+                _keys.Add(SubscriptionEntries.KeyOf(video.Url));
+            _titlesInNames.Add(video.Title, video);
             var title = NormalizeForMatching(video.Title);
             if (title.Length == 0)
                 return;
@@ -373,40 +421,62 @@ public partial class FileScannerService
             return list;
         }
 
-        /// <summary>A video this scan adds: only its file, ID and address count, so files of the same name are all added.</summary>
-        public void Add(Video video, string? id)
+        /// <summary>A video this scan adds: only its file and address count, so files of the same name are all added.</summary>
+        public void Add(Video video, string? key)
         {
             AddFile(video.FilePath);
-            if (id != null)
-                _ids.Add(id);
-            if (!string.IsNullOrEmpty(video.Url))
-                _urls.Add(video.Url);
+            if (key != null)
+                _keys.Add(key);
         }
 
         /// <summary>Whether a video has this file, or the same video in another format ("Talk.mp3" beside "Talk.mp4").</summary>
-        public bool HasFile(string file) => _files.Contains(file) || _stems.Contains(Stem(file));
+        public bool HasFile(string file) => _files.Contains(file) || _stems.Contains(Stem(file)) || _finishing.Contains(Path.GetFileNameWithoutExtension(file));
 
         /// <summary>
-        /// Whether the library has the video of this file: by its ID or address, or by its title when a video of that
+        /// Whether the library has the video of this file: certainly by its address, maybe by its title when a video of that
         /// title still waits for its file (the scan could not tell which one it is) or has a copy in the same folder.
         /// </summary>
-        public bool Has(DiskVideo file, string? id, string url)
+        /// <param name="file">The file.</param>
+        /// <param name="key">What tells its video from every other, when the file says so.</param>
+        /// <param name="url">Its address, empty when unknown.</param>
+        /// <param name="id">The ID in its .info.json.</param>
+        public FileIs Find(DiskVideo file, string? key, string url, string? id)
         {
-            if (HasFile(file.Path) || (id != null && _ids.Contains(id)) || (file.Id != null && _ids.Contains(file.Id)) || (url.Length > 0 && _urls.Contains(url)))
-                return true;
+            if (HasFile(file.Path) || (key != null && _keys.Contains(key)))
+                return FileIs.Known;
+            // An ID without its site can be another site's
+            if (key == null && ((id ?? file.Id) is { } alone && _ids.Contains(alone)))
+                return FileIs.Uncertain;
 
+            var stem = Path.GetFileNameWithoutExtension(file.Path);
             var sameTitle = _titles.GetValueOrDefault(file.Name) ?? [];
-            var withoutId = NormalizeForMatching(NameEndsInBrackets.Replace(Path.GetFileNameWithoutExtension(file.Path), string.Empty));
+            var withoutId = NormalizeForMatching(NameEndsInBrackets.Replace(stem, string.Empty));
             if (!withoutId.Equals(file.Name, StringComparison.OrdinalIgnoreCase))
                 sameTitle = [.. sameTitle, .. _titles.GetValueOrDefault(withoutId) ?? []];
-            if (sameTitle.Any(v => Fits(v) && (!HasItsFile(v) || SameFolder(v))))
-                return true;
-            return _rule.IsPartial && _rule.KeyOf(file.Name) is { } key && _partialTitles.TryGetValue(key, out var similar) &&
-                   similar.Any(v => Fits(v) && !HasItsFile(v));
+            foreach (var video in sameTitle.Where(Fits))
+            {
+                if (video.IsQueued)
+                    return FileIs.Known;
+                if (!HasItsFile(video) || SameFolder(video))
+                    return FileIs.Uncertain;
+            }
+
+            if (_rule.IsPartial && _rule.KeyOf(file.Name) is { } part && _partialTitles.TryGetValue(part, out var similar) &&
+                similar.Any(v => Fits(v) && !HasItsFile(v)))
+                return FileIs.Uncertain;
+
+            return _titlesInNames.In(stem, _formats.CutsTitles)
+                .Any(t => Fits(t.Item) && _formats.MayName(file.Path, t.Where) && !HasItsFile(t.Item))
+                ? FileIs.Uncertain
+                : FileIs.New;
 
             bool Fits(KnownVideo video) =>
-                (id != null && video.Id != null ? id == video.Id : url.Length == 0 || string.IsNullOrWhiteSpace(video.Url) || url == video.Url) &&
+                (url.Length == 0 || string.IsNullOrWhiteSpace(video.Url) || IsMaybeIn(video.Url)) &&
                 (video.ChannelId == null || !_channelFolders.BelongsToAnotherChannel(file.Path, video.ChannelId.Value));
+            // A site can list a video under another address than its page has, but with the same ID in it
+            bool IsMaybeIn(string other) =>
+                key == SubscriptionEntries.KeyOf(other) ||
+                (id is { Length: > 3 } && DuplicateDetectionService.ExtractId(other) == null && other.Contains(id, StringComparison.Ordinal));
             bool SameFolder(KnownVideo video) =>
                 string.Equals(Path.GetDirectoryName(video.FilePath), Path.GetDirectoryName(file.Path), StringComparison.OrdinalIgnoreCase);
         }
@@ -417,6 +487,9 @@ public partial class FileScannerService
     /// <summary>Files that are not videos of their own: temporary videos, unfinished downloads, and files the app made from a video.</summary>
     private sealed class LeftOutFolders
     {
+        /// <summary>The end of the folder yt-dlp puts chapters in (<see cref="DownloadService.ChapterFileTemplate"/>).</summary>
+        private static readonly string ChaptersFolder = " - chapters" + Path.DirectorySeparatorChar;
+
         private readonly List<string> _folders = [];
         private readonly List<string> _subFolders = [];
         private readonly HashSet<string> _unfinished;
@@ -430,7 +503,7 @@ public partial class FileScannerService
         }
 
         public static async Task<LeftOutFolders> LoadAsync(
-            MakeItOfflineDbContext context, NewVideoFiles adding, DiskFiles disk, CancellationToken cancellationToken)
+            MakeItOfflineDbContext context, NewVideoFiles adding, NameFormats formats, DiskFiles disk, CancellationToken cancellationToken)
         {
             var left = new LeftOutFolders(disk);
             foreach (var folder in adding.LibraryFolders)
@@ -439,16 +512,22 @@ public partial class FileScannerService
                 left._folders.Add(Path.GetFullPath(Path.Combine(folder, VideoCutPlan.SharedFolderName)));
             }
 
-            // yt-dlp's folder for unfinished files (Settings → Downloads → File names, a profile's or a channel's)
-            var profiles = await context.DownloadProfiles.AsNoTracking().ToListAsync(cancellationToken);
-            var channels = await context.Channels.AsNoTracking().Where(c => c.FileNames != null).Select(c => c.FileNames).ToListAsync(cancellationToken);
-            var rules = profiles.Select(p => p.GetFileNameRules()).Concat(channels.Select(FileNameRules.FromJson)).Append(adding.FileNames);
-            foreach (var folder in rules.Select(r => r?.NormalizedFolders()?.GetValueOrDefault(FileTypeNames.Temporary)).OfType<string>().Distinct())
+            // yt-dlp's folder for unfinished files (Settings → Downloads → File names, a profile's, a channel's or a playlist's)
+            var folders = formats.Set.Select(r => r.NormalizedFolders()?.GetValueOrDefault(FileTypeNames.Temporary)).ToList();
+            // Chapters have a folder of their own only with whole names; otherwise they are in "Talk - chapters" in it
+            folders.AddRange(formats.Set.Where(r => r.ExactTypeNames && r.NormalizedTemplates()?.ContainsKey("chapter") == true)
+                .Select(r => r.NormalizedFolders()?.GetValueOrDefault("chapter")));
+            var sources = adding.LibraryFolders
+                .Concat(await context.Channels.AsNoTracking().Where(c => c.DownloadFolder != null).Select(c => c.DownloadFolder!).ToListAsync(cancellationToken))
+                .Concat(await context.Playlists.AsNoTracking().Where(p => p.DownloadFolder != null).Select(p => p.DownloadFolder!).ToListAsync(cancellationToken))
+                .Where(f => !string.IsNullOrWhiteSpace(f)).Select(Path.GetFullPath).ToList();
+            foreach (var folder in folders.OfType<string>().Distinct())
             {
-                if (Path.IsPathFullyQualified(folder))
-                    left._folders.Add(Path.GetFullPath(folder));
-                else
+                if (!Path.IsPathFullyQualified(folder))
                     left._subFolders.Add(Path.DirectorySeparatorChar + folder.Replace('/', Path.DirectorySeparatorChar).Trim(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar);
+                // A folder that also holds videos is not left out as a whole
+                else if (!sources.Any(s => LibraryFolderRepair.IsInside(s, Path.GetFullPath(folder))))
+                    left._folders.Add(Path.GetFullPath(folder));
             }
 
             return left;
@@ -463,6 +542,9 @@ public partial class FileScannerService
                 CompanionFilePlacer.IsSubFolderName(Path.GetFileName(folder)) || _folders.Any(f => LibraryFolderRepair.IsInside(folder, f)))
                 return true;
             if (_subFolders.Any(f => (folder + Path.DirectorySeparatorChar).Contains(f, StringComparison.OrdinalIgnoreCase)))
+                return true;
+            // The parts of a video split by its chapters
+            if ((folder + Path.DirectorySeparatorChar).Contains(ChaptersFolder, StringComparison.OrdinalIgnoreCase))
                 return true;
             // "Talk (live recording).mp4" goes with "Talk.mp4", and "Talk_converted.mp4" was made from it
             var owner = LiveRecordingFiles.OwnerName(name) ?? (name.EndsWith("_converted", StringComparison.Ordinal) ? name[..^"_converted".Length] : null);
@@ -479,12 +561,13 @@ public partial class FileScannerService
     {
         private readonly Dictionary<string, List<Source>> _own = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<Source>> _named = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _libraries = [];
         private readonly Dictionary<string, (Source? Owner, bool Shared)> _answers = new(StringComparer.OrdinalIgnoreCase);
 
         public static async Task<FolderOwners> LoadAsync(
             MakeItOfflineDbContext context, FileScanScope scope, NewVideoFiles adding, IReadOnlyList<string> roots, CancellationToken cancellationToken)
         {
-            var owners = new FolderOwners();
+            var owners = new FolderOwners { _libraries = adding.LibraryFolders.Select(Clean).ToHashSet(StringComparer.OrdinalIgnoreCase) };
             var channels = await context.Channels.AsNoTracking()
                 .Select(c => new { c.Id, c.Name, c.DownloadFolder, c.Url, c.IsFavorite }).ToListAsync(cancellationToken);
             var playlists = await context.Playlists.AsNoTracking()
@@ -540,6 +623,9 @@ public partial class FileScannerService
             {
                 if (!_own.TryGetValue(at, out var sources) && !_named.TryGetValue(at, out sources))
                     continue;
+                // The folder of all the others: what is in a folder of its own there belongs to none of its owners
+                if (at != folder && _libraries.Contains(at))
+                    break;
                 var owner = Choose(at, sources);
                 return _answers[folder] = (owner, owner == null);
             }

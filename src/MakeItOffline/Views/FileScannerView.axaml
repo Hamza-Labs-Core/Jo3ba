@@ -139,6 +139,12 @@
                                     <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding Duration}" Margin="10,10,10,3"/>
                                 </Grid>
 
+                                <!-- Files the scan could not decide about -->
+                                <StackPanel IsVisible="{Binding HasUncertainFiles}" Spacing="3" Margin="0,8,0,0">
+                                    <TextBlock Text="{DynamicResource Loc.FileScanner.NotAddedUncertain}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding UncertainFilesText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+
                             </StackPanel>
 
                             <!-- Error -->

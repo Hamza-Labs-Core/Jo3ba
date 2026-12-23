@@ -81,6 +81,17 @@ public sealed class AutoDeleteAfterDownloadsTests
         await RunsAsync(1);
     }
 
+    [Fact]
+    public async Task RunsWhenTheLastDownloadWasCancelled()
+    {
+        using var watcher = Create();
+        _quiet.SetResult();
+
+        _queue.Raise(q => q.DownloadCancelled += null, _queue.Object, Item(DownloadStatus.Cancelled));
+
+        await RunsAsync(1);
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

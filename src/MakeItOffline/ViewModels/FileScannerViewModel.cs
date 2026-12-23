@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -68,6 +69,16 @@ public partial class FileScannerViewModel : ObservableObject
     /// <summary>Files that matched no video and were added as new ones.</summary>
     [ObservableProperty]
     private int _addedVideos;
+
+    /// <summary>Files not added because each may be a video the library already has.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUncertainFiles), nameof(UncertainFilesText))]
+    private IReadOnlyList<string> _uncertainFiles = [];
+
+    public bool HasUncertainFiles => UncertainFiles.Count > 0;
+
+    /// <summary>One path a line; the log has the rest of a long list.</summary>
+    public string UncertainFilesText => string.Join('\n', UncertainFiles.Take(100)) + (UncertainFiles.Count > 100 ? "\n…" : string.Empty);
 
     [ObservableProperty]
     private string _duration = string.Empty;
@@ -151,6 +162,7 @@ public partial class FileScannerViewModel : ObservableObject
         TotalItems = 0;
         MatchedVideos = 0;
         AddedVideos = 0;
+        UncertainFiles = [];
         UnmatchedVideos = 0;
         MatchedById = 0;
         MatchedByTitle = 0;
@@ -248,6 +260,7 @@ public partial class FileScannerViewModel : ObservableObject
             TotalFilesFound = result.TotalFilesFound;
             MatchedVideos = result.MatchedVideos;
             AddedVideos = result.AddedVideos;
+            UncertainFiles = result.UncertainFiles;
             UnmatchedVideos = result.NotFound;
             MatchedById = result.MatchedById;
             MatchedByTitle = result.MatchedByTitle;
@@ -285,7 +298,7 @@ public partial class FileScannerViewModel : ObservableObject
             StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated, AddedVideos);
 
             // Raise event to notify parent window that scan completed successfully
-            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.ThumbnailsMatched > 0)
+            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0 || result.ThumbnailsMatched > 0)
             {
                 ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
             }

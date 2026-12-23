@@ -647,6 +647,11 @@ public partial class QueueViewModel : ViewModelBase
             NewUrl = string.Empty;
             IsPlaylistMode = false;
         }
+        catch (PlaylistReadException ex)
+        {
+            _logger.LogWarning("The playlist could not be read: {Url}: {Error}", NewUrl, ex.Message);
+            PlaylistNote = Loc.T("Queue.PlaylistNotRead");
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to download playlist: {Url}", NewUrl);
