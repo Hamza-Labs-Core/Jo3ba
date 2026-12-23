@@ -34,21 +34,23 @@ public partial class SubscriptionsViewModel
         CustomDownloadRequested?.Invoke(targets, name);
     }
 
-    /// <summary>Custom download… of the ticked channels and playlists.</summary>
+    /// <summary>Custom download… of the ticked channels, playlists and library folders.</summary>
     [RelayCommand]
     private void StartCustomDownloadForSelected()
     {
         var channels = Channels.Where(c => c.IsCheckedForRun).Select(c => c.Id).ToList();
         var playlists = Playlists.Where(p => p.IsCheckedForRun).Select(p => p.Id).ToList();
+        var folders = TickedFolderIds();
+        var count = channels.Count + playlists.Count + folders.Count;
         LogSelection("CustomDownloadSelected");
-        if (channels.Count + playlists.Count == 0)
+        if (count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("CustomDownloads.TickSomething"));
             return;
         }
 
-        CustomDownloadRequested?.Invoke(new CustomDownloadTargets(channels, playlists, []),
-            Loc.F("CustomDownloads.TickedTarget", channels.Count + playlists.Count));
+        CustomDownloadRequested?.Invoke(new CustomDownloadTargets(channels, playlists, folders),
+            Loc.F("CustomDownloads.TickedTarget", count));
     }
 
     /// <summary>Custom download all… (Tartube's "Custom download all"): every subscribed channel and playlist.</summary>

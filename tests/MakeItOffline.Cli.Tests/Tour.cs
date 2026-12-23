@@ -1849,10 +1849,13 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "expander:Advanced: failed downloads", "on");
         await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
         await DoAsync("set", "expander:Advanced: listing formats and subtitles", "on");
-        await DoAsync("type", "Extra arguments for the list", "--no-simulate");
+        await DoAsync("type", "Extra arguments for the list of formats", "--no-simulate");
         await DoAsync("wait", "text:--no-simulate cannot be used here");
         await LookAsync();
-        await DoAsync("clear", "Extra arguments for the list");
+        await DoAsync("clear", "Extra arguments for the list of formats");
+        await DoAsync("type", "Extra arguments for the list of subtitles", "--print title");
+        await DoAsync("wait", "text:--print cannot be used here");
+        await DoAsync("clear", "Extra arguments for the list of subtitles");
         // Audio tracks: the languages are typed only for chosen languages
         await DoAsync("set", "Audio tracks", "Chosen languages");
         await DoAsync("wait", "Audio languages");

@@ -69,6 +69,20 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SettingsWithOneBoxForBothLists_ShouldKeepItsArgumentsForSubtitlesToo_Once()
+    {
+        await File.WriteAllTextAsync(_testSettingsPath, """{"Download":{"FormatListingArguments":"--geo-bypass"}}""");
+        var service = new SettingsService(_testSettingsPath);
+
+        var settings = await service.LoadSettingsAsync();
+        settings.Download.SubtitleListingArguments.Should().Be("--geo-bypass");
+
+        settings.Download.SubtitleListingArguments = null;
+        await service.SaveSettingsAsync(settings);
+        (await service.LoadSettingsAsync()).Download.SubtitleListingArguments.Should().BeEmpty("an emptied box stays empty");
+    }
+
+    [Fact]
     public async Task LoadSettingsAsync_WhenFileExists_ShouldLoadSettings()
     {
         // Arrange

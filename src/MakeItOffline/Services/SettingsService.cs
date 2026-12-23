@@ -114,6 +114,7 @@ public class SettingsService : ISettingsService
         {
             Settings.Window.CloseToTrayDefaultApplied = true;
             Settings.CopySubtitleChoiceToOldSwitch();
+            Settings.Download.SubtitleListingArguments ??= string.Empty;
             WriteFile(JsonSerializer.Serialize(Settings, _jsonOptions));
         }
         catch (Exception ex)
@@ -138,6 +139,7 @@ public class SettingsService : ISettingsService
             settings.Window.CloseToTrayDefaultApplied = true;
             // The old subtitle switch is written as a copy of the new one, for older builds
             settings.CopySubtitleChoiceToOldSwitch();
+            settings.Download.SubtitleListingArguments ??= string.Empty;
             WriteFile(JsonSerializer.Serialize(settings, _jsonOptions));
 
             // Keep the same object: other services hold on to it
@@ -209,6 +211,10 @@ public class SettingsService : ISettingsService
                 settings.Subtitle.AutoDownload, settings.Subtitle.DownloadAllLanguages,
                 string.Join(",", settings.Subtitle.PreferredLanguages), wasSaving ?? false);
         }
+
+        // One box was used for both lists before subtitles got their own
+        if (settings.Download is { SubtitleListingArguments: null } download)
+            download.SubtitleListingArguments = download.FormatListingArguments ?? string.Empty;
 
         if (!settings.Window.CloseToTrayDefaultApplied)
         {

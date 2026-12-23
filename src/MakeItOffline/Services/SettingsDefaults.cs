@@ -89,6 +89,7 @@ public static class SettingsDefaults
                     download.IgnoredMessages = defaults.Download.IgnoredMessages;
                     download.IgnoredMessagesAreRegex = defaults.Download.IgnoredMessagesAreRegex;
                     download.FormatListingArguments = defaults.Download.FormatListingArguments;
+                    download.SubtitleListingArguments = string.Empty;
                     download.NoOverwrites = defaults.Download.NoOverwrites;
                     download.UseServerFileTime = defaults.Download.UseServerFileTime;
                     download.InternetShortcut = defaults.Download.InternetShortcut;

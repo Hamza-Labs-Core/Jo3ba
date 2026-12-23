@@ -61,13 +61,14 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [ObservableProperty]
     private string _activeTab = "Channels";
 
-    /// <summary>The tab shown: Channels, Playlists or Schedules.</summary>
+    /// <summary>The tab shown: Channels, Playlists, Folders, Schedules or Rules.</summary>
     [ObservableProperty]
     private int _selectedTabIndex;
 
     public const int ChannelsTab = 0;
     public const int PlaylistsTab = 1;
-    public const int SchedulesTab = 2;
+    public const int FoldersTab = 2;
+    public const int SchedulesTab = 3;
 
     /// <summary>The Schedules tab; null where the app's services are not available (designer).</summary>
     public ScheduledDownloadViewModel? Schedules { get; }
@@ -364,13 +365,15 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             var version = Interlocked.Increment(ref _rowsVersion);
             // Counting pending videos reads the whole videos table; only the rows are swapped in on the UI thread
-            var (channels, playlists) = await UiThread.QueryAsync("subscription rows", async () => (
+            var (channels, playlists, folders) = await UiThread.QueryAsync("subscription rows", async () => (
                 (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList(),
-                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList()), IsOnUiThread);
+                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList(),
+                await ReadLibraryFoldersAsync()), IsOnUiThread);
             if (version != Volatile.Read(ref _rowsVersion))
                 return;
             SyncCheckProfilesFromSettings();
-            ReplaceRows(channels, playlists);
+            ReplaceRows(channels, playlists, folders);
+            RestoreLastCheckProfile();
 
             ApplySearchFilter();
         }
@@ -389,8 +392,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     {
         FilteredChannels.Clear();
         FilteredPlaylists.Clear();
+        FilteredLibraryFolderRows.Clear();
 
         var query = SearchQuery?.Trim() ?? string.Empty;
+        foreach (var folder in LibraryFolderRows.Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            FilteredLibraryFolderRows.Add(folder);
 
         if (string.IsNullOrWhiteSpace(query))
         {

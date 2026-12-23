@@ -206,27 +206,25 @@ public partial class DownloadService
         }
     }
 
-    /// <summary>List choices on the same route as a metadata fetch, including inherited library settings.</summary>
+    /// <summary>
+    /// List choices on the same route as a metadata fetch, including inherited library settings. One yt-dlp run gives
+    /// both lists, unless Settings has other arguments for the subtitles than for the formats: then each has its own.
+    /// </summary>
     internal async Task<(MediaChoices Choices, string? Error)> ListFormatsAsync(DownloadItem item, CancellationToken cancellationToken)
     {
         try
         {
             var (route, connection) = await LeaseFetchRouteAsync(item, cancellationToken);
             using var lease = connection;
-            var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            FormatListingService.ApplyArguments(fetchOptions, _settings.Download?.FormatListingArguments);
-            var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
-            try
-            {
-                var (choices, error) = await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions);
-                return (choices, error == null ? null : LoginConfigFiles.Redact(error, login?.Secret));
-            }
-            finally
-            {
-                LoginConfigFiles.Delete(login?.ConfigFile);
-                LoginConfigFiles.Delete(login?.OtherConfigFile);
-            }
+            var forFormats = _settings.Download?.FormatListingArguments?.Trim() ?? string.Empty;
+            var forSubtitles = _settings.Download?.SubtitleListingArguments?.Trim() ?? string.Empty;
+            var formats = await ListWithAsync(item, route, forFormats, cancellationToken);
+            if (forSubtitles == forFormats)
+                return formats;
+
+            var subtitles = await ListWithAsync(item, route, forSubtitles, cancellationToken);
+            return (new MediaChoices(formats.Choices.Formats, subtitles.Choices.Subtitles, formats.Choices.Title ?? subtitles.Choices.Title),
+                formats.Error ?? subtitles.Error);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -236,6 +234,24 @@ public partial class DownloadService
         {
             _logger.LogError(ex, "Failed to prepare format listing for {Url}", item.Url);
             return (MediaChoices.Empty, Loc.F("Download.CouldNotListFormats", ex.Message));
+        }
+    }
+
+    private async Task<(MediaChoices Choices, string? Error)> ListWithAsync(DownloadItem item, string? route, string arguments, CancellationToken cancellationToken)
+    {
+        var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        FormatListingService.ApplyArguments(fetchOptions, arguments);
+        var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
+        try
+        {
+            var (choices, error) = await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions);
+            return (choices, error == null ? null : LoginConfigFiles.Redact(error, login?.Secret));
+        }
+        finally
+        {
+            LoginConfigFiles.Delete(login?.ConfigFile);
+            LoginConfigFiles.Delete(login?.OtherConfigFile);
         }
     }
 

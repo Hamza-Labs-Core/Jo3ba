@@ -45,6 +45,7 @@ public static class SettingsFields
     public const string YtDlpWaits = nameof(YtDlpWaits);
     public const string StalledDownloads = nameof(StalledDownloads);
     public const string FormatListingArguments = nameof(FormatListingArguments);
+    public const string SubtitleListingArguments = nameof(SubtitleListingArguments);
     public const string BandwidthSchedule = nameof(BandwidthSchedule);
     public const string Splunk = nameof(Splunk);
     public const string ExternalPlayer = nameof(ExternalPlayer);
@@ -271,6 +272,8 @@ public sealed partial class SettingsValidator
 
         if (FormatListingService.ValidateArguments(settings.Download?.FormatListingArguments) is { } listing)
             problems.Add(Error(SettingsFields.FormatListingArguments, listing));
+        if (FormatListingService.ValidateArguments(settings.Download?.SubtitleListingArguments) is { } subtitleListing)
+            problems.Add(Error(SettingsFields.SubtitleListingArguments, subtitleListing));
     }
 
     private static void CheckNetworkOptions(NetworkOptions? network, List<SettingsProblem> problems)

@@ -1220,6 +1220,38 @@
                 </Grid>
             </TabItem>
 
+            <!-- Folders Tab: library folders, ticked for a run of what is in them -->
+            <TabItem Header="{DynamicResource Loc.Subscriptions.FoldersTab}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.Subscriptions.FoldersHint}" Classes="Meta"
+                               TextWrapping="Wrap" Margin="0,8,14,0" />
+                    <Panel>
+                        <TextBlock Text="{DynamicResource Loc.Subscriptions.NoFoldersYet}"
+                                   IsVisible="{Binding !FilteredLibraryFolderRows.Count}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="13" Foreground="{DynamicResource TextTertiaryBrush}" />
+                        <ScrollViewer>
+                            <ItemsControl x:Name="FoldersListControl" Margin="0,8,0,0" ItemsSource="{Binding FilteredLibraryFolderRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SubscriptionFolderRow">
+                                        <Border Classes="Card" Margin="0,0,14,6" Padding="12,6">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="{Binding Indent}">
+                                                <CheckBox IsChecked="{Binding IsCheckedForRun, Mode=TwoWay}" MinHeight="22"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.TickFolderTip}"
+                                                          AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.SelectForCheckFormat}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Contents}" Classes="Meta" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Panel>
+                </DockPanel>
+            </TabItem>
+
             <!-- Schedules Tab: loaded the first time it is shown -->
             <TabItem Header="{DynamicResource Loc.Subscriptions.Schedules}" IsVisible="{Binding HasSchedules}">
                 <views:SchedulesTab DataContext="{Binding Schedules}" />
