@@ -1146,6 +1146,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "queue");
         await DoAsync("click", "tab:Downloads");
 
+        // Add Download: a video put in the library without downloading it
+        await DoAsync("click", "Add Download");
+        await DoAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=touronly091");
+        await DoAsync("check", "checkbox:Add to the library without downloading");
+        await LookAsync();
+        await DoAsync("click", "button:Add to library");
+        await DoAsync("wait", "text:Checked only", "--timeout", "30");
+        await LookAsync();
+
         await DoAsync("click", "Clear entire queue");
         await LookAsync();
         await DoAsync("click", "button:Cancel");

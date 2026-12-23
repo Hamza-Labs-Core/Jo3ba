@@ -109,6 +109,12 @@ public partial class DownloadItem : ObservableObject
     /// </summary>
     public bool IsRedownload { get; set; }
 
+    /// <summary>
+    /// Only puts the video in the library, with the details the site gives, and downloads nothing: Add Download's "Add to
+    /// the library without downloading". Kept across restarts.
+    /// </summary>
+    public bool CheckOnly { get; init; }
+
     /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
     internal bool RecordingTimedOut { get; set; }
 

@@ -523,7 +523,10 @@ public partial class DownloadService
             await LoadLibraryDefaultsAsync(item);
             // Looked up at each start, as Tartube does: the switch may have changed since the download was queued
             item.CheckedOnly = false;
-            item.Simulated = AlwaysSimulate.AppliesTo(item) ? await _videoRepository.FindAlwaysSimulateAsync(item.Url) : null;
+            if (item.CheckOnly)
+                item.Simulated = new SimulatedDownload((await _videoRepository.GetByUrlAsync(item.Url))?.Id ?? 0, null, AddsToLibrary: true);
+            else
+                item.Simulated = AlwaysSimulate.AppliesTo(item) ? await _videoRepository.FindAlwaysSimulateAsync(item.Url) : null;
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();

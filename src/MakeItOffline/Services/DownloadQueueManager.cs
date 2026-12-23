@@ -308,6 +308,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 FileName = ChosenFileName.Normalize(choices.FileName),
                 CustomDownloadId = string.IsNullOrWhiteSpace(choices.CustomDownloadId) ? null : choices.CustomDownloadId,
                 IsRedownload = choices.IsRedownload && !skipLibrary,
+                CheckOnly = choices.CheckOnly && !skipLibrary,
                 BatchId = batchId,
                 SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
@@ -1434,13 +1435,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
                 if (result && item.CheckedOnly)
                 {
-                    // "Always simulate": the video was checked. Nothing was downloaded, and nothing went wrong
+                    // "Always simulate", or only added to the library: the video was checked. Nothing was downloaded, and nothing went wrong
                     stopwatch.Stop();
                     item.Status = Models.DownloadStatus.Cancelled;
                     item.CompletedDate = DateTime.UtcNow;
                     item.RetryCount = attempt - 1;
                     item.NextRetryAt = null;
-                    _logger.LogInformation("Download only checked its video (Always simulate): Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
+                    _logger.LogInformation("Download only checked its video: Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
                     break;
                 }
 
@@ -1669,6 +1670,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             AutoSubtitles = item.AutoSubtitles,
             CustomDownloadId = item.CustomDownloadId,
             IsRedownload = item.IsRedownload,
+            CheckOnly = item.CheckOnly,
             SpeedLimitKbps = item.SpeedLimitKbps,
             BatchId = item.BatchId,
             Title = item.Title,
@@ -1732,6 +1734,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             AutoSubtitles = dbItem.AutoSubtitles,
             CustomDownloadId = dbItem.CustomDownloadId,
             IsRedownload = dbItem.IsRedownload,
+            CheckOnly = dbItem.CheckOnly,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,

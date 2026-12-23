@@ -281,6 +281,75 @@ public sealed class AlwaysSimulateTests : IDisposable
         }
     }
 
+    // ===== Add Download: "Add to the library without downloading" (DL1) =====
+
+    [Fact]
+    public async Task CheckOnly_ShouldPutTheVideoInTheLibrary_NotDownloaded_AndSurviveARestart()
+    {
+        var profile = new DownloadProfile { Name = "Later" };
+        _context.Add(profile);
+        await _context.SaveChangesAsync();
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        DownloadQueueManager Queue() => new(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        var first = Queue();
+        await TestWait.ForAsync(first.QueueLoaded);
+        await first.PauseAllAsync();
+        await first.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, profile.Id, null, false, null, new DownloadChoices(CheckOnly: true));
+
+        var queue = Queue();
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            var item = queue.QueueItems.Single();
+            item.CheckOnly.Should().BeTrue();
+            await queue.ResumeAllAsync();
+            await TestWait.UntilAsync(() => item.EndedAsCheckedOnly && item.LatestAttempt?.Outcome != null);
+
+            item.ProgressInfo.Should().Be("It is in the library with its details, not downloaded.");
+            _runner.DownloadCalls.Should().BeEmpty();
+            var saved = await SavedAsync();
+            saved.Should().BeEquivalentTo(new { Url, Title = "Title on the site", Uploader = "Someone", Status = SavedStatus.Queued, DownloadProfileId = (int?)profile.Id });
+            saved.ShowDownloadAction.Should().BeTrue("it can be downloaded from the library");
+            saved.AlwaysSimulate.Should().BeFalse();
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckOnly_ShouldAddNothing_WhenTheAddressIsAListOrFails(bool list)
+    {
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(list
+            ? new RunResult<VideoData>(true, [], new VideoData { Title = "A list", ResultType = MetadataType.Playlist })
+            : new RunResult<VideoData>(false, ["ERROR: Unsupported URL"], null!));
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, CheckOnly = true });
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.ErrorMessage.Should().Contain(list ? "a playlist or a channel" : "Unsupported URL");
+        (await _factory.CreateDbContext().Videos.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CheckOnly_ShouldListAStreamThatHasNotStarted()
+    {
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [],
+            new VideoData { Title = "Soon", LiveStatus = LiveStatus.IsUpcoming, ReleaseTimestamp = new DateTime(2030, 1, 2, 3, 4, 5, DateTimeKind.Utc) }));
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, CheckOnly = true });
+
+        _runner.FetchCalls.Single().Options!.ToString().Should().Contain("--ignore-no-formats-error", "yt-dlp has no formats for it yet").And.Contain("--no-playlist");
+        (await SavedAsync()).LiveStatus.Should().Be(VideoLiveStatus.Upcoming);
+    }
+
     [Fact]
     public async Task ReDownload_ShouldKeepTheFileOfAVideoThatOnlyGetsChecked()
     {
