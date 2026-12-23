@@ -19,8 +19,21 @@ public sealed class SubscriptionFileCheck
 
     internal ChannelFileFolders? Folders { get; set; }
 
+    /// <summary>The channel that is checked, when none of its addresses is on YouTube.</summary>
+    internal int? OtherSiteChannelId { get; init; }
+
+    /// <summary>The playlist that is checked, when it is not on YouTube.</summary>
+    internal int? OtherSitePlaylistId { get; init; }
+
     /// <summary>
-    /// The library rows, by video ID, whose address is not the usual watch address (short links, extra parameters).
+    /// The videos of that channel or playlist, by video ID, that an earlier version stored with a YouTube address and
+    /// that were never downloaded, and whether each one waits in the download queue. Read once per check.
+    /// </summary>
+    internal IReadOnlyDictionary<string, (int Id, bool Queued)>? WrongAddresses { get; set; }
+
+    /// <summary>
+    /// The library rows, by <see cref="SubscriptionEntries.KeyOf"/>, whose address is not the usual watch address (other
+    /// sites, short links, extra parameters).
     /// Read once per check: looking for them again for every video would scan the library thousands of times.
     /// </summary>
     internal ILookup<string, int>? OtherLinks { get; set; }

@@ -186,6 +186,18 @@ public partial class SubscriptionService : ISubscriptionService
         CancellationToken cancellationToken = default,
         CheckCommandLog? command = null)
     {
+        var result = await RunThroughRouteAsync(url, vpnRoute, createOptions, cancellationToken, command);
+        SubscriptionEntries.Prepare(result.Data, url);
+        return result;
+    }
+
+    private async Task<RunResult<VideoData>> RunThroughRouteAsync(
+        string url,
+        string? vpnRoute,
+        Func<string?, OptionSet> createOptions,
+        CancellationToken cancellationToken,
+        CheckCommandLog? command)
+    {
         RunResult<VideoData>? last = null;
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
@@ -363,7 +375,7 @@ public partial class SubscriptionService : ISubscriptionService
         foreach (var list in lists)
         {
             starts.Add(entries.Count);
-            entries.AddRange(list.Where(entry => string.IsNullOrEmpty(entry.ID) || seen.Add(entry.ID)));
+            entries.AddRange(list.Where(entry => string.IsNullOrEmpty(entry.WebpageUrl) || seen.Add(entry.WebpageUrl)));
         }
 
         return (entries.ToArray(), starts.ToArray());
@@ -1430,8 +1442,12 @@ public partial class SubscriptionService : ISubscriptionService
 
     #region Check for New Videos
 
-    private async Task<SubscriptionFileCheck> StartFileCheckAsync() =>
-        new() { Switches = await FolderSwitches.LoadAsync(_folders) };
+    private async Task<SubscriptionFileCheck> StartFileCheckAsync(Channel? channel = null, Playlist? playlist = null) => new()
+    {
+        Switches = await FolderSwitches.LoadAsync(_folders),
+        OtherSiteChannelId = channel?.AllUrls.All(SubscriptionEntries.IsOtherSite) == true ? channel.Id : null,
+        OtherSitePlaylistId = SubscriptionEntries.IsOtherSite(playlist?.Url) ? playlist!.Id : null
+    };
 
     private static string DescribeSavedVideo(Video video, string id, SubscriptionFileCheck files)
     {
@@ -1455,8 +1471,15 @@ public partial class SubscriptionService : ISubscriptionService
             return (null, true);
         }
 
+        if (string.IsNullOrEmpty(entry.WebpageUrl))
+        {
+            log?.Invoke($"  Skipped, the list gives no address of its own: {entry.ID}");
+            _logger.LogInformation("Video skipped, the list gives no address of its own: Id={Id}, Title={Title}", entry.ID, entry.Title ?? "(none)");
+            return (null, true);
+        }
+
         var placeholder = IsPlaceholder(entry);
-        var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder, files);
+        var existing = await _videoRepository.CheckSubscriptionEntryAsync(entry.ID, placeholder, files, entry.WebpageUrl);
         if (existing != null && files.SkipCheck(existing))
         {
             playlistVideoIds?.Add(existing.Id);
@@ -1520,7 +1543,7 @@ public partial class SubscriptionService : ISubscriptionService
                     var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entries.Length);
                     var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
                     var index = -1;
-                    var files = await StartFileCheckAsync();
+                    var files = await StartFileCheckAsync(channel);
                     var pictures = new List<(Video Video, VideoData Entry)>();
                     foreach (var entry in entries.Take(MaxEntries(channel, starts)))
                     {
@@ -1677,7 +1700,7 @@ public partial class SubscriptionService : ISubscriptionService
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
-            var files = await StartFileCheckAsync();
+            var files = await StartFileCheckAsync(channel);
             var pictures = new List<(Video Video, VideoData Entry)>();
             foreach (var entry in entryList.Take(MaxEntries(channel, starts)))
             {
@@ -1846,7 +1869,7 @@ public partial class SubscriptionService : ISubscriptionService
             var limit = new KnownVideoLimit(KnownVideoLimitFor(channel), starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
-            var files = await StartFileCheckAsync();
+            var files = await StartFileCheckAsync(channel);
             var pictures = new List<(Video Video, VideoData Entry)>();
             foreach (var entry in entryList.Take(MaxEntries(channel, starts)))
             {
@@ -1977,7 +2000,7 @@ public partial class SubscriptionService : ISubscriptionService
                 else
                 {
                     // Process each video entry from the playlist
-                    var files = await StartFileCheckAsync();
+                    var files = await StartFileCheckAsync(playlist: playlist);
                     var pictures = new List<(Video Video, VideoData Entry)>();
                     var limit = PlaylistKnownVideoLimit();
                     var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entries.Length);
@@ -1991,7 +2014,7 @@ public partial class SubscriptionService : ISubscriptionService
                         var (existingVideo, skip) = await CheckEntryAsync(entry, files, playlistVideoIds: playlistVideoIds);
                         if (skip)
                             continue;
-                        var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
+                        var videoUrl = entry.WebpageUrl;
                         var isDownloaded = existingVideo?.IsDownloaded == true;
 
                         Video video;
@@ -2144,7 +2167,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
-            var files = await StartFileCheckAsync();
+            var files = await StartFileCheckAsync(playlist: playlist);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = PlaylistKnownVideoLimit();
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
@@ -2160,7 +2183,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var (existingVideo, skip) = await CheckEntryAsync(entry, files, result.ToolOutput.Add, playlistVideoIds: playlistVideoIds);
                 if (skip)
                     continue;
-                var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
+                var videoUrl = entry.WebpageUrl;
                 var isDownloaded = existingVideo?.IsDownloaded == true;
 
                 Video video;
@@ -2339,7 +2362,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
-            var files = await StartFileCheckAsync();
+            var files = await StartFileCheckAsync(playlist: playlist);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = PlaylistKnownVideoLimit();
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
@@ -2356,7 +2379,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var (existingVideo, skip) = await CheckEntryAsync(entry, files, Log, playlistVideoIds: playlistVideoIds);
                 if (skip)
                     continue;
-                var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
+                var videoUrl = entry.WebpageUrl;
                 var isDownloaded = existingVideo?.IsDownloaded == true;
 
                 Video video;
@@ -2633,10 +2656,10 @@ public partial class SubscriptionService : ISubscriptionService
                 if (_notStreams.ContainsKey(entry.Url) || entry.Url.Contains("youtube.com/shorts/", StringComparison.OrdinalIgnoreCase))
                     continue;
                 var youTubeId = LivestreamFeedReader.IsYouTube(entry.Url) ? DuplicateDetectionService.ExtractId(entry.Url) : null;
-                var url = string.IsNullOrEmpty(youTubeId) ? entry.Url : $"https://www.youtube.com/watch?v={youTubeId}";
+                var url = string.IsNullOrEmpty(youTubeId) ? entry.Url : SubscriptionEntries.YouTubeWatchUrl + youTubeId;
                 if (!string.IsNullOrEmpty(youTubeId))
                 {
-                    var (existing, skip) = await CheckEntryAsync(new VideoData { ID = youTubeId, Title = entry.Title }, files);
+                    var (existing, skip) = await CheckEntryAsync(new VideoData { ID = youTubeId, Title = entry.Title, WebpageUrl = url }, files);
                     if (existing != null || skip)
                         continue;
                 }
@@ -2770,7 +2793,7 @@ public partial class SubscriptionService : ISubscriptionService
         Channel channel,
         Video? existing)
     {
-        var videoUrl = $"https://www.youtube.com/watch?v={entry.ID}";
+        var videoUrl = entry.WebpageUrl;
 
         if (existing != null)
         {
