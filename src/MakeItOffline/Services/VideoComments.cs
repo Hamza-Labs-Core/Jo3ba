@@ -212,7 +212,21 @@ public static class VideoComments
     }
 
     private static string? String(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Text(value) : null;
+
+    /// <summary>The text; yt-dlp can write half an emoji (a lone \ud83d), which GetString refuses; it becomes the replacement character.</summary>
+    private static string? Text(JsonElement value)
+    {
+        try
+        {
+            return value.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            var text = Newtonsoft.Json.JsonConvert.DeserializeObject<string>(value.GetRawText())!;
+            return System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(text));
+        }
+    }
 
     private static long? Number(JsonElement element, string name)
     {
@@ -401,10 +415,10 @@ public sealed class VideoCommentsService : IVideoCommentsService
         var bytes = path == null ? null : await VideoComments.ReadInfoFileAsync(path, cancellationToken).ConfigureAwait(false);
         var comments = bytes == null ? null : await Task.Run(() => VideoComments.Read(bytes), cancellationToken).ConfigureAwait(false);
         var fromDatabase = false;
-        if (comments == null)
+        if (comments is not { Count: > 0 } && await _videos.GetCommentsAsync(video.Id, cancellationToken).ConfigureAwait(false) is { } kept)
         {
-            comments = await _videos.GetCommentsAsync(video.Id, cancellationToken).ConfigureAwait(false);
-            fromDatabase = comments != null;
+            comments = kept;
+            fromDatabase = true;
         }
 
         _logger.LogInformation("Comments loaded: VideoId={VideoId}, Count={Count}, From={Source}",

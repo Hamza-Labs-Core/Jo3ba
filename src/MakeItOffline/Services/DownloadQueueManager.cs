@@ -275,7 +275,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             // Check for duplicates
-            if (QueueItems.Any(q => q.Url == url && q.Status != Models.DownloadStatus.Complete))
+            if (QueueItems.Any(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly))
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
                 return false;
@@ -875,6 +875,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             item.Status == Models.DownloadStatus.Queued ||
             item.Status == Models.DownloadStatus.Paused)
         {
+            item.CheckedOnly = false;
             item.Status = Models.DownloadStatus.Cancelled;
             item.ProgressInfo = "Cancelled";
             _ = StopProcess(item);
@@ -1598,7 +1599,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     private void RaiseDownloadEnded(DownloadItem item)
     {
-        if (item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) || _isShuttingDown)
+        if ((item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) && !item.EndedAsCheckedOnly) || _isShuttingDown)
             return;
         try
         {
@@ -1658,6 +1659,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.ThumbnailUrl = item.ThumbnailUrl;
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
+        dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
         await _queueRepository.UpdateAsync(dbItem);
     }
@@ -1691,7 +1693,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
-            ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",
+            CheckedOnly = dbItem.CheckedOnlyReason != null,
+            ProgressInfo = dbItem.CheckedOnlyReason ?? (dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued"),
             DownloadedBytes = dbItem.Status == Models.Data.DownloadStatus.Complete ? dbItem.FileSizeBytes ?? 0 : 0,
             TotalBytes = dbItem.FileSizeBytes ?? 0,
             Domain = ExtractDomain(dbItem.Url), // Extract domain from URL

@@ -132,6 +132,7 @@ public sealed class AlwaysSimulateTests : IDisposable
     [InlineData("folder of the video")]
     [InlineData("folder of the channel")]
     [InlineData("folder of the playlist")]
+    [InlineData("channel the playlist belongs to")]
     public async Task TheSwitchOfAParent_ShouldCountWithoutBeingWrittenToTheVideo(string where)
     {
         var top = new Folder { Name = "On", AlwaysSimulate = where.StartsWith("folder") };
@@ -144,6 +145,8 @@ public sealed class AlwaysSimulateTests : IDisposable
                 v.FolderId = sub.Id;
             if (where.EndsWith("channel"))
                 v.Channel = new Channel { Url = "c", Name = "On", AlwaysSimulate = where == "channel", LibraryFolderId = where == "channel" ? null : sub.Id };
+            if (where.StartsWith("channel the"))
+                v.PlaylistVideos.Add(new PlaylistVideo { Video = v, Playlist = new Playlist { Url = "t", Name = "Tab", Channel = new Channel { Url = "c", Name = "On", AlwaysSimulate = true } } });
             if (where.EndsWith("playlist"))
             {
                 v.PlaylistVideos.Add(new PlaylistVideo { Video = v, Playlist = new Playlist { Url = "a", Name = "A" } });
@@ -219,8 +222,19 @@ public sealed class AlwaysSimulateTests : IDisposable
             item.StatusText.Should().Be("Checked only");
             item.ProgressInfo.Should().Contain("Always simulate");
             item.Attempts.Should().ContainSingle();
-            ended.Should().Be(0, "no notification says that it finished or failed");
+            await TestWait.UntilAsync(() => ended == 1);
+            await TestWait.UntilAsync(() => _factory.CreateDbContext().DownloadQueue.Single().CheckedOnlyReason != null);
+            (await DownloadAndWatch.WaitForFileAsync(queue, Url)).Should().BeNull("nothing was downloaded");
             (await queue.GetStatisticsAsync()).Should().BeEquivalentTo(new { CompletedItems = 0, FailedItems = 0 });
+
+            var reopened = new DownloadQueueManager(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings);
+            await TestWait.ForAsync(reopened.QueueLoaded);
+            reopened.QueueItems.Single().Should().BeEquivalentTo(new { item.StatusText, item.ProgressInfo });
+
+            await _context.Videos.ExecuteUpdateAsync(u => u.SetProperty(v => v.AlwaysSimulate, false));
+            await queue.PauseAllAsync();
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct);
+            queue.QueueItems.Should().HaveCount(2, "a row that only checked does not keep the video from being queued again");
         }
         finally
         {

@@ -53,14 +53,17 @@ public partial class DownloadItem : ObservableObject
 
     /// <summary>
     /// The details were fetched and no file was downloaded, because "Always simulate" is on. Its
-    /// <see cref="ProgressInfo"/> says for what. Not kept across restarts.
+    /// <see cref="ProgressInfo"/> says for what.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
     private bool _checkedOnly;
 
     /// <summary>The status as shown: a download that only checked its video was not cancelled.</summary>
-    public string StatusText => CheckedOnly && Status == DownloadStatus.Cancelled ? Loc.T("Queue.CheckedOnly") : Status.ToString();
+    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Status.ToString();
+
+    /// <summary>The run ended by only checking the video.</summary>
+    internal bool EndedAsCheckedOnly => CheckedOnly && Status == DownloadStatus.Cancelled;
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
 

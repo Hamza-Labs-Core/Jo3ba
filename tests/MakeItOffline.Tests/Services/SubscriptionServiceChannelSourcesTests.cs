@@ -203,7 +203,8 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
         saved.Select(p => p.Name).Should().Equal("Music - Live", "Mix", "Live sets");
         saved.Select(p => p.PlaylistId).Should().Equal(null, "PLmix", "PLsets");
         saved.Should().OnlyContain(p => p.ChannelId == channel.Id && p.IsSubscribed && p.AutoDownload && p.VpnRoute == "Direct" &&
-            p.DownloadFolder == "/media/music" && p.LibraryFolderId == folder.Id && p.DontDownload && p.AlwaysSimulate && !p.DontCheck);
+            p.DownloadFolder == "/media/music" && p.LibraryFolderId == folder.Id && p.DontDownload && !p.AlwaysSimulate && !p.DontCheck,
+            "the channel's Always simulate is looked up, never copied");
     }
 
     [Fact]

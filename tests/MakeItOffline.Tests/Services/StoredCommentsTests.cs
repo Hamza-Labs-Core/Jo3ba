@@ -224,6 +224,43 @@ public sealed class StoredCommentsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Load_ShouldKeepACommentWithHalfAnEmoji_AndTheThreadOfAFileWithAnEmptyList()
+    {
+        var video = await AddAsync("""{"id":"x","comments":[{"id":"c1","author":"Ann","text":"Nice \ud83d"},{"id":"c2","author":"Bo","text":"Roses"}]}""");
+
+        var read = (await Comments().LoadAsync(video))!;
+        read.Select(c => c.Text).Should().Equal("Nice \uFFFD", "Roses");
+
+        await _videos.SaveCommentsAsync(video.Id, read);
+        await File.WriteAllTextAsync(InfoFile, """{"id":"x","comments":[]}""");
+        (await Comments().LoadAsync(video)).Should().HaveCount(2);
+        (await FoundAsync("roses")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task IndexMissing_ShouldPassADamagedThread_AndAVideoAnotherWriterStored()
+    {
+        for (var i = 1; i <= 3; i++)
+        {
+            var video = await _videos.AddAsync(new Video { Url = $"https://example.com/{i}", Title = $"Video {i}", CreatedAt = DateTime.UtcNow });
+            await using var context = _factory.CreateDbContext();
+            await CommentThreads.StoreAsync(context, video.Id, [Comment("a", $"Text {i}")], default);
+            if (i == 1)
+                await context.VideoCommentThreads.Where(t => t.VideoId == video.Id).ExecuteUpdateAsync(u => u.SetProperty(t => t.Data, new byte[] { 1, 2, 3 }));
+        }
+
+        (await _index.IndexMissingAsync()).Should().BeEquivalentTo(new { Videos = 3, WithComments = 2 });
+
+        // The same row from several writers at once
+        var id = (await _videos.GetByUrlAsync("https://example.com/2"))!.Id;
+        await _index.ClearAsync(keepThreads: true);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(n => _videos.SaveCommentsAsync(id, [Comment("b", $"Writer {n}")])).Cast<Task>()
+            .Append(_index.IndexMissingAsync()));
+        (await FoundAsync("text")).Should().BeGreaterThanOrEqualTo(1);
+        (await ThreadsAsync()).Should().Be(3);
+    }
+
+    [Fact]
     public async Task Save_WithoutComments_ShouldKeepTheOldOnes()
     {
         var video = await AddAsync();

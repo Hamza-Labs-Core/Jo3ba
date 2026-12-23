@@ -225,6 +225,10 @@ public partial class VideoRepository : IVideoRepository
                 Channel = v.Channel == null ? null : new { v.Channel.Name, v.Channel.CustomName, v.Channel.AlwaysSimulate, v.Channel.LibraryFolderId },
                 Playlists = v.PlaylistVideos.OrderBy(pv => pv.Playlist.Name).ThenBy(pv => pv.PlaylistId)
                     .Select(pv => new { pv.Playlist.Name, pv.Playlist.CustomName, pv.Playlist.AlwaysSimulate, pv.Playlist.LibraryFolderId })
+                    .ToList(),
+                // The channels whose tabs or playlists these are
+                PlaylistChannels = v.PlaylistVideos.Where(pv => pv.Playlist.Channel != null)
+                    .Select(pv => new { pv.Playlist.Channel!.Name, pv.Playlist.Channel.CustomName, pv.Playlist.Channel.AlwaysSimulate, pv.Playlist.Channel.LibraryFolderId })
                     .ToList()
             }).FirstOrDefaultAsync();
         if (video == null)
@@ -232,7 +236,7 @@ public partial class VideoRepository : IVideoRepository
         if (video.AlwaysSimulate)
             return new SimulatedDownload(video.Id, null);
 
-        var parents = video.Playlists.ToList();
+        var parents = video.Playlists.Concat(video.PlaylistChannels).ToList();
         if (video.Channel != null)
             parents.Insert(0, video.Channel);
         if (parents.FirstOrDefault(p => p.AlwaysSimulate) is { } on)

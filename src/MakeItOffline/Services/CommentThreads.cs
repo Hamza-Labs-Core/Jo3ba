@@ -41,25 +41,32 @@ internal static class CommentThreads
     {
         var data = await context.VideoCommentThreads.AsNoTracking().Where(t => t.VideoId == videoId).Select(t => t.Data)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return data == null ? null : Unpack(data);
+        try
+        {
+            return data == null ? null : Unpack(data);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or JsonException)
+        {
+            LoggerService.ForContext<VideoCommentThread>().LogWarning("The kept comments of video {VideoId} cannot be read: {Error}", videoId, ex.Message);
+            return null;
+        }
     }
 
     /// <summary>
-    /// Keeps a video's comments in place of its old ones; no comments keep the old ones, as in Tartube. The caller
-    /// saves the changes. Returns whether there was something to keep.
+    /// Keeps a video's comments in place of its old ones; no comments keep the old ones, as in Tartube. Written at once
+    /// and in one statement: downloads, checks and the search index can store at the same time. Returns whether there was
+    /// something to keep.
     /// </summary>
     public static async Task<bool> StoreAsync(MakeItOfflineDbContext context, int videoId, IReadOnlyList<VideoComment> comments,
         CancellationToken cancellationToken)
     {
-        if (comments.Count == 0 || !await context.Videos.AnyAsync(v => v.Id == videoId, cancellationToken).ConfigureAwait(false))
+        if (comments.Count == 0)
             return false;
 
-        var row = await context.VideoCommentThreads.FindAsync([videoId], cancellationToken).ConfigureAwait(false);
-        if (row == null)
-            context.VideoCommentThreads.Add(row = new VideoCommentThread { VideoId = videoId });
-        row.Data = Pack(comments);
-        row.CommentCount = comments.Count;
-        row.StoredAt = DateTime.UtcNow;
-        return true;
+        return await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO VideoCommentThreads (VideoId, Data, CommentCount, StoredAt)
+            SELECT {videoId}, {Pack(comments)}, {comments.Count}, {DateTime.UtcNow} WHERE EXISTS (SELECT 1 FROM Videos WHERE Id = {videoId})
+            ON CONFLICT (VideoId) DO UPDATE SET Data = excluded.Data, CommentCount = excluded.CommentCount, StoredAt = excluded.StoredAt
+            """, cancellationToken).ConfigureAwait(false) > 0;
     }
 }

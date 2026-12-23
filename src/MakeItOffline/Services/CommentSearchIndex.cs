@@ -67,26 +67,20 @@ public sealed class CommentSearchIndex
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await SaveAsync(context, videoId, comments, infoFileWrittenAt, cancellationToken).ConfigureAwait(false);
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         _logger.LogDebug("Comments kept for search: VideoId={VideoId}, Count={Count}", videoId, comments?.Count ?? 0);
     }
 
-    internal static async Task SaveAsync(MakeItOfflineDbContext context, int videoId, IReadOnlyList<VideoComment>? comments,
+    /// <summary>Written at once and in one statement: a download can keep the comments of the same video meanwhile.</summary>
+    internal static Task SaveAsync(MakeItOfflineDbContext context, int videoId, IReadOnlyList<VideoComment>? comments,
         DateTime? infoFileWrittenAt, CancellationToken cancellationToken)
     {
-        var row = await context.VideoCommentTexts.FindAsync([videoId], cancellationToken).ConfigureAwait(false);
-        if (row == null)
-        {
-            if (!await context.Videos.AnyAsync(v => v.Id == videoId, cancellationToken).ConfigureAwait(false))
-                return;
-            row = new VideoCommentText { VideoId = videoId };
-            context.VideoCommentTexts.Add(row);
-        }
-
-        row.Text = comments == null ? string.Empty : ToText(comments);
-        row.CommentCount = comments?.Count ?? 0;
-        row.InfoFileWrittenAt = infoFileWrittenAt;
-        row.IndexedAt = DateTime.UtcNow;
+        var text = comments == null ? string.Empty : ToText(comments);
+        return context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO VideoCommentTexts (VideoId, Text, CommentCount, InfoFileWrittenAt, IndexedAt)
+            SELECT {videoId}, {text}, {comments?.Count ?? 0}, {infoFileWrittenAt}, {DateTime.UtcNow} WHERE EXISTS (SELECT 1 FROM Videos WHERE Id = {videoId})
+            ON CONFLICT (VideoId) DO UPDATE SET Text = excluded.Text, CommentCount = excluded.CommentCount,
+                InfoFileWrittenAt = excluded.InfoFileWrittenAt, IndexedAt = excluded.IndexedAt
+            """, cancellationToken);
     }
 
     /// <summary>
@@ -214,6 +208,8 @@ public sealed class CommentSearchIndex
             if (batch.Count == 0)
                 break;
 
+            // All files first, so that the database is locked for the writing only
+            var read = new List<(int VideoId, IReadOnlyList<VideoComment>? InFile, IReadOnlyList<VideoComment>? Found, DateTime? Written)>();
             foreach (var video in batch)
             {
                 var file = VideoComments.FindInfoFile(video.InfoJsonPath, video.FilePath);
@@ -224,12 +220,12 @@ public sealed class CommentSearchIndex
                     written = File.GetLastWriteTimeUtc(file);
                     var bytes = await VideoComments.ReadInfoFileAsync(file, cancellationToken).ConfigureAwait(false);
                     found = bytes == null ? null : VideoComments.Read(bytes);
-                    if (storeThreads && found != null)
-                        await CommentThreads.StoreAsync(context, video.Id, found, cancellationToken).ConfigureAwait(false);
                 }
 
-                found ??= await CommentThreads.LoadAsync(context, video.Id, cancellationToken).ConfigureAwait(false);
-                await SaveAsync(context, video.Id, found, written, cancellationToken).ConfigureAwait(false);
+                var inFile = found;
+                if (found is not { Count: > 0 })
+                    found = await CommentThreads.LoadAsync(context, video.Id, cancellationToken).ConfigureAwait(false) ?? found;
+                read.Add((video.Id, inFile, found, written));
                 videos++;
                 if (found is { Count: > 0 })
                 {
@@ -238,7 +234,18 @@ public sealed class CommentSearchIndex
                 }
             }
 
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+            {
+                foreach (var (videoId, inFile, found, written) in read)
+                {
+                    if (storeThreads && inFile != null)
+                        await CommentThreads.StoreAsync(context, videoId, inFile, cancellationToken).ConfigureAwait(false);
+                    await SaveAsync(context, videoId, found, written, cancellationToken).ConfigureAwait(false);
+                }
+
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             lastId = batch[^1].Id;
         }
 

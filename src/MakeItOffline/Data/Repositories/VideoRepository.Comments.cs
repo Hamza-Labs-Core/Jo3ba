@@ -27,7 +27,6 @@ public partial class VideoRepository
             return false;
         // "Search in comments" finds them at once, also for a video without a file
         await CommentSearchIndex.SaveAsync(context, videoId, comments, null, cancellationToken).ConfigureAwait(false);
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
 }
