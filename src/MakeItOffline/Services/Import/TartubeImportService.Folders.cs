@@ -129,20 +129,16 @@ public partial class TartubeImportService
 
             if (options.ImportVideos)
             {
-                var videoFolders = videos
-                    .Where(v => !string.IsNullOrWhiteSpace(v.Video.Source))
-                    .Select(v => (Url: v.Video.Source!, FolderId: tree.FolderOfVideo(v.Video) is { } dbId ? idMapping.GetFolderId(dbId) : null))
-                    .Where(v => v.FolderId != null)
-                    .GroupBy(v => v.Url)
-                    .Select(g => g.First())
-                    .ToList();
+                // One without an address got its folder when it was added, and keeps the one it was put in since
+                var videoFolders = Pairs(videos.Select(v => v.Video).Where(v => !string.IsNullOrWhiteSpace(v.Source)),
+                    tree.FolderOfVideo, v => idMapping.GetVideoId(v.DbId), idMapping);
                 foreach (var batch in videoFolders.Chunk(FolderBatchSize))
                 {
-                    var byUrl = batch.ToDictionary(v => v.Url, v => v.FolderId!.Value);
-                    var urls = byUrl.Keys.ToList();
-                    foreach (var video in await _dbContext.Videos.Where(v => urls.Contains(v.Url) && v.FolderId == null).ToListAsync())
+                    var byId = batch.ToDictionary(p => p.Id, p => p.FolderId);
+                    var ids = byId.Keys.ToList();
+                    foreach (var video in await _dbContext.Videos.Where(v => ids.Contains(v.Id) && v.FolderId == null).ToListAsync())
                     {
-                        video.FolderId = byUrl[video.Url];
+                        video.FolderId = byId[video.Id];
                         put++;
                     }
                 }
@@ -160,15 +156,15 @@ public partial class TartubeImportService
     }
 
     private static List<(int Id, int FolderId)> Pairs(
-        IEnumerable<TartubeMediaObject> containers,
+        IEnumerable<TartubeMediaObject> items,
         Func<TartubeMediaObject, int?> folderOf,
         Func<TartubeMediaObject, int?> idOf,
         TartubeIdMapping idMapping)
     {
         var pairs = new List<(int Id, int FolderId)>();
-        foreach (var container in containers)
+        foreach (var item in items)
         {
-            if (folderOf(container) is { } folderDbId && idMapping.GetFolderId(folderDbId) is { } folderId && idOf(container) is { } id)
+            if (folderOf(item) is { } folderDbId && idMapping.GetFolderId(folderDbId) is { } folderId && idOf(item) is { } id)
             {
                 pairs.Add((id, folderId));
             }

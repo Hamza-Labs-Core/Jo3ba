@@ -117,6 +117,8 @@ public sealed class VideoPropertiesService
         video.FileSizeBytes = size;
         video.Status = DownloadStatus.Complete;
         video.DownloadedAt ??= _utcNow();
+        if (!AppPaths.SameStoredPath(previous, full, onWindows))
+            video.FileAddedAt = _utcNow();
         video.FileRemovedAt = null;
         video.IsMissing = false;
         video.MissingDetectedAt = null;

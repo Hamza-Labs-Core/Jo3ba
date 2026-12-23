@@ -82,9 +82,9 @@ public sealed class ConvertedOriginals(IDbContextFactory<MakeItOfflineDbContext>
     private static bool IsExpected(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or DbUpdateException or DbException;
 
-    private static bool IsUsed(string file, IReadOnlyList<string> usedByOthers)
+    private bool IsUsed(string file, IReadOnlyList<string> usedByOthers)
     {
-        var full = Path.GetFullPath(file);
+        var full = LibraryVideoRemover.FullPath(file, downloadFolder?.Invoke());
         return usedByOthers.Any(used => AppPaths.SameStoredPath(used, full));
     }
 

@@ -28,40 +28,145 @@ Author: Jo3ba Team
 Based on: Tartube database structure analysis (TARTUBE-DATABASE-ANALYSIS.md)
 """
 
-import pickle
+import collections
+import datetime as dates
 import json
-import sys
+import math
 import os
-from pathlib import Path
+import pickle
+import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, Any, Optional
 
 
-# Custom unpickler to handle missing Tartube modules
+class Stub:
+    """
+    Stands for an object of any class but the harmless ones below: Tartube's own, and whatever else a file names.
+    Keeps the attributes the file has for it and does nothing.
+    """
+
+    tartube_class = ''
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    # A file may add items to it, as to a list, set or dictionary
+    def append(self, item):
+        pass
+
+    def extend(self, items):
+        pass
+
+    def add(self, item):
+        pass
+
+    def __setitem__(self, key, value):
+        pass
+
+
+def _encode(text, encoding='latin1'):
+    """What a bytes object is in older pickles; only ever this conversion, never a codec the file names"""
+    return text.encode('latin1')
+
+
+def _reconstruct(cls, base, state):
+    """What an object is in older pickles (copyreg._reconstructor)"""
+    return cls() if isinstance(cls, type) and issubclass(cls, Stub) else Stub()
+
+
+# A pickle can name any function of any module and have it called while it is read, so a crafted tartube.db could run
+# whatever it wants. Nothing is imported or called but these.
+HARMLESS = {
+    ('_codecs', 'encode'): _encode,
+    ('copyreg', '_reconstructor'): _reconstruct,
+    ('datetime', 'date'): dates.date,
+    ('datetime', 'datetime'): dates.datetime,
+    ('datetime', 'time'): dates.time,
+    ('datetime', 'timedelta'): dates.timedelta,
+    ('datetime', 'timezone'): dates.timezone,
+    ('collections', 'OrderedDict'): collections.OrderedDict,
+    ('collections', 'defaultdict'): collections.defaultdict,
+    ('collections', 'deque'): collections.deque,
+}
+for _type in (bool, bytearray, bytes, complex, dict, float, frozenset, int, list, object, set, str, tuple):
+    HARMLESS[('builtins', _type.__name__)] = _type
+
+
 class TartubeUnpickler(pickle.Unpickler):
-    """Custom unpickler that creates stub classes for missing Tartube modules"""
+    """Reads a tartube.db without Tartube, and without running anything the file asks for"""
+
+    def __init__(self, file):
+        super().__init__(file)
+        self._stubs = {}
 
     def find_class(self, module, name):
-        """Override to handle missing Tartube modules"""
-        # Try normal import first
-        try:
-            return super().find_class(module, name)
-        except (ModuleNotFoundError, AttributeError):
-            # Create a stub class for unknown Tartube classes
-            print(f"INFO: Creating stub for {module}.{name}")
+        """The class or function the file names: a harmless one, else a stub that only keeps attributes"""
+        # Pickles written with protocol 0 to 2 have the names of Python 2
+        python3 = {'__builtin__': 'builtins', 'copy_reg': 'copyreg'}.get(module, module)
+        harmless = HARMLESS.get((python3, name))
+        if harmless is not None:
+            return harmless
 
-            # Create a dynamic class that preserves __dict__
-            def stub_init(self, *args, **kwargs):
-                # Store all attributes
-                for key, value in kwargs.items():
-                    setattr(self, key, value)
+        key = (module, name)
+        if key not in self._stubs:
+            print(f"INFO: Creating stub for {_text(module)}.{_text(name)}")
+            self._stubs[key] = type('Stub', (Stub,), {'tartube_class': name.rsplit('.', 1)[-1]})
+        return self._stubs[key]
 
-            stub_class = type(name, (object,), {
-                '__init__': stub_init,
-                '__module__': module,
-            })
 
-            return stub_class
+def _text(value: str) -> str:
+    """
+    The text as valid Unicode: the two halves of a sign are joined, and a half on its own becomes the replacement
+    character. Python keeps a byte of a Linux file name that is not UTF-8 as such a half.
+    """
+    try:
+        value.encode('utf-8')
+        return value
+    except UnicodeEncodeError:
+        return value.encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'replace')
+
+
+# Deeper than Tartube nests anything; a list that holds itself has no end
+MAX_DEPTH = 20
+
+
+def _plain(value: Any, depth: int = 0) -> Any:
+    """The value as JSON can hold it, always: what has no form in JSON becomes null"""
+    if value is None or isinstance(value, bool) or type(value) is int:
+        return value
+    if isinstance(value, str):
+        return _text(value)
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).decode('utf-8', 'replace')
+    if isinstance(value, (dates.date, dates.time)):
+        return value.isoformat()
+    if isinstance(value, dates.timedelta):
+        return value.total_seconds()
+    if depth >= MAX_DEPTH:
+        return None
+    if isinstance(value, dict):
+        return {_key(key): _plain(item, depth + 1) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset, collections.deque)):
+        return [_plain(item, depth + 1) for item in value]
+    return None
+
+
+def _key(value: Any) -> str:
+    """A dictionary key as JSON needs it"""
+    try:
+        return _text(value if isinstance(value, str) else str(value))
+    except ValueError:
+        # Python does not write a number of thousands of digits
+        return 'number'
+
+
+def _write_json(path: Path, export: Dict[str, Any]):
+    with open(path, 'w', encoding='utf-8') as f:
+        # In one go: json.dump() writes piece by piece, which is many times slower
+        f.write(json.dumps(export, ensure_ascii=False, allow_nan=False))
 
 
 class TartubeConverter:
@@ -81,6 +186,8 @@ class TartubeConverter:
             'errors': 0,
             'files_created': 0
         }
+        # What names the items that could not be read; written to the single file
+        self.skipped = []
 
     def convert(self) -> bool:
         """
@@ -174,26 +281,35 @@ class TartubeConverter:
         """
         print(f"Converting {len(media_reg)} media objects into one nested file...")
 
+        # The parent is found as the object it is: a damaged database may have a wrong dbid in one of the two
+        keys = {id(obj): key for key, obj in media_reg.items()}
         converted = {}
         for dbid, obj in media_reg.items():
-            try:
-                obj_dict = self._convert_media_object(obj)
-            except Exception as e:
-                print(f"  ERROR: Failed to convert object {dbid}: {e}")
+            obj_dict = self._convert_media_object(obj)
+            if obj_dict is None:
                 self.stats['errors'] += 1
+                self.skipped.append(self._name_of(dbid, obj))
                 continue
-            if obj_dict:
-                converted[dbid] = (obj_dict, self._get_parent_dbid(obj))
+            parent = getattr(obj, 'parent_obj', None)
+            converted[dbid] = (obj_dict, None if parent is None else keys.get(id(parent), getattr(parent, 'dbid', None)))
+
+        # The order Tartube shows a container's videos in; the registry has them in the order they were added
+        for obj in media_reg.values():
+            children = getattr(obj, 'child_list', None)
+            for position, child in enumerate(children if isinstance(children, (list, tuple)) else []):
+                key = keys.get(id(child))
+                if key in converted:
+                    converted[key][0]['child_position'] = position
 
         export = self._new_export()
+        export['skipped_items'] = self.skipped
         for dbid, (obj_dict, parent_dbid) in converted.items():
             if self._has_converted_ancestry(dbid, converted):
-                converted[parent_dbid][0]['db_dict'][str(dbid)] = obj_dict
+                converted[parent_dbid][0]['db_dict'][_key(dbid)] = obj_dict
             else:
-                export['db_dict'][str(dbid)] = obj_dict
+                export['db_dict'][_key(dbid)] = obj_dict
 
-        with open(self.output_path, 'w', encoding='utf-8') as f:
-            json.dump(export, f, indent=2, ensure_ascii=False)
+        _write_json(self.output_path, export)
 
         self.stats['files_created'] += 1
         print(f"  Created: {self.output_path.name} ({len(export['db_dict'])} top-level objects)")
@@ -205,7 +321,7 @@ class TartubeConverter:
         can be nested under its parent. A broken or looping parent chain puts the object at the top instead.
         """
         parent_dbid = converted[dbid][1]
-        if parent_dbid is None or parent_dbid not in converted:
+        if not isinstance(parent_dbid, (int, str)) or parent_dbid not in converted:
             return False
         seen = {dbid}
         current = parent_dbid
@@ -301,7 +417,7 @@ class TartubeConverter:
 
             if channel_dbid and channel_dbid in channels:
                 # Add to channel's children
-                channels[channel_dbid]['children'][str(dbid)] = data['dict']
+                channels[channel_dbid]['children'][_key(dbid)] = data['dict']
                 hierarchy_count += 1
 
                 # Log every 500 relationships
@@ -372,7 +488,7 @@ class TartubeConverter:
             # Add channel with its children
             channel_dict = channel_data['dict'].copy()
             channel_dict['db_dict'] = channel_data['children']
-            export['db_dict'][str(channel_dbid)] = channel_dict
+            export['db_dict'][_key(channel_dbid)] = channel_dict
 
             # Generate filename from channel name
             channel_name = channel_dict.get('name', f'channel_{channel_dbid}')
@@ -381,8 +497,7 @@ class TartubeConverter:
             filepath = self.output_dir / filename
 
             # Write JSON file
-            with open(filepath, 'w', encoding='utf-8') as f:
-                json.dump(export, f, indent=2, ensure_ascii=False)
+            _write_json(filepath, export)
 
             self.stats['files_created'] += 1
             print(f"  ✓ Created: {filename} ({len(channel_data['children'])} children)")
@@ -398,13 +513,12 @@ class TartubeConverter:
 
             # Add all orphaned objects
             for dbid, obj_dict in orphans:
-                export['db_dict'][str(dbid)] = obj_dict
+                export['db_dict'][_key(dbid)] = obj_dict
 
             filename = "_orphaned_objects.json"
             filepath = self.output_dir / filename
 
-            with open(filepath, 'w', encoding='utf-8') as f:
-                json.dump(export, f, indent=2, ensure_ascii=False)
+            _write_json(filepath, export)
 
             self.stats['files_created'] += 1
             print(f"  ✓ Created: {filename} ({len(orphans)} orphaned objects)")
@@ -439,142 +553,40 @@ class TartubeConverter:
         Returns:
             Dictionary representation or None if conversion fails
         """
-        try:
-            # Get object type
-            obj_type = self._get_object_type(obj)
-
-            if obj_type is None:
-                return None
-
-            # DON'T use prepare_export() - it returns incomplete data
-            # Use manual extraction to get ALL fields from __dict__
-            # This ensures we capture thumbnails, dl_flag, and all metadata
-
-            # Fallback: manual extraction with ALL important fields
-            obj_dict = {
-                'type': obj_type,
-                'dbid': getattr(obj, 'dbid', None),
-                'name': getattr(obj, 'name', ''),
-                'nickname': getattr(obj, 'nickname', None),
-                'source': getattr(obj, 'source', None),
-                'db_dict': {}
-            }
-
-            # Extract ALL fields from object's __dict__ for comprehensive import
-            # This ensures we don't lose any data from Tartube
-            if hasattr(obj, '__dict__'):
-                for key, value in obj.__dict__.items():
-                    # Skip internal/private fields and object parent references (keep master_dbid for alternative destinations)
-                    if key.startswith('_') or key == 'parent_obj':
-                        continue
-
-                    # Skip already added fields
-                    if key in obj_dict:
-                        continue
-
-                    # Only add JSON-serializable types
-                    try:
-                        obj_dict[key] = self._make_serializable(value)
-                    except:
-                        # Skip non-serializable fields
-                        pass
-
-            # Ensure video-specific critical fields
-            if obj_type == 'video':
-                if 'vid' not in obj_dict:
-                    obj_dict['vid'] = getattr(obj, 'vid', None)
-                if 'file' not in obj_dict:
-                    obj_dict['file'] = self._get_video_filename(obj)
-
-                # Ensure download status fields
-                if 'dl_flag' not in obj_dict:
-                    obj_dict['dl_flag'] = getattr(obj, 'dl_flag', None)
-                if 'file_name' not in obj_dict:
-                    obj_dict['file_name'] = getattr(obj, 'file_name', None)
-                if 'file_ext' not in obj_dict:
-                    obj_dict['file_ext'] = getattr(obj, 'file_ext', None)
-                if 'file_dir' not in obj_dict:
-                    obj_dict['file_dir'] = getattr(obj, 'file_dir', None)
-
-                # Ensure thumbnail
-                if 'thumbnail' not in obj_dict:
-                    obj_dict['thumbnail'] = getattr(obj, 'thumbnail', None)
-
-            self._update_stats(obj_type)
-            return obj_dict
-
-        except Exception as e:
-            print(f"WARNING: Error converting object: {e}")
+        obj_type = self._get_object_type(obj)
+        if obj_type is None:
             return None
 
-    def _make_serializable(self, value: Any) -> Any:
-        """
-        Convert a value to JSON-serializable type
+        # Every attribute, under Tartube's own name, so that nothing it has is lost. The importer reads what it knows.
+        obj_dict = {
+            'type': obj_type,
+            'dbid': _plain(getattr(obj, 'dbid', None)),
+            'name': _plain(getattr(obj, 'name', '')),
+            'nickname': _plain(getattr(obj, 'nickname', None)),
+            'source': _plain(getattr(obj, 'source', None)),
+            'db_dict': {}
+        }
+        for key, value in vars(obj).items():
+            # Not Tartube's other objects: the parent, the children (their place is written with them) and the options
+            if isinstance(key, str) and not key.startswith('_') and key not in obj_dict and key not in ('parent_obj', 'child_list'):
+                obj_dict[_text(key)] = _plain(value)
 
-        Args:
-            value: Any Python value
+        if obj_type == 'video':
+            obj_dict.setdefault('file', self._get_video_filename(obj))
+        self._update_stats(obj_type)
+        return obj_dict
 
-        Returns:
-            JSON-serializable version of the value
-
-        Raises:
-            ValueError: If value cannot be serialized
-        """
-        # Simple types
-        if isinstance(value, (str, int, float, bool, type(None))):
-            return value
-
-        # Lists/tuples
-        if isinstance(value, (list, tuple)):
-            return [self._make_serializable(item) for item in value]
-
-        # Dictionaries
-        if isinstance(value, dict):
-            return {k: self._make_serializable(v) for k, v in value.items()}
-
-        # Everything else is not serializable
-        raise ValueError(f"Cannot serialize type {type(value)}")
-
-    _debug_sample_count = 0  # Class variable for debug sampling
-    _type_check_count = 0
+    @staticmethod
+    def _name_of(dbid: Any, obj: Any) -> str:
+        """Names an item that could not be read: by its name, else by its number in the database"""
+        name = getattr(obj, 'name', None)
+        return _text(name) if isinstance(name, str) and name.strip() else f"#{_key(dbid)}"
 
     def _get_object_type(self, obj: Any) -> Optional[str]:
-        """Determine object type from class name"""
-        class_name = obj.__class__.__name__.lower()
-
-        # Debug first few calls
-        if TartubeConverter._type_check_count < 5:
-            print(f"DEBUG _get_object_type called: class_name='{class_name}'")
-            TartubeConverter._type_check_count += 1
-
-        if 'video' in class_name:
-            return 'video'
-        elif 'channel' in class_name:
-            return 'channel'
-        elif 'playlist' in class_name:
-            return 'playlist'
-        elif 'folder' in class_name:
-            return 'folder'
-        else:
-            # Try get_type() method
-            if hasattr(obj, 'get_type'):
-                try:
-                    obj_type = obj.get_type()
-                    return obj_type
-                except:
-                    pass
-
-            # Debug: sample first few unknown types
-            if TartubeConverter._debug_sample_count < 5:
-                print(f"DEBUG _get_object_type: Unknown type for class '{obj.__class__.__name__}'")
-                if hasattr(obj, 'get_type'):
-                    try:
-                        print(f"  get_type() returned: {obj.get_type()}")
-                    except Exception as e:
-                        print(f"  get_type() failed: {e}")
-                TartubeConverter._debug_sample_count += 1
-
-            return None
+        """The kind of object, by the name of its class in Tartube; None when it is none of its media"""
+        class_name = getattr(obj, 'tartube_class', '')
+        class_name = class_name.lower() if isinstance(class_name, str) else ''
+        return next((kind for kind in ('video', 'channel', 'playlist', 'folder') if kind in class_name), None)
 
     def _get_parent_dbid(self, obj: Any) -> Optional[int]:
         """Get parent object's dbid"""
@@ -585,22 +597,9 @@ class TartubeConverter:
 
     def _get_video_filename(self, obj: Any) -> Optional[str]:
         """Get video filename with extension"""
-        try:
-            # Try get_actual_filename() method
-            if hasattr(obj, 'get_actual_filename'):
-                return obj.get_actual_filename()
-
-            # Fallback: construct from file_name and file_ext
-            file_name = getattr(obj, 'file_name', None)
-            file_ext = getattr(obj, 'file_ext', None)
-
-            if file_name and file_ext:
-                return f"{file_name}{file_ext}"
-
-            return None
-
-        except:
-            return None
+        file_name = getattr(obj, 'file_name', None)
+        file_ext = getattr(obj, 'file_ext', None)
+        return _text(file_name + file_ext) if isinstance(file_name, str) and isinstance(file_ext, str) and file_name and file_ext else None
 
     def _update_stats(self, obj_type: str):
         """Update conversion statistics"""

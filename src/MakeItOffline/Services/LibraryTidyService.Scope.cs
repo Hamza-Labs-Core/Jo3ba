@@ -92,11 +92,11 @@ public sealed partial class LibraryTidyService
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var used = await LibraryVideoRemover.UsedElsewhereAsync(context, own, _downloadFolder(), cancellationToken).ConfigureAwait(false);
         var videoFiles = await context.Videos.AsNoTracking()
-            .Where(v => v.FilePath != null || v.PartialFilePath != null)
-            .Select(v => new { v.Id, v.FilePath, v.PartialFilePath })
+            .Where(v => v.FilePath != null || v.UnlinkedFilePath != null || v.PartialFilePath != null)
+            .Select(v => new { v.Id, v.FilePath, v.UnlinkedFilePath, v.PartialFilePath })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return new OtherVideos(used, videoFiles.Where(v => !own.Contains(v.Id))
-            .SelectMany(v => new[] { FullPath(v.FilePath), FullPath(v.PartialFilePath) }).OfType<string>());
+            .SelectMany(v => new[] { FullPath(v.FilePath), FullPath(v.UnlinkedFilePath), FullPath(v.PartialFilePath) }).OfType<string>());
     }
 
     /// <summary>A path of the library: one that is not a full path is in the download folder.</summary>
