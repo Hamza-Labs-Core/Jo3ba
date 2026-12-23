@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Models.Search;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -23,8 +24,8 @@ public sealed record SubscriptionConversionResult(
 
 /// <summary>
 /// Converts a subscribed Channel into a Playlist and back inside a single database transaction, without touching any
-/// files on disk. Every setting both kinds have is kept, and schedules, download rules and check sets that named the
-/// old one name the new one.
+/// files on disk. Every setting both kinds have is kept, and schedules, download rules, saved searches and check sets that
+/// named the old one name the new one.
 /// </summary>
 public sealed class SubscriptionConversionService
 {
@@ -51,8 +52,34 @@ public sealed class SubscriptionConversionService
         _settingsService = settingsService;
     }
 
-    /// <summary>Converts a <see cref="Channel"/> into a <see cref="Playlist"/> and moves its videos into <see cref="PlaylistVideo"/> links.</summary>
+    internal LibraryActivityTracker ActivityTracker { get; init; } = LibraryActivityTracker.Global;
+
+    /// <summary>
+    /// Converts a <see cref="Channel"/> into a <see cref="Playlist"/> and moves its videos into <see cref="PlaylistVideo"/>
+    /// links. Not while checks or downloads run.
+    /// </summary>
     public async Task<SubscriptionConversionResult> ConvertChannelToPlaylistAsync(int channelId)
+    {
+        var result = await WhileNothingRunsAsync(() => ChannelToPlaylistAsync(channelId));
+        if (result.Success)
+            await MoveCheckSetsAsync(channelId, result.TargetId, toPlaylist: true);
+        return result;
+    }
+
+    /// <summary>
+    /// A check or download that began before the conversion still has the old row: it would add videos to it, or write its
+    /// number back to videos that have moved. So the conversion waits for neither and is refused, as switching databases is.
+    /// </summary>
+    private async Task<SubscriptionConversionResult> WhileNothingRunsAsync(Func<Task<SubscriptionConversionResult>> convert)
+    {
+        SubscriptionConversionResult? result = null;
+        if (await Task.Run(() => ActivityTracker.TryWhileIdle(() => result = convert().GetAwaiter().GetResult())))
+            return result!;
+        _logger.LogInformation("Conversion refused: checks or downloads are running");
+        return new SubscriptionConversionResult(false, 0, string.Empty, 0, Loc.T("Subscriptions.ConvertBusy"));
+    }
+
+    private async Task<SubscriptionConversionResult> ChannelToPlaylistAsync(int channelId)
     {
         _logger.LogInformation("Converting channel {ChannelId} to playlist", channelId);
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -127,7 +154,6 @@ public sealed class SubscriptionConversionService
         context.Channels.Remove(channel);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
-        await MoveCheckSetsAsync(channelId, playlist.Id, toPlaylist: true);
 
         var message = new List<string> { Loc.F("Subscriptions.ConvertedToPlaylistVideos", channel.DisplayName, movedCount) };
         if (merged)
@@ -148,6 +174,14 @@ public sealed class SubscriptionConversionService
     /// stays there.
     /// </summary>
     public async Task<SubscriptionConversionResult> ConvertPlaylistToChannelAsync(int playlistId)
+    {
+        var result = await WhileNothingRunsAsync(() => PlaylistToChannelAsync(playlistId));
+        if (result.Success)
+            await MoveCheckSetsAsync(playlistId, result.TargetId, toPlaylist: false);
+        return result;
+    }
+
+    private async Task<SubscriptionConversionResult> PlaylistToChannelAsync(int playlistId)
     {
         _logger.LogInformation("Converting playlist {PlaylistId} to channel", playlistId);
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -200,7 +234,6 @@ public sealed class SubscriptionConversionService
         context.Playlists.Remove(playlist);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
-        await MoveCheckSetsAsync(playlistId, channel.Id, toPlaylist: false);
 
         var message = new List<string> { Loc.F("Subscriptions.ConvertedToChannelVideos", playlist.DisplayName, movedCount) };
         if (merged)
@@ -230,16 +263,17 @@ public sealed class SubscriptionConversionService
     /// either (such as Don't check) stays on, and settings the row does not have are filled in. Its own choices and what
     /// its last check found stay.
     /// </summary>
-    private static void MergeShared(EntityEntry from, EntityEntry to)
+    private void MergeShared(EntityEntry from, EntityEntry to)
     {
         string[] range = [nameof(Channel.PlaylistStart), nameof(Channel.PlaylistEnd), nameof(Channel.PlaylistItems), nameof(Channel.MaxNewDownloads)];
         // The numbers of a list range belong together
         var hasRange = range.Any(name => to.Property(name).CurrentValue != null);
 
-        // Files are deleted by themselves only when both allowed it, and then after the longer time
+        // Files are deleted by themselves only when both allowed it, and then after the longer time; none set is that of Settings
         var days = nameof(Channel.AutoDeleteOlderThanDays);
-        if (from.Property(days).CurrentValue is int a && to.Property(days).CurrentValue is int b)
-            to.Property(days).CurrentValue = Math.Max(a, b);
+        if (Days(from) > Days(to))
+            to.Property(days).CurrentValue = from.Property(days).CurrentValue;
+        int Days(EntityEntry row) => row.Property(days).CurrentValue as int? ?? (_settings ?? new AppSettings()).AutoDeleteOlderThanDays;
         var autoDelete = nameof(Channel.AutoDelete);
         to.Property(autoDelete).CurrentValue = (bool)from.Property(autoDelete).CurrentValue! && (bool)to.Property(autoDelete).CurrentValue!;
 
@@ -259,7 +293,7 @@ public sealed class SubscriptionConversionService
         }
     }
 
-    /// <summary>Points schedules and download rules at the new row; deleting the old one would drop it from them.</summary>
+    /// <summary>Points schedules, download rules and saved searches at the new row; deleting the old one would drop it from them.</summary>
     private async Task MoveReferencesAsync(MakeItOfflineDbContext context, int oldId, int newId, bool toPlaylist)
     {
         var schedules = await context.ScheduledDownloads.Include(s => s.Targets)
@@ -310,7 +344,25 @@ public sealed class SubscriptionConversionService
             rules++;
         }
 
-        _logger.LogDebug("References moved from {OldId} to {NewId}: Schedules={Schedules}, Rules={Rules}", oldId, newId, schedules.Count, rules);
+        var searches = 0;
+        foreach (var search in await context.SavedSearches.Where(s => s.FiltersJson != null).ToListAsync())
+        {
+            var filter = SavedLibrarySearch.ToFilter(search);
+            if ((toPlaylist ? filter.ChannelId : filter.PlaylistId) != oldId)
+                continue;
+            search.FiltersJson = SavedLibrarySearch.Serialize(toPlaylist
+                ? filter with { ChannelId = null, PlaylistId = newId }
+                : filter with { ChannelId = newId, PlaylistId = null });
+            searches++;
+        }
+
+        // Paused and waiting downloads that go to disk only take the folder and profile of the row they come from
+        await context.DownloadQueue.Where(q => toPlaylist ? q.UnlistedChannelId == oldId : q.UnlistedPlaylistId == oldId)
+            .ExecuteUpdateAsync(u => u.SetProperty(q => q.UnlistedChannelId, toPlaylist ? null : newId)
+                .SetProperty(q => q.UnlistedPlaylistId, toPlaylist ? newId : null));
+
+        _logger.LogDebug("References moved from {OldId} to {NewId}: Schedules={Schedules}, Rules={Rules}, SavedSearches={Searches}",
+            oldId, newId, schedules.Count, rules, searches);
     }
 
     private static RuleScope? ReadScope(string? json)

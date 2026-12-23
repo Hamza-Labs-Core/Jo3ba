@@ -7,7 +7,9 @@ using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Models.Search;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
 using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -32,10 +34,96 @@ public sealed class SubscriptionConversionTests : IDisposable
             context.Database.EnsureCreated();
 
         _factory = new TestDbContextFactory(options);
-        _service = new SubscriptionConversionService(_factory);
+        _service = new SubscriptionConversionService(_factory) { ActivityTracker = _activity };
     }
 
     public void Dispose() => _connection.Dispose();
+
+    /// <summary>Its own, so checks of other tests that run at the same time do not count.</summary>
+    private readonly LibraryActivityTracker _activity = new();
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Convert_WhileACheckOrDownloadRuns_ShouldChangeNothing(bool fromChannel)
+    {
+        var id = fromChannel
+            ? await AddAsync(new Channel { Url = "https://example.com/a", Name = "A" })
+            : await AddAsync(new Playlist { Url = "https://example.com/a", Name = "A" });
+        Task<SubscriptionConversionResult> ConvertAsync() => fromChannel ? _service.ConvertChannelToPlaylistAsync(id) : _service.ConvertPlaylistToChannelAsync(id);
+
+        using (_activity.Enter())
+        {
+            var refused = await ConvertAsync();
+            refused.Success.Should().BeFalse();
+            refused.Message.Should().StartWith("Checks or downloads are running");
+            await using var ctx = _factory.CreateDbContext();
+            (await ctx.Channels.CountAsync(), await ctx.Playlists.CountAsync()).Should().Be(fromChannel ? (1, 0) : (0, 1));
+        }
+
+        (await ConvertAsync()).Success.Should().BeTrue();
+        new SubscriptionConversionService(_factory).ActivityTracker.Should().BeSameAs(LibraryActivityTracker.Global, "checks and downloads count there");
+    }
+
+    [Theory]
+    [InlineData(null, 14, 30, null)]
+    [InlineData(14, null, 30, null)]
+    [InlineData(null, 60, 30, 60)]
+    [InlineData(60, null, 30, 60)]
+    [InlineData(14, 21, 30, 21)]
+    [InlineData(21, 14, 30, 21)]
+    [InlineData(null, 14, 7, 14)]
+    public async Task ConvertIntoAnExistingRow_ShouldDeleteFilesAfterTheLongerTime(int? fromDays, int? toDays, int byDefault, int? expected)
+    {
+        var id = await AddAsync(new Channel { Url = "https://example.com/a", Name = "A", AutoDelete = true, AutoDeleteOlderThanDays = fromDays });
+        await AddAsync(new Playlist { Url = "https://example.com/a", Name = "A", AutoDelete = true, AutoDeleteOlderThanDays = toDays });
+        var service = new SubscriptionConversionService(_factory, settings: new AppSettings { AutoDeleteOlderThanDays = byDefault }) { ActivityTracker = _activity };
+
+        await service.ConvertChannelToPlaylistAsync(id);
+
+        await using var ctx = _factory.CreateDbContext();
+        (await ctx.Playlists.SingleAsync()).Should().BeEquivalentTo(new { AutoDelete = true, AutoDeleteOlderThanDays = expected });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Convert_ShouldKeepItInSavedSearchesAndWaitingDownloads(bool fromChannel)
+    {
+        // The IDs of the two kinds differ, so a mix-up shows
+        await AddAsync(new Channel { Url = "https://example.com/x", Name = "X" });
+        var id = fromChannel
+            ? await AddAsync(new Channel { Url = "https://example.com/a", Name = "A" })
+            : await AddAsync(new Playlist { Url = "https://example.com/a", Name = "A" });
+        LibraryFilter Of(int? channel, int? playlist) => new() { SearchText = "cats", FavoritesOnly = true, ChannelId = channel, PlaylistId = playlist };
+        var mine = await AddAsync(SavedLibrarySearch.Create("Mine", fromChannel ? Of(id, null) : Of(null, id)));
+        var other = await AddAsync(SavedLibrarySearch.Create("Other", fromChannel ? Of(null, id) : Of(id, null)));
+        var from = new UnlistedSource(fromChannel ? id : null, fromChannel ? null : id, 4);
+        await AddAsync(new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = "https://example.com/v", UnlistedChannelId = from.ChannelId, UnlistedPlaylistId = from.PlaylistId, UnlistedPosition = 4 });
+        var waiting = new DownloadItem { Url = "https://example.com/v", Unlisted = from };
+        var ordinary = new DownloadItem { Url = "https://example.com/w" };
+        var queue = new Mock<IDownloadQueueManager>();
+        queue.Setup(q => q.QueueItems).Returns([waiting, ordinary]);
+        var subscriptions = new Mock<ISubscriptionService>();
+        var settings = new AppSettings();
+        using var polling = new BackgroundPollingService(subscriptions.Object, settings);
+        var screen = new SubscriptionsViewModel(subscriptions.Object, polling, settings, queue: queue.Object) { ConversionService = _service };
+
+        if (fromChannel)
+            await screen.ConvertChannelToPlaylistCommand.ExecuteAsync(new Channel { Id = id, Url = "u", Name = "A" });
+        else
+            await screen.ConvertPlaylistToChannelCommand.ExecuteAsync(new Playlist { Id = id, Url = "u", Name = "A" });
+
+        await using var ctx = _factory.CreateDbContext();
+        var target = fromChannel ? (await ctx.Playlists.SingleAsync()).Id : (await ctx.Channels.SingleAsync(c => c.Name == "A")).Id;
+        var expected = new UnlistedSource(fromChannel ? null : target, fromChannel ? target : null, 4);
+        SavedLibrarySearch.ToFilter(await ctx.SavedSearches.SingleAsync(s => s.Id == mine)).Should().Be(Of(expected.ChannelId, expected.PlaylistId));
+        SavedLibrarySearch.ToFilter(await ctx.SavedSearches.SingleAsync(s => s.Id == other)).Should().Be(fromChannel ? Of(null, id) : Of(id, null));
+        var saved = await ctx.DownloadQueue.SingleAsync();
+        new UnlistedSource(saved.UnlistedChannelId, saved.UnlistedPlaylistId, saved.UnlistedPosition).Should().Be(expected);
+        waiting.Unlisted.Should().Be(expected);
+        ordinary.Unlisted.Should().BeNull();
+    }
 
     [Fact]
     public async Task ConvertChannelToPlaylistAndBack_ShouldKeepDontAddVideos()
@@ -322,7 +410,7 @@ public sealed class SubscriptionConversionTests : IDisposable
         var set = new SubscriptionCheckProfile(Guid.NewGuid(), "Set", fromChannel ? [id] : [], fromChannel ? [] : [id]);
         var settings = new AppSettings { SubscriptionCheckProfiles = [set] };
         var saver = new Mock<ISettingsService>();
-        var service = new SubscriptionConversionService(_factory, settings: settings, settingsService: saver.Object);
+        var service = new SubscriptionConversionService(_factory, settings: settings, settingsService: saver.Object) { ActivityTracker = _activity };
 
         var result = fromChannel ? await service.ConvertChannelToPlaylistAsync(id) : await service.ConvertPlaylistToChannelAsync(id);
 

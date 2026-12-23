@@ -74,7 +74,7 @@ public partial class DownloadItem : ObservableObject
     public string? SaveFolder { get; init; }
 
     /// <summary>The channel or playlist it comes from, which adds no videos to the library; null for every other download.</summary>
-    public UnlistedSource? Unlisted { get; init; }
+    public UnlistedSource? Unlisted { get; set; }
 
     /// <summary>The playlist of <see cref="Unlisted"/>, as it is when the download starts.</summary>
     internal Data.Playlist? UnlistedPlaylist { get; set; }
