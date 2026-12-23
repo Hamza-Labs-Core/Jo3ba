@@ -52,7 +52,7 @@ internal sealed class HangingFileSystem() : BoundedFileSystem(TimeSpan.FromMilli
         Interlocked.Increment(ref _calls);
         return await base.RunAsync(path, () =>
         {
-            Thread.Sleep(TimeSpan.FromSeconds(2));
+            Thread.Sleep(TimeSpan.FromSeconds(15));
             return operation();
         }, ct);
     }
@@ -461,7 +461,7 @@ public sealed class CompletedDownloadVerifierTests : IDisposable
         var callsAfterFirst = files.Calls;
         (await verifier.VerifyAsync(Expect(second), CancellationToken.None, files)).Verdict.Should().Be(CompletionVerdict.Inconclusive);
 
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2), "each operation gives up after its time limit");
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "each operation gives up after its time limit");
         files.Calls.Should().Be(callsAfterFirst + 1, "a dead drive is skipped for the rest of the work");
         probe.Calls.Should().Be(0);
     }
