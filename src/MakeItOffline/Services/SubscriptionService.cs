@@ -1507,6 +1507,9 @@ public partial class SubscriptionService : ISubscriptionService
             return Array.Empty<Video>();
         }
 
+        if (await AddsNoVideosAsync(channel, null))
+            return (await ListUnlistedAsync(channel, null, null, default)).NewVideos;
+
         _logger.LogInformation("Checking channel for new videos: Name={Name}, ChannelId={ChannelId}, URL={Url}",
             channel.Name, channelId, channel.Url);
 
@@ -1642,6 +1645,9 @@ public partial class SubscriptionService : ISubscriptionService
             result.ToolOutput.Add($"[ERROR] Channel not found: ID {channelId}");
             return result;
         }
+
+        if (await AddsNoVideosAsync(channel, null))
+            return await ListUnlistedAsync(channel, null, null, default, command);
 
         result.ChannelName = channel.Name;
         result.Url = channel.Url;
@@ -1825,6 +1831,9 @@ public partial class SubscriptionService : ISubscriptionService
             return result;
         }
 
+        if (await AddsNoVideosAsync(channel, null))
+            return await ListUnlistedAsync(channel, null, output, cancellationToken, command);
+
         result.ChannelName = channel.Name;
         result.Url = channel.Url;
         Log($"[{DateTime.Now:HH:mm:ss}] Channel: {channel.Name}");
@@ -1995,6 +2004,9 @@ public partial class SubscriptionService : ISubscriptionService
             return Array.Empty<Video>();
         }
 
+        if (await AddsNoVideosAsync(null, playlist))
+            return (await ListUnlistedAsync(null, playlist, null, default)).NewVideos;
+
         var newVideos = new List<Video>();
         var playlistVideoIds = new List<int>();
 
@@ -2135,6 +2147,9 @@ public partial class SubscriptionService : ISubscriptionService
             result.ToolOutput.Add($"[ERROR] Playlist not found: ID {playlistId}");
             return result;
         }
+
+        if (await AddsNoVideosAsync(null, playlist))
+            return await ListUnlistedAsync(null, playlist, null, default, command);
 
         result.ChannelName = playlist.Name; // Using ChannelName field for playlist name
         result.Url = playlist.Url;
@@ -2336,6 +2351,9 @@ public partial class SubscriptionService : ISubscriptionService
             Log($"[ERROR] Playlist not found: ID {playlistId}");
             return result;
         }
+
+        if (await AddsNoVideosAsync(null, playlist))
+            return await ListUnlistedAsync(null, playlist, output, cancellationToken, command);
 
         result.ChannelName = playlist.Name;
         result.Url = playlist.Url;
@@ -2573,6 +2591,8 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var channel in channels)
             {
+                if (await LeavesOutUnlistedAsync(switches, channel, null))
+                    continue;
                 var newVideos = await CheckChannelForNewVideosAsync(channel.Id);
                 allNewVideos.AddRange(newVideos);
             }
@@ -2584,6 +2604,8 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var playlist in playlists)
             {
+                if (await LeavesOutUnlistedAsync(switches, null, playlist))
+                    continue;
                 var newVideos = await CheckPlaylistForNewVideosAsync(playlist.Id);
                 allNewVideos.AddRange(newVideos);
             }

@@ -118,7 +118,7 @@ internal static class SeparateFiles
     }
 
     // Without its folder nothing is known: the folder can be on a drive that is not connected now
-    private static bool IsDeleted(string file) => !File.Exists(file) && Directory.Exists(Path.GetDirectoryName(file));
+    internal static bool IsDeleted(string file) => !File.Exists(file) && Directory.Exists(Path.GetDirectoryName(file));
 
     private static bool IsUnfinished(string file) =>
         Path.GetExtension(file) is var ext && (ext.Equals(".part", StringComparison.OrdinalIgnoreCase) ||

@@ -86,6 +86,10 @@ public class TartubeMediaObject
     [JsonPropertyName("dl_sim_flag")]
     public bool? DlSimFlag { get; set; }
 
+    /// <summary>"Don't add videos to the database": downloads are only saved to disk.</summary>
+    [JsonPropertyName("dl_no_db_flag")]
+    public bool? DlNoDbFlag { get; set; }
+
     [JsonPropertyName("upload_time")]
     public long? UploadTime { get; set; }
 

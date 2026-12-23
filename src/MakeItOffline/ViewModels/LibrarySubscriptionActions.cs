@@ -31,6 +31,7 @@ public sealed class LibrarySubscriptionActions
     public IAsyncRelayCommand ToggleDontCheck { get; }
     public IAsyncRelayCommand ToggleDontDownload { get; }
     public IAsyncRelayCommand ToggleAlwaysSimulate { get; }
+    public IAsyncRelayCommand ToggleDontAddVideos { get; }
     public IAsyncRelayCommand PlaylistRange { get; }
     public IAsyncRelayCommand LibraryFolder { get; }
     public IAsyncRelayCommand AutoDelete { get; }
@@ -68,6 +69,7 @@ public sealed class LibrarySubscriptionActions
         ToggleDontCheck = Route(vm.ToggleChannelDontCheckCommand, vm.TogglePlaylistDontCheckCommand, reload: true);
         ToggleDontDownload = Route(vm.ToggleChannelDontDownloadCommand, vm.TogglePlaylistDontDownloadCommand, reload: true);
         ToggleAlwaysSimulate = Route(vm.ToggleChannelAlwaysSimulateCommand, vm.TogglePlaylistAlwaysSimulateCommand, reload: true);
+        ToggleDontAddVideos = Route(vm.ToggleChannelDontAddVideosCommand, vm.TogglePlaylistDontAddVideosCommand, reload: true);
         PlaylistRange = Route(vm.EditPlaylistRangeCommand, show: true);
         LibraryFolder = Route(vm.ChooseChannelLibraryFolderCommand, vm.ChoosePlaylistLibraryFolderCommand, show: true);
         AutoDelete = Route(vm.AutoDeleteChannelCommand, vm.AutoDeletePlaylistCommand, reload: true);

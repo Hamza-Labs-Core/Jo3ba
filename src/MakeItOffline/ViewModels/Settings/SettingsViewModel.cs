@@ -738,6 +738,23 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>In the order of <see cref="CsvSeparator"/>.</summary>
+    public IReadOnlyList<string> CsvSeparatorChoices { get; } =
+        [Loc.T("Settings.Library.CsvSeparatorComma"), Loc.T("Settings.Library.CsvSeparatorBar")];
+
+    public int CsvSeparatorIndex
+    {
+        get => (int)Settings.CsvSeparator;
+        set
+        {
+            if (!Enum.IsDefined(typeof(CsvSeparator), value) || value == CsvSeparatorIndex)
+                return;
+            Settings.CsvSeparator = (CsvSeparator)value;
+            _logger.LogInformation("CSV exports are written with: {Separator}", Settings.CsvSeparator);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>In the order of <see cref="FileMatchMethod"/>.</summary>
     public IReadOnlyList<string> FileMatchChoices { get; } =
     [

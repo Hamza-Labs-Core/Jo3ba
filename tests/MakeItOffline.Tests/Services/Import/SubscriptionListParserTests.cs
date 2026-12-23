@@ -148,4 +148,27 @@ public class SubscriptionListParserTests
             (SubscriptionKind.Channel, "nonsense"),
             (SubscriptionKind.Playlist, "https://www.youtube.com/playlist?list=PL1"));
     }
+
+    [Theory]
+    [InlineData('|')]
+    [InlineData(',')]
+    public void TartubeCsv_ShouldGiveItsChannelsAndPlaylists_WithoutTheVideosAndFolders(char separator)
+    {
+        var text = """
+            folder|Lectures|||||
+            channel|One|https://www.youtube.com/@one/videos|Lectures||
+            video|A talk|https://www.youtube.com/watch?v=aaaaaaaaaaa|One|aaaaaaaaaaa|A talk.mp4
+            playlist|List|https://www.youtube.com/playlist?list=PLone|||
+            video|No address||List||
+            channel|folder|https://www.youtube.com/@two|||
+            """.Replace('|', separator);
+
+        var list = SubscriptionListParser.Parse(text, "tartube_db_export.csv");
+
+        list.Candidates.Select(c => (c.Kind, c.Url, c.Title, c.LineNumber)).Should().Equal(
+            (SubscriptionKind.Channel, "https://www.youtube.com/@one/videos", "One", 2),
+            (SubscriptionKind.Playlist, "https://www.youtube.com/playlist?list=PLone", "List", 4),
+            (SubscriptionKind.Channel, "https://www.youtube.com/@two", "folder", 6));
+        list.Unreadable.Should().BeEmpty();
+    }
 }

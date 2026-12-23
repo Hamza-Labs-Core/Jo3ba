@@ -8,6 +8,9 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
 {
     private const string List = "#VideoListBox";
 
+    /// <summary>Copied over a link a test left: the app offers to download one, over the list the next test uses.</summary>
+    private const string NoLink = "no link";
+
     public async Task InitializeAsync()
     {
         await app.RunAsync("home");
@@ -342,6 +345,7 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         {
             await app.RunAsync("click", "Copy channel address");
             await AppFixture.EventuallyAsync(async () => (await app.RunAsync("clipboard")).Contains("https://www.youtube.com/@seeded"), "the address is copied");
+            await app.RunAsync("clipboard", NoLink);
         }
 
         await app.RunAsync("click", "button:Close");
@@ -420,6 +424,7 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             var copy = (await app.RunAsync("tree")).Split('\n').First(l => l.Contains("Copy"));
             await app.RunAsync("click", copy.Split('"')[1]);
             await AppFixture.EventuallyAsync(async () => (await app.RunAsync("clipboard")).Contains("seed0000004"), "the URL is copied");
+            await app.RunAsync("clipboard", NoLink);
         }
 
         await app.RunAsync("click", "button:Close");

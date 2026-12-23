@@ -26,6 +26,7 @@ public class SubscriptionSwitchesViewModelTests
     {
         public ConcurrentBag<int> Channels { get; } = new();
         public ConcurrentBag<int> Playlists { get; } = new();
+        public ConcurrentBag<CheckTrigger> Triggers { get; } = new();
 
         private static ChannelCheckRun Done() => new(
             new OperationHistoryEntry { OperationType = OperationType.Check, Title = "Check" },
@@ -37,6 +38,7 @@ public class SubscriptionSwitchesViewModelTests
         public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
         {
             Channels.Add(channelId);
+            Triggers.Add(trigger);
             return Task.FromResult(Done());
         }
 
@@ -187,6 +189,57 @@ public class SubscriptionSwitchesViewModelTests
     }
 
     [Fact]
+    public async Task ToggleDontAddVideos_ShouldSaveAndShowIt()
+    {
+        var channel = NewChannel(1, dontDownload: true);
+        var playlist = NewPlaylist(4);
+        var vm = CreateViewModel([channel], [playlist]);
+
+        await vm.ToggleChannelDontAddVideosCommand.ExecuteAsync(channel);
+        await vm.TogglePlaylistDontAddVideosCommand.ExecuteAsync(playlist);
+        await vm.TogglePlaylistDontAddVideosCommand.ExecuteAsync(playlist);
+
+        channel.DontAddVideos.Should().BeTrue();
+        channel.DontDownload.Should().BeFalse();
+        playlist.DontAddVideos.Should().BeFalse();
+        _subscriptions.Verify(s => s.SetChannelDontAddVideosAsync(1, true), Times.Once);
+        _subscriptions.Verify(s => s.SetPlaylistDontAddVideosAsync(4, true), Times.Once);
+        _subscriptions.Verify(s => s.SetPlaylistDontAddVideosAsync(4, false), Times.Once);
+    }
+
+    [Fact]
+    public async Task ChannelThatAddsNoVideos_ShouldBeLeftOutOfCheckAll_AndListedByDownloads()
+    {
+        var channel = NewChannel(1);
+        channel.DontAddVideos = true;
+        var vm = CreateViewModel([channel, NewChannel(2)], []);
+        _subscriptions.Setup(s => s.GetPendingDownloadsAsync(1, null)).ReturnsAsync([]);
+
+        await vm.CheckAllNowCommand.ExecuteAsync(null);
+        _runner.Channels.Should().Equal(2);
+
+        await vm.DownloadPendingCommand.ExecuteAsync(channel);
+        _runner.Channels.Should().BeEquivalentTo([2, 1]);
+        _runner.Triggers.Should().BeEquivalentTo([CheckTrigger.User, CheckTrigger.UserDownload]);
+    }
+
+    [Fact]
+    public async Task CheckAll_ShouldCheckAChannelThatAddsNoVideos_WhenARuleDownloadsFromIt()
+    {
+        var (ruled, other) = (NewChannel(1), NewChannel(2));
+        ruled.DontAddVideos = other.DontAddVideos = true;
+        var playlist = NewPlaylist(4);
+        playlist.DontAddVideos = true;
+        var vm = CreateViewModel([ruled, other], [playlist, NewPlaylist(5)]);
+        _subscriptions.Setup(s => s.RuleDownloadsFromAsync(1, null)).ReturnsAsync(true);
+
+        await vm.CheckAllNowCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().Equal(1);
+        _runner.Playlists.Should().Equal(5);
+    }
+
+    [Fact]
     public async Task ToggleChannelDontCheck_WhenSavingFails_ShouldLeaveItAsItWas()
     {
         var channel = NewChannel(1);
@@ -219,5 +272,33 @@ public class SubscriptionSwitchesViewModelTests
 
         kept.Select(c => c.Id).Should().Equal(2);
         logger.Verify(l => l.LogInformation(It.Is<string>(m => m.Contains("Don't check is on")), It.IsAny<object[]>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARemovedRow_ShouldNotComeBack_WhenTheRowsWereReadAgainMeanwhile(bool stillReading)
+    {
+        var vm = CreateViewModel([], [NewPlaylist(1)]);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        var picked = vm.Playlists.Single();
+        var removed = false;
+        var reading = new TaskCompletionSource<IEnumerable<Playlist>>();
+        _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync())
+            .Returns(() => removed ? Task.FromResult<IEnumerable<Playlist>>([]) : reading.Task);
+        _subscriptions.Setup(s => s.UnsubscribeFromPlaylistAsync(1)).Callback(() => removed = true).Returns(Task.CompletedTask);
+
+        // A download that ends reads the rows again, as other objects
+        var refresh = vm.RefreshCommand.ExecuteAsync(null);
+        if (!stillReading)
+        {
+            reading.SetResult([NewPlaylist(1)]);
+            await refresh;
+        }
+        await vm.UnsubscribePlaylistCommand.ExecuteAsync(picked);
+        reading.TrySetResult([NewPlaylist(1)]);
+        await refresh;
+
+        vm.FilteredPlaylists.Should().BeEmpty();
     }
 }

@@ -62,6 +62,7 @@ public class TartubeDataMapper
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             AlwaysSimulate = source.DlSimFlag == true,
+            DontAddVideos = source.DlNoDbFlag == true,
             LastChecked = ParseDateTime(source.LastChecked),
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
@@ -93,6 +94,7 @@ public class TartubeDataMapper
             DontCheck = source.DownloadDisabled == true,
             DontDownload = source.DownloadDisabled == true || source.DlSimFlag == true,
             AlwaysSimulate = source.DlSimFlag == true,
+            DontAddVideos = source.DlNoDbFlag == true,
             LastChecked = ParseDateTime(source.LastChecked),
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
             CreatedAt = DateTime.UtcNow
