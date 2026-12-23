@@ -46,7 +46,7 @@ public partial class DownloadItem : ObservableObject
     /// The file name chosen in Add Download, without extension (see <see cref="Services.ChosenFileName"/>); null names
     /// the file with the usual file-name rules.
     /// </summary>
-    public string? FileName { get; init; }
+    public string? FileName { get; set; }
 
     /// <summary>
     /// Why the download was skipped instead of failing: its error is one Settings ignores. Null when it was not.

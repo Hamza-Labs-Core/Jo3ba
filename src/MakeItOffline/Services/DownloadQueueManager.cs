@@ -279,11 +279,14 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
-                // Re-download of a video whose ordinary download does not run: that one downloads it again
-                if (choices.IsRedownload && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
+                // Re-download of a video whose ordinary download does not run, or a name typed for its file: that one
+                // downloads it again, or under that name
+                var fileName = ChosenFileName.Normalize(choices.FileName);
+                if ((choices.IsRedownload || fileName != null) && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
                     waiting.Status != Models.DownloadStatus.Downloading)
                 {
-                    waiting.IsRedownload = true;
+                    waiting.IsRedownload |= choices.IsRedownload;
+                    waiting.FileName = fileName ?? waiting.FileName;
                     await UpdateQueueItemAsync(waiting);
                 }
 
@@ -1697,6 +1700,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
         dbItem.IsRedownload = item.IsRedownload;
+        dbItem.FileName = item.FileName;
         dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
         await _queueRepository.UpdateAsync(dbItem);

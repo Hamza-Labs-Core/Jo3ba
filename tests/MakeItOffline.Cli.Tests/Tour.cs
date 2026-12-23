@@ -254,6 +254,11 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
+        // Downloading a video under a typed file name: the dialog, then cancelled
+        await DoAsync("menu", "#VideoListBox >> row:1", "Download again with name…");
+        await LookAsync();
+        await DoAsync("click", "#RenameOverlay >> button:Cancel");
+
         // Mark all videos as: every video of the channel bookmarked, then not
         await LookInMoreMenuAsync("item:Seeded channel");
         await DoAsync("menu", "item:Seeded channel", "Mark all videos as", "Bookmarked");

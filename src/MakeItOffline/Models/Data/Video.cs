@@ -114,6 +114,10 @@ public class Video
     public bool ShowDownloadAction => !IsDownloaded && Status != DownloadStatus.Downloading &&
         string.IsNullOrWhiteSpace(FilePath) && !string.IsNullOrWhiteSpace(Url);
 
+    /// <summary>Whether it can be downloaded, or downloaded again, under a file name typed for it: not while it downloads, and not a stream that has not ended.</summary>
+    [NotMapped]
+    public bool CanDownloadWithName => (IsDownloaded || ShowDownloadAction) && !string.IsNullOrWhiteSpace(Url) && !IsWaitingLivestream;
+
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
