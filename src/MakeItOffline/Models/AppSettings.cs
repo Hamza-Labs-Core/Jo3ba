@@ -273,18 +273,25 @@ public partial class AppSettings : ObservableObject
     private bool _subscriptionBackgroundChecks = true;
 
     /// <summary>
-    /// Stop checking a channel address after this many videos already in the library in a row (newest come first).
-    /// 0 checks every entry.
+    /// Stop checking a channel address after this many videos that are already in the library, downloaded or not
+    /// (newest come first). A new video does not start the count again. 0 checks every entry.
     /// </summary>
     [ObservableProperty]
     private int _stopCheckAfterKnownVideos;
 
     /// <summary>
-    /// Also stop checking a playlist after <see cref="StopCheckAfterKnownVideos"/> videos already in the library in a
-    /// row. Off by default: most playlists are not newest first, so their new videos can come after known ones.
+    /// Also stop checking a playlist after <see cref="StopCheckAfterKnownVideos"/> videos already in the library.
+    /// Off by default: most playlists are not newest first, so their new videos can come after known ones.
     /// </summary>
     [ObservableProperty]
     private bool _stopPlaylistCheckAfterKnownVideos;
+
+    /// <summary>
+    /// Count the videos a rule leaves out (by date, views, age…) towards <see cref="StopCheckAfterKnownVideos"/>
+    /// (Tartube: "Include videos filtered by upload date, views or age limit"). Off: they are not counted. Default: false.
+    /// </summary>
+    [ObservableProperty]
+    private bool _countFilteredVideosAsKnown;
 
     /// <summary>
     /// A check marks downloaded videos that are gone from the list of their channel or playlist as missing (Tartube:

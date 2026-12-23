@@ -44,7 +44,14 @@ public enum VideoSortBy
 public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profile);
 
 /// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
-public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile);
+public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile)
+{
+    /// <summary>
+    /// The channel or playlist the video is downloaded with, e.g. "channel:5": the one its profile comes from, else its
+    /// channel, else its first playlist. Null for a video of neither.
+    /// </summary>
+    public string? SourceKey { get; init; }
+}
 
 /// <summary>
 /// Repository interface for Video entity operations

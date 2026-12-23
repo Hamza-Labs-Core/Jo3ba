@@ -70,6 +70,7 @@ public partial class DownloadService
             ? await _videoRepository.GetPlaylistDownloadFolderAsync(saved.Id)
             : null;
         options.Output = OrganizeOutputPath(output, DownloadFolder, saved.Channel?.Name, saved.Channel?.DownloadFolder, playlistFolder);
+        DownloadArchive.ApplyBesideVideos(options, _settings.Download, skipLibrary: false);
         ApplyTypeOutputs(options, profile, FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules, options.Output);
 
         var address = $"\"{video.Url.Trim().Replace("\"", "%22", StringComparison.Ordinal).TrimEnd('\\')}\"";

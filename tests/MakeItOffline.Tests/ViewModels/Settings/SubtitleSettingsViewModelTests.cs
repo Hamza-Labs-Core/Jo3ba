@@ -94,4 +94,24 @@ public sealed class SubtitleSettingsViewModelTests
         settings.Format.Should().Be(SubtitleFormat.ASS);
         settings.ConvertToPreferredFormat.Should().BeTrue();
     }
+
+    [Fact]
+    public void FormatList_ShouldReplaceTheFormat_AndSayWhatIsWrong()
+    {
+        var settings = new SubtitleSettings { Format = SubtitleFormat.VTT };
+        var viewModel = new SubtitleSettingsViewModel(settings) { FormatList = "srt/vtt/best" };
+
+        settings.FormatList.Should().Be("srt/vtt/best");
+        viewModel.FormatListProblem.Should().BeNull();
+        settings.ToYtDlpOptions().Should().ContainInConsecutiveOrder("--sub-format", "srt/vtt/best");
+        settings.Clone().FormatList.Should().Be("srt/vtt/best");
+
+        viewModel.FormatList = "srt; vtt";
+        viewModel.FormatListProblem!.Message.Should().Contain("srt/vtt/best");
+        settings.ToYtDlpOptions().Should().ContainInConsecutiveOrder("--sub-format", "vtt/best");
+
+        viewModel.FormatList = "";
+        viewModel.FormatListProblem.Should().BeNull();
+        settings.ToYtDlpOptions().Should().ContainInConsecutiveOrder("--sub-format", "vtt/best");
+    }
 }

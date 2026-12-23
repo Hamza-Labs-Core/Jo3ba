@@ -14,7 +14,13 @@ public enum ProxyType
     Http,
     Https,
     Socks4,
-    Socks5
+    Socks5,
+
+    /// <summary>SOCKS4, with host names looked up by the proxy.</summary>
+    Socks4a,
+
+    /// <summary>SOCKS5, with host names looked up by the proxy.</summary>
+    Socks5h
 }
 
 /// <summary>
@@ -137,6 +143,8 @@ public class ProxySettings
             ProxyType.Https => "https",
             ProxyType.Socks4 => "socks4",
             ProxyType.Socks5 => "socks5",
+            ProxyType.Socks4a => "socks4a",
+            ProxyType.Socks5h => "socks5h",
             _ => null
         };
 
@@ -189,6 +197,8 @@ public class ProxySettings
             ProxyType.Https => "HTTPS",
             ProxyType.Socks4 => "SOCKS4",
             ProxyType.Socks5 => "SOCKS5",
+            ProxyType.Socks4a => "SOCKS4A",
+            ProxyType.Socks5h => "SOCKS5H",
             _ => "Unknown"
         };
 

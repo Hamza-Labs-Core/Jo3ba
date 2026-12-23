@@ -438,7 +438,8 @@ public sealed class LibraryExportFormatTests : IDisposable
     {
         await using (var context = _source.Open())
         {
-            var audio = new DownloadProfile { Name = "Audio talks", AudioOnly = true };
+            var audio = ProfileAdvancedOptionsTests.Everything();
+            (audio.Name, audio.AudioOnly) = ("Audio talks", true);
             context.DownloadProfiles.Add(audio);
             context.Channels.Add(new Channel { Url = "https://www.youtube.com/@speaker", Name = "Speaker", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
             context.Playlists.Add(new Playlist { Url = "https://www.youtube.com/playlist?list=PL1", Name = "Lectures", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
@@ -453,6 +454,7 @@ public sealed class LibraryExportFormatTests : IDisposable
         result.Success.Should().BeTrue(result.ErrorMessage);
         await using var check = _target.Open();
         var profile = await check.DownloadProfiles.SingleAsync(p => p.Name == "Audio talks");
+        ProfileAdvancedOptionsTests.NewFields(profile).Should().BeEquivalentTo(ProfileAdvancedOptionsTests.NewFields(ProfileAdvancedOptionsTests.Everything()));
         (await check.Channels.SingleAsync()).DownloadProfileId.Should().Be(profile.Id);
         (await check.Playlists.SingleAsync()).DownloadProfileId.Should().Be(profile.Id);
     }

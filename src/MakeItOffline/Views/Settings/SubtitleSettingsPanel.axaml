@@ -49,6 +49,14 @@
                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.SubtitleSettings.SubtitleFormat}" Width="240"
                           ItemsSource="{Binding FormatChoices}" SelectedItem="{Binding SelectedFormat}"/>
             </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.SubtitleSettings.FormatList}"
+                                 Description="{DynamicResource Loc.Settings.SubtitleSettings.FormatListDescription}"
+                                 Keywords="srt vtt ass best format fallback preferred order list"
+                                 Problem="{Binding FormatListProblem}">
+                <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.SubtitleSettings.FormatList}" Width="240"
+                         FlowDirection="LeftToRight" MaxLength="100" Watermark="{DynamicResource Loc.Settings.SubtitleSettings.FormatListExample}"
+                         Text="{Binding FormatList}"/>
+            </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.SubtitleSettings.ConvertToThisFormat}"
                                  Description="{DynamicResource Loc.Settings.SubtitleSettings.ConvertsTheSubtitlesWhenThe}"
                                  Keywords="convert srt vtt ass ffmpeg"

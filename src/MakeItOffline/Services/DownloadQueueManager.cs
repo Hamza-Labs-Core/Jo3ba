@@ -1589,6 +1589,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 _activeDownloads.TryRemove(item.QueueId, out _);
                 _logger.LogDebug("Removed from active downloads: QueueId={QueueId}, RemainingActive={Count}",
                     item.QueueId, _activeDownloads.Count);
+                await SkipListAfterErrorsAsync(item);
                 RaiseDownloadEnded(item);
             }
         }

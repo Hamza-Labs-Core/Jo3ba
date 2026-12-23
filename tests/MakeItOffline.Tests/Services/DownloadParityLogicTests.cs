@@ -303,6 +303,10 @@ public sealed class DownloadParityLogicTests : IDisposable
         settings.Download.IgnoredMessages = "x";
         settings.Download.IgnoredMessagesAreRegex = true;
         settings.StopPlaylistCheckAfterKnownVideos = true;
+        settings.CountFilteredVideosAsKnown = true;
+        settings.Download.ArchivePlace = ArchivePlace.BesideVideos;
+        settings.Download.ArchiveOutsideLibrary = true;
+        settings.Download.Clone().Should().BeEquivalentTo(settings.Download);
 
         SettingsDefaults.Reset(settings, SettingsSection.Downloads);
         SettingsDefaults.Reset(settings, SettingsSection.Subscriptions);
@@ -314,5 +318,8 @@ public sealed class DownloadParityLogicTests : IDisposable
         settings.Download.IgnoredMessages.Should().Be(IgnoredMessages.Defaults);
         settings.Download.IgnoredMessagesAreRegex.Should().BeFalse();
         settings.StopPlaylistCheckAfterKnownVideos.Should().BeFalse();
+        settings.CountFilteredVideosAsKnown.Should().BeFalse();
+        settings.Download.ArchivePlace.Should().Be(ArchivePlace.OneFile);
+        settings.Download.ArchiveOutsideLibrary.Should().BeFalse();
     }
 }

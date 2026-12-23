@@ -164,6 +164,7 @@ public partial class VideoRepository : IVideoRepository
             {
                 v.FolderId,
                 v.VpnRoute,
+                v.ChannelId,
                 ProfileName = v.DownloadProfile != null ? v.DownloadProfile.Name : null,
                 Channel = v.Channel == null ? null : v.Channel.Name,
                 ChannelFolder = v.Channel == null ? null : v.Channel.LibraryFolderId,
@@ -172,6 +173,7 @@ public partial class VideoRepository : IVideoRepository
                 Playlists = v.PlaylistVideos.OrderBy(pv => pv.Playlist.Name).ThenBy(pv => pv.PlaylistId)
                     .Select(pv => new
                     {
+                        pv.PlaylistId,
                         pv.Playlist.Name,
                         pv.Playlist.LibraryFolderId,
                         pv.Playlist.VpnRoute,
@@ -207,7 +209,14 @@ public partial class VideoRepository : IVideoRepository
             }
         }
         return new LibraryDownloadDefaults(DescribeSource(source.Channel, source.Playlists.Select(p => p.Name).ToList()),
-            route, profile, folderProfile);
+            route, profile, folderProfile)
+        {
+            SourceKey = source.ChannelId is int channelId && (source.ChannelProfile != null || source.Playlists.All(p => p.Profile == null))
+                ? $"channel:{channelId}"
+                : (source.Playlists.FirstOrDefault(p => p.Profile != null) ?? source.Playlists.FirstOrDefault()) is { } playlist
+                    ? $"playlist:{playlist.PlaylistId}"
+                    : null
+        };
     }
 
     public async Task<SimulatedDownload?> FindAlwaysSimulateAsync(string url)

@@ -525,7 +525,20 @@
                     <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.UseYtDlpDownloadArchive}" OnContent="" OffContent=""
                                   IsChecked="{Binding Settings.Download.UseDownloadArchive}"/>
                 </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.ArchivePlace}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.ArchivePlaceDescription}"
+                                     Keywords="download-archive location folder channel beside ytdl-archive.txt">
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ArchivePlace}" Width="240"
+                              ItemsSource="{Binding SettingsScreen.ArchivePlaceChoices}" SelectedIndex="{Binding SettingsScreen.ArchivePlaceIndex}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.ArchiveOutsideLibrary}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.ArchiveOutsideLibraryDescription}"
+                                     Keywords="download-archive outside library classic">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ArchiveOutsideLibrary}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Download.ArchiveOutsideLibrary}"/>
+                </settings:SettingRow>
                 <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Downloads.ArchiveFilePath}"
+                                     IsVisible="{Binding SettingsScreen.IsOneArchive}"
                                      Description="{DynamicResource Loc.Settings.Downloads.LeaveBlankToUseDownload}"
                                      Keywords="download-archive path file location">
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.DownloadArchiveFilePath}"

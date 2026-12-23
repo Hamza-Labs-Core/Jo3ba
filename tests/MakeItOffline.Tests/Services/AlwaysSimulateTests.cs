@@ -100,6 +100,45 @@ public sealed class AlwaysSimulateTests : IDisposable
         saved.Status.Should().Be(SavedStatus.Queued, "it still waits to be downloaded");
     }
 
+    [Theory]
+    [InlineData(ArchivePlace.OneFile, true, true)]
+    [InlineData(ArchivePlace.BesideVideos, true, true)]
+    [InlineData(ArchivePlace.OneFile, true, false)]
+    [InlineData(ArchivePlace.OneFile, false, true)]
+    public async Task ForceWriteArchive_ShouldListTheCheckedVideoOnce(ArchivePlace place, bool archiveOn, bool forced)
+    {
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [],
+            new VideoData { ID = "aaaaaaaaaaa", ExtractorKey = "Youtube", Title = "Title on the site" }));
+        var channelFolder = Path.Combine(_folder, "Channel folder");
+        await SeedAsync(v =>
+        {
+            v.AlwaysSimulate = true;
+            v.DownloadProfile = new DownloadProfile { Name = "Listed", ForceWriteArchive = forced };
+            v.Channel = new Channel { Url = "c", Name = "Channel", DownloadFolder = channelFolder };
+        });
+        var settings = Settings();
+        settings.Download.UseDownloadArchive = archiveOn;
+        settings.Download.ArchivePlace = place;
+        settings.Download.DownloadArchivePath = Path.Combine(_folder, "archive", "one.txt");
+
+        for (var run = 0; run < 2; run++)
+        {
+            var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+            await new DownloadService(settings, _videos, new TestLoggerService(), null, _runner).DownloadVideoAsync(item);
+            item.CheckedOnly.Should().BeTrue();
+        }
+
+        var written = Directory.GetFiles(_folder, "*.txt", SearchOption.AllDirectories);
+        if (!archiveOn || !forced)
+        {
+            written.Should().BeEmpty();
+            return;
+        }
+
+        written.Should().Equal(place == ArchivePlace.OneFile ? settings.Download.DownloadArchivePath : Path.Combine(channelFolder, "ytdl-archive.txt"));
+        (await File.ReadAllTextAsync(written[0])).Should().Be("youtube aaaaaaaaaaa\n");
+    }
+
     [Fact]
     public async Task ADownloadedVideo_ShouldStayDownloaded()
     {

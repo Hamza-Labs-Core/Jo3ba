@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using MakeItOffline.Avalonia.Models;
+using YoutubeDLSharp.Options;
+
+namespace MakeItOffline.Avalonia.Services;
+
+/// <summary>yt-dlp's download archive when each folder has its own (<see cref="ArchivePlace.BesideVideos"/>), and what is written to one.</summary>
+internal static class DownloadArchive
+{
+    /// <summary>Tartube's name for it, so the archives of an imported library stay in use.</summary>
+    public const string FileName = "ytdl-archive.txt";
+
+    /// <summary>What a download says that ended without a file because the archive lists its video.</summary>
+    public const string SkippedInfo = "Complete: already in the download archive, nothing was downloaded";
+
+    private const string Option = "--download-archive";
+
+    public static bool IsBesideVideos(DownloadSettings? settings) =>
+        settings is { UseDownloadArchive: true, ArchivePlace: ArchivePlace.BesideVideos };
+
+    /// <summary>Whether a download uses the archive: one outside the library only when Settings say so.</summary>
+    public static bool AppliesTo(DownloadSettings? settings, bool skipLibrary) => !skipLibrary || settings?.ArchiveOutsideLibrary == true;
+
+    public static bool IsUsedBy(OptionSet options) =>
+        options.CustomOptions.Any(o => o.OptionStrings.Contains(Option, StringComparer.Ordinal));
+
+    /// <summary>
+    /// Adds the archive of the folder the video is saved in. Called once <see cref="OptionSet.Output"/> is final.
+    /// yt-dlp makes the file with the first download.
+    /// </summary>
+    public static void ApplyBesideVideos(OptionSet options, DownloadSettings? settings, bool skipLibrary)
+    {
+        if (IsBesideVideos(settings) && AppliesTo(settings, skipLibrary) && PathBeside(options.Output) is { } path)
+            options.AddCustomOption(Option, path);
+    }
+
+    /// <summary>The archive beside the videos of an output template: in its last folder with a fixed name.</summary>
+    public static string? PathBeside(string? output)
+    {
+        var folder = Path.GetDirectoryName(output);
+        while (folder?.Contains("%(", StringComparison.Ordinal) == true)
+            folder = Path.GetDirectoryName(folder);
+        return string.IsNullOrEmpty(folder) ? null : Path.Combine(folder, FileName);
+    }
+
+    /// <summary>Lists a video in the archive as yt-dlp does ("youtube dQw4w9WgXcQ"). False when it already was.</summary>
+    public static bool Add(string path, string extractor, string id)
+    {
+        var line = $"{extractor.Trim().ToLowerInvariant()} {id.Trim()}";
+        if (File.Exists(path) && File.ReadLines(path).Any(l => l.Trim() == line))
+            return false;
+        if (Path.GetDirectoryName(path) is { Length: > 0 } folder)
+            Directory.CreateDirectory(folder);
+        File.AppendAllText(path, line + "\n", new UTF8Encoding(false));
+        return true;
+    }
+
+    /// <summary>The archives beside the videos in <paramref name="folders"/> and the folders inside them.</summary>
+    public static IEnumerable<string> FindBesideVideos(IEnumerable<string> folders) =>
+        folders.SelectMany(folder => Directory.EnumerateFiles(folder, FileName, new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        }));
+}
