@@ -76,6 +76,7 @@ public partial class LibraryViewModel
             await RepairSplitForSidebarItemAsync(item);
         },
         renameFiles: RenameFilesForSidebarItemAsync,
+        tidy: TidySidebarItemAsync,
         markAll: async request =>
         {
             if (await MarkAllOfAsync(request) is not { } result)

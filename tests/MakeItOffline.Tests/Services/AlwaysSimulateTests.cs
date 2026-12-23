@@ -112,6 +112,31 @@ public sealed class AlwaysSimulateTests : IDisposable
     }
 
     [Fact]
+    public async Task ATemporaryDownload_ShouldNotOnlyFetchTheDetails()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        _runner.DownloadCalls.Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(SavedStatus.Queued, false, TemporaryEntry.NotDownloaded)]
+    [InlineData(SavedStatus.Failed, false, TemporaryEntry.NotDownloaded)]
+    [InlineData(SavedStatus.Complete, true, TemporaryEntry.FileRemoved)]
+    [InlineData(SavedStatus.Complete, false, TemporaryEntry.None)]
+    public async Task ATemporaryDownload_ShouldRememberTheEntryItHad_AndLeaveTheArchiveAlone(SavedStatus status, bool fileRemoved, TemporaryEntry entry)
+    {
+        await SeedAsync(v => (v.Status, v.FileRemovedAt) = (status, fileRemoved ? DateTime.UtcNow : null));
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        (await SavedAsync()).Should().BeEquivalentTo(new { IsTemporary = true, TemporaryEntry = entry });
+        _runner.DownloadCalls.Should().NotBeEmpty().And.OnlyContain(call => !call.Options.ToString().Contains("--download-archive"));
+    }
+
+    [Fact]
     public async Task WhenTheDetailsCannotBeFetched_ShouldFailWithTheReason()
     {
         await SeedAsync(v => v.AlwaysSimulate = true);

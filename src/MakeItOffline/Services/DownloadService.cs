@@ -717,8 +717,10 @@ public partial class DownloadService
             {
                 if (item.IsTemporary && !videoEntity.IsTemporary)
                 {
-                    // A temporary download of a video already in the library: its entry goes with the Temporary folder
+                    // A temporary download of a video already in the library: a downloaded one goes with the Temporary
+                    // folder; one that was only listed keeps its entry, as Tartube's temporary download does
                     videoEntity.IsTemporary = true;
+                    videoEntity.TemporaryEntry = TemporaryVideos.EntryOf(videoEntity);
                     _logger.LogInformation("VideoId={VideoId} is downloaded into the Temporary folder and is now temporary", videoEntity.Id);
                 }
 
@@ -874,7 +876,7 @@ public partial class DownloadService
             }
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
-            var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
+            var options = BuildDownloadOptions(profile, item.SkipLibrary || item.IsTemporary, external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
             ApplyOwnSpeedLimit(options, item, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
@@ -2136,7 +2138,7 @@ public partial class DownloadService
 
     private OptionSet BuildDownloadOptions(
         DownloadProfile? profile,
-        bool skipLibrary,
+        bool skipArchive,
         ExternalDownloader? external,
         FileNameRules? subscriptionFileNames = null,
         PlaylistPlace? playlist = null)
@@ -2169,7 +2171,8 @@ public partial class DownloadService
         if (_settings.Download?.WriteComments == true)
             VideoComments.AddCommentOptions(options, _settings.Download.MaxComments);
 
-        if (!skipLibrary)
+        // A download outside the library, or a temporary one, must not keep the video from being downloaded later
+        if (!skipArchive)
             ApplyDownloadArchive(options, _settings.Download);
         external?.Apply(options);
 

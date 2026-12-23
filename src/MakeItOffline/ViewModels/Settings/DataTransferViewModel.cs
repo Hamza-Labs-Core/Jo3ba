@@ -64,7 +64,7 @@ public partial class DataTransferViewModel : ViewModelBase
             if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
             {
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
-                var csv = LibraryTextExportFormatter.FormatCsv(written);
+                var csv = LibraryTextExportFormatter.FormatCsv(written, export.CsvSeparator);
                 await WholeFile.WriteTextAsync(path, csv);
                 var message = Loc.F("DataTransfer.ExportedVideosToCSV", written.Videos.Count, path);
                 logger.LogInformation("CSV export finished: {Message}", message);
@@ -100,7 +100,7 @@ public partial class DataTransferViewModel : ViewModelBase
     /// <summary>Writes one library folder on its own to a file and says what was written, or what went wrong.</summary>
     public static Task<(bool Success, string Message)> ExportFolderAsync(ILibraryExportService export, int folderId,
         string folderName, string path) =>
-        ExportPartAsync("library folder", folderId, path,
+        ExportPartAsync("library folder", folderId, path, export.CsvSeparator,
             stream => export.ExportFolderToStreamAsync(folderId, stream),
             meta => Loc.F("LibraryFolderExport.Exported", folderName, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
 
@@ -109,7 +109,7 @@ public partial class DataTransferViewModel : ViewModelBase
     /// </summary>
     public static Task<(bool Success, string Message)> ExportSourceAsync(ILibraryExportService export, bool isChannel,
         int id, string name, string path) =>
-        ExportPartAsync(isChannel ? "channel" : "playlist", id, path,
+        ExportPartAsync(isChannel ? "channel" : "playlist", id, path, export.CsvSeparator,
             stream => isChannel ? export.ExportChannelToStreamAsync(id, stream) : export.ExportPlaylistToStreamAsync(id, stream),
             meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
 
@@ -119,12 +119,12 @@ public partial class DataTransferViewModel : ViewModelBase
     /// </summary>
     public static Task<(bool Success, string Message)> ExportSelectionAsync(ILibraryExportService export,
         IReadOnlyCollection<int> folderIds, IReadOnlyCollection<int> channelIds, IReadOnlyCollection<int> playlistIds, string path) =>
-        ExportPartAsync("selection", folderIds.Count + channelIds.Count + playlistIds.Count, path,
+        ExportPartAsync("selection", folderIds.Count + channelIds.Count + playlistIds.Count, path, export.CsvSeparator,
             stream => export.ExportSelectionToStreamAsync(folderIds, channelIds, playlistIds, stream),
             meta => Loc.F("SelectionExport.Exported", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.FolderCount, path));
 
     /// <summary>Writes one part of the library to a file and says what was written, or what went wrong.</summary>
-    private static async Task<(bool Success, string Message)> ExportPartAsync(string kind, int id, string path,
+    private static async Task<(bool Success, string Message)> ExportPartAsync(string kind, int id, string path, CsvSeparator separator,
         Func<Stream, Task<LibraryExport>> exportTo, Func<ExportMetadata, string> describe)
     {
         var logger = LoggerService.ForContext<DataTransferViewModel>();
@@ -142,7 +142,7 @@ public partial class DataTransferViewModel : ViewModelBase
             if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
             {
                 written = await exportTo(Stream.Null);
-                await WholeFile.WriteTextAsync(path, LibraryTextExportFormatter.FormatCsv(written));
+                await WholeFile.WriteTextAsync(path, LibraryTextExportFormatter.FormatCsv(written, separator));
             }
             else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {

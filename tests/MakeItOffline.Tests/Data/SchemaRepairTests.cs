@@ -74,6 +74,7 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE Folders DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Channels DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Playlists DROP COLUMN AlwaysSimulate;
+                ALTER TABLE Videos DROP COLUMN TemporaryEntry;
                 """);
         }
 
@@ -85,6 +86,7 @@ public sealed class SchemaRepairTests : IDisposable
         video.Folder!.DontCheck.Should().BeFalse();
         video.Folder.DontDownload.Should().BeFalse();
         video.AlwaysSimulate.Should().BeFalse();
+        video.TemporaryEntry.Should().Be(TemporaryEntry.None);
         video.Folder.AlwaysSimulate.Should().BeFalse();
         (await upgraded.Channels.SingleAsync()).AlwaysSimulate.Should().BeFalse();
     }

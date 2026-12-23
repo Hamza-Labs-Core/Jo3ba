@@ -346,6 +346,8 @@
                                                               ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo2}" />
                                                     <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                    <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                 </MenuItem>
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
@@ -514,6 +516,8 @@
                                                                           ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo2}" />
                                                                 <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                                <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                                          ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                             </MenuItem>
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
@@ -593,6 +597,8 @@
                                                               ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo2}" />
                                                     <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                    <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                 </MenuItem>
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
@@ -718,6 +724,8 @@
                                                                           ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo2}" />
                                                                 <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                                <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                                          ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                             </MenuItem>
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribeChannelCommand}" CommandParameter="{Binding}" />
@@ -800,6 +808,8 @@
                                                               ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}" />
                                                     <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                    <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                 </MenuItem>
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
@@ -955,6 +965,8 @@
                                                                           ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}" />
                                                                 <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                                <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                                          ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                             </MenuItem>
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
@@ -1031,6 +1043,8 @@
                                                               ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}" />
                                                     <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                    <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                              ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                 </MenuItem>
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />
@@ -1155,6 +1169,8 @@
                                                                           ToolTip.Tip="{DynamicResource Loc.Library.FindAndMergeSplitVideo}" />
                                                                 <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.RenameFilesCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}" />
+                                                                <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.TidyCommand}" CommandParameter="{Binding}"
+                                                                          ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}" />
                                                             </MenuItem>
                                                             <Separator />
                                                             <MenuItem Header="{DynamicResource Loc.Common.Unsubscribe}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).UnsubscribePlaylistCommand}" CommandParameter="{Binding}" />

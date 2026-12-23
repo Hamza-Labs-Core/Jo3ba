@@ -331,6 +331,7 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.DetailsRequested += (_, folder) => _ = ShowLibraryFolderDetailsAsync(folder);
         FolderTreeViewModel.ScheduleRequested += (_, folder) => _ = ScheduleLibraryFolderAsync(folder);
         FolderTreeViewModel.HistoryRequested += (_, folder) => _ = ShowLibraryFolderHistoryAsync(folder);
+        FolderTreeViewModel.TidyRequested += scope => _ = OpenTidyAsync(scope);
         FolderTreeViewModel.RunRequested += (folder, download) => _ = RunLibraryFolderAsync(folder, download);
         FolderTreeViewModel.MarkAllRequested += request => _ = MarkAllAsync(request);
 
@@ -1005,12 +1006,15 @@ public partial class LibraryViewModel : ViewModelBase
 
     /// <summary>Library → Tools → Tidy files (LI24): check the downloaded files, and delete or move the files saved with them.</summary>
     [RelayCommand]
-    private async Task TidyFilesAsync()
+    private Task TidyFilesAsync() => OpenTidyAsync(null);
+
+    private async Task OpenTidyAsync(TidyScope? scope)
     {
-        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick, new { Action = "OpenTidyFiles" });
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "OpenTidyFiles", Kind = scope?.Kind.ToString(), scope?.Id });
         var settings = CurrentSettings ?? new AppSettings();
         var dialog = new TidyViewModel(App.ServiceProvider?.GetService<LibraryTidyService>()
-                                       ?? new LibraryTidyService(_contextFactory, settings));
+                                       ?? new LibraryTidyService(_contextFactory, settings), scope);
         dialog.LibraryChanged += () => _ = RefreshAsync();
         dialog.OpenFFmpegSettingsRequested += OpenFFmpegSettings;
         if (ShowTidyOverride != null)

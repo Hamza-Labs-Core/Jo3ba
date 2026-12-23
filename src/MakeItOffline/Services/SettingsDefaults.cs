@@ -151,6 +151,7 @@ public static class SettingsDefaults
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
                 settings.OpenTemporaryOnExit = defaults.OpenTemporaryOnExit;
                 settings.MoveFilesWithLibraryFolder = defaults.MoveFilesWithLibraryFolder;
+                settings.CsvSeparator = defaults.CsvSeparator;
                 settings.FileMatchMethod = defaults.FileMatchMethod;
                 settings.FileMatchCharacters = defaults.FileMatchCharacters;
                 settings.Clips = defaults.Clips;

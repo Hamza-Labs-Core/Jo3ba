@@ -191,6 +191,11 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Cancel");
 
+        // A listed video into the Temporary folder: the submenu, opened only
+        await DoAsync("contextmenu", "#VideoListBox >> row:1");
+        await DoAsync("wait", "menuitem:Download temporarily");
+        await DoAsync("press", "Escape");
+
         await DoAsync("menu", "#VideoListBox >> row:1", "Remove from library…");
         await DoAsync("wait", "button:Remove from library only");
         await DoAsync("click", "button:Cancel");
@@ -1920,6 +1925,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Don't check security certificates", "off");
 
         await DoAsync("click", "item:Library & storage");
+        await DoAsync("set", "Separator in CSV exports", "Vertical bar (|)");
+        await DoAsync("set", "Separator in CSV exports", "Comma (,)");
         // Clips: how they are named, where they go, and how they are cut
         await DoAsync("set", "Clip names", "Title (Intro)");
         await DoAsync("set", "Clips folder", "The video's own folder");

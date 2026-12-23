@@ -63,6 +63,9 @@ public class LibraryExportService : ILibraryExportService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    /// <inheritdoc />
+    public CsvSeparator CsvSeparator => _settings.CsvSeparator;
+
     public async Task<bool> ExportLibraryAsync(string filePath, bool includeSettings = true, CancellationToken cancellationToken = default)
     {
         try

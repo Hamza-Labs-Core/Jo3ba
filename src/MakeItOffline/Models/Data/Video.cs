@@ -221,6 +221,17 @@ public class Video
     /// </summary>
     public bool IsTemporary { get; set; }
 
+    /// <summary>
+    /// What stays of a temporary video when the Temporary folder is emptied: nothing, or the entry it had in the library
+    /// before its temporary download. Added by SchemaRepair.
+    /// </summary>
+    public TemporaryEntry TemporaryEntry { get; set; }
+
+    /// <summary>Not downloaded, with an address: "Download temporarily" can be chosen for it.</summary>
+    [NotMapped]
+    public bool CanDownloadTemporarily => !IsTemporary && (!IsDownloaded || IsFileRemoved) && Status != DownloadStatus.Downloading &&
+        !IsWaitingLivestream && Services.DownloadAndWatch.CanWatch(this);
+
     // States the user tracks, like Tartube's new, waiting and bookmark marks. Independent of the download status.
 
     /// <summary>Downloaded and not played since. Cleared by saved progress, Mark watched or Mark as not new.</summary>
@@ -336,6 +347,19 @@ public class Video
     public static int? ToSeconds(TimeSpan? duration) => duration is { } d && d >= TimeSpan.Zero
         ? (int)Math.Min(int.MaxValue, Math.Floor(d.TotalSeconds))
         : null;
+}
+
+/// <summary>The library entry a temporary video leaves behind (<see cref="Video.TemporaryEntry"/>).</summary>
+public enum TemporaryEntry
+{
+    /// <summary>None: the video leaves the library with the Temporary folder.</summary>
+    None,
+
+    /// <summary>It was listed and not downloaded, and is so again.</summary>
+    NotDownloaded,
+
+    /// <summary>Its file had been removed, and it is shown so again.</summary>
+    FileRemoved
 }
 
 /// <summary>

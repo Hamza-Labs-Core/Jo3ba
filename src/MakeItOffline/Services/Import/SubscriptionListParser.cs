@@ -10,8 +10,8 @@ using MakeItOffline.Avalonia.Models.Import;
 namespace MakeItOffline.Avalonia.Services.Import;
 
 /// <summary>
-/// Reads lists of subscriptions: Google Takeout's <c>subscriptions.csv</c> (in any language), OPML exports of
-/// other apps, and plain lists of addresses, one per line. No database, no network.
+/// Reads lists of subscriptions: Google Takeout's <c>subscriptions.csv</c> (in any language), Tartube's
+/// CSV export, OPML exports of other apps, and plain lists of addresses, one per line. No database, no network.
 /// </summary>
 public static class SubscriptionListParser
 {
@@ -61,6 +61,7 @@ public static class SubscriptionListParser
     private static void ReadLines(string text, List<SubscriptionCandidate> candidates, List<UnreadableLine> unreadable)
     {
         var lines = text.Split('\n');
+        var separator = CsvText.DetectSeparator(lines);
         var firstContentLine = true;
         for (var index = 0; index < lines.Length; index++)
         {
@@ -71,7 +72,9 @@ public static class SubscriptionListParser
 
             var isFirst = firstContentLine;
             firstContentLine = false;
-            var fields = SplitCsv(line);
+            var fields = CsvText.Split(line, separator);
+            if (separator == CsvText.VerticalBar && fields.Count > 2 && fields[0] is "channel" or "playlist")
+                fields.RemoveAt(0); // Tartube's own export begins each row with what it is
             if (fields.Count == 1)
             {
                 var single = fields[0];
@@ -109,50 +112,6 @@ public static class SubscriptionListParser
                 unreadable.Add(new UnreadableLine(number, line));
             }
         }
-    }
-
-    /// <summary>The fields of one CSV row: commas separate them, double quotes keep commas and quotes inside.</summary>
-    private static List<string> SplitCsv(string line)
-    {
-        var fields = new List<string>();
-        var field = new StringBuilder();
-        var quoted = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (quoted)
-            {
-                if (c == '"' && i + 1 < line.Length && line[i + 1] == '"')
-                {
-                    field.Append('"');
-                    i++;
-                }
-                else if (c == '"')
-                {
-                    quoted = false;
-                }
-                else
-                {
-                    field.Append(c);
-                }
-            }
-            else if (c == '"')
-            {
-                quoted = true;
-            }
-            else if (c == ',')
-            {
-                fields.Add(field.ToString().Trim());
-                field.Clear();
-            }
-            else
-            {
-                field.Append(c);
-            }
-        }
-
-        fields.Add(field.ToString().Trim());
-        return fields;
     }
 
     private static void ReadOpml(string text, List<SubscriptionCandidate> candidates, List<UnreadableLine> unreadable)
