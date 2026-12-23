@@ -176,6 +176,8 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
             Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
 
             await app.RunAsync("open", "library");
+            // The library keeps what it showed last, and this video has no file
+            await app.RunAsync("set", "Show", "All Videos");
             await app.RunAsync("type", "#SearchBox", "comments:\"fake comment\"");
             await app.RunAsync("wait", $"row:Fake video {id}");
             await app.RunAsync("menu", $"row:Fake video {id}", "Comments…");

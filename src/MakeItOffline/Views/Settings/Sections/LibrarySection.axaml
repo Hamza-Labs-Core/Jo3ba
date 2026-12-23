@@ -74,6 +74,12 @@
                 <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Settings.Library.CopyExportResult}"/>
             </StackPanel>
         </StackPanel>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.CsvSeparator}"
+                             Description="{DynamicResource Loc.Settings.Library.CsvSeparatorHint}"
+                             Keywords="export csv separator delimiter comma vertical bar pipe spreadsheet tartube">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Library.CsvSeparator}" Width="200"
+                      ItemsSource="{Binding SettingsScreen.CsvSeparatorChoices}" SelectedIndex="{Binding SettingsScreen.CsvSeparatorIndex}"/>
+        </settings:SettingRow>
         <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="{DynamicResource Loc.Settings.Transfer.YourSettings}"/>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Transfer.Export}"
                              Description="{DynamicResource Loc.Settings.Transfer.ExportHint}"

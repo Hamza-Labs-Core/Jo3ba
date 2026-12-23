@@ -22,6 +22,8 @@ using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Tests.Services;
 
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public class MirrorServiceTests
 {
     private readonly Mock<ILoggerService> _mockLogger = new();

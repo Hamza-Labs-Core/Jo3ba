@@ -84,26 +84,28 @@ public sealed class FoundVideoQueuer
     public async Task<QueuedVideos> QueueVideosAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, BatchLimits? limits, bool describe = true,
         int waitingStreams = 0)
     {
-        var urls = videos.Where(v => !string.IsNullOrEmpty(v.Url)).Select(v => v.Url).Distinct().ToArray();
-        if (urls.Length == 0)
+        var urls = UnlistedDownloads.Pending(videos, entry.VpnRoute);
+        if (urls.Count == 0)
             return new QueuedVideos(0, 0, null);
 
         if (limits == null || limits.IsOff)
         {
             var added = await QueueOneByOneAsync(entry, urls, describe, waitingStreams).ConfigureAwait(false);
-            return new QueuedVideos(added, urls.Length, null);
+            return new QueuedVideos(added, urls.Count, null);
         }
 
-        var batch = await _queue.AddBatchToQueueAsync(urls, entry.VpnRoute, limits).ConfigureAwait(false);
+        var batch = await (urls.Any(u => u.Unlisted != null)
+            ? _queue.AddBatchToQueueAsync(urls, limits)
+            : _queue.AddBatchToQueueAsync(urls.Select(u => u.Url).ToArray(), entry.VpnRoute, limits)).ConfigureAwait(false);
         if (batch == null)
-            return new QueuedVideos(0, urls.Length, null);
+            return new QueuedVideos(0, urls.Count, null);
 
-        await FollowAsync(entry, videos, batch, urls.Length, describe, waitingStreams).ConfigureAwait(false);
+        await FollowAsync(entry, videos, batch, urls.Count, describe, waitingStreams).ConfigureAwait(false);
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload, new
         {
             AddedCount = batch.Queued,
-            TotalCount = urls.Length,
+            TotalCount = urls.Count,
             Operation = entry.OperationType,
             entry.Title,
             entry.VpnRoute,
@@ -111,7 +113,7 @@ public sealed class FoundVideoQueuer
             Limits = limits.Describe(),
             Running = limits.DescribeRunning()
         });
-        return new QueuedVideos(batch.Queued, urls.Length, batch);
+        return new QueuedVideos(batch.Queued, urls.Count, batch);
     }
 
     /// <summary>
@@ -175,15 +177,19 @@ public sealed class FoundVideoQueuer
             entry.Title, stop.Message, left.Count);
     }
 
-    private async Task<int> QueueOneByOneAsync(OperationHistoryEntry entry, string[] urls, bool describe, int waitingStreams)
+    private async Task<int> QueueOneByOneAsync(OperationHistoryEntry entry, List<PendingDownload> urls, bool describe, int waitingStreams)
     {
         // One at a time, because the queue's database work must not overlap
         var added = 0;
-        foreach (var url in urls)
+        foreach (var found in urls)
         {
+            var url = found.Url;
             try
             {
-                if (entry.VpnRoute == null)
+                if (found.Unlisted != null)
+                    await _queue.AddToQueueAsync(url, DownloadPriority.Normal, entry.VpnRoute, null, null, true, null,
+                        new DownloadChoices { Unlisted = found.Unlisted }).ConfigureAwait(false);
+                else if (entry.VpnRoute == null)
                     await _queue.AddToQueueAsync(url).ConfigureAwait(false);
                 else
                     await _queue.AddToQueueAsync(url, DownloadPriority.Normal, entry.VpnRoute).ConfigureAwait(false);
@@ -196,9 +202,9 @@ public sealed class FoundVideoQueuer
         }
 
         if (describe)
-            await _onUi(() => entry.Description = $"Queued {added} of {urls.Length} videos{WaitingText(waitingStreams)}").ConfigureAwait(false);
+            await _onUi(() => entry.Description = $"Queued {added} of {urls.Count} videos{WaitingText(waitingStreams)}").ConfigureAwait(false);
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload,
-            new { AddedCount = added, TotalCount = urls.Length, Operation = entry.OperationType, entry.Title, entry.VpnRoute });
+            new { AddedCount = added, TotalCount = urls.Count, Operation = entry.OperationType, entry.Title, entry.VpnRoute });
         return added;
     }
 

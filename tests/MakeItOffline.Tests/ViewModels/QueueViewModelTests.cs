@@ -14,6 +14,8 @@ using MatchType = MakeItOffline.Avalonia.Models.MatchType;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public class QueueViewModelTests
 {
     private readonly Mock<IDownloadQueueManager> _mockQueueManager;

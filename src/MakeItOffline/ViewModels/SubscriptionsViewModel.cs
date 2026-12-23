@@ -626,7 +626,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             channel.PropertyChanged -= RowChanged;
             Channels.Remove(channel);
             ApplySearchFilter();
-            await LoadStatsAsync();
+            // Rows read before the removal, or swapped in since the row was picked, would bring it back
+            await RefreshAsync();
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionRemoved,
                 new { Type = "Channel", Id = channel.Id, Name = channel.Name });
         }
@@ -653,7 +654,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             playlist.PropertyChanged -= RowChanged;
             Playlists.Remove(playlist);
             ApplySearchFilter();
-            await LoadStatsAsync();
+            // Rows read before the removal, or swapped in since the row was picked, would bring it back
+            await RefreshAsync();
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionRemoved,
                 new { Type = "Playlist", Id = playlist.Id, Name = playlist.Name });
         }
@@ -732,14 +734,23 @@ public partial class SubscriptionsViewModel : ViewModelBase
         await RemovePendingEntryCoreAsync(pending);
     }
 
-    private async Task RemovePendingEntryCoreAsync(object? pending)
+    /// <summary>Removes the channel or playlist and its videos from the database; tests set their own.</summary>
+    internal Func<object, Task>? RemoveEntryAsync { get; set; }
+
+    private Task RemoveEntryFromDatabaseAsync(object entry)
+    {
+        var removal = new LibraryRemoval(
+            App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>() ?? new SimpleDbContextFactory(),
+            _logger, RemovedVideoDownloads.LeaveAppQueueAsync);
+        return entry is Channel channel ? removal.RemoveChannelAsync(channel.Id) : removal.RemovePlaylistAsync(((Playlist)entry).Id);
+    }
+
+    internal async Task RemovePendingEntryCoreAsync(object? pending)
     {
         if (pending == null)
             return;
 
-        var removal = new LibraryRemoval(
-            App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>() ?? new SimpleDbContextFactory(),
-            _logger, RemovedVideoDownloads.LeaveAppQueueAsync);
+        var remove = RemoveEntryAsync ?? RemoveEntryFromDatabaseAsync;
         try
         {
             switch (pending)
@@ -747,24 +758,33 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 case Channel channel:
                     _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
                         new { Action = "RemoveChannelFromLibrary", ChannelId = channel.Id, ChannelName = channel.Name });
-                    await removal.RemoveChannelAsync(channel.Id);
-                    channel.IsCheckedForRun = false;
-                    channel.PropertyChanged -= RowChanged;
-                    Channels.Remove(channel);
+                    await remove(channel);
+                    // The list may have been read again meanwhile, with other objects for the same rows
+                    foreach (var row in Channels.Where(c => c.Id == channel.Id).ToList())
+                    {
+                        row.IsCheckedForRun = false;
+                        row.PropertyChanged -= RowChanged;
+                        Channels.Remove(row);
+                    }
                     break;
                 case Playlist playlist:
                     _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
                         new { Action = "RemovePlaylistFromLibrary", PlaylistId = playlist.Id, PlaylistName = playlist.Name });
-                    await removal.RemovePlaylistAsync(playlist.Id);
-                    playlist.IsCheckedForRun = false;
-                    playlist.PropertyChanged -= RowChanged;
-                    Playlists.Remove(playlist);
+                    await remove(playlist);
+                    foreach (var row in Playlists.Where(p => p.Id == playlist.Id).ToList())
+                    {
+                        row.IsCheckedForRun = false;
+                        row.PropertyChanged -= RowChanged;
+                        Playlists.Remove(row);
+                    }
                     break;
                 default:
                     return;
             }
 
             ApplySearchFilter();
+            // Reading the list again drops an older read that still has the removed row
+            await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
         catch (Exception ex)
@@ -1747,10 +1767,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     private async Task<int> RunChannelCheckAsync(Channel channel, CancellationToken cancellationToken = default) =>
         (await RunChannelCheckForRunAsync(channel, cancellationToken)).Result.NewVideos.Count;
 
-    private Task<ChannelCheckRun> RunChannelCheckForRunAsync(Channel channel, CancellationToken cancellationToken = default) =>
+    private Task<ChannelCheckRun> RunChannelCheckForRunAsync(Channel channel, CancellationToken cancellationToken = default,
+        CheckTrigger trigger = CheckTrigger.User) =>
         cancellationToken.CanBeCanceled
-            ? _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User, cancellationToken)
-            : _checkRunner.CheckChannelAsync(channel.Id, CheckTrigger.User);
+            ? _checkRunner.CheckChannelAsync(channel.Id, trigger, cancellationToken)
+            : _checkRunner.CheckChannelAsync(channel.Id, trigger);
 
     /// <summary>
     /// Download Selected: queues what one check found, on its route and as one batch with the limits of Settings, as
@@ -1813,10 +1834,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
     private async Task<int> RunPlaylistCheckAsync(Playlist playlist, CancellationToken cancellationToken = default) =>
         (await RunPlaylistCheckForRunAsync(playlist, cancellationToken)).Result.NewVideos.Count;
 
-    private Task<ChannelCheckRun> RunPlaylistCheckForRunAsync(Playlist playlist, CancellationToken cancellationToken = default) =>
+    private Task<ChannelCheckRun> RunPlaylistCheckForRunAsync(Playlist playlist, CancellationToken cancellationToken = default,
+        CheckTrigger trigger = CheckTrigger.User) =>
         cancellationToken.CanBeCanceled
-            ? _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User, cancellationToken)
-            : _checkRunner.CheckPlaylistAsync(playlist.Id, CheckTrigger.User);
+            ? _checkRunner.CheckPlaylistAsync(playlist.Id, trigger, cancellationToken)
+            : _checkRunner.CheckPlaylistAsync(playlist.Id, trigger);
 
     /// <summary>Opens the Schedules tab with a new schedule for this channel.</summary>
     [RelayCommand]
@@ -2072,6 +2094,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
         channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger, switches.NoChecks);
         playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger, switches.NoChecks);
+        if (!download)
+            await LeaveOutUnlistedAsync(switches, channelsList, playlistsList);
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));
@@ -2124,8 +2148,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 try
                 {
                     var run = item.IsChannel
-                        ? await RunChannelCheckForRunAsync(item.Channel!, token)
-                        : await RunPlaylistCheckForRunAsync(item.Playlist!, token);
+                        ? await RunChannelCheckForRunAsync(item.Channel!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Channel!)))
+                        : await RunPlaylistCheckForRunAsync(item.Playlist!, token, DownloadTrigger(download, switches.AddsNoVideos(item.Playlist!)));
                     Interlocked.Add(ref totalFound, run.Result.NewVideos.Count);
                     if (queuer != null)
                         Interlocked.Add(ref totalQueued, await QueueFoundAsync(queuer, run, item.Channel, item.Playlist, limits));

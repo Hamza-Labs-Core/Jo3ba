@@ -227,6 +227,10 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _moveFilesWithLibraryFolder;
 
+    /// <summary>What stands between the columns of a CSV export. Imports read either.</summary>
+    [ObservableProperty]
+    private Services.CsvSeparator _csvSeparator;
+
     /// <summary>How Scan Files compares file names with video titles.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FileMatchUsesCharacters))]

@@ -14,6 +14,8 @@ using MakeItOffline.Tests.Helpers;
 
 namespace MakeItOffline.Tests.ViewModels;
 
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public class BackupSettingsViewModelTests
 {
     private readonly Mock<IBackupService> _backups = new();

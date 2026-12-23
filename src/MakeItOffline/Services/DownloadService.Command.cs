@@ -77,7 +77,7 @@ public partial class DownloadService
             : null;
         options.Output = OrganizeOutputPath(output, DownloadFolder, saved.Channel?.Name, saved.Channel?.DownloadFolder, playlistFolder);
         var fileNames = FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
-        DownloadArchive.ApplyBesideVideos(options, _settings.Download, skipLibrary: false);
+        DownloadArchive.ApplyBesideVideos(options, _settings.Download);
         ApplyTypeOutputs(options, profile, fileNames, options.Output);
         UseTemporaryFolder(options, fileNames, _settings.YtDlpPath);
 

@@ -404,6 +404,30 @@ public sealed class CustomDownloadTests : IDisposable
     // ===== Running one =====
 
     [Fact]
+    public async Task Run_OnASourceThatAddsNoVideos_ShouldListItEvenWithoutCheckFirst()
+    {
+        var world = new World();
+        var channel = Channel(1, "One");
+        channel.DontAddVideos = true;
+        world.Channels.Add(channel);
+        var source = new UnlistedSource(1, null, 1);
+        var runner = world.Runner();
+        world.Checks.Setup(c => c.CheckChannelAsync(1, CheckTrigger.UserDownload, It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(
+            new ChannelCheckRun(new OperationHistoryEntry { VpnRoute = "route" }, new ChannelCheckResult
+            {
+                Success = true,
+                NewVideos = [new Video { Url = "https://y/1", Title = "1", Unlisted = source }]
+            }));
+        var set = new CustomDownload { Name = "Mine", CheckFirst = false };
+
+        var outcome = await runner.RunAsync(set, CustomDownloadTargets.Channel(1));
+
+        outcome.Queued.Should().Be(1);
+        world.Queue.Verify(q => q.AddToQueueAsync("https://y/1", DownloadPriority.Normal, "route", null, null, true, null,
+            It.Is<DownloadChoices>(c => c.CustomDownloadId == set.Id && c.Unlisted == source)), Times.Once);
+    }
+
+    [Fact]
     public async Task Run_ShouldCheckFirst_ThenQueueEachVideoWithTheSetsProfileAndTheSet()
     {
         var world = new World();

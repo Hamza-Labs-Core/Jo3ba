@@ -116,6 +116,22 @@ public sealed class SettingsExtrasTests
     }
 
     [Fact]
+    public void CsvSeparatorIndex_ShouldFollowTheEnum_AndBeResetWithItsPage()
+    {
+        var screen = Screen();
+
+        screen.CsvSeparatorChoices.Should().HaveCount(Enum.GetValues<CsvSeparator>().Length);
+        _settings.CsvSeparator.Should().Be(CsvSeparator.Comma);
+        screen.CsvSeparatorIndex = 1;
+        _settings.CsvSeparator.Should().Be(CsvSeparator.VerticalBar);
+        screen.CsvSeparatorIndex = 99;
+        _settings.CsvSeparator.Should().Be(CsvSeparator.VerticalBar);
+
+        SettingsDefaults.Reset(_settings, SettingsSection.Library);
+        _settings.CsvSeparator.Should().Be(CsvSeparator.Comma);
+    }
+
+    [Fact]
     public void FileMatchIndex_ShouldFollowTheEnum_AndUseTheNumberOnlyForAPart()
     {
         var screen = Screen();

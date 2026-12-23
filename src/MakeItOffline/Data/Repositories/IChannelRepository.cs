@@ -74,6 +74,9 @@ public interface IChannelRepository
     /// <summary>Sets its "Always simulate" switch. Throws when the channel is gone.</summary>
     Task SetAlwaysSimulateAsync(int channelId, bool alwaysSimulate);
 
+    /// <summary>Sets "Don't add videos to the library"; turning it on turns the other switches off.</summary>
+    Task SetDontAddVideosAsync(int channelId, bool dontAddVideos);
+
     /// <summary>Updates the cached local avatar and/or banner file paths for a channel.</summary>
     Task UpdateMediaPathsAsync(int channelId, string? thumbnailFilePath, string? bannerFilePath);
 
