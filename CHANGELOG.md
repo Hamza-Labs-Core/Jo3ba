@@ -24,11 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   merging a video with its audio file, encoder, quality, optimizations, name changes and deleting the original. Saved
   sets keep, export and import all of them.
 - Custom download files bring their profile and mirror, and importing says what was added, renamed or left out.
+- Custom downloads can leave out, or take only, live and upcoming streams or finished livestreams. Streams that are live
+  when one runs are recorded with its profile.
+- A schedule can run one of your custom downloads, and **Custom download all…** in Subscriptions runs one on every
+  channel and playlist. A running custom download can be stopped.
 - The Library can be sorted by **Database order**.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
 ### Changed
 
+- A custom download no longer reads the details of the videos it left out again on every run.
 - Profiles and FFmpeg options from a file are checked more strictly. What is left out or refused is named.
 
 ### Fixed

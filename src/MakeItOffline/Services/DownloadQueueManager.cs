@@ -365,7 +365,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<string> urls, string? vpnRoute, BatchLimits limits) =>
         AddBatchToQueueAsync(urls.Select(url => new PendingDownload(url, vpnRoute, null)).ToList(), limits);
 
-    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits)
+    public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits) =>
+        AddBatchToQueueAsync(items, limits, _ => Task.CompletedTask);
+
+    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst)
     {
         var batch = new DownloadBatch(limits, UtcNow()) { IsQueueing = true };
         _batches[batch.Id] = batch;
@@ -373,13 +376,22 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
         await SaveBatchAsync(batch);
 
+        try
+        {
+            await addFirst(batch);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not queue the recordings of batch {BatchId}", batch.Id);
+        }
+
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)
         {
             try
             {
                 if (await AddOneAsync(item.Url, item.Priority ?? limits.Priority, item.VpnRoute, item.ProfileId, batch.Id,
-                        speedLimitKbps: limits.SpeedLimitKbps))
+                        choices: item.Choices, speedLimitKbps: limits.SpeedLimitKbps))
                     batch.Queued++;
             }
             catch (Exception ex)

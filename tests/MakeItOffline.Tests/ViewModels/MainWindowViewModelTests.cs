@@ -925,6 +925,45 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task CustomDownloadChooser_WhileItRuns_ShouldKeepItsTargetAndMessage_AndStop()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Settings.CustomDownloads.Add(new CustomDownload { Name = "Mine" });
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(
+            [new MakeItOffline.Avalonia.Models.Data.Channel { Id = 4, Name = "Four", Url = "https://www.youtube.com/@four", IsSubscribed = true }]);
+        subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([]);
+        var checks = new Mock<IChannelCheckRunner>();
+        checks.Setup(c => c.CheckChannelAsync(4, It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int _, CheckTrigger _, CancellationToken token) =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return null!;
+            });
+        viewModel.CustomDownloadRunner = new CustomDownloadRunner(subscriptions.Object, checks.Object, _mockQueueManager.Object, null, new Mock<ILoggerService>().Object);
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(4), "Four");
+        viewModel.RunCustomDownloadCancelCommand.CanExecute(null).Should().BeFalse("nothing runs");
+
+        var run = viewModel.RunCustomDownloadCommand.ExecuteAsync(null);
+        var message = viewModel.CustomDownloadMessage;
+        viewModel.CloseCustomDownloadCommand.Execute(null);
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(5), "Five");
+
+        viewModel.IsCustomDownloadOpen.Should().BeTrue();
+        viewModel.CustomDownloadTarget.Should().Be("Four", "that is what runs");
+        viewModel.CustomDownloadMessage.Should().Be(message).And.NotBeNullOrEmpty();
+        viewModel.RunCustomDownloadCancelCommand.Execute(null);
+        await run;
+
+        viewModel.IsCustomDownloadRunning.Should().BeFalse();
+        viewModel.CustomDownloadTarget.Should().Be("Four");
+        viewModel.CustomDownloadMessage.Should().Be("Stopped. Videos already in the queue stay there.");
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(5), "Five");
+        viewModel.CustomDownloadTarget.Should().Be("Five");
+        viewModel.CustomDownloadMessage.Should().BeNull();
+    }
+
+    [Fact]
     public async Task CustomDownloadChooser_Run_OfASetWithAProblem_ShouldSayWhyAndQueueNothing()
     {
         var viewModel = CreateViewModel();

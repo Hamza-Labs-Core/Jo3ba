@@ -45,6 +45,19 @@ public sealed class SavedOptionFilesTests
         settings.CustomDownloads.Should().HaveCount(2);
     }
 
+    [Theory]
+    [InlineData(CustomDownloadLivestreams.All, 0)]
+    [InlineData(CustomDownloadLivestreams.Skip, 1)]
+    [InlineData(CustomDownloadLivestreams.Only, 2)]
+    [InlineData(CustomDownloadLivestreams.OnlyFinished, 6)]
+    public void CustomDownload_KeepsItsLivestreamChoice_AsTheNumberOlderFilesHave(CustomDownloadLivestreams choice, int number)
+    {
+        var text = SavedOptionFiles.Export(new CustomDownload { Name = "S", Livestreams = choice }, null, null);
+
+        text.Should().Contain($"\"Livestreams\": {number}");
+        SavedOptionFiles.ImportCustom(text, new AppSettings(), []).Livestreams.Should().Be(choice);
+    }
+
     [Fact]
     public void MissingOrAmbiguousDependenciesAreNotSilentlyReplaced()
     {

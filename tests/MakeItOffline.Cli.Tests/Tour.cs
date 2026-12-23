@@ -1275,6 +1275,17 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
         await DoAsync("wait", "#CustomDownloadDialog", "--gone");
+        // Custom download all…: the same chooser for every subscription
+        await DoAsync("click", "button:Custom download all…");
+        await DoAsync("wait", "#CustomDownloadDialog >> text:All channels and playlists");
+        await LookAsync();
+        // Stop shows only while one runs
+        await DoAsync("vm", "set", "MainWindow.IsCustomDownloadRunning", "true");
+        await DoAsync("wait", "#CustomDownloadDialog >> button:Stop the custom download");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsCustomDownloadRunning", "false");
+        await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
+        await DoAsync("wait", "#CustomDownloadDialog", "--gone");
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
@@ -1553,8 +1564,23 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "combobox:Repeat", "At startup");
         await DoAsync("set", "What it checks", "All channels and playlists");
+        // Running a custom download: which one, once there is one
+        await DoAsync("set", "What it does", "Custom download");
+        await DoAsync("wait", "text:There is no custom download yet");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");
+        await DoAsync("vm", "run", "MainWindow.AddCustomDownload");
+        await DoAsync("click", "+ Add schedule");
+        await DoAsync("set", "What it does", "Custom download");
+        await DoAsync("set", "combobox:Custom download to run", "Custom download 1");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel schedule");
+        await DoAsync("open", "settings");
+        await DoAsync("click", "item:Downloads");
+        await DoAsync("click", "button:Remove this custom download");
+        await DoAsync("wait", "Custom download name", "--gone");
+        await DoAsync("open", "subscriptions");
+        await DoAsync("click", "tab:Schedules");
         await DoAsync("click", $"row:{AppFixture.SeededSchedule} >> Edit schedule");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");
@@ -1826,6 +1852,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download YouTube videos from a mirror first", "on");
         await DoAsync("set", "Only videos with subtitles", "on");
         await DoAsync("set", "Cut each video into clips at its timestamps", "on");
+        await DoAsync("set", "combobox:Livestreams in this custom download", "Only finished livestreams");
         await LookAsync();
         await DoAsync("click", "button:Remove this custom download");
         await DoAsync("wait", "Custom download name", "--gone");

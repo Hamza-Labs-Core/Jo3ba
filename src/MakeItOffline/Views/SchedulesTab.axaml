@@ -76,6 +76,16 @@
                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Common.WhatItDoes}" MinWidth="200"
                               ItemsSource="{x:Static vm:ScheduledDownloadViewModel.Modes}"
                               SelectedItem="{Binding SelectedMode}" />
+                    <StackPanel Spacing="4" IsVisible="{Binding IsCustomDownloadMode}">
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Choose}" MinWidth="280"
+                                  PlaceholderText="{DynamicResource Loc.ScheduledDownload.ChooseACustomDownload}"
+                                  ItemsSource="{Binding CustomDownloadChoices}" SelectedItem="{Binding SelectedCustomDownload}"
+                                  IsVisible="{Binding !HasNoCustomDownloads}" />
+                        <TextBlock Classes="Meta" TextWrapping="Wrap" IsVisible="{Binding IsCustomDownloadRemoved}"
+                                   Text="{DynamicResource Loc.ScheduledDownload.CustomDownloadRemovedHint}" />
+                        <TextBlock Classes="Meta" TextWrapping="Wrap" IsVisible="{Binding HasNoCustomDownloads}"
+                                   Text="{DynamicResource Loc.CustomDownloads.NoneYet}" />
+                    </StackPanel>
                     <TextBlock Classes="Meta" TextWrapping="Wrap"
                                Text="{DynamicResource Loc.SchedulesTab.CheckOnlyLeavesTheNew}" />
                 </StackPanel>

@@ -8,7 +8,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
-/// Custom download… in the menus of channels and playlists, and for the ticked ones: the main window opens its
+/// Custom download… in the menus of channels and playlists, for the ticked ones and for all of them: the main window opens its
 /// chooser of custom downloads (Tartube's custom downloads) for them.
 /// </summary>
 public partial class SubscriptionsViewModel
@@ -49,5 +49,13 @@ public partial class SubscriptionsViewModel
 
         CustomDownloadRequested?.Invoke(new CustomDownloadTargets(channels, playlists, []),
             Loc.F("CustomDownloads.TickedTarget", channels.Count + playlists.Count));
+    }
+
+    /// <summary>Custom download all… (Tartube's "Custom download all"): every subscribed channel and playlist.</summary>
+    [RelayCommand]
+    private void StartCustomDownloadForAll()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "CustomDownloadAll" });
+        CustomDownloadRequested?.Invoke(CustomDownloadTargets.All, Loc.T("DownloadRules.AllChannelsAndPlaylists"));
     }
 }

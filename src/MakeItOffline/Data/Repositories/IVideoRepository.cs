@@ -54,6 +54,19 @@ public interface IVideoRepository
     Task<IReadOnlyDictionary<int, int>> GetPendingCountsAsync(bool playlists);
     Task<(int Pending, int Today, int ThisWeek)> GetSubscriptionVideoStatsAsync(DateTime today);
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>
+    /// The pending videos for a custom download with filters: says which of them it left out before, and has the live
+    /// streams it left out that are due for another look.
+    /// </summary>
+    Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, Models.CustomDownload set, DateTime utcNow);
+
+    /// <summary>Remembers that a custom download, with its filters as they are, left a video out.</summary>
+    /// <param name="lookAgain">Whether the reason can pass, so that a run a day later looks again.</param>
+    Task SaveLeftOutAsync(int videoId, Models.CustomDownload set, bool lookAgain, DateTime utcNow);
+
+    /// <summary>The streams of a subscribed channel or playlist that are live now and not downloaded, with their channel.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
     Task<Video?> GetByIdAsync(int id);
     /// <summary>
     /// Get video by ID with change tracking enabled for editing navigation collections.

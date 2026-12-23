@@ -292,6 +292,8 @@ public class LibraryExportService : ILibraryExportService
                 SkipWhenBusy = s.SkipWhenBusy,
                 Exclusive = s.Exclusive,
                 Mode = s.Mode.ToString(),
+                CustomDownloadId = s.CustomDownloadId,
+                CustomDownloadName = CustomDownloads.Find(_settings, s.CustomDownloadId)?.Name,
                 IntervalMinutes = s.IntervalMinutes,
                 Weekdays = s.Weekdays.ToString(),
                 LimitVideos = s.LimitVideos,
@@ -1809,6 +1811,7 @@ public class LibraryExportService : ILibraryExportService
             target.DownloadProfileId = schedule.DownloadProfileName != null && profiles.TryGetValue(schedule.DownloadProfileName, out var profileId) ? profileId : null;
             target.TargetKind = Enum.TryParse<ScheduleTargetKind>(schedule.TargetKind, true, out var kind) ? kind : ScheduleTargetKind.Chosen;
             target.Mode = Enum.TryParse<ScheduleMode>(schedule.Mode, true, out var mode) ? mode : ScheduleMode.CheckAndDownload;
+            target.CustomDownloadId = target.Mode == ScheduleMode.CustomDownload ? FindCustomDownloadId(schedule, result) : null;
             target.IntervalMinutes = schedule.IntervalMinutes;
             target.Weekdays = Enum.TryParse<ScheduleWeekdays>(schedule.Weekdays, true, out var days) ? days : ScheduleWeekdays.None;
             target.LimitVideos = schedule.LimitVideos;
@@ -1836,6 +1839,27 @@ public class LibraryExportService : ILibraryExportService
         }
 
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The custom download of Settings the file's schedule runs: the one with its id, else the only one with its name.
+    /// Neither: the file's id is kept with a warning, and the schedule checks and downloads as usual.
+    /// </summary>
+    private string? FindCustomDownloadId(ExportScheduledDownload schedule, ImportResult result)
+    {
+        if (CustomDownloads.Find(_settings, schedule.CustomDownloadId) is { } same)
+            return same.Id;
+
+        var named = string.IsNullOrWhiteSpace(schedule.CustomDownloadName) ? []
+            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(c.Name, schedule.CustomDownloadName, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (named.Count == 1)
+            return named[0].Id;
+
+        result.Warnings.Add($"Schedule {schedule.Name}: its custom download {schedule.CustomDownloadName ?? "(removed)"} is not in Settings. " +
+            "It checks and downloads as usual until you choose another one.");
+        _logger.LogWarning("Schedule {Schedule}: custom download {Name} ({Id}) is not in Settings ({Count} with its name)",
+            schedule.Name, schedule.CustomDownloadName ?? "(none)", schedule.CustomDownloadId ?? "(none)", named.Count);
+        return schedule.CustomDownloadId;
     }
 
     /// <summary>

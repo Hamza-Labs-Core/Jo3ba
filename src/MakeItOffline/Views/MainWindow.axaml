@@ -853,8 +853,14 @@
                         <Button Content="{DynamicResource Loc.Action.Close}" Classes="SecondaryButton"
                                 AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.CloseChooser}"
                                 Command="{Binding CloseCustomDownloadCommand}"/>
+                        <Button Content="{DynamicResource Loc.CustomDownloads.Stop}" Classes="SecondaryButton"
+                                AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.StopName}"
+                                ToolTip.Tip="{DynamicResource Loc.CustomDownloads.StopTip}"
+                                IsVisible="{Binding IsCustomDownloadRunning}"
+                                Command="{Binding RunCustomDownloadCancelCommand}"/>
                         <Button Content="{DynamicResource Loc.CustomDownloads.Run}" Classes="PrimaryButton"
                                 AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Run}"
+                                IsVisible="{Binding !IsCustomDownloadRunning}"
                                 Command="{Binding RunCustomDownloadCommand}"/>
                     </WrapPanel>
                 </StackPanel>

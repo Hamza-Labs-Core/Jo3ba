@@ -142,7 +142,9 @@ downloads. Make them in **Settings → Downloads → Custom downloads** with **A
 - **Wait before each video**: a number of seconds, or a random wait between two numbers;
 - **Only videos with subtitles**: only videos with subtitles made by their creator (auto-generated captions don't
   count), optionally in the languages you type (`en, fr`);
-- **Livestreams**: all videos, leave out livestreams, or only livestreams;
+- **Livestreams**: all videos, or leave out or take only livestreams, live and upcoming streams, or finished ones.
+  Streams that are live when it runs are recorded, unless the choice leaves them out. With **Only videos with
+  subtitles**, only **Only live streams, recorded now** records; the others wait for the end of a stream;
 - **Cut each video into clips at its timestamps**: once a video is downloaded, it is cut at its chapters or the times in
   its description. The whole video is kept. Videos without timestamps, and those SponsorBlock removed parts from, are
   not cut.
@@ -155,10 +157,12 @@ your computer. Extra arguments that could reach your files, logins or other serv
 them. The imported set gets a numbered name if the old name is taken. Existing queued downloads don't change.
 
 To run one, choose **Custom download…** in the menu of a channel, a playlist or a library folder (a folder takes its
-subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. Pick
-the custom download and click **Run custom download**. Each video is queued as a download of its own. A video that the
+subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. **Custom
+download all…** takes every channel and playlist; those with **Don't check** on are not checked. Pick the custom
+download and click **Run custom download**. **Stop** ends a run; videos already in the queue stay there. Each video is queued as a download of its own. A video that the
 subtitle or livestream choice leaves out shows **Skipped by its custom download** in the queue and stays not
-downloaded. Channels and playlists with **Don't download** on are left out.
+downloaded. Videos without subtitles and streams that had not ended are looked at again after a day, the others when you
+change the choice. Channels and playlists with **Don't download** on are left out.
 - **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
   Vimeo or Dailymotion link, the app offers to download it. Jo3ba looks when its window comes to
   the front, or always with **Check the clipboard all the time**. **Add copied links to the queue without asking**
@@ -860,7 +864,8 @@ downloading".
 - **What it checks**: chosen channels, playlists and library folders (a folder checks the channels and playlists in
   it and its subfolders), all of them, or a URL to download.
 - **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
-  **Download All**).
+  **Download All**), or **Custom download** and which one. If you delete that custom download later, the schedule checks
+  and downloads as usual until you choose another.
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
   can use a cron expression instead: minute, hour, day, month and weekday, such as `0 2 * * 1-5` (weekdays at 2:00)
   or `*/30 8-18 * * MON,THU`. **At startup** can wait some minutes after the app starts.
