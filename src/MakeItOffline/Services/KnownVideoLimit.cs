@@ -8,7 +8,8 @@ namespace MakeItOffline.Avalonia.Services;
 /// "Stop checking a channel after N known videos": the newest videos come first, so once a check has met N videos the
 /// library already has, downloaded or not, the rest are old. As in Tartube the count runs on past a new video. Counted
 /// for each of the channel's addresses on its own. A limit of 0 reads every entry, unless one of the
-/// <see cref="CheckStops"/> ends the reading.
+/// <see cref="CheckStops"/> ends the reading. Neither is used until a check got through the list once
+/// (<see cref="Channel.ReadList"/>).
 /// </summary>
 public sealed class KnownVideoLimit
 {
@@ -63,10 +64,11 @@ public sealed class KnownVideoLimit
 
     /// <summary>The entry just read is not downloaded.</summary>
     /// <param name="known">It was in the library before this check.</param>
+    /// <param name="listedDate">The day the list gives for it, for rules about its upload date.</param>
     /// <returns>True when the rest of this address is not read.</returns>
-    public bool NotDownloaded(Video video, bool known)
+    public bool NotDownloaded(Video video, bool known, DateTime? listedDate = null)
     {
-        var leftOut = _stops.LeftOut?.Invoke(video) == true;
+        var leftOut = _stops.LeftOut?.Invoke(video, listedDate) == true;
         if (leftOut && _stops.OnLeftOut)
             return Stop("Stopped at the first video a rule leaves out (download profile)");
         return (leftOut ? _stops.CountLeftOut : known) && Count();

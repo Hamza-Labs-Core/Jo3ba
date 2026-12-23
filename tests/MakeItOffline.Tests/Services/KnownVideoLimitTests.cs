@@ -193,6 +193,8 @@ public sealed class KnownVideoLimitTests : IDisposable
             Url = "https://www.youtube.com/playlist?list=newestfirst",
             Name = "Newest first",
             IsSubscribed = true,
+            LastChecked = DateTime.UtcNow,
+            ReadList = null, // an earlier check got through it
             CreatedAt = DateTime.UtcNow
         });
         // New, Known, New, Known, New: the last comes after 2 known ones
@@ -246,6 +248,8 @@ public sealed class KnownVideoLimitTests : IDisposable
         Url = "https://www.youtube.com/@limit",
         Name = "Limit",
         IsSubscribed = true,
+        LastChecked = DateTime.UtcNow,
+        ReadList = null, // an earlier check got through it
         CreatedAt = DateTime.UtcNow
     });
 

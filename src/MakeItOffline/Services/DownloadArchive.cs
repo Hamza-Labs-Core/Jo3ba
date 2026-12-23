@@ -35,7 +35,22 @@ internal static class DownloadArchive
     public static void ApplyBesideVideos(OptionSet options, DownloadSettings? settings, bool skipLibrary)
     {
         if (IsBesideVideos(settings) && AppliesTo(settings, skipLibrary) && PathBeside(options.Output) is { } path)
-            options.AddCustomOption(Option, path);
+            options.AddCustomOption(Option, EscapePath(path));
+    }
+
+    /// <summary>
+    /// The path as yt-dlp needs it. It expands variables in this one as in an output template, but on Windows "$$" and "%%"
+    /// also become "$" and "%" here, outside single quotes, which an output keeps: the folder "A$$AP" would be another one,
+    /// and the download fail once its video is saved. Elsewhere both are read alike.
+    /// </summary>
+    internal static string EscapePath(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return path;
+        var parts = path.Split('\'');
+        for (var i = 0; i < parts.Length; i += 2)
+            parts[i] = parts[i].Replace("$$", "$$$$", StringComparison.Ordinal).Replace("%%", "%%%%", StringComparison.Ordinal);
+        return string.Join('\'', parts);
     }
 
     /// <summary>The archive beside the videos of an output template: in its last folder with a fixed name.</summary>

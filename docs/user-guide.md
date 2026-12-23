@@ -895,9 +895,11 @@ once when the app starts.
 
 In **Settings → Subscriptions**:
 
-- **Stop checking a channel after known videos**: stop after this many videos in a row that are already in the
-  library (0 checks all). Switch on **Also for playlists** to stop playlist checks the same way. Channels and
-  playlists download what their check found, so the limit also ends their downloads.
+- **Stop checking a channel after known videos**: stop after this many videos that are already in the
+  library, downloaded or not (0 checks all). A new video in between does not start the count again. Until a check has
+  got through the whole list once, checks do not stop early. Switch on **Also for playlists** to stop playlist checks
+  the same way, and **Count videos that rules leave out** to count those too. Channels and playlists download what
+  their check found, so the limit also ends their downloads.
 - **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
   minutes. The limits also apply after Jo3ba is closed and opened again; the minutes count from when the batch was
   queued.

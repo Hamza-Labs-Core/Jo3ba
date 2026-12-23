@@ -1750,7 +1750,8 @@ public partial class DownloadService
                 else
                 {
                     var reportedPath = (runRecords.TryGetValue(result, out var record) ? record : null) ?? result.Data;
-                    outputPath = ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
+                    outputPath = await FindUnmergedVideoAsync(reportedPath, options, outputCapture, videoData, cancellationToken)
+                        ?? ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
                     fileSizeBytes = !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath)
                         ? new FileInfo(outputPath).Length
                         : null;
@@ -2260,7 +2261,7 @@ public partial class DownloadService
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        options.AddCustomOption("--download-archive", archivePath);
+        options.AddCustomOption("--download-archive", DownloadArchive.EscapePath(archivePath));
     }
 
     /// <summary>

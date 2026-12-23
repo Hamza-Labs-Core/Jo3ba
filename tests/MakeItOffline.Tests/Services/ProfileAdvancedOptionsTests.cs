@@ -11,6 +11,7 @@ using MakeItOffline.Tests.Helpers;
 using Moq;
 using Xunit;
 using YoutubeDLSharp;
+using YoutubeDLSharp.Metadata;
 using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Tests.Services;
@@ -29,6 +30,8 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "AdvancedOptions", Guid.NewGuid().ToString("N"));
     private readonly FakeYtDlpRunner _runner;
+    private FakeMediaProbe _probe = FakeMediaProbe.Answering(null);
+    private Video? _saved;
 
     public ProfileAdvancedOptionsTests()
     {
@@ -195,6 +198,56 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
         item.ProgressInfo.Should().Be("Complete: already in the download archive, nothing was downloaded");
     }
 
+    [Theory]
+    [InlineData(ArchivePlace.BesideVideos)]
+    [InlineData(ArchivePlace.OneFile)]
+    public async Task AnArchiveInAFolderWithVariableCharacters_ShouldStayInThatFolder(ArchivePlace place)
+    {
+        var folder = Path.Combine(_folder, "A$$AP it's 100%% $$");
+        var settings = ArchiveSettings(place);
+        settings.Download.DownloadArchivePath = Path.Combine(folder, "one.txt");
+
+        var options = await DownloadAsync(null, settings, channelFolder: folder);
+
+        // On Windows yt-dlp reads "$$" as "$" and "%%" as "%", but not after a single quote without a second
+        var given = OperatingSystem.IsWindows() ? "A$$$$AP it's 100%% $$" : "A$$AP it's 100%% $$";
+        YtDlpArgs.Values(options, Archive).Should().Equal(Path.Combine(_folder, given, place == ArchivePlace.OneFile ? "one.txt" : "ytdl-archive.txt"));
+        DownloadArchive.EscapePath("100%% $$").Should().Be(OperatingSystem.IsWindows() ? "100%%%% $$$$" : "100%% $$");
+    }
+
+    // ===== Formats yt-dlp does not merge =====
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task UnmergedFormats_ShouldSaveTheFileWithThePictureAsTheVideo(bool named, bool probed)
+    {
+        var (picture, sound) = (Path.Combine(_folder, "Video.f137.mp4"), Path.Combine(_folder, "Video.f140.m4a"));
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+        {
+            ID = "abc",
+            Title = "Video",
+            Formats = [new FormatData { FormatId = "137", VideoCodec = "avc1" }, new FormatData { FormatId = "140", VideoCodec = "none" }]
+        }));
+        _runner.DownloadHandler = (_, _, output, _, _) =>
+        {
+            foreach (var file in new[] { picture, sound })
+            {
+                File.WriteAllBytes(file, new byte[16]);
+                if (named)
+                    output!.Report($"[download] Destination: {file}");
+            }
+
+            return Task.FromResult(new RunResult<string>(true, [], Path.Combine(_folder, "Video.mkv")));
+        };
+        _probe = new FakeMediaProbe((path, _) => Task.FromResult(!probed ? null : new MediaProbeDetail([FakeMediaProbe.Stream(path == picture ? "video" : "audio", 5)], 5, [])));
+
+        await DownloadAsync(new DownloadProfile { Name = "Unplayable", AllowUnplayableFormats = true });
+
+        _saved!.FilePath.Should().Be(picture);
+    }
+
     [Fact]
     public void PathBeside_ShouldStayAboveFolderTemplates()
     {
@@ -228,8 +281,12 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
             Channel = channelFolder == null ? null : new Channel { Id = 5, Url = "c", Name = "Channel", DownloadFolder = channelFolder }
         });
         repository.Setup(r => r.AddAsync(It.IsAny<Video>())).ReturnsAsync((Video v) => v);
-        repository.Setup(r => r.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video v) => v);
-        await new DownloadService(settings, repository.Object, new TestLoggerService(), null, _runner).DownloadVideoAsync(item, profile);
+        repository.Setup(r => r.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video v) => _saved = v);
+        var service = new DownloadService(settings, repository.Object, new TestLoggerService(), null, _runner)
+        {
+            CompletionVerifier = new CompletedDownloadVerifier(_probe)
+        };
+        await service.DownloadVideoAsync(item, profile);
         return _runner.DownloadCalls.Single().Options!;
     }
 }
