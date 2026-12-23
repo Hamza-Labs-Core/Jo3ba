@@ -68,23 +68,39 @@ public partial class DownloadService
             ?? (saved.Id > 0 ? (await _videoRepository.GetPlaylistProfileAsync(saved.Id))?.Profile : null)
             ?? defaults?.FolderProfile;
         var place = saved.Id > 0 ? await _videoRepository.GetPlaylistPlaceAsync(saved.Id) : null;
-        var ownNames = saved.Channel?.FileNameRules ?? place?.Rules;
-        var options = BuildDownloadOptions(profile, false, ExternalDownloaderDetector.Resolve(_settings, profile, _logger), ownNames, place);
-
-        var output = options.Output ?? Path.Combine(DownloadFolder, "%(title)s.%(ext)s");
         var playlistFolder = saved.Id > 0 && string.IsNullOrWhiteSpace(saved.Channel?.DownloadFolder)
             ? await _videoRepository.GetPlaylistDownloadFolderAsync(saved.Id)
             : null;
-        options.Output = OrganizeOutputPath(output, DownloadFolder, saved.Channel?.Name, saved.Channel?.DownloadFolder, playlistFolder);
+        _logger.LogInformation("Showing the yt-dlp command of video {VideoId}", saved.Id);
+        return DescribeCommand(video.Url, profile, saved.Channel?.FileNameRules ?? place?.Rules, place, saved.Channel?.Name,
+            saved.Channel?.DownloadFolder, playlistFolder, defaults?.Route);
+    }
+
+    /// <summary>The yt-dlp command that downloads all of a channel or playlist, from its profile, its library folder's or Settings.</summary>
+    public async Task<VideoDownloadCommand> DescribeSourceCommandAsync(bool isChannel, int id)
+    {
+        SyncRunnerSettings();
+        var source = await _videoRepository.GetSourceDefaultsAsync(isChannel, id)
+            ?? throw new InvalidOperationException(Loc.T("Library.SourceChanged"));
+        _logger.LogInformation("Showing the yt-dlp command of {Kind} {Id}", isChannel ? "channel" : "playlist", id);
+        return DescribeCommand(source.Url, source.Profile, source.FileNames, null, isChannel ? source.Name : null,
+            isChannel ? source.DownloadFolder : null, isChannel ? null : source.DownloadFolder, source.Route);
+    }
+
+    private VideoDownloadCommand DescribeCommand(string url, DownloadProfile? profile, FileNameRules? ownNames, PlaylistPlace? place,
+        string? channelName, string? channelFolder, string? playlistFolder, string? route)
+    {
+        var options = BuildDownloadOptions(profile, false, ExternalDownloaderDetector.Resolve(_settings, profile, _logger), ownNames, place);
+
+        var output = options.Output ?? Path.Combine(DownloadFolder, "%(title)s.%(ext)s");
+        options.Output = OrganizeOutputPath(output, DownloadFolder, channelName, channelFolder, playlistFolder);
         var fileNames = FileNameTemplate.Resolve(ownNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
         DownloadArchive.ApplyBesideVideos(options, _settings.Download);
         ApplyTypeOutputs(options, profile, fileNames, options.Output);
         UseTemporaryFolder(options, fileNames, _settings.YtDlpPath);
 
-        var address = $"\"{video.Url.Trim().Replace("\"", "%22", StringComparison.Ordinal).TrimEnd('\\')}\"";
-        var leaks = VpnRoutes.UsesVpn(defaults?.Route, _settings.VpnGateways) || _settings.Proxy is { RotatesList: true };
-        _logger.LogInformation("Showing the yt-dlp command of video {VideoId}: Profile={Profile}, OnRoute={OnRoute}",
-            saved.Id, profile?.Name ?? "(Settings)", leaks);
+        var address = $"\"{url.Trim().Replace("\"", "%22", StringComparison.Ordinal).TrimEnd('\\')}\"";
+        var leaks = VpnRoutes.UsesVpn(route, _settings.VpnGateways) || _settings.Proxy is { RotatesList: true };
         return new VideoDownloadCommand(YoutubeDlOptions.For(_settings.YtDlpPath, options).ToString().Trim(), address, profile?.Name, leaks,
             DownloaderChoice.Name(_settings.YtDlpPath));
     }

@@ -164,6 +164,18 @@
                             ToolTip.Tip="{DynamicResource Loc.Settings.Library.CleanOrphanedLinksReclaimUnused}"/>
                 </StackPanel>
             </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Descriptions}"
+                                 Description="{DynamicResource Loc.SavedDetails.DescriptionsDescription}"
+                                 Keywords="descriptions description files info.json metadata all videos update clear">
+                <WrapPanel>
+                    <Button Content="{DynamicResource Loc.Descriptions.Update}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.UpdateDescriptions}"
+                            ToolTip.Tip="{DynamicResource Loc.Descriptions.UpdateTip}"/>
+                    <Button Content="{DynamicResource Loc.Descriptions.Clear}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.ClearDescriptions}"
+                            ToolTip.Tip="{DynamicResource Loc.Descriptions.ClearTip}"/>
+                </WrapPanel>
+            </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Timestamps}"
                                  Description="{DynamicResource Loc.SavedDetails.TimestampsDescription}"
                                  Keywords="timestamps chapters all videos rebuild clear extract remove">

@@ -510,6 +510,20 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _confirmBeforeRemoveChannel = true;
 
+    /// <summary>
+    /// With <see cref="ConfirmBeforeDeleteVideo"/> off: also delete the files of a removed video (Tartube's
+    /// delete_video_files_flag). Off keeps them.
+    /// </summary>
+    [ObservableProperty]
+    private bool _deleteVideoFilesWithoutAsking;
+
+    /// <summary>
+    /// With <see cref="ConfirmBeforeRemoveChannel"/> off: also delete the files of a removed channel or playlist
+    /// (Tartube's delete_container_files_flag). Off keeps them.
+    /// </summary>
+    [ObservableProperty]
+    private bool _deleteChannelFilesWithoutAsking;
+
     /// <summary>Ask for confirmation before clearing all items from the download queue.</summary>
     [ObservableProperty]
     private bool _confirmBeforeClearQueue = true;

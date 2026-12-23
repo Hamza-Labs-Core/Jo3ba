@@ -185,6 +185,13 @@ public class LibraryExportService : ILibraryExportService
         return await WriteSourceExportAsync(export, "selection", export.Metadata.Description ?? "chosen items", stream, cancellationToken);
     }
 
+    public async Task<LibraryExport> ExportVideosToStreamAsync(IReadOnlyCollection<string> urls, string name, Stream stream, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Exporting the {Count} videos of {Name} on their own", urls.Count, name);
+        var export = LibraryFolderExport.ForVideos(await BuildExportAsync(includeSettings: false, cancellationToken), urls, name);
+        return await WriteSourceExportAsync(export, "view", name, stream, cancellationToken);
+    }
+
     private async Task<LibraryExport> WriteSourceExportAsync(LibraryExport export, string kind, string name, Stream stream,
         CancellationToken cancellationToken)
     {

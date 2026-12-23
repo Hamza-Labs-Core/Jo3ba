@@ -320,6 +320,58 @@ public sealed class LibraryRemovalTests : IDisposable
     }
 
     [Fact]
+    public async Task SourceRemoval_WithoutAsking_ShouldRemoveTheSourceAndItsFiles()
+    {
+        var channel = Channel("No question");
+        var file = Write(Folder("No question"), "Talk.mp4");
+        Video(channel, file);
+        await _context.SaveChangesAsync();
+        var dialog = new SourceRemovalViewModel(() => _factory, new Mock<ILoggerService>().Object, () => _root, (_, _) => Task.CompletedTask, _trash);
+
+        await dialog.RemoveWithoutAskingAsync(channel);
+
+        dialog.IsOpen.Should().BeFalse();
+        _trash.Trashed.Should().Equal(file);
+        await using var check = _factory.CreateDbContext();
+        (await check.Channels.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task EmptyFolder_WithFiles_ShouldDeleteThem_AndKeepWhatCouldNotBeDeleted()
+    {
+        var folder = new Folder { Name = "Talks", CreatedAt = DateTime.UtcNow };
+        _context.Folders.Add(folder);
+        await _context.SaveChangesAsync();
+        var channel = Channel("Inside");
+        channel.LibraryFolderId = folder.Id;
+        var ofChannel = Write(Folder("Inside"), "Talk.mp4");
+        Video(channel, ofChannel);
+        var own = Write(_root, "Own.mp4");
+        Video(null, own).FolderId = folder.Id;
+        Video(Channel("Outside"), Write(_root, "Outside.mp4"));
+        await _context.SaveChangesAsync();
+
+        _trash.Refuse.Add(own);
+        (await EmptyAsync()).Should().ContainSingle();
+        _trash.Trashed.Should().Equal(ofChannel);
+        _trash.Refuse.Clear();
+        (await EmptyAsync()).Should().BeEmpty();
+
+        _trash.Trashed.Should().Equal(ofChannel, own);
+        await using var check = _factory.CreateDbContext();
+        (await check.Channels.Select(c => c.Name).ToListAsync()).Should().Equal("Outside");
+        (await check.Videos.CountAsync()).Should().Be(1);
+        (await check.Folders.CountAsync()).Should().Be(1);
+
+        async Task<IReadOnlyList<string>> EmptyAsync()
+        {
+            await using var context = _factory.CreateDbContext();
+            var contents = await LibraryFolderContents.ReadAsync(context, folder.Id);
+            return await contents.RemoveAsync(_factory, Removal(), Remover(), deleteFiles: true, _root);
+        }
+    }
+
+    [Fact]
     public async Task RemovingSomethingAlreadyGone_ShouldDoNothing()
     {
         (await Removal().RemoveChannelAsync(999)).Should().Be(0);

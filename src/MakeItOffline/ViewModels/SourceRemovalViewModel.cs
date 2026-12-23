@@ -12,7 +12,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-/// <summary>File deletion always requires its own confirmation, even when ordinary removal prompts are off.</summary>
+/// <summary>
+/// Removes a channel or playlist with its files. It asks first, unless Settings say that sources removed without the
+/// question take their files with them (<see cref="RemoveWithoutAskingAsync"/>).
+/// </summary>
 public partial class SourceRemovalViewModel(
     Func<IDbContextFactory<MakeItOfflineDbContext>> factory, ILoggerService logger, Func<string?> downloadFolder,
     Func<object, bool, Task> refresh, IFileTrash? trash = null) : ObservableObject
@@ -88,6 +91,14 @@ public partial class SourceRemovalViewModel(
         {
             _preview = null;
         }
+    }
+
+    /// <summary>Removes the source and its files at once; the panel shows the progress, and what could not be deleted.</summary>
+    internal async Task RemoveWithoutAskingAsync(object source)
+    {
+        await RequestAsync(source);
+        if (Ready)
+            await ConfirmAsync();
     }
 
     private bool CanCancel => !Removing;

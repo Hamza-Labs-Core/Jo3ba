@@ -60,6 +60,12 @@ public sealed record LibraryFilter
     /// <summary>With <see cref="LibraryFolderId"/>: also the videos of its subfolders.</summary>
     public bool IncludeSubfolders { get; init; } = true;
 
+    /// <summary>
+    /// With <see cref="LibraryFolderId"/>: only the videos put in that folder itself, not those of its channels, playlists
+    /// and subfolders (Tartube's Just folder videos).
+    /// </summary>
+    public bool OnlyFolderVideos { get; init; }
+
     /// <summary>Only videos with this tag.</summary>
     public int? TagId { get; init; }
 

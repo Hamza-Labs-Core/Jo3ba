@@ -37,7 +37,7 @@ public partial class ContainerDetailsViewModel : ViewModelBase
 
     /// <summary>What was read; null until then.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(KindText), nameof(IsPlaylist), nameof(IsFolder), nameof(ContentsText),
+    [NotifyPropertyChangedFor(nameof(Title), nameof(KindText), nameof(IsPlaylist), nameof(IsFolder), nameof(HasHistory), nameof(ContentsText),
         nameof(Statistics), nameof(HasProblems), nameof(ProblemsText), nameof(Url), nameof(DownloadFolder), nameof(HasDownloadFolder))]
     private ContainerDetails? _details;
 
@@ -57,7 +57,15 @@ public partial class ContainerDetailsViewModel : ViewModelBase
 
     public string Title => Details?.Kind == ContainerKind.Folder ? Details.Path ?? Details.Name : Details?.Name ?? string.Empty;
 
-    public string KindText => Details?.Kind == ContainerKind.Folder ? Loc.T("ContainerDetails.LibraryFolder") : Loc.T("ContainerDetails.Playlist");
+    public string KindText => Loc.T(Details?.Kind switch
+    {
+        ContainerKind.Folder => "ContainerDetails.LibraryFolder",
+        ContainerKind.View => "ContainerDetails.View",
+        _ => "ContainerDetails.Playlist"
+    });
+
+    /// <summary>A system view has no download history of its own.</summary>
+    public bool HasHistory => Details is { Kind: not ContainerKind.View };
 
     public bool IsPlaylist => Details?.Kind == ContainerKind.Playlist;
 
@@ -90,6 +98,10 @@ public partial class ContainerDetailsViewModel : ViewModelBase
     public Task OpenFolderAsync(int folderId) =>
         OpenAsync("LibraryFolder", folderId, () => _readDetails().GetFolderAsync(folderId));
 
+    /// <summary>Opens the Details of a system view.</summary>
+    public Task OpenViewAsync(string name, LibraryFilter filter) =>
+        OpenAsync("View", 0, () => _readDetails().GetViewAsync(name, filter));
+
     private async Task OpenAsync(string kind, int id, Func<Task<ContainerDetails?>> read)
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "ShowDetails", Kind = kind, Id = id });
@@ -111,7 +123,7 @@ public partial class ContainerDetailsViewModel : ViewModelBase
             Details = details;
             foreach (var video in details.RecentVideos)
                 RecentVideos.Add(video);
-            History = _readHistory() is { } history ? new DownloadHistoryViewModel(history,
+            History = HasHistory && _readHistory() is { } history ? new DownloadHistoryViewModel(history,
                 details.Kind == ContainerKind.Playlist ? HistoryScope.Playlist(details.Id) : HistoryScope.LibraryFolder(details.Id)) : null;
         }
         catch (Exception ex)

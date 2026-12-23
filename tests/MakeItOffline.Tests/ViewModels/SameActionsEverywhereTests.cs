@@ -82,7 +82,19 @@ public sealed class SameActionsEverywhereTests : IDisposable
 
         menus.Should().HaveCount(2);
         menus[0].Should().Equal(menus[1]);
-        menus[0].Should().Contain(["Library.DownloadVideo", "CustomDownloads.MenuItem", "Common.OpenFolder2", "Common.CopyURL", "Common.Details", "FavoriteMenuHeader"]);
+        menus[0].Should().Contain(["DescriptionsMenuItem", "Library.DownloadVideo", "CustomDownloads.MenuItem", "Common.OpenFolder2", "Common.CopyURL", "Common.Details", "FavoriteMenuHeader"]);
+    }
+
+    [Fact]
+    public void ChannelsPlaylistsFoldersAndSystemViews_ShouldHaveTheActionsForAllTheirVideos()
+    {
+        var sources = Menus("LibraryView.axaml").Concat(Menus("SubscriptionsView.axaml")).Where(m => m.Contains("Common.Unsubscribe")).ToList();
+        sources.Should().HaveCountGreaterThan(5).And.OnlyContain(m => m.Contains("MarkAllMenuItem") && m.Contains("DescriptionsMenuItem") && m.Contains("VideoCommand.MenuItem"));
+        Menus("LibraryView.axaml").Should().ContainSingle(m => m.Contains("#SystemViewsList"))
+            .Which.Should().Contain(["MarkAllMenuItem", "DescriptionsMenuItem", "SourceExport.Export", "Common.Details"]);
+        var folder = Menus(Path.Combine("Controls", "FolderTreeControl.axaml")).Single(m => m.Contains("FolderTree.EmptyFolder"));
+        folder.Should().Contain(["DescriptionsMenuItem", "FolderTree.RemoveVideos"]);
+        folder.Count(e => e == "MarkAllMenuItem").Should().Be(2, "all of its videos, or only its own");
     }
 
     /// <summary>The entries of every right-click menu of a view: their text keys or bound headers, and "#Name" for the list they are in.</summary>
@@ -91,8 +103,8 @@ public sealed class SameActionsEverywhereTests : IDisposable
         var file = Path.Combine(Root(), "src", "MakeItOffline", "Views", view);
         return XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "ContextMenu").Select(menu =>
         {
-            var entries = menu.Descendants().Where(e => e.Name.LocalName is "MenuItem" or "MarkAllMenuItem").ToList();
-            var names = entries.Select(e => e.Name.LocalName == "MarkAllMenuItem" ? "MarkAll" : Header((string?)e.Attribute("Header") ?? "")).ToList();
+            var entries = menu.Descendants().Where(e => e.Name.LocalName is "MenuItem" or "MarkAllMenuItem" or "DescriptionsMenuItem").ToList();
+            var names = entries.Select(e => e.Name.LocalName != "MenuItem" ? e.Name.LocalName : Header((string?)e.Attribute("Header") ?? "")).ToList();
             names.AddRange(entries.Select(e => Regex.Match((string?)e.Attribute("Command") ?? "", @"#\w+").Value).Where(n => n.Length > 0).Distinct());
             return names;
         }).ToList();
@@ -147,6 +159,102 @@ public sealed class SameActionsEverywhereTests : IDisposable
         library.ActionResult.Should().Be("Talks: 3 video(s) changed to \"Bookmarked\".");
         await library.MarkAllCommand.ExecuteAsync(Request(folder, VideoMark.Bookmarked, true));
         library.ActionResult.Should().Be("Talks: every video is already \"Bookmarked\".");
+    }
+
+    [Fact]
+    public async Task MarkFoldersOwnVideos_ShouldLeaveItsChannelsAndSubfolders()
+    {
+        var (_, _, folderId) = await SeedAsync();
+        await PutInFolderAsync("Elsewhere", folderId);
+        var library = await LibraryAsync();
+        var folder = library.FolderTreeViewModel!.FindFolder(folderId)!;
+
+        await library.MarkAllCommand.ExecuteAsync(Request(folder, VideoMark.Bookmarked, true) with { OnlyFolderVideos = true });
+
+        (await MarkedAsync(VideoMark.Bookmarked)).Should().Equal("Elsewhere");
+    }
+
+    [Fact]
+    public async Task Descriptions_ShouldBeClearedForAVideoTheSelectionAChannelAndAView()
+    {
+        var (channelId, _, folderId) = await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.ExecuteUpdateAsync(s => s.SetProperty(v => v.Description, "text").SetProperty(v => v.IsFavorite, v => v.Title == "Elsewhere"));
+        var library = await LibraryAsync();
+        var subscriptions = Attach(library);
+
+        await library.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(library.Videos.Single(v => v.Title == "In channel 1"), Clear: true));
+        (await DescribedAsync()).Should().BeEquivalentTo(["In channel 2", "In playlist", "Elsewhere"]);
+        await subscriptions.LibraryActions!.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(new Channel { Id = channelId, Name = "Channel", Url = "channel" }, Clear: true));
+        (await DescribedAsync()).Should().BeEquivalentTo(["In playlist", "Elsewhere"]);
+        subscriptions.CheckStatusMessage.Should().Be(Loc.F("Descriptions.Cleared", 1));
+        await library.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(library.SystemViews.Single(v => v.Show == LibraryShow.Favorites), Clear: true));
+        (await DescribedAsync()).Should().Equal("In playlist");
+        await library.ClearSelectedDescriptionsCommand.ExecuteAsync(null);
+        (await DescribedAsync()).Should().Equal(["In playlist"], "nothing is selected");
+        await library.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(library.FolderTreeViewModel!.FindFolder(folderId), Clear: true));
+        (await DescribedAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SystemView_ShouldShowItsDetails()
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+
+        await library.ShowSystemViewDetailsCommand.ExecuteAsync(library.SystemViews.Single(v => v.Show == LibraryShow.All));
+
+        library.FolderDetails.IsOpen.Should().BeTrue();
+        library.FolderDetails.KindText.Should().Be(Loc.T("ContainerDetails.View"));
+        library.FolderDetails.HasHistory.Should().BeFalse();
+        library.FolderDetails.Details!.Statistics!.TotalVideos.Should().Be(4);
+        library.FolderDetails.Details.Statistics.DownloadedCount.Should().Be(1);
+        library.FolderDetails.Details.RecentVideos.Should().HaveCount(4);
+    }
+
+    // ===== Folder contents =====
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EmptyFolder_ShouldRemoveEverythingInIt_AndKeepTheFolder(bool ask)
+    {
+        var (_, _, folderId) = await SeedAsync();
+        await PutInFolderAsync("Elsewhere", folderId);
+        var library = await LibraryAsync(new AppSettings { ConfirmBeforeRemoveChannel = ask });
+        var folder = library.FolderTreeViewModel!.FindFolder(folderId)!;
+
+        await library.RequestEmptyFolderAsync(folder);
+        library.IsEmptyFolderOpen.Should().Be(ask);
+        if (ask)
+        {
+            library.EmptyFolderText.Should().Be(Loc.F("FolderTree.EmptyFolderText", 4, 1, 1, 1));
+            library.CancelEmptyFolderCommand.Execute(null);
+            (await CountsAsync()).Should().Be((4, 1, 1, 2));
+            await library.RequestEmptyFolderAsync(folder);
+            await library.ConfirmEmptyFolderCommand.ExecuteAsync(null);
+        }
+
+        (await CountsAsync()).Should().Be((0, 0, 0, 1));
+        library.ActionResult.Should().Be(Loc.F("FolderTree.Emptied", "Talks"));
+        await library.RequestEmptyFolderAsync(folder);
+        library.ActionResult.Should().Be(Loc.F("FolderTree.AlreadyEmpty", "Talks"));
+    }
+
+    [Fact]
+    public async Task RemoveTheFoldersOwnVideos_ShouldAskAboutThoseOnly()
+    {
+        var (_, _, folderId) = await SeedAsync();
+        var library = await LibraryAsync();
+        var folder = library.FolderTreeViewModel!.FindFolder(folderId)!;
+        await library.RemoveFolderVideosAsync(folder);
+        library.IsDeleteConfirmOpen.Should().BeFalse("no video was put in the folder itself");
+
+        await PutInFolderAsync("Elsewhere", folderId);
+        await library.RemoveFolderVideosAsync(folder);
+
+        library.VideosPendingDelete!.Select(v => v.Title).Should().Equal("Elsewhere");
+        library.CancelDeleteVideoCommand.Execute(null);
     }
 
     [Fact]
@@ -320,10 +428,28 @@ public sealed class SameActionsEverywhereTests : IDisposable
         return subscriptions;
     }
 
-    private async Task<LibraryViewModel> LibraryAsync()
+    private async Task PutInFolderAsync(string title, int folderId)
+    {
+        await using var context = _factory.CreateDbContext();
+        await context.Videos.Where(v => v.Title == title).ExecuteUpdateAsync(s => s.SetProperty(v => v.FolderId, folderId));
+    }
+
+    private async Task<List<string>> DescribedAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        return await context.Videos.Where(v => v.Description != null).Select(v => v.Title).ToListAsync();
+    }
+
+    private async Task<(int Videos, int Channels, int Playlists, int Folders)> CountsAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        return (await context.Videos.CountAsync(), await context.Channels.CountAsync(), await context.Playlists.CountAsync(), await context.Folders.CountAsync());
+    }
+
+    private async Task<LibraryViewModel> LibraryAsync(AppSettings? settings = null)
     {
         var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory),
-            videoStateService: new VideoStateService(_factory))
+            videoStateService: new VideoStateService(_factory), settings: settings)
         { WatchQueue = () => _queue.Object };
         await TestWait.ForIdleAsync(library);
         await library.FolderTreeViewModel!.LoadFoldersCommand.ExecuteAsync(null);

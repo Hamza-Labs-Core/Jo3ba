@@ -311,11 +311,25 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.RemoveVideo}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeDeleteVideo}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteVideoFiles}"
+                             Description="{DynamicResource Loc.General.DeleteVideoFilesHint}"
+                             IsVisible="{Binding !Settings.ConfirmBeforeDeleteVideo}"
+                             Keywords="delete files disk remove video without asking">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteVideoFiles}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DeleteVideoFilesWithoutAsking}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.RemoveChannel}"
                              Description="{DynamicResource Loc.General.RemoveChannelHint}"
                              Keywords="confirm prompt dialog delete remove channel playlist subscription skip ask">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.RemoveChannel}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeRemoveChannel}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteChannelFiles}"
+                             Description="{DynamicResource Loc.General.DeleteChannelFilesHint}"
+                             IsVisible="{Binding !Settings.ConfirmBeforeRemoveChannel}"
+                             Keywords="delete files disk remove channel playlist without asking">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteChannelFiles}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DeleteChannelFilesWithoutAsking}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.ClearQueue}"
                              Description="{DynamicResource Loc.General.ClearQueueHint}"

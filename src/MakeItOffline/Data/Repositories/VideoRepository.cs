@@ -200,6 +200,22 @@ public partial class VideoRepository : IVideoRepository
         };
     }
 
+    public async Task<SourceDownloadDefaults?> GetSourceDefaultsAsync(bool isChannel, int id)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var source = isChannel
+            ? await context.Channels.AsNoTracking().Where(c => c.Id == id)
+                .Select(c => new { c.Name, c.Url, c.DownloadFolder, c.FileNames, c.LibraryFolderId, c.VpnRoute, c.DownloadProfile }).FirstOrDefaultAsync()
+            : await context.Playlists.AsNoTracking().Where(p => p.Id == id)
+                .Select(p => new { p.Name, p.Url, p.DownloadFolder, p.FileNames, p.LibraryFolderId, p.VpnRoute, p.DownloadProfile }).FirstOrDefaultAsync();
+        if (source == null)
+            return null;
+
+        var defaults = await WithFolderDefaultsAsync(context, [source.LibraryFolderId], null, source.VpnRoute, source.DownloadProfile?.Name);
+        return new SourceDownloadDefaults(source.Name, source.Url, source.DownloadFolder, Models.FileNameRules.FromJson(source.FileNames),
+            source.DownloadProfile ?? defaults.FolderProfile, defaults.Route);
+    }
+
     /// <summary>Fills in the route and profile that are not set from the nearest folder that has them.</summary>
     private static async Task<LibraryDownloadDefaults> WithFolderDefaultsAsync(
         MakeItOfflineDbContext context, IEnumerable<int?> roots, string? source, string? route, string? profile)
@@ -720,7 +736,11 @@ public partial class VideoRepository : IVideoRepository
             query = query.Where(v => v.ChannelId == channelId);
         }
 
-        if (filter.LibraryFolderId is { } folderId)
+        if (filter is { LibraryFolderId: { } ownFolderId, OnlyFolderVideos: true })
+        {
+            query = query.Where(v => v.FolderId == ownFolderId);
+        }
+        else if (filter.LibraryFolderId is { } folderId)
         {
             // Library folders group videos in the database only; nothing on disk is read
             var folderIds = filter.IncludeSubfolders

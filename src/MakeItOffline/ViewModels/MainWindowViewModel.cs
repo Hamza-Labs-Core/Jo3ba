@@ -1657,7 +1657,12 @@ public partial class MainWindowViewModel : ViewModelBase
             NavigateToQueue();
             _queueViewModel?.OpenAddMultiple(urls, skipLibrary: true);
         };
-        _libraryViewModel.VideoCommand.Describe = video => _downloadService.DescribeCommandAsync(video);
+        _libraryViewModel.VideoCommand.Describe = source => source switch
+        {
+            Models.Data.Channel channel => _downloadService.DescribeSourceCommandAsync(isChannel: true, channel.Id),
+            Models.Data.Playlist playlist => _downloadService.DescribeSourceCommandAsync(isChannel: false, playlist.Id),
+            _ => _downloadService.DescribeCommandAsync((Models.Data.Video)source)
+        };
         _libraryViewModel.VideoCommand.RunTest = (command, token) => SystemInfo.SimulateAsync(Settings, command, cancellationToken: token);
         _libraryViewModel.DownloadOptions.EditProfileRequested += id => _ = _downloadProfiles.OpenEditorAsync(id);
         _subscriptionsViewModel.ProfileEditorRequested += id => _ = _downloadProfiles.OpenEditorAsync(id);

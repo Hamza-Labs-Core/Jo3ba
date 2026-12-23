@@ -122,7 +122,7 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </TabItem>
-                    <TabItem Header="{DynamicResource Loc.DownloadHistory.Title}" FontSize="14">
+                    <TabItem Header="{DynamicResource Loc.DownloadHistory.Title}" FontSize="14" IsVisible="{Binding HasHistory}">
                         <controls:DownloadHistoryPanel DataContext="{Binding History}" Margin="0,8,0,0" />
                     </TabItem>
                     <TabItem Header="{DynamicResource Loc.ChannelDetailsPanel.ErrorsAndWarnings}" FontSize="14">

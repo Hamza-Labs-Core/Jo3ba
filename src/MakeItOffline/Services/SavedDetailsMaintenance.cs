@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -10,11 +11,11 @@ namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>What a pass over the whole library did.</summary>
 /// <param name="Videos">Videos looked at, or cleared.</param>
-/// <param name="Found">Videos that have timestamps, or comments, now.</param>
+/// <param name="Found">Videos that have timestamps, or comments, now; or whose description changed.</param>
 public sealed record SavedDetailsResult(int Videos, int Found);
 
 /// <summary>
-/// The timestamps and comments the library keeps, for every video at once (LI34, Tartube's System preferences → Files →
+/// The descriptions, timestamps and comments the library keeps, for many videos at once (LI34, Tartube's System preferences → Files →
 /// Update). No file is changed: chapters and comments stay in the .info.json files that have them.
 /// </summary>
 public sealed class SavedDetailsMaintenance
@@ -66,6 +67,65 @@ public sealed class SavedDetailsMaintenance
 
         _logger.LogInformation("Read timestamps again: {Videos} videos, {Found} with timestamps, in {Elapsed} ms", videos, found, watch.ElapsedMilliseconds);
         return new SavedDetailsResult(videos, found);
+    }
+
+    /// <summary>
+    /// Reads the description of each video in <paramref name="scope"/> again from its .description file, else from its
+    /// .info.json. A video with neither keeps the description it has. <see cref="SavedDetailsResult.Found"/> counts those
+    /// that changed. What is done when it is stopped stays done.
+    /// </summary>
+    public async Task<SavedDetailsResult> UpdateDescriptionsAsync(Models.LibraryFilter? scope = null, IReadOnlyCollection<int>? videoIds = null,
+        IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var watch = Stopwatch.StartNew();
+        var ids = await IdsAsync(scope, videoIds, cancellationToken).ConfigureAwait(false);
+        int videos = 0, changed = 0;
+        foreach (var part in ids.Chunk(BatchSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var video in await context.Videos.Where(v => part.Contains(v.Id)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await SavedDescription.ReadAsync(video, _logger, cancellationToken).ConfigureAwait(false) is not { } text || text == video.Description)
+                    continue;
+                video.Description = text;
+                changed++;
+            }
+
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            videos += part.Length;
+            progress?.Report(videos);
+        }
+
+        _logger.LogInformation("Read descriptions again: {Videos} videos, {Changed} changed, in {Elapsed} ms", videos, changed, watch.ElapsedMilliseconds);
+        return new SavedDetailsResult(videos, changed);
+    }
+
+    /// <summary>Clears the descriptions in the library; the .description and .info.json files keep theirs.</summary>
+    public async Task<SavedDetailsResult> ClearDescriptionsAsync(Models.LibraryFilter? scope = null, IReadOnlyCollection<int>? videoIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = await IdsAsync(scope, videoIds, cancellationToken).ConfigureAwait(false);
+        var cleared = 0;
+        foreach (var part in ids.Chunk(BatchSize))
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            cleared += await context.Videos.Where(v => part.Contains(v.Id) && v.Description != null && v.Description != "")
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.Description, (string?)null), cancellationToken).ConfigureAwait(false);
+        }
+
+        _logger.LogInformation("Cleared the descriptions of {Count} videos", cleared);
+        return new SavedDetailsResult(cleared, 0);
+    }
+
+    private async Task<IReadOnlyCollection<int>> IdsAsync(Models.LibraryFilter? scope, IReadOnlyCollection<int>? videoIds, CancellationToken cancellationToken)
+    {
+        if (videoIds != null)
+            return videoIds;
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var query = scope == null ? context.Videos : await Data.Repositories.VideoRepository.QueryAsync(context, scope).ConfigureAwait(false);
+        return await query.Select(v => v.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Forgets the saved timestamps of every video; they are read from the video's details again when needed.</summary>

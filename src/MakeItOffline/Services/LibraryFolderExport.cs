@@ -102,6 +102,13 @@ public static class LibraryFolderExport
         return Build(full, folders, channels, playlists, v => InFolder(v.FolderPath), InFolder, "Chosen: " + string.Join(", ", parts));
     }
 
+    /// <summary>The videos at <paramref name="videoUrls"/> with their channels, without library folders: what a system view shows.</summary>
+    public static LibraryExport ForVideos(LibraryExport full, IEnumerable<string> videoUrls, string name)
+    {
+        var chosen = new HashSet<string>(videoUrls, StringComparer.Ordinal);
+        return Build(full, [], [], [], v => chosen.Contains(v.Url), _ => false, $"View: {name}");
+    }
+
     /// <summary>
     /// The export of <paramref name="folders"/>, <paramref name="channels"/> and <paramref name="playlists"/>: their
     /// videos and the videos <paramref name="filedHere"/> takes, and what these use. Library folder paths that

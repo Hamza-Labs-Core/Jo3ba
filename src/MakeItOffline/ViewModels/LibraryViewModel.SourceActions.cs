@@ -43,7 +43,7 @@ public partial class LibraryViewModel
     /// <summary>Marks all videos of the row, loads the page again, and says what happened; null when there is nothing to mark.</summary>
     internal async Task<(string Message, bool IsError)?> MarkAllOfAsync(VideoMarkRequest? request)
     {
-        if (request?.Target() is not { } target)
+        if (request?.Target(RecentSince()) is not { } target)
             return null;
 
         var (mark, on, textKey) = request.Choice;
@@ -83,7 +83,13 @@ public partial class LibraryViewModel
                 return;
             await subscriptions.ReloadAsync();
             _ = subscriptions.ShowCheckStatusAsync(result.Message, 6000);
-        });
+        },
+        descriptions: async request =>
+        {
+            if (request != null && await DescriptionsOfAsync(request) is { } result)
+                _ = subscriptions.ShowCheckStatusAsync(result.Message, 6000);
+        },
+        videoCommand: VideoCommand);
 
     /// <summary>Check for new videos, or download the pending ones, of everything in a library folder.</summary>
     private async Task RunLibraryFolderAsync(FolderViewModel folder, bool download)

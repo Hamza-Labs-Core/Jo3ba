@@ -700,6 +700,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
         }
 
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(channel);
+            return;
+        }
+
         _logger.LogInformation("Removing channel from library (confirmation skipped): {ChannelId} {Name}", channel.Id, channel.Name);
         await RemovePendingEntryCoreAsync(channel);
     }
@@ -713,6 +719,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (_settings?.ConfirmBeforeRemoveChannel != false)
         {
             PendingRemoval = playlist;
+            return;
+        }
+
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(playlist);
             return;
         }
 

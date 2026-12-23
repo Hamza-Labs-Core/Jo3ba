@@ -33,21 +33,37 @@ public sealed record VideoMarkChoice(VideoMark Mark, bool On, string TextKey)
     ];
 }
 
-/// <summary>"Mark all videos as" chosen in the menu of a channel, a playlist or a library folder.</summary>
-/// <param name="Source">The row the menu belongs to.</param>
-/// <param name="Choice">The entry chosen.</param>
-public sealed record VideoMarkRequest(object? Source, VideoMarkChoice Choice)
+/// <summary>The videos of a row that has a menu for all of them.</summary>
+internal static class VideoRows
 {
     /// <summary>The videos of the row and its name; null for a row that holds no videos.</summary>
-    public (LibraryFilter Scope, string Name)? Target() => Source switch
+    /// <param name="recentSince">The start of the Recent view, for the menu of that system view.</param>
+    /// <param name="onlyFolderVideos">For a library folder: only the videos put in the folder itself.</param>
+    public static (LibraryFilter Scope, string Name)? Of(object? source, System.DateTime? recentSince = null, bool onlyFolderVideos = false) => source switch
     {
         LibrarySidebarItem { Channel: { } channel } => (new LibraryFilter { ChannelId = channel.Id }, channel.DisplayName),
         LibrarySidebarItem { Playlist: { } playlist } => (new LibraryFilter { PlaylistId = playlist.Id }, playlist.DisplayName),
         Channel channel => (new LibraryFilter { ChannelId = channel.Id }, channel.DisplayName),
         Playlist playlist => (new LibraryFilter { PlaylistId = playlist.Id }, playlist.DisplayName),
-        FolderViewModel folder => (new LibraryFilter { LibraryFolderId = folder.Id }, folder.Name),
-        LibraryFolderSourceViewModel { IsChannel: true } source => (new LibraryFilter { ChannelId = source.Id }, source.Name),
-        LibraryFolderSourceViewModel source => (new LibraryFilter { PlaylistId = source.Id }, source.Name),
+        FolderViewModel folder => (new LibraryFilter { LibraryFolderId = folder.Id, OnlyFolderVideos = onlyFolderVideos }, folder.Name),
+        LibraryFolderSourceViewModel { IsChannel: true } row => (new LibraryFilter { ChannelId = row.Id }, row.Name),
+        LibraryFolderSourceViewModel row => (new LibraryFilter { PlaylistId = row.Id }, row.Name),
+        SystemViewItem view => (LibraryShowFilter.Apply(new LibraryFilter(), view.Show, System.DateTime.UtcNow, recentSince), view.Name),
         _ => null
     };
 }
+
+/// <summary>"Mark all videos as" chosen in the menu of a channel, a playlist, a library folder or a system view.</summary>
+/// <param name="Source">The row the menu belongs to.</param>
+/// <param name="Choice">The entry chosen.</param>
+/// <param name="OnlyFolderVideos">For a library folder: only the videos put in the folder itself.</param>
+public sealed record VideoMarkRequest(object? Source, VideoMarkChoice Choice, bool OnlyFolderVideos = false)
+{
+    /// <summary>The videos of the row and its name; null for a row that holds no videos.</summary>
+    public (LibraryFilter Scope, string Name)? Target(System.DateTime? recentSince = null) => VideoRows.Of(Source, recentSince, OnlyFolderVideos);
+}
+
+/// <summary>An entry of the Descriptions menu: read them from the saved files, or clear them.</summary>
+/// <param name="Source">The row the menu belongs to; null for the selected videos.</param>
+/// <param name="Clear">Clear the descriptions instead of reading them.</param>
+public sealed record DescriptionsRequest(object? Source, bool Clear);

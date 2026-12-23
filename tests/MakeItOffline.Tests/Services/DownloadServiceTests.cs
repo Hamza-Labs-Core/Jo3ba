@@ -1414,6 +1414,21 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DescribeSourceCommand_ShouldDownloadTheWholeChannel_WithItsProfileAndFolder()
+    {
+        var repository = CreateDefaultVideoRepositoryMock(ExistingVideo(33));
+        repository.Setup(r => r.GetSourceDefaultsAsync(true, 9))
+            .ReturnsAsync(new SourceDownloadDefaults("HD channel", "https://www.youtube.com/@hd", null, null, HdProfile(), null));
+        var service = CreateService(videoRepository: repository.Object);
+
+        var command = await service.DescribeSourceCommandAsync(isChannel: true, 9);
+
+        command.ProfileName.Should().Be("720p");
+        command.Shown.Should().Contain("height<=720").And.Contain("HD channel").And.EndWith("-- \"https://www.youtube.com/@hd\"");
+        await FluentActions.Awaiting(() => service.DescribeSourceCommandAsync(isChannel: false, 1)).Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
     public async Task DescribeCommand_WithYoutubeDl_ShouldShowWhatItIsGiven()
     {
         var video = ExistingVideo(32);

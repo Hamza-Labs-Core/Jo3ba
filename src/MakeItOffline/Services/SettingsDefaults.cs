@@ -27,6 +27,8 @@ public static class SettingsDefaults
                 settings.UiLayout = defaults.UiLayout;
                 settings.ConfirmBeforeDeleteVideo = defaults.ConfirmBeforeDeleteVideo;
                 settings.ConfirmBeforeRemoveChannel = defaults.ConfirmBeforeRemoveChannel;
+                settings.DeleteVideoFilesWithoutAsking = defaults.DeleteVideoFilesWithoutAsking;
+                settings.DeleteChannelFilesWithoutAsking = defaults.DeleteChannelFilesWithoutAsking;
                 settings.ConfirmBeforeClearQueue = defaults.ConfirmBeforeClearQueue;
                 settings.ConfirmBeforeDeleteTagOrCollection = defaults.ConfirmBeforeDeleteTagOrCollection;
                 settings.ConfirmBeforeDeleteRuleOrSchedule = defaults.ConfirmBeforeDeleteRuleOrSchedule;

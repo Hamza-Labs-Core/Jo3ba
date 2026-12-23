@@ -43,6 +43,10 @@ public enum VideoSortBy
 /// </summary>
 public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profile);
 
+/// <summary>What the downloads of a whole channel or playlist use.</summary>
+public sealed record SourceDownloadDefaults(string Name, string Url, string? DownloadFolder, Models.FileNameRules? FileNames,
+    DownloadProfile? Profile, string? Route);
+
 /// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
 public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile)
 {
@@ -134,6 +138,12 @@ public interface IVideoRepository
     /// </summary>
     Task<string?> GetSourceAsync(string url);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
+
+    /// <summary>
+    /// What the downloads of a whole channel or playlist use: its address, folder, file names, and its profile and route or
+    /// those of its library folder. Null when it is not in the library.
+    /// </summary>
+    Task<SourceDownloadDefaults?> GetSourceDefaultsAsync(bool isChannel, int id) => Task.FromResult<SourceDownloadDefaults?>(null);
 
     /// <summary>The channel or playlist an unlisted download comes from, as it is now; null when it was removed.</summary>
     Task<UnlistedSourceDetails?> GetUnlistedSourceAsync(Models.UnlistedSource source);

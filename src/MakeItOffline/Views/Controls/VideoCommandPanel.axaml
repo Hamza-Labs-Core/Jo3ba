@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.VideoCommandPanel"
+             x:DataType="vm:VideoCommandViewModel"
+             IsVisible="{Binding IsOpen, FallbackValue=False}"
+             Background="{DynamicResource OverlayBackgroundBrush}">
+    <!-- The yt-dlp command of a video, channel or playlist, and a test of it that downloads nothing -->
+    <Border Classes="Dialog" Width="680" MaxHeight="640" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{DynamicResource Loc.VideoCommand.Title}" FontSize="17" FontWeight="Bold" />
+          <TextBlock Text="{Binding Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <TextBlock Grid.Row="1" Text="{DynamicResource Loc.VideoCommand.Hint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+        <ScrollViewer Grid.Row="2">
+          <SelectableTextBlock Text="{Binding Text}" FlowDirection="LeftToRight" FontFamily="Consolas, monospace" FontSize="11"
+                               TextWrapping="Wrap" Margin="0,0,14,0" />
+        </ScrollViewer>
+        <TextBlock Grid.Row="3" Text="{Binding Note}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                   IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Content="{DynamicResource Loc.VideoCommand.Copy}" Command="{Binding CopyCommand}" />
+          <Button Content="{DynamicResource Loc.VideoCommand.Test}" Command="{Binding TestCommand}"
+                  ToolTip.Tip="{DynamicResource Loc.VideoCommand.TestTip}" />
+          <Button Content="{DynamicResource Loc.Action.Close}" Classes="PrimaryButton" Command="{Binding CloseCommand}"
+                  AutomationProperties.Name="{DynamicResource Loc.VideoCommand.Close}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+</UserControl>
