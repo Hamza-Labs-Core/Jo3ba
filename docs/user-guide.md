@@ -721,6 +721,10 @@ Click **+ Add**, paste one or more channel or playlist URLs (one per line), opti
 videos**, a **VPN route** and a **Download profile**, and click **Add Subscription**. The dialog then shows what
 happened to each URL. A URL of a channel you already have is added to that channel instead of making a second one.
 
+You can subscribe to a channel or playlist on any site yt-dlp can list. If a page gives its videos no address of their
+own, the check skips them and says so in its output. If a page lists albums or collections, a check opens each one and
+adds its videos. Lists inside those are skipped.
+
 ### A channel's tabs and playlists
 
 A YouTube channel has tabs: **Videos**, **Shorts** and **Live**, and often playlists too. When you paste one YouTube

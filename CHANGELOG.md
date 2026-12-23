@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
   download skipped because of it says so.
 - The Library can be sorted by **Database order**.
+- Albums, collections and other lists on a subscribed page are opened, and their videos added.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
 ### Changed
@@ -54,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comes back if the download fails, is cancelled or the app closes.
 - **Stop recording** could lose the sound, or all of a Streamlink recording. Picture and sound are now saved together.
 - A recording that starts again no longer overwrites what was recorded before.
+- Channels and playlists on sites other than YouTube (Vimeo, Twitch, SoundCloud, Rumble and others) now store the right
+  address for each video, so their videos can be downloaded. Videos an earlier version stored with a wrong address are
+  corrected at the next check, and videos from web feeds, Nebula and Kick are no longer added twice.
+- A removed channel or playlist could stay in the Subscriptions list until it was opened again.
 - Only 4 downloads ran at once, even when more were allowed.
 - The **Convert** button could stay grey after a video was chosen.
 - Cancelling a conversion now stops FFmpeg and removes the unfinished file.

@@ -86,13 +86,14 @@ public interface IVideoRepository
     /// <see cref="Services.MissingVideoDetector.RemovedFromListReason"/> that are listed again lose the mark, and with
     /// <paramref name="markRemoved"/> those no longer listed get it.
     /// </summary>
-    /// <param name="listedIds">The video IDs in the list, without deleted and private placeholders.</param>
+    /// <param name="listedKeys">The <see cref="Services.SubscriptionEntries.KeyOf"/> of each video in the list, without deleted and private placeholders.</param>
     /// <param name="uploadedSince">Only mark videos uploaded at this time or later; null marks videos of any age.</param>
     Task<(int Removed, int Back)> CompareWithListAsync(
-        int? channelId, int? playlistId, IReadOnlySet<string> listedIds, bool markRemoved, DateTime? uploadedSince);
+        int? channelId, int? playlistId, IReadOnlySet<string> listedKeys, bool markRemoved, DateTime? uploadedSince);
 
     /// <summary>Finds the library copy for a flat listing and records newly unavailable entries.</summary>
-    Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null);
+    /// <param name="url">The video's address; null for a YouTube video.</param>
+    Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null, string? url = null);
 
     /// <summary>
     /// Download folder of a playlist containing the video, if any playlist has one (alphabetical by name when several do).

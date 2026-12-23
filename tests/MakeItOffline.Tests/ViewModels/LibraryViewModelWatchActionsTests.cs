@@ -22,6 +22,8 @@ using ItemStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 namespace MakeItOffline.Tests.ViewModels;
 
 /// <summary>Watching, opening, converting and correcting the selected videos of the Library.</summary>
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifetime
 {
     private readonly SqliteConnection _connection;
