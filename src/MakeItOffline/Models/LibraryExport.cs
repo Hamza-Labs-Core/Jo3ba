@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -132,6 +133,9 @@ public class ExportVideo
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
     public string? FilePath { get; set; }
+
+    /// <summary>The file on disk of a video marked as not downloaded (<see cref="Video.UnlinkedFilePath"/>).</summary>
+    public string? UnlinkedFilePath { get; set; }
     public string? PartialFilePath { get; set; }
     public long? FileSizeBytes { get; set; }
     public TimeSpan? Duration { get; set; }
@@ -151,6 +155,7 @@ public class ExportVideo
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? WarningMessage { get; set; }
     public bool IsFavorite { get; set; }
     public DateTime? FavoriteChangedAt { get; set; }
 
@@ -170,6 +175,48 @@ public class ExportVideo
     public bool IsBookmarked { get; set; }
     public DateTime? BookmarkedAt { get; set; }
 
+    /// <summary>The timestamps and slices saved for the video, as JSON (<see cref="Video.Timestamps"/>).</summary>
+    public string? Timestamps { get; set; }
+    public string? Slices { get; set; }
+
+    /// <summary>
+    /// The video a clip was cut from (its <see cref="Reference"/>); empty when that video is gone, null when this is
+    /// no clip.
+    /// </summary>
+    public string? ClipOf { get; set; }
+
+    /// <summary>Its livestream state and choices; null in files that do not hold them.</summary>
+    public ExportLivestream? Livestream { get; set; }
+
+    /// <summary>Removed online or missing on disk; null in files that do not say.</summary>
+    public bool? IsMissing { get; set; }
+    public DateTime? MissingDetectedAt { get; set; }
+    public string? MissingReason { get; set; }
+
+    /// <summary>When auto-delete removed its files.</summary>
+    public DateTime? FileRemovedAt { get; set; }
+
+    /// <summary>The VPN route its download uses.</summary>
+    public string? VpnRoute { get; set; }
+
+    /// <summary>
+    /// What playlists, collections and clips of the file call this video: its address, or for a video whose address
+    /// is not known its file (or its title).
+    /// </summary>
+    [JsonIgnore]
+    public string Reference => ReferenceOf(Url, FilePath, UnlinkedFilePath, Title);
+
+    internal const string FileReference = "file:";
+    internal const string TitleReference = "title:";
+
+    internal static string ReferenceOf(string url, string? filePath, string? unlinkedFilePath, string title)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+            return url;
+        var file = string.IsNullOrEmpty(filePath) ? unlinkedFilePath : filePath;
+        return string.IsNullOrEmpty(file) ? TitleReference + title : FileReference + file;
+    }
+
     // Foreign key references (URLs/names instead of IDs)
     public string? ChannelUrl { get; set; }
     public string? FolderPath { get; set; }
@@ -177,6 +224,21 @@ public class ExportVideo
     public List<string> TagNames { get; set; } = new();
     public List<string> CollectionNames { get; set; } = new();
     public List<string> PlaylistUrls { get; set; } = new();
+}
+
+/// <summary>The livestream state of a video and its own choices (<see cref="Video.LiveStatus"/> and what follows it).</summary>
+public class ExportLivestream
+{
+    public VideoLiveStatus Status { get; set; }
+    public DateTime? StartsAt { get; set; }
+    public DateTime? ChangedAt { get; set; }
+    public LiveRecordingState Recording { get; set; }
+    public bool IsCorrected { get; set; }
+    public bool? Alarm { get; set; }
+    public bool? Notify { get; set; }
+    public bool? Open { get; set; }
+    public bool? Record { get; set; }
+    public bool? Download { get; set; }
 }
 
 /// <summary>
