@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -73,6 +74,7 @@ public sealed class SubscriptionConversionService
                 IsSubscribed = channel.IsSubscribed,
                 AutoDownload = channel.AutoDownload,
                 AlwaysSimulate = channel.AlwaysSimulate,
+                DontAddVideos = channel.DontAddVideos,
                 LastChecked = channel.LastChecked,
                 WholeListRead = channel.WholeListRead,
                 LastCheckError = channel.LastCheckError,
@@ -89,6 +91,7 @@ public sealed class SubscriptionConversionService
             playlist.IsSubscribed = playlist.IsSubscribed || channel.IsSubscribed;
             playlist.AutoDownload = playlist.AutoDownload || channel.AutoDownload;
             playlist.AlwaysSimulate = playlist.AlwaysSimulate || channel.AlwaysSimulate;
+            playlist.DontAddVideos = playlist.DontAddVideos || channel.DontAddVideos;
             playlist.DownloadFolder ??= channel.DownloadFolder;
             playlist.DownloadProfileId ??= channel.DownloadProfileId;
             playlist.LibraryFolderId ??= channel.LibraryFolderId;
@@ -130,6 +133,7 @@ public sealed class SubscriptionConversionService
         foreach (var child in childPlaylists)
             child.ChannelId = null;
 
+        await MoveUnlistedDownloadsAsync(context, new UnlistedSource(channel.Id, null), new UnlistedSource(null, playlist.Id));
         context.Channels.Remove(channel);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -175,6 +179,7 @@ public sealed class SubscriptionConversionService
                 IsSubscribed = playlist.IsSubscribed,
                 AutoDownload = playlist.AutoDownload,
                 AlwaysSimulate = playlist.AlwaysSimulate,
+                DontAddVideos = playlist.DontAddVideos,
                 LastChecked = playlist.LastChecked,
                 WholeListRead = playlist.WholeListRead,
                 LastCheckError = playlist.LastCheckError,
@@ -191,6 +196,7 @@ public sealed class SubscriptionConversionService
             channel.IsSubscribed = channel.IsSubscribed || playlist.IsSubscribed;
             channel.AutoDownload = channel.AutoDownload || playlist.AutoDownload;
             channel.AlwaysSimulate = channel.AlwaysSimulate || playlist.AlwaysSimulate;
+            channel.DontAddVideos = channel.DontAddVideos || playlist.DontAddVideos;
             channel.DownloadFolder ??= playlist.DownloadFolder;
             channel.DownloadProfileId ??= playlist.DownloadProfileId;
             channel.LibraryFolderId ??= playlist.LibraryFolderId;
@@ -207,6 +213,7 @@ public sealed class SubscriptionConversionService
             }
         }
 
+        await MoveUnlistedDownloadsAsync(context, new UnlistedSource(null, playlist.Id), new UnlistedSource(channel.Id, null));
         context.PlaylistVideos.RemoveRange(playlist.PlaylistVideos);
         context.Playlists.Remove(playlist);
         await context.SaveChangesAsync();
@@ -216,5 +223,22 @@ public sealed class SubscriptionConversionService
         _logger.LogInformation("Converted playlist {PlaylistId} -> channel {ChannelId} ({Name}), Videos={Count}",
             playlistId, channel.Id, channel.Name, movedCount);
         return new SubscriptionConversionResult(true, channel.Id, channel.Name, movedCount, message);
+    }
+
+    /// <summary>
+    /// What was downloaded without a library row stays downloaded: its records move from the one source to the other,
+    /// saved here, before the old source is deleted and takes the rest along.
+    /// </summary>
+    private async Task MoveUnlistedDownloadsAsync(MakeItOfflineDbContext context, UnlistedSource from, UnlistedSource to)
+    {
+        var known = (await context.UnlistedDownloads.Where(d => d.ChannelId == to.ChannelId && d.PlaylistId == to.PlaylistId)
+            .Select(d => d.Url).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        var moved = (await context.UnlistedDownloads.Where(d => d.ChannelId == from.ChannelId && d.PlaylistId == from.PlaylistId).ToListAsync())
+            .Where(d => known.Add(d.Url)).ToList();
+        foreach (var download in moved)
+            (download.ChannelId, download.PlaylistId) = (to.ChannelId, to.PlaylistId);
+        await context.SaveChangesAsync();
+        if (moved.Count > 0)
+            _logger.LogInformation("Moved {Count} downloads without a library row from {From} to {To}", moved.Count, from, to);
     }
 }

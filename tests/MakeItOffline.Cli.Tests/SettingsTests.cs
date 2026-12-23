@@ -595,7 +595,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("type", "Search settings", "ytdlp version");
         await app.RunAsync("wait", "button:Update yt-dlp");
 
-        await app.RunAsync("type", "Search settings", "nothing like this");
+        await app.RunAsync("type", "Search settings", "zebra crossing");
         await app.RunAsync("wait", "text:No setting matches");
 
         await app.RunAsync("click", "button:Clear search");

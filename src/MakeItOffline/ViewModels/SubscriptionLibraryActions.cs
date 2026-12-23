@@ -14,14 +14,16 @@ public sealed class SubscriptionLibraryActions
     public IAsyncRelayCommand HistoryCommand { get; }
     public IAsyncRelayCommand RepairSplitCommand { get; }
     public IAsyncRelayCommand RenameFilesCommand { get; }
+    public IAsyncRelayCommand TidyCommand { get; }
     public IAsyncRelayCommand MarkAllCommand { get; }
 
     internal SubscriptionLibraryActions(Func<LibrarySidebarItem?, Task> history, Func<LibrarySidebarItem?, Task> repairSplit,
-        Func<LibrarySidebarItem?, Task> renameFiles, Func<VideoMarkRequest?, Task> markAll)
+        Func<LibrarySidebarItem?, Task> renameFiles, Func<LibrarySidebarItem?, Task> tidy, Func<VideoMarkRequest?, Task> markAll)
     {
         HistoryCommand = ForRow(history);
         RepairSplitCommand = ForRow(repairSplit);
         RenameFilesCommand = ForRow(renameFiles);
+        TidyCommand = ForRow(tidy);
         MarkAllCommand = new AsyncRelayCommand<VideoMarkRequest>(markAll);
     }
 

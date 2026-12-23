@@ -15,6 +15,7 @@ public sealed record TartubeFolderNode(int DbId, string Name, int? ParentDbId, i
     public bool DontCheck { get; init; }
     public bool DontDownload { get; init; }
     public bool AlwaysSimulate { get; init; }
+    public bool DontAddVideos { get; init; }
 }
 
 /// <summary>
@@ -136,7 +137,8 @@ public sealed class TartubeFolderTree
                     {
                         DontCheck = item.DownloadDisabled == true,
                         DontDownload = item.DownloadDisabled == true || item.DlSimFlag == true,
-                        AlwaysSimulate = item.DlSimFlag == true
+                        AlwaysSimulate = item.DlSimFlag == true,
+                        DontAddVideos = item.DlNoDbFlag == true
                     });
                     parentForChildren = item.DbId;
                 }

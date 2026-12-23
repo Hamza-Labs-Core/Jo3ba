@@ -10,6 +10,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// background checks, schedules); only its own Check runs it. "Don't download" lets checks add its new videos to the
 /// library, but nothing queues them by itself (auto-download, rules, schedules, livestream recording, "Download all
 /// pending"). Both keep it subscribed. "Always simulate" turns its downloads into checks (<see cref="AlwaysSimulate"/>).
+/// "Don't add videos to the library" saves its downloads to disk only (<see cref="UnlistedDownloads"/>).
 /// </summary>
 public static class SubscriptionSwitches
 {
@@ -29,6 +30,10 @@ public static class SubscriptionSwitches
     /// <summary>The menu item that turns "Always simulate" on, or off again.</summary>
     public static string AlwaysSimulateMenuHeader(bool on) =>
         Loc.T(on ? "Subscriptions.StopSimulating" : "Subscriptions.AlwaysSimulate");
+
+    /// <summary>The menu item that turns "Don't add videos to the library" on, or off again.</summary>
+    public static string DontAddVideosMenuHeader(bool on) =>
+        Loc.T(on ? "Subscriptions.AddVideosAgain" : "Subscriptions.DontAddVideos");
 
     /// <summary>The channels a check of many runs on: those with "Don't check" are left out and logged.</summary>
     public static List<Channel> Checkable(IEnumerable<Channel> channels, string check, ILoggerService logger, IReadOnlySet<int>? blocked = null)

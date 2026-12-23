@@ -21,10 +21,11 @@ internal static class AlwaysSimulate
 {
     /// <summary>
     /// Whether the switch counts for this download. As in Tartube it does not for a download outside the library
-    /// (Classic mode), a clip, or a stream that is recorded while it is live.
+    /// (Classic mode), a temporary download (its copy is not in the channel), a clip, or a stream that is recorded while
+    /// it is live.
     /// </summary>
     internal static bool AppliesTo(DownloadItem item) =>
-        !item.SkipLibrary && !item.IsLiveRecording && string.IsNullOrWhiteSpace(item.DownloadSections);
+        !item.SkipLibrary && !item.IsTemporary && !item.IsLiveRecording && string.IsNullOrWhiteSpace(item.DownloadSections);
 
     /// <summary>The name of the first folder with the switch on, from one of <paramref name="starts"/> up to the top.</summary>
     internal static string? FolderAbove(

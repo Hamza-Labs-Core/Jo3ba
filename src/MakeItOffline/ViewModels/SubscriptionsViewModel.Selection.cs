@@ -271,6 +271,9 @@ public partial class SubscriptionsViewModel
             return;
         }
 
+        // Videos of a source that adds none to the library are not pending: it is listed, and what it has is queued
+        var unlisted = await DownloadUnlistedAsync(row);
+
         _downloadPendingCts?.Cancel();
         _downloadPendingCts?.Dispose();
         var cts = new CancellationTokenSource();
@@ -285,6 +288,8 @@ public partial class SubscriptionsViewModel
             ct.ThrowIfCancellationRequested();
 
             var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+            if (items.Count == 0 && unlisted)
+                return;
             if (items.Count == 0)
             {
                 await RefreshAsync();

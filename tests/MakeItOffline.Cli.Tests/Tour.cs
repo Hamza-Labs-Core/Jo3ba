@@ -191,6 +191,16 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Cancel");
 
+        // A listed video into the Temporary folder: the submenu, opened only
+        await DoAsync("set", "Show", "Not Downloaded");
+        await DoAsync("wait", "#VideoListBox >> row:A seeded video 40");
+        await DoAsync("contextmenu", "#VideoListBox >> row:A seeded video 40");
+        await DoAsync("click", "menuitem:Download temporarily");
+        await LookAsync();
+        await DoAsync("press", "Escape");
+        await DoAsync("press", "Escape");
+        await DoAsync("set", "Show", "All Videos");
+
         await DoAsync("menu", "#VideoListBox >> row:1", "Remove from library…");
         await DoAsync("wait", "button:Remove from library only");
         await DoAsync("click", "button:Cancel");
@@ -524,8 +534,19 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("press", "Escape");
         await DoAsync("menu", "treeitem:Tour folder", "Download options…");
         await DoAsync("wait", "#LibraryDownloadOptionsDialog");
+        await DoAsync("set", "#LibraryDownloadOptionsDialog >> checkbox:Don't add videos to the library", "on");
         await LookAsync();
         await DoAsync("click", "#LibraryDownloadOptionsDialog >> button:Cancel");
+
+        // Tidy files… of one library folder and of one channel: the same window, named after it
+        foreach (var source in new[] { "treeitem:Tour folder", "item:Seeded channel" })
+        {
+            await DoAsync("menu", source, "Tidy files…");
+            await DoAsync("wait", "button:Close Tidy files", "--timeout", "30");
+            await LookAsync();
+            await DoAsync("click", "button:Close Tidy files");
+            await DoAsync("wait", "button:Close Tidy files", "--gone");
+        }
 
         await DoAsync("menu", "treeitem:Tour folder", "New subfolder…");
         await DoAsync("type", "Library folder name", "Tour subfolder");
@@ -704,9 +725,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "#TidyDeleteAnnotations", "on");
         await DoAsync("set", "#TidyConvertWebp", "on");
         await DoAsync("set", "#TidyDeleteArchive", "on");
+        await DoAsync("set", "#TidyRemoveWithoutAddress", "on");
         await LookAsync();
         await DoAsync("set", "#TidyConvertWebp", "off");
         await DoAsync("set", "#TidyDeleteArchive", "off");
+        await DoAsync("set", "#TidyRemoveWithoutAddress", "off");
         // The playable check is off without ffprobe; the runner may have none
         await DoAsync("vm", "set", "Tidy.CanCheckPlayable", "true");
         // Seen while it can be chosen, whatever the runner has installed
@@ -1397,6 +1420,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow checks");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow downloads");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Stop simulating");
+        // "Don't add videos to the library" turns the others off, so it has its own turn
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't add videos to the library");
+        await LookAsync();
+        await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Add videos to the library again");
 
         // The same switches in the channel's details
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");
@@ -1962,6 +1990,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Don't check security certificates", "off");
 
         await DoAsync("click", "item:Library & storage");
+        await DoAsync("set", "Separator in CSV exports", "Vertical bar (|)");
+        await DoAsync("set", "Separator in CSV exports", "Comma (,)");
         // Clips: how they are named, where they go, and how they are cut
         await DoAsync("set", "Clip names", "Title (Intro)");
         await DoAsync("set", "Clips folder", "The video's own folder");

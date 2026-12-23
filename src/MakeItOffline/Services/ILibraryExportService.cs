@@ -12,6 +12,9 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public interface ILibraryExportService
 {
+    /// <summary>What stands between the columns when an export is written as CSV: the choice in Settings.</summary>
+    CsvSeparator CsvSeparator => CsvSeparator.Comma;
+
     /// <summary>
     /// Export the entire library to a JSON file
     /// </summary>
