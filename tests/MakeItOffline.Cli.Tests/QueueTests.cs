@@ -55,6 +55,42 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
             await app.RunAsync("home");
         }
+
+        // After the summaries: the log is one file for the whole app, and the full text has addresses
+        await CheckFullTextAsync();
+    }
+
+    /// <summary>The downloader log keeps the full command while the terminal leaves commands out.</summary>
+    private async Task CheckFullTextAsync()
+    {
+        const string id = "logfull0001";
+        const string commands = "Full commands";
+        const string shown = "Show commands";
+        await InitializeAsync();
+        await app.RunAsync("open", "settings", "Advanced");
+        try
+        {
+            await app.RunAsync("set", commands, "on");
+            await app.RunAsync("set", shown, "off");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            app.ReadSettings().LogDownloaderFullCommands.Should().BeTrue();
+            app.ReadSettings().TerminalCommands.Should().BeFalse();
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "tab:Downloads");
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+            await WaitForStatusAsync(id, "Complete");
+            Avalonia.Services.AppLog.ReadLatest(kind: Avalonia.Services.LogKind.Downloader, folder: Path.Combine(app.Root, "Local", "Jo3ba", "logs"))
+                .Should().Contain("[command] > yt-dlp").And.Contain(id);
+        }
+        finally
+        {
+            await app.RunAsync("open", "settings", "Advanced");
+            await app.RunAsync("set", commands, "off");
+            await app.RunAsync("set", shown, "on");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            await app.RunAsync("home");
+        }
     }
 
     private async Task AddAsync(params string[] ids)
@@ -88,6 +124,82 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
             "it went to {0}; log: {1}",
             string.Join(", ", Directory.GetFiles(app.Root, "*addurl00001*", SearchOption.AllDirectories)),
             app.ReadLog("addurl00001"));
+    }
+
+    [Fact]
+    public async Task AlwaysSimulate_ShouldOnlyCheckTheVideoAndSaySo()
+    {
+        const string id = "simulate001";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = Url(id), Title = "Listed title", AlwaysSimulate = true, Status = DownloadStatus.Queued });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+
+            await WaitForStatusAsync(id, "Checked only");
+            (await app.RunAsync("rows", Items)).Should().Contain("Always simulate").And.NotContain("Failed").And.NotContain("Complete");
+            Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
+            await using var context = app.OpenDatabase();
+            (await context.Videos.SingleAsync(v => v.Url == Url(id))).Title.Should().Be($"Fake video {id}");
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Url == Url(id)).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task StoredComments_ShouldBeReadableAndFoundWithoutAnyFile()
+    {
+        const string id = "comments001";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = Url(id), Title = "Commented", AlwaysSimulate = true, Status = DownloadStatus.Queued });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await SetCommentsAsync("on");
+            app.ReadSettings().Download.StoreComments.Should().BeTrue();
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "tab:Downloads");
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+            await WaitForStatusAsync(id, "Checked only");
+            Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
+
+            await app.RunAsync("open", "library");
+            await app.RunAsync("type", "#SearchBox", "comments:\"fake comment\"");
+            await app.RunAsync("wait", $"row:Fake video {id}");
+            await app.RunAsync("menu", $"row:Fake video {id}", "Comments…");
+            await app.RunAsync("wait", "button:Close comments");
+            await AppFixture.EventuallyAsync(async () => (await app.RunAsync("text", "--window", $"Comments: Fake video {id}")).Contains("A fake comment"), "the comment is shown");
+            await app.RunAsync("click", "button:Close comments");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("clear", "#SearchBox");
+            await SetCommentsAsync("off");
+            await app.RunAsync("home");
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Url == Url(id)).ExecuteDeleteAsync();
+        }
+
+        async Task SetCommentsAsync(string value)
+        {
+            await app.RunAsync("open", "settings", "Downloads");
+            await app.RunAsync("set", "Save video comments", value);
+            await app.RunAsync("set", "Keep comments in the database too", value);
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+        }
     }
 
     [Fact]

@@ -169,15 +169,18 @@
                             ToolTip.Tip="{DynamicResource Loc.ChannelDetailsPanel.CopyTheChannelSFolder}"
                             AutomationProperties.Name="{DynamicResource Loc.ChannelDetailsPanel.CopyChannelFolder}" />
 
-                    <!-- Its "Don't check" and "Don't download" switches: it stays subscribed either way -->
-                    <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="16">
+                    <!-- Its "Don't check", "Don't download" and "Always simulate" switches: it stays subscribed either way -->
+                    <WrapPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" ItemSpacing="16">
                         <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DetailsChannel.DontCheck, Mode=OneWay, FallbackValue=False}"
                                   Command="{Binding ToggleChannelDontCheckCommand}" CommandParameter="{Binding DetailsChannel}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontCheckTip}" />
                         <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DetailsChannel.DontDownload, Mode=OneWay, FallbackValue=False}"
                                   Command="{Binding ToggleChannelDontDownloadCommand}" CommandParameter="{Binding DetailsChannel}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}" />
-                    </StackPanel>
+                        <CheckBox Content="{DynamicResource Loc.Subscriptions.AlwaysSimulate}" IsChecked="{Binding DetailsChannel.AlwaysSimulate, Mode=OneWay, FallbackValue=False}"
+                                  Command="{Binding ToggleChannelAlwaysSimulateCommand}" CommandParameter="{Binding DetailsChannel}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}" />
+                    </WrapPanel>
                 </Grid>
 
                 <!-- Recent videos, and the download history graph of the channel (read when its tab is opened) -->

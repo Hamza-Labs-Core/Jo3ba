@@ -160,7 +160,7 @@ public partial class SubscriptionService
 
     /// <summary>
     /// The channel's settings are the defaults of its tabs and playlists: auto-download, route, download folder,
-    /// profile, library folder and the two switches.
+    /// profile, library folder and its switches.
     /// </summary>
     private static void CopyChannelSettings(Channel channel, Playlist playlist)
     {
@@ -194,7 +194,7 @@ public partial class SubscriptionService
     private OptionSet CreateListingOptions(string? vpnRoute, int max)
     {
         var options = new OptionSet { FlatPlaylist = true };
-        options.AddCustomOption("--playlist-items", $"1:{max}");
+        options.AddCustomOption("--playlist-items", $"1-{max}");
         VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
         return options;
     }

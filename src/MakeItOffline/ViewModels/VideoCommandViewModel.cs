@@ -45,7 +45,7 @@ public partial class VideoCommandViewModel(ILoggerService logger) : ObservableOb
         try
         {
             _command = await Describe(video);
-            Text = "yt-dlp " + _command.Shown;
+            Text = $"{_command.Program} {_command.Shown}";
             Note = _command.TestLeaks ? Loc.T("VideoCommand.NoTestOnRoute") : string.Empty;
         }
         catch (Exception ex)
@@ -82,7 +82,7 @@ public partial class VideoCommandViewModel(ILoggerService logger) : ObservableOb
         {
             var output = await run(command, test.Token);
             if (ReferenceEquals(_command, command))
-                (Text, Note) = ($"yt-dlp {command.Shown}{Environment.NewLine}{Environment.NewLine}{output}", Loc.T("VideoCommand.Tested"));
+                (Text, Note) = ($"{command.Program} {command.Shown}{Environment.NewLine}{Environment.NewLine}{output}", Loc.T("VideoCommand.Tested"));
         }
         catch (OperationCanceledException)
         {

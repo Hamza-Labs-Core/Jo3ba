@@ -32,9 +32,11 @@ public sealed class CommentsAndExportTests : IDisposable
         settings.Download.WriteComments.Should().BeFalse();
 
         settings.Download.WriteComments = true;
+        settings.Download.StoreComments = true;
         SettingsDefaults.Reset(settings, SettingsSection.Downloads);
 
         settings.Download.WriteComments.Should().BeFalse();
+        settings.Download.StoreComments.Should().BeFalse();
     }
 
     [Fact]

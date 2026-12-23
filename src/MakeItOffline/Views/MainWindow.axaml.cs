@@ -35,7 +35,11 @@ public partial class MainWindow : Window
         Controls.WindowTitleBar.Configure(this);
         MainToolbar.SizeChanged += (_, e) => MainToolbar.Classes.Set("compact", e.NewSize.Width < 700);
         Loaded += OnWindowLoaded;
-        Activated += (_, _) => UpdateForeground();
+        Activated += (_, _) =>
+        {
+            UpdateForeground();
+            _ = App.ServiceProvider?.GetService<IClipboardMonitorService>()?.CheckOnFocusAsync();
+        };
         Deactivated += (_, _) => UpdateForeground();
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DragEnterEvent, OnWindowDragOver);

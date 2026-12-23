@@ -140,6 +140,21 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         return result;
     }
 
+    /// <summary>What a fetch of the video's details changes in the library.</summary>
+    internal static VideoMetadataUpdate UpdateFrom(VideoData data, string? route) => new()
+    {
+        Title = data.Title,
+        Description = data.Description,
+        Uploader = data.Uploader,
+        UploadDate = data.UploadDate,
+        Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+        ViewCount = data.ViewCount,
+        LikeCount = data.LikeCount,
+        AgeLimit = data.AgeLimit,
+        ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
+        ThumbnailUrl = route == null ? data.Thumbnail : null
+    };
+
     private enum Outcome { Refreshed, Unavailable, Failed }
 
     private async Task<(Outcome Kind, string Text)> RefreshOneAsync(Video video, CancellationToken cancellationToken)
@@ -149,7 +164,11 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             video.Id, video.Url, route ?? "(app default)", video.FilePath ?? "(none)");
 
         // Through the channel's route, like its checks: also tells whether the video is still on the site
-        var fetched = await _subscriptions.FetchVideoAsync(video.Url, route);
+        // As in Tartube, a check keeps comments only for a video that has none yet
+        var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.HasCommentsAsync(video.Id);
+        var fetched = withComments
+            ? await _subscriptions.FetchVideoWithCommentsAsync(video.Url, route)
+            : await _subscriptions.FetchVideoAsync(video.Url, route);
         if (!fetched.Success || fetched.Data == null)
         {
             var errorType = DownloadService.ParseYtDlpError(fetched.ErrorOutput, video.Url);
@@ -186,22 +205,14 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         var wasUnavailable = video.ErrorMessage?.StartsWith("No longer available", StringComparison.Ordinal) == true;
-        await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate
+        await _videos.UpdateMetadataAsync(video.Id, UpdateFrom(data, route) with
         {
-            Title = data.Title,
-            Description = data.Description,
-            Uploader = data.Uploader,
-            UploadDate = data.UploadDate,
-            Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
-            ViewCount = data.ViewCount,
-            LikeCount = data.LikeCount,
-            AgeLimit = data.AgeLimit,
-            ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
-            ThumbnailUrl = route == null ? data.Thumbnail : null,
             ThumbnailFilePath = thumbnailFile,
             CompanionFiles = companions,
             Note = wasUnavailable ? string.Empty : null
         });
+        if (withComments)
+            await _videos.SaveCommentsAsync(video.Id, VideoComments.FromFetched(data.Comments), cancellationToken);
 
         var renamed = !string.Equals(data.Title, video.Title, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(data.Title);
         _logger.LogInformation("Metadata refreshed: VideoId={VideoId}, Title={Title}, TitleChanged={Changed}, SideFiles={SideFiles}",
@@ -216,6 +227,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private async Task<IReadOnlyList<string>?> WriteSideFilesAsync(Video video, string? route, CancellationToken cancellationToken)
     {
         var options = BuildSideFileOptions(video.FilePath!, _settings.Download?.WriteDescription ?? true);
+        var separate = ReplaceSeparateFiles(options, video);
         VpnRoutes.Apply(options, _settings.VpnGateways, route);
         _siteAccess(options);
         _runner.YoutubeDLPath = _settings.YtDlpPath;
@@ -230,7 +242,35 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             return null;
         }
 
-        return MisplacedVideoMover.CompanionFiles(video.FilePath!).ToList();
+        // A separately named thumbnail is recorded last: its picture is the one the library shows
+        return MisplacedVideoMover.CompanionFiles(video).Concat(separate.Where(File.Exists))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Has yt-dlp replace the side files with a name or folder of their own (<see cref="SeparateFiles"/>) where they are,
+    /// instead of writing others next to the video. Returns where it writes them: a thumbnail is saved as JPG.
+    /// </summary>
+    internal static IReadOnlyList<string> ReplaceSeparateFiles(OptionSet options, Video video)
+    {
+        var written = new List<string>();
+        foreach (var file in SeparateFiles.OnDisk(video).Reverse())
+        {
+            var (type, ending, saved) = CompanionFilePlacer.KindOf(file) switch
+            {
+                CompanionFilePlacer.Kind.Thumbnail => ("thumbnail", Path.GetExtension(file), ".jpg"),
+                CompanionFilePlacer.Kind.Description => ("description", ".description", ".description"),
+                CompanionFilePlacer.Kind.InfoJson => ("infojson", ".info.json", ".info.json"),
+                _ => (string.Empty, string.Empty, string.Empty)
+            };
+            if (type.Length == 0 || written.Any(w => CompanionFilePlacer.KindOf(w) == CompanionFilePlacer.KindOf(file)))
+                continue;
+            var stem = file[..^ending.Length];
+            options.AddCustomOption("--output", $"{type}:{EscapeTemplate(stem)}.%(ext)s");
+            written.Add(stem + saved);
+        }
+
+        return written;
     }
 
     /// <summary>

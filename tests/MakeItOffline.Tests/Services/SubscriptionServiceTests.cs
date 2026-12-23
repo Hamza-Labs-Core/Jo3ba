@@ -349,13 +349,17 @@ public class SubscriptionServiceTests : IDisposable
 
         await _service.SetChannelSwitchesAsync(channel.Id, dontCheck: true, dontDownload: false);
         await _service.SetPlaylistSwitchesAsync(playlist.Id, dontCheck: false, dontDownload: true);
+        await _service.SetChannelAlwaysSimulateAsync(channel.Id, true);
+        await _service.SetPlaylistAlwaysSimulateAsync(playlist.Id, true);
 
         (await _channelRepository.GetByIdAsync(channel.Id)).Should()
-            .BeEquivalentTo(new { IsSubscribed = true, AutoDownload = true, DontCheck = true, DontDownload = false });
+            .BeEquivalentTo(new { IsSubscribed = true, AutoDownload = true, DontCheck = true, DontDownload = false, AlwaysSimulate = true });
         (await _playlistRepository.GetByIdAsync(playlist.Id)).Should()
-            .BeEquivalentTo(new { IsSubscribed = true, DontCheck = false, DontDownload = true });
+            .BeEquivalentTo(new { IsSubscribed = true, DontCheck = false, DontDownload = true, AlwaysSimulate = true });
         await _service.Invoking(s => s.SetChannelSwitchesAsync(9999, true, true)).Should().ThrowAsync<InvalidOperationException>();
         await _service.Invoking(s => s.SetPlaylistSwitchesAsync(9999, true, true)).Should().ThrowAsync<InvalidOperationException>();
+        await _service.Invoking(s => s.SetChannelAlwaysSimulateAsync(9999, true)).Should().ThrowAsync<InvalidOperationException>();
+        await _service.Invoking(s => s.SetPlaylistAlwaysSimulateAsync(9999, true)).Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

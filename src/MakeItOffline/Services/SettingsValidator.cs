@@ -72,7 +72,7 @@ public sealed partial class SettingsValidator
         var problems = new List<SettingsProblem>();
         CheckDownloadFolder(settings.DownloadFolder, problems);
         CheckTool(SettingsFields.YtDlpPath, settings.YtDlpPath, "yt-dlp", problems);
-        if (DownloaderChoice.Problem(settings.YtDlpPath) is { } downloader && problems.All(p => p.Field != SettingsFields.YtDlpPath))
+        if (DownloaderChoice.Note(settings.YtDlpPath) is { } downloader && problems.All(p => p.Field != SettingsFields.YtDlpPath))
             problems.Add(Warning(SettingsFields.YtDlpPath, downloader));
         CheckJavaScriptRuntime(settings, problems);
         CheckOtherLogins(settings.OtherLogins, problems);

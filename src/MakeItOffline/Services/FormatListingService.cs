@@ -235,7 +235,10 @@ public static class FormatListingService
     /// the address is escaped, so that it cannot add options.
     /// </summary>
     internal static string BuildArguments(string url, YoutubeDLSharp.Options.OptionSet? options) =>
-        $"{options?.Escaped().ToString().Trim()} -J --no-playlist --no-warnings -- \"{url.Trim().Replace("\"", "%22").TrimEnd('\\')}\"".TrimStart();
+        ArgumentLine(url, options?.Escaped());
+
+    private static string ArgumentLine(string url, YoutubeDLSharp.Options.OptionSet? options) =>
+        $"{options?.ToString().Trim()} -J --no-playlist --no-warnings -- \"{url.Trim().Replace("\"", "%22").TrimEnd('\\')}\"".TrimStart();
 
     /// <summary>Asks yt-dlp for the video's details (<c>-J</c>) and reads its formats and subtitles.</summary>
     /// <param name="options">The network options, cookies and login of the video, as for a download.</param>
@@ -252,6 +255,9 @@ public static class FormatListingService
         Log.Information("Listing formats and subtitles via yt-dlp -J: Url={Url}, Binary={Binary}", url, ytDlpPath);
         var stopwatch = Stopwatch.StartNew();
 
+        using var older = DownloaderChoice.IsYoutubeDl(ytDlpPath) ? YoutubeDlOptions.Prepare(options ?? new()) : null;
+        if (older is { LeftOut.Count: > 0 })
+            Log.Warning("Left out, {Downloader} does not have them: {Options}", DownloaderChoice.Name(ytDlpPath), string.Join(", ", older.LeftOut));
         var psi = new ProcessStartInfo
         {
             FileName = ytDlpPath,
@@ -260,7 +266,7 @@ public static class FormatListingService
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = System.Text.Encoding.UTF8,
-            Arguments = BuildArguments(url, options)
+            Arguments = older == null ? BuildArguments(url, options) : ArgumentLine(url, older.Options)
         };
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

@@ -1,0 +1,283 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using FluentAssertions;
+using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Helpers;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+using YoutubeDLSharp;
+using YoutubeDLSharp.Metadata;
+using SavedStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
+using UiDownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
+
+namespace MakeItOffline.Tests.Services;
+
+/// <summary>"Always simulate" (Tartube's dl_sim_flag, SU15): a download only fetches the details and says so.</summary>
+public sealed class AlwaysSimulateTests : IDisposable
+{
+    private const string Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly TestDbContextFactory _factory;
+    private readonly MakeItOfflineDbContext _context;
+    private readonly VideoRepository _videos;
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "Simulate", Guid.NewGuid().ToString("N"));
+    private readonly FakeYtDlpRunner _runner = new()
+    {
+        FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [],
+            new VideoData { Title = "Title on the site", Uploader = "Someone", Duration = 61, ViewCount = 7 }))
+    };
+
+    public AlwaysSimulateTests()
+    {
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        _context = new MakeItOfflineDbContext(options);
+        _context.Database.EnsureCreated();
+        _factory = new TestDbContextFactory(options);
+        _videos = new VideoRepository(_factory);
+        Directory.CreateDirectory(_folder);
+    }
+
+    public void Dispose()
+    {
+        _context.Dispose();
+        _connection.Dispose();
+        Directory.Delete(_folder, true);
+    }
+
+    private async Task<Video> SeedAsync(Action<Video>? change = null)
+    {
+        var video = new Video { Url = Url, Title = "Listed title", Status = SavedStatus.Queued };
+        change?.Invoke(video);
+        _context.Add(video);
+        await _context.SaveChangesAsync();
+        return video;
+    }
+
+    private AppSettings Settings() => new() { DownloadFolder = _folder };
+
+    private DownloadService Service() => new(Settings(), _videos, new TestLoggerService(), null, _runner);
+
+    private async Task<DownloadItem> DownloadAsync(DownloadItem? item = null)
+    {
+        item ??= new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+        await Service().DownloadVideoAsync(item);
+        return item;
+    }
+
+    private Task<Video> SavedAsync() => _factory.CreateDbContext().Videos.AsNoTracking().SingleAsync();
+
+    [Fact]
+    public async Task Download_ShouldOnlyFetchTheDetails_AndSayWhy()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+
+        var item = await DownloadAsync();
+
+        _runner.DownloadCalls.Should().BeEmpty();
+        _runner.FetchCalls.Should().ContainSingle();
+        item.CheckedOnly.Should().BeTrue();
+        item.Status.Should().NotBe(UiDownloadStatus.Failed).And.NotBe(UiDownloadStatus.Complete);
+        item.StatusText.Should().Be("Checked only");
+        item.ProgressInfo.Should().Contain("Always simulate").And.Contain("this video").And.Contain("no file was downloaded");
+        item.ErrorMessage.Should().BeEmpty();
+        item.Title.Should().Be("Title on the site");
+        var saved = await SavedAsync();
+        saved.Title.Should().Be("Title on the site");
+        saved.Uploader.Should().Be("Someone");
+        saved.Duration.Should().Be(TimeSpan.FromSeconds(61));
+        saved.Status.Should().Be(SavedStatus.Queued, "it still waits to be downloaded");
+    }
+
+    [Fact]
+    public async Task ADownloadedVideo_ShouldStayDownloaded()
+    {
+        var file = Path.Combine(_folder, "kept.mp4");
+        await SeedAsync(v => (v.AlwaysSimulate, v.Status, v.FilePath) = (true, SavedStatus.Complete, file));
+
+        await DownloadAsync();
+
+        (await SavedAsync()).Should().BeEquivalentTo(new { Status = SavedStatus.Complete, FilePath = file });
+    }
+
+    [Fact]
+    public async Task WhenTheDetailsCannotBeFetched_ShouldFailWithTheReason()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(false, ["ERROR: [youtube] aaaaaaaaaaa: Video unavailable"], null!));
+
+        var item = await DownloadAsync();
+
+        item.CheckedOnly.Should().BeFalse();
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.ErrorType.Should().Be(YtDlpErrorType.VideoUnavailable);
+        item.ErrorMessage.Should().Contain("unavailable");
+        _runner.DownloadCalls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("channel")]
+    [InlineData("playlist")]
+    [InlineData("folder of the video")]
+    [InlineData("folder of the channel")]
+    [InlineData("folder of the playlist")]
+    [InlineData("channel the playlist belongs to")]
+    public async Task TheSwitchOfAParent_ShouldCountWithoutBeingWrittenToTheVideo(string where)
+    {
+        var top = new Folder { Name = "On", AlwaysSimulate = where.StartsWith("folder") };
+        var sub = new Folder { Name = "Sub", ParentFolder = top };
+        _context.Add(sub);
+        await _context.SaveChangesAsync();
+        await SeedAsync(v =>
+        {
+            if (where == "folder of the video")
+                v.FolderId = sub.Id;
+            if (where.EndsWith("channel"))
+                v.Channel = new Channel { Url = "c", Name = "On", AlwaysSimulate = where == "channel", LibraryFolderId = where == "channel" ? null : sub.Id };
+            if (where.StartsWith("channel the"))
+                v.PlaylistVideos.Add(new PlaylistVideo { Video = v, Playlist = new Playlist { Url = "t", Name = "Tab", Channel = new Channel { Url = "c", Name = "On", AlwaysSimulate = true } } });
+            if (where.EndsWith("playlist"))
+            {
+                v.PlaylistVideos.Add(new PlaylistVideo { Video = v, Playlist = new Playlist { Url = "a", Name = "A" } });
+                v.PlaylistVideos.Add(new PlaylistVideo { Video = v, Playlist = new Playlist { Url = "p", Name = "On", AlwaysSimulate = where == "playlist", LibraryFolderId = where == "playlist" ? null : sub.Id } });
+            }
+        });
+
+        var item = await DownloadAsync();
+
+        item.CheckedOnly.Should().BeTrue();
+        item.ProgressInfo.Should().EndWith("is on for On.");
+        (await SavedAsync()).AlwaysSimulate.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WithoutTheSwitch_OrOutsideItsReach_ShouldDownload()
+    {
+        // As in Tartube, these run on other downloaders that do not look at the switch
+        var cases = new (bool On, DownloadItem Item)[]
+        {
+            (false, new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct }),
+            (true, new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, SkipLibrary = true, SaveFolder = _folder }),
+            (true, new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, DownloadSections = "*00:10-00:20" }),
+            (true, new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsLiveRecording = true })
+        };
+        var video = await SeedAsync();
+        foreach (var (on, item) in cases)
+        {
+            video.AlwaysSimulate = on;
+            await _context.Videos.ExecuteUpdateAsync(u => u.SetProperty(v => v.AlwaysSimulate, on));
+            _runner.DownloadCalls.Clear();
+
+            await DownloadAsync(item);
+
+            item.CheckedOnly.Should().BeFalse();
+            _runner.DownloadCalls.Should().NotBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task ASwitchTurnedOffAfterQueueing_ShouldLetTheNextRunDownload()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+        var item = await DownloadAsync();
+        await _context.Videos.ExecuteUpdateAsync(u => u.SetProperty(v => v.AlwaysSimulate, false));
+
+        await DownloadAsync(item);
+
+        item.CheckedOnly.Should().BeFalse();
+        _runner.DownloadCalls.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Queue_ShouldEndItAsCheckedOnly_WithoutRetryOrCompletion()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        var queue = new DownloadQueueManager(new DownloadQueueRepository(_factory), Service(), logger,
+            new DownloadThrottleService(settings, logger), settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        var ended = 0;
+        queue.DownloadEnded += (_, _) => Interlocked.Increment(ref ended);
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct);
+            var item = queue.QueueItems.Single();
+            await TestWait.UntilAsync(() => item.CompletedDate != null && item.Status == UiDownloadStatus.Cancelled && item.LatestAttempt?.Outcome != null);
+
+            item.StatusText.Should().Be("Checked only");
+            item.ProgressInfo.Should().Contain("Always simulate");
+            item.Attempts.Should().ContainSingle();
+            await TestWait.UntilAsync(() => ended == 1);
+            await TestWait.UntilAsync(() => _factory.CreateDbContext().DownloadQueue.Single().CheckedOnlyReason != null);
+            (await DownloadAndWatch.WaitForFileAsync(queue, Url)).Should().BeNull("nothing was downloaded");
+            (await queue.GetStatisticsAsync()).Should().BeEquivalentTo(new { CompletedItems = 0, FailedItems = 0 });
+
+            var reopened = new DownloadQueueManager(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings);
+            await TestWait.ForAsync(reopened.QueueLoaded);
+            reopened.QueueItems.Single().Should().BeEquivalentTo(new { item.StatusText, item.ProgressInfo });
+
+            await _context.Videos.ExecuteUpdateAsync(u => u.SetProperty(v => v.AlwaysSimulate, false));
+            await queue.PauseAllAsync();
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct);
+            queue.QueueItems.Should().HaveCount(2, "a row that only checked does not keep the video from being queued again");
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ReDownload_ShouldKeepTheFileOfAVideoThatOnlyGetsChecked()
+    {
+        var file = Path.Combine(_folder, "kept.mp4");
+        var video = await SeedAsync(v => (v.AlwaysSimulate, v.Status, v.FilePath, v.FileSizeBytes) = (true, SavedStatus.Complete, file, 5));
+        var batch = new BatchOperationService(_videos, new TagRepository(_factory), new CollectionRepository(_factory), new FolderRepository(_factory), new TestLoggerService());
+
+        (await batch.ReDownloadVideosAsync([video.Id])).Should().Be(1);
+        (await SavedAsync()).Should().BeEquivalentTo(new { Status = SavedStatus.Complete, FilePath = file, FileSizeBytes = 5L });
+
+        var library = new LibraryViewModel(_videos, _factory);
+        await TestWait.ForIdleAsync(library);
+        await library.ReDownloadVideoCommand.ExecuteAsync(library.Videos.Single());
+        (await SavedAsync()).Should().BeEquivalentTo(new { Status = SavedStatus.Complete, FilePath = file, FileSizeBytes = 5L });
+    }
+
+    [Fact]
+    public async Task DownloadOptions_ShouldSaveTheSwitchOfAVideoAndAFolder()
+    {
+        var folder = new Folder { Name = "Lectures" };
+        _context.Add(folder);
+        var video = await SeedAsync();
+        var editor = new LibraryDownloadOptionsViewModel(_factory, new TestLoggerService(), () => null);
+
+        foreach (var target in new object[] { video, new FolderViewModel(folder) })
+        {
+            await editor.EditCommand.ExecuteAsync(target);
+            editor.AlwaysSimulate.Should().BeFalse();
+            editor.AlwaysSimulate = true;
+            await editor.SaveCommand.ExecuteAsync(null);
+            await editor.EditCommand.ExecuteAsync(target);
+            editor.AlwaysSimulate.Should().BeTrue();
+            editor.CancelCommand.Execute(null);
+        }
+
+        (await SavedAsync()).AlwaysSimulate.Should().BeTrue();
+        (await _factory.CreateDbContext().Folders.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+    }
+}

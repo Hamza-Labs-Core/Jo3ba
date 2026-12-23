@@ -47,6 +47,23 @@ public partial class DownloadItem : ObservableObject
     /// Not kept across restarts.
     /// </summary>
     public string? IgnoredError { get; set; }
+
+    /// <summary>"Always simulate" is on for its video: this run fetches the details instead of the file.</summary>
+    internal SimulatedDownload? Simulated { get; set; }
+
+    /// <summary>
+    /// The details were fetched and no file was downloaded, because "Always simulate" is on. Its
+    /// <see cref="ProgressInfo"/> says for what.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    private bool _checkedOnly;
+
+    /// <summary>The status as shown: a download that only checked its video was not cancelled.</summary>
+    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Status.ToString();
+
+    /// <summary>The run ended by only checking the video.</summary>
+    internal bool EndedAsCheckedOnly => CheckedOnly && Status == DownloadStatus.Cancelled;
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
 
@@ -246,7 +263,7 @@ public partial class DownloadItem : ObservableObject
     private string _thumbnailUrl = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(IsComplete), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(IsComplete), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
     private DownloadStatus _status = DownloadStatus.Queued;
 
     /// <summary>It failed because the site needs a login: the row offers Add login.</summary>

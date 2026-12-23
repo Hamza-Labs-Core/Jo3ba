@@ -240,17 +240,18 @@ public partial class VideoInfoDialogViewModel : ObservableObject
     /// The dubbed audio tracks and subtitles saved as files with the video, in every language (they move, are renamed
     /// and are deleted with it). Read from its folder each time the file changes.
     /// </summary>
-    public IReadOnlyList<LanguageFileRow> AudioAndSubtitleFiles => ReadAudioAndSubtitleFiles(Video.FilePath);
+    public IReadOnlyList<LanguageFileRow> AudioAndSubtitleFiles => ReadAudioAndSubtitleFiles(Video.FilePath, Video);
 
     public bool HasAudioAndSubtitleFiles => AudioAndSubtitleFiles.Count > 0;
 
-    internal static IReadOnlyList<LanguageFileRow> ReadAudioAndSubtitleFiles(string? videoPath)
+    internal static IReadOnlyList<LanguageFileRow> ReadAudioAndSubtitleFiles(string? videoPath, Video? video = null)
     {
         if (string.IsNullOrEmpty(videoPath) || !SafeFileExists(videoPath))
             return [];
         try
         {
-            return Data.LanguageFiles.Of(videoPath, Data.MisplacedVideoMover.CompanionFiles(videoPath))
+            return Data.LanguageFiles.Of(videoPath, video == null
+                    ? Data.MisplacedVideoMover.CompanionFiles(videoPath) : Data.MisplacedVideoMover.CompanionFiles(video))
                 .Select(entry => new LanguageFileRow(
                     Loc.T(entry.IsSubtitles ? "VideoInfo.Subtitles" : "VideoInfo.DubbedAudio"),
                     entry.Language == "und"

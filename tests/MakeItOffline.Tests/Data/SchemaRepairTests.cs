@@ -80,6 +80,7 @@ public sealed class SchemaRepairTests : IDisposable
         await new DatabaseService(_path).InitializeAsync();
         await using (var old = Open())
         {
+            old.Channels.Add(new Channel { Name = "Existing channel", Url = "https://example.org/channel" });
             old.Videos.Add(new Video { Title = "Existing video", Url = "https://example.org/video", Folder = new Folder { Name = "Existing folder" } });
             await old.SaveChangesAsync();
             await old.Database.ExecuteSqlRawAsync("""
@@ -87,6 +88,10 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE Videos DROP COLUMN DontDownload;
                 ALTER TABLE Folders DROP COLUMN DontCheck;
                 ALTER TABLE Folders DROP COLUMN DontDownload;
+                ALTER TABLE Videos DROP COLUMN AlwaysSimulate;
+                ALTER TABLE Folders DROP COLUMN AlwaysSimulate;
+                ALTER TABLE Channels DROP COLUMN AlwaysSimulate;
+                ALTER TABLE Playlists DROP COLUMN AlwaysSimulate;
                 """);
         }
 
@@ -97,6 +102,9 @@ public sealed class SchemaRepairTests : IDisposable
         video.DontDownload.Should().BeFalse();
         video.Folder!.DontCheck.Should().BeFalse();
         video.Folder.DontDownload.Should().BeFalse();
+        video.AlwaysSimulate.Should().BeFalse();
+        video.Folder.AlwaysSimulate.Should().BeFalse();
+        (await upgraded.Channels.SingleAsync()).AlwaysSimulate.Should().BeFalse();
     }
 
     [Fact]

@@ -24,6 +24,7 @@
     <converters:IsSelectedIdConverter x:Key="IsSelectedIdConverter"/>
     <converters:TagPreviewConverter x:Key="TagPreviewConverter"/>
     <converters:MoreTagsConverter x:Key="MoreTagsConverter"/>
+    <converters:LibraryTitleConverter x:Key="LibraryTitleConverter"/>
   </UserControl.Resources>
 
   <UserControl.Styles>
@@ -262,6 +263,9 @@
                         <MenuItem Header="{Binding Channel.DontDownloadMenuHeader, FallbackValue=''}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleDontDownload}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding Channel.AlwaysSimulateMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAlwaysSimulate}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
@@ -457,6 +461,9 @@
                         <MenuItem Header="{Binding Playlist.DontDownloadMenuHeader, FallbackValue=''}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontDownloadTip}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleDontDownload}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding Playlist.AlwaysSimulateMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAlwaysSimulate}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
@@ -909,6 +916,7 @@
           <ComboBoxItem Content="{DynamicResource Loc.Library.Duration}" Tag="{x:Static repositories:VideoSortBy.Duration}" />
           <ComboBoxItem Content="{DynamicResource Loc.Common.Uploader}" Tag="{x:Static repositories:VideoSortBy.Uploader}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.HasThumbnail}" Tag="{x:Static repositories:VideoSortBy.HasThumbnail}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.DatabaseOrder}" Tag="{x:Static repositories:VideoSortBy.DatabaseOrder}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.Relevance}" Tag="{x:Static repositories:VideoSortBy.Relevance}"
                         IsVisible="{Binding HasSearchText}" />
         </ComboBox>
@@ -1372,12 +1380,19 @@
                        FontWeight="Bold"
                        LetterSpacing="1.2"
                        Foreground="{DynamicResource AccentEdgeBrush}"/>
-            <TextBlock Text="{Binding FeaturedVideo.Title}"
-                       FontSize="16"
+            <TextBlock FontSize="16"
                        FontWeight="SemiBold"
                        Foreground="White"
                        TextTrimming="CharacterEllipsis"
-                       MaxLines="1"/>
+                       MaxLines="1">
+              <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LibraryTitleConverter}" Mode="OneWay">
+                  <Binding Path="FeaturedVideo.Title" />
+                  <Binding Path="FeaturedVideo.OriginalTitle" />
+                  <Binding Path="ShowNicknames" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
             <TextBlock Text="{Binding LibrarySummaryText}"
                        FontSize="11"
                        Foreground="#D4D2DA"/>
@@ -1420,6 +1435,8 @@
 
         <!-- List View (direct ListBox so VirtualizingStackPanel virtualizes realized visual containers) -->
         <ListBox x:Name="VideoListBox"
+                 Classes.Frameless="{Binding !ShowFrames}"
+                 Classes.NoMarks="{Binding !ShowMarks}"
                  ItemsSource="{Binding Videos}"
                  SelectedItem="{Binding SelectedVideo}"
                  Background="Transparent"
@@ -1443,6 +1460,14 @@
             </Style>
             <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
               <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <!-- Settings → General: no frame around a row. A selected row keeps its accent border (the next style) -->
+            <Style Selector="ListBox.Frameless Border.Card">
+              <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <!-- Settings → General: the marks of every row hide together; the buttons of a row stay -->
+            <Style Selector="ListBox.NoMarks Panel.Marks">
+              <Setter Property="IsVisible" Value="False" />
             </Style>
             <Style Selector="ListBoxItem:selected Border.Card">
               <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -1799,70 +1824,85 @@
                   <!-- Video Info with Favorite Icon -->
                   <Grid Grid.Column="2" Margin="14,0,8,0" VerticalAlignment="Center" ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Spacing="5" VerticalAlignment="Center" MinWidth="0" ClipToBounds="True">
-                      <!-- Title -->
-                      <TextBlock FontSize="15"
+                      <!-- Title: the video's nickname, or the name the site has for it (Settings → General); the tooltip keeps both -->
+                      <TextBlock x:Name="ListVideoTitle"
+                                 FontSize="15"
                                  FontWeight="SemiBold"
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="1"
-                                 ToolTip.Tip="{Binding TitleOnSiteText}"
-                                 Text="{Binding Title}" />
+                                 ToolTip.Tip="{Binding TitleTooltip}">
+                        <TextBlock.Text>
+                          <MultiBinding Converter="{StaticResource LibraryTitleConverter}" Mode="OneWay">
+                            <Binding Path="Title" />
+                            <Binding Path="OriginalTitle" />
+                            <Binding Path="$parent[ListBox].((vm:LibraryViewModel)DataContext).ShowNicknames" />
+                          </MultiBinding>
+                        </TextBlock.Text>
+                      </TextBlock>
 
                     <!-- Metadata row (wraps cleanly so uploader/size/duration never collide with row action icons) -->
                     <WrapPanel Orientation="Horizontal">
-                      <!-- Upcoming, live or finished stream -->
-                      <Border Background="{DynamicResource ErrorBrush}"
-                              CornerRadius="4"
-                              Padding="6,1"
-                              Margin="0,0,8,2"
-                              VerticalAlignment="Center"
-                              IsVisible="{Binding LiveBadge, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <TextBlock Text="{Binding LiveBadge}"
-                                   FontSize="11"
-                                   Foreground="White" />
-                      </Border>
-                      <Border
-                              Background="{DynamicResource AccentBrush}"
-                              CornerRadius="4"
-                              Padding="6,1"
-                              Margin="0,0,8,2"
-                              VerticalAlignment="Center"
-                              IsVisible="{Binding IsWatched}">
-                        <TextBlock Text="{DynamicResource Loc.Common.Watched}"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource OnAccentBrush}" />
-                      </Border>
-
-                      <Border Background="{DynamicResource SuccessBrush}"
-                              CornerRadius="4"
-                              Padding="6,1"
-                              Margin="0,0,8,2"
-                              VerticalAlignment="Center"
-                              ToolTip.Tip="{DynamicResource Loc.Library.DownloadedAndNotWatchedYet}"
-                              IsVisible="{Binding IsNew}">
-                        <TextBlock Text="{DynamicResource Loc.Library.New}"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource OnAccentBrush}" />
-                      </Border>
-
-                      <!-- Marks: read-only icons -->
-                      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,2" VerticalAlignment="Center">
-                        <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
-                                  Width="14" Height="14"
-                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                  ToolTip.Tip="{DynamicResource Loc.Library.InWatchLater}"
-                                  IsVisible="{Binding IsWatchLater}" />
-                        <PathIcon Data="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"
-                                  Width="14" Height="14"
-                                  Foreground="{DynamicResource AccentBrush}"
-                                  ToolTip.Tip="{DynamicResource Loc.Library.Bookmarked}"
-                                  IsVisible="{Binding IsBookmarked}" />
-                        <PathIcon Data="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"
-                                  Width="14" Height="14"
-                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                  ToolTip.Tip="{DynamicResource Loc.Library.Archived}"
-                                  IsVisible="{Binding IsArchived}" />
-                      </StackPanel>
+                      <!-- The marks of the video: each in a panel, which "Show marks" (Settings → General) hides, so that they wrap one by one -->
+                      <Panel Classes="Marks">
+                        <!-- Upcoming, live or finished stream -->
+                        <Border Background="{DynamicResource ErrorBrush}"
+                                CornerRadius="4"
+                                Padding="6,1"
+                                Margin="0,0,8,2"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding LiveBadge, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <TextBlock Text="{Binding LiveBadge}"
+                                     FontSize="11"
+                                     Foreground="White" />
+                        </Border>
+                      </Panel>
+                      <Panel Classes="Marks">
+                        <Border
+                                Background="{DynamicResource AccentBrush}"
+                                CornerRadius="4"
+                                Padding="6,1"
+                                Margin="0,0,8,2"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding IsWatched}">
+                          <TextBlock Text="{DynamicResource Loc.Common.Watched}"
+                                     FontSize="11"
+                                     Foreground="{DynamicResource OnAccentBrush}" />
+                        </Border>
+                      </Panel>
+                      <Panel Classes="Marks">
+                        <Border Background="{DynamicResource SuccessBrush}"
+                                CornerRadius="4"
+                                Padding="6,1"
+                                Margin="0,0,8,2"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="{DynamicResource Loc.Library.DownloadedAndNotWatchedYet}"
+                                IsVisible="{Binding IsNew}">
+                          <TextBlock Text="{DynamicResource Loc.Library.New}"
+                                     FontSize="11"
+                                     Foreground="{DynamicResource OnAccentBrush}" />
+                        </Border>
+                      </Panel>
+                      <Panel Classes="Marks">
+                        <!-- Marks: read-only icons -->
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,2" VerticalAlignment="Center">
+                          <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
+                                    Width="14" Height="14"
+                                    Foreground="{DynamicResource TextSecondaryBrush}"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.InWatchLater}"
+                                    IsVisible="{Binding IsWatchLater}" />
+                          <PathIcon Data="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"
+                                    Width="14" Height="14"
+                                    Foreground="{DynamicResource AccentBrush}"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.Bookmarked}"
+                                    IsVisible="{Binding IsBookmarked}" />
+                          <PathIcon Data="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"
+                                    Width="14" Height="14"
+                                    Foreground="{DynamicResource TextSecondaryBrush}"
+                                    ToolTip.Tip="{DynamicResource Loc.Library.Archived}"
+                                    IsVisible="{Binding IsArchived}" />
+                        </StackPanel>
+                      </Panel>
 
                       <Border Background="{DynamicResource SurfaceRaisedBrush}"
                               BorderBrush="{DynamicResource WarningBrush}"
@@ -1892,14 +1932,16 @@
                                    Foreground="{DynamicResource ErrorBrush}" />
                       </Border>
 
-                      <TextBlock Text="⚠"
-                                 FontSize="12"
-                                 Margin="0,0,8,2"
-                                 VerticalAlignment="Center"
-                                 Foreground="{DynamicResource WarningBrush}"
-                                 ToolTip.Tip="{Binding ErrorsAndWarningsText}"
-                                 AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
-                                 IsVisible="{Binding HasErrorsOrWarnings}" />
+                      <Panel Classes="Marks">
+                        <TextBlock Text="⚠"
+                                   FontSize="12"
+                                   Margin="0,0,8,2"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                   AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                   IsVisible="{Binding HasErrorsOrWarnings}" />
+                      </Panel>
 
                       <TextBlock FontSize="12"
                                  Margin="0,0,10,2"
@@ -2056,7 +2098,20 @@
           </ScrollViewer.KeyBindings>
           <!-- Rows of cards in a virtualising panel: only the rows on screen get controls, however many videos are loaded -->
           <ItemsControl x:Name="GalleryRowsControl"
-                        Classes="RowGroups" ItemsSource="{Binding GalleryRows}">
+                        Classes="RowGroups"
+                        Classes.Frameless="{Binding !ShowFrames}"
+                        Classes.NoMarks="{Binding !ShowMarks}"
+                        ItemsSource="{Binding GalleryRows}">
+            <ItemsControl.Styles>
+              <!-- Settings → General: no frame around a card -->
+              <Style Selector="ItemsControl.Frameless Border.VaultCard">
+                <Setter Property="BorderThickness" Value="0" />
+              </Style>
+              <!-- Settings → General: the marks of every card hide together; the buttons of a card stay -->
+              <Style Selector="ItemsControl.NoMarks Panel.Marks">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+            </ItemsControl.Styles>
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel />
@@ -2363,6 +2418,20 @@
                                        ToolTip.Tip="{DynamicResource Loc.Library.PartlyWatched}"
                                        IsVisible="{Binding IsPartlyWatched}" />
 
+                          <!-- The marks of the video, in one panel so that Show marks (Settings → General) hides them together -->
+                          <Panel Classes="Marks">
+                          <Border Background="{DynamicResource OverlayBackgroundBrush}"
+                                  VerticalAlignment="Top"
+                                  HorizontalAlignment="Right"
+                                  Margin="4"
+                                  Padding="4,1"
+                                  CornerRadius="3"
+                                  ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                  AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                  IsVisible="{Binding HasErrorsOrWarnings}">
+                            <TextBlock Text="⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
+                          </Border>
+
                           <!-- Watched mark -->
                           <Border Background="{DynamicResource AccentBrush}"
                                   VerticalAlignment="Top"
@@ -2419,6 +2488,7 @@
                                         Foreground="White" />
                             </Border>
                           </StackPanel>
+                          </Panel>
 
                           <!-- Removed by auto-delete -->
                           <Border Background="{DynamicResource SurfaceRaisedBrush}"
@@ -2447,18 +2517,6 @@
                             <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"
                                        Foreground="{DynamicResource ErrorBrush}" />
-                          </Border>
-
-                          <Border Background="{DynamicResource OverlayBackgroundBrush}"
-                                  VerticalAlignment="Top"
-                                  HorizontalAlignment="Right"
-                                  Margin="4"
-                                  Padding="4,1"
-                                  CornerRadius="3"
-                                  ToolTip.Tip="{Binding ErrorsAndWarningsText}"
-                                  AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
-                                  IsVisible="{Binding HasErrorsOrWarnings}">
-                            <TextBlock Text="⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
                           </Border>
 
                           <!-- Duration badge -->
@@ -2600,16 +2658,24 @@
 
                     <!-- Info Section -->
                     <Grid Grid.Row="1" Margin="10,8" RowDefinitions="Auto,Auto">
-                      <!-- Title -->
+                      <!-- Title: the video's nickname, or the name the site has for it (Settings → General); the tooltip keeps both -->
                       <TextBlock Grid.Row="0"
-                                 Text="{Binding Title}"
+                                 x:Name="GalleryVideoTitle"
                                  FontSize="13"
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"
                                  MaxLines="2"
                                  TextWrapping="Wrap"
-                                 ToolTip.Tip="{Binding TitleTooltip}" />
+                                 ToolTip.Tip="{Binding TitleTooltip}">
+                        <TextBlock.Text>
+                          <MultiBinding Converter="{StaticResource LibraryTitleConverter}" Mode="OneWay">
+                            <Binding Path="Title" />
+                            <Binding Path="OriginalTitle" />
+                            <Binding Path="$parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowNicknames" />
+                          </MultiBinding>
+                        </TextBlock.Text>
+                      </TextBlock>
 
                       <!-- Metadata -->
                       <TextBlock Grid.Row="1"
@@ -2847,12 +2913,19 @@
 
           <!-- Title & Uploader -->
           <StackPanel Spacing="3">
-            <TextBlock Text="{Binding InspectorVideo.Title}"
-                       FontSize="14"
+            <TextBlock FontSize="14"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"
                        TextWrapping="Wrap"
-                       MaxLines="3"/>
+                       MaxLines="3">
+              <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LibraryTitleConverter}" Mode="OneWay">
+                  <Binding Path="InspectorVideo.Title" />
+                  <Binding Path="InspectorVideo.OriginalTitle" />
+                  <Binding Path="ShowNicknames" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
             <TextBlock Text="{Binding InspectorVideo.Uploader}"
                        FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}"
@@ -3116,7 +3189,9 @@
                     ItemsSource="{Binding DownloadOptions.Routes}" SelectedItem="{Binding DownloadOptions.Route}" />
           <WrapPanel>
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DownloadOptions.DontCheck}" Margin="0,0,18,0" />
-            <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" />
+            <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" Margin="0,0,18,0" />
+            <CheckBox Content="{DynamicResource Loc.Subscriptions.AlwaysSimulate}" IsChecked="{Binding DownloadOptions.AlwaysSimulate}"
+                      ToolTip.Tip="{DynamicResource Loc.Library.AlwaysSimulateTip}" />
           </WrapPanel>
           <TextBlock Text="{DynamicResource Loc.Library.SwitchesHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Text="{Binding DownloadOptions.Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"

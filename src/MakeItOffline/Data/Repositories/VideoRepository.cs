@@ -210,6 +210,47 @@ public partial class VideoRepository : IVideoRepository
             route, profile, folderProfile);
     }
 
+    public async Task<SimulatedDownload?> FindAlwaysSimulateAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var video = await context.Videos.AsNoTracking().Where(v => v.Url == url)
+            .Select(v => new
+            {
+                v.Id,
+                v.AlwaysSimulate,
+                v.FolderId,
+                Channel = v.Channel == null ? null : new { v.Channel.Name, v.Channel.CustomName, v.Channel.AlwaysSimulate, v.Channel.LibraryFolderId },
+                Playlists = v.PlaylistVideos.OrderBy(pv => pv.Playlist.Name).ThenBy(pv => pv.PlaylistId)
+                    .Select(pv => new { pv.Playlist.Name, pv.Playlist.CustomName, pv.Playlist.AlwaysSimulate, pv.Playlist.LibraryFolderId })
+                    .ToList(),
+                // The channels whose tabs or playlists these are
+                PlaylistChannels = v.PlaylistVideos.Where(pv => pv.Playlist.Channel != null)
+                    .Select(pv => new { pv.Playlist.Channel!.Name, pv.Playlist.Channel.CustomName, pv.Playlist.Channel.AlwaysSimulate, pv.Playlist.Channel.LibraryFolderId })
+                    .ToList()
+            }).FirstOrDefaultAsync();
+        if (video == null)
+            return null;
+        if (video.AlwaysSimulate)
+            return new SimulatedDownload(video.Id, null);
+
+        var parents = video.Playlists.Concat(video.PlaylistChannels).ToList();
+        if (video.Channel != null)
+            parents.Insert(0, video.Channel);
+        if (parents.FirstOrDefault(p => p.AlwaysSimulate) is { } on)
+            return new SimulatedDownload(video.Id, string.IsNullOrWhiteSpace(on.CustomName) ? on.Name : on.CustomName);
+
+        var starts = parents.Select(p => p.LibraryFolderId).Prepend(video.FolderId).Where(id => id != null).ToList();
+        if (starts.Count == 0)
+            return null;
+        var folders = await context.Folders.AsNoTracking()
+            .Select(f => new { f.Id, f.ParentFolderId, f.Name, f.AlwaysSimulate })
+            .ToDictionaryAsync(f => f.Id, f => (f.ParentFolderId, f.Name, f.AlwaysSimulate));
+        return AlwaysSimulate.FolderAbove(folders, starts) is { } folder ? new SimulatedDownload(video.Id, folder) : null;
+    }
+
     public async Task<string?> GetSourceAsync(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -564,9 +605,9 @@ public partial class VideoRepository : IVideoRepository
         var (query, relevance) = await BuildQueryAsync(context, filter, useSearchIndex);
 
         IQueryable<Video> ordered;
-        if (filter.PlaylistId is { } playlistId && sortBy != VideoSortBy.UploadDate)
+        if (filter.PlaylistId is { } playlistId && sortBy is not (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder))
         {
-            // A playlist has an order of its own
+            // A playlist has an order of its own, unless the sort says otherwise
             ordered = query
                 .OrderBy(v => context.PlaylistVideos
                     .Where(pv => pv.PlaylistId == playlistId && pv.VideoId == v.Id)
@@ -1305,6 +1346,8 @@ public partial class VideoRepository : IVideoRepository
         video.ThumbnailFilePath = update.ThumbnailFilePath ?? video.ThumbnailFilePath;
         if (update.Note != null)
             video.ErrorMessage = update.Note.Length == 0 ? null : update.Note;
+        if (!string.IsNullOrEmpty(video.FilePath) && update.CompanionFiles.Count > 0)
+            SeparateFiles.Record(video, video.FilePath, update.CompanionFiles);
         CompanionFiles.Record(video, update.CompanionFiles, replace: true);
 
         await context.SaveChangesAsync();
@@ -1365,6 +1408,9 @@ public partial class VideoRepository : IVideoRepository
                       .ThenByDescending(v => v.DownloadedAt).ThenByListOrder(true)
                 : query.OrderBy(v => v.ThumbnailUrl != null && v.ThumbnailUrl != "")
                       .ThenBy(v => v.DownloadedAt).ThenByListOrder(false),
+
+            // The database's own order: the primary key, so no sort of every video is needed
+            VideoSortBy.DatabaseOrder => descending ? query.OrderByDescending(v => v.Id) : query.OrderBy(v => v.Id),
 
             _ => (descending ? query.OrderByDescending(v => v.DownloadedAt) : query.OrderBy(v => v.DownloadedAt))
                 .ThenByListOrder(descending)

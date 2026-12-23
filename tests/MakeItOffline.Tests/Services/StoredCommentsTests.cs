@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using FluentAssertions;
+using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Services.Search;
+using MakeItOffline.Tests.Fixtures;
+using MakeItOffline.Tests.Helpers;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Moq;
+using Xunit;
+using YoutubeDLSharp;
+using YoutubeDLSharp.Metadata;
+using YoutubeDLSharp.Options;
+using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
+using SavedStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
+
+namespace MakeItOffline.Tests.Services;
+
+/// <summary>Comment threads kept in the database (Tartube's store_comments_in_db, DL27).</summary>
+[Collection(SqlitePoolCollection.Name)]
+public sealed class StoredCommentsTests : IAsyncLifetime
+{
+    private const string Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+    private const string InfoJson = """
+        {"id":"x","comments":[
+          {"id":"c1","parent":"root","author":"Ann","text":"Great roses","like_count":4,"timestamp":1681560000,"is_pinned":true},
+          {"id":"c2","parent":"c1","author":"Uploader","text":"Thanks","author_is_uploader":true,"is_favorited":true}]}
+        """;
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"stored-comments-{Guid.NewGuid():N}");
+    private readonly FakeYtDlpRunner _runner = new();
+    private string _database = null!;
+    private AppSettings _settings = null!;
+    private TestDbContextFactory _factory = null!;
+    private VideoRepository _videos = null!;
+    private CommentSearchIndex _index = null!;
+
+    public async Task InitializeAsync()
+    {
+        Directory.CreateDirectory(_folder);
+        _database = Path.Combine(_folder, "library.db");
+        await new DatabaseService(_database).InitializeAsync();
+        _factory = new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite($"Data Source={_database}").Options);
+        _videos = new VideoRepository(_factory);
+        _settings = new AppSettings { DownloadFolder = _folder, DelayBetweenDownloadsMs = 0 };
+        _settings.Download.WriteComments = true;
+        _settings.Download.StoreComments = true;
+        _index = new CommentSearchIndex(_factory, _settings);
+    }
+
+    public Task DisposeAsync()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(_folder, recursive: true);
+        return Task.CompletedTask;
+    }
+
+    private string InfoFile => Path.Combine(_folder, "Talk.info.json");
+
+    private VideoCommentsService Comments() => new(_videos, _settings, _runner, null) { SearchIndex = _index };
+
+    private async Task<Video> AddAsync(string? infoJson = null, bool withFile = true, bool simulate = false)
+    {
+        var file = Path.Combine(_folder, "Talk.mp4");
+        if (withFile)
+            await File.WriteAllBytesAsync(file, [1]);
+        if (infoJson != null)
+            await File.WriteAllTextAsync(InfoFile, infoJson);
+        return await _videos.AddAsync(new Video
+        {
+            Url = Url,
+            Title = "Talk",
+            FilePath = withFile ? file : null,
+            AlwaysSimulate = simulate,
+            Status = withFile ? SavedStatus.Complete : SavedStatus.Queued,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
+    private static VideoComment Comment(string id, string text) => new(id, null, "Ann", text, 1, null, false, false, false);
+
+    private async Task<int> FoundAsync(string text) =>
+        await _videos.CountAsync(new LibraryFilter { SearchText = text, SearchIn = SearchFields.Comments });
+
+    private async Task<int> ThreadsAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        return await context.VideoCommentThreads.CountAsync();
+    }
+
+    [Fact]
+    public async Task Load_WhenTheFileIsGone_ShouldReadTheKeptThreadWithEverythingItSays()
+    {
+        var video = await AddAsync(InfoJson);
+        var fromFile = await Comments().LoadAsync(video);
+        await _videos.SaveCommentsAsync(video.Id, fromFile!);
+
+        File.Delete(InfoFile);
+
+        (await Comments().LoadAsync(video)).Should().Equal(fromFile!).And.HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Load_ShouldPreferTheFile_AndUseTheThreadWhenTheFileHasNoComments()
+    {
+        var video = await AddAsync(InfoJson);
+        await _videos.SaveCommentsAsync(video.Id, [Comment("old", "Older")]);
+
+        (await Comments().LoadAsync(video))!.Select(c => c.Id).Should().Equal("c1", "c2");
+        await File.WriteAllTextAsync(InfoFile, """{"id":"x"}""");
+        (await Comments().LoadAsync(video))!.Select(c => c.Id).Should().Equal("old");
+        (await FoundAsync("older")).Should().Be(1, "searching follows what the window shows");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetComments_ShouldKeepThemOnlyWhenTurnedOn(bool on)
+    {
+        _settings.Download.StoreComments = on;
+        var video = await AddAsync();
+        _runner.DownloadHandler = (_, _, _, _, options) =>
+        {
+            File.WriteAllText(options!.Output.Replace("%(ext)s", "info.json"), InfoJson);
+            return Task.FromResult(new RunResult<string>(true, [], string.Empty));
+        };
+
+        (await Comments().FetchAsync(video)).Success.Should().BeTrue();
+
+        (await ThreadsAsync()).Should().Be(on ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Download_ShouldKeepTheComments_AlsoWhenTheInfoFileIsDeletedAfterwards(bool on)
+    {
+        _settings.Download.StoreComments = on;
+        _settings.Download.InfoJsonPlacement = CompanionPlacement.DeleteAfterDownload;
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData { Title = "Talk", Duration = 60 }));
+        _runner.DownloadHandler = async (_, _, _, _, _) =>
+        {
+            var file = Path.Combine(_folder, "Talk.mp4");
+            await File.WriteAllBytesAsync(file, [1, 2, 3]);
+            await File.WriteAllTextAsync(InfoFile, InfoJson);
+            return new RunResult<string>(true, [], file);
+        };
+        var item = new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct };
+
+        (await new DownloadService(_settings, _videos, new TestLoggerService(), null, _runner).DownloadVideoAsync(item)).Should().BeTrue(item.ErrorMessage);
+
+        File.Exists(InfoFile).Should().BeFalse();
+        var video = (await _videos.GetByUrlAsync(Url))!;
+        var kept = await Comments().LoadAsync(video);
+        if (on)
+            kept.Should().HaveCount(2);
+        else
+            kept.Should().BeNull();
+        (await FoundAsync("roses")).Should().Be(on ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task CheckOfASimulatedVideo_ShouldKeepItsCommentsOnce()
+    {
+        var video = await AddAsync(withFile: false, simulate: true);
+        var asked = new List<string>();
+        _runner.FetchHandler = (_, options, _) =>
+        {
+            asked.Add(options!.ToString());
+            return Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                Title = "Talk",
+                Comments =
+                [
+                    new CommentData { ID = "c1", Parent = "root", Author = "Ann", Text = "Great roses", LikeCount = 4, Timestamp = new DateTime(2023, 4, 15, 12, 0, 0, DateTimeKind.Utc) },
+                    new CommentData { ID = "c2", Parent = "c1", Author = "Uploader", Text = "Thanks", AuthorIsUploader = true, IsFavorited = true }
+                ]
+            }));
+        };
+        var service = new DownloadService(_settings, _videos, new TestLoggerService(), null, _runner);
+
+        for (var i = 0; i < 2; i++)
+            await service.DownloadVideoAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct });
+
+        asked.Should().HaveCount(2);
+        asked[0].Should().Contain("--write-comments").And.Contain("youtube:max_comments=500").And.NotContain("--write-info-json");
+        asked[1].Should().NotContain("--write-comments", "a check does not read them again");
+        (await Comments().LoadAsync(video)).Should().Equal(
+            new VideoComment("c1", null, "Ann", "Great roses", 4, new DateTime(2023, 4, 15, 12, 0, 0, DateTimeKind.Utc), false, false, false),
+            new VideoComment("c2", "c1", "Uploader", "Thanks", null, null, false, true, true));
+        (await FoundAsync("roses")).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task RefreshMetadata_ShouldAskForCommentsOnlyWhenDownloadsDoAndTheDatabaseKeepsThem(bool write, bool store, bool asks)
+    {
+        _settings.Download.WriteComments = write;
+        _settings.Download.StoreComments = store;
+        var video = await AddAsync(withFile: false);
+        var subscriptions = new Mock<ISubscriptionService>();
+        var plain = new RunResult<VideoData>(true, [], new VideoData { Title = "Talk" });
+        subscriptions.Setup(s => s.FetchVideoAsync(Url, null)).ReturnsAsync(plain);
+        subscriptions.Setup(s => s.FetchVideoWithCommentsAsync(Url, null)).ReturnsAsync(new RunResult<VideoData>(true, [],
+            new VideoData { Title = "Talk", Comments = [new CommentData { ID = "c", Author = "Ann", Text = "Hi" }] }));
+        var refresh = new MetadataRefreshService(_videos, subscriptions.Object, _settings, _runner, null,
+            _ => Mock.Of<IOperationLog>(), (_, _) => Task.FromResult(true), null);
+
+        await refresh.RefreshAsync([video.Id], "Talk");
+        await refresh.RefreshAsync([video.Id], "Talk");
+
+        subscriptions.Verify(s => s.FetchVideoWithCommentsAsync(Url, null), asks ? Times.Once() : Times.Never());
+        (await ThreadsAsync()).Should().Be(asks ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task Load_ShouldKeepACommentWithHalfAnEmoji_AndTheThreadOfAFileWithAnEmptyList()
+    {
+        var video = await AddAsync("""{"id":"x","comments":[{"id":"c1","author":"Ann","text":"Nice \ud83d"},{"id":"c2","author":"Bo","text":"Roses"}]}""");
+
+        var read = (await Comments().LoadAsync(video))!;
+        read.Select(c => c.Text).Should().Equal("Nice \uFFFD", "Roses");
+
+        await _videos.SaveCommentsAsync(video.Id, read);
+        await File.WriteAllTextAsync(InfoFile, """{"id":"x","comments":[]}""");
+        (await Comments().LoadAsync(video)).Should().HaveCount(2);
+        (await FoundAsync("roses")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task IndexMissing_ShouldPassADamagedThread_AndAVideoAnotherWriterStored()
+    {
+        for (var i = 1; i <= 3; i++)
+        {
+            var video = await _videos.AddAsync(new Video { Url = $"https://example.com/{i}", Title = $"Video {i}", CreatedAt = DateTime.UtcNow });
+            await using var context = _factory.CreateDbContext();
+            await CommentThreads.StoreAsync(context, video.Id, [Comment("a", $"Text {i}")], default);
+            if (i == 1)
+                await context.VideoCommentThreads.Where(t => t.VideoId == video.Id).ExecuteUpdateAsync(u => u.SetProperty(t => t.Data, new byte[] { 1, 2, 3 }));
+        }
+
+        (await _index.IndexMissingAsync()).Should().BeEquivalentTo(new { Videos = 3, WithComments = 2 });
+
+        // The same row from several writers at once
+        var id = (await _videos.GetByUrlAsync("https://example.com/2"))!.Id;
+        await _index.ClearAsync(keepThreads: true);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(n => _videos.SaveCommentsAsync(id, [Comment("b", $"Writer {n}")])).Cast<Task>()
+            .Append(_index.IndexMissingAsync()));
+        (await FoundAsync("text")).Should().BeGreaterThanOrEqualTo(1);
+        (await ThreadsAsync()).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Save_WithoutComments_ShouldKeepTheOldOnes()
+    {
+        var video = await AddAsync();
+        await _videos.SaveCommentsAsync(video.Id, [Comment("a", "First")]);
+
+        (await _videos.SaveCommentsAsync(video.Id, [])).Should().BeFalse();
+        (await _videos.GetCommentsAsync(video.Id)).Should().ContainSingle();
+        (await _videos.SaveCommentsAsync(video.Id, [Comment("b", "Second"), Comment("c", "Third")])).Should().BeTrue();
+        (await _videos.GetCommentsAsync(video.Id)).Should().HaveCount(2);
+        (await _videos.SaveCommentsAsync(9999, [Comment("a", "First")])).Should().BeFalse("there is no such video");
+    }
+
+    [Fact]
+    public async Task ManyComments_ShouldTakeLittleSpace()
+    {
+        var many = Enumerable.Range(0, 50_000).Select(i => Comment($"Ugx{i}", $"Comment number {i} says that this is a really nice video")).ToList();
+
+        var packed = CommentThreads.Pack(many);
+
+        packed.Length.Should().BeLessThan(1_500_000);
+        CommentThreads.Unpack(packed).Should().Equal(many);
+        var video = await AddAsync();
+        await _videos.SaveCommentsAsync(video.Id, many);
+        (await _videos.GetCommentsAsync(video.Id)).Should().HaveCount(50_000);
+    }
+
+    [Fact]
+    public async Task RemovedVideo_ShouldTakeItsThreadAlong()
+    {
+        var video = await AddAsync();
+        await _videos.SaveCommentsAsync(video.Id, [Comment("a", "First")]);
+
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Id == video.Id).ExecuteDeleteAsync();
+
+        (await ThreadsAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ReadCommentsAgain_ShouldKeepThoseOfTheFiles_AndThreadsWhoseFileIsGone()
+    {
+        var details = new SavedDetailsMaintenance(_factory, () => _index);
+        var video = await AddAsync(InfoJson);
+
+        (await details.RebuildCommentsAsync()).Found.Should().Be(1);
+        File.Delete(InfoFile);
+        (await details.RebuildCommentsAsync()).Found.Should().Be(1);
+        (await FoundAsync("roses")).Should().Be(1);
+        (await Comments().LoadAsync(video)).Should().HaveCount(2);
+
+        (await details.ClearCommentsAsync()).Videos.Should().Be(1);
+        (await Comments().LoadAsync(video)).Should().BeNull();
+        (await FoundAsync("roses")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ReadCommentsAgain_ShouldNotKeepThreads_WhenTurnedOff()
+    {
+        _settings.Download.StoreComments = false;
+        await AddAsync(InfoJson);
+
+        (await new SavedDetailsMaintenance(_factory, () => _index).RebuildCommentsAsync()).Found.Should().Be(1);
+
+        (await ThreadsAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SearchPass_ShouldReadTheThreadOfAVideoWithoutAnyFile()
+    {
+        var video = await AddAsync(withFile: false);
+        await _videos.SaveCommentsAsync(video.Id, [Comment("a", "Great roses")]);
+        await using (var context = _factory.CreateDbContext())
+            await context.VideoCommentTexts.ExecuteDeleteAsync();
+
+        (await _index.IndexMissingAsync()).WithComments.Should().Be(1);
+
+        (await FoundAsync("roses")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ListingTheLibrary_ShouldNotReadThreads()
+    {
+        await using var context = _factory.CreateDbContext();
+        context.Model.FindEntityType(typeof(Video))!.GetNavigations().Should().NotContain(n => n.TargetEntityType.ClrType == typeof(VideoCommentThread));
+    }
+
+    [Fact]
+    public async Task OldDatabase_ShouldGetTheTable_AndLoseNothing()
+    {
+        var video = await AddAsync();
+        await _index.SaveAsync(video.Id, [Comment("a", "Great roses")], null);
+        await using (var old = _factory.CreateDbContext())
+            await old.Database.ExecuteSqlRawAsync("DROP TABLE VideoCommentThreads");
+
+        await new DatabaseService(_database).InitializeAsync();
+
+        (await _videos.GetByIdAsync(video.Id))!.Title.Should().Be("Talk");
+        (await FoundAsync("roses")).Should().Be(1);
+        (await _videos.SaveCommentsAsync(video.Id, [Comment("a", "Kept")])).Should().BeTrue();
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.ExecuteDeleteAsync();
+        (await ThreadsAsync()).Should().Be(0, "the added table is emptied with its video too");
+    }
+
+    [Fact]
+    public void Setting_ShouldBeOffAtFirst_AndBeCopied()
+    {
+        new DownloadSettings().StoreComments.Should().BeFalse();
+        new DownloadSettings { StoreComments = true }.Clone().StoreComments.Should().BeTrue();
+    }
+}

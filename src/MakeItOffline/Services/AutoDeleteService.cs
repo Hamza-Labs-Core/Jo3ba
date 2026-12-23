@@ -318,9 +318,9 @@ public sealed class AutoDeleteService : IAutoDeleteService
             // A file another library video still uses (the same download listed twice) is never deleted
             var usedElsewhere = (await context.Videos.AsNoTracking()
                     .Where(v => v.FileRemovedAt == null && !candidateIds.Contains(v.Id))
-                    .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath })
+                    .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.SeparateFiles })
                     .ToListAsync(cancellationToken))
-                .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath })
+                .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
                 .Where(p => !string.IsNullOrEmpty(p))
                 .Select(p => Path.GetFullPath(p!))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -351,6 +351,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
                     video.ThumbnailFilePath = null;
                 if (outcome.Removed.Contains(video.InfoJsonPath ?? ""))
                     video.InfoJsonPath = null;
+                video.SeparateFiles = Data.SeparateFiles.Map(video.SeparateFiles, path => outcome.Removed.Contains(path) ? null : path);
                 foreach (var subtitle in video.SubtitleFiles.Where(s => outcome.Removed.Contains(s.FilePath ?? "")).ToList())
                     context.SubtitleFiles.Remove(subtitle);
                 // Saved per video, so files already gone always match the library
@@ -509,7 +510,8 @@ public sealed class AutoDeleteService : IAutoDeleteService
             files.Add(full);
         files.AddRange(Data.MisplacedVideoMover.CompanionFiles(full));
         foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath, video.PartialFilePath }
-                     .Concat(video.SubtitleFiles.Select(s => s.FilePath)))
+                     .Concat(video.SubtitleFiles.Select(s => s.FilePath))
+                     .Concat(Data.SeparateFiles.Read(video.SeparateFiles)))
         {
             if (string.IsNullOrWhiteSpace(recorded))
                 continue;
@@ -555,7 +557,8 @@ public sealed class AutoDeleteService : IAutoDeleteService
             return new FileOutcome($"could not delete the file ({string.Join("; ", problems)})", bytes, removed);
 
         // The recorded paths may be relative; compare in the form the row has
-        foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath }.Concat(video.SubtitleFiles.Select(s => s.FilePath)))
+        foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath }.Concat(video.SubtitleFiles.Select(s => s.FilePath))
+                     .Concat(Data.SeparateFiles.Read(video.SeparateFiles)))
         {
             if (!string.IsNullOrWhiteSpace(recorded) && removed.Contains(Path.GetFullPath(recorded)))
                 removed.Add(recorded);

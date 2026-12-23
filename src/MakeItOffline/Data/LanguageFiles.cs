@@ -88,6 +88,19 @@ internal static class LanguageFiles
         return result;
     }
 
+    /// <summary>
+    /// The language in the name of a subtitle file of the video <paramref name="videoName"/>: "Talk.en.vtt" is "en", and
+    /// "Talk.vtt" is "und". A subtitle with a name of its own ("lesson-7.en.vtt") ends with the language, too.
+    /// </summary>
+    internal static string SubtitleLanguage(string? videoName, string file)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(file);
+        if (videoName != null && name.Length > videoName.Length + 1 && name.StartsWith(videoName + ".", StringComparison.OrdinalIgnoreCase))
+            return SubtitleTag(name[(videoName.Length + 1)..]);
+        var tag = System.IO.Path.GetExtension(name).TrimStart('.');
+        return !string.Equals(name, videoName, StringComparison.OrdinalIgnoreCase) && IsLanguageTag(tag) ? tag : "und";
+    }
+
     /// <summary>One dubbed audio track or subtitle file of a video.</summary>
     internal sealed record Entry(string Path, string Language, bool IsSubtitles);
 
@@ -109,11 +122,7 @@ internal static class LanguageFiles
 
             if (!SubtitleExtensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
                 continue;
-            var middle = System.IO.Path.GetFileNameWithoutExtension(file);
-            var language = middle.Length > stem.Length + 1 && middle.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase)
-                ? middle[(stem.Length + 1)..]
-                : "und";
-            entries.Add(new Entry(file, SubtitleTag(language), true));
+            entries.Add(new Entry(file, SubtitleLanguage(stem, file), true));
         }
 
         return entries

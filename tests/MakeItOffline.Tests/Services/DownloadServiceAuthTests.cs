@@ -416,6 +416,22 @@ public class DownloadServiceAuthTests : IDisposable
     }
 
     [Fact]
+    public void ALoginFile_ShouldTellYtDlpItsEncodingFirst()
+    {
+        var file = LoginConfigFiles.Create("me", "pässwörd-كلمة");
+        try
+        {
+            var lines = File.ReadAllLines(file);
+            lines[0].Should().Be("# coding: utf-8", "yt-dlp looks for it in the first line only");
+            lines.Should().Contain("--password 'pässwörd-كلمة'");
+        }
+        finally
+        {
+            LoginConfigFiles.Delete(file);
+        }
+    }
+
+    [Fact]
     public void RemoveLeftovers_ShouldDeleteFilesOfDownloadsThatNeverEnded()
     {
         var file = LoginConfigFiles.Create("me", "pw");

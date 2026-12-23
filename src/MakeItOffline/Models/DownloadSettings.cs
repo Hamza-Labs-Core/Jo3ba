@@ -102,6 +102,12 @@ public class DownloadSettings
     public int MaxComments { get; set; } = 500;
 
     /// <summary>
+    /// Also keep a video's comments in the database (Tartube's <c>store_comments_in_db</c>), to read them when the
+    /// .info.json is gone. Default: false (the database can grow a lot).
+    /// </summary>
+    public bool StoreComments { get; set; }
+
+    /// <summary>
     /// Embed the thumbnail as the video's cover picture (<c>--embed-thumbnail</c>) when no download profile is used.
     /// A profile's own choice wins. Default: false.
     /// </summary>
@@ -375,6 +381,7 @@ public class DownloadSettings
             WriteDescription = WriteDescription,
             WriteComments = WriteComments,
             MaxComments = MaxComments,
+            StoreComments = StoreComments,
             EmbedThumbnail = EmbedThumbnail,
             EmbedMetadata = EmbedMetadata,
             ConcurrentFragments = ConcurrentFragments,
