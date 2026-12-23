@@ -52,7 +52,7 @@
                              Description="{DynamicResource Loc.Settings.Downloads.MoreIsFasterButSites}"
                              Keywords="concurrent parallel simultaneous max">
             <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ConcurrentDownloads}" Width="120"
-                           Minimum="1" Maximum="10" Increment="1" FormatString="0"
+                           Minimum="1" Maximum="32" Increment="1" FormatString="0"
                            Value="{Binding Settings.MaxConcurrentDownloads}"/>
         </settings:SettingRow>
 

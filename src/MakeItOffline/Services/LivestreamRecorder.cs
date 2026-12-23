@@ -35,12 +35,16 @@ public sealed class LivestreamRecorder : ILivestreamRecorder
 {
     private readonly IDownloadQueueManager _queue;
     private readonly IVideoRepository _videos;
+    private readonly Models.AppSettings? _settings;
+    private readonly ISplitMediaTool _joiner;
     private readonly ILoggerService _logger;
 
-    public LivestreamRecorder(IDownloadQueueManager queue, IVideoRepository videos)
+    public LivestreamRecorder(IDownloadQueueManager queue, IVideoRepository videos, Models.AppSettings? settings = null, ISplitMediaTool? joiner = null)
     {
         _queue = queue;
         _videos = videos;
+        _settings = settings;
+        _joiner = joiner ?? new FfmpegSplitMediaTool();
         _logger = LoggerService.ForContext<LivestreamRecorder>();
     }
 
@@ -104,8 +108,7 @@ public sealed class LivestreamRecorder : ILivestreamRecorder
         if (tracked == null || string.IsNullOrEmpty(tracked.PartialFilePath))
             return null;
 
-        // The video and its sound can be two unfinished files; the largest is the video
-        var path = LiveRecording.KeepStoppedRecording(LiveRecordingFiles.PartsOf(tracked.PartialFilePath), mpegts: null);
+        var path = await LiveRecording.SaveAsync(LiveRecordingFiles.PartsOf(tracked.PartialFilePath), mpegts: null, _joiner, _settings?.FFmpegPath, _logger);
         if (path == null)
         {
             _logger.LogWarning("Nothing to finish: no unfinished file with content at {File}", tracked.PartialFilePath);

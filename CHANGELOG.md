@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when one runs are recorded with its profile.
 - A schedule can run one of your custom downloads, and **Custom download all…** in Subscriptions runs one on every
   channel and playlist. A running custom download can be stopped.
+- A livestream recording that receives nothing for 3 minutes is ended and saved. **Settings → Subscriptions → End a
+  recording after** changes the time.
+- Up to 32 downloads can run at the same time (10 before).
 - The Library can be sorted by **Database order**.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
@@ -38,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Download again** really downloads the video again. The old copy is kept until the new file is in the library, and
+  comes back if the download fails, is cancelled or the app closes.
+- **Stop recording** could lose the sound, or all of a Streamlink recording. Picture and sound are now saved together.
+- A recording that starts again no longer overwrites what was recorded before.
+- Only 4 downloads ran at once, even when more were allowed.
 - The **Convert** button could stay grey after a video was chosen.
 - Cancelling a conversion now stops FFmpeg and removes the unfinished file.
 - Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when

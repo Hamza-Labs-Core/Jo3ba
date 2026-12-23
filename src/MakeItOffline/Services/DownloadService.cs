@@ -140,7 +140,8 @@ public partial class DownloadService
         _vpnGatewayManager = vpnGatewayManager;
         _profileRepository = profileRepository;
         _mirrorService = mirrorService ?? new MirrorService(settings, logger);
-        _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings);
+        // The queue decides how many downloads run. The runner's own limit would hold the others back unseen; 100 is its most
+        _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings, maxProcesses: 100);
 
         var downloadFolder = DownloadFolder;
         _logger.LogInformation("Initializing DownloadService with settings: DownloadFolder={DownloadFolder}, MaxConcurrentDownloads={MaxConcurrent}, YtDlpPath={YtDlpPath}",
@@ -694,6 +695,9 @@ public partial class DownloadService
                 item.SkipLibrary, item.SaveFolder ?? DownloadFolder);
             videoEntity = item.SkipLibrary ? null : await _videoRepository.GetByUrlAsync(item.Url);
 
+            if (videoEntity != null)
+                await BeginRedownloadAsync(item, videoEntity, cancellationToken);
+
             // Check for partial file to resume
             bool isResuming = false;
             string? partialFilePath = null;
@@ -722,6 +726,8 @@ public partial class DownloadService
                     videoEntity.IsTemporary = true;
                     _logger.LogInformation("VideoId={VideoId} is downloaded into the Temporary folder and is now temporary", videoEntity.Id);
                 }
+
+                KeepEarlierRecording(item, videoEntity, terminal);
 
                 // Check if there's a partial file we can resume from
                 if (!string.IsNullOrEmpty(videoEntity.PartialFilePath) &&
@@ -879,6 +885,7 @@ public partial class DownloadService
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
+            ApplyRedownload(options, item);
             ApplyPickedChoices(options, item, _logger);
             ApplyOwnSpeedLimit(options, item, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
@@ -1095,7 +1102,7 @@ public partial class DownloadService
 
             var downloadStartUtc = DateTime.UtcNow;
             // Guarded as a whole, so no line of this run updates the download or its output after the run ended
-            IProgress<string> lineOutput = output.Guard(item.IsLiveRecording ? new LiveRecording.ProgressOutput(item, outputCapture) : outputCapture);
+            IProgress<string> lineOutput = output.Guard(item.IsLiveRecording ? new LiveRecording.ProgressOutput(item, outputCapture) : NoteMadeFiles(item, outputCapture));
             var configuredDownloader = string.IsNullOrWhiteSpace(profile?.ExternalDownloader)
                 ? _settings.Download?.ExternalDownloader
                 : profile.ExternalDownloader;
@@ -1150,6 +1157,9 @@ public partial class DownloadService
                 output.ReportCommand(downloadOptions, url);
                 if (!routed || item.IsLiveRecording)
                 {
+                    if (item.IsLiveRecording)
+                        return await RunRecordingAsync(item, terminal, end => _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
+                            output: lineOutput, ct: end, overrideOptions: downloadOptions), cancellationToken);
                     // Not through a route: watched for a stall when Settings → Downloads restarts stalled downloads
                     if (StalledAfter(item, external, downloadOptions) is { } stallLimit)
                         return await RunStallWatchedAsync(url, downloadOptions, stallLimit);
@@ -1352,6 +1362,7 @@ public partial class DownloadService
                     {
                         var run = await RunWatchedAsync(url, downloadOptions);
                         runRecords[run] = ReadFinalPath(record, _logger);
+                        NoteMadeFile(item, runRecords[run]);
                         return run;
                     }
                     finally
@@ -1506,10 +1517,12 @@ public partial class DownloadService
                 return accepted;
             }
 
+            if (routeFailedEarly == null)
+                await SetOldCopyAsideAsync(item, videoEntity);
             if (routeFailedEarly == null && runStreamlink)
                 routeAttempt.TransferStarted = true;
             var result = routeFailedEarly ?? (runStreamlink
-                ? await external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger)
+                ? await RecordWithStreamlinkAsync(external!, item, videoEntity, Path.GetDirectoryName(organizedOutput)!, options.Proxy, output, terminal, cancellationToken)
                 : await RunDownloadAsync(downloadUrl, options));
             // Fallbacks below go through the same route: no use when the route itself failed
             bool RouteFailed() => IsRouteFailedRun(result);
@@ -1654,6 +1667,7 @@ public partial class DownloadService
                 if (login?.ConfigFile != null || login?.OtherConfigFile != null)
                 {
                     mirrorOptions = BuildOptionsFromProfile(profile, mirrorDownloadUrl);
+                    ApplyRedownload(mirrorOptions, item);
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
                     ApplyListProxy(mirrorOptions, item);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
@@ -1732,6 +1746,9 @@ public partial class DownloadService
                 }
             }
 
+            if (result.Success && result.Data == null)
+                await EnsureNewFileAsync(item, null, outputCapture.ReusedFinishedFile);
+
             if (result.Success && result.Data != null)
             {
                 // yt-dlp's own UTF-8 record of the final file beats the console-reported path, which can lose
@@ -1746,6 +1763,11 @@ public partial class DownloadService
                 {
                     var reportedPath = (runRecords.TryGetValue(result, out var record) ? record : null) ?? result.Data;
                     outputPath = ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
+                }
+
+                await EnsureNewFileAsync(item, outputPath, outputCapture.ReusedFinishedFile);
+                if (verifiedPath == null)
+                {
                     fileSizeBytes = !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath)
                         ? new FileInfo(outputPath).Length
                         : null;
@@ -4654,6 +4676,10 @@ public partial class DownloadService
                                     _reusedParts.Add(captured);
                                 }
                             }
+                            else if (!GetCapturedPaths().Contains(captured))
+                            {
+                                ReusedFinishedFile = true;
+                            }
                         }
                     }
                 }
@@ -4672,6 +4698,9 @@ public partial class DownloadService
 
         /// <summary>The file the last "[Merger] Merging formats into" line named, or null.</summary>
         public string? MergedInto { get; private set; }
+
+        /// <summary>yt-dlp found a finished file that none of this attempt's runs made, and did not download it.</summary>
+        public bool ReusedFinishedFile { get; private set; }
 
         /// <summary>Part files yt-dlp reused from an earlier download instead of downloading them.</summary>
         public IReadOnlyList<string> GetReusedParts()

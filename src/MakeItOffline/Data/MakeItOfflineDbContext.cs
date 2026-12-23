@@ -34,6 +34,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<DownloadQueueItem> DownloadQueue { get; set; } = null!;
     public DbSet<DownloadBatchState> DownloadBatches { get; set; } = null!;
     public DbSet<CustomDownloadLeftOut> CustomDownloadLeftOuts { get; set; } = null!;
+    public DbSet<RedownloadCopy> RedownloadCopies { get; set; } = null!;
     public DbSet<DownloadProfile> DownloadProfiles { get; set; } = null!;
     public DbSet<Models.Search.SavedSearch> SavedSearches { get; set; } = null!;
     public DbSet<Models.Search.SearchHistory> SearchHistories { get; set; } = null!;
@@ -762,6 +763,13 @@ public class MakeItOfflineDbContext : DbContext
             e.Property(q => q.SaveFolder).HasConversion(converter);
             e.Property(q => q.OutputFilePath).HasConversion(converter);
             e.Property(q => q.ThumbnailUrl).HasConversion(converter);
+        });
+        // The paths in Files are mapped by RedownloadCopy.SetAside
+        modelBuilder.Entity<RedownloadCopy>(e =>
+        {
+            e.Property(r => r.FilePath).HasConversion(converter);
+            e.Property(r => r.UnsavedFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
         });
         modelBuilder.Entity<DownloadProfile>(e =>
         {

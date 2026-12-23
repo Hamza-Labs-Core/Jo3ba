@@ -226,6 +226,8 @@ tried again by itself. Errors a retry can't fix, such as a login, a removed vide
 The queue row says **Trying again in …** while a download waits. **Retry** in its menu tries a Failed download again
 at once.
 
+Up to 32 downloads can run at the same time. **Downloads from one site at the same time** still applies.
+
 ---
 
 ## Download profiles
@@ -443,6 +445,10 @@ Right-click a video for **Play** or **Play online**, **Open in built-in player**
 **Create clips…** and **Remove slices…** (both need FFmpeg), **Mark as downloaded**
 or **Mark as not downloaded**, **Mark as missing**, **Record livestream**, **Download again** and
 **Remove from library…**. Opening a video in the browser or on a mirror clears its New and Watch later marks.
+
+**Download again** replaces the file you have. While it waits in the queue you can still play the video. When it starts,
+the old file is renamed to `.old`; it is deleted once the new file is saved, or put back otherwise. Subtitles and other
+files the site does not give again are kept.
 
 Under **More**, **Show yt-dlp command…** shows the command that downloads the video, to copy it or to **Test** it
 without downloading anything. Passwords are hidden. A video that uses a VPN route or a proxy list can't be tested,
@@ -953,8 +959,12 @@ auto-download or **Download All**.
 - **Record livestream** in a video's menu records a live stream, or waits for an upcoming one. **Record
   automatically when a stream starts** records streams of auto-download channels. **Recordings at once** limits
   parallel recordings (2 by default).
-- **Stop recording** keeps what was recorded as a `.ts` file. **Cancel** discards it. When a recording was interrupted,
-  for example by a crash, **Livestream → Finish recording** makes a video file of what was saved.
+- **Stop recording** saves what was recorded as a video file. **Cancel** leaves it unfinished, or deletes it when
+  **Keep unfinished files** is off. **Livestream → Finish recording** makes a video file of an unfinished
+  recording, also after a crash. When a recording starts again, the earlier part stays beside it, with
+  **(live recording)** in its name.
+- **End a recording after** (**Settings → Subscriptions**) sets how many minutes a recording may receive nothing before it
+  is ended and saved, like one whose stream ended. Waiting for a stream to start does not count.
 - **When a stream ends** decides whether the finished video is downloaded afterwards.
 - **Record from the beginning** works on some sites only (for example YouTube) and can use a lot of disk space.
 

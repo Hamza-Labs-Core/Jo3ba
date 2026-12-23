@@ -31,9 +31,11 @@ internal interface IYtDlpRunner
         OptionSet? overrideOptions = null);
 }
 
-internal sealed class YoutubeDlRunner(Models.AppSettings settings) : IYtDlpRunner
+/// <param name="settings">The settings.</param>
+/// <param name="maxProcesses">How many runs at once; more wait for one to end.</param>
+internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProcesses = 4) : IYtDlpRunner
 {
-    private readonly YoutubeDL _ytdl = new();
+    private readonly YoutubeDL _ytdl = new(maxProcesses);
 
     public string YoutubeDLPath
     {

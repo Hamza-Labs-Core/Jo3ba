@@ -223,7 +223,7 @@
                                  Description="{DynamicResource Loc.Settings.Network.TimedDownloadsAtOnceDescription}"
                                  Keywords="concurrent parallel simultaneous downloads at once workers">
                 <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Network.TimedDownloadsAtOnce}" Width="140"
-                               Minimum="1" Maximum="10" Increment="1" FormatString="0"
+                               Minimum="1" Maximum="32" Increment="1" FormatString="0"
                                Watermark="{DynamicResource Loc.Settings.Network.UsualNumber}"
                                Value="{Binding Settings.Bandwidth.TimedMaxConcurrentDownloads}"/>
             </settings:SettingRow>

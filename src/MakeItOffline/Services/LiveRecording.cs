@@ -39,8 +39,13 @@ public static partial class LiveRecording
     /// Reads a progress line of a recording: yt-dlp's "[download] 1.50MiB at 1.00MiB/s (00:00:03)" or FFmpeg's
     /// "size=  1536kB time=00:00:03.00 bitrate=...". There is no percentage: a stream has no known end.
     /// </summary>
-    public static bool TryParseProgress(string line, out long bytes, out TimeSpan recorded, out long? bytesPerSecond)
+    public static bool TryParseProgress(string line, out long bytes, out TimeSpan recorded, out long? bytesPerSecond) =>
+        TryParseProgress(line, out bytes, out recorded, out bytesPerSecond, out _);
+
+    /// <param name="stream">The number before the line when picture and sound are recorded at once ("2: [download] ..."), else 0.</param>
+    internal static bool TryParseProgress(string line, out long bytes, out TimeSpan recorded, out long? bytesPerSecond, out int stream)
     {
+        stream = 0;
         bytes = 0;
         recorded = TimeSpan.Zero;
         bytesPerSecond = null;
@@ -55,6 +60,7 @@ public static partial class LiveRecording
             bytes = size.Value;
             recorded = time.Value;
             bytesPerSecond = YtDlpOutput.ParseSize(match.Groups["speed"].Value);
+            _ = int.TryParse(match.Groups["stream"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out stream);
             return true;
         }
 
@@ -117,16 +123,31 @@ public static partial class LiveRecording
     /// </summary>
     internal sealed class ProgressOutput(DownloadItem item, IProgress<string> inner) : IProgress<string>
     {
+        // Picture and sound recorded at once each have their own lines: the row shows both together
+        private readonly Dictionary<int, (long Bytes, long? Speed)> _streams = [];
+
         public void Report(string value)
         {
-            if (TryParseProgress(value, out var bytes, out var recorded, out var speed))
+            if (TryParseProgress(value, out var bytes, out var recorded, out var speed, out var stream))
             {
+                if (stream > 0)
+                {
+                    _streams[stream] = (bytes, speed);
+                    bytes = _streams.Values.Sum(s => s.Bytes);
+                    speed = _streams.Values.Sum(s => s.Speed);
+                }
+
                 item.IsWaitingForStream = false;
+                item.IsRecordingProcessed = false;
                 item.RecordedDuration = recorded;
                 item.DownloadedBytes = bytes;
                 if (speed != null)
                     item.DownloadSpeedBytesPerSecond = speed.Value;
                 item.ProgressInfo = item.RecordingText ?? "Recording";
+            }
+            else if (PostProcessingPattern().IsMatch(value))
+            {
+                item.IsRecordingProcessed = true;
             }
             else if (value.StartsWith("[wait]", StringComparison.Ordinal))
             {
@@ -137,7 +158,11 @@ public static partial class LiveRecording
         }
     }
 
-    [GeneratedRegex(@"^\[download\]\s+(?<size>~?\s*[\d.]+\s*[KMGT]?i?B)\s+at\s+(?<speed>\S+)\s+\((?<time>\d+(?::\d+)+)\)")]
+    // The steps yt-dlp runs on a finished file. Lines of the site ("[youtube] ...") also come during a recording
+    [GeneratedRegex(@"^\[(?:Merger|Fixup\w*|VideoRemuxer|VideoConvertor|ExtractAudio|Metadata|EmbedSubtitle|EmbedThumbnail|ThumbnailsConvertor|SubtitlesConvertor|ModifyChapters|SplitChapters|SponsorBlock|MoveFiles|Exec)\]")]
+    private static partial Regex PostProcessingPattern();
+
+    [GeneratedRegex(@"^(?:(?<stream>\d+): )?\[download\]\s+(?<size>~?\s*[\d.]+\s*[KMGT]?i?B)\s+at\s+(?<speed>\S+)\s+\((?<time>\d+(?::\d+)+)\)")]
     private static partial Regex YtDlpProgressPattern();
 
     [GeneratedRegex(@"size=\s*(?<kb>\d+)\s*[kK]i?B\s+time=(?<time>\d+:\d+:\d+(?:\.\d+)?)")]

@@ -246,10 +246,30 @@ public sealed class AlwaysSimulateTests : IDisposable
     public async Task ReDownload_ShouldKeepTheFileOfAVideoThatOnlyGetsChecked()
     {
         var file = Path.Combine(_folder, "kept.mp4");
-        var video = await SeedAsync(v => (v.AlwaysSimulate, v.Status, v.FilePath, v.FileSizeBytes) = (true, SavedStatus.Complete, file, 5));
-        var batch = new BatchOperationService(_videos, new TagRepository(_factory), new CollectionRepository(_factory), new FolderRepository(_factory), new TestLoggerService());
+        await File.WriteAllTextAsync(file, "video");
+        await SeedAsync(v => (v.AlwaysSimulate, v.Status, v.FilePath, v.FileSizeBytes) = (true, SavedStatus.Complete, file, 5));
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        var service = new DownloadService(settings, _videos, logger, null, _runner) { OldCopies = new RedownloadKeeper(_factory, _videos, logger, () => _folder) };
+        var queue = new DownloadQueueManager(new DownloadQueueRepository(_factory), service, logger, new DownloadThrottleService(settings, logger), settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, null, null, false, null, new DownloadChoices(IsRedownload: true));
+            var item = queue.QueueItems.Single();
+            await TestWait.UntilAsync(() => item.EndedAsCheckedOnly && item.LatestAttempt?.Outcome != null);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
 
-        (await batch.ReDownloadVideosAsync([video.Id])).Should().Be(1);
+        _runner.DownloadCalls.Should().BeEmpty();
+        File.Exists(file).Should().BeTrue();
+        Directory.GetFiles(_folder).Should().ContainSingle("nothing was set aside");
         (await SavedAsync()).Should().BeEquivalentTo(new { Status = SavedStatus.Complete, FilePath = file, FileSizeBytes = 5L });
 
         var library = new LibraryViewModel(_videos, _factory);

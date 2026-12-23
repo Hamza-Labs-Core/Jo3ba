@@ -52,7 +52,8 @@ internal static partial class YtDlpText
 
     private static readonly Regex[] Secrets = [CookieHeader(), CredentialHeader(), OwnHeader(), PoToken(), NamedToken(), ShortNamedToken(), JsonToken()];
 
-    [GeneratedRegex(@"^\[download\]\s+(?:[\d.]+%\s+of\s.*\sat\s|[\d.]+\s*[KMGT]?i?B\s+at\s)")]
+    // "2: " before the lines of several formats downloaded at once
+    [GeneratedRegex(@"^(?:\d+: )?\[download\]\s+(?:[\d.]+%\s+of\s.*\sat\s|[\d.]+\s*[KMGT]?i?B\s+at\s)")]
     private static partial Regex ProgressPattern();
 
     // Every pattern starts with fixed text or has a limit where it could start anywhere: a line can be megabytes long.

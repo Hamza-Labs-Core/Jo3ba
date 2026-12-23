@@ -259,7 +259,8 @@ public sealed class SameActionsEverywhereTests : IDisposable
 
         await library.ReDownloadSelectedCommand.ExecuteAsync(null);
 
-        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c1", DownloadPriority.Normal), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c1", DownloadPriority.Normal, null, null, null, false, null,
+            It.Is<DownloadChoices>(c => c.IsRedownload)), Times.Once);
         library.ActionResult.Should().Be("Queued 1 of 1 video(s).");
     }
 

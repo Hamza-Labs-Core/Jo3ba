@@ -34,6 +34,28 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task Redownloads_UpgradeKeepsTheQueueAndCanRememberAnOldCopy()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var old = Open())
+        {
+            old.DownloadQueue.Add(new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = "https://example.org/queued" });
+            await old.SaveChangesAsync();
+            await old.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE DownloadQueue DROP COLUMN IsRedownload;
+                DROP TABLE RedownloadCopies;
+                """);
+        }
+
+        await new DatabaseService(_path).InitializeAsync();
+        await using var upgraded = Open();
+        (await upgraded.DownloadQueue.SingleAsync()).IsRedownload.Should().BeFalse();
+        upgraded.RedownloadCopies.Add(new RedownloadCopy { VideoId = 7, SetAside = [new SetAsideFile("a.mp4", "a.mp4.old")] });
+        await upgraded.SaveChangesAsync();
+        (await upgraded.RedownloadCopies.AsNoTracking().SingleAsync()).SetAside.Should().Equal(new SetAsideFile("a.mp4", "a.mp4.old"));
+    }
+
+    [Fact]
     public async Task BatchLimits_UpgradeKeepsTheQueueAndCanSaveABatch()
     {
         await new DatabaseService(_path).InitializeAsync();

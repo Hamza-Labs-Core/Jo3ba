@@ -215,6 +215,30 @@ public sealed class DownloadOutputIsolationTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void TerminalSlots_ShouldBeAsManyAsTheMostDownloadsAtOnce()
+    {
+        var service = TerminalService.Instance;
+        var poolSize = service.MaxTerminals;
+        try
+        {
+            service.InitializePool(3);
+            Dispatcher.UIThread.RunJobs();
+            service.EnsureSlots(BandwidthSettings.MaxDownloadsAtOnce);
+            Dispatcher.UIThread.RunJobs();
+            service.Terminals.Count(t => t.SlotIndex >= 0).Should().Be(32, "a download without a slot waits");
+
+            service.InitializePool(BandwidthSettings.MaxDownloadsAtOnce);
+            Dispatcher.UIThread.RunJobs();
+            service.Terminals.Count(t => t.SlotIndex >= 0).Should().Be(32);
+        }
+        finally
+        {
+            service.InitializePool(poolSize);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void AttemptHeader_ShouldNameTheVideoItsIdTheAttemptAndTheRoute()
     {
         var item = Item("header00001");
