@@ -500,6 +500,8 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
 
         // What was searched for before does not limit what is shown
         await app.RunAsync("open", "library");
+        await app.RunAsync("set", "Sort by", "Title");
+        await app.RunAsync("set", "Toggle sort direction (Ascending/Descending)", "off");
         await app.RunAsync("set", "Show", "Favorites");
         await app.RunAsync("type", "Search videos...", "nothing has this name");
         await app.RunAsync("open", "subscriptions");

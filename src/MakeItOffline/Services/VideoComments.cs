@@ -436,9 +436,20 @@ public sealed class VideoCommentsService : IVideoCommentsService
             return new CommentFetchResult(false, [], Loc.T("Comments.DownloadFirst"));
         }
 
+        if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
+        {
+            // It would write the info file again without any comments
+            _logger.LogWarning("Get comments: {Downloader} cannot read comments", _settings.YtDlpPath);
+            return new CommentFetchResult(false, [], Loc.F("Comments.NeedYtDlp", DownloaderChoice.Name(_settings.YtDlpPath)));
+        }
+
         var maxComments = Math.Max(0, _settings.Download?.MaxComments ?? 500);
         var route = video.Channel?.VpnRoute;
         var options = VideoComments.BuildFetchOptions(video.FilePath, maxComments);
+        // An info file with a name or folder of its own is replaced where it is
+        var ownInfoFile = Data.SeparateFiles.OnDisk(video).LastOrDefault(f => CompanionFilePlacer.KindOf(f) == CompanionFilePlacer.Kind.InfoJson);
+        if (ownInfoFile != null)
+            options.AddCustomOption("--output", $"infojson:{MetadataRefreshService.EscapeTemplate(ownInfoFile[..^".info.json".Length])}.%(ext)s");
         VpnRoutes.Apply(options, _settings.VpnGateways, route);
         _siteAccess(options);
         _runner.YoutubeDLPath = _settings.YtDlpPath;
@@ -456,7 +467,7 @@ public sealed class VideoCommentsService : IVideoCommentsService
             return new CommentFetchResult(false, [], error);
         }
 
-        var path = VideoComments.InfoFileNextTo(video.FilePath);
+        var path = ownInfoFile ?? VideoComments.InfoFileNextTo(video.FilePath);
         var bytes = await VideoComments.ReadInfoFileAsync(path, cancellationToken).ConfigureAwait(false);
         if (bytes == null)
         {

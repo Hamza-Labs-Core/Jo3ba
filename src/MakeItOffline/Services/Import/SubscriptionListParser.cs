@@ -73,8 +73,11 @@ public static class SubscriptionListParser
             var isFirst = firstContentLine;
             firstContentLine = false;
             var fields = CsvText.Split(line, separator);
-            if (separator == CsvText.VerticalBar && fields.Count > 2 && fields[0] is "channel" or "playlist")
-                fields.RemoveAt(0); // Tartube's own export begins each row with what it is
+            // Tartube's own export begins each row with what it is; its videos and folders are no subscriptions
+            if (fields.Count > 2 && fields[0] is "video" or "folder")
+                continue;
+            if (fields.Count > 2 && fields[0] is "channel" or "playlist")
+                fields.RemoveAt(0);
             if (fields.Count == 1)
             {
                 var single = fields[0];

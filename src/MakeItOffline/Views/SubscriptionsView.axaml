@@ -191,6 +191,9 @@
                     ToolTip.Tip="{DynamicResource Loc.CustomDownloads.SelectedTip}"
                     AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.SelectedName}"
                     IsEnabled="{Binding CanCheckSelected}" Command="{Binding StartCustomDownloadForSelectedCommand}" />
+            <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.CustomDownloads.AllButton}"
+                    ToolTip.Tip="{DynamicResource Loc.CustomDownloads.AllTip}"
+                    IsEnabled="{Binding !IsCheckingSubscriptions}" Command="{Binding StartCustomDownloadForAllCommand}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{Binding SelectedCheckCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.ExportSelectedFormat}"
                     ToolTip.Tip="{DynamicResource Loc.Subscriptions.ExportSelectedTip}"
                     AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ExportSelected}"

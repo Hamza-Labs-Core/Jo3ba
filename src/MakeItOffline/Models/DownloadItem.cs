@@ -96,6 +96,22 @@ public partial class DownloadItem : ObservableObject
     /// null follows Settings. Kept across restarts.
     /// </summary>
     public int? SpeedLimitKbps { get; init; }
+
+    /// <summary>
+    /// Downloads a library video again: its old copy is set aside when the transfer starts, and goes only once the
+    /// library has the new file (<see cref="Services.RedownloadKeeper"/>). Kept across restarts.
+    /// </summary>
+    public bool IsRedownload { get; set; }
+
+    /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
+    internal bool RecordingTimedOut { get; set; }
+
+    /// <summary>The recording is written; yt-dlp merges or repairs it, which gives no new data.</summary>
+    internal bool IsRecordingProcessed { get; set; }
+
+    /// <summary>The video whose old copy this download keeps right now.</summary>
+    internal int? RedownloadedVideoId { get; set; }
+
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>

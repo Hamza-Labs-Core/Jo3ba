@@ -295,6 +295,8 @@ public class LibraryExportService : ILibraryExportService
                 SkipWhenBusy = s.SkipWhenBusy,
                 Exclusive = s.Exclusive,
                 Mode = s.Mode.ToString(),
+                CustomDownloadId = s.CustomDownloadId,
+                CustomDownloadName = CustomDownloads.Find(_settings, s.CustomDownloadId)?.Name,
                 IntervalMinutes = s.IntervalMinutes,
                 Weekdays = s.Weekdays.ToString(),
                 LimitVideos = s.LimitVideos,
@@ -885,6 +887,7 @@ public class LibraryExportService : ILibraryExportService
             Quality = video.Quality,
             ThumbnailFilePath = video.ThumbnailFilePath,
             InfoJsonPath = video.InfoJsonPath,
+            SeparateFiles = video.SeparateFiles,
             FileHash = video.FileHash,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
@@ -1067,6 +1070,8 @@ public class LibraryExportService : ILibraryExportService
             ReplaceCharacters = profile.ReplaceCharacters,
             ReplaceCharactersWith = profile.ReplaceCharactersWith,
             FileTypeTemplates = profile.FileTypeTemplates,
+            FileTypeFolders = profile.FileTypeFolders,
+            ExactFileTypeNames = profile.ExactFileTypeNames,
             CustomArguments = profile.CustomArguments,
             Description = profile.Description,
             CreatedAt = profile.CreatedAt,
@@ -1087,6 +1092,7 @@ public class LibraryExportService : ILibraryExportService
         video.Quality = export.Quality;
         video.ThumbnailFilePath = export.ThumbnailFilePath;
         video.InfoJsonPath = export.InfoJsonPath;
+        video.SeparateFiles = export.SeparateFiles;
         video.FileHash = export.FileHash;
         video.Uploader = export.Uploader;
         video.UploadDate = export.UploadDate;
@@ -1326,6 +1332,10 @@ public class LibraryExportService : ILibraryExportService
         profile.ReplaceCharacters = export.ReplaceCharacters;
         profile.ReplaceCharactersWith = export.ReplaceCharactersWith;
         profile.FileTypeTemplates = export.FileTypeTemplates;
+        profile.FileTypeFolders = FileNameRules.ImportedFolders(export.FileTypeFolders, out var foldersRemoved);
+        profile.ExactFileTypeNames = export.ExactFileTypeNames;
+        if (foldersRemoved)
+            _logger.LogWarning("File type folders of imported profile {Profile} left out: they name a place on the disk", export.Name);
         profile.CustomArguments = export.CustomArguments;
         // What a download would not use anyway is not kept, and neither is a file place FFmpeg would write to
         if (ProfileValidator.ValidateCustomArguments(profile.CustomArguments) is { } argumentsProblem)
@@ -1812,6 +1822,7 @@ public class LibraryExportService : ILibraryExportService
             target.DownloadProfileId = schedule.DownloadProfileName != null && profiles.TryGetValue(schedule.DownloadProfileName, out var profileId) ? profileId : null;
             target.TargetKind = Enum.TryParse<ScheduleTargetKind>(schedule.TargetKind, true, out var kind) ? kind : ScheduleTargetKind.Chosen;
             target.Mode = Enum.TryParse<ScheduleMode>(schedule.Mode, true, out var mode) ? mode : ScheduleMode.CheckAndDownload;
+            target.CustomDownloadId = target.Mode == ScheduleMode.CustomDownload ? FindCustomDownloadId(schedule, result) : null;
             target.IntervalMinutes = schedule.IntervalMinutes;
             target.Weekdays = Enum.TryParse<ScheduleWeekdays>(schedule.Weekdays, true, out var days) ? days : ScheduleWeekdays.None;
             target.LimitVideos = schedule.LimitVideos;
@@ -1839,6 +1850,27 @@ public class LibraryExportService : ILibraryExportService
         }
 
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The custom download of Settings the file's schedule runs: the one with its id, else the only one with its name.
+    /// Neither: the file's id is kept with a warning, and the schedule checks and downloads as usual.
+    /// </summary>
+    private string? FindCustomDownloadId(ExportScheduledDownload schedule, ImportResult result)
+    {
+        if (CustomDownloads.Find(_settings, schedule.CustomDownloadId) is { } same)
+            return same.Id;
+
+        var named = string.IsNullOrWhiteSpace(schedule.CustomDownloadName) ? []
+            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(c.Name, schedule.CustomDownloadName, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (named.Count == 1)
+            return named[0].Id;
+
+        result.Warnings.Add($"Schedule {schedule.Name}: its custom download {schedule.CustomDownloadName ?? "(removed)"} is not in Settings. " +
+            "It checks and downloads as usual until you choose another one.");
+        _logger.LogWarning("Schedule {Schedule}: custom download {Name} ({Id}) is not in Settings ({Count} with its name)",
+            schedule.Name, schedule.CustomDownloadName ?? "(none)", schedule.CustomDownloadId ?? "(none)", named.Count);
+        return schedule.CustomDownloadId;
     }
 
     /// <summary>

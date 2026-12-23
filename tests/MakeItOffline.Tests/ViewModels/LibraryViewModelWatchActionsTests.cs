@@ -118,7 +118,7 @@ public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifet
         foreach (var video in new[] { listed, removed })
         {
             _queue.Verify(q => q.AddToQueueAsync(video.Url, Avalonia.Models.DownloadPriority.Normal, null, null, null, false,
-                It.Is<string?>(f => f!.EndsWith(TemporaryVideos.FolderName)), new DownloadChoices(true, null, null, false, null, null)), Times.Once);
+                It.Is<string?>(f => f!.EndsWith(TemporaryVideos.FolderName)), new DownloadChoices(true, null, null, false, null, null, false)), Times.Once);
         }
 
         _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<Avalonia.Models.DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),

@@ -67,6 +67,28 @@ public class ChannelCheckRunnerTests
     }
 
     [Theory]
+    [InlineData(CheckTrigger.User, true, false, true)]
+    [InlineData(CheckTrigger.User, false, false, false)]
+    [InlineData(CheckTrigger.User, true, true, false)]
+    [InlineData(CheckTrigger.CheckOnlySchedule, true, false, false)]
+    public async Task CheckChannel_ThatAddsNoVideos_ShouldRunForARuleThatDownloadsFromIt(CheckTrigger trigger, bool rule, bool dontDownload, bool runs)
+    {
+        GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true, NewVideos = [] });
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "Seeded channel", Url = "https://www.youtube.com/@7", DontDownload = dontDownload });
+        _subscriptions.Setup(s => s.AddsNoVideosAsync(7, null)).ReturnsAsync(true);
+        _subscriptions.Setup(s => s.RuleDownloadsFromAsync(7, null)).ReturnsAsync(rule);
+        var runner = new ChannelCheckRunner(_subscriptions.Object, _history, title => new FakeTerminal(title), action =>
+        {
+            action();
+            return Task.CompletedTask;
+        }, new Mock<IDownloadRuleService>().Object, new Mock<IDownloadQueueManager>().Object, new AppSettings());
+
+        await runner.CheckChannelAsync(7, trigger);
+
+        _subscriptions.Verify(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()), runs ? Times.Once : Times.Never);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData(5)]
     public async Task QueueFound_ShouldSayWhereAVideoWithoutALibraryRowComesFrom(int? maxVideos)

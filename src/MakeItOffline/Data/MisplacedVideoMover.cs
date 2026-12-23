@@ -186,12 +186,14 @@ public sealed class MisplacedVideoMover
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var all = await context.Videos.AsNoTracking()
             .Where(v => v.FilePath != null && v.FilePath != "" && !v.IsArchived)
-            .Select(v => new { v.Id, v.ChannelId, FilePath = v.FilePath!, Channel = v.Channel != null ? v.Channel.Name : null })
+            .Select(v => new { v.Id, v.ChannelId, FilePath = v.FilePath!, v.SeparateFiles, Channel = v.Channel != null ? v.Channel.Name : null })
             .ToListAsync(cancellationToken);
         // Videos the library has inside the app's folder: their files move with them, not on their own
         var trackedHere = all.Where(v => LibraryFolderRepair.IsInside(v.FilePath, appDownloadFolder))
             .Select(v => v.FilePath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Files with a name or folder of their own are where the user wants them
+        var separate = all.SelectMany(v => SeparateFiles.Read(v.SeparateFiles)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var videos = all
             .Where(v => channelId == null || v.ChannelId == channelId)
             .Where(v => !LibraryFolderRepair.IsInside(v.FilePath, appDownloadFolder))
@@ -216,7 +218,7 @@ public sealed class MisplacedVideoMover
 
         foreach (var file in files)
         {
-            if (!IsCompanionExtension(file))
+            if (!IsCompanionExtension(file) || separate.Contains(file))
                 continue;
             var folder = Path.GetDirectoryName(file)!;
             var inSubFolder = Services.CompanionFilePlacer.IsSubFolderName(Path.GetFileName(folder));
@@ -379,6 +381,17 @@ public sealed class MisplacedVideoMover
         }
     }
 
+    /// <summary>
+    /// The files that belong to a video: those found by its name (<see cref="CompanionFiles(string)"/>) and those the
+    /// library recorded because they have a name or folder of their own (<see cref="SeparateFiles"/>).
+    /// </summary>
+    internal static IReadOnlyList<string> CompanionFiles(Models.Data.Video video)
+    {
+        var files = string.IsNullOrEmpty(video.FilePath) ? [] : CompanionFiles(video.FilePath).ToList();
+        files.AddRange(SeparateFiles.OnDisk(video).Where(f => !files.Any(known => AppPaths.SamePath(known, f))).ToList());
+        return files;
+    }
+
     internal const string DriveUnavailable = "its folder's drive is not available";
 
     /// <returns>Null when moved, otherwise why not.</returns>
@@ -407,6 +420,7 @@ public sealed class MisplacedVideoMover
             return $"its file is missing ({video.FilePath})";
 
         var videoFolder = Path.GetDirectoryName(video.FilePath)!;
+        var shared = await SeparateFiles.SharedAsync(context, video, cancellationToken);
         var moves = new List<(string From, string To, Action<string> Save)>
         {
             (video.FilePath, Destination(video.FilePath, videoFolder, item.TargetFolder), path => video.FilePath = path)
@@ -417,7 +431,7 @@ public sealed class MisplacedVideoMover
         foreach (var subtitle in video.SubtitleFiles)
             AddIfPresent(subtitle.FilePath, path => subtitle.FilePath = path);
         // Thumbnails, subtitles and info files written next to it that the library did not record
-        foreach (var companion in CompanionFiles(video.FilePath))
+        foreach (var companion in CompanionFiles(video))
             AddIfPresent(companion, _ => { });
 
         var taken = moves.FirstOrDefault(m => File.Exists(m.To));
@@ -437,6 +451,7 @@ public sealed class MisplacedVideoMover
             }
 
             // The library keeps track of every thumbnail, subtitle and info file that moved with it
+            SeparateFiles.Follow(video, done);
             RecordCompanions(video, done.Select(d => d.To).Where(to => !string.Equals(to, video.FilePath, StringComparison.OrdinalIgnoreCase)));
 
             // The channel downloads into this folder from now on
@@ -474,7 +489,7 @@ public sealed class MisplacedVideoMover
 
         void AddIfPresent(string? path, Action<string> save)
         {
-            if (!string.IsNullOrEmpty(path) && File.Exists(path) &&
+            if (!string.IsNullOrEmpty(path) && File.Exists(path) && !SeparateFiles.StaysWhenMoved(video, path, videoFolder, shared) &&
                 !moves.Any(m => string.Equals(m.From, path, StringComparison.OrdinalIgnoreCase)))
                 moves.Add((path, Destination(path, videoFolder, item.TargetFolder), save));
         }

@@ -131,4 +131,35 @@ public sealed class SubscriptionConversionTests : IDisposable
         (await _service.ConvertChannelToPlaylistAsync(9999)).Success.Should().BeFalse();
         (await _service.ConvertPlaylistToChannelAsync(9999)).Success.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Convert_ShouldKeepWhatWasDownloadedWithoutALibraryRow(bool targetExists)
+    {
+        const string address = "https://www.youtube.com/playlist?list=PLnoadds";
+        int channelId;
+        await using (var ctx = _factory.CreateDbContext())
+        {
+            var channel = new Channel { Url = address, Name = "Files only", DontAddVideos = true, CreatedAt = DateTime.UtcNow };
+            ctx.UnlistedDownloads.AddRange(
+                new UnlistedDownload { Url = "https://youtu.be/a", Channel = channel },
+                new UnlistedDownload { Url = "https://youtu.be/b", Channel = channel });
+            if (targetExists)
+                ctx.UnlistedDownloads.Add(new UnlistedDownload { Url = "https://youtu.be/a", Playlist = new Playlist { Url = address, Name = "There before", CreatedAt = DateTime.UtcNow } });
+            await ctx.SaveChangesAsync();
+            channelId = channel.Id;
+        }
+
+        async Task<object[]> SavedAsync() => await _factory.CreateDbContext().UnlistedDownloads.OrderBy(d => d.Url)
+            .Select(d => (object)new { d.Url, d.ChannelId, d.PlaylistId }).ToArrayAsync();
+
+        var playlist = await _service.ConvertChannelToPlaylistAsync(channelId);
+        (await SavedAsync()).Should().BeEquivalentTo(new[] { "https://youtu.be/a", "https://youtu.be/b" }
+            .Select(url => new { Url = url, ChannelId = (int?)null, PlaylistId = (int?)playlist.TargetId }));
+
+        var back = await _service.ConvertPlaylistToChannelAsync(playlist.TargetId);
+        (await SavedAsync()).Should().BeEquivalentTo(new[] { "https://youtu.be/a", "https://youtu.be/b" }
+            .Select(url => new { Url = url, ChannelId = (int?)back.TargetId, PlaylistId = (int?)null }));
+    }
 }

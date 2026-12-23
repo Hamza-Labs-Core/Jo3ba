@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
@@ -53,5 +54,27 @@ public partial class VideoRepository
             DownloadedAt = DateTime.UtcNow
         });
         await context.SaveChangesAsync();
+    }
+
+    public async Task SaveUnlistedLeftOutAsync(string url, CustomDownload set, bool lookAgain, DateTime utcNow)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var mark = await context.UnlistedLeftOuts.FindAsync(set.Id, url);
+        if (mark == null)
+            context.UnlistedLeftOuts.Add(mark = new UnlistedLeftOut { CustomDownloadId = set.Id, Url = url });
+        mark.Filters = CustomDownloads.FilterKey(set);
+        mark.LookAgain = lookAgain;
+        mark.LeftOutAt = utcNow;
+        await context.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(CustomDownload set, DateTime utcNow)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var (setId, filters, due) = (set.Id, CustomDownloads.FilterKey(set), utcNow - LookAgainAfter);
+        return (await context.UnlistedLeftOuts.AsNoTracking()
+            .Where(m => m.CustomDownloadId == setId && m.Filters == filters && (!m.LookAgain || m.LeftOutAt > due))
+            .Select(m => m.Url)
+            .ToListAsync()).ToHashSet(StringComparer.Ordinal);
     }
 }

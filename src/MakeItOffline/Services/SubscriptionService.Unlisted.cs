@@ -43,16 +43,25 @@ public partial class SubscriptionService
     /// Whether the check of all subscriptions leaves it out: it adds no videos to the library, and nothing downloads
     /// what the check would find.
     /// </summary>
-    private bool LeavesOutUnlisted(FolderSwitches switches, Channel? channel, Playlist? playlist)
+    private async Task<bool> LeavesOutUnlistedAsync(FolderSwitches switches, Channel? channel, Playlist? playlist)
     {
         var (unlisted, downloads, name) = channel != null
             ? (switches.AddsNoVideos(channel), channel.AutoDownload, channel.Name)
             : (switches.AddsNoVideos(playlist!), playlist!.AutoDownload, playlist.Name);
-        if (!unlisted || downloads)
+        if (!unlisted || downloads || await RuleDownloadsFromAsync(channel, playlist))
             return false;
-        _logger.LogInformation("Check of all subscriptions skips {Name}: it adds no videos to the library, and auto-download is off", name);
+        _logger.LogInformation("Check of all subscriptions skips {Name}: it adds no videos to the library, auto-download is off, and no rule downloads from it", name);
         return true;
     }
+
+    public async Task<bool> RuleDownloadsFromAsync(Channel? channel, Playlist? playlist) =>
+        _rules != null && (await _rules.GetEnabledAsync()).Any(rule => RuleEvaluator.CanDownloadFrom(rule, channel, playlist));
+
+    public async Task<bool> RuleDownloadsFromAsync(int? channelId, int? playlistId) => _rules != null && await RuleDownloadsFromAsync(
+        channelId is int channel ? await _channelRepository.GetByIdAsync(channel) : null,
+        playlistId is int playlist ? await _playlistRepository.GetByIdAsync(playlist) : null);
+
+    public Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(CustomDownload set) => _videoRepository.GetUnlistedLeftOutAsync(set, DateTime.UtcNow);
 
     /// <summary>
     /// Lists a channel or playlist that adds no videos to the library. The found videos are not saved and say where
@@ -87,7 +96,7 @@ public partial class SubscriptionService
         {
             cancellationToken.ThrowIfCancellationRequested();
             Log($"Listing {name}. Its videos are not added to the library.");
-            command ??= new CheckCommandLog(line => { output?.Invoke(line); result.ToolOutput.Add(line); });
+            command ??= new CheckCommandLog(line => { output?.Invoke(line); result.ToolOutput.Add(line); }, _settings);
             var range = channel != null ? PlaylistRange.For(channel) : PlaylistRange.For(playlist!);
             var route = channel != null ? channel.VpnRoute : playlist!.VpnRoute;
             RunResult<VideoData> fetched;

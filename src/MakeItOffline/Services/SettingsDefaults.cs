@@ -182,6 +182,17 @@ public static class SettingsDefaults
                 settings.LogDownloaderErrors = defaults.LogDownloaderErrors;
                 settings.LogDownloaderMetadata = defaults.LogDownloaderMetadata;
                 settings.LogDownloaderProgress = defaults.LogDownloaderProgress;
+                settings.LogDownloaderFullCommands = defaults.LogDownloaderFullCommands;
+                settings.LogDownloaderFullOutput = defaults.LogDownloaderFullOutput;
+                settings.LogDownloaderFullErrors = defaults.LogDownloaderFullErrors;
+                settings.LogDownloaderLeaveOutJson = defaults.LogDownloaderLeaveOutJson;
+                settings.LogDownloaderLeaveOutProgress = defaults.LogDownloaderLeaveOutProgress;
+                settings.TerminalCommands = defaults.TerminalCommands;
+                settings.TerminalOutput = defaults.TerminalOutput;
+                settings.TerminalCheckErrors = defaults.TerminalCheckErrors;
+                settings.TerminalDownloadErrors = defaults.TerminalDownloadErrors;
+                settings.TerminalLeaveOutJson = defaults.TerminalLeaveOutJson;
+                settings.TerminalLeaveOutProgress = defaults.TerminalLeaveOutProgress;
                 settings.Splunk = defaults.Splunk;
                 settings.Download = Change(settings.Download, download => download.SponsorBlockApiUrl = defaults.Download.SponsorBlockApiUrl);
                 break;

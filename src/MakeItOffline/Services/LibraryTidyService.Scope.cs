@@ -28,52 +28,36 @@ public sealed partial class LibraryTidyService
     /// What the library's other videos have on disk while one channel, playlist or library folder is tidied: sources
     /// can share a folder, and a file that is (also) another video's is left alone.
     /// </summary>
-    private sealed class OtherVideos
+    internal sealed class OtherVideos
     {
-        private readonly HashSet<string> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly IReadOnlySet<string> _files;
 
-        /// <summary>The other videos' files without their extension: the files saved with them have the same name.</summary>
-        private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The other videos' names without their extension, by folder: the files saved with them have the same name.</summary>
+        private readonly Dictionary<string, HashSet<string>> _names = new(StringComparer.OrdinalIgnoreCase);
 
-        public void Add(string? videoFile, params string?[] saved)
+        /// <param name="files">Every file they have, with its full path.</param>
+        /// <param name="videoFiles">Those that are the video itself, finished or not.</param>
+        public OtherVideos(IReadOnlySet<string> files, IEnumerable<string> videoFiles)
         {
-            if (FullPath(videoFile) is { } video)
+            _files = files;
+            foreach (var file in videoFiles)
             {
-                _files.Add(video);
-                _names.Add(WithoutExtension(video));
-            }
-
-            foreach (var file in saved)
-            {
-                if (FullPath(file) is { } full)
-                    _files.Add(full);
+                var folder = Path.GetDirectoryName(file) ?? string.Empty;
+                if (!_names.TryGetValue(folder, out var names))
+                    _names[folder] = names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                names.Add(Path.GetFileNameWithoutExtension(file));
             }
         }
 
         /// <summary>Whether what is saved with this video file can be another video's as well.</summary>
-        public bool ShareNameWith(string videoFile) => FullPath(videoFile) is not { } full || _names.Contains(WithoutExtension(full));
+        public bool ShareNameWith(string videoFile) => NamesIn(Path.GetDirectoryName(videoFile)).Contains(Path.GetFileNameWithoutExtension(videoFile));
 
-        public bool Use(string file) => FullPath(file) is not { } full || _files.Contains(full);
+        public bool Use(string file) => _files.Contains(file);
 
         /// <summary>The names of the other videos of a folder, also of those whose file is gone.</summary>
-        public IEnumerable<string> NamesIn(string folder) => _names
-            .Where(n => string.Equals(Path.GetDirectoryName(n), folder, StringComparison.OrdinalIgnoreCase))
-            .Select(n => Path.GetFileName(n));
+        public IReadOnlySet<string> NamesIn(string? folder) => _names.TryGetValue(folder ?? string.Empty, out var names) ? names : NoNames;
 
-        private static string WithoutExtension(string path) =>
-            Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Path.GetFileNameWithoutExtension(path));
-
-        private static string? FullPath(string? path)
-        {
-            try
-            {
-                return string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path);
-            }
-            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-            {
-                return null;
-            }
-        }
+        private static readonly HashSet<string> NoNames = [];
     }
 
     /// <summary>The videos of the channel, playlist or library folder; every video without a scope.</summary>
@@ -99,25 +83,52 @@ public sealed partial class LibraryTidyService
     }
 
     /// <summary>What the videos outside the scope have on disk; null without a scope, when there are no others.</summary>
-    private static async Task<OtherVideos?> LoadOthersAsync(MakeItOfflineDbContext context, TidyScope? scope, CancellationToken cancellationToken)
+    private async Task<OtherVideos?> LoadOthersAsync(MakeItOfflineDbContext context, TidyScope? scope, CancellationToken cancellationToken)
     {
         if (scope == null)
             return null;
 
         var own = (await (await VideosOfAsync(context, scope, cancellationToken).ConfigureAwait(false)).Select(v => v.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
-        var others = new OtherVideos();
-        var files = await context.Videos.AsNoTracking()
-            .Where(v => v.FilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.PartialFilePath != null)
-            .Select(v => new { v.Id, v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath })
+        var used = await LibraryVideoRemover.UsedElsewhereAsync(context, own, _downloadFolder(), cancellationToken).ConfigureAwait(false);
+        var videoFiles = await context.Videos.AsNoTracking()
+            .Where(v => v.FilePath != null || v.PartialFilePath != null)
+            .Select(v => new { v.Id, v.FilePath, v.PartialFilePath })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var video in files.Where(v => !own.Contains(v.Id)))
+        return new OtherVideos(used, videoFiles.Where(v => !own.Contains(v.Id))
+            .SelectMany(v => new[] { FullPath(v.FilePath), FullPath(v.PartialFilePath) }).OfType<string>());
+    }
+
+    /// <summary>A path of the library: one that is not a full path is in the download folder.</summary>
+    private string? FullPath(string? stored) => LibraryVideoRemover.FullPath(stored, _downloadFolder());
+
+    /// <summary>
+    /// The files with a name or folder of their own (<see cref="SeparateFiles"/>) that only one video of the library has:
+    /// "cover.%(ext)s" as the thumbnail's name is the same file for every video in the folder.
+    /// </summary>
+    private async Task<HashSet<string>> SeparateFilesOfOneVideoAsync(MakeItOfflineDbContext context, IEnumerable<TidyVideo> videos,
+        CancellationToken cancellationToken)
+    {
+        var separate = videos.SelectMany(v => SeparateFiles.Read(v.SeparateFiles)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (separate.Count == 0)
+            return separate;
+
+        var saved = await context.Videos.AsNoTracking()
+            .Where(v => v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.SeparateFiles != null)
+            .Select(v => new { v.Id, v.ThumbnailFilePath, v.InfoJsonPath, v.SeparateFiles })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var subtitles = await context.SubtitleFiles.AsNoTracking().Select(s => new { s.VideoId, s.FilePath })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var firstVideo = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, stored) in saved
+                     .SelectMany(v => SeparateFiles.Read(v.SeparateFiles).Append(v.ThumbnailFilePath).Append(v.InfoJsonPath).Select(file => (v.Id, file)))
+                     .Concat(subtitles.Select(s => (s.VideoId, (string?)s.FilePath))))
         {
-            others.Add(video.FilePath, video.ThumbnailFilePath, video.InfoJsonPath);
-            others.Add(video.PartialFilePath);
+            if (FullPath(stored) is { } file && separate.Contains(file) && !firstVideo.TryAdd(file, id) && firstVideo[file] != id)
+                separate.Remove(file);
         }
 
-        return others;
+        return separate;
     }
 
     /// <summary>The videos without a web address: nothing to check or download them by. Tartube's "Remove no-URL videos".</summary>

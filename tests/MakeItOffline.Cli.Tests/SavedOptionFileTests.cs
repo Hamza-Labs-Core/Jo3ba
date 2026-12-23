@@ -1,4 +1,7 @@
 using FluentAssertions;
+using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Cli.Tests;
 
@@ -44,6 +47,8 @@ public sealed class SavedOptionFileTests(AppFixture app)
         try
         {
             await app.RunAsync("type", "Name for these options", "Portable H264");
+            await app.RunAsync("set", "expander:More options", "on");
+            await app.RunAsync("set", "checkbox:Rename the thumbnail with the file", "on");
             await app.RunAsync("click", "button:Save options");
             await app.RunAsync("wait", "button:Export saved FFmpeg options");
             await app.RunAsync("pick", path);
@@ -54,7 +59,7 @@ public sealed class SavedOptionFileTests(AppFixture app)
             await app.RunAsync("pick", path);
             await app.RunAsync("click", "button:Import FFmpeg options");
             await app.RunAsync("wait", "button:Delete saved options");
-            app.ReadSettings().FFmpegOptionSets.Should().ContainSingle(s => s.Name == "Portable H264");
+            app.ReadSettings().FFmpegOptionSets.Should().ContainSingle(s => s.Name == "Portable H264" && s.RenameThumbnail);
             await app.RunAsync("click", "button:Delete saved options");
             await app.RunAsync("wait", "button:Delete saved options", "--gone");
         }
@@ -62,6 +67,29 @@ public sealed class SavedOptionFileTests(AppFixture app)
         {
             await app.RunAsync("click", "button:Close convert dialog");
         }
+    }
+
+    [Fact]
+    public async Task Downloads_ImportsWhatTheCustomDownloadNeeds()
+    {
+        var path = Path.Combine(app.Root, "custom-with-profile.json");
+        var profile = new DownloadProfile { Name = "Portable lectures", Format = "mkv", CustomArguments = "--no-mtime --proxy http://example.com" };
+        await File.WriteAllTextAsync(path, SavedOptionFiles.Export(
+            new CustomDownload { Name = "Portable lessons", ProfileId = 1 }, profile.Name, null, profile));
+        await app.RunAsync("home");
+        await app.RunAsync("open", "settings", "Downloads");
+        await app.RunAsync("pick", path);
+        await app.RunAsync("click", "button:Import a custom download");
+        await app.RunAsync("wait", "Custom download name");
+        var text = await app.RunAsync("text");
+        text.Should().Contain("“Portable lectures” was added").And.Contain("--proxy");
+        await app.RunAsync("click", "button:Remove this custom download");
+        await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+        await app.RunAsync("open", "settings", "Quality & formats");
+        await app.RunAsync("wait", "#ProfilesList >> row:Portable lectures");
+        await app.RunAsync("click", "#ProfilesList >> row:Portable lectures >> button:Delete Portable lectures");
+        await app.RunAsync("wait", "#ProfilesList >> row:Portable lectures", "--gone");
+        await app.RunAsync("home");
     }
 
     [Fact]

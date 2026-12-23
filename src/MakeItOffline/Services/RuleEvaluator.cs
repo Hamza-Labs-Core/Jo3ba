@@ -60,6 +60,21 @@ public static class RuleEvaluator
         return new RuleResult(false, unknown == null ? null : FieldName(unknown.Type));
     }
 
+    /// <summary>
+    /// Whether the rule downloads, and can match a video of this channel or playlist: its other conditions are only
+    /// known once the videos are.
+    /// </summary>
+    public static bool CanDownloadFrom(DownloadRule rule, Channel? channel, Playlist? playlist)
+    {
+        var conditions = rule.GetConditions();
+        if (!rule.IsEnabled || conditions.Count == 0 || rule.GetActions().Effect != RuleEffect.Download)
+            return false;
+        var scope = conditions.Where(c => c.Type == RuleConditionType.ChannelIs).ToList();
+        var video = new Video { Url = string.Empty, Title = string.Empty, ChannelId = channel?.Id ?? playlist?.ChannelId };
+        var context = new RuleContext(channel?.Id, playlist?.Id, DateTime.UtcNow, FoundByCheck: true);
+        return scope.Count == 0 || scope.Any(c => InScope(c, video, context));
+    }
+
     /// <summary>The data a condition needs, as said when it is missing.</summary>
     public static string FieldName(RuleConditionType type) => type switch
     {

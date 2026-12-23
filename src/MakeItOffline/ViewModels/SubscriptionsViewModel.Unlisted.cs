@@ -59,10 +59,25 @@ public partial class SubscriptionsViewModel
     private static CheckTrigger DownloadTrigger(bool download, bool addsNoVideos) =>
         download && addsNoVideos ? CheckTrigger.UserDownload : CheckTrigger.User;
 
-    /// <summary>A check of many leaves out what adds no videos to the library, as it does with "Don't check".</summary>
-    private void LeaveOutUnlisted(FolderSwitches switches, List<Channel> channels, List<Playlist> playlists)
+    /// <summary>
+    /// A check of many leaves out what adds no videos to the library, as it does with "Don't check", unless a download
+    /// rule can queue its videos.
+    /// </summary>
+    private async Task LeaveOutUnlistedAsync(FolderSwitches switches, List<Channel> channels, List<Playlist> playlists)
     {
-        var left = channels.RemoveAll(switches.AddsNoVideos) + playlists.RemoveAll(switches.AddsNoVideos);
+        var left = 0;
+        foreach (var channel in channels.Where(switches.AddsNoVideos).ToList())
+        {
+            if (!await _subscriptionService.RuleDownloadsFromAsync(channel.Id, null))
+                left += channels.Remove(channel) ? 1 : 0;
+        }
+
+        foreach (var playlist in playlists.Where(switches.AddsNoVideos).ToList())
+        {
+            if (!await _subscriptionService.RuleDownloadsFromAsync(null, playlist.Id))
+                left += playlists.Remove(playlist) ? 1 : 0;
+        }
+
         if (left > 0)
             _logger.LogInformation("Check of subscriptions leaves out {Count} that add no videos to the library", left);
     }

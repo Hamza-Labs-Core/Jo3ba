@@ -626,7 +626,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             channel.PropertyChanged -= RowChanged;
             Channels.Remove(channel);
             ApplySearchFilter();
-            await LoadStatsAsync();
+            // Rows read before the removal, or swapped in since the row was picked, would bring it back
+            await RefreshAsync();
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionRemoved,
                 new { Type = "Channel", Id = channel.Id, Name = channel.Name });
         }
@@ -653,7 +654,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             playlist.PropertyChanged -= RowChanged;
             Playlists.Remove(playlist);
             ApplySearchFilter();
-            await LoadStatsAsync();
+            // Rows read before the removal, or swapped in since the row was picked, would bring it back
+            await RefreshAsync();
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionRemoved,
                 new { Type = "Playlist", Id = playlist.Id, Name = playlist.Name });
         }
@@ -765,7 +767,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
             }
 
             ApplySearchFilter();
-            await LoadStatsAsync();
+            // Rows read before the removal, or swapped in since the row was picked, would bring it back
+            await RefreshAsync();
         }
         catch (Exception ex)
         {
@@ -2075,7 +2078,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger, switches.NoChecks);
         playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger, switches.NoChecks);
         if (!download)
-            LeaveOutUnlisted(switches, channelsList, playlistsList);
+            await LeaveOutUnlistedAsync(switches, channelsList, playlistsList);
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));

@@ -13,14 +13,16 @@ internal sealed record PlayerTrackLabels(string? MainLanguage, string[] DubLangu
 {
     private sealed record DownloadInfo([property: JsonPropertyName("language")] string? Language);
 
-    internal static PlayerTrackLabels Read(string videoPath, IReadOnlyList<string> dubs)
+    internal static PlayerTrackLabels Read(string videoPath, IReadOnlyList<string> dubs, IReadOnlyList<string>? separate = null)
     {
         var languages = dubs.Select(path => Path.GetExtension(Path.GetFileNameWithoutExtension(path)).TrimStart('.')).ToArray();
         string? main = null;
         try
         {
             // Next to the video, or in its .data sub-folder (Settings → Downloads → Saved with each video)
-            var infoPath = CompanionFilePlacer.FindInfoJson(videoPath) ?? Path.ChangeExtension(videoPath, ".info.json");
+            var infoPath = CompanionFilePlacer.FindInfoJson(videoPath)
+                ?? separate?.FirstOrDefault(f => CompanionFilePlacer.KindOf(f) == CompanionFilePlacer.Kind.InfoJson && File.Exists(f))
+                ?? Path.ChangeExtension(videoPath, ".info.json");
             var info = new FileInfo(infoPath);
             if (info.Exists && info.Length > 0)
             {

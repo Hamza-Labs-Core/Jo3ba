@@ -22,8 +22,9 @@ internal sealed class VideoFileMover
     /// <paramref name="video"/> (not saved). What was moved is added to <paramref name="done"/>, also when a move
     /// fails, so that the caller can put it back (<see cref="PutBack"/>).
     /// </summary>
+    /// <param name="shared">The files another video also has (<see cref="SeparateFiles.SharedAsync"/>): they stay.</param>
     /// <returns>Null when moved, otherwise why not.</returns>
-    public string? MoveFiles(Video video, string targetFolder, List<(string From, string To)> done)
+    public string? MoveFiles(Video video, string targetFolder, List<(string From, string To)> done, IReadOnlyList<string> shared)
     {
         var videoFolder = Path.GetDirectoryName(video.FilePath!)!;
         var moves = new List<(string From, string To, Action<string> Save)>
@@ -35,7 +36,7 @@ internal sealed class VideoFileMover
         AddIfPresent(video.PartialFilePath, path => video.PartialFilePath = path);
         foreach (var subtitle in video.SubtitleFiles)
             AddIfPresent(subtitle.FilePath, path => subtitle.FilePath = path);
-        foreach (var companion in MisplacedVideoMover.CompanionFiles(video.FilePath!))
+        foreach (var companion in MisplacedVideoMover.CompanionFiles(video))
             AddIfPresent(companion, _ => { });
 
         var taken = moves.FirstOrDefault(m => File.Exists(m.To));
@@ -51,13 +52,14 @@ internal sealed class VideoFileMover
             _logger.LogInformation("Moved {From} to {To}", from, to);
         }
 
+        SeparateFiles.Follow(video, done);
         MisplacedVideoMover.RecordCompanions(video,
             done.Select(d => d.To).Where(to => !AppPaths.SamePath(to, video.FilePath!)));
         return null;
 
         void AddIfPresent(string? path, Action<string> save)
         {
-            if (!string.IsNullOrEmpty(path) && File.Exists(path) &&
+            if (!string.IsNullOrEmpty(path) && File.Exists(path) && !SeparateFiles.StaysWhenMoved(video, path, videoFolder, shared) &&
                 !moves.Any(m => AppPaths.SamePath(m.From, path)))
                 moves.Add((path, MisplacedVideoMover.Destination(path, videoFolder, targetFolder), save));
         }

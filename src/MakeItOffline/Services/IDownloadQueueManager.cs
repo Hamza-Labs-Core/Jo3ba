@@ -50,6 +50,9 @@ public interface IDownloadQueueManager
     /// </summary>
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<string> urls, string? vpnRoute, BatchLimits limits);
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits);
+
+    /// <summary>The same, with <paramref name="addFirst"/> adding recordings to the batch before the videos.</summary>
+    Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst);
     Task RemoveFromQueueAsync(Guid queueId);
     Task RemoveBatchFromQueueAsync(IEnumerable<Guid> queueIds);
 
@@ -99,6 +102,9 @@ public interface IDownloadQueueManager
     /// the stream is being downloaded already.
     /// </summary>
     Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt);
+
+    /// <summary>The same with a profile, or in a batch: it counts towards the batch's limits and has its speed limit and priority.</summary>
+    Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt, RecordingChoices choices);
 
     /// <summary>Ends a recording and keeps what was recorded as a playable file. Cancel discards it instead.</summary>
     Task StopRecordingAsync(Guid queueId);

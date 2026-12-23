@@ -55,6 +55,42 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
             await app.RunAsync("home");
         }
+
+        // After the summaries: the log is one file for the whole app, and the full text has addresses
+        await CheckFullTextAsync();
+    }
+
+    /// <summary>The downloader log keeps the full command while the terminal leaves commands out.</summary>
+    private async Task CheckFullTextAsync()
+    {
+        const string id = "logfull0001";
+        const string commands = "Full commands";
+        const string shown = "Show commands";
+        await InitializeAsync();
+        await app.RunAsync("open", "settings", "Advanced");
+        try
+        {
+            await app.RunAsync("set", commands, "on");
+            await app.RunAsync("set", shown, "off");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            app.ReadSettings().LogDownloaderFullCommands.Should().BeTrue();
+            app.ReadSettings().TerminalCommands.Should().BeFalse();
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "tab:Downloads");
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+            await WaitForStatusAsync(id, "Complete");
+            Avalonia.Services.AppLog.ReadLatest(kind: Avalonia.Services.LogKind.Downloader, folder: Path.Combine(app.Root, "Local", "Jo3ba", "logs"))
+                .Should().Contain("[command] > yt-dlp").And.Contain(id);
+        }
+        finally
+        {
+            await app.RunAsync("open", "settings", "Advanced");
+            await app.RunAsync("set", commands, "off");
+            await app.RunAsync("set", shown, "on");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            await app.RunAsync("home");
+        }
     }
 
     private async Task AddAsync(params string[] ids)
@@ -140,6 +176,8 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
             Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
 
             await app.RunAsync("open", "library");
+            // The library keeps what it showed last, and this video has no file
+            await app.RunAsync("set", "Show", "All Videos");
             await app.RunAsync("type", "#SearchBox", "comments:\"fake comment\"");
             await app.RunAsync("wait", $"row:Fake video {id}");
             await app.RunAsync("menu", $"row:Fake video {id}", "Comments…");
@@ -537,7 +575,7 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     {
         await app.RunAsync("set", "Concurrent downloads", "5");
         (await app.RunAsync("get", "Concurrent downloads")).Should().Be("5");
-        (await app.FailAsync("set", "Concurrent downloads", "50")).Should().Contain("outside 1 to 10");
+        (await app.FailAsync("set", "Concurrent downloads", "50")).Should().Contain("outside 1 to 32");
         await app.RunAsync("set", "Concurrent downloads", "3");
     }
 

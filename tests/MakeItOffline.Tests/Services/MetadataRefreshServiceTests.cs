@@ -124,6 +124,29 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AThumbnailWithAFolderOfItsOwn_ShouldBeReplacedThereAndRecorded()
+    {
+        var video = await AddDownloadedAsync("Old title");
+        var art = Path.Combine(_folder, "art", "abc");
+        Directory.CreateDirectory(Path.GetDirectoryName(art)!);
+        File.WriteAllText(art + ".webp", "old");
+        video.SeparateFiles = art + ".webp";
+        await _videos.UpdateAsync(video);
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            File.WriteAllText(art + ".jpg", "new");
+            return Task.FromResult(new RunResult<string>(true, [], string.Empty));
+        };
+
+        (await Service().RefreshAsync([video.Id], "Old title")).Refreshed.Should().Be(1);
+
+        _runner.DownloadCalls.Single().Options!.ToString().Should().Contain($"thumbnail:{art}.%(ext)s");
+        var saved = (await _videos.GetByIdAsync(video.Id))!;
+        saved.ThumbnailFilePath.Should().Be(art + ".jpg");
+        SeparateFiles.Read(saved.SeparateFiles).Should().Contain(art + ".jpg");
+    }
+
+    [Fact]
     public async Task Refresh_ShouldUpdateTheFieldsAndKeepTheFileNameAfterATitleChange()
     {
         var video = await AddDownloadedAsync("Old title");

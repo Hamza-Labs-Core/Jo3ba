@@ -33,12 +33,13 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
     private string? _template;
 
     private Dictionary<string, string> _types = new();
-    public IReadOnlyList<string> TypeNames { get; } = FileTypeNames.Types.Select(FileTypeNames.Label).ToList();
+    private Dictionary<string, string> _folders = new();
+    public IReadOnlyList<string> TypeNames { get; } = FileTypeNames.FolderTypes.Select(FileTypeNames.Label).ToList();
 
     [ObservableProperty]
     private int _typeIndex;
 
-    private string SelectedType => FileTypeNames.Types[Math.Clamp(TypeIndex, 0, TypeNames.Count - 1)];
+    private string SelectedType => FileTypeNames.FolderTypes[Math.Clamp(TypeIndex, 0, TypeNames.Count - 1)];
 
     public string? TypeTemplate
     {
@@ -56,7 +57,31 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
         }
     }
 
-    public string TypeHint => SelectedType == "chapter" ? "%(section_number)03d %(section_title)s.%(ext)s"
+    /// <summary>Unfinished downloads have a folder, but no name of their own.</summary>
+    public bool CanNameType => SelectedType != FileTypeNames.Temporary;
+
+    /// <summary>The selected type's folder: a sub-folder of the video's folder or a full path; empty is the video's folder.</summary>
+    public string? TypeFolder
+    {
+        get => _folders.GetValueOrDefault(SelectedType);
+        set
+        {
+            if (TypeIndex < 0 || value == TypeFolder)
+                return;
+            if (string.IsNullOrWhiteSpace(value))
+                _folders.Remove(SelectedType);
+            else
+                _folders[SelectedType] = value;
+            OnPropertyChanged();
+            Changed();
+        }
+    }
+
+    /// <summary>The templates by type are whole names, without the video's name in front.</summary>
+    [ObservableProperty]
+    private bool _exactTypeNames;
+
+    public string TypeHint => !CanNameType ? "" : SelectedType == "chapter" ? "%(section_number)03d %(section_title)s.%(ext)s"
         : FileTypeNames.IsCompanion(SelectedType) ? "%(id)s.%(ext)s" : "%(playlist_title)s.%(ext)s";
 
     public string TypePreview
@@ -64,9 +89,13 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
         get
         {
             var rules = ToRules();
-            if (string.IsNullOrWhiteSpace(TypeTemplate) || FileNameTemplate.ValidateRules(rules) != null)
+            if ((string.IsNullOrWhiteSpace(TypeTemplate) && string.IsNullOrWhiteSpace(TypeFolder)) || FileNameTemplate.ValidateRules(rules) != null)
                 return "";
-            rules.Template = FileTypeNames.Output(SelectedType, TypeTemplate.Trim(), rules.EffectiveTemplate);
+            var folder = TypeFolder?.Trim() ?? "";
+            if (!CanNameType)
+                return folder;
+            if (!string.IsNullOrWhiteSpace(TypeTemplate))
+                rules.Template = FileTypeNames.Output(SelectedType, TypeTemplate.Trim(), rules.EffectiveTemplate, rules.ExactTypeNames);
             var ext = SelectedType switch
             {
                 "subtitle" => "en.srt",
@@ -76,13 +105,15 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
                 "annotation" => "annotations.xml",
                 _ => Extension
             };
-            return FileNameTemplate.Preview(rules, ext);
+            return System.IO.Path.Combine(folder, FileNameTemplate.Preview(rules, ext));
         }
     }
 
     partial void OnTypeIndexChanged(int value)
     {
         OnPropertyChanged(nameof(TypeTemplate));
+        OnPropertyChanged(nameof(TypeFolder));
+        OnPropertyChanged(nameof(CanNameType));
         OnPropertyChanged(nameof(TypeHint));
         OnPropertyChanged(nameof(TypePreview));
     }
@@ -131,6 +162,8 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
     {
         Template = Template,
         TypeTemplates = _types,
+        TypeFolders = _folders,
+        ExactTypeNames = ExactTypeNames,
         RestrictToAscii = RestrictToAscii,
         WindowsSafe = WindowsSafe,
         MaxLength = MaxLength is { } length && length > 0 ? (int)Math.Min(length, int.MaxValue) : null,
@@ -146,8 +179,11 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
         {
             Template = rules?.Template;
             _types = rules?.NormalizedTemplates() ?? new();
-            TypeIndex = Math.Max(0, Array.FindIndex(FileTypeNames.Types, _types.ContainsKey));
+            _folders = rules?.NormalizedFolders() ?? new();
+            ExactTypeNames = rules?.ExactTypeNames ?? false;
+            TypeIndex = Math.Max(0, Array.FindIndex(FileTypeNames.FolderTypes, type => _types.ContainsKey(type) || _folders.ContainsKey(type)));
             OnPropertyChanged(nameof(TypeTemplate));
+            OnPropertyChanged(nameof(TypeFolder));
             RestrictToAscii = rules?.RestrictToAscii ?? false;
             WindowsSafe = rules?.WindowsSafe ?? false;
             MaxLength = rules?.MaxLength is > 0 ? rules.MaxLength : null;
@@ -172,6 +208,8 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
     }
 
     partial void OnTemplateChanged(string? value) => Changed();
+
+    partial void OnExactTypeNamesChanged(bool value) => Changed();
 
     partial void OnRestrictToAsciiChanged(bool value) => Changed();
 

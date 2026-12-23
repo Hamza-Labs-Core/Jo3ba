@@ -224,6 +224,22 @@ public class SubscriptionSwitchesViewModelTests
     }
 
     [Fact]
+    public async Task CheckAll_ShouldCheckAChannelThatAddsNoVideos_WhenARuleDownloadsFromIt()
+    {
+        var (ruled, other) = (NewChannel(1), NewChannel(2));
+        ruled.DontAddVideos = other.DontAddVideos = true;
+        var playlist = NewPlaylist(4);
+        playlist.DontAddVideos = true;
+        var vm = CreateViewModel([ruled, other], [playlist, NewPlaylist(5)]);
+        _subscriptions.Setup(s => s.RuleDownloadsFromAsync(1, null)).ReturnsAsync(true);
+
+        await vm.CheckAllNowCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().Equal(1);
+        _runner.Playlists.Should().Equal(5);
+    }
+
+    [Fact]
     public async Task ToggleChannelDontCheck_WhenSavingFails_ShouldLeaveItAsItWas()
     {
         var channel = NewChannel(1);
@@ -256,5 +272,33 @@ public class SubscriptionSwitchesViewModelTests
 
         kept.Select(c => c.Id).Should().Equal(2);
         logger.Verify(l => l.LogInformation(It.Is<string>(m => m.Contains("Don't check is on")), It.IsAny<object[]>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARemovedRow_ShouldNotComeBack_WhenTheRowsWereReadAgainMeanwhile(bool stillReading)
+    {
+        var vm = CreateViewModel([], [NewPlaylist(1)]);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        var picked = vm.Playlists.Single();
+        var removed = false;
+        var reading = new TaskCompletionSource<IEnumerable<Playlist>>();
+        _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync())
+            .Returns(() => removed ? Task.FromResult<IEnumerable<Playlist>>([]) : reading.Task);
+        _subscriptions.Setup(s => s.UnsubscribeFromPlaylistAsync(1)).Callback(() => removed = true).Returns(Task.CompletedTask);
+
+        // A download that ends reads the rows again, as other objects
+        var refresh = vm.RefreshCommand.ExecuteAsync(null);
+        if (!stillReading)
+        {
+            reading.SetResult([NewPlaylist(1)]);
+            await refresh;
+        }
+        await vm.UnsubscribePlaylistCommand.ExecuteAsync(picked);
+        reading.TrySetResult([NewPlaylist(1)]);
+        await refresh;
+
+        vm.FilteredPlaylists.Should().BeEmpty();
     }
 }

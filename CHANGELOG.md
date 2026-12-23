@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Always simulate**: a switch on channels, playlists, library folders and videos that makes every download only
+  fetch the details. The queue shows **Checked only** and why.
+- **Settings → Downloads → Keep comments in the database too** (off by default): comments stay readable and searchable
+  when the `.info.json` file is gone.
+- Install or update Streamlink from **Settings → Tools & updates** (Windows). Linux and macOS show how to install it.
+- youtube-dl and yt-dlc can be used as the downloader. Options they lack are left out and named in the download's
+  output.
+- Each file type (thumbnail, subtitles, description and so on) can have its own name and folder, and unfinished
+  downloads can be kept in a folder of their own.
+- **Settings → Advanced → Terminal** chooses what **Queue → Terminal** shows of yt-dlp, and **Downloader log: full text**
+  whether the log keeps its full commands, output and errors.
+- **Convert format…** has the options of Tartube's FFmpeg window under **More options**: thumbnails, GIFs and pictures,
+  merging a video with its audio file, encoder, quality, optimizations, name changes and deleting the original. Saved
+  sets keep, export and import all of them.
+- Custom download files bring their profile and mirror, and importing says what was added, renamed or left out.
+- Custom downloads can leave out, or take only, live and upcoming streams or finished livestreams. Streams that are live
+  when one runs are recorded with its profile.
+- A schedule can run one of your custom downloads, and **Custom download all…** in Subscriptions runs one on every
+  channel and playlist. A running custom download can be stopped.
+- A livestream recording that receives nothing for 3 minutes is ended and saved. **Settings → Subscriptions → End a
+  recording after** changes the time.
+- Up to 32 downloads can run at the same time (10 before).
+- The Library can be sorted by **Database order**.
+- **Settings → General** has switches for nicknames, frames and marks in the Library.
+
+### Changed
+
+- A custom download no longer reads the details of the videos it left out again on every run.
+- Profiles and FFmpeg options from a file are checked more strictly. What is left out or refused is named.
+
+### Fixed
+
+- **Download again** really downloads the video again. The old copy is kept until the new file is in the library, and
+  comes back if the download fails, is cancelled or the app closes.
+- **Stop recording** could lose the sound, or all of a Streamlink recording. Picture and sound are now saved together.
+- A recording that starts again no longer overwrites what was recorded before.
+- Only 4 downloads ran at once, even when more were allowed.
+- The **Convert** button could stay grey after a video was chosen.
+- Cancelling a conversion now stops FFmpeg and removes the unfinished file.
+- Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
+  Jo3ba comes to the front, and changing the setting needs no restart.
+- Cookies, tokens and signed addresses are now hidden in the terminal and in the downloader log.
+- Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
+- A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.
+
 ## [1.0.0-beta.33] - 2026-12-22
 
 ### Added

@@ -49,10 +49,14 @@ public partial class SubscriptionService : ISubscriptionService
         AppSettings settings,
         IVpnGatewayManager? vpnGatewayManager = null,
         IChannelAvatarService? avatarService = null,
-        IFolderRepository? folderRepository = null)
-        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository)
+        IFolderRepository? folderRepository = null,
+        IDownloadRuleRepository? rules = null)
+        : this(channelRepository, playlistRepository, videoRepository, settings, ytDlpRunner: null, vpnGatewayManager, avatarService, folderRepository, rules: rules)
     {
     }
+
+    /// <summary>Asked whether a rule downloads from a source that adds no videos to the library.</summary>
+    private readonly IDownloadRuleRepository? _rules;
 
     /// <inheritdoc/>
     public event EventHandler? DetailsLoaded;
@@ -70,8 +74,10 @@ public partial class SubscriptionService : ISubscriptionService
         IChannelAvatarService? avatarService = null,
         IFolderRepository? folderRepository = null,
         VideoThumbnailSaver? thumbnails = null,
-        LivestreamFeedReader? feeds = null)
+        LivestreamFeedReader? feeds = null,
+        IDownloadRuleRepository? rules = null)
     {
+        _rules = rules;
         _thumbnails = thumbnails ?? new VideoThumbnailSaver(settings, vpnGatewayManager);
         // With a stand-in for yt-dlp (tests) no feed is read from the web unless a reader is given
         _feeds = feeds ?? (ytDlpRunner == null ? new LivestreamFeedReader(_thumbnails) : LivestreamFeedReader.None);
@@ -1607,7 +1613,7 @@ public partial class SubscriptionService : ISubscriptionService
         var result = new ChannelCheckResult();
         var stopwatch = Stopwatch.StartNew();
 
-        var command = new CheckCommandLog(result.ToolOutput.Add);
+        var command = new CheckCommandLog(result.ToolOutput.Add, _settings);
         var channel = await _channelRepository.GetByIdAsync(channelId);
         if (channel != null)
             ShowFirstCommand(channel.Url, channel.VpnRoute, PlaylistRange.For(channel), PlaylistOrders.For(channel), command);
@@ -1637,14 +1643,7 @@ public partial class SubscriptionService : ISubscriptionService
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
-            if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
-            {
-                result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] yt-dlp stderr:");
-                foreach (var line in fetchResult.ErrorOutput)
-                {
-                    result.ToolOutput.Add($"  {line}");
-                }
-            }
+            YtDlpText.ShowCheckErrors(fetchResult.ErrorOutput, _settings, result.ToolOutput.Add);
 
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] yt-dlp result: Success={fetchResult.Success}");
 
@@ -1790,7 +1789,7 @@ public partial class SubscriptionService : ISubscriptionService
 
         void Log(string msg) { output(msg); result.ToolOutput.Add(msg); }
 
-        var command = new CheckCommandLog(Log);
+        var command = new CheckCommandLog(Log, _settings);
         var channel = await _channelRepository.GetByIdAsync(channelId);
         if (channel != null)
             ShowFirstCommand(channel.Url, channel.VpnRoute, PlaylistRange.For(channel), PlaylistOrders.For(channel), command);
@@ -1820,14 +1819,7 @@ public partial class SubscriptionService : ISubscriptionService
             var (fetchResult, starts) = await FetchChannelForCheckAsync(channel, cancellationToken, command);
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
-            if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
-            {
-                Log($"[{DateTime.Now:HH:mm:ss}] yt-dlp stderr:");
-                foreach (var line in fetchResult.ErrorOutput)
-                {
-                    Log($"  {line}");
-                }
-            }
+            YtDlpText.ShowCheckErrors(fetchResult.ErrorOutput, _settings, Log);
 
             Log($"[{DateTime.Now:HH:mm:ss}] yt-dlp result: Success={fetchResult.Success}");
 
@@ -2101,7 +2093,7 @@ public partial class SubscriptionService : ISubscriptionService
         var result = new ChannelCheckResult();
         var stopwatch = Stopwatch.StartNew();
 
-        var command = new CheckCommandLog(result.ToolOutput.Add);
+        var command = new CheckCommandLog(result.ToolOutput.Add, _settings);
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
         if (playlist != null)
             ShowFirstCommand(playlist.Url, playlist.VpnRoute, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), command);
@@ -2132,14 +2124,7 @@ public partial class SubscriptionService : ISubscriptionService
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
             // Log yt-dlp output
-            if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
-            {
-                result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] yt-dlp stderr:");
-                foreach (var line in fetchResult.ErrorOutput)
-                {
-                    result.ToolOutput.Add($"  {line}");
-                }
-            }
+            YtDlpText.ShowCheckErrors(fetchResult.ErrorOutput, _settings, result.ToolOutput.Add);
 
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] yt-dlp result: Success={fetchResult.Success}");
 
@@ -2306,7 +2291,7 @@ public partial class SubscriptionService : ISubscriptionService
 
         void Log(string msg) { output(msg); result.ToolOutput.Add(msg); }
 
-        var command = new CheckCommandLog(Log);
+        var command = new CheckCommandLog(Log, _settings);
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
         if (playlist != null)
             ShowFirstCommand(playlist.Url, playlist.VpnRoute, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), command);
@@ -2338,14 +2323,7 @@ public partial class SubscriptionService : ISubscriptionService
             var fetchResult = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist)), cancellationToken, command);
             result.Warnings = GetCheckWarnings(fetchResult.ErrorOutput);
 
-            if (fetchResult.ErrorOutput != null && fetchResult.ErrorOutput.Length > 0)
-            {
-                Log($"[{DateTime.Now:HH:mm:ss}] yt-dlp stderr:");
-                foreach (var line in fetchResult.ErrorOutput)
-                {
-                    Log($"  {line}");
-                }
-            }
+            YtDlpText.ShowCheckErrors(fetchResult.ErrorOutput, _settings, Log);
 
             Log($"[{DateTime.Now:HH:mm:ss}] yt-dlp result: Success={fetchResult.Success}");
 
@@ -2560,7 +2538,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var channel in channels)
             {
-                if (LeavesOutUnlisted(switches, channel, null))
+                if (await LeavesOutUnlistedAsync(switches, channel, null))
                     continue;
                 var newVideos = await CheckChannelForNewVideosAsync(channel.Id);
                 allNewVideos.AddRange(newVideos);
@@ -2573,7 +2551,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var playlist in playlists)
             {
-                if (LeavesOutUnlisted(switches, null, playlist))
+                if (await LeavesOutUnlistedAsync(switches, null, playlist))
                     continue;
                 var newVideos = await CheckPlaylistForNewVideosAsync(playlist.Id);
                 allNewVideos.AddRange(newVideos);
@@ -2608,6 +2586,12 @@ public partial class SubscriptionService : ISubscriptionService
 
     public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId) =>
         _videoRepository.GetPendingDownloadsAsync(channelId, playlistId);
+
+    public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, CustomDownload set) =>
+        _videoRepository.GetPendingDownloadsAsync(channelId, playlistId, set, DateTime.UtcNow);
+
+    public Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId) =>
+        _videoRepository.GetLiveNowAsync(channelId, playlistId);
 
     public async Task<SubscriptionStats> GetSubscriptionStatsAsync()
     {

@@ -463,6 +463,24 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LiveNow_ShouldListTheStreamsBroadcastingOfAChannelOrPlaylist_WhichPendingLeavesOut()
+    {
+        var channel = new Channel { Name = "Live channel", Url = "live-channel", IsSubscribed = true, VpnRoute = "West" };
+        var list = new Playlist { Name = "Live list", Url = "live-list", IsSubscribed = true };
+        var live = new Video { Channel = channel, Title = "live", Url = "live", LiveStatus = VideoLiveStatus.Live };
+        live.PlaylistVideos.Add(new PlaylistVideo { Playlist = list, Video = live });
+        _context.Videos.AddRange(live,
+            new Video { Channel = channel, Title = "upcoming", Url = "upcoming", LiveStatus = VideoLiveStatus.Upcoming },
+            new Video { Channel = channel, Title = "ended", Url = "ended", LiveStatus = VideoLiveStatus.WasLive },
+            new Video { Channel = channel, Title = "refused", Url = "refused", LiveStatus = VideoLiveStatus.Live, DontDownload = true });
+        await _context.SaveChangesAsync();
+
+        (await _service.GetLiveNowAsync(channel.Id, null)).Should().ContainSingle(v => v.Url == "live" && v.Channel!.VpnRoute == "West");
+        (await _service.GetLiveNowAsync(null, list.Id)).Select(v => v.Url).Should().Equal("live");
+        (await _service.GetPendingDownloadsAsync(channel.Id, null)).Select(v => v.Url).Should().Equal("ended");
+    }
+
+    [Fact]
     public async Task PendingDownloads_OfAllSubscriptions_ShouldLeaveOutDontDownload()
     {
         var off = new Channel { Name = "Off", Url = "off", IsSubscribed = true, DontDownload = true };

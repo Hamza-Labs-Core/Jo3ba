@@ -742,7 +742,9 @@ public class VideoPlayerService : IVideoPlayerService
 
             var previous = _currentMedia;
             _currentMedia = new Media(_libVLC, ToVlcPath(fullPath), FromType.FromPath);
-            foreach (var subtitle in FindSubtitleFiles(fullPath))
+            var separate = SeparateFiles;
+            SeparateFiles = [];
+            foreach (var subtitle in FindSubtitleFiles(fullPath, separate))
             {
                 // Offer companion subtitles without forcing them on when the file opens.
                 _currentMedia.AddSlave(MediaSlaveType.Subtitle, 0, new Uri(subtitle).AbsoluteUri);
@@ -753,7 +755,7 @@ public class VideoPlayerService : IVideoPlayerService
             // on seek. Use avformat for these files only, keeping all dubs selectable.
             if (dubs.Count > 0 && Path.GetExtension(fullPath).ToLowerInvariant() is ".webm" or ".mkv")
                 _currentMedia.AddOption(":demux=avformat,any");
-            _audioMenu = new PlayerAudioMenu(PlayerTrackLabels.Read(fullPath, dubs), dubs);
+            _audioMenu = new PlayerAudioMenu(PlayerTrackLabels.Read(fullPath, dubs, separate), dubs);
 
             if (_mediaPlayer != null)
             {
@@ -800,6 +802,16 @@ public class VideoPlayerService : IVideoPlayerService
     /// </summary>
     internal static IReadOnlyList<string> FindSubtitleFiles(string videoPath) =>
         FindCompanionFiles(videoPath, SubtitleExtensions, requireLanguage: false);
+
+    /// <summary>The same, and the subtitles recorded with a name or folder of their own (<see cref="Data.SeparateFiles"/>).</summary>
+    internal static IReadOnlyList<string> FindSubtitleFiles(string videoPath, IReadOnlyList<string> separate) =>
+        FindSubtitleFiles(videoPath)
+            .Union(separate.Where(f => SubtitleExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase) && File.Exists(f)),
+                StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> SeparateFiles { get; set; } = [];
 
     private static IReadOnlyList<string> FindCompanionFiles(string videoPath, string[] extensions, bool requireLanguage)
     {

@@ -232,8 +232,17 @@ public sealed partial class LibraryTidyService
         var videos = await chosen
             .Where(v => v.FilePath != null && v.FilePath != "")
             .OrderBy(v => v.Id)
-            .Select(v => new TidyVideo(v.Id, v.Title, v.FilePath!, v.ThumbnailFilePath, v.InfoJsonPath, v.DurationSeconds))
+            .Select(v => new TidyVideo(v.Id, v.Title, v.FilePath!, v.ThumbnailFilePath, v.InfoJsonPath, v.DurationSeconds, v.SeparateFiles))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        videos = videos.Select(v => v with
+        {
+            FilePath = FullPath(v.FilePath) ?? v.FilePath,
+            ThumbnailFilePath = FullPath(v.ThumbnailFilePath),
+            InfoJsonPath = FullPath(v.InfoJsonPath),
+            SeparateFiles = SeparateFiles.Map(v.SeparateFiles, FullPath)
+        }).ToList();
+        var separate = await SeparateFilesOfOneVideoAsync(context, videos, cancellationToken).ConfigureAwait(false);
 
         // Paths are compared here, in memory, never in SQL (stored paths can differ in casing and slashes)
         var inside = videos.Where(v => IsInLibrary(v.FilePath, folders)).ToList();
@@ -247,7 +256,7 @@ public sealed partial class LibraryTidyService
                 inside.Count);
         }
 
-        var plan = await Task.Run(() => ScanVideosAsync(inside, others, folders, options, probe, progress, cancellationToken), cancellationToken)
+        var plan = await Task.Run(() => ScanVideosAsync(inside, others, separate, folders, options, probe, progress, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
         if (options.RemoveWithoutAddress)
@@ -286,10 +295,10 @@ public sealed partial class LibraryTidyService
         return null;
     }
 
-    private sealed record TidyVideo(int Id, string Title, string FilePath, string? ThumbnailFilePath, string? InfoJsonPath, int? DurationSeconds);
+    private sealed record TidyVideo(int Id, string Title, string FilePath, string? ThumbnailFilePath, string? InfoJsonPath, int? DurationSeconds, string? SeparateFiles);
 
-    private async Task<List<TidyItem>> ScanVideosAsync(IReadOnlyList<TidyVideo> videos, OtherVideos? others, IReadOnlyList<string> folders,
-        TidyOptions options, IMediaDetailProbe? probe, IProgress<TidyProgress>? progress, CancellationToken cancellationToken)
+    private async Task<List<TidyItem>> ScanVideosAsync(IReadOnlyList<TidyVideo> videos, OtherVideos? others, HashSet<string> separate,
+        IReadOnlyList<string> folders, TidyOptions options, IMediaDetailProbe? probe, IProgress<TidyProgress>? progress, CancellationToken cancellationToken)
     {
         var items = new List<TidyItem>();
         var done = 0;
@@ -304,7 +313,7 @@ public sealed partial class LibraryTidyService
             foreach (var video in group)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await ScanVideoAsync(video, others, group.Key, listing, folders, options, probe, items, cancellationToken).ConfigureAwait(false);
+                await ScanVideoAsync(video, others, group.Key, listing, separate, folders, options, probe, items, cancellationToken).ConfigureAwait(false);
                 progress?.Report(new TidyProgress(++done, videos.Count));
             }
         }
@@ -339,7 +348,7 @@ public sealed partial class LibraryTidyService
         return new FolderListing(true, files, names);
     }
 
-    private async Task ScanVideoAsync(TidyVideo video, OtherVideos? others, string folder, FolderListing listing,
+    private async Task ScanVideoAsync(TidyVideo video, OtherVideos? others, string folder, FolderListing listing, HashSet<string> separate,
         IReadOnlyList<string> folders, TidyOptions options, IMediaDetailProbe? probe, List<TidyItem> items, CancellationToken cancellationToken)
     {
         var path = Path.GetFullPath(video.FilePath);
@@ -357,6 +366,9 @@ public sealed partial class LibraryTidyService
             .Where(f => !string.Equals(f, path, StringComparison.OrdinalIgnoreCase) && MisplacedVideoMover.IsCompanionExtension(f))
             .Where(f => string.Equals(MisplacedVideoMover.OwnerName(Path.GetFileName(f), n => listing.VideoNames.Contains(n) || n == name), name,
                 StringComparison.OrdinalIgnoreCase))
+            // and those with a name or folder of their own, which the library recorded
+            .Union(SeparateFiles.Read(video.SeparateFiles).Where(f => separate.Contains(f) && MisplacedVideoMover.IsCompanionExtension(f) && File.Exists(f)),
+                StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (probe != null && !await IsPlayableAsync(probe, path, video.DurationSeconds, cancellationToken).ConfigureAwait(false))
@@ -495,7 +507,7 @@ public sealed partial class LibraryTidyService
         var own = scope == null
             ? null
             : (await (await VideosOfAsync(context, scope, cancellationToken).ConfigureAwait(false))
-                .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(v => v.Id, v => v.FilePath);
+                .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(v => v.Id, v => FullPath(v.FilePath));
         foreach (var item in changes.Where(i => i.Kind != TidyItemKind.RemoveVideo))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -596,14 +608,16 @@ public sealed partial class LibraryTidyService
     }
 
     /// <summary>The video's record of the file now names where it went, or nothing when it was deleted.</summary>
-    private static async Task FollowAsync(MakeItOfflineDbContext context, TidyItem item, string? newPath, CancellationToken cancellationToken)
+    private async Task FollowAsync(MakeItOfflineDbContext context, TidyItem item, string? newPath, CancellationToken cancellationToken)
     {
         var video = await context.Videos.FindAsync([item.VideoId], cancellationToken).ConfigureAwait(false);
         if (video == null)
             return;
-        if (AppPaths.SameStoredPath(video.ThumbnailFilePath, item.Path))
+        bool IsIt(string? stored) => AppPaths.SameStoredPath(FullPath(stored), item.Path);
+        if (IsIt(video.ThumbnailFilePath))
             video.ThumbnailFilePath = newPath;
-        if (AppPaths.SameStoredPath(video.InfoJsonPath, item.Path))
+        if (IsIt(video.InfoJsonPath))
             video.InfoJsonPath = newPath;
+        video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => IsIt(path) ? newPath : path);
     }
 }

@@ -22,6 +22,6 @@ internal static class UnlistedDownloads
     internal static List<PendingDownload> Pending(IEnumerable<Video> videos, string? route) => videos
         .Where(v => !string.IsNullOrEmpty(v.Url))
         .DistinctBy(v => v.Url)
-        .Select(v => new PendingDownload(v.Url, route, null) { Unlisted = v.Unlisted })
+        .Select(v => new PendingDownload(v.Url, route, null) { Unlisted = v.Unlisted, LiveStatus = v.LiveStatus })
         .ToList();
 }

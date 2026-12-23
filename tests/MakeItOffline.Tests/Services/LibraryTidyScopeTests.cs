@@ -291,4 +291,94 @@ public sealed class LibraryTidyScopeTests : IDisposable
 
         asked.Should().Equal(new TidyScope(TidyScopeKind.Folder, 4, "Top"), new TidyScope(TidyScopeKind.Playlist, 7, "Mix"));
     }
+
+    private Task<Video> AddRecordAsync(string title, int? channelId, Action<Video> change)
+    {
+        var video = new Video { Url = $"https://www.youtube.com/watch?v={Guid.NewGuid():N}", Title = title, ChannelId = channelId, Status = DownloadStatus.Complete, CreatedAt = DateTime.UtcNow };
+        change(video);
+        return AddAsync(video);
+    }
+
+    [Theory]
+    [InlineData("separate file")]
+    [InlineData("separate file with a relative path")]
+    [InlineData("subtitle file")]
+    [InlineData("relative thumbnail")]
+    [InlineData("relative video")]
+    public async Task AFileAnotherVideoRecorded_ShouldBeLeftAlone(string how)
+    {
+        var talks = await AddChannelAsync("talks");
+        var music = await AddChannelAsync("music");
+        await AddVideoAsync("Mine", talks.Id);
+        var cover = Write("cover.jpg");
+        var own = await AddVideoAsync("Talk", talks.Id);
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Id == own.Id).ExecuteUpdateAsync(u => u.SetProperty(v => v.SeparateFiles, cover));
+        var scope = new TidyScope(TidyScopeKind.Channel, talks.Id, "talks");
+        var before = await Service().ScanAsync(DeleteDescriptions, scope: scope);
+        Changed(before).Should().BeEquivalentTo("Mine.description", "Talk.description", "cover.jpg");
+
+        await AddRecordAsync("Song", music.Id, v =>
+        {
+            v.FilePath = how == "relative video" ? "Talk.webm" : Path.Combine(_library, "Song.mp4");
+            v.SeparateFiles = how switch { "separate file" => cover, "separate file with a relative path" => "cover.jpg", _ => null };
+            v.ThumbnailFilePath = how == "relative thumbnail" ? "cover.jpg" : null;
+            if (how == "subtitle file")
+                v.SubtitleFiles.Add(new SubtitleFile { LanguageCode = "en", Format = "vtt", FilePath = cover, Source = "Downloaded" });
+        });
+
+        var after = await Service().ScanAsync(DeleteDescriptions, scope: scope);
+        var applied = await Service().ApplyAsync(before.Items, scope: scope);
+
+        Changed(after).Should().BeEquivalentTo(how == "relative video" ? ["Mine.description"] : ["Mine.description", "Talk.description"]);
+        applied.Problems.Should().NotBeEmpty("the library changed since the scan");
+        Exists("cover.jpg").Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WholeLibrary_ShouldKeepASharedFile_AlsoWhenTheOtherVideosPathIsRelative(bool otherHasAFile)
+    {
+        var cover = Write("cover.jpg");
+        Write("One.mp4");
+        await AddRecordAsync("One", null, v => (v.FilePath, v.SeparateFiles) = (Path.Combine(_library, "One.mp4"), cover));
+        Changed(await Service().ScanAsync(DeleteDescriptions)).Should().Equal("cover.jpg");
+        await AddRecordAsync("Two", null, v => (v.FilePath, v.SeparateFiles) = (otherHasAFile ? "Two.mp4" : null, "cover.jpg"));
+
+        Changed(await Service().ScanAsync(DeleteDescriptions)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVideoWithARelativePath_ShouldBeTidiedInTheDownloadFolder_AndItsRecordFollow(bool scoped)
+    {
+        var talks = await AddChannelAsync("talks");
+        Write("Talk.mp4");
+        Write("Talk.jpg");
+        var video = await AddRecordAsync("Talk", talks.Id, v => (v.FilePath, v.ThumbnailFilePath) = ("Talk.mp4", "Talk.jpg"));
+        var scope = scoped ? new TidyScope(TidyScopeKind.Channel, talks.Id, "talks") : null;
+
+        var plan = await Service().ScanAsync(DeleteDescriptions with { Thumbnails = TidyFileAction.MoveToSubFolder }, scope: scope);
+        var result = await Service().ApplyAsync(plan.Items, scope: scope);
+
+        plan.Outside.Should().Be(0);
+        result.Moved.Should().Be(1);
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.AsNoTracking().SingleAsync(v => v.Id == video.Id)).ThumbnailFilePath.Should().Be(Path.Combine(_library, ".thumbs", "Talk.jpg"));
+    }
+
+    [Fact]
+    public void NamesOfOtherVideos_ShouldBeFoundByFolder_WithoutReadingAllOfThem()
+    {
+        var files = Enumerable.Range(0, 50_000).Select(i => Path.Combine(_library, $"folder {i % 5_000}", $"Video {i}.mp4")).ToHashSet();
+        var others = new LibraryTidyService.OtherVideos(files, files);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var found = Enumerable.Range(0, 5_000).Sum(i => others.NamesIn(Path.Combine(_library, $"folder {i}")).Count());
+
+        found.Should().Be(50_000);
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3), "walking all names for each folder takes far longer");
+    }
 }

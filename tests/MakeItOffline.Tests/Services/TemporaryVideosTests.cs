@@ -348,4 +348,34 @@ public sealed class TemporaryVideosTests : IDisposable
         new AppSettings().EmptyTemporaryOnExit.Should().BeTrue();
         new AppSettings().OpenTemporaryOnExit.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(DownloadStatus.Failed, null, false, true)]
+    [InlineData(DownloadStatus.Queued, null, false, true)]
+    [InlineData(DownloadStatus.Failed, "kept.mp4", false, false)]
+    [InlineData(DownloadStatus.Queued, "kept.mp4", false, false)]
+    [InlineData(DownloadStatus.Complete, "kept.mp4", false, false)]
+    [InlineData(DownloadStatus.Complete, null, false, false)]
+    [InlineData(DownloadStatus.Complete, "gone.mp4", true, true)]
+    public void DownloadTemporarily_ShouldOnlyBeOffered_WithoutAFileOfItsOwn(DownloadStatus status, string? file, bool removed, bool offered)
+    {
+        new Video { Url = "https://example.org/v", Title = "v", Status = status, FilePath = file, FileRemovedAt = removed ? DateTime.UtcNow : null }
+            .CanDownloadTemporarily.Should().Be(offered);
+    }
+
+    [Fact]
+    public async Task EmptyAsync_ShouldForgetTheSeparateFilesThatWereInTheFolder()
+    {
+        var file = MakeFile(Path.Combine(TemporaryFolder, "Talk.mp4"));
+        var inside = MakeFile(Path.Combine(TemporaryFolder, "Covers", "one.jpg"));
+        var outside = MakeFile(Path.Combine(_downloads, "Covers", "one.jpg"));
+        var video = await AddAsync("Talk", file, temporary: true, v =>
+            (v.TemporaryEntry, v.SeparateFiles) = (TemporaryEntry.NotDownloaded, inside + "\n" + outside));
+
+        await _temporary.EmptyAsync();
+
+        (await FindAsync(video.Id))!.SeparateFiles.Should().Be(outside);
+        File.Exists(outside).Should().BeTrue();
+        File.Exists(inside).Should().BeFalse();
+    }
 }

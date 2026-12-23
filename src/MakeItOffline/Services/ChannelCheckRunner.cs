@@ -163,7 +163,9 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         }
 
         if ((dontDownload || !UnlistedDownloads.Downloads(trigger)) &&
-            await _subscriptions.AddsNoVideosAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false))
+            await _subscriptions.AddsNoVideosAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false) &&
+            (dontDownload || trigger == CheckTrigger.CheckOnlySchedule || _rules == null ||
+             !await _subscriptions.RuleDownloadsFromAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false)))
         {
             // As in Tartube: without a library entry to make, a check that downloads nothing has nothing to do
             var why = Loc.T("Subscriptions.NotCheckedAddsNoVideos");

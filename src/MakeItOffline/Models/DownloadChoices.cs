@@ -11,13 +11,15 @@ namespace MakeItOffline.Avalonia.Models;
 /// <param name="AutoSubtitles">Whether a picked language is only auto-generated.</param>
 /// <param name="FileName">The file name, without extension (see <see cref="Services.ChosenFileName"/>); null names the file with the file-name rules.</param>
 /// <param name="CustomDownloadId">The custom download that queued it (<see cref="CustomDownload"/>): its mirror, waits and filters apply.</param>
+/// <param name="IsRedownload">Download a library video again, in place of the copy it has.</param>
 public sealed record DownloadChoices(
     bool IsTemporary = false,
     string? FormatSelector = null,
     string? SubtitleLanguages = null,
     bool AutoSubtitles = false,
     string? FileName = null,
-    string? CustomDownloadId = null)
+    string? CustomDownloadId = null,
+    bool IsRedownload = false)
 {
     /// <summary>The channel or playlist that adds no videos to the library, so the download is only saved to disk; not picked by the user.</summary>
     public UnlistedSource? Unlisted { get; init; }
@@ -26,5 +28,5 @@ public sealed record DownloadChoices(
     public static readonly DownloadChoices None = new();
 
     public bool IsEmpty => !IsTemporary && string.IsNullOrWhiteSpace(FormatSelector) && string.IsNullOrWhiteSpace(SubtitleLanguages) &&
-                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId) && Unlisted == null;
+                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId) && !IsRedownload && Unlisted == null;
 }

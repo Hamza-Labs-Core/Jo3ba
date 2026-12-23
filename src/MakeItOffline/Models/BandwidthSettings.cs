@@ -40,8 +40,8 @@ public partial class BandwidthSettings : ObservableObject
     public const int MinKbps = 64;
     public const int MaxKbps = 102400;
 
-    /// <summary>The most downloads at once the timed limits allow, as Settings → Downloads does.</summary>
-    public const int MaxDownloadsAtOnce = 10;
+    /// <summary>The most downloads at once Settings → Downloads, the queue and the timed limits allow, as in Tartube.</summary>
+    public const int MaxDownloadsAtOnce = 32;
 
     /// <summary>
     /// Enable bandwidth limiting

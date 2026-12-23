@@ -195,7 +195,7 @@ public partial class SubscriptionService
     private OptionSet CreateListingOptions(string? vpnRoute, int max)
     {
         var options = new OptionSet { FlatPlaylist = true };
-        options.AddCustomOption("--playlist-items", $"1:{max}");
+        options.AddCustomOption("--playlist-items", $"1-{max}");
         VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
         return options;
     }

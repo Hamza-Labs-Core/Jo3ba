@@ -20,6 +20,24 @@ public interface ISubscriptionService
 
     Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
 
+    /// <summary>
+    /// The same for a custom download with filters: says which of them it left out before
+    /// (<see cref="PendingDownload.LeftOutBefore"/>), and has the live streams it left out that are due for another look.
+    /// </summary>
+    Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, CustomDownload set);
+
+    /// <summary>
+    /// The addresses of videos without a library row that the custom download, with its filters as they are, left out
+    /// before (<see cref="UnlistedDownloads"/>).
+    /// </summary>
+    Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(CustomDownload set);
+
+    /// <summary>Whether an enabled download rule can queue videos of this channel or playlist, so a check of it downloads.</summary>
+    Task<bool> RuleDownloadsFromAsync(int? channelId, int? playlistId);
+
+    /// <summary>The streams of the channel or playlist that are live now and not downloaded.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
+
     // Channel subscription operations
     Task<Channel> SubscribeToChannelAsync(string url, bool autoDownload = false);
     Task<Channel> SubscribeToChannelAsync(string url, bool autoDownload, string? vpnRoute);

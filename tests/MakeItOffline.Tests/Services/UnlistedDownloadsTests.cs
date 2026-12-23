@@ -347,4 +347,62 @@ public sealed class UnlistedDownloadsTests : IDisposable
         foreach (var items in new[] { first.QueueItems, second.QueueItems })
             items.Should().HaveCount(2).And.OnlyContain(i => i.SkipLibrary && i.Unlisted == source);
     }
+
+    [Fact]
+    public async Task Download_ShouldNotBeWrittenToTheArchive_SoTheLibraryCanHaveItOnceTheSwitchIsOff()
+    {
+        _settings.Download.UseDownloadArchive = true;
+        _settings.Download.DownloadArchivePath = Path.Combine(_folder, "archive.txt");
+
+        await DownloadAsync(new UnlistedSource(await AddAsync(true), null, 1));
+
+        _runner.DownloadCalls.Should().ContainSingle().Which.Options!.ToString().Should().NotContain("--download-archive");
+    }
+
+    public enum RuleKind { AnySource, ThisSource, AnotherSource, Skips, Off }
+
+    [Theory]
+    [InlineData(true, RuleKind.AnySource, true)]
+    [InlineData(true, RuleKind.ThisSource, true)]
+    [InlineData(true, RuleKind.AnotherSource, false)]
+    [InlineData(true, RuleKind.Skips, false)]
+    [InlineData(true, RuleKind.Off, false)]
+    [InlineData(false, RuleKind.ThisSource, true)]
+    [InlineData(false, RuleKind.AnotherSource, false)]
+    public async Task WithoutAutoDownload_ADownloadRuleShouldStillSeeItsVideos(bool channel, RuleKind kind, bool applies)
+    {
+        var id = await AddAsync(channel);
+        await using (var db = _factory.CreateDbContext())
+        {
+            await db.Channels.ExecuteUpdateAsync(u => u.SetProperty(c => c.AutoDownload, false));
+            await db.Playlists.ExecuteUpdateAsync(u => u.SetProperty(p => p.AutoDownload, false));
+        }
+
+        var rules = new DownloadRuleRepository(_factory);
+        var rule = new DownloadRule { Name = "Rule", IsEnabled = kind != RuleKind.Off, ConditionsJson = "[]", ActionsJson = "{}" };
+        rule.SetActions(new RuleAction { Effect = kind == RuleKind.Skips ? RuleEffect.Skip : RuleEffect.Download });
+        List<RuleCondition> conditions = [new() { Type = RuleConditionType.TitleContains, Value = "bbb" }];
+        if (kind is RuleKind.ThisSource or RuleKind.AnotherSource)
+        {
+            var source = kind == RuleKind.ThisSource ? id : id + 1;
+            conditions.Add(new()
+            {
+                Type = RuleConditionType.ChannelIs,
+                Value = System.Text.Json.JsonSerializer.Serialize(new RuleScope { ChannelIds = channel ? [source] : [], PlaylistIds = channel ? [] : [source] })
+            });
+        }
+
+        rule.SetConditions(conditions);
+        await rules.AddAsync(rule);
+        var service = new SubscriptionService(_channels, _playlists, _videos, _settings, _runner, folderRepository: _folders, rules: rules);
+        var queue = new Mock<IDownloadQueueManager>();
+
+        var queued = await new AutoDownloadService(service, queue.Object, _playlists, new DownloadRuleService(rules, queue.Object)).CheckAndQueueNewVideosAsync();
+
+        queued.Should().Be(applies ? 1 : 0);
+        _runner.FetchCalls.Should().HaveCount(applies ? 1 : 0);
+        queue.Verify(q => q.AddToQueueAsync(Url("bbbbbbbbbbb"), It.IsAny<QueuePriority>(), It.IsAny<string?>(), null, null, true, null,
+            It.Is<DownloadChoices>(c => c.Unlisted == new UnlistedSource(channel ? id : null, channel ? null : id, 2))), Times.Exactly(applies ? 1 : 0));
+        (await service.RuleDownloadsFromAsync(channel ? id : null, channel ? null : id)).Should().Be(applies);
+    }
 }
