@@ -267,6 +267,22 @@ public class UpdateServiceTests : IDisposable
         settings.Update.LatestYtDlpVersion.Should().Be("2026.11.24");
     }
 
+    [Theory]
+    [InlineData("It looks like you installed youtube-dl with a package manager, pip, setup.py or a tarball. Please use that to update.", false)]
+    [InlineData("ERROR: unable to download latest version", false)]
+    [InlineData("youtube-dl is up-to-date", true)]
+    public async Task Update_OfYoutubeDl_ShouldReadItsAnswer_BecauseItAlwaysExitsWithZero(string answer, bool updated)
+    {
+        var script = CreateMockYtDlpScript("2021.12.17", updateOutput: answer);
+        var program = Path.Combine(_tempDir, "youtube-dl" + Path.GetExtension(script));
+        File.Move(script, program);
+        var service = new UpdateService(new AppSettings { YtDlpPath = program });
+
+        (await service.UpdateYtDlpAsync()).Should().Be(updated);
+
+        service.LastUpdateTerminal!.Output.Should().Contain(answer);
+    }
+
     [Fact]
     public async Task UpdateYtDlpAsync_WhenExitCodeNonZero_ShouldReturnFalse()
     {

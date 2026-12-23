@@ -182,7 +182,7 @@ public class UpdateService : IUpdateService
         }
     }
 
-    private TerminalInstance? LastUpdateTerminal { get; set; }
+    internal TerminalInstance? LastUpdateTerminal { get; private set; }
 
     public async Task<bool> UpdateYtDlpAsync(IProgress<double>? progress = null)
     {
@@ -300,6 +300,15 @@ public class UpdateService : IUpdateService
 
             // Check for "up to date" message or successful update
             var combinedOutput = output + error;
+            // youtube-dl ends with 0 also when it could not update, or leaves that to pip or the system's packages
+            if (DownloaderChoice.IsYoutubeDl(ytDlpPath) &&
+                (combinedOutput.Contains("with a package manager", StringComparison.OrdinalIgnoreCase) ||
+                 combinedOutput.Contains("ERROR:", StringComparison.Ordinal)))
+            {
+                Log.Error("youtube-dl did not update itself: {Output}", combinedOutput);
+                return false;
+            }
+
             if (combinedOutput.Contains("is up to date", StringComparison.OrdinalIgnoreCase))
             {
                 Log.Information("yt-dlp is already up to date");

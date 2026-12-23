@@ -112,7 +112,6 @@ public static class LoginConfigFiles
         return redacted;
     }
 
-    /// <summary>yt-dlp reads config files like a POSIX shell: single quotes keep everything as it is.</summary>
     /// <summary>Whether <paramref name="file"/> is a login file written here, not a config file of the user.</summary>
     internal static bool IsOwn(string file) =>
         Path.GetFullPath(file).StartsWith(Path.GetFullPath(Folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
@@ -125,5 +124,6 @@ public static class LoginConfigFiles
         return merged;
     }
 
+    /// <summary>yt-dlp reads config files like a POSIX shell: single quotes keep everything as it is.</summary>
     internal static string Quote(string value) => "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
 }

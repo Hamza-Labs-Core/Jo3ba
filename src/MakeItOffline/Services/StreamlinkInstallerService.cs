@@ -32,6 +32,9 @@ public sealed class StreamlinkInstallerService
         _logger = logger ?? LoggerService.ForContext<StreamlinkInstallerService>();
     }
 
+    /// <summary>Overrideable in unit tests, to make a move fail.</summary>
+    internal Action<string, string> MoveFolder { get; set; } = Directory.Move;
+
     /// <summary>The folder Streamlink is installed in; the program is <c>bin/streamlink.exe</c> in it.</summary>
     public static string DefaultToolsDirectory => Path.Combine(AppPaths.LocalDataFolder, "tools", "streamlink");
 
@@ -79,8 +82,12 @@ public sealed class StreamlinkInstallerService
         // Everything is prepared beside the installed copy, which is replaced only when the new one is complete
         var work = $"{folder}.{Guid.NewGuid():N}";
         var archive = Path.Combine(work, "streamlink.zip");
+        var previous = Path.Combine(work, "previous");
         try
         {
+            if (IsRunning(folder))
+                return Running();
+
             _logger.LogInformation("Installing Streamlink into {Folder}", folder);
             var releaseJson = await _httpClient.GetStringAsync(LatestReleaseApiUrl, cancellationToken);
             if (SelectReleaseAsset(releaseJson, architecture) is not { } asset)
@@ -127,7 +134,10 @@ public sealed class StreamlinkInstallerService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            await ReplaceAsync(root, folder, Path.Combine(work, "previous"));
+            if (IsRunning(folder))
+                return Running();
+            await ReplaceAsync(root, folder, previous);
+            RemoveLeftovers(folder, work);
             var program = ProgramIn(folder);
             _logger.LogInformation("Streamlink installed: {Asset} at {Path}", asset.Name, program);
             return new StreamlinkInstallResult(true, program, Loc.F("Settings.Tools.StreamlinkInstalled", program));
@@ -144,24 +154,78 @@ public sealed class StreamlinkInstallerService
         }
         finally
         {
-            try
-            {
-                if (Directory.Exists(work))
-                    Directory.Delete(work, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _logger.LogWarning("Could not remove the temporary folder {Folder}: {Error}", work, ex.Message);
-            }
+            // When the old copy could not be moved back, the only one left is in the work folder
+            if (Directory.Exists(previous) && !Directory.Exists(folder))
+                _logger.LogError("The installed Streamlink could not be put back; it is kept in {Folder}", previous);
+            else
+                RemoveFolder(work);
         }
 
         static StreamlinkInstallResult Failed(string message) => new(false, null, message);
+
+        StreamlinkInstallResult Running()
+        {
+            _logger.LogWarning("Streamlink not updated: the one in {Folder} is running", folder);
+            return Failed(Loc.T("Settings.Tools.StreamlinkRunning"));
+        }
+    }
+
+    /// <summary>
+    /// Whether the Streamlink in <paramref name="folder"/>, or the Python it brings, is running: Windows lets a running
+    /// program's folder be moved, but its file cannot be opened for writing.
+    /// </summary>
+    private static bool IsRunning(string folder) =>
+        new[] { "bin", "Python" }
+            .Select(part => Path.Combine(folder, part))
+            .Where(Directory.Exists)
+            .SelectMany(part => Directory.EnumerateFiles(part, "*.exe"))
+            .Any(program =>
+            {
+                try
+                {
+                    using var file = File.Open(program, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                    return false;
+                }
+                catch (IOException)
+                {
+                    return true;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return false;
+                }
+            });
+
+    /// <summary>Removes the work folders that earlier installs could not remove, now that a complete copy is in place.</summary>
+    private void RemoveLeftovers(string folder, string work)
+    {
+        var name = Path.GetFileName(folder) + ".";
+        foreach (var left in Directory.GetDirectories(Path.GetDirectoryName(folder)!))
+        {
+            var own = Path.GetFileName(left);
+            if (left != work && own.StartsWith(name, StringComparison.OrdinalIgnoreCase) &&
+                Guid.TryParseExact(own[name.Length..], "N", out _) && !IsRunning(Path.Combine(left, "previous")))
+                RemoveFolder(left);
+        }
+    }
+
+    private void RemoveFolder(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Could not remove the temporary folder {Folder}: {Error}", folder, ex.Message);
+        }
     }
 
     private static string ProgramIn(string folder) => Path.Combine(folder, "bin", "streamlink.exe");
 
     /// <summary>Puts <paramref name="source"/> in the place of <paramref name="folder"/>; the old copy comes back when that fails.</summary>
-    private static async Task ReplaceAsync(string source, string folder, string previous)
+    private async Task ReplaceAsync(string source, string folder, string previous)
     {
         var hadPrevious = Directory.Exists(folder);
         if (hadPrevious)
@@ -178,13 +242,13 @@ public sealed class StreamlinkInstallerService
     }
 
     /// <summary>A virus scanner can hold freshly written files for a moment, so a refused move is tried again.</summary>
-    private static async Task MoveAsync(string from, string to)
+    private async Task MoveAsync(string from, string to)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                Directory.Move(from, to);
+                MoveFolder(from, to);
                 return;
             }
             catch (Exception ex) when (attempt < 5 && ex is IOException or UnauthorizedAccessException)

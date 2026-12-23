@@ -693,6 +693,7 @@
   "Settings.Tools.StreamlinkInstallFailed": "تعذّر تثبيت Streamlink: {0}",
   "Settings.Tools.StreamlinkChecksumMismatch": "لم يُثبَّت Streamlink: لا يطابق التنزيل المجموع الاختباري المنشور.",
   "Settings.Tools.StreamlinkUnexpectedAddress": "لم يُثبَّت Streamlink: يذكر الإصدار عنوان تنزيل غير متوقع.",
+  "Settings.Tools.StreamlinkRunning": "Streamlink قيد التشغيل، لذلك لم يُحدَّث. أوقف تسجيله ثم حاول مرة أخرى.",
   "Settings.Tools.StreamlinkNoBuild": "لا ينشر Streamlink نسخة Windows لهذا المعالج ({0}).",
   "Settings.Tools.StreamlinkNoProgram": "لم يُثبَّت Streamlink: لا يحتوي التنزيل على برنامج streamlink.",
   "Settings.Tools.FFmpegStatus": "حالة FFmpeg",

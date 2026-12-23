@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -85,6 +86,56 @@ public sealed class StreamlinkInstallerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_WhileStreamlinkRuns_ShouldBeRefused_AndTouchNothing()
+    {
+        InstalledBefore();
+        using var running = RunInstalled();
+
+        var result = await InstallAsync(Build("new"));
+
+        result.Success.Should().BeFalse();
+        result.Message.Should().Be(Loc.T("Settings.Tools.StreamlinkRunning"));
+        File.Exists(Path.Combine(Folder, "old.txt")).Should().BeTrue();
+        LeftBehind().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Install_ShouldRemoveWhatEarlierInstallsLeft_AndNothingElse()
+    {
+        var left = Directory.CreateDirectory($"{Folder}.{Guid.NewGuid():N}").FullName;
+        File.WriteAllText(Path.Combine(left, "streamlink.zip"), "x");
+        var mine = Directory.CreateDirectory(Folder + ".mine").FullName;
+
+        (await InstallAsync(Build("new"))).Success.Should().BeTrue();
+
+        LeftBehind().Should().Equal(mine);
+    }
+
+    [Fact]
+    public async Task WhenNeitherCopyCanBeMovedIn_TheOldOneShouldBeKept_AndNotBeRemovedByAFailedInstall()
+    {
+        InstalledBefore();
+        // The old copy is moved away, then nothing can be moved to its place
+        void Move(string from, string to)
+        {
+            if (to == Folder)
+                throw new IOException("in use");
+            Directory.Move(from, to);
+        }
+
+        (await InstallAsync(Build("new"), move: Move)).Success.Should().BeFalse();
+        KeptCopy().Should().Be("old");
+
+        (await InstallAsync(Build("new"), offline: true)).Success.Should().BeFalse();
+        KeptCopy().Should().Be("old");
+
+        (await InstallAsync(Build("new"))).Success.Should().BeTrue();
+        LeftBehind().Should().BeEmpty();
+
+        string KeptCopy() => File.ReadAllText(Path.Combine(LeftBehind().Should().ContainSingle().Subject, "previous", "bin", "streamlink.exe"));
+    }
+
+    [Fact]
     public async Task OnOtherSystems_ShouldSayHowToInstallIt_WithoutAskingTheNetwork()
     {
         var asked = false;
@@ -128,7 +179,7 @@ public sealed class StreamlinkInstallerServiceTests : IDisposable
         ExternalDownloaderDetector.FindStreamlink(settings).Should().Be(Program);
     }
 
-    private async Task<StreamlinkInstallResult> InstallAsync(byte[] archive, string? digest = null, string address = Address, bool offline = false)
+    private async Task<StreamlinkInstallResult> InstallAsync(byte[] archive, string? digest = null, string address = Address, bool offline = false, Action<string, string>? move = null)
     {
         digest ??= Convert.ToHexString(SHA256.HashData(archive)).ToLowerInvariant();
         var digestField = digest.Length == 0 ? "" : $", \"digest\": \"sha256:{digest}\"";
@@ -144,7 +195,7 @@ public sealed class StreamlinkInstallerServiceTests : IDisposable
                     : new ByteArrayContent(archive)
             };
         }));
-        return await new StreamlinkInstallerService(http, new Mock<ILoggerService>().Object)
+        return await new StreamlinkInstallerService(http, new Mock<ILoggerService>().Object) { MoveFolder = move ?? Directory.Move }
             .InstallOrUpdateAsync(true, Architecture.X64, Folder, CancellationToken.None);
     }
 
@@ -153,6 +204,26 @@ public sealed class StreamlinkInstallerServiceTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Program)!);
         File.WriteAllText(Program, "old");
         File.WriteAllText(Path.Combine(Folder, "old.txt"), "old");
+    }
+
+    /// <summary>Really runs the installed program on Windows; elsewhere it is held open, which counts the same.</summary>
+    private IDisposable RunInstalled()
+    {
+        if (!OperatingSystem.IsWindows())
+            return new FileStream(Program, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), Program, overwrite: true);
+        return new Running(Process.Start(new ProcessStartInfo(Program, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!);
+    }
+
+    private sealed class Running(Process process) : IDisposable
+    {
+        public void Dispose()
+        {
+            process.Kill();
+            process.WaitForExit();
+            process.Dispose();
+        }
     }
 
     /// <summary>Anything beside the installed copy: work folders, or a file that left the archive's folder.</summary>

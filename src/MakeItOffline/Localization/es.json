@@ -693,6 +693,7 @@
   "Settings.Tools.StreamlinkInstallFailed": "No se pudo instalar Streamlink: {0}",
   "Settings.Tools.StreamlinkChecksumMismatch": "No se instaló Streamlink: la descarga no coincide con su suma de comprobación publicada.",
   "Settings.Tools.StreamlinkUnexpectedAddress": "No se instaló Streamlink: la versión indica una dirección de descarga inesperada.",
+  "Settings.Tools.StreamlinkRunning": "Streamlink se está ejecutando, por eso no se actualizó. Detén su grabación e inténtalo de nuevo.",
   "Settings.Tools.StreamlinkNoBuild": "Streamlink no publica ninguna versión de Windows para este procesador ({0}).",
   "Settings.Tools.StreamlinkNoProgram": "No se instaló Streamlink: la descarga no contiene el programa streamlink.",
   "Settings.Tools.FFmpegStatus": "Estado de FFmpeg",

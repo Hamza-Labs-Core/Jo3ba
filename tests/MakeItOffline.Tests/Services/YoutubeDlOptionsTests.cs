@@ -65,11 +65,32 @@ public sealed class YoutubeDlOptionsTests : IDisposable
     [InlineData("--sub-langs all", "--all-subs")]
     [InlineData("--downloader aria2c", "--external-downloader \"aria2c\"")]
     [InlineData("--downloader-args aria2c:-x 8", "--external-downloader-args \"-x 8\"")]
-    [InlineData("--format bv*[height<=720]+ba/b", "--format \"bv*[height<=720]+bestaudio/best\"")]
+    [InlineData("--playlist-items 1:3,7,:2,9-10", "--playlist-items \"1-3,7,1-2,9-10\"")]
+    [InlineData("-I 2:4", "--playlist-items \"2-4\"")]
+    [InlineData("--recode-video mkv", "--recode-video \"mkv\"")]
+    [InlineData("--fixup warn", "--fixup \"warn\"")]
+    [InlineData("--postprocessor-args ffmpeg:-threads 1", "--postprocessor-args \"-threads 1\"")]
+    [InlineData("--postprocessor-args -vf scale=1:2", "--postprocessor-args \"-vf scale=1:2\"")]
+    [InlineData("--format bv*[height<=720]+ba/b", "--format \"bestvideo[height<=720]+bestaudio/best\"")]
     public void Values_ShouldBePutInYoutubeDlsWords(string given, string expected)
     {
         Text(Custom(given), out var leftOut).Should().Be(expected);
         leftOut.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("--recode-video", "mov")]
+    [InlineData("--recode-video", "webm>mp4/mkv")]
+    [InlineData("--fixup", "force")]
+    [InlineData("--audio-format", "alac")]
+    [InlineData("--convert-subs", "none")]
+    [InlineData("--merge-output-format", "mp4/mkv")]
+    [InlineData("--postprocessor-args", "Merger+ffmpeg_o:-threads 1")]
+    [InlineData("--postprocessor-args", "ExtractAudio:-ac 1")]
+    public void AValueYoutubeDlDoesNotKnow_ShouldLeaveTheOptionOutAndNameIt(string option, string value)
+    {
+        Text(Custom($"{option} {value}"), out var leftOut).Should().BeEmpty();
+        leftOut.Should().Equal(option);
     }
 
     [Fact]
@@ -116,6 +137,13 @@ public sealed class YoutubeDlOptionsTests : IDisposable
     [InlineData("bv+ba/b", "bestvideo+bestaudio/best")]
     [InlineData("ba[ext=m4a]/w", "bestaudio[ext=m4a]/worst")]
     [InlineData("137+140", "137+140")]
+    [InlineData("bv*+ba*/b*", "bestvideo+bestaudio/best")]
+    [InlineData("bestvideo*[ext=mp4][fps<=30]+bestaudio*", "bestvideo[ext=mp4][fps<=30]+bestaudio")]
+    [InlineData("bv*[height<=720]/ba*", "best[height<=720]/best")]
+    [InlineData("wv*+wa*/wv*/worstaudio*", "worstvideo+worstaudio/worst/worst")]
+    [InlineData("(bv*[vcodec^=avc]/bv*)[height<=720]+(ba/ba*)", "(bestvideo[vcodec^=avc]/bestvideo)[height<=720]+(bestaudio/bestaudio)")]
+    [InlineData("(bv*+ba/b)[format_id!=b],bv*", "(bestvideo+bestaudio/best)[format_id!=b],best")]
+    [InlineData("hls-b/b-1", "hls-b/b-1")]
     public void Format_ShouldHaveNoShortNames(string given, string expected)
     {
         YoutubeDlOptions.Format(given).Should().Be(expected);

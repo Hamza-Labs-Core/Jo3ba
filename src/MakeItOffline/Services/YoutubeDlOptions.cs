@@ -53,6 +53,17 @@ internal sealed partial class YoutubeDlOptions : IDisposable
         "--xattrs", "--prefer-avconv", "--prefer-ffmpeg"
     };
 
+    /// <summary>The only values youtube-dl takes for some options: it stops at another one, or makes a wrong file name of it.</summary>
+    private static readonly Dictionary<string, string[]> Values = new(StringComparer.Ordinal)
+    {
+        ["--recode-video"] = ["mp4", "flv", "webm", "ogg", "mkv", "avi"],
+        ["--merge-output-format"] = ["mkv", "mp4", "ogg", "webm", "flv"],
+        ["--audio-format"] = ["best", "aac", "flac", "mp3", "m4a", "opus", "vorbis", "wav"],
+        ["--convert-subs"] = ["srt", "vtt", "ass", "lrc"],
+        ["--convert-subtitles"] = ["srt", "vtt", "ass", "lrc"],
+        ["--fixup"] = ["never", "warn", "detect_or_warn"]
+    };
+
     /// <summary>What yt-dlp calls something else.</summary>
     private static readonly Dictionary<string, string> Renamed = new(StringComparer.Ordinal)
     {
@@ -60,6 +71,7 @@ internal sealed partial class YoutubeDlOptions : IDisposable
         ["--write-auto-subs"] = "--write-auto-sub",
         ["--write-automatic-subs"] = "--write-auto-sub",
         ["--sub-langs"] = "--sub-lang",
+        ["-I"] = "--playlist-items",
         ["--srt-langs"] = "--sub-lang",
         ["--config-locations"] = "--config-location",
         ["--match-filters"] = "--match-filter",
@@ -95,9 +107,17 @@ internal sealed partial class YoutubeDlOptions : IDisposable
     [GeneratedRegex(@"(?<!%)(?<start>(?:%%)*%\(\w+\)[^A-Za-z%]*)[BjhlqDSU]")]
     private static partial Regex YtDlpConversion();
 
-    /// <summary>yt-dlp's short names of formats (not inside a filter's value).</summary>
-    [GeneratedRegex(@"(?<![\w=.\-*])(?<name>bv|ba|b|wv|wa|w)(?![\w.\-*])")]
-    private static partial Regex ShortFormat();
+    /// <summary>A filter in brackets, or a format's name or ID, with yt-dlp's * for "may hold both video and audio".</summary>
+    [GeneratedRegex(@"\[[^\]]*\]|(?<name>[\w.\-]+)(?<star>\*?)")]
+    private static partial Regex FormatPart();
+
+    /// <summary>The program or step that yt-dlp's postprocessor arguments are for, such as "ffmpeg:" or "Merger+ffmpeg_o:".</summary>
+    [GeneratedRegex(@"^(?<step>\w+(?:\+\w+)?):")]
+    private static partial Regex PostprocessorStep();
+
+    /// <summary>A range of items as only yt-dlp writes it, "2:5" or ":5".</summary>
+    [GeneratedRegex(@"(?<=^|,)\s*(?<from>\d*):(?<to>\d+)\s*(?=,|$)")]
+    private static partial Regex ItemRange();
 
     /// <summary>yt-dlp's login config files merged into one, deleted at the end; null when nothing was merged.</summary>
     private string? _mergedLogin;
@@ -181,8 +201,19 @@ internal sealed partial class YoutubeDlOptions : IDisposable
         if (!WithValue.Contains(name))
             return null;
 
+        if (Values.TryGetValue(name, out var values) && !values.Contains(argument.Value))
+            return null;
+
         switch (name)
         {
+            case "--playlist-items":
+                return [new Argument(name, ItemRange().Replace(argument.Value,
+                    m => $"{(m.Groups["from"].Value is { Length: > 0 } from ? from : "1")}-{m.Groups["to"].Value}"))];
+            // youtube-dl gives its arguments to FFmpeg at every step, so those for one step cannot be passed on
+            case "--postprocessor-args" when PostprocessorStep().Match(argument.Value) is { Success: true } step:
+                return step.Groups["step"].Value.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase)
+                    ? [new Argument(name, argument.Value[step.Length..])]
+                    : null;
             case "--output" or "-o":
                 return OutputType().IsMatch(argument.Value) ? null : [new Argument(name, Template(argument.Value))];
             case "--format" or "-f":
@@ -210,17 +241,79 @@ internal sealed partial class YoutubeDlOptions : IDisposable
         ComplexField().Replace(template, "${escaped}%(${field})s"), "${start}s");
 
     /// <summary>A format selector without yt-dlp's short names and regular expressions.</summary>
-    internal static string Format(string format) => ShortFormat().Replace(
-        format.Replace(VpnRoutes.ProxiedProtocols, "[protocol^=http]", StringComparison.Ordinal),
-        match => match.Value switch
+    internal static string Format(string format)
+    {
+        format = format.Replace(VpnRoutes.ProxiedProtocols, "[protocol^=http]", StringComparison.Ordinal);
+        return FormatPart().Replace(format, match =>
         {
-            "b" => "best",
-            "bv" => "bestvideo",
-            "ba" => "bestaudio",
-            "w" => "worst",
-            "wv" => "worstvideo",
-            _ => "worstaudio"
+            var name = match.Groups["name"].Value switch
+            {
+                "b" => "best",
+                "bv" => "bestvideo",
+                "ba" => "bestaudio",
+                "w" => "worst",
+                "wv" => "worstvideo",
+                "wa" => "worstaudio",
+                _ => match.Groups["name"].Value
+            };
+            if (match.Groups["star"].Length == 0)
+                return match.Groups["name"].Success ? name : match.Value;
+
+            // With a *, one format with both is meant too: youtube-dl has a name for that only when nothing is merged
+            return name switch
+            {
+                "best" or "worst" => name,
+                "bestvideo" or "bestaudio" => IsMerged(format, match.Index, match.Index + match.Length) ? name : "best",
+                "worstvideo" or "worstaudio" => IsMerged(format, match.Index, match.Index + match.Length) ? name : "worst",
+                _ => match.Value
+            };
         });
+    }
+
+    /// <summary>Whether the part of a format selector from start to end, or a group in parentheses around it, stands beside a +.</summary>
+    private static bool IsMerged(string format, int start, int end)
+    {
+        while (true)
+        {
+            // The part's filters belong to it
+            while (end < format.Length && (format[end] == '[' || format[end] == ' '))
+            {
+                var close = format[end] == ' ' ? end : format.IndexOf(']', end);
+                if (close < 0)
+                    return false;
+                end = close + 1;
+            }
+
+            if ((end < format.Length && format[end] == '+') || format[..start].TrimEnd().EndsWith('+'))
+                return true;
+
+            start = GroupEdge(format, start - 1, -1);
+            end = GroupEdge(format, end, 1) + 1;
+            if (start < 0 || end > format.Length)
+                return false;
+        }
+    }
+
+    /// <summary>The parenthesis that opens (step -1) or closes (step 1) the group around a place; outside the text without one.</summary>
+    private static int GroupEdge(string format, int from, int step)
+    {
+        var (edge, inner) = step < 0 ? ('(', ')') : (')', '(');
+        var depth = 0;
+        var filtered = false;
+        for (var i = from; i >= 0 && i < format.Length; i += step)
+        {
+            if (format[i] is '[' or ']')
+                filtered = format[i] == (step < 0 ? ']' : '[');
+            else if (filtered)
+                continue;
+            else if (format[i] == inner)
+                depth++;
+            else if (format[i] == edge && depth-- == 0)
+                return i;
+        }
+
+        return step < 0 ? -1 : format.Length;
+    }
 
     /// <summary>
     /// The details in youtube-dl's <c>--dump-single-json</c> output, or null. The videos of a YouTube list have only their
