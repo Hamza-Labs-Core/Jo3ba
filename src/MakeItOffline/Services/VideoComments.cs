@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
+using YoutubeDLSharp.Metadata;
 using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -44,7 +45,7 @@ public enum CommentSort
 /// <summary>
 /// Reads comments and the upload date from a video's .info.json file, threads and sorts the comments, and builds the
 /// yt-dlp options that save them. Comments live in the .info.json next to the video, where yt-dlp and Tartube put
-/// them, so there is nothing extra to store, move or remove with the video.
+/// them, and when Settings say so in the database too (<see cref="CommentThreads"/>).
 /// </summary>
 public static class VideoComments
 {
@@ -58,6 +59,12 @@ public static class VideoComments
     public static void AddCommentOptions(OptionSet options, int maxComments)
     {
         options.WriteInfoJson = true;
+        AddFetchOptions(options, maxComments);
+    }
+
+    /// <summary>As <see cref="AddCommentOptions"/>, for a fetch of the video's details (<c>-J</c>), which writes no file.</summary>
+    internal static void AddFetchOptions(OptionSet options, int maxComments)
+    {
         options.AddCustomOption("--write-comments", true);
         if (maxComments > 0)
             options.AddCustomOption("--extractor-args", $"youtube:max_comments={maxComments.ToString(CultureInfo.InvariantCulture)}");
@@ -171,6 +178,19 @@ public static class VideoComments
             return null;
         }
     }
+
+    /// <summary>The comments that came with a video's fetched details (<see cref="AddFetchOptions"/>).</summary>
+    internal static IReadOnlyList<VideoComment> FromFetched(IEnumerable<CommentData>? comments) =>
+        (comments ?? []).Where(c => c.Text != null).Select((c, index) => new VideoComment(
+            c.ID ?? $"#{index}",
+            string.IsNullOrEmpty(c.Parent) || c.Parent == "root" ? null : c.Parent,
+            c.Author ?? string.Empty,
+            c.Text,
+            c.LikeCount,
+            c.Timestamp == default ? null : c.Timestamp,
+            IsPinned: false, // YoutubeDLSharp does not read it
+            c.IsFavorited == true,
+            c.AuthorIsUploader == true)).ToList();
 
     private static VideoComment? ToComment(JsonElement element, int index)
     {
@@ -336,7 +356,8 @@ public sealed record CommentFetchResult(bool Success, IReadOnlyList<VideoComment
 
 /// <summary>
 /// Shows and fetches the comments of a downloaded video. They are kept in the video's .info.json (next to the video;
-/// its recorded path goes through the library's path mapping like every other side file).
+/// its recorded path goes through the library's path mapping like every other side file) and, when Settings say so, in
+/// the database, which is read when no file has them.
 /// </summary>
 public interface IVideoCommentsService
 {
@@ -377,17 +398,18 @@ public sealed class VideoCommentsService : IVideoCommentsService
     public async Task<IReadOnlyList<VideoComment>?> LoadAsync(Video video, CancellationToken cancellationToken = default)
     {
         var path = await Task.Run(() => VideoComments.FindInfoFile(video), cancellationToken).ConfigureAwait(false);
-        if (path == null)
+        var bytes = path == null ? null : await VideoComments.ReadInfoFileAsync(path, cancellationToken).ConfigureAwait(false);
+        var comments = bytes == null ? null : await Task.Run(() => VideoComments.Read(bytes), cancellationToken).ConfigureAwait(false);
+        var fromDatabase = false;
+        if (comments == null)
         {
-            _logger.LogDebug("No info file for the comments of video {VideoId}", video.Id);
-            return null;
+            comments = await _videos.GetCommentsAsync(video.Id, cancellationToken).ConfigureAwait(false);
+            fromDatabase = comments != null;
         }
 
-        var bytes = await VideoComments.ReadInfoFileAsync(path, cancellationToken).ConfigureAwait(false);
-        var comments = bytes == null ? null : await Task.Run(() => VideoComments.Read(bytes), cancellationToken).ConfigureAwait(false);
-        _logger.LogInformation("Comments loaded: VideoId={VideoId}, Count={Count}, File={File}",
-            video.Id, comments?.Count.ToString(CultureInfo.InvariantCulture) ?? "(none saved)", path);
-        if (SearchIndex != null && bytes != null)
+        _logger.LogInformation("Comments loaded: VideoId={VideoId}, Count={Count}, From={Source}",
+            video.Id, comments?.Count.ToString(CultureInfo.InvariantCulture) ?? "(none saved)", fromDatabase ? "(database)" : path ?? "(no info file)");
+        if (SearchIndex != null && path != null && bytes != null)
             await SearchIndex.UpdateIfChangedAsync(video, path, comments, cancellationToken).ConfigureAwait(false);
         return comments;
     }
@@ -438,6 +460,8 @@ public sealed class VideoCommentsService : IVideoCommentsService
             _logger.LogInformation("Upload date filled from the comments' info file: VideoId={VideoId}, UploadDate={UploadDate:yyyy-MM-dd}", video.Id, date);
         }
 
+        if (_settings.Download?.StoreComments == true)
+            await _videos.SaveCommentsAsync(video.Id, comments, cancellationToken).ConfigureAwait(false);
         if (SearchIndex != null)
             await SearchIndex.UpdateIfChangedAsync(video, path, comments, cancellationToken).ConfigureAwait(false);
         _logger.LogInformation("Get comments finished: VideoId={VideoId}, Count={Count}, File={File}", video.Id, comments.Count, path);

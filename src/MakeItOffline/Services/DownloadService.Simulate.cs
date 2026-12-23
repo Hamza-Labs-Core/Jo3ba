@@ -49,7 +49,12 @@ public partial class DownloadService
             ApplyListProxy(options, item);
             VpnRoutes.Apply(options, _settings.VpnGateways, activeRoute);
 
-            var fetched = await FetchMetadataAsync(item.Url, options, activeRoute, cancellationToken);
+            // As in Tartube, a check keeps comments only for a video that has none yet
+            var withComments = CommentThreads.WantedByChecks(_settings) && !await _videoRepository.HasCommentsAsync(simulated.VideoId);
+            if (withComments)
+                VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
+
+            var fetched = await FetchMetadataAsync(item.Url, options, activeRoute, cancellationToken, withComments);
             cancellationToken.ThrowIfCancellationRequested();
             if (fetched is not { Success: true, Data: { } data })
             {
@@ -58,6 +63,8 @@ public partial class DownloadService
                 return false;
             }
 
+            if (withComments)
+                await StoreCommentsAsync(simulated.VideoId, VideoComments.FromFetched(data.Comments));
             await SaveCheckedDetailsAsync(item, simulated, data, activeRoute);
             terminal.AppendLine(new string('-', 50));
             terminal.AppendLine(item.ProgressInfo);

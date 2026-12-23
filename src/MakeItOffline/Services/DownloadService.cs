@@ -1740,6 +1740,8 @@ public partial class DownloadService
                 // Dubbed tracks merged into the video are not saved again as files of their own
                 if (!runStreamlink && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
+                // Before Settings move or delete the .info.json they are in
+                var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
                 ArrangeCompanionFiles(videoEntity, outputPath, terminal);
 
                 // Use metadata if available
@@ -1804,6 +1806,7 @@ public partial class DownloadService
                     // later download goes without it
                     videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
+                    await StoreCommentsAsync(videoEntity.Id, comments);
                     await SplitIntoClipsAsync(customDownload, item, videoEntity, videoData, options, sideFileNotes, terminal, cancellationToken);
 
                     stopwatch.Stop();
@@ -3568,24 +3571,29 @@ public partial class DownloadService
     /// <summary>The longest a metadata fetch through a VPN route may take before the route counts as failed.</summary>
     internal TimeSpan RoutedFetchLimit { get; set; } = TimeSpan.FromMinutes(2);
 
+    /// <summary>How many times longer a fetch may take that reads the comments too (in Tartube 5 minutes rather than 1).</summary>
+    private const int CommentsFetchFactor = 5;
+
     /// <summary>
     /// Fetches the video's details. Through a VPN route the fetch has a time limit, so a dead route fails in
     /// minutes rather than after yt-dlp's own retries.
     /// </summary>
-    private async Task<RunResult<VideoData>?> FetchMetadataAsync(string url, OptionSet fetchOptions, string? route, CancellationToken cancellationToken)
+    private async Task<RunResult<VideoData>?> FetchMetadataAsync(string url, OptionSet fetchOptions, string? route, CancellationToken cancellationToken,
+        bool withComments = false)
     {
         if (route == null || VpnRoutes.IsDirect(route))
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: fetchOptions, ct: cancellationToken);
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(RoutedFetchLimit);
+        var longest = withComments ? RoutedFetchLimit * CommentsFetchFactor : RoutedFetchLimit;
+        limit.CancelAfter(longest);
         try
         {
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: fetchOptions, ct: limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            var reason = $"No answer through VPN route {route} within {(int)RoutedFetchLimit.TotalSeconds} seconds while loading the video page.";
+            var reason = $"No answer through VPN route {route} within {(int)longest.TotalSeconds} seconds while loading the video page.";
             _logger.LogWarning("Event: {Event}, Route={Route}, Url={Url}, Reason={Reason}", LogEvents.VpnRouteStalled, route, url, reason);
             return new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: {reason}"], null!);
         }
@@ -4525,6 +4533,31 @@ public partial class DownloadService
         catch (Exception ex)
         {
             _logger.LogWarning("Could not arrange the files saved with {OutputPath}: {Error}", outputPath, ex.Message);
+        }
+    }
+
+    /// <summary>The comments the download saved in its .info.json, when Settings keep them in the database (DL27).</summary>
+    private async Task<IReadOnlyList<VideoComment>> ReadCommentsToStoreAsync(DownloadItem item, Video video, CancellationToken cancellationToken)
+    {
+        if (item.SkipLibrary || _settings.Download?.StoreComments != true || VideoComments.FindInfoFile(video) is not { } path)
+            return [];
+        var bytes = await VideoComments.ReadInfoFileAsync(path, cancellationToken);
+        return bytes == null ? [] : VideoComments.Read(bytes) ?? [];
+    }
+
+    /// <summary>Keeps the comments in the database. A failure is logged: the download itself succeeded.</summary>
+    private async Task StoreCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments)
+    {
+        if (comments.Count == 0)
+            return;
+        try
+        {
+            await _videoRepository.SaveCommentsAsync(videoId, comments);
+            _logger.LogInformation("Comments kept in the database: VideoId={VideoId}, Count={Count}", videoId, comments.Count);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Could not keep the comments of video {VideoId} in the database: {Error}", videoId, ex.Message);
         }
     }
 

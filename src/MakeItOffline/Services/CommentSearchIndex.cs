@@ -18,7 +18,8 @@ public sealed record CommentIndexResult(int Videos, int WithComments, int Commen
 
 /// <summary>
 /// Copies the text of saved comments from each video's .info.json into the database, where the comments' search index
-/// reads it (SE4). The comments stay in the .info.json; this only keeps what searching needs. A video is read when its
+/// reads it (SE4). This only keeps what searching needs; the thread itself stays in the .info.json and, when Settings
+/// say so, in <see cref="CommentThreads"/>, which is read when the file is gone. A video is read when its
 /// comments are shown or fetched, and every video that was never read is read in the background while "Search in
 /// comments" is on (once per video: a file without comments leaves an empty row).
 /// </summary>
@@ -31,12 +32,14 @@ public sealed class CommentSearchIndex
     internal const int BatchSize = 200;
 
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;
+    private readonly AppSettings? _settings;
     private readonly ILoggerService _logger;
     private readonly SemaphoreSlim _running = new(1, 1);
     private int _runAgain;
 
-    public CommentSearchIndex(IDbContextFactory<MakeItOfflineDbContext> contextFactory)
+    public CommentSearchIndex(IDbContextFactory<MakeItOfflineDbContext> contextFactory, AppSettings? settings = null)
     {
+        _settings = settings;
         _contextFactory = contextFactory;
         _logger = LoggerService.ForContext<CommentSearchIndex>();
     }
@@ -68,7 +71,7 @@ public sealed class CommentSearchIndex
         _logger.LogDebug("Comments kept for search: VideoId={VideoId}, Count={Count}", videoId, comments?.Count ?? 0);
     }
 
-    private static async Task SaveAsync(MakeItOfflineDbContext context, int videoId, IReadOnlyList<VideoComment>? comments,
+    internal static async Task SaveAsync(MakeItOfflineDbContext context, int videoId, IReadOnlyList<VideoComment>? comments,
         DateTime? infoFileWrittenAt, CancellationToken cancellationToken)
     {
         var row = await context.VideoCommentTexts.FindAsync([videoId], cancellationToken).ConfigureAwait(false);
@@ -131,7 +134,7 @@ public sealed class CommentSearchIndex
                 do
                 {
                     Interlocked.Exchange(ref _runAgain, 0);
-                    await IndexMissingCoreAsync(CancellationToken.None).ConfigureAwait(false);
+                    await IndexMissingCoreAsync(false, CancellationToken.None).ConfigureAwait(false);
                 }
                 while (Interlocked.Exchange(ref _runAgain, 0) == 1);
             }
@@ -146,16 +149,22 @@ public sealed class CommentSearchIndex
         });
     }
 
-    /// <summary>Forgets the comments kept for searching. Returns how many videos had some.</summary>
-    public async Task<int> ClearAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Forgets the comments kept for searching and, unless <paramref name="keepThreads"/>, the threads kept for reading
+    /// (DL27). Returns how many videos had some.
+    /// </summary>
+    public async Task<int> ClearAsync(bool keepThreads = false, CancellationToken cancellationToken = default)
     {
         await _running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var withComments = await context.VideoCommentTexts.CountAsync(c => c.CommentCount > 0, cancellationToken).ConfigureAwait(false);
+            var withComments = await context.Videos.CountAsync(v => context.VideoCommentTexts.Any(c => c.VideoId == v.Id && c.CommentCount > 0) ||
+                (!keepThreads && context.VideoCommentThreads.Any(t => t.VideoId == v.Id)), cancellationToken).ConfigureAwait(false);
             var rows = await context.VideoCommentTexts.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            _logger.LogInformation("Cleared the comments kept for search: {Rows} videos, {WithComments} with comments", rows, withComments);
+            var threads = keepThreads ? 0 : await context.VideoCommentThreads.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            _logger.LogInformation("Cleared the comments kept for search: {Rows} videos, {WithComments} with comments, {Threads} threads",
+                rows, withComments, threads);
             return withComments;
         }
         finally
@@ -164,13 +173,17 @@ public sealed class CommentSearchIndex
         }
     }
 
-    /// <summary>Reads the comments of every video with a file or .info.json whose comments were never read.</summary>
-    public async Task<CommentIndexResult> IndexMissingAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Reads the comments of every video whose comments were never read: its .info.json, or else the thread the
+    /// database keeps. With <paramref name="storeThreads"/> the comments of the files are kept as threads too, when
+    /// Settings say so.
+    /// </summary>
+    public async Task<CommentIndexResult> IndexMissingAsync(bool storeThreads = false, CancellationToken cancellationToken = default)
     {
         await _running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await IndexMissingCoreAsync(cancellationToken).ConfigureAwait(false);
+            return await IndexMissingCoreAsync(storeThreads && _settings?.Download?.StoreComments == true, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -178,7 +191,7 @@ public sealed class CommentSearchIndex
         }
     }
 
-    private async Task<CommentIndexResult> IndexMissingCoreAsync(CancellationToken cancellationToken)
+    private async Task<CommentIndexResult> IndexMissingCoreAsync(bool storeThreads, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
         var videos = 0;
@@ -191,7 +204,8 @@ public sealed class CommentSearchIndex
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var batch = await context.Videos.AsNoTracking()
                 .Where(v => v.Id > lastId
-                            && ((v.InfoJsonPath != null && v.InfoJsonPath != "") || (v.FilePath != null && v.FilePath != ""))
+                            && ((v.InfoJsonPath != null && v.InfoJsonPath != "") || (v.FilePath != null && v.FilePath != "")
+                                || context.VideoCommentThreads.Any(t => t.VideoId == v.Id))
                             && !context.VideoCommentTexts.Any(c => c.VideoId == v.Id))
                 .OrderBy(v => v.Id)
                 .Select(v => new { v.Id, v.InfoJsonPath, v.FilePath })
@@ -210,8 +224,11 @@ public sealed class CommentSearchIndex
                     written = File.GetLastWriteTimeUtc(file);
                     var bytes = await VideoComments.ReadInfoFileAsync(file, cancellationToken).ConfigureAwait(false);
                     found = bytes == null ? null : VideoComments.Read(bytes);
+                    if (storeThreads && found != null)
+                        await CommentThreads.StoreAsync(context, video.Id, found, cancellationToken).ConfigureAwait(false);
                 }
 
+                found ??= await CommentThreads.LoadAsync(context, video.Id, cancellationToken).ConfigureAwait(false);
                 await SaveAsync(context, video.Id, found, written, cancellationToken).ConfigureAwait(false);
                 videos++;
                 if (found is { Count: > 0 })

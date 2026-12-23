@@ -213,6 +213,9 @@ public interface ISubscriptionService
     /// app's pool with a move to another server when YouTube blocks one. Upcoming streams answer too.
     /// </summary>
     Task<YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>> FetchVideoAsync(string url, string? vpnRoute);
+
+    /// <summary>As <see cref="FetchVideoAsync"/>, with the video's comments (up to Settings → Downloads → most comments).</summary>
+    Task<YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>> FetchVideoWithCommentsAsync(string url, string? vpnRoute);
 }
 
 /// <summary>
