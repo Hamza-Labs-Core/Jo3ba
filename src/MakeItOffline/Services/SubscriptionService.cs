@@ -618,22 +618,12 @@ public partial class SubscriptionService : ISubscriptionService
         var channel = await _channelRepository.GetByIdAsync(channelId)
                       ?? throw new InvalidOperationException($"Channel not found: ID {channelId}");
         var before = channel.AllUrls;
-        // The ID names the feed that is read for new streams, so it follows the address. An address without it, such as
-        // @name, leaves it to the next check, unless it is still the same channel
-        if (SubscriptionUrls.ChannelIdOf(list[0]) is { } id)
-            channel.ChannelId = id;
-        else if (!IsSameChannel(channel.Url, list[0]))
-            channel.ChannelId = null;
-        channel.Url = list[0];
-        channel.ExtraUrls = list.Count > 1 ? string.Join("\n", list.Skip(1)) : null;
+        ChannelTabs.SetAddresses(channel, list);
         await _channelRepository.UpdateAsync(channel);
         _logger.LogInformation("Channel addresses changed: Channel={Channel}, Before={Before}, After={After}",
             channel.Name, string.Join(" | ", before), string.Join(" | ", list));
         return channel;
     }
-
-    /// <summary>Whether two addresses are one channel, whichever of its tabs they name.</summary>
-    private static bool IsSameChannel(string a, string b) => ChannelTabs.SameSource(ChannelTabs.BaseUrl(a) ?? a, ChannelTabs.BaseUrl(b) ?? b);
 
     /// <inheritdoc />
     public async Task UpdatePlaylistUrlAsync(int playlistId, string url)

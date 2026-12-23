@@ -362,6 +362,28 @@ public sealed class ContainerToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task Apply_ShouldForgetTheIdOfAChannelThatBecomesAnotherOne()
+    {
+        const string id = "UC1234567890123456789012";
+        await using (var db = Open())
+        {
+            db.Channels.Add(new Channel { Name = "Old", Url = "https://www.youtube.com/@old/videos", ChannelId = id, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        async Task<string?> IdAfterAsync(string find, string with)
+        {
+            var replace = new SourceUrlReplace(_factory);
+            await replace.ApplyAsync(SourceUrlReplace.Preview(await replace.ReadAllAsync(), find, with, regex: false, matchCase: true));
+            await using var check = Open();
+            return (await check.Channels.SingleAsync()).ChannelId;
+        }
+
+        (await IdAfterAsync("/videos", "/streams")).Should().Be(id, "another tab is the same channel");
+        (await IdAfterAsync("@old", "@new")).Should().BeNull("its feed would be the old channel's");
+    }
+
+    [Fact]
     public async Task Apply_ShouldRefuseAChangeWithAProblem()
     {
         var replace = new SourceUrlReplace(_factory);
