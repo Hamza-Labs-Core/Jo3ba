@@ -216,6 +216,8 @@ public partial class DownloadService
             var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             FormatListingService.ApplyArguments(fetchOptions, _settings.Download?.FormatListingArguments);
+            if (route != null && VpnRouteArguments.LeaveOutOfListing(fetchOptions) is { Count: > 0 } leftOut)
+                _logger.LogInformation("VPN route {Route}: left out of the format listing: {Options}", route, string.Join(" ", leftOut));
             var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
             try
             {
@@ -1173,6 +1175,15 @@ public partial class DownloadService
                 runStreamlink = false;
             }
             Volatile.Write(ref useStreamlink, runStreamlink);
+            if (runStreamlink && routed)
+            {
+                (external, var streamlinkLeftOut) = external!.ForRoute();
+                foreach (var option in streamlinkLeftOut)
+                {
+                    _logger.LogInformation("VPN route {Route}: Streamlink's {Option} is left out: {Url}", activeRoute!, option, item.Url);
+                    terminal.AppendLine($"VPN route {activeRoute}: Streamlink's {option} is left out, it could name another proxy");
+                }
+            }
 
             // Settings → Downloads → Audio tracks: every language, or the chosen ones, merged into the video. A format
             // picked in Add Download or written in the profile is the user's own choice and is left as it is
@@ -1852,7 +1863,7 @@ public partial class DownloadService
                 DiscoverSidecarFiles(videoEntity, outputPath, sideFiles);
                 // Dubbed tracks merged into the video are not saved again as files of their own
                 if (!runStreamlink && !onlyOwnOptions && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
-                    await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
+                    await DownloadDubsAsync(item.Url, videoData, options, outputPath, routed ? activeRoute : null, terminal, cancellationToken, login);
                 // Before Settings move or delete the .info.json they are in
                 var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
                 ArrangeCompanionFiles(videoEntity, outputPath, terminal);
@@ -3029,6 +3040,28 @@ public partial class DownloadService
             terminal.AppendLine($"VPN server: {server}");
     }
 
+    /// <summary>
+    /// The started route for a fetch besides a download (comments, side files, a playlist's list): App default (null)
+    /// takes a connection of the VPN pool. Null is direct, and only when there is no pool. Throws when no route starts.
+    /// </summary>
+    internal async Task<string?> UseRouteAsync(string? choice, CancellationToken cancellationToken)
+    {
+        string? error = null;
+        var routes = SubscriptionService.CheckRoutes(choice, _settings.VpnGateways);
+        foreach (var route in routes)
+        {
+            if (route == null || VpnRoutes.IsDirect(route))
+                return route;
+            var started = await EnsureRouteRunningAsync(route, cancellationToken);
+            if (started.Success)
+                return route;
+            error = $"VPN route unavailable: '{route}'. {started.ErrorMessage ?? "The gateway could not start."}";
+            _logger.LogWarning("Route not started: Route={Route}, Error={Error}", route, started.ErrorMessage ?? "");
+        }
+
+        throw new InvalidOperationException(error);
+    }
+
     private async Task<(bool Success, string? ErrorMessage)> EnsureRouteRunningAsync(
         string? route,
         CancellationToken cancellationToken) =>
@@ -3649,6 +3682,7 @@ public partial class DownloadService
         VideoData? videoData,
         OptionSet mainOptions,
         string? videoPath,
+        string? route,
         TerminalInstance terminal,
         CancellationToken cancellationToken,
         AppliedLogin? login = null)
@@ -3665,7 +3699,7 @@ public partial class DownloadService
         foreach (var language in languages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var options = BuildDubOptions(mainOptions, language, Path.Combine(folder, $"{stem}.{language}.%(ext)s"));
+            var options = BuildDubOptions(mainOptions, language, Path.Combine(folder, $"{stem}.{language}.%(ext)s"), route);
             ApplyJavaScriptRuntime(options);
             login?.ApplyTo(options);
             var result = await _ytdl.RunVideoDownloadAsync(url, ct: cancellationToken, overrideOptions: options);
@@ -3850,13 +3884,15 @@ public partial class DownloadService
     internal static bool IsFormatPart(string path) => FormatPartPattern.IsMatch(Path.GetFileName(path));
 
     /// <summary>
-    /// Options for one dubbed audio track: best audio in that language, no companion files.
+    /// Options for one dubbed audio track: best audio in that language, no companion files. On a VPN route it keeps to the
+    /// formats yt-dlp downloads itself, as the video does.
     /// </summary>
-    internal static OptionSet BuildDubOptions(OptionSet mainOptions, string language, string outputTemplate)
+    internal static OptionSet BuildDubOptions(OptionSet mainOptions, string language, string outputTemplate, string? route = null)
     {
+        var format = $"ba[language={language}]";
         var options = new OptionSet
         {
-            Format = $"ba[language={language}]",
+            Format = route == null ? format : VpnRouteArguments.Filtered(format, route),
             Output = outputTemplate,
             Proxy = mainOptions.Proxy,
             IgnoreConfig = mainOptions.IgnoreConfig,
@@ -3865,6 +3901,8 @@ public partial class DownloadService
             Downloader = mainOptions.Downloader
         };
         ExtractorArguments.Restore(options, ExtractorArguments.Read(mainOptions));
+        if (route != null)
+            VpnRoutes.KeepFFmpegOffTheNetwork(options);
         options.AddCustomOption("--encoding", "utf-8");
         options.AddCustomOption("--no-playlist", true);
         options.AddCustomOption("--no-quiet", true);

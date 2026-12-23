@@ -17,6 +17,9 @@ internal static class VpnRouteArguments
     private static readonly (string Name, string Shortest)[] Proxies =
         [("--proxy", "--prox"), ("--geo-verification-proxy", "--geo-v"), ("--cn-verification-proxy", "--cn")];
 
+    /// <summary>Opens every format, also those that are not limited to the route.</summary>
+    private const string AllFormatsCheck = "--check-all-formats";
+
     /// <summary>yt-dlp's --preset-alias values that choose a format, and the conversion that is left of each without it.</summary>
     private static readonly Dictionary<string, string> AudioPresets = new(StringComparer.Ordinal)
     {
@@ -55,7 +58,9 @@ internal static class VpnRouteArguments
             }
 
             if (Proxies.FirstOrDefault(p => Means(flag, p.Name, p.Shortest)).Name is { } proxy)
-                leftOut.Add(proxy);
+                leftOut.Add($"{proxy} of the profile is left out, the route's proxy is used");
+            else if (Means(flag, AllFormatsCheck, "--check-a"))
+                leftOut.Add($"{AllFormatsCheck} of the profile is left out, it opens formats that do not use the route");
             else if (flag == "--format")
                 format = value ?? string.Empty;
             else if (Means(flag, "--all-formats", "--all-f"))
@@ -75,7 +80,7 @@ internal static class VpnRouteArguments
         if (format != null && Problem(format) is { } problem)
             throw Refused(route, $"its format \"{format}\" {problem}");
         return new Taken(leftOut.Distinct(StringComparer.Ordinal)
-            .Select(name => $"VPN route {route}: {name} of the profile is left out, the route's proxy is used").ToList(), format, extractsAudio);
+            .Select(what => $"VPN route {route}: {what}").ToList(), format, extractsAudio);
 
         // Short options can be joined ("-4x") and carry their value ("-f18")
         void TakeShort(IOption option, string flag, string? value)
@@ -119,6 +124,20 @@ internal static class VpnRouteArguments
                 throw Refused(route, $"what the preset \"{preset}\" does is not known to Jo3ba");
             }
         }
+    }
+
+    /// <summary>
+    /// The extra arguments of Settings for listing formats come after the route's and would win: another proxy is taken
+    /// out, and so are the tests of formats, which open them. Returns their names.
+    /// </summary>
+    public static IReadOnlyList<string> LeaveOutOfListing(OptionSet options)
+    {
+        var all = options.CustomOptions ?? [];
+        var leaving = all.Where(o => o.OptionStrings.Any(flag => Proxies.Any(p => Means(flag, p.Name, p.Shortest)) ||
+            Means(flag, AllFormatsCheck, "--check-a") || Means(flag, "--check-formats", "--check-f"))).ToList();
+        if (leaving.Count > 0)
+            options.CustomOptions = all.Except(leaving).ToArray();
+        return leaving.Select(o => o.OptionStrings[^1]).ToList();
     }
 
     /// <summary>
