@@ -458,6 +458,60 @@ public sealed class CustomDownloadTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_OnAll_ShouldTakeEverySubscription_AndRespectTheSwitchesAsCheckAllAndDownloadPendingDo()
+    {
+        var world = new World();
+        var noDownload = Channel(2, "No download");
+        noDownload.DontDownload = true;
+        var noCheck = Channel(3, "No check");
+        noCheck.DontCheck = true;
+        var neither = Channel(4, "Neither");
+        neither.DontCheck = neither.DontDownload = true;
+        var unsubscribed = Channel(5, "Unsubscribed");
+        unsubscribed.IsSubscribed = false;
+        var inFolder = Playlist(7, "In a folder that does not download");
+        inFolder.LibraryFolderId = 10;
+        world.Folders.Add(new Folder { Id = 10, Name = "Quiet", DontDownload = true });
+        world.Channels.AddRange([Channel(1, "One"), noDownload, noCheck, neither, unsubscribed]);
+        world.Playlists.AddRange([Playlist(6, "List"), inFolder]);
+        foreach (var id in new[] { 1, 2, 3, 4, 5 })
+            world.Pending[(id, null)] = [new PendingDownload($"https://y/c{id}", null, null)];
+        foreach (var id in new[] { 6, 7 })
+            world.Pending[(null, id)] = [new PendingDownload($"https://y/p{id}", null, null)];
+        var queued = new List<string>();
+        world.Queue.Setup(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()))
+            .Callback((string url, DownloadPriority _, string? _, int? _, string? _, bool _, string? _, DownloadChoices _) => queued.Add(url))
+            .Returns(Task.CompletedTask);
+
+        var runner = world.Runner();
+        var outcome = await runner.RunAsync(new CustomDownload { Name = "S" }, CustomDownloadTargets.All);
+
+        CustomDownloadTargets.All.IsEmpty.Should().BeFalse();
+        world.Checks.Invocations.Select(i => $"{i.Method.Name} {i.Arguments[0]}").Should().BeEquivalentTo(
+            "CheckChannelAsync 1", "CheckChannelAsync 2", "CheckPlaylistAsync 6", "CheckPlaylistAsync 7");
+        queued.Should().BeEquivalentTo("https://y/c1", "https://y/c3", "https://y/p6");
+        outcome.Should().Be(new CustomDownloadOutcome(6, 4, 3, 0, 3));
+    }
+
+    [Fact]
+    public async Task Run_ShouldSayWhichChecksFailed_AndStillQueueTheKnownVideos()
+    {
+        var world = new World();
+        world.Channels.Add(Channel(1, "One"));
+        world.Pending[(1, null)] = [new PendingDownload("https://y/1", null, null)];
+        var runner = world.Runner();
+        world.Checks.Setup(c => c.CheckChannelAsync(1, CheckTrigger.User, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult { Success = false, ErrorMessage = "HTTP 404" }));
+        var set = new CustomDownload { Name = "S" };
+
+        var outcome = await runner.RunAsync(set, CustomDownloadTargets.Channel(1));
+
+        outcome.Queued.Should().Be(1);
+        outcome.Describe(set).Should().EndWith("1 check(s) failed (HTTP 404).");
+    }
+
+    [Fact]
     public async Task Run_OnALibraryFolder_ShouldTakeItsSubfoldersToo_AndQueueEachVideoOnce()
     {
         var world = new World();

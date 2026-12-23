@@ -15,6 +15,14 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
     /// <summary>The addresses of single videos, downloaded or not: the person chose each of them.</summary>
     public IReadOnlyList<string> VideoUrls { get; init; } = [];
 
+    /// <summary>
+    /// Every subscribed channel and playlist, as they are when it runs. The switches work as in Check All and Download
+    /// pending: one with "Don't check" is not checked, one with "Don't download" is checked and nothing of it is queued.
+    /// </summary>
+    public bool IsAll { get; init; }
+
+    public static CustomDownloadTargets All { get; } = new([], [], []) { IsAll = true };
+
     public static CustomDownloadTargets ForVideos(IEnumerable<string> urls) => new([], [], []) { VideoUrls = urls.Distinct(StringComparer.OrdinalIgnoreCase).ToList() };
 
     public static CustomDownloadTargets Channel(int id) => new([id], [], []);
@@ -23,7 +31,7 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
 
     public static CustomDownloadTargets Folder(int id) => new([], [], [id]);
 
-    public bool IsEmpty => ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0 && VideoUrls.Count == 0;
+    public bool IsEmpty => !IsAll && ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0 && VideoUrls.Count == 0;
 }
 
 /// <summary>What one run of a custom download did.</summary>
@@ -119,9 +127,9 @@ public sealed class CustomDownloadRunner
     {
         options ??= new CustomDownloadRunOptions();
         _logger.LogInformation(
-            "Custom download {Name} ({Id}) starts: Channels={Channels}, Playlists={Playlists}, Folders={Folders}, CheckFirst={CheckFirst}, " +
+            "Custom download {Name} ({Id}) starts: All={All}, Channels={Channels}, Playlists={Playlists}, Folders={Folders}, CheckFirst={CheckFirst}, " +
             "Profile={Profile}, FromMirror={FromMirror}, Mirror={Mirror}, Waits={Min}-{Max}s, OnlyWithSubtitles={Subtitles} ({Languages}), Livestreams={Livestreams}",
-            set.Name, set.Id, string.Join(",", targets.ChannelIds), string.Join(",", targets.PlaylistIds), string.Join(",", targets.FolderIds),
+            set.Name, set.Id, targets.IsAll, string.Join(",", targets.ChannelIds), string.Join(",", targets.PlaylistIds), string.Join(",", targets.FolderIds),
             set.CheckFirst, set.ProfileId?.ToString() ?? "(own)", set.FromMirror, set.MirrorId ?? "(active)", set.MinWaitSeconds ?? 0,
             set.MaxWaitSeconds ?? 0, set.OnlyWithSubtitles, set.SubtitleLanguages ?? "any", set.Livestreams);
 
@@ -148,7 +156,7 @@ public sealed class CustomDownloadRunner
             {
                 notDownloaded++;
                 _logger.LogInformation("Custom download {Name} leaves out {Source}: Don't download is on", set.Name, source.Name);
-                if (!options.CheckDontDownload)
+                if (!options.CheckDontDownload && !targets.IsAll)
                     continue;
             }
 
@@ -309,12 +317,12 @@ public sealed class CustomDownloadRunner
         var chosenChannels = targets.ChannelIds.ToHashSet();
         var chosenPlaylists = targets.PlaylistIds.ToHashSet();
         var sources = channels
-            .Where(c => chosenChannels.Contains(c.Id) || c.LibraryFolderId is int id && folderIds.Contains(id))
+            .Where(c => targets.IsAll && c.IsSubscribed || chosenChannels.Contains(c.Id) || c.LibraryFolderId is int id && folderIds.Contains(id))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new Source(c.Id, null, c.DisplayName, c.DontCheck || switches.SkipCheck(c.LibraryFolderId),
                     c.DontDownload || switches.SkipDownload(c.LibraryFolderId)))
             .Concat(playlists
-                .Where(p => chosenPlaylists.Contains(p.Id) || p.LibraryFolderId is int id && folderIds.Contains(id))
+                .Where(p => targets.IsAll && p.IsSubscribed || chosenPlaylists.Contains(p.Id) || p.LibraryFolderId is int id && folderIds.Contains(id))
                 .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(p => new Source(null, p.Id, p.DisplayName, p.DontCheck || switches.SkipCheck(p.LibraryFolderId),
                     p.DontDownload || switches.SkipDownload(p.LibraryFolderId))))

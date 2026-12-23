@@ -188,8 +188,8 @@ public partial class MainWindowViewModel
         SelectedCustomDownload = CustomDownloadChoices.FirstOrDefault(c => c.Id == SelectedCustomDownload?.Id) ?? CustomDownloadChoices.FirstOrDefault();
         CustomDownloadMessage = null;
         IsCustomDownloadOpen = true;
-        _logger.LogInformation("Custom download chooser opened for {Target}: Channels={Channels}, Playlists={Playlists}, Folders={Folders}, Sets={Sets}",
-            name, targets.ChannelIds.Count, targets.PlaylistIds.Count, targets.FolderIds.Count, CustomDownloadChoices.Count);
+        _logger.LogInformation("Custom download chooser opened for {Target}: All={All}, Channels={Channels}, Playlists={Playlists}, Folders={Folders}, Sets={Sets}",
+            name, targets.IsAll, targets.ChannelIds.Count, targets.PlaylistIds.Count, targets.FolderIds.Count, CustomDownloadChoices.Count);
     }
 
     private bool CanRunCustomDownload() => SelectedCustomDownload != null && !IsCustomDownloadRunning;

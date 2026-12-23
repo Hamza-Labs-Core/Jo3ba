@@ -1265,6 +1265,12 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
         await DoAsync("wait", "#CustomDownloadDialog", "--gone");
+        // Custom download all…: the same chooser for every subscription
+        await DoAsync("click", "button:Custom download all…");
+        await DoAsync("wait", "#CustomDownloadDialog >> text:All channels and playlists");
+        await LookAsync();
+        await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
+        await DoAsync("wait", "#CustomDownloadDialog", "--gone");
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
