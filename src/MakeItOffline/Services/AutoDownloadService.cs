@@ -36,29 +36,6 @@ public class AutoDownloadService
     }
 
     /// <summary>
-    /// Check all subscriptions and queue videos for auto-download
-    /// </summary>
-    public async Task<int> CheckAndQueueNewVideosAsync()
-    {
-        var queuedCount = 0;
-
-        try
-        {
-            // Check all subscriptions for new videos
-            var newVideos = await _subscriptionService.CheckAllSubscriptionsForNewVideosAsync();
-
-            // Queue videos using the overload that accepts a collection
-            queuedCount = await QueueVideosForAutoDownloadAsync(newVideos);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error checking for new videos");
-        }
-
-        return queuedCount;
-    }
-
-    /// <summary>
     /// Queue already-fetched videos for auto-download (used by BackgroundPollingService to avoid duplicate checks)
     /// </summary>
     /// <param name="startedUtc">When the check that found them began: their batch's time limit counts from there. Null counts from now.</param>
@@ -195,29 +172,4 @@ public class AutoDownloadService
     private async Task<string?> GetChannelRouteAsync(Video video) => video.ChannelId is int channelId
         ? (await _subscriptionService.GetChannelByIdAsync(channelId))?.VpnRoute
         : null;
-
-    /// <summary>
-    /// Get statistics about auto-downloaded videos
-    /// </summary>
-    public async Task<AutoDownloadStats> GetStatsAsync()
-    {
-        var stats = await _subscriptionService.GetSubscriptionStatsAsync();
-
-        return new AutoDownloadStats
-        {
-            NewVideosToday = stats.NewVideosToday,
-            NewVideosThisWeek = stats.NewVideosThisWeek,
-            SubscriptionsWithAutoDownload = stats.SubscribedChannels // Simplified
-        };
-    }
-}
-
-/// <summary>
-/// Statistics about auto-download functionality
-/// </summary>
-public class AutoDownloadStats
-{
-    public int NewVideosToday { get; set; }
-    public int NewVideosThisWeek { get; set; }
-    public int SubscriptionsWithAutoDownload { get; set; }
 }
