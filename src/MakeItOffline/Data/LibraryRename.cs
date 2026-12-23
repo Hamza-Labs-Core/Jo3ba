@@ -266,9 +266,10 @@ public sealed partial class LibraryRename
             var name = Path.GetFileName(path);
             if (!name.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase))
                 return;
+            if (shared.Any(s => AppPaths.SameStoredPath(s, path)))
+                return;
             // A file with a name of its own is named after the video only when the whole video name is in it
-            if (SeparateFiles.Contains(video, path) && (shared.Any(s => AppPaths.SameStoredPath(s, path)) ||
-                                                        (name.Length > oldStem.Length && char.IsLetterOrDigit(name[oldStem.Length]))))
+            if (SeparateFiles.Contains(video, path) && name.Length > oldStem.Length && char.IsLetterOrDigit(name[oldStem.Length]))
                 return;
             var to = Path.Combine(Path.GetDirectoryName(path)!, newStem + name[oldStem.Length..]);
             moves.Add(new FileRename(path, to, save));

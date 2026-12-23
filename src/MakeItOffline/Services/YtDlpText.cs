@@ -44,20 +44,50 @@ internal static partial class YtDlpText
     {
         if (string.IsNullOrEmpty(text))
             return text;
-        text = HeaderPattern().Replace(DownloadService.HideSecrets(text), $"${{name}}{LoginConfigFiles.Mask}");
-        return PathTokenPattern().Replace(TokenPattern().Replace(text, $"${{name}}{LoginConfigFiles.Mask}"), $"${{name}}{LoginConfigFiles.Mask}");
+        text = DownloadService.HideSecrets(text);
+        foreach (var pattern in Secrets)
+            text = pattern.Replace(text, $"${{name}}{LoginConfigFiles.Mask}");
+        return WebAddress().Replace(text, address => PathToken().Replace(address.Value, $"${{name}}{LoginConfigFiles.Mask}"));
     }
+
+    private static readonly Regex[] Secrets = [CookieHeader(), CredentialHeader(), OwnHeader(), PoToken(), NamedToken(), ShortNamedToken(), JsonToken()];
 
     [GeneratedRegex(@"^\[download\]\s+(?:[\d.]+%\s+of\s.*\sat\s|[\d.]+\s*[KMGT]?i?B\s+at\s)")]
     private static partial Regex ProgressPattern();
 
-    // As a header line, in a printed request (ends at the \r\n written out) or as a JSON value (ends at its quote)
-    [GeneratedRegex("""(?<name>(?:\b|(?<=\\n))(?:(?:set-)?cookies?|(?:proxy-)?authorization|x-[\w-]*(?:token|key|auth)[\w-]*)["']?\s*:\s*["']?)(?!\s)(?:\\["'\\]|[^"'\\\r\n])+""", RegexOptions.IgnoreCase)]
-    private static partial Regex HeaderPattern();
+    // Every pattern starts with fixed text or has a limit where it could start anywhere: a line can be megabytes long.
+    // A header's value ends at its quote, or at the \r\n written out in a printed request.
 
-    [GeneratedRegex("""(?<name>\b(?:sig|lsig|signature|[\w-]*token|pot|visitor_data|data_sync_id|auth|authorization|hdnea|hdnts|hdntl|policy|key-pair-id|x-amz-(?:credential|signature)|api_?key|key|jwt|password|passwd|pwd|session_?id)=)[^&;,\s"'\\]+""", RegexOptions.IgnoreCase)]
-    private static partial Regex TokenPattern();
+    // A cookie is always name=value, which "Cookies: the best recipe" is not
+    [GeneratedRegex("""(?<name>cookies?\\?["']?\s{0,5}:\s{0,5}\\?["']?)(?=[^\s=;"'\\]{1,256}=)(?:\\["'\\]|[^"'\\\r\n])+""", RegexOptions.IgnoreCase)]
+    private static partial Regex CookieHeader();
 
-    [GeneratedRegex("""(?<name>/(?:sig|lsig|signature|pot)/)[^/\s"'\\]+""", RegexOptions.IgnoreCase)]
-    private static partial Regex PathTokenPattern();
+    // "Authorization: <scheme> ..." anywhere
+    [GeneratedRegex("""(?<name>authorization\\?["']?\s{0,5}:\s{0,5}\\?["']?)(?=(?:basic|bearer|digest|oauth|token|negotiate|ntlm|hawk|apikey|googlelogin|aws4-[\w-]{1,30}|sapisid\w{0,10})\s)(?:\\["'\\]|[^"'\\\r\n])+""", RegexOptions.IgnoreCase)]
+    private static partial Regex CredentialHeader();
+
+    // Any value where a header stands: at the start of a line, after a written out \n or "header:", as a quoted name, or
+    // as a text of its own that is not the value of a field (a title)
+    [GeneratedRegex("""(?<name>(?:^\s{0,20}|\\n|header:\s?|(?<!:\s?\\?)["'])(?:(?:proxy-)?authorization|x-[\w-]{0,40}?(?:token|key|auth)(?:-[\w-]{0,20})?)\\?["']?\s{0,5}:\s{0,5}\\?["']?)(?![\s*])(?:\\["'\\]|[^"'\\\r\n])+""", RegexOptions.IgnoreCase)]
+    private static partial Regex OwnHeader();
+
+    // Several, each with its client: web.gvs+AAA,mweb.player+BBB
+    [GeneratedRegex("""(?<name>po_token=)[^;\s"'\\]+""", RegexOptions.IgnoreCase)]
+    private static partial Regex PoToken();
+
+    [GeneratedRegex("""(?<name>(?:token|signature|(?<![\w\\/])l?sig|visitor_data|data_sync_id|hdnea|hdnts|hdntl|key-pair-id|x-amz-credential|api[_-]?key|jwt|password|passwd|secret|session_?id)=)(?!\*\*\*)[^&;,\s"'\\]+""", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedToken();
+
+    // Names that are also ordinary words: only as a field of an address or of an argument
+    [GeneratedRegex("""(?<name>(?<=[?&;:"']|\\u0026)(?:l?sig|key|policy|pot|auth|authorization|pwd)=)[^&;,\s"'\\]+""", RegexOptions.IgnoreCase)]
+    private static partial Regex ShortNamedToken();
+
+    [GeneratedRegex("""(?<name>(?:token|signature|visitor_?data|data_?sync_?id|api[_-]?key|jwt|password|passwd|secret|session_?id)\\?["']\s{0,5}:\s{0,5}\\?["'])(?:\\["'\\]|[^"'\\\r\n])+""", RegexOptions.IgnoreCase)]
+    private static partial Regex JsonToken();
+
+    [GeneratedRegex("""https?://[^\s"'\\]+""", RegexOptions.IgnoreCase)]
+    private static partial Regex WebAddress();
+
+    [GeneratedRegex("(?<name>/(?:l?sig|signature|pot)/)[^/]+", RegexOptions.IgnoreCase)]
+    private static partial Regex PathToken();
 }

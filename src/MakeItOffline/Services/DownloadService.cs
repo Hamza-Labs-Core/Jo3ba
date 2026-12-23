@@ -4253,18 +4253,21 @@ public partial class DownloadService
 
     /// <summary>
     /// Has yt-dlp keep the unfinished files in the folder set for them (--paths temp:) and move the finished ones to the
-    /// video's folder. --paths only works with a template without a folder, so that goes in --paths home:. Returns what
+    /// video's folder. --paths only works with a template without a full path, so what --paths can take of it goes in
+    /// --paths home: (<see cref="FileTypeNames.SplitForPaths"/>). Returns what
     /// puts the options back, or null when no folder is set.
     /// </summary>
     internal static Action? UseTemporaryFolder(OptionSet options, FileNameRules fileNames)
     {
         var output = options.Output;
         if (Path.GetDirectoryName(output) is not { Length: > 0 } folder ||
-            FileTypeNames.TemporaryFolder(fileNames, folder) is not { } temporary)
+            FileTypeNames.TemporaryPath(fileNames, folder) is not { } temporary)
             return null;
-        options.Output = Path.GetFileName(output);
-        options.AddCustomOption("--paths", "home:" + folder);
-        options.AddCustomOption("--paths", "temp:" + temporary);
+        var (home, rest) = FileTypeNames.SplitForPaths(folder);
+        // A "~" that starts an output is the user's home folder
+        options.Output = Path.Combine(rest.StartsWith('~') ? "." : string.Empty, rest, Path.GetFileName(output)!);
+        options.AddCustomOption("--paths", "home:" + FileTypeNames.EscapeForPaths(home));
+        options.AddCustomOption("--paths", "temp:" + FileTypeNames.EscapeForPaths(temporary));
         return () =>
         {
             options.DeleteCustomOption("--paths");

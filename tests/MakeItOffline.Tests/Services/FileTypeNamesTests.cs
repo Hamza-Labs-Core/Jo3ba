@@ -195,6 +195,81 @@ public sealed class FileTypeNamesTests
         options.ToString().Should().Be(before);
     }
 
+    private static OptionSet WithTemporaryFolder(string videoFolder, string temporary, out string landing)
+    {
+        var rules = new FileNameRules { TypeFolders = new() { ["temp"] = temporary } };
+        var options = new OptionSet { Output = Path.Combine(videoFolder, "%(title)s.%(ext)s") };
+        DownloadService.UseTemporaryFolder(options, rules).Should().NotBeNull();
+        landing = FileTypeNames.TemporaryFolder(rules, videoFolder)!;
+        return options;
+    }
+
+    [Theory]
+    [InlineData("Ch$$a")]
+    [InlineData("Ch$a")]
+    [InlineData("%(uploader)s")]
+    [InlineData("50%% off")]
+    public void AVideoFolderYtDlpWouldChangeInPaths_StaysInTheOutput(string name)
+    {
+        // --paths expands $$, %% and variables and knows no fields; only the folders before it go there
+        var options = WithTemporaryFolder(Path.Combine(Library, name, "Talks"), "parts", out var landing);
+
+        options.Output.Should().Be(Path.Combine(name, "Talks", "%(title)s.%(ext)s"));
+        options.ToString().Should().Contain($"\"home:{Library}\"").And.Contain($"\"temp:{Path.Combine(Library, "parts")}\"");
+        landing.Should().Be(Path.Combine(Library, "parts", name, "Talks"), "yt-dlp repeats the output's folders in the temporary folder");
+    }
+
+    [Fact]
+    public void AVideoFolderThatStartsWithATilde_IsNotTakenForAHomeFolder()
+    {
+        WithTemporaryFolder(Path.Combine(Library, "~$a"), "parts", out _).Output.Should().StartWith("." + Path.DirectorySeparatorChar);
+    }
+
+    [Fact]
+    public void ADriveOrShareItself_IsTheHome()
+    {
+        var root = Path.GetPathRoot(Library)!;
+        var options = WithTemporaryFolder(Path.Combine(root, "$a"), Path.Combine(Library, "parts"), out _);
+        options.ToString().Should().Contain("home:" + root);
+        options.Output.Should().Be(Path.Combine("$a", "%(title)s.%(ext)s"));
+
+        if (!OperatingSystem.IsWindows())
+            return;
+        // yt-dlp reads "$$" as "$" there
+        options = WithTemporaryFolder(@"\\nas\media$\Talks", Path.Combine(Library, "parts"), out _);
+        options.ToString().Should().Contain(@"home:\\nas\media$$\Talks");
+        options.Output.Should().Be("%(title)s.%(ext)s");
+    }
+
+    [Fact]
+    public void ATemporaryFolderWithVariableNames_IsPassedAsItIs()
+    {
+        const string variable = "JO3BA_TEST_TEMP";
+        Environment.SetEnvironmentVariable(variable, "elsewhere");
+        try
+        {
+            var folder = Path.Combine(Library, "a$" + variable, "100%");
+            if (!OperatingSystem.IsWindows())
+            {
+                // There is no way to write a set variable's name for yt-dlp there: the video's folder is used
+                FileTypeNames.TemporaryFolder(new FileNameRules { TypeFolders = new() { ["temp"] = folder } }, Library).Should().BeNull();
+                WithTemporaryFolder(Library, Path.Combine(Library, "a$notset"), out var kept).ToString().Should().Contain("temp:" + kept);
+                return;
+            }
+
+            WithTemporaryFolder(Library, folder, out var landing).ToString().Should()
+                .Contain("temp:" + landing.Replace("$", "$$").Replace("%", "%%"));
+            landing.Should().StartWith(folder);
+            // Between two single quotes, and after one alone, yt-dlp changes nothing
+            WithTemporaryFolder(Library, Path.Combine(Library, "$a 'b $c' $d it's $e"), out landing).ToString().Should()
+                .Contain("temp:" + Path.Combine(Library, "$$a 'b $c' $$d it's $e"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, null);
+        }
+    }
+
     [Fact]
     public void FoldersAndExactNames_AreKeptInJsonProfilesAndClones()
     {

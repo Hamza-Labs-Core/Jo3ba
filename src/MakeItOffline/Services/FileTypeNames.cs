@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using MakeItOffline.Avalonia.Models;
 using YoutubeDLSharp.Options;
 
@@ -13,7 +14,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// name, unless <see cref="FileNameRules.ExactTypeNames"/> is on or the type has a folder of its own: the library then
 /// records them (<see cref="Data.SeparateFiles"/>).
 /// </summary>
-internal static class FileTypeNames
+internal static partial class FileTypeNames
 {
     internal const string Extension = ".%(ext)s";
     internal const string SubtitleMarker = "cc-";
@@ -115,18 +116,63 @@ internal static class FileTypeNames
 
     /// <summary>
     /// Where yt-dlp keeps the unfinished files of a video that goes in <paramref name="videoFolder"/>, or null when that
-    /// is the video's folder. One full path serves every channel, so each video folder has a sub-folder there: two
-    /// channels' videos of the same name never share a part file.
+    /// is the video's folder: in <see cref="TemporaryPath"/>, with the folders that stay in the output repeated.
     /// </summary>
-    internal static string? TemporaryFolder(FileNameRules rules, string videoFolder)
+    internal static string? TemporaryFolder(FileNameRules rules, string videoFolder) =>
+        TemporaryPath(rules, videoFolder) is { } path ? Path.Combine(path, SplitForPaths(videoFolder).Remaining) : null;
+
+    /// <summary>
+    /// The folder for yt-dlp's --paths temp:, or null for none. One full path serves every channel, so each video folder
+    /// has a sub-folder there: two channels' videos of the same name never share a part file.
+    /// </summary>
+    internal static string? TemporaryPath(FileNameRules rules, string videoFolder)
     {
         if (rules.NormalizedFolders()?.GetValueOrDefault(Temporary) is not { } own || Validate(rules) != null)
             return null;
+        string path;
         if (!Path.IsPathFullyQualified(own))
-            return Path.Combine(videoFolder, own);
-        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
-            OperatingSystem.IsWindows() ? videoFolder.ToUpperInvariant() : videoFolder));
-        return Path.Combine(own, Convert.ToHexString(hash)[..12].ToLowerInvariant());
+        {
+            path = Path.Combine(SplitForPaths(videoFolder).Home, own);
+        }
+        else
+        {
+            var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+                OperatingSystem.IsWindows() ? videoFolder.ToUpperInvariant() : videoFolder));
+            path = Path.Combine(own, Convert.ToHexString(hash)[..12].ToLowerInvariant());
+        }
+        // Elsewhere a variable's name cannot be escaped, so a folder with the name of one that is set cannot be passed
+        return !OperatingSystem.IsWindows() && VariableName().Matches(path).Any(m => Environment.GetEnvironmentVariable(m.Groups["name"].Value) != null)
+            ? null
+            : path;
+    }
+
+    [GeneratedRegex(@"\$(?:(?<name>[A-Za-z0-9_]+)|\{(?<name>[^}]*)\})")]
+    private static partial Regex VariableName();
+
+    /// <summary>
+    /// The leading folders of <paramref name="folder"/> that --paths home: takes as they are, and the rest, which stays in
+    /// the output: --paths knows no fields, and there "$$", "%%" and variables mean something else than in an output.
+    /// </summary>
+    internal static (string Home, string Remaining) SplitForPaths(string folder)
+    {
+        var home = Path.GetPathRoot(folder) ?? string.Empty;
+        var names = folder[home.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        var plain = names.TakeWhile(n => !n.Contains('$') && !n.Contains('%')).Count();
+        return (Path.Combine([home, .. names[..plain]]), Path.Combine([string.Empty, .. names[plain..]]));
+    }
+
+    /// <summary>
+    /// A folder as --paths needs it, where yt-dlp expands variables: on Windows "$$" and "%%" are "$" and "%", but text
+    /// between single quotes, and after one without a second, is not changed.
+    /// </summary>
+    internal static string EscapeForPaths(string folder)
+    {
+        if (!OperatingSystem.IsWindows())
+            return folder;
+        var parts = folder.Split('\'');
+        for (var i = 0; i < parts.Length; i += 2)
+            parts[i] = parts[i].Replace("$", "$$", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal);
+        return string.Join('\'', parts);
     }
 
     private static string? ValidateNames(FileNameRules rules)

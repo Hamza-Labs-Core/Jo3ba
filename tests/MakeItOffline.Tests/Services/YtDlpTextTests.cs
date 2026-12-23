@@ -162,6 +162,20 @@ public sealed class YtDlpTextTests
     [InlineData("https://cdn.example.com/a.mp4?token=abc123")]
     [InlineData("--extractor-args \"youtube:player_client=web;po_token=web.gvs+abc123\"")]
     [InlineData("--add-headers \"X-Api-Key: abc123\"")]
+    [InlineData("--extractor-args \"youtube:po_token=web.gvs+abc123,mweb.player+abc124\"")]
+    [InlineData("{\"access_token\": \"abc123\", \"token\":\"abc124\"}")]
+    [InlineData("{\"visitorData\": \"abc123\", 'sessionId': 'abc124'}")]
+    [InlineData("{\\\"token\\\":\\\"abc123\\\"}")]
+    [InlineData("Authorization: abc123")]
+    [InlineData("header: Authorization: abc123")]
+    [InlineData("header: Set-Cookie: SID=abc123; Path=/")]
+    [InlineData("[debug] Command-line config: ['--add-headers', 'Authorization: abc123', 'Cookie: SID=abc124']")]
+    [InlineData("send: b'GET / HTTP/1.1\\r\\nAuthorization: abc123\\r\\n'")]
+    [InlineData("ERROR: refused with Authorization: Bearer abc123")]
+    [InlineData("{\"note\": \"Proxy-Authorization: Basic abc123\"}")]
+    [InlineData("https://cdn.example.com/a.mp4?Policy=abc123&Key-Pair-Id=abc124")]
+    [InlineData("{\"url\": \"https://a.example/x?a=1\\u0026sig=abc123\\u0026key=abc124\"}")]
+    [InlineData("https://manifest.example.com/pot/abc123/x/lsig/abc124/index.m3u8")]
     [InlineData("--proxy socks5://me:abc123@127.0.0.1:1080")]
     public void Hide_ShouldHideCookiesTokensAndLogins(string text) =>
         YtDlpText.Hide(text).Should().Contain("***").And.NotContain("abc123").And.NotContain("abc124");
@@ -172,7 +186,32 @@ public sealed class YtDlpTextTests
     [InlineData("[youtube] dQw4w9WgXcQ: Downloading webpage")]
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1")]
     [InlineData("[Cookies] Extracting cookies from firefox")]
+    [InlineData("/v/Cookies: the best recipe.mp4")]
+    [InlineData("{\"title\":\"Cookies: how to bake\", \"id\": \"a\"}")]
+    [InlineData("{\"title\": \"Cookie: the film\"}")]
+    [InlineData("{\"title\": \"Authorization: how it works\"}")]
+    [InlineData("C:\\v\\Key=Value.info.json")]
+    [InlineData("[download] Destination: C:\\v\\Policy=Good pwd=x.mp4")]
+    [InlineData("/home/me/pot/plants/a.mp4")]
     public void Hide_ShouldLeaveOrdinaryLines(string text) => YtDlpText.Hide(text).Should().Be(text);
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("a-")]
+    [InlineData("x-")]
+    [InlineData("-x-key")]
+    [InlineData("token")]
+    [InlineData("https://a/sig/")]
+    [InlineData("cookie:")]
+    [InlineData("\\\"")]
+    [InlineData(" ")]
+    public void Hide_ShouldBeQuickOnLongLines(string repeated)
+    {
+        var text = string.Concat(System.Linq.Enumerable.Repeat(repeated, 256 * 1024 / repeated.Length));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        YtDlpText.Hide(text);
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(4));
+    }
 
     private static List<string> Terminal(AppSettings settings)
     {

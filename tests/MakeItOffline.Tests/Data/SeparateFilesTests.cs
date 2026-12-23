@@ -114,6 +114,59 @@ public sealed class SeparateFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task Record_KeepsTheFilesOfADriveThatIsNotConnected_AndForgetsDeletedOnes()
+    {
+        var (video, thumbnail, info, subtitle) = await SeedAsync();
+        Directory.Move(_art, _art + " away");
+        File.Delete(info);
+        var added = Write(_downloads, "Speaker", "abc123.description");
+
+        SeparateFiles.Record(video, video.FilePath!, [added]);
+
+        SeparateFiles.Read(video.SeparateFiles).Should().Equal(thumbnail, subtitle, added);
+    }
+
+    [Fact]
+    public async Task AFileOfAnotherVideoThatLooksNamedAfterThisOne_IsNotTakenAlong()
+    {
+        var other = Write(_downloads, "Talk.b1.jpg");
+        var own = Write(_downloads, "Talk.jpg");
+        var second = await AddAsync(Write(_downloads, "Second.mp4"), [other]);
+        var video = await AddAsync(Write(_downloads, "Talk.mp4"), []);
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.Folders.Add(new Folder { Name = "Music" });
+            await context.SaveChangesAsync();
+        }
+
+        await new LibraryRename(_factory, _logger).RenameVideoAsync(video.Id, "Lecture", renameFile: true);
+        File.Exists(other).Should().BeTrue("a rename leaves it");
+        File.Exists(own).Should().BeFalse();
+        await new LibraryRename(_factory, _logger).RenameVideoAsync(video.Id, "Talk", renameFile: true);
+
+        (await new LibraryFolderFiles(_factory, () => _downloads, _logger).MoveAsync([video.Id], 1)).Moved.Should().Be(1);
+        File.Exists(other).Should().BeTrue("a move to a library folder leaves it");
+        File.Exists(Path.Combine(_downloads, "Music", "Talk.jpg")).Should().BeTrue();
+        Read(second.Id).ThumbnailFilePath.Should().Be(other);
+    }
+
+    [Fact]
+    public async Task MovingAMisplacedVideo_LeavesAFileOfAnotherVideo()
+    {
+        var other = Write(_downloads, "Talk.b1.jpg");
+        await AddAsync(Write(_downloads, "Second.mp4"), [other]);
+        var video = await AddAsync(Write(_downloads, "Talk.mp4"), []);
+        var target = Path.Combine(_root, "Library", "Speaker");
+        Directory.CreateDirectory(target);
+
+        (await new MisplacedVideoMover(_factory, _logger).MoveAsync(
+            [new MisplacedVideo(video.Id, "Talk", 0, "Speaker", video.FilePath!, target)], _downloads)).Skipped.Should().BeEmpty();
+
+        File.Exists(Path.Combine(target, "Talk.mp4")).Should().BeTrue();
+        File.Exists(other).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task MovingToALibraryFolder_TakesTheFilesInTheVideosFolder_AndLeavesTheSharedPlace()
     {
         var (video, thumbnail, _, _) = await SeedAsync();
@@ -258,6 +311,39 @@ public sealed class SeparateFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task AutoDelete_KeepsAFileAnotherVideoHas()
+    {
+        var cover = Write(_art, "cover.jpg");
+        var old = await AddAsync(Write(_downloads, "Old.mp4"), [cover], v =>
+        {
+            v.DownloadedAt = DateTime.UtcNow.AddDays(-60);
+            v.Channel = new Channel { Url = "https://www.youtube.com/@old", Name = "Old", AutoDelete = true, CreatedAt = DateTime.UtcNow };
+        });
+        // Only the list of separate files leads from the other video to it
+        await AddAsync(Write(_downloads, "Kept.mp4"), [cover], v => v.ThumbnailFilePath = null);
+
+        var settings = new AppSettings { AutoDeleteOlderThanDays = 30, AutoDeleteEnabled = true };
+        (await new AutoDeleteService(_factory, () => settings, () => DateTime.UtcNow).DeleteAsync()).Deleted.Should().Be(1);
+
+        File.Exists(old.FilePath).Should().BeFalse();
+        File.Exists(cover).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TidyFiles_LeavesAFileSeveralVideosHave()
+    {
+        var cover = Write(_downloads, "cover.jpg");
+        var own = Write(_downloads, "abc123.jpg");
+        await AddAsync(Write(_downloads, "One.mp4"), [cover, own], v => v.ThumbnailFilePath = null);
+        await AddAsync(Write(_downloads, "Two.mp4"), [cover], v => v.ThumbnailFilePath = null);
+        var tidy = new LibraryTidyService(_factory, () => _downloads, null, null, new FakeTrash(), _logger);
+
+        var plan = await tidy.ScanAsync(new TidyOptions { Thumbnails = TidyFileAction.Delete });
+
+        plan.Items.Where(i => i.IsChange).Select(i => i.Path).Should().Equal(own);
+    }
+
+    [Fact]
     public async Task OrphanCleanUp_LeavesThem()
     {
         var file = Write(_downloads, "Talk.mp4");
@@ -355,5 +441,19 @@ public sealed class SeparateFilesTests : IDisposable
         var old = Path.Combine(AppPaths.RoamingDataFolder.Replace("Jo3ba", "Make-It-Offline"), "a.jpg");
         var other = Path.Combine(_art, "b.jpg");
         SeparateFiles.Map(old + "\n" + other, path => AppPaths.MapLegacy(path)).Should().Be(AppPaths.MapLegacy(old) + "\n" + other);
+    }
+
+    [Fact]
+    public async Task LegacyDataFolders_AreMappedWhenAVideoIsRead_AndKeptAsStored()
+    {
+        var old = Path.Combine(AppPaths.RoamingDataFolder.Replace("Jo3ba", "Make-It-Offline"), "a.jpg");
+        var other = Path.Combine(_art, "b.jpg");
+        var video = await AddAsync(Write(_downloads, "Talk.mp4"), [], v => v.SeparateFiles = old + "\n" + other);
+
+        AppPaths.MapLegacy(old).Should().NotBe(old);
+        Read(video.Id).SeparateFiles.Should().Be(AppPaths.MapLegacy(old) + "\n" + other);
+        await using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT SeparateFiles FROM Videos";
+        (await command.ExecuteScalarAsync()).Should().Be(old + "\n" + other);
     }
 }
