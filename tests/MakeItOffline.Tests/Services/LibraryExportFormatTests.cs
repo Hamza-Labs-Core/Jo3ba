@@ -99,6 +99,60 @@ public sealed class LibraryExportFormatTests : IDisposable
     }
 
     [Fact]
+    public async Task RoundTrip_ShouldFindTheCustomDownloadOfASchedule_ByIdThenByName_AndWarnWhenThereIsNone()
+    {
+        var set = new CustomDownload { Name = "Slow" };
+        var settings = new AppSettings();
+        settings.CustomDownloads.Add(set);
+        using var source = new Library(settings);
+        await using (var context = source.Open())
+        {
+            context.ScheduledDownloads.Add(new ScheduledDownload
+            {
+                Name = "Custom",
+                TargetKind = ScheduleTargetKind.All,
+                Mode = ScheduleMode.CustomDownload,
+                CustomDownloadId = set.Id,
+                NextRunTime = DateTime.UtcNow.AddDays(1)
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await using var stream = new MemoryStream();
+        await source.Service.ExportLibraryToStreamAsync(stream, includeSettings: false);
+        var json = Encoding.UTF8.GetString(stream.ToArray());
+
+        async Task<(string? Id, ImportResult Result)> ImportWithAsync(params CustomDownload[] sets)
+        {
+            var own = new AppSettings();
+            own.CustomDownloads.AddRange(sets);
+            using var target = new Library(own);
+            var result = await target.ImportAsync(json);
+            await using var context = target.Open();
+            var schedule = await context.ScheduledDownloads.SingleAsync();
+            schedule.Mode.Should().Be(ScheduleMode.CustomDownload);
+            return (schedule.CustomDownloadId, result);
+        }
+
+        var renamed = await ImportWithAsync(new CustomDownload { Name = "slow" }, new CustomDownload { Id = set.Id, Name = "Renamed" });
+        renamed.Id.Should().Be(set.Id, "the id wins over the name");
+        renamed.Result.Warnings.Should().BeEmpty();
+
+        var sameName = new CustomDownload { Name = "slow" };
+        var byName = await ImportWithAsync(new CustomDownload { Name = "Other" }, sameName);
+        byName.Id.Should().Be(sameName.Id);
+        byName.Result.Warnings.Should().BeEmpty();
+
+        var twice = await ImportWithAsync(new CustomDownload { Name = "Slow" }, new CustomDownload { Name = "Slow" });
+        twice.Id.Should().Be(set.Id, "a name used twice does not say which one is meant");
+        twice.Result.Warnings.Should().ContainSingle().Which.Should().Contain("Custom").And.Contain("Slow");
+
+        var none = await ImportWithAsync();
+        none.Id.Should().Be(set.Id);
+        none.Result.Warnings.Should().ContainSingle().Which.Should().Contain("checks and downloads as usual");
+    }
+
+    [Fact]
     public async Task RoundTrip_ShouldKeepFoldersAddressesRulesAndSchedules_AndNeverSiteLogins()
     {
         await SeedSourceAsync();

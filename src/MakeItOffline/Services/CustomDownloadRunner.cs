@@ -36,6 +36,53 @@ public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued,
 {
     /// <summary>How many single videos it ran on.</summary>
     public int Videos { get; init; }
+
+    /// <summary>Channels and playlists skipped because "Don't check" is on (<see cref="CustomDownloadRunOptions.SkipDontCheck"/>).</summary>
+    public int NotChecked { get; init; }
+
+    /// <summary>How many of the checks failed, and what the last of them said.</summary>
+    public int FailedChecks { get; init; }
+
+    public string? LastError { get; init; }
+
+    /// <summary>What the run did, in plain words.</summary>
+    public string Describe(CustomDownload set)
+    {
+        if (Sources + Videos == 0)
+            return NotChecked > 0 ? Loc.T("Subscriptions.NothingToCheckAllSkippedShort") : Loc.T("CustomDownloads.NothingToRunOn");
+        var text = Videos > 0
+            ? Loc.F("CustomDownloads.QueuedVideos", Queued, Videos, set.Name)
+            : Loc.F("CustomDownloads.Queued", Queued, Sources, set.Name);
+        if (AlreadyQueued > 0)
+            text += " " + Loc.F("CustomDownloads.AlreadyQueued", AlreadyQueued);
+        if (NotDownloaded > 0)
+            text += " " + Loc.F("CustomDownloads.DontDownloadSkipped", NotDownloaded);
+        if (FailedChecks > 0)
+            text += " " + Loc.F("CustomDownloads.ChecksFailed", FailedChecks, LastError);
+        return text;
+    }
+}
+
+/// <summary>How a run differs from one the user starts on chosen channels, playlists or folders.</summary>
+public sealed record CustomDownloadRunOptions
+{
+    /// <summary>Shown in the titles of its checks.</summary>
+    public CheckTrigger Trigger { get; init; } = CheckTrigger.User;
+
+    /// <summary>Skip a channel or playlist with "Don't check" on, as schedules do; otherwise its known videos are queued.</summary>
+    public bool SkipDontCheck { get; init; }
+
+    /// <summary>Check a channel or playlist with "Don't download" on, as Check All and schedules do; none of its videos is queued.</summary>
+    public bool CheckDontDownload { get; init; }
+
+    /// <summary>Queues the videos of each channel or playlist as a batch with these limits, unless they are off.</summary>
+    public BatchLimits Limits { get; init; } = BatchLimits.None;
+
+    /// <summary>Called with each batch that was queued.</summary>
+    public Action<DownloadBatch>? OnBatch { get; init; }
+
+    /// <summary>Whether to stop before the next channel or playlist.</summary>
+    public Func<bool>? ShouldStop { get; init; }
 }
 
 /// <summary>
@@ -67,8 +114,10 @@ public sealed class CustomDownloadRunner
 
     private sealed record Source(int? ChannelId, int? PlaylistId, string Name, bool DontCheck, bool DontDownload);
 
-    public async Task<CustomDownloadOutcome> RunAsync(CustomDownload set, CustomDownloadTargets targets, CancellationToken cancellationToken = default)
+    public async Task<CustomDownloadOutcome> RunAsync(CustomDownload set, CustomDownloadTargets targets, CancellationToken cancellationToken = default,
+        CustomDownloadRunOptions? options = null)
     {
+        options ??= new CustomDownloadRunOptions();
         _logger.LogInformation(
             "Custom download {Name} ({Id}) starts: Channels={Channels}, Playlists={Playlists}, Folders={Folders}, CheckFirst={CheckFirst}, " +
             "Profile={Profile}, FromMirror={FromMirror}, Mirror={Mirror}, Waits={Min}-{Max}s, OnlyWithSubtitles={Subtitles} ({Languages}), Livestreams={Livestreams}",
@@ -77,6 +126,12 @@ public sealed class CustomDownloadRunner
             set.MaxWaitSeconds ?? 0, set.OnlyWithSubtitles, set.SubtitleLanguages ?? "any", set.Livestreams);
 
         var sources = await ResolveAsync(targets).ConfigureAwait(false);
+        var skipped = options.SkipDontCheck ? sources.Where(s => s.DontCheck).ToList() : [];
+        foreach (var source in skipped)
+            _logger.LogInformation("Custom download {Name} skips {Source}: Don't check is on", set.Name, source.Name);
+        sources = sources.Except(skipped).ToList();
+        var failedChecks = 0;
+        string? lastError = null;
         var checkedCount = 0;
         var queued = 0;
         var already = 0;
@@ -87,30 +142,41 @@ public sealed class CustomDownloadRunner
         foreach (var source in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (options.ShouldStop?.Invoke() == true)
+                break;
             if (source.DontDownload)
             {
                 notDownloaded++;
                 _logger.LogInformation("Custom download {Name} leaves out {Source}: Don't download is on", set.Name, source.Name);
-                continue;
+                if (!options.CheckDontDownload)
+                    continue;
             }
 
             if (set.CheckFirst)
             {
                 if (source.DontCheck)
-                    _logger.LogInformation("Custom download {Name} does not check {Source}: Don't check is on; its known videos are queued", set.Name, source.Name);
+                    _logger.LogInformation("Custom download {Name} does not check {Source}: Don't check is on", set.Name, source.Name);
                 else if (_checks == null)
                     _logger.LogWarning("Custom download {Name} cannot check {Source} here; its known videos are queued", set.Name, source.Name);
                 else
                 {
                     var run = source.ChannelId is int channelId
-                        ? await _checks.CheckChannelAsync(channelId, CheckTrigger.User, cancellationToken).ConfigureAwait(false)
-                        : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, CheckTrigger.User, cancellationToken).ConfigureAwait(false);
+                        ? await _checks.CheckChannelAsync(channelId, options.Trigger, cancellationToken).ConfigureAwait(false)
+                        : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, options.Trigger, cancellationToken).ConfigureAwait(false);
                     checkedCount++;
+                    if (!run.Result.Success)
+                    {
+                        failedChecks++;
+                        lastError = run.Result.ErrorMessage;
+                    }
+
                     _logger.LogInformation("Custom download {Name} checked {Source}: Success={Success}, New={New}",
                         set.Name, source.Name, run.Result.Success, run.Result.NewVideos.Count);
                 }
             }
 
+            if (source.DontDownload)
+                continue;
             if (set.Livestreams == CustomDownloadLivestreams.OnlyBroadcasting)
             {
                 // The pending videos are all something else, so they need not be looked at one by one
@@ -124,11 +190,17 @@ public sealed class CustomDownloadRunner
 
         await QueueAsync(targets.VideoUrls.Select(url => new PendingDownload(url, null, null))).ConfigureAwait(false);
 
-        var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded) { Videos = targets.VideoUrls.Count };
+        var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded)
+        {
+            Videos = targets.VideoUrls.Count,
+            NotChecked = skipped.Count,
+            FailedChecks = failedChecks,
+            LastError = lastError
+        };
         _logger.LogInformation("Custom download {Name} ({Id}) done: {@Outcome}", set.Name, set.Id, outcome);
         return outcome;
 
-        HashSet<string> ActiveUrls() => (_queue.QueueItems ?? [])
+        HashSet<string> ActiveUrls() => (_queue.QueueItems?.ToList() ?? [])
             .Where(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
             .Select(q => q.Url)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -168,6 +240,7 @@ public sealed class CustomDownloadRunner
         async Task QueueAsync(IEnumerable<PendingDownload> items)
         {
             var active = ActiveUrls();
+            var batched = new List<PendingDownload>();
             foreach (var item in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -183,6 +256,12 @@ public sealed class CustomDownloadRunner
                 {
                     // One at a time: the queue's database work must not overlap
                     await _queue.RemoveEndedAsync(item.Url).ConfigureAwait(false);
+                    if (!options.Limits.IsOff)
+                    {
+                        batched.Add(item with { ProfileId = set.ProfileId ?? item.ProfileId, Choices = choices });
+                        continue;
+                    }
+
                     await _queue.AddToQueueAsync(item.Url, DownloadPriority.Normal, item.VpnRoute, set.ProfileId ?? item.ProfileId,
                         null, false, null, choices).ConfigureAwait(false);
                     queued++;
@@ -192,6 +271,12 @@ public sealed class CustomDownloadRunner
                     _logger.LogError(ex, "Custom download {Name} could not queue {Url}", set.Name, item.Url);
                 }
             }
+
+            if (batched.Count == 0)
+                return;
+            var batch = await _queue.AddBatchToQueueAsync(batched, options.Limits).ConfigureAwait(false);
+            queued += batch.Queued;
+            options.OnBatch?.Invoke(batch);
         }
     }
 

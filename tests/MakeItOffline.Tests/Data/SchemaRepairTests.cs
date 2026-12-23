@@ -57,6 +57,24 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task ScheduleCustomDownload_UpgradeKeepsExistingSchedules()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var old = Open())
+        {
+            old.ScheduledDownloads.Add(new ScheduledDownload { Name = "Nightly", Mode = ScheduleMode.CheckOnly, NextRunTime = DateTime.UtcNow });
+            await old.SaveChangesAsync();
+            await old.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduledDownloads DROP COLUMN CustomDownloadId;");
+        }
+
+        await new DatabaseService(_path).InitializeAsync();
+        await using var upgraded = Open();
+        var schedule = await upgraded.ScheduledDownloads.SingleAsync();
+        schedule.Mode.Should().Be(ScheduleMode.CheckOnly);
+        schedule.CustomDownloadId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task LibrarySwitches_UpgradeKeepsExistingVideosAndFoldersEnabled()
     {
         await new DatabaseService(_path).InitializeAsync();

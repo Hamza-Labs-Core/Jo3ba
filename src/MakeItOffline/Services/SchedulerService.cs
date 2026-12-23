@@ -25,6 +25,7 @@ public class SchedulerService : IDisposable
     private readonly AppSettings? _settings;
     private readonly QuitWhenDone? _quitWhenDone;
     private readonly IFolderRepository? _folders;
+    private readonly ILivestreamRecorder? _recorder;
     private int _startupSchedulesRan;
     private readonly ILoggerService _logger;
     private Timer? _timer;
@@ -45,6 +46,7 @@ public class SchedulerService : IDisposable
     /// <param name="settings">The default batch limits; without settings, batches have no limits.</param>
     /// <param name="quitWhenDone">Quits the app after a run of a schedule that says so.</param>
     /// <param name="folders">The library folders, for schedules that check the channels and playlists of one.</param>
+    /// <param name="recorder">Records live streams, for schedules that run a custom download which wants only those.</param>
     public SchedulerService(
         IScheduledDownloadRepository repository,
         IDownloadQueueManager queueManager,
@@ -55,8 +57,10 @@ public class SchedulerService : IDisposable
         ISubscriptionService? subscriptions = null,
         AppSettings? settings = null,
         QuitWhenDone? quitWhenDone = null,
-        IFolderRepository? folders = null)
+        IFolderRepository? folders = null,
+        ILivestreamRecorder? recorder = null)
     {
+        _recorder = recorder;
         _quitWhenDone = quitWhenDone;
         _folders = folders;
         _subscriptions = subscriptions;
@@ -385,7 +389,9 @@ public class SchedulerService : IDisposable
                     return ChannelGone;
                 }
 
-                result = await CheckTargetsAsync(schedule, targets, trigger, stops);
+                result = schedule.Mode == ScheduleMode.CustomDownload
+                    ? await RunCustomDownloadAsync(schedule, targets, trigger, stops)
+                    : await CheckTargetsAsync(schedule, targets, trigger, stops);
             }
 
             var now = _utcNow();
@@ -546,6 +552,48 @@ public class SchedulerService : IDisposable
         await _repository.UpdateAsync(schedule);
         _logger.LogInformation("Schedule {ScheduleName} (ID: {ScheduleId}) skipped: {Why}. Next run: {NextRunTime}",
             schedule.Name, schedule.Id, why, schedule.NextRunTime);
+    }
+
+    /// <summary>
+    /// Runs the schedule's custom download on its channels and playlists, with the schedule's limits. When the custom
+    /// download was removed from Settings, the schedule checks and downloads as usual (as in Tartube) and says so.
+    /// </summary>
+    private async Task<string> RunCustomDownloadAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops)
+    {
+        if (CustomDownloads.Find(_settings, schedule.CustomDownloadId) is not { } set)
+        {
+            _logger.LogWarning("Schedule {ScheduleName}: its custom download {CustomDownloadId} was removed; it checks and downloads as usual",
+                schedule.Name, schedule.CustomDownloadId ?? "(none)");
+            return Loc.F("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops));
+        }
+
+        if (CustomDownloads.Problem(set) is { } problem)
+        {
+            _logger.LogWarning("Schedule {ScheduleName}: custom download {CustomDownload} not run: {Problem}", schedule.Name, set.Name, problem);
+            return Loc.F("Schedule.CustomDownloadNotRun", set.Name, problem);
+        }
+
+        if (_subscriptions == null)
+        {
+            _logger.LogWarning("Schedule {ScheduleName}: custom download {CustomDownload} cannot run without the subscriptions", schedule.Name, set.Name);
+            return Loc.T("CustomDownloads.CannotRun");
+        }
+
+        var runner = new CustomDownloadRunner(_subscriptions, _checkRunner, _queueManager, _folders, _logger, _recorder);
+        var outcome = await runner.RunAsync(set,
+            new CustomDownloadTargets(
+                targets.Where(t => t.ChannelId != null).Select(t => t.ChannelId!.Value).ToList(),
+                targets.Where(t => t.PlaylistId != null).Select(t => t.PlaylistId!.Value).ToList(), []),
+            options: new CustomDownloadRunOptions
+            {
+                Trigger = trigger,
+                SkipDontCheck = true,
+                CheckDontDownload = true,
+                Limits = LimitsFor(schedule),
+                OnBatch = stops.Watch,
+                ShouldStop = () => _disposed
+            });
+        return outcome.Describe(set);
     }
 
     /// <summary>

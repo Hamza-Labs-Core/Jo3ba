@@ -602,6 +602,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(s => s.Name).IsRequired().HasMaxLength(200);
             entity.Property(s => s.Url).HasMaxLength(2000);
             entity.Property(s => s.CronExpression).HasMaxLength(100);
+            entity.Ignore(s => s.CustomDownloadName);
 
             entity.HasOne(s => s.Channel)
                 .WithMany()

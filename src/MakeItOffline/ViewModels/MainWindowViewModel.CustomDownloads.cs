@@ -42,6 +42,13 @@ public partial class MainWindowViewModel
         _ = LoadCustomDownloadProfilesAsync();
     }
 
+    /// <summary>Settings closed: the Schedules tab shows the custom downloads as they are now.</summary>
+    partial void OnIsSettingsOverlayVisibleChanged(bool value)
+    {
+        if (!value)
+            Schedules?.RefreshCustomDownloads();
+    }
+
     [ObservableProperty]
     private string? _customFileMessage;
 
@@ -213,7 +220,7 @@ public partial class MainWindowViewModel
         try
         {
             var outcome = await runner.RunAsync(set, targets);
-            CustomDownloadMessage = DescribeCustomDownload(outcome, set);
+            CustomDownloadMessage = outcome.Describe(set);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -224,20 +231,6 @@ public partial class MainWindowViewModel
         {
             IsCustomDownloadRunning = false;
         }
-    }
-
-    private static string DescribeCustomDownload(CustomDownloadOutcome outcome, CustomDownload set)
-    {
-        if (outcome.Sources + outcome.Videos == 0)
-            return Loc.T("CustomDownloads.NothingToRunOn");
-        var text = outcome.Videos > 0
-            ? Loc.F("CustomDownloads.QueuedVideos", outcome.Queued, outcome.Videos, set.Name)
-            : Loc.F("CustomDownloads.Queued", outcome.Queued, outcome.Sources, set.Name);
-        if (outcome.AlreadyQueued > 0)
-            text += " " + Loc.F("CustomDownloads.AlreadyQueued", outcome.AlreadyQueued);
-        if (outcome.NotDownloaded > 0)
-            text += " " + Loc.F("CustomDownloads.DontDownloadSkipped", outcome.NotDownloaded);
-        return text;
     }
 
     private CustomDownloadRunner? MakeCustomDownloadRunner() =>

@@ -1541,8 +1541,23 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "combobox:Repeat", "At startup");
         await DoAsync("set", "What it checks", "All channels and playlists");
+        // Running a custom download: which one, once there is one
+        await DoAsync("set", "What it does", "Custom download");
+        await DoAsync("wait", "text:There is no custom download yet");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");
+        await DoAsync("vm", "run", "MainWindow.AddCustomDownload");
+        await DoAsync("click", "+ Add schedule");
+        await DoAsync("set", "What it does", "Custom download");
+        await DoAsync("set", "combobox:Custom download to run", "Custom download 1");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel schedule");
+        await DoAsync("open", "settings");
+        await DoAsync("click", "item:Downloads");
+        await DoAsync("click", "button:Remove this custom download");
+        await DoAsync("wait", "Custom download name", "--gone");
+        await DoAsync("open", "subscriptions");
+        await DoAsync("click", "tab:Schedules");
         await DoAsync("click", $"row:{AppFixture.SeededSchedule} >> Edit schedule");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");

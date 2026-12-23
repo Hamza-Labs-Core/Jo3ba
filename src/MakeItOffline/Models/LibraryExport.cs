@@ -339,8 +339,12 @@ public class ExportScheduledDownload
     /// <summary>Runs alone among the exclusive schedules due in the same minute.</summary>
     public bool Exclusive { get; set; }
 
-    /// <summary>"CheckAndDownload" or "CheckOnly". Since 2.0.</summary>
+    /// <summary>"CheckAndDownload", "CheckOnly" or "CustomDownload". Since 2.0.</summary>
     public string Mode { get; set; } = "CheckAndDownload";
+
+    /// <summary>For "CustomDownload": the id and name of the custom download in Settings it runs.</summary>
+    public string? CustomDownloadId { get; set; }
+    public string? CustomDownloadName { get; set; }
 
     /// <summary>Minutes between runs of an Interval schedule. Since 2.0.</summary>
     public int IntervalMinutes { get; set; }
