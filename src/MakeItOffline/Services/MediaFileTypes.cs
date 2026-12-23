@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -18,4 +19,7 @@ public static class MediaFileTypes
     };
 
     public static readonly HashSet<string> All = new([.. Video, .. Audio], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the file name has a video or audio extension.</summary>
+    public static bool IsMedia(string file) => All.Contains(Path.GetExtension(file));
 }

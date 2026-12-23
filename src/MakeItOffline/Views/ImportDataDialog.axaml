@@ -4,12 +4,12 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
         xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
-        mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="480"
+        mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="640"
         x:Class="MakeItOffline.Avalonia.Views.ImportDataDialog"
         x:DataType="vm:ImportDataViewModel"
         Title="{DynamicResource Loc.ImportData.ImportDataJo3ba}"
         Icon="/Assets/Brand/jo3ba.ico"
-        Width="620" Height="480"
+        Width="620" Height="640"
         MinWidth="460" MinHeight="380"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource SecondaryBackgroundBrush}">
@@ -33,6 +33,40 @@
                 <TextBlock Text="{Binding FileSummary}" FontSize="12" TextWrapping="Wrap"
                            IsVisible="{Binding FileSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                <StackPanel Spacing="4" IsVisible="{Binding HasChoices}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{DynamicResource Loc.ImportData.WhatToImport}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <Button Grid.Column="1" Content="{DynamicResource Loc.Common.SelectAll2}" Command="{Binding SelectAllCommand}" Padding="10,3"/>
+                        <Button Grid.Column="2" Content="{DynamicResource Loc.Subscriptions.SelectNone}" Command="{Binding SelectNoneCommand}" Padding="10,3"/>
+                    </Grid>
+                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                        <ListBox x:Name="ImportChoices" ItemsSource="{Binding Choices}" MaxHeight="200" Background="Transparent"
+                                 AutomationProperties.Name="{DynamicResource Loc.ImportData.WhatToImport}">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Padding" Value="8,1"/>
+                                    <Setter Property="Focusable" Value="False"/>
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ImportChoiceViewModel">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{Binding Indent}">
+                                        <CheckBox IsChecked="{Binding IsChosen}" MinHeight="26"
+                                                  AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        </CheckBox>
+                                        <TextBlock Grid.Column="1" Text="{Binding Details}" FontSize="12" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <CheckBox Content="{DynamicResource Loc.ImportData.VideosToo}" IsChecked="{Binding ImportVideos}"
+                              ToolTip.Tip="{DynamicResource Loc.ImportData.VideosTooTip}"/>
+                </StackPanel>
 
                 <StackPanel Spacing="4">
                     <TextBlock Text="{DynamicResource Loc.ImportData.WhatIsAlreadyInThe}" FontWeight="SemiBold"

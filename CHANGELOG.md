@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
   download skipped because of it says so.
 - The Library can be sorted by **Database order**.
+- **Settings → Import Data…** lists the library folders, channels and playlists of the file, so you can choose what to
+  import, with or without their videos. Importing a part takes nothing away from your schedules.
+- **Import Data…** also reads Tartube's database exports (JSON, CSV and text) and Jo3ba's own CSV and address lists.
+- A Tartube import also brings over audio files, descriptions, uploaders, timestamps, slices, comments and videos
+  without a web address. It puts videos in every playlist that holds them, in Tartube's order.
+- A Tartube import keeps Tartube's "Don't add videos to the database" setting of channels, playlists and folders.
 - **Settings → Network → Speed limits are for** chooses each download or all downloads together, also for the limits at
   set hours and of schedules.
 - Download profiles can save sound as WAV, AAC, Vorbis or FLAC, and video in 144p, 240p, 4320p (8K) or with at most 60
@@ -64,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Tartube imports of large libraries are much faster.
+- Tartube's marks are taken over once per video. Importing again leaves marks you changed in Jo3ba alone.
 - **Stop each batch** and a schedule's limits now count over the whole run, all its channels and playlists together, and
   also end its checks.
 - Converting a channel to a playlist or back keeps all its settings, schedules, rules, saved searches and check sets. It
@@ -86,6 +94,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A removed channel or playlist could stay in the Subscriptions list until it was opened again.
 - **Tidy files** missed videos whose stored path is relative to the download folder.
 - Only 4 downloads ran at once, even when more were allowed.
+- A `tartube.db` made to do harm could run code on your computer while it was read.
+- A Tartube import looks for files beside the chosen `tartube.db`, and the Library shows the imported videos at once.
+- A Tartube import matched files by title, and could give a video another video's file. Importing again corrects those
+  links, and finds files again whose stored path is gone.
+- One damaged item no longer stops a Tartube import. It is skipped and named.
+- Auto-delete counts imported videos from the day of the import, not from Tartube's old download date.
+- Auto-delete, the storage page and the missing-files scan look for files with a relative path in the download folder.
+- A video marked as not downloaded can be downloaded again even when yt-dlp's archive lists it. No other video takes its
+  file, and tidying leaves the files saved with it alone.
 - A check that is cancelled or reaches a limit keeps the videos it found.
 - **Scan** gave an old file found on disk its old date as the download date, so auto-delete could delete it soon after.
   The days now count from the scan.

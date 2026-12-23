@@ -174,6 +174,15 @@ public partial class FileScannerService
             var separate = await _context.Videos.AsNoTracking().Where(v => v.SeparateFiles != null)
                 .Select(v => v.SeparateFiles).ToListAsync(cancellationToken);
             claimed.UnionWith(separate.SelectMany(SeparateFiles.Read).Select(p => fullPath(p) ?? p));
+            // The file of a video marked as not downloaded is kept for that video
+            var markedFiles = new Dictionary<int, string>();
+            foreach (var marked in await _context.Videos.AsNoTracking().Where(v => v.UnlinkedFilePath != null && v.UnlinkedFilePath != "")
+                         .Select(v => new { v.Id, v.UnlinkedFilePath }).ToListAsync(cancellationToken))
+            {
+                var kept = fullPath(marked.UnlinkedFilePath!) ?? marked.UnlinkedFilePath!;
+                if (claimed.Add(kept))
+                    markedFiles[marked.Id] = kept;
+            }
 
             var names = PartialNames.Create(_rule, disk, videos);
             var total = needingFiles.Count + needingThumbnails.Count;
@@ -196,7 +205,12 @@ public partial class FileScannerService
                 string matchLog;
                 try
                 {
+                    var own = markedFiles.GetValueOrDefault(video.Id);
+                    if (own != null)
+                        claimed.Remove(own);
                     var (file, how) = FindFile(video, disk, claimed, channelFolders, _rule, names);
+                    if (own != null)
+                        claimed.Add(own);
                     if (file == null)
                     {
                         matchLog = $"✗ NOT FOUND: \"{Shorten(video.Title, 50)}\"";

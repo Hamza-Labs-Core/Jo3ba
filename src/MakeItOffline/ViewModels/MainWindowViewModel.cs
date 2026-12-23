@@ -710,13 +710,15 @@ public partial class MainWindowViewModel : ViewModelBase
                          new TagRepository(contextFactory), new CollectionRepository(contextFactory), new ProfileRepository(contextFactory),
                          Settings, _logger, contextFactory);
         DataTransfer = new ViewModels.Settings.DataTransferViewModel(export, backups);
-        DataTransfer.LibraryImported += () => Dispatcher.UIThread.Post(() =>
-        {
-            _logger.LogInformation("Library imported: reading it again");
-            _subscriptionsViewModel.RefreshCommand.Execute(null);
-            _libraryViewModel.RefreshCommand.Execute(null);
-        });
+        DataTransfer.LibraryImported += ReadLibraryAgain;
     }
+
+    private void ReadLibraryAgain() => Dispatcher.UIThread.Post(() =>
+    {
+        _logger.LogInformation("Library imported: reading it again");
+        _subscriptionsViewModel.RefreshCommand.Execute(null);
+        _libraryViewModel.RefreshCommand.Execute(null);
+    });
 
     /// <summary>
     /// The Site logins part of Settings, and the "Add login" of a download that needs one, which opens its form
@@ -2077,6 +2079,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private void OnImportCompleted(object? sender, ImportCompletedEventArgs e)
     {
         _logger.LogInformation("Import completed event received. Success: {Success}", e.Result.Success);
+        if (e.Result.Success)
+            ReadLibraryAgain();
 
         // Auto-hide progress indicator after 5 seconds on completion
         _ = Task.Run(async () =>

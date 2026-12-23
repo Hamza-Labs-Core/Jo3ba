@@ -44,7 +44,6 @@ public sealed class TartubeDataMapperTests
             DbId = 9,
             Name = "A " + type,
             Source = "https://www.youtube.com/@switches",
-            AutoDownload = true,
             DlSimFlag = simulate,
             DownloadDisabled = disabled
         };
