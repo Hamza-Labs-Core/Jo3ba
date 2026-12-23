@@ -132,9 +132,9 @@ public readonly record struct TidyProgress(int Checked, int Total);
 /// </summary>
 public sealed partial class LibraryTidyService
 {
-    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mp4", ".webm", ".mkv", ".mov", ".avi", ".flv", ".m4v", ".m4a", ".mp3", ".opus", ".ogg", ".wav", ".aac", ".3gp"
+        ".mp4", ".webm", ".mkv", ".mov", ".avi", ".flv", ".m4v", ".m4a", ".mp3", ".opus", ".ogg", ".wav", ".aac", ".flac", ".3gp"
     };
 
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;

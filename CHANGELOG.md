@@ -38,6 +38,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
   download skipped because of it says so.
 - The Library can be sorted by **Database order**.
+- **Settings → Network → Speed limits are for** chooses each download or all downloads together, also for the limits at
+  set hours and of schedules.
+- Download profiles can save sound as WAV, AAC, Vorbis or FLAC, and video in 144p, 240p, 4320p (8K) or with at most 60
+  frames per second.
+- **Use only these options** in a profile makes a download follow just its extra arguments. Extractor arguments have a box
+  of their own.
+- **Download with name…** in a video's menu names the file. A name that is already taken gets a number.
+- **Add to the library without downloading** in Add Download lists a video for later.
+- An error that closes Jo3ba is written to the log.
 - **Reload metadata from file** in a video's menu reads its details from the saved `.info.json` file, offline and for
   videos that are gone from the site. Refreshing and reloading metadata in the Library run in the background and can be
   cancelled.
@@ -89,6 +98,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copying a log no longer offers a download.
 - Cookies, tokens and signed addresses are now hidden in the terminal and in the downloader log.
 - Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
+- A proxy or format in a profile's extra arguments could take a download off its VPN route. The route now always wins, and
+  a download that cannot keep to it stops with a message.
+- Several extractor arguments for one site replaced each other, so saving comments had no limit for some profiles.
 - A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.
 
 ## [1.0.0-beta.33] - 2026-12-22

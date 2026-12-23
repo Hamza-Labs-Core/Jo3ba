@@ -30,7 +30,6 @@ public class LargeLibraryTests : IDisposable
     private readonly MakeItOfflineDbContext _context;
     private readonly TestDbContextFactory _contextFactory;
     private readonly VideoRepository _repository;
-    private readonly VideoCacheService _cacheService;
     private readonly ITestOutputHelper _output;
 
     public LargeLibraryTests(ITestOutputHelper output)
@@ -49,8 +48,7 @@ public class LargeLibraryTests : IDisposable
         _context.Database.EnsureCreated();
         _contextFactory = new TestDbContextFactory(options);
 
-        _cacheService = new VideoCacheService();
-        _repository = new VideoRepository(_contextFactory, _cacheService);
+        _repository = new VideoRepository(_contextFactory);
     }
 
     public void Dispose()
@@ -161,7 +159,7 @@ public class LargeLibraryTests : IDisposable
         pagedStopwatch.Stop();
         var pagedTimeMs = pagedStopwatch.ElapsedMilliseconds;
 
-        // Test 2: Count query (should be cached)
+        // Test 2: Count query
         var countStopwatch = Stopwatch.StartNew();
         var count = await _repository.GetTotalCountAsync();
         countStopwatch.Stop();
@@ -224,54 +222,6 @@ public class LargeLibraryTests : IDisposable
         _output.WriteLine($"✅ Average page load time (10 pages): {avgPageTime:F2}ms");
         _output.WriteLine($"✅ Max page load time: {maxPageTime}ms");
         _output.WriteLine($"✅ Total time for 10 pages: {totalStopwatch.ElapsedMilliseconds}ms");
-    }
-
-    [Fact]
-    public async Task CacheEffectiveness_With100kVideos_ShouldImprovePerformance()
-    {
-        // Arrange
-        var videos = TestDataGenerator.GenerateVideosWithDistribution(100_000, completePercentage: 80);
-        _context.Videos.AddRange(videos);
-        await _context.SaveChangesAsync();
-
-        // Act - First count (cache miss)
-        var firstStopwatch = Stopwatch.StartNew();
-        var count1 = await _repository.GetTotalCountAsync();
-        firstStopwatch.Stop();
-        var firstTimeMs = firstStopwatch.ElapsedMilliseconds;
-
-        // Second count (cache hit)
-        var secondStopwatch = Stopwatch.StartNew();
-        var count2 = await _repository.GetTotalCountAsync();
-        secondStopwatch.Stop();
-        var secondTimeMs = secondStopwatch.ElapsedMilliseconds;
-
-        // Third count (cache hit)
-        var thirdStopwatch = Stopwatch.StartNew();
-        var count3 = await _repository.GetTotalCountAsync();
-        thirdStopwatch.Stop();
-        var thirdTimeMs = thirdStopwatch.ElapsedMilliseconds;
-
-        // Assert
-        count1.Should().Be(100_000);
-        count2.Should().Be(100_000);
-        count3.Should().Be(100_000);
-
-        // Cached queries should be faster or equal (both might be 0ms if very fast)
-        secondTimeMs.Should().BeLessOrEqualTo(firstTimeMs, "Cached queries should not be slower");
-        thirdTimeMs.Should().BeLessThan(10, $"Cached query took {thirdTimeMs}ms, should be < 10ms");
-
-        _output.WriteLine($"First count (cache miss): {firstTimeMs}ms");
-        _output.WriteLine($"Second count (cache hit): {secondTimeMs}ms");
-        _output.WriteLine($"Third count (cache hit): {thirdTimeMs}ms");
-        if (secondTimeMs > 0 && firstTimeMs > 0)
-        {
-            _output.WriteLine($"✅ Cache speedup: {firstTimeMs / (double)secondTimeMs:F2}x faster");
-        }
-        else
-        {
-            _output.WriteLine($"✅ Cache effectiveness: Queries too fast to measure accurately (both < 1ms)");
-        }
     }
 
     [Fact]

@@ -115,13 +115,11 @@ public partial class SubscriptionService : ISubscriptionService
     /// </summary>
     internal OptionSet CreateFetchOptions(string? vpnRoute, PlaylistRange range, PlaylistOrder order, PlaylistFiles? files = null)
     {
-        var options = new OptionSet
-        {
-            // Use Android player client to bypass YouTube's n-parameter JavaScript challenge
-            ExtractorArgs = "youtube:player_client=android,web"
-            // YoutubeDLSharp reads the list with --flat-playlist: one quick request for all videos, whose entries
-            // have no single thumbnail, only a list of sizes (see VideoThumbnailSaver.PictureUrl)
-        };
+        // YoutubeDLSharp reads the list with --flat-playlist: one quick request for all videos, whose entries
+        // have no single thumbnail, only a list of sizes (see VideoThumbnailSaver.PictureUrl)
+        var options = new OptionSet();
+        // Use Android player client to bypass YouTube's n-parameter JavaScript challenge
+        ExtractorArguments.AddDefault(options, "youtube:player_client=android,web");
         // The quick list has no dates; this adds about when each video was uploaded, for sorting (Video.ListedDate)
         options.AddCustomOption("--extractor-args", "youtubetab:approximate_date");
         range.ApplyTo(options);

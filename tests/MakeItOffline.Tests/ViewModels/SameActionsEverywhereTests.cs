@@ -264,6 +264,66 @@ public sealed class SameActionsEverywhereTests : IDisposable
         library.ActionResult.Should().Be("Queued 1 of 1 video(s).");
     }
 
+    [Theory]
+    [InlineData("example.com/c1", true)]
+    [InlineData("example.com/c2", false)]
+    public async Task DownloadWithName_ShouldQueueTheVideoUnderTheNameTyped(string address, bool downloaded)
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        var url = "https://" + address;
+        var video = library.Videos.Single(v => v.Url == url);
+        video.IsDownloaded.Should().Be(downloaded);
+        if (downloaded)
+            video.FilePath = Path.Combine("folder", "Old name.mp4");
+
+        library.DownloadWithNameCommand.Execute(video);
+        var dialog = library.RenameDialog;
+        dialog.Heading.Should().Be(downloaded ? "Download again with name" : "Download with name");
+        dialog.SaveLabel.Should().Be(downloaded ? "Download again" : "Download video");
+        dialog.NewName.Should().Be(downloaded ? "Old name" : "");
+
+        foreach (var refused in new[] { " ", "a/b", "con" })
+        {
+            dialog.NewName = refused;
+            await dialog.SaveCommand.ExecuteAsync(null);
+            dialog.HasError.Should().BeTrue();
+            dialog.IsOpen.Should().BeTrue();
+        }
+
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), null, null, null, false, null, It.IsAny<DownloadChoices>()), Times.Never);
+        var expected = new DownloadChoices { FileName = "My talk", IsRedownload = downloaded };
+        dialog.NewName = "My talk.mp4";
+        await dialog.SaveCommand.ExecuteAsync(null);
+
+        dialog.IsOpen.Should().BeFalse();
+        _queue.Verify(q => q.AddToQueueAsync(url, DownloadPriority.Normal, null, null, null, false, null, expected), Times.Once);
+    }
+
+    [Fact]
+    public async Task DownloadAgainWithName_ShouldDoNothingForTheNameTheFileHas()
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        var video = library.Videos.Single(v => v.Title == "In channel 1");
+        video.FilePath = Path.Combine("folder", "Old name.mp4");
+
+        library.DownloadWithNameCommand.Execute(video);
+        await library.RenameDialog.SaveCommand.ExecuteAsync(null);
+
+        library.RenameDialog.IsOpen.Should().BeFalse();
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), null, null, null, false, null, It.IsAny<DownloadChoices>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(DownloadStatus.Complete, VideoLiveStatus.NotLive, true)]
+    [InlineData(DownloadStatus.Queued, VideoLiveStatus.NotLive, true)]
+    [InlineData(DownloadStatus.Downloading, VideoLiveStatus.NotLive, false)]
+    [InlineData(DownloadStatus.Queued, VideoLiveStatus.Upcoming, false)]
+    [InlineData(DownloadStatus.Queued, VideoLiveStatus.Live, false)]
+    public void DownloadWithName_ShouldBeOfferedOnlyWhenTheVideoCanBeDownloaded(DownloadStatus status, VideoLiveStatus live, bool offered) =>
+        new Video { Url = "https://example.com/v", Title = "V", Status = status, LiveStatus = live }.CanDownloadWithName.Should().Be(offered);
+
     [Fact]
     public async Task VideoMenu_ShouldCopyTheUrl_AndRunACustomDownload()
     {

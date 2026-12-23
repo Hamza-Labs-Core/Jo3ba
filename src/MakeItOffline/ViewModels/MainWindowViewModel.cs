@@ -157,6 +157,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _temporaryDownload;
 
+    /// <summary>
+    /// Add Download: put the video in the library with its details, listed as not downloaded (Tartube's "just check the
+    /// videos"). What is picked for the file itself does not count then.
+    /// </summary>
+    [ObservableProperty]
+    private bool _addWithoutDownloading;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ListFormatsCommand))]
     private bool _isListingFormats;
@@ -1352,6 +1359,7 @@ public partial class MainWindowViewModel : ViewModelBase
         CancelFormatListing();
         SkipLibrary = false;
         TemporaryDownload = false;
+        AddWithoutDownloading = false;
         SaveFolder = DownloadService.AppDownloadFolder(Settings);
         IsAddDownloadDialogOpen = true;
         NewDownloadUrl = url?.Trim() ?? string.Empty;
@@ -1421,11 +1429,50 @@ public partial class MainWindowViewModel : ViewModelBase
         TemporaryDownload = false;
     }
 
+    /// <summary>
+    /// Puts the video in the library without downloading it: the queue fetches its details, on the route and with the
+    /// profile chosen. As in Tartube, one that is already there is not added again.
+    /// </summary>
+    private async Task AddToLibraryOnlyAsync(string url)
+    {
+        AddDownloadError = null;
+        if (_downloadQueueManager == null)
+            return;
+
+        try
+        {
+            if (_queueViewModel != null && await _queueViewModel.DescribeDuplicateOfAsync(url) is { } duplicate)
+            {
+                _logger.LogInformation("Add to the library without downloading: {Url} is a duplicate", url);
+                AddDownloadError = duplicate;
+                return;
+            }
+
+            await _downloadQueueManager.RemoveEndedAsync(url);
+            await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute),
+                SelectedProfile?.Id, null, false, null, new DownloadChoices(CheckOnly: true));
+            _logger.LogInformation("Added without downloading: {Url}, Profile={Profile}", url, SelectedProfile?.Name ?? "(settings)");
+            CloseAddDownloadDialog();
+            NavigateToQueue();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to add without downloading: {Url}", url);
+            AddDownloadError = Loc.F("AddDownload.CouldNotAdd", ex.Message);
+        }
+    }
+
     [RelayCommand]
     private async Task AddDownloadAsync()
     {
         if (string.IsNullOrWhiteSpace(NewDownloadUrl))
             return;
+
+        if (AddWithoutDownloading)
+        {
+            await AddToLibraryOnlyAsync(NewDownloadUrl.Trim());
+            return;
+        }
 
         if (!DownloadSectionParser.TryBuild(ClipStartTime, ClipEndTime, out var downloadSections, out var clipError))
         {

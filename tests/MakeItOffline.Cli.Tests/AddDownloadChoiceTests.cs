@@ -45,6 +45,34 @@ public sealed class AddDownloadChoiceTests(AppFixture app)
     }
 
     [Fact]
+    public async Task AddWithoutDownloading_ShouldListTheVideoAsNotDownloaded_AndOnlyOnce()
+    {
+        const string url = "https://www.youtube.com/watch?v=checkonly01";
+        await app.RunAsync("click", "Add Download");
+        await app.RunAsync("fill", $"textbox:URL={url}");
+        await app.RunAsync("check", "checkbox:Add to the library without downloading");
+        await app.RunAsync("click", "button:Add to library");
+
+        await AppFixture.EventuallyAsync(async () =>
+        {
+            await using var context = app.OpenDatabase();
+            return await context.Videos.AnyAsync(v => v.Url == url && v.FilePath == null &&
+                                                      v.Status == MakeItOffline.Avalonia.Models.Data.DownloadStatus.Queued);
+        }, "the video is listed, not downloaded", seconds: 60);
+        await app.RunAsync("wait", "text:Checked only", "--timeout", "30");
+
+        // A second time: it says that it is there already, and adds nothing
+        await app.RunAsync("click", "Add Download");
+        await app.RunAsync("fill", $"textbox:URL={url}");
+        await app.RunAsync("check", "checkbox:Add to the library without downloading");
+        await app.RunAsync("click", "button:Add to library");
+        await app.RunAsync("wait", "text:is already in your library", "--timeout", "30");
+        await app.RunAsync("click", "button:Cancel");
+        await using var read = app.OpenDatabase();
+        (await read.Videos.CountAsync(v => v.Url == url)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task TemporaryDownload_ShouldGoIntoTheTemporaryFolder()
     {
         await app.RunAsync("click", "Add Download");

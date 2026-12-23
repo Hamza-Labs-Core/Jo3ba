@@ -168,6 +168,15 @@ public partial class QueueViewModel : ViewModelBase
         return text;
     }
 
+    /// <summary>Where the address already is, in the library or the queue; null when it is in neither.</summary>
+    internal async Task<string?> DescribeDuplicateOfAsync(string url)
+    {
+        if (_duplicateDetectionService == null)
+            return null;
+        var result = await _duplicateDetectionService.CheckForDuplicatesAsync(url.Trim());
+        return result.HasDuplicates ? DescribeDuplicate(result) : null;
+    }
+
     /// <summary>
     /// Shows this dialog with the duplicate warning when the address is already in the library or queue (used by
     /// the Add Download dialog of the main window). Returns false, doing nothing, when it is not a duplicate.

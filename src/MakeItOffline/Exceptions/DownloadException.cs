@@ -142,5 +142,7 @@ public enum DownloadErrorType
     FFmpegNotFound,
     InvalidUrl,
     FileSystemError,
-    Timeout
+    Timeout,
+    /// <summary>An option of the download's profile would leave its VPN route</summary>
+    OptionLeavesRoute
 }
