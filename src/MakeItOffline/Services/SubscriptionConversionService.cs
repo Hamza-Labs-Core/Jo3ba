@@ -72,6 +72,7 @@ public sealed class SubscriptionConversionService
                 AutoDeleteOlderThanDays = channel.AutoDeleteOlderThanDays,
                 IsSubscribed = channel.IsSubscribed,
                 AutoDownload = channel.AutoDownload,
+                AlwaysSimulate = channel.AlwaysSimulate,
                 LastChecked = channel.LastChecked,
                 WholeListRead = channel.WholeListRead,
                 LastCheckError = channel.LastCheckError,
@@ -87,6 +88,7 @@ public sealed class SubscriptionConversionService
         {
             playlist.IsSubscribed = playlist.IsSubscribed || channel.IsSubscribed;
             playlist.AutoDownload = playlist.AutoDownload || channel.AutoDownload;
+            playlist.AlwaysSimulate = playlist.AlwaysSimulate || channel.AlwaysSimulate;
             playlist.DownloadFolder ??= channel.DownloadFolder;
             playlist.DownloadProfileId ??= channel.DownloadProfileId;
             playlist.LibraryFolderId ??= channel.LibraryFolderId;
@@ -172,6 +174,7 @@ public sealed class SubscriptionConversionService
                 AutoDeleteOlderThanDays = playlist.AutoDeleteOlderThanDays,
                 IsSubscribed = playlist.IsSubscribed,
                 AutoDownload = playlist.AutoDownload,
+                AlwaysSimulate = playlist.AlwaysSimulate,
                 LastChecked = playlist.LastChecked,
                 WholeListRead = playlist.WholeListRead,
                 LastCheckError = playlist.LastCheckError,
@@ -187,6 +190,7 @@ public sealed class SubscriptionConversionService
         {
             channel.IsSubscribed = channel.IsSubscribed || playlist.IsSubscribed;
             channel.AutoDownload = channel.AutoDownload || playlist.AutoDownload;
+            channel.AlwaysSimulate = channel.AlwaysSimulate || playlist.AlwaysSimulate;
             channel.DownloadFolder ??= playlist.DownloadFolder;
             channel.DownloadProfileId ??= playlist.DownloadProfileId;
             channel.LibraryFolderId ??= playlist.LibraryFolderId;

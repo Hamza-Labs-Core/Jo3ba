@@ -64,6 +64,7 @@ public partial class TartubeImportService
                     SortOrder = node.SortOrder,
                     DontCheck = node.DontCheck,
                     DontDownload = node.DontDownload,
+                    AlwaysSimulate = node.AlwaysSimulate,
                     CreatedAt = DateTime.UtcNow
                 };
                 _dbContext.Folders.Add(folder);

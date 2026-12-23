@@ -490,11 +490,16 @@ public class BatchOperationService : IBatchOperationService
                         Status = "Queueing for re-download..."
                     });
 
-                    video.Status = Models.Data.DownloadStatus.Queued;
-                    video.FilePath = null;
-                    video.FileSizeBytes = null;
-                    video.ErrorMessage = null;
-                    await _videoRepository.UpdateAsync(video);
+                    // With "Always simulate" on no new file comes, so the video keeps the one it has
+                    if (await _videoRepository.FindAlwaysSimulateAsync(video.Url) == null)
+                    {
+                        video.Status = Models.Data.DownloadStatus.Queued;
+                        video.FilePath = null;
+                        video.FileSizeBytes = null;
+                        video.ErrorMessage = null;
+                        await _videoRepository.UpdateAsync(video);
+                    }
+
                     queuedCount++;
 
                     _logger.LogDebug("Queued video {VideoId}: {Title} for re-download", videoId, video.Title);

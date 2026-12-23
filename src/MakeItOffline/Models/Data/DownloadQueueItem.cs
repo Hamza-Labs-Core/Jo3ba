@@ -62,6 +62,9 @@ public class DownloadQueueItem
 
     /// <summary>Records a livestream instead of downloading a finished video.</summary>
     public bool IsLiveRecording { get; set; }
+
+    /// <summary>Why no file was downloaded: "Always simulate" is on and the video was only checked. Null for every other row.</summary>
+    public string? CheckedOnlyReason { get; set; }
 }
 
 /// <summary>

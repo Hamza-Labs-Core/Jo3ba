@@ -259,14 +259,21 @@ public partial class SubscriptionService : ISubscriptionService
     }
 
     /// <inheritdoc />
-    public async Task<RunResult<VideoData>> FetchVideoAsync(string url, string? vpnRoute)
+    public Task<RunResult<VideoData>> FetchVideoAsync(string url, string? vpnRoute) => FetchVideoAsync(url, vpnRoute, withComments: false);
+
+    /// <inheritdoc />
+    public Task<RunResult<VideoData>> FetchVideoWithCommentsAsync(string url, string? vpnRoute) => FetchVideoAsync(url, vpnRoute, withComments: true);
+
+    private async Task<RunResult<VideoData>> FetchVideoAsync(string url, string? vpnRoute, bool withComments)
     {
-        _logger.LogInformation("Fetching one video: Url={Url}, Route={Route}", url, vpnRoute ?? "(app default)");
+        _logger.LogInformation("Fetching one video: Url={Url}, Route={Route}, Comments={Comments}", url, vpnRoute ?? "(app default)", withComments);
         var result = await FetchThroughRouteAsync(url, vpnRoute, route =>
         {
             var options = CreateMetadataOptions(route);
             // An upcoming stream has no formats yet; it must still report its live status and start time
             options.AddCustomOption("--ignore-no-formats-error", true);
+            if (withComments)
+                VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
             return options;
         });
         _logger.LogInformation("Fetched one video: Url={Url}, Success={Success}, LiveStatus={LiveStatus}",
@@ -691,11 +698,23 @@ public partial class SubscriptionService : ISubscriptionService
             channelId, dontCheck, dontDownload);
     }
 
+    public async Task SetChannelAlwaysSimulateAsync(int channelId, bool alwaysSimulate)
+    {
+        await _channelRepository.SetAlwaysSimulateAsync(channelId, alwaysSimulate);
+        _logger.LogInformation("Channel switch set: ChannelId={ChannelId}, AlwaysSimulate={AlwaysSimulate}", channelId, alwaysSimulate);
+    }
+
     public async Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload)
     {
         await _playlistRepository.SetSwitchesAsync(playlistId, dontCheck, dontDownload);
         _logger.LogInformation("Playlist switches set: PlaylistId={PlaylistId}, DontCheck={DontCheck}, DontDownload={DontDownload}",
             playlistId, dontCheck, dontDownload);
+    }
+
+    public async Task SetPlaylistAlwaysSimulateAsync(int playlistId, bool alwaysSimulate)
+    {
+        await _playlistRepository.SetAlwaysSimulateAsync(playlistId, alwaysSimulate);
+        _logger.LogInformation("Playlist switch set: PlaylistId={PlaylistId}, AlwaysSimulate={AlwaysSimulate}", playlistId, alwaysSimulate);
     }
 
     public async Task SetChannelVpnRouteAsync(int channelId, string? vpnRoute)

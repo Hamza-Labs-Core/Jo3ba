@@ -140,6 +140,21 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         return result;
     }
 
+    /// <summary>What a fetch of the video's details changes in the library.</summary>
+    internal static VideoMetadataUpdate UpdateFrom(VideoData data, string? route) => new()
+    {
+        Title = data.Title,
+        Description = data.Description,
+        Uploader = data.Uploader,
+        UploadDate = data.UploadDate,
+        Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+        ViewCount = data.ViewCount,
+        LikeCount = data.LikeCount,
+        AgeLimit = data.AgeLimit,
+        ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
+        ThumbnailUrl = route == null ? data.Thumbnail : null
+    };
+
     private enum Outcome { Refreshed, Unavailable, Failed }
 
     private async Task<(Outcome Kind, string Text)> RefreshOneAsync(Video video, CancellationToken cancellationToken)
@@ -149,7 +164,11 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             video.Id, video.Url, route ?? "(app default)", video.FilePath ?? "(none)");
 
         // Through the channel's route, like its checks: also tells whether the video is still on the site
-        var fetched = await _subscriptions.FetchVideoAsync(video.Url, route);
+        // As in Tartube, a check keeps comments only for a video that has none yet
+        var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.HasCommentsAsync(video.Id);
+        var fetched = withComments
+            ? await _subscriptions.FetchVideoWithCommentsAsync(video.Url, route)
+            : await _subscriptions.FetchVideoAsync(video.Url, route);
         if (!fetched.Success || fetched.Data == null)
         {
             var errorType = DownloadService.ParseYtDlpError(fetched.ErrorOutput, video.Url);
@@ -186,22 +205,14 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         var wasUnavailable = video.ErrorMessage?.StartsWith("No longer available", StringComparison.Ordinal) == true;
-        await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate
+        await _videos.UpdateMetadataAsync(video.Id, UpdateFrom(data, route) with
         {
-            Title = data.Title,
-            Description = data.Description,
-            Uploader = data.Uploader,
-            UploadDate = data.UploadDate,
-            Duration = data.Duration is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
-            ViewCount = data.ViewCount,
-            LikeCount = data.LikeCount,
-            AgeLimit = data.AgeLimit,
-            ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
-            ThumbnailUrl = route == null ? data.Thumbnail : null,
             ThumbnailFilePath = thumbnailFile,
             CompanionFiles = companions,
             Note = wasUnavailable ? string.Empty : null
         });
+        if (withComments)
+            await _videos.SaveCommentsAsync(video.Id, VideoComments.FromFetched(data.Comments), cancellationToken);
 
         var renamed = !string.Equals(data.Title, video.Title, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(data.Title);
         _logger.LogInformation("Metadata refreshed: VideoId={VideoId}, Title={Title}, TitleChanged={Changed}, SideFiles={SideFiles}",

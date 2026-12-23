@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
 using WatchStateFilter = MakeItOffline.Avalonia.Models.WatchStateFilter;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
 
@@ -97,6 +98,12 @@ public interface IVideoRepository
     /// </summary>
     Task<string?> GetSourceAsync(string url);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
+
+    /// <summary>
+    /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its
+    /// playlists, or a library folder above any of them. Null when a download of it downloads.
+    /// </summary>
+    Task<Services.SimulatedDownload?> FindAlwaysSimulateAsync(string url);
 
     /// <summary>
     /// Library videos whose address contains this video ID (at most 50), each with its channel and playlists as
@@ -242,6 +249,18 @@ public interface IVideoRepository
     /// videos are never auto-deleted or moved. Files do not move. Returns how many changed.
     /// </summary>
     Task<int> SetArchivedAsync(IReadOnlyCollection<int> videoIds, bool archived);
+
+    /// <summary>Whether the database keeps a comment thread of the video.</summary>
+    Task<bool> HasCommentsAsync(int videoId);
+
+    /// <summary>The comment thread the database keeps of the video, or null.</summary>
+    Task<IReadOnlyList<VideoComment>?> GetCommentsAsync(int videoId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps the video's comments in the database, in place of its old ones, and for searching. An empty list keeps the
+    /// old ones. Returns whether they were kept.
+    /// </summary>
+    Task<bool> SaveCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

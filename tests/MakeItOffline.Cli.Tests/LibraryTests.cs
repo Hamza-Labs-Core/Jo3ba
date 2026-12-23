@@ -621,12 +621,14 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> Profile for downloads", "Audio Only (MP3)");
             await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> VPN route", "Direct");
             await app.RunAsync("check", "#LibraryDownloadOptionsDialog >> Don't download");
+            await app.RunAsync("check", "#LibraryDownloadOptionsDialog >> Always simulate");
             await app.RunAsync("click", "#LibraryDownloadOptionsDialog >> button:Save");
             await app.RunAsync("wait", "#LibraryDownloadOptionsDialog", "--gone");
             await using var context = app.OpenDatabase();
             var folder = context.Folders.Single(f => f.Name == name);
             folder.DontCheck.Should().BeFalse();
             folder.DontDownload.Should().BeTrue();
+            folder.AlwaysSimulate.Should().BeTrue();
             folder.VpnRoute.Should().Be("Direct");
             folder.DownloadProfileId.Should().Be(context.DownloadProfiles.Single(p => p.Name == "Audio Only (MP3)").Id);
         }

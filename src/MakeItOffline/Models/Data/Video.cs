@@ -280,6 +280,9 @@ public class Video
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
 
+    /// <summary>"Always simulate": its downloads only fetch its details. Added by SchemaRepair.</summary>
+    public bool AlwaysSimulate { get; set; }
+
     /// <summary>
     /// An older video found when checks began to read whole lists (<see cref="Services.OlderVideoHold"/>): automatic
     /// downloads leave it alone, and it can be downloaded by hand. Added by SchemaRepair.

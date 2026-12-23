@@ -190,6 +190,7 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
         channel.DownloadFolder = "/media/music";
         channel.LibraryFolderId = folder.Id;
         channel.DontDownload = true;
+        channel.AlwaysSimulate = true;
         await _channels.UpdateAsync(channel);
         var listing = await _service.ListChannelSourcesAsync(channel.Id, ChannelSourceKinds.All);
 
@@ -202,7 +203,8 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
         saved.Select(p => p.Name).Should().Equal("Music - Live", "Mix", "Live sets");
         saved.Select(p => p.PlaylistId).Should().Equal(null, "PLmix", "PLsets");
         saved.Should().OnlyContain(p => p.ChannelId == channel.Id && p.IsSubscribed && p.AutoDownload && p.VpnRoute == "Direct" &&
-            p.DownloadFolder == "/media/music" && p.LibraryFolderId == folder.Id && p.DontDownload && !p.DontCheck);
+            p.DownloadFolder == "/media/music" && p.LibraryFolderId == folder.Id && p.DontDownload && !p.AlwaysSimulate && !p.DontCheck,
+            "the channel's Always simulate is looked up, never copied");
     }
 
     [Fact]

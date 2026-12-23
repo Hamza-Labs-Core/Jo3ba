@@ -91,6 +91,82 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AlwaysSimulate_ShouldOnlyCheckTheVideoAndSaySo()
+    {
+        const string id = "simulate001";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = Url(id), Title = "Listed title", AlwaysSimulate = true, Status = DownloadStatus.Queued });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+
+            await WaitForStatusAsync(id, "Checked only");
+            (await app.RunAsync("rows", Items)).Should().Contain("Always simulate").And.NotContain("Failed").And.NotContain("Complete");
+            Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
+            await using var context = app.OpenDatabase();
+            (await context.Videos.SingleAsync(v => v.Url == Url(id))).Title.Should().Be($"Fake video {id}");
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Url == Url(id)).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task StoredComments_ShouldBeReadableAndFoundWithoutAnyFile()
+    {
+        const string id = "comments001";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video { Url = Url(id), Title = "Commented", AlwaysSimulate = true, Status = DownloadStatus.Queued });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await SetCommentsAsync("on");
+            app.ReadSettings().Download.StoreComments.Should().BeTrue();
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "tab:Downloads");
+            await AddAsync(id);
+            await app.RunAsync("click", "Start queue");
+            await WaitForStatusAsync(id, "Checked only");
+            Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
+
+            await app.RunAsync("open", "library");
+            await app.RunAsync("type", "#SearchBox", "comments:\"fake comment\"");
+            await app.RunAsync("wait", $"row:Fake video {id}");
+            await app.RunAsync("menu", $"row:Fake video {id}", "Comments…");
+            await app.RunAsync("wait", "button:Close comments");
+            await AppFixture.EventuallyAsync(async () => (await app.RunAsync("text", "--window", $"Comments: Fake video {id}")).Contains("A fake comment"), "the comment is shown");
+            await app.RunAsync("click", "button:Close comments");
+        }
+        finally
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("clear", "#SearchBox");
+            await SetCommentsAsync("off");
+            await app.RunAsync("home");
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Url == Url(id)).ExecuteDeleteAsync();
+        }
+
+        async Task SetCommentsAsync(string value)
+        {
+            await app.RunAsync("open", "settings", "Downloads");
+            await app.RunAsync("set", "Save video comments", value);
+            await app.RunAsync("set", "Keep comments in the database too", value);
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+        }
+    }
+
+    [Fact]
     public async Task FailedMerge_ShouldMergeIntoMkvInstead()
     {
         // FFmpeg cannot merge this video and audio into WebM ("Conversion failed!"); MKV takes any mix

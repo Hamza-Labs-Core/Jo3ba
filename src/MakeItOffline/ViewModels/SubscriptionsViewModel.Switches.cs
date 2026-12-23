@@ -8,7 +8,7 @@ using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-/// <summary>The "Don't check" and "Don't download" switches of a channel or playlist row (see <see cref="SubscriptionSwitches"/>).</summary>
+/// <summary>The "Don't check", "Don't download" and "Always simulate" switches of a channel or playlist row (see <see cref="SubscriptionSwitches"/>).</summary>
 public partial class SubscriptionsViewModel
 {
     [RelayCommand]
@@ -64,6 +64,50 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not change the switches of playlist {PlaylistId}", playlist.Id);
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeSwitches", playlist.DisplayName, ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleChannelAlwaysSimulateAsync(Channel? channel)
+    {
+        if (channel == null)
+            return;
+
+        var on = !channel.AlwaysSimulate;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "SetChannelAlwaysSimulate", ChannelId = channel.Id, ChannelName = channel.Name, AlwaysSimulate = on });
+        try
+        {
+            await _subscriptionService.SetChannelAlwaysSimulateAsync(channel.Id, on);
+            foreach (var shown in Channels.Where(row => row.Id == channel.Id).Append(channel))
+                shown.AlwaysSimulate = on;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not change Always simulate of channel {ChannelId}", channel.Id);
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeSwitches", channel.DisplayName, ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private async Task TogglePlaylistAlwaysSimulateAsync(Playlist? playlist)
+    {
+        if (playlist == null)
+            return;
+
+        var on = !playlist.AlwaysSimulate;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "SetPlaylistAlwaysSimulate", PlaylistId = playlist.Id, PlaylistName = playlist.Name, AlwaysSimulate = on });
+        try
+        {
+            await _subscriptionService.SetPlaylistAlwaysSimulateAsync(playlist.Id, on);
+            foreach (var shown in Playlists.Where(row => row.Id == playlist.Id).Append(playlist))
+                shown.AlwaysSimulate = on;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not change Always simulate of playlist {PlaylistId}", playlist.Id);
             _ = ShowCheckStatusAsync(Loc.F("Subscriptions.CouldNotChangeSwitches", playlist.DisplayName, ex.Message));
         }
     }

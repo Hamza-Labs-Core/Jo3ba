@@ -1367,13 +1367,15 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
-        // "Don't check" and "Don't download": on from the menu (the row shows both), then off again from the menu
+        // "Don't check", "Don't download" and "Always simulate": on from the menu (the row shows both), then off again from the menu
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't check");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Don't download");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Always simulate");
         await LookAsync();
         await LookInMenuAsync("row:Seeded channel >> More actions for Seeded channel");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow checks");
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Allow downloads");
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Stop simulating");
 
         // The same switches in the channel's details
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "Details…");

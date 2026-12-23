@@ -47,6 +47,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<SiteCredential> SiteCredentials { get; set; } = null!;
     public DbSet<VpnServer> VpnServers { get; set; } = null!;
     public DbSet<VideoCommentText> VideoCommentTexts { get; set; } = null!;
+    public DbSet<VideoCommentThread> VideoCommentThreads { get; set; } = null!;
 
     public MakeItOfflineDbContext()
     {
@@ -483,6 +484,17 @@ public class MakeItOfflineDbContext : DbContext
             entity.HasOne(c => c.Video)
                 .WithOne()
                 .HasForeignKey<VideoCommentText>(c => c.VideoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // The comment threads kept in the database (DL27); removed with its video
+        modelBuilder.Entity<VideoCommentThread>(entity =>
+        {
+            entity.HasKey(c => c.VideoId);
+            entity.Property(c => c.VideoId).ValueGeneratedNever();
+            entity.HasOne(c => c.Video)
+                .WithOne()
+                .HasForeignKey<VideoCommentThread>(c => c.VideoId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
