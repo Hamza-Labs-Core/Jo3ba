@@ -18,7 +18,7 @@ public partial class LogActions : UserControl
         AvaloniaProperty.Register<LogActions, string?>(nameof(Text));
 
     public static readonly StyledProperty<string> CopyLabelProperty =
-        AvaloniaProperty.Register<LogActions, string>(nameof(CopyLabel), "Copy");
+        AvaloniaProperty.Register<LogActions, string>(nameof(CopyLabel), Loc.T("Common.Copy"));
 
     /// <summary>What "Copy" puts on the clipboard; the button is hidden when empty.</summary>
     public string? Text

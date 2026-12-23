@@ -1,4 +1,5 @@
 using System;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -77,7 +78,7 @@ public sealed class ChannelStatistics
     public static string FormatLastChecked(DateTime? lastChecked)
     {
         if (lastChecked is null)
-            return "Never";
+            return Loc.T("Common.Never");
 
         var utc = lastChecked.Value.Kind == DateTimeKind.Local
             ? lastChecked.Value.ToUniversalTime()
@@ -85,12 +86,12 @@ public sealed class ChannelStatistics
         var elapsed = DateTime.UtcNow - utc;
 
         if (elapsed.TotalSeconds < 60 && elapsed.TotalSeconds >= 0)
-            return "Just now";
+            return Loc.T("Collection.JustNow");
         if (elapsed.TotalMinutes < 60 && elapsed.TotalMinutes >= 0)
-            return $"{(int)elapsed.TotalMinutes}m ago";
+            return Loc.F("Collection.MinutesAgo", (int)elapsed.TotalMinutes);
         if (elapsed.TotalHours < 24 && elapsed.TotalHours >= 0)
-            return $"{(int)elapsed.TotalHours}h ago";
+            return Loc.F("Collection.HoursAgo", (int)elapsed.TotalHours);
 
-        return utc.ToLocalTime().ToString("MMM d, yyyy HH:mm");
+        return utc.ToLocalTime().ToString("MMM d, yyyy HH:mm", Loc.Culture);
     }
 }

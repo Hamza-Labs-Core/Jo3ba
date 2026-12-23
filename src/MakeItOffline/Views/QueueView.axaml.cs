@@ -127,7 +127,7 @@ public partial class QueueView : UserControl
 
         if (sender is Button button)
         {
-            button.Content = "Copied";
+            button.Content = Loc.T("Subscriptions.Copied");
             await Task.Delay(1500);
             button.Content = Loc.T("Queue.CopyOutput");
         }

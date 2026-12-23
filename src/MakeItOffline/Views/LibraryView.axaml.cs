@@ -142,7 +142,7 @@ public partial class LibraryView : UserControl
                 DefaultExtension = "json",
                 FileTypeChoices =
                 [
-                    new FilePickerFileType("JSON files") { Patterns = ["*.json"] }
+                    new FilePickerFileType(Loc.T("Common.JSONFiles")) { Patterns = ["*.json"] }
                 ]
             });
             if (!string.IsNullOrWhiteSpace(path))

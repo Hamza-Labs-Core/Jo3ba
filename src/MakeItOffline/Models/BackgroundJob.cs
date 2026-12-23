@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -81,7 +82,7 @@ public partial class BackgroundJob : ObservableObject
                 unitIndex++;
             }
 
-            return $"{bytes:0.##} {units[unitIndex]}";
+            return $"{bytes.ToString("0.##", Loc.Culture)} {units[unitIndex]}";
         }
     }
 
@@ -148,9 +149,9 @@ public partial class BackgroundJob : ObservableObject
     {
         BackgroundJobStatus.Running when ItemsTotal > 0 => $"{Title} ({ItemsCompleted}/{ItemsTotal})",
         BackgroundJobStatus.Running => $"{Title}...",
-        BackgroundJobStatus.Complete => $"{Title} - Complete",
-        BackgroundJobStatus.Failed => $"{Title} - Failed",
-        BackgroundJobStatus.Cancelled => $"{Title} - Cancelled",
+        BackgroundJobStatus.Complete => Loc.F("BackgroundJob.Complete", Title),
+        BackgroundJobStatus.Failed => Loc.F("BackgroundJob.Failed", Title),
+        BackgroundJobStatus.Cancelled => Loc.F("BackgroundJob.Cancelled", Title),
         _ => Title
     };
 }

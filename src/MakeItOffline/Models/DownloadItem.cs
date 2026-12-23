@@ -117,7 +117,7 @@ public partial class DownloadItem : ObservableObject
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>
     public string? ClipDisplay => string.IsNullOrWhiteSpace(DownloadSections)
         ? null
-        : $"Clip: {DownloadSections.TrimStart('*')}";
+        : Loc.F("Queue.Clip", DownloadSections.TrimStart('*'));
 
     /// <summary>The name of <see cref="ProfileId"/>, looked up when the download is queued or restored.</summary>
     [ObservableProperty]
@@ -160,12 +160,12 @@ public partial class DownloadItem : ObservableObject
 
     public string VpnRouteDisplay => ActiveVpnRoute switch
     {
-        VpnRoutes.Direct => VpnRoutes.Direct,
+        VpnRoutes.Direct => Loc.T("ChannelPlaylist.Direct"),
         { Length: > 0 } route when !string.IsNullOrWhiteSpace(ActiveVpnServer) => $"VPN: {route} · {ActiveVpnServer}",
         { Length: > 0 } route => $"VPN: {route}",
-        _ when VpnRoutes.IsDirect(VpnRoute) => VpnRoutes.Direct,
+        _ when VpnRoutes.IsDirect(VpnRoute) => Loc.T("ChannelPlaylist.Direct"),
         _ when !string.IsNullOrWhiteSpace(VpnRoute) => $"VPN: {VpnRoute}",
-        _ => "VPN: Automatic"
+        _ => Loc.T("ChannelPlaylist.VPNAutomatic")
     };
 
     /// <summary>The lines kept of each attempt's tool output.</summary>
@@ -239,10 +239,10 @@ public partial class DownloadItem : ObservableObject
 
     /// <summary>Why "Show terminal" can or cannot be used.</summary>
     public string ShowTerminalTip => CanShowTerminal
-        ? "Show this download's output in the Terminal tab"
+        ? Loc.T("Queue.ShowTerminalTip")
         : Status is DownloadStatus.Queued or DownloadStatus.Paused
-            ? "No terminal yet: the download has not started"
-            : "No terminal: its output is not kept after the app restarts";
+            ? Loc.T("Queue.NoTerminalYet")
+            : Loc.T("Queue.NoTerminalKept");
 
     private void NotifyAttemptsChanged()
     {
@@ -279,7 +279,7 @@ public partial class DownloadItem : ObservableObject
     private string _domain = string.Empty;
 
     [ObservableProperty]
-    private string _title = "Loading...";
+    private string _title = Loc.T("Common.Loading");
 
     [ObservableProperty]
     private string _thumbnailUrl = string.Empty;
@@ -304,7 +304,7 @@ public partial class DownloadItem : ObservableObject
     private double _progress = 0.0;
 
     [ObservableProperty]
-    private string _progressInfo = "Queued";
+    private string _progressInfo = Loc.T("Library.Queued");
 
     [ObservableProperty]
     private long _downloadedBytes = 0;
@@ -338,8 +338,8 @@ public partial class DownloadItem : ObservableObject
     public string? PartialSummary => PartialBytes <= 0
         ? null
         : TotalBytes > PartialBytes
-            ? $"Partial: {FormatBytes(PartialBytes)} of ~{FormatBytes(TotalBytes)} kept for resume"
-            : $"Partial: {FormatBytes(PartialBytes)} kept for resume";
+            ? Loc.F("Queue.PartialOfKept", FormatBytes(PartialBytes), FormatBytes(TotalBytes))
+            : Loc.F("Queue.PartialKept", FormatBytes(PartialBytes));
 
     /// <summary>
     /// What went wrong in the last attempt, which decides whether to try again
@@ -399,10 +399,10 @@ public partial class DownloadItem : ObservableObject
     public string ProgressText =>
         Status switch
         {
-            DownloadStatus.Downloading => $"{Progress:F1}% - {FormatBytes(DownloadedBytes)} / {FormatBytes(TotalBytes)} - {FormatBytes((long)DownloadSpeedBytesPerSecond)}/s",
-            DownloadStatus.Complete => $"Complete - {FormatBytes(TotalBytes)}",
-            DownloadStatus.Failed => $"Failed: {ErrorMessage}",
-            DownloadStatus.Cancelled => "Cancelled",
+            DownloadStatus.Downloading => $"{Progress.ToString("F1", Loc.Culture)}% - {FormatBytes(DownloadedBytes)} / {FormatBytes(TotalBytes)} - {FormatBytes((long)DownloadSpeedBytesPerSecond)}/s",
+            DownloadStatus.Complete => Loc.F("Queue.CompleteWithSize", FormatBytes(TotalBytes)),
+            DownloadStatus.Failed => Loc.F("Queue.FailedWith", ErrorMessage),
+            DownloadStatus.Cancelled => Loc.T("MainWindow.Cancelled"),
             _ => ProgressInfo
         };
 
@@ -435,7 +435,7 @@ public partial class DownloadItem : ObservableObject
             order++;
             len /= 1024;
         }
-        return $"{len:0.##} {sizes[order]}";
+        return $"{len.ToString("0.##", Loc.Culture)} {sizes[order]}";
     }
 
     private static string FormatTimeSpan(TimeSpan timeSpan)
@@ -488,7 +488,17 @@ public sealed class DownloadAttempt(int number, string? runId)
     /// <summary>How it ended, or null while it runs.</summary>
     public DownloadStatus? Outcome { get; internal set; }
 
-    public string Label => $"Attempt {Number} · {StartedAt:HH:mm:ss} · {Outcome?.ToString() ?? "Running"}";
+    public string Label => Loc.F("Queue.AttemptLabel", Number, StartedAt.ToString("HH:mm:ss", Loc.Culture),
+        Outcome is { } outcome
+            ? Loc.T(outcome switch
+            {
+                DownloadStatus.Complete => "Library.Complete",
+                DownloadStatus.Cancelled => "MainWindow.Cancelled",
+                DownloadStatus.Paused => "Common.Paused",
+                DownloadStatus.Queued => "Library.Queued",
+                _ => "Common.Failed"
+            })
+            : Loc.T("Queue.Running"));
 
     public void Append(string line)
     {

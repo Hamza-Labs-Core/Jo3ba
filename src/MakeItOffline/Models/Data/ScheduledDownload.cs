@@ -125,8 +125,8 @@ public class ScheduledDownloadTarget
 
     /// <summary>The channel's, playlist's or library folder's name, or why there is none.</summary>
     public string Name => Channel?.Name ?? Playlist?.Name ?? (FolderId.HasValue
-        ? FolderName ?? "A removed library folder"
-        : ChannelId.HasValue ? "A removed channel" : "A removed playlist");
+        ? FolderName ?? Loc.T("ScheduledDownload.ARemovedLibraryFolder")
+        : ChannelId.HasValue ? Loc.T("ScheduledDownload.ARemovedChannel") : Loc.T("ScheduledDownload.ARemovedPlaylist"));
 }
 
 /// <summary>
@@ -316,16 +316,22 @@ public class ScheduledDownload
     /// <summary>"Every 6 hours", "Every 90 minutes", "Every 2 days".</summary>
     public static string DescribeInterval(int minutes) => minutes switch
     {
-        <= 0 => "Every ? minutes",
-        _ when minutes % 1440 == 0 => minutes == 1440 ? "Every day" : $"Every {minutes / 1440} days",
-        _ when minutes % 60 == 0 => minutes == 60 ? "Every hour" : $"Every {minutes / 60} hours",
-        _ => $"Every {minutes} minutes"
+        <= 0 => Loc.T("ScheduledDownload.EveryUnknownMinutes"),
+        _ when minutes % 1440 == 0 => minutes == 1440
+            ? Loc.T("ScheduledDownload.EveryDay")
+            : Loc.F("ScheduledDownload.EveryNDays", minutes / 1440),
+        _ when minutes % 60 == 0 => minutes == 60
+            ? Loc.T("ScheduledDownload.EveryHour")
+            : Loc.F("ScheduledDownload.EveryNHours", minutes / 60),
+        _ => Loc.F("ScheduledDownload.EveryNMinutes", minutes)
     };
 
     /// <summary>"When the app starts", or "10 minutes after the app starts".</summary>
     public static string DescribeStartup(int delayMinutes) => delayMinutes <= 0
-        ? "When the app starts"
-        : delayMinutes == 1 ? "1 minute after the app starts" : $"{delayMinutes} minutes after the app starts";
+        ? Loc.T("ScheduledDownload.WhenTheAppStarts")
+        : delayMinutes == 1
+            ? Loc.T("ScheduledDownload.OneMinuteAfterTheAppStarts")
+            : Loc.F("ScheduledDownload.NMinutesAfterTheAppStarts", delayMinutes);
 
     /// <summary>"Mon, Wed, Fri".</summary>
     public static string DescribeWeekdays(ScheduleWeekdays days)
@@ -346,15 +352,16 @@ public class ScheduledDownload
         var next = LocalNextRunTime;
         var when = ScheduleType switch
         {
-            ScheduleType.Once => $"Once on {next:g}",
-            ScheduleType.Daily => $"Daily at {next:t}",
-            ScheduleType.Weekly when Weekdays != ScheduleWeekdays.None => $"Weekly on {DescribeWeekdays(Weekdays)} at {next:t}",
-            ScheduleType.Weekly => $"Weekly on {next:dddd} at {next:t}",
-            ScheduleType.Monthly => $"Monthly on day {next.Day} at {next:t}",
-            ScheduleType.Custom => $"Custom: {CronExpression ?? "Not set"}",
+            ScheduleType.Once => Loc.F("ScheduledDownload.OnceOn", next.ToString("g", Loc.Culture)),
+            ScheduleType.Daily => Loc.F("ScheduledDownload.DailyAt", next.ToString("t", Loc.Culture)),
+            ScheduleType.Weekly when Weekdays != ScheduleWeekdays.None =>
+                Loc.F("ScheduledDownload.WeeklyOnAt", DescribeWeekdays(Weekdays), next.ToString("t", Loc.Culture)),
+            ScheduleType.Weekly => Loc.F("ScheduledDownload.WeeklyOnAt", next.ToString("dddd", Loc.Culture), next.ToString("t", Loc.Culture)),
+            ScheduleType.Monthly => Loc.F("ScheduledDownload.MonthlyOnDayAt", next.Day, next.ToString("t", Loc.Culture)),
+            ScheduleType.Custom => Loc.F("ScheduledDownload.CustomCron", CronExpression ?? Loc.T("ScheduledDownload.NotSet")),
             ScheduleType.AtStartup => DescribeStartup(StartDelayMinutes),
             ScheduleType.Interval => DescribeInterval(IntervalMinutes),
-            _ => "Unknown schedule"
+            _ => Loc.T("ScheduledDownload.UnknownSchedule")
         };
         return EffectiveTargetKind == ScheduleTargetKind.Url ? when
             : $"{when} · {DescribeMode()}";
@@ -362,11 +369,11 @@ public class ScheduledDownload
 
     private string DescribeMode() => Mode switch
     {
-        ScheduleMode.CheckOnly => "Check only",
+        ScheduleMode.CheckOnly => Loc.T("ScheduledDownload.CheckOnly"),
         ScheduleMode.CustomDownload => CustomDownloadName is { } name
             ? Loc.F("ScheduledDownload.CustomDownloadNamed", name)
             : Loc.T("ScheduledDownload.CustomDownloadRemoved"),
-        _ => "Check and download"
+        _ => Loc.T("ScheduledDownload.CheckAndDownload")
     };
 
     /// <summary>The next run in local time.</summary>
@@ -379,22 +386,25 @@ public class ScheduledDownload
     public string Target => EffectiveTargetKind switch
     {
         ScheduleTargetKind.Url => Url!,
-        ScheduleTargetKind.All => "All channels and playlists",
+        ScheduleTargetKind.All => Loc.T("ScheduledDownload.AllChannelsAndPlaylists"),
         _ when Targets.Count > 0 => Targets.Count <= 3
             ? string.Join(", ", Targets.Select(t => t.Name))
-            : $"{string.Join(", ", Targets.Take(2).Select(t => t.Name))} and {Targets.Count - 2} more",
-        _ => Channel?.Name ?? (ChannelId.HasValue ? "A removed channel" : "Nothing")
+            : Loc.F("ScheduledDownload.AndNMore", string.Join(", ", Targets.Take(2).Select(t => t.Name)), Targets.Count - 2),
+        _ => Channel?.Name ?? (ChannelId.HasValue ? Loc.T("ScheduledDownload.ARemovedChannel") : Loc.T("ScheduledDownload.Nothing"))
     };
 
     /// <summary>The next run for the list, e.g. "Next: 01/12/2026 02:00", or "Off" when switched off.</summary>
-    public string NextRunDisplay => !IsEnabled ? "Off"
-        : ScheduleType == ScheduleType.AtStartup ? $"Next: {DescribeStartup(StartDelayMinutes).ToLowerInvariant()}"
-        : $"Next: {LocalNextRunTime:g}";
+    public string NextRunDisplay => !IsEnabled ? Loc.T("Common.Off")
+        : ScheduleType == ScheduleType.AtStartup
+            ? StartDelayMinutes <= 0
+                ? Loc.T("ScheduledDownload.NextAtStartup")
+                : Loc.F("ScheduledDownload.Next", DescribeStartup(StartDelayMinutes))
+        : Loc.F("ScheduledDownload.Next", LocalNextRunTime.ToString("g", Loc.Culture));
 
     /// <summary>The last run for the list, e.g. "Last: 30/11/2026 02:00", or "Never run".</summary>
     public string LastRunDisplay => LastRunTime is { } last
-        ? $"Last: {DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime():g}"
-        : "Never run";
+        ? Loc.F("ScheduledDownload.Last", DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime().ToString("g", Loc.Culture))
+        : Loc.T("ScheduledDownload.NeverRun");
 
     /// <summary>
     /// Validate that the schedule has required fields based on type

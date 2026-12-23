@@ -428,7 +428,7 @@ public partial class QueueViewModel : ViewModelBase
 
             foreach (var item in QueueItems.Where(i => i.Status == DownloadStatus.Failed))
             {
-                var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == "Loading..."
+                var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == Loc.T("Common.Loading")
                     ? item.Url
                     : item.Title;
                 var message = string.IsNullOrWhiteSpace(item.ErrorMessage)

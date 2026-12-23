@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -17,20 +18,33 @@ public enum SponsorBlockMode
 }
 
 /// <summary>A SponsorBlock category: its yt-dlp name and the label shown in Settings.</summary>
-public sealed record SponsorBlockCategory(string Id, string Label)
+public sealed record SponsorBlockCategory(string Id)
 {
     /// <summary>Every category, in the order Settings shows them and yt-dlp is given them.</summary>
     public static IReadOnlyList<SponsorBlockCategory> All { get; } =
     [
-        new("sponsor", "Sponsor"),
-        new("selfpromo", "Self-promotion"),
-        new("interaction", "Interaction reminder"),
-        new("intro", "Intro"),
-        new("outro", "Outro"),
-        new("preview", "Preview"),
-        new("music_offtopic", "Off-topic music"),
-        new("filler", "Filler")
+        new("sponsor"),
+        new("selfpromo"),
+        new("interaction"),
+        new("intro"),
+        new("outro"),
+        new("preview"),
+        new("music_offtopic"),
+        new("filler")
     ];
+
+    /// <summary>Its name in Settings, in the interface language.</summary>
+    public string Label => Loc.T(Id switch
+    {
+        "sponsor" => "SponsorBlock.Sponsor",
+        "selfpromo" => "SponsorBlock.SelfPromotion",
+        "interaction" => "SponsorBlock.InteractionReminder",
+        "intro" => "SponsorBlock.Intro",
+        "outro" => "SponsorBlock.Outro",
+        "preview" => "SponsorBlock.Preview",
+        "music_offtopic" => "SponsorBlock.OffTopicMusic",
+        _ => "SponsorBlock.Filler"
+    });
 
     /// <summary>The categories ticked at first: sponsor reads, self-promotion and "like and subscribe" reminders.</summary>
     public static IReadOnlyList<string> Defaults { get; } = ["sponsor", "selfpromo", "interaction"];

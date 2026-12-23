@@ -134,9 +134,9 @@ public partial class App : Application
 
             // Show error and exit
             var errorViewModel = new ViewModels.ErrorDialogViewModel(
-                "Initialization Failed",
-                "The application failed to initialize and must close.",
-                "Copy the log or open the log folder (buttons below) for more details.",
+                Loc.T("ErrorDialog.InitializationFailed"),
+                Loc.T("ErrorDialog.TheApplicationFailedToInitialize"),
+                Loc.T("ErrorDialog.CopyTheLogOrOpen"),
                 ex.ToString());
 
             var errorDialog = new Views.ErrorDialog(errorViewModel);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Import;
 
@@ -77,14 +78,14 @@ public sealed class AddManyResult
         get
         {
             var parts = new List<string>();
-            if (Added > 0) parts.Add($"{Added} added");
-            if (Merged > 0) parts.Add($"{Merged} merged into existing channels");
-            if (Resubscribed > 0) parts.Add($"{Resubscribed} subscribed again");
-            if (AlreadySubscribed > 0) parts.Add($"{AlreadySubscribed} already subscribed");
-            if (Invalid > 0) parts.Add($"{Invalid} not a valid URL");
-            if (Count(AddOutcome.Failed) > 0) parts.Add($"{Count(AddOutcome.Failed)} failed");
-            var summary = parts.Count == 0 ? "Nothing added" : string.Join(", ", parts);
-            return WasCancelled ? summary + " (stopped)" : summary;
+            if (Added > 0) parts.Add(Loc.F("AddMany.Added", Added));
+            if (Merged > 0) parts.Add(Loc.F("AddMany.MergedIntoExistingChannels", Merged));
+            if (Resubscribed > 0) parts.Add(Loc.F("AddMany.SubscribedAgain", Resubscribed));
+            if (AlreadySubscribed > 0) parts.Add(Loc.F("AddMany.AlreadySubscribed", AlreadySubscribed));
+            if (Invalid > 0) parts.Add(Loc.F("AddMany.NotAValidURL", Invalid));
+            if (Count(AddOutcome.Failed) > 0) parts.Add(Loc.F("AddMany.Failed", Count(AddOutcome.Failed)));
+            var summary = parts.Count == 0 ? Loc.T("AddMany.NothingAdded") : string.Join(", ", parts);
+            return WasCancelled ? summary + Loc.T("AddMany.Stopped") : summary;
         }
     }
 

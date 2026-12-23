@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -574,28 +575,28 @@ public class DownloadProfile
         var parts = new List<string>();
         if (AudioOnly)
         {
-            parts.Add($"Audio only ({AudioFormat ?? "best"} @ {AudioQuality ?? "best"} kbps)");
+            parts.Add(Loc.F("Profile.AudioOnly", AudioFormat ?? "best", AudioQuality ?? "best"));
             AddChoices(parts);
             return string.Join(", ", parts);
         }
 
         if (!string.IsNullOrWhiteSpace(FormatString))
-            parts.Add($"format {FormatString.Trim()}");
+            parts.Add(Loc.F("Profile.Format", FormatString.Trim()));
         else if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
             parts.Add($"{VideoQuality}p");
         else
-            parts.Add("Best quality");
+            parts.Add(Loc.T("Profile.BestQuality"));
 
         if (!string.IsNullOrEmpty(Format))
             parts.Add(Format.ToUpper());
 
         if (EmbedThumbnail)
-            parts.Add("with thumbnail");
+            parts.Add(Loc.T("Profile.WithThumbnail"));
 
         if (!string.IsNullOrWhiteSpace(RecodeVideo))
-            parts.Add($"re-encoded to {RecodeVideo.Trim()}");
+            parts.Add(Loc.F("Profile.ReEncodedTo", RecodeVideo.Trim()));
         else if (!string.IsNullOrWhiteSpace(RemuxVideo))
-            parts.Add($"remuxed to {RemuxVideo.Trim()}");
+            parts.Add(Loc.F("Profile.RemuxedTo", RemuxVideo.Trim()));
 
         AddChoices(parts);
         return string.Join(", ", parts);
@@ -606,36 +607,36 @@ public class DownloadProfile
     {
         if (SubtitleMode == ProfileSubtitleMode.None)
         {
-            parts.Add("no subtitles");
+            parts.Add(Loc.T("Profile.NoSubtitles"));
         }
         else if (SubtitleMode == ProfileSubtitleMode.Custom)
         {
-            var languages = DownloadAllSubtitles ? "all languages" : string.Join(", ", GetSubtitleLanguages());
-            var format = SubtitleArgs.NormalizeFormatList(SubtitleFormatList) is { } list ? $" as {list}"
-                : SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? $" as {chosen}" : string.Empty;
-            parts.Add($"subtitles: {(languages.Length > 0 ? languages : "default language")}{format}");
+            var languages = DownloadAllSubtitles ? Loc.T("Profile.AllLanguages") : string.Join(", ", GetSubtitleLanguages());
+            var format = SubtitleArgs.NormalizeFormatList(SubtitleFormatList) is { } list ? Loc.F("Profile.SubtitlesAs", list)
+                : SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? Loc.F("Profile.SubtitlesAs", chosen) : string.Empty;
+            parts.Add(Loc.F("Profile.Subtitles", languages.Length > 0 ? languages : Loc.T("Profile.DefaultLanguage")) + format);
         }
 
         if (SponsorBlockMode is { } sponsorBlock)
         {
             parts.Add(sponsorBlock switch
             {
-                Models.SponsorBlockMode.Mark => "SponsorBlock: mark",
-                Models.SponsorBlockMode.Remove => "SponsorBlock: remove",
-                _ => "SponsorBlock: off"
+                Models.SponsorBlockMode.Mark => Loc.T("Profile.SponsorBlockMark"),
+                Models.SponsorBlockMode.Remove => Loc.T("Profile.SponsorBlockRemove"),
+                _ => Loc.T("Profile.SponsorBlockOff")
             });
         }
 
         if (SplitChapters)
-            parts.Add("split into chapters");
+            parts.Add(Loc.T("Profile.SplitIntoChapters"));
 
         if (!string.IsNullOrWhiteSpace(RemoveChapters))
-            parts.Add("removes chapters");
+            parts.Add(Loc.T("Profile.RemovesChapters"));
 
         if (PlaylistOrder == Models.PlaylistOrder.Reverse)
-            parts.Add("oldest first");
+            parts.Add(Loc.T("Profile.OldestFirst"));
         else if (PlaylistOrder == Models.PlaylistOrder.Random)
-            parts.Add("random order");
+            parts.Add(Loc.T("Profile.RandomOrder"));
     }
 
     /// <summary>
