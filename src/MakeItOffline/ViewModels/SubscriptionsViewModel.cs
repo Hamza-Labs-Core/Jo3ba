@@ -732,14 +732,23 @@ public partial class SubscriptionsViewModel : ViewModelBase
         await RemovePendingEntryCoreAsync(pending);
     }
 
-    private async Task RemovePendingEntryCoreAsync(object? pending)
+    /// <summary>Removes the channel or playlist and its videos from the database; tests set their own.</summary>
+    internal Func<object, Task>? RemoveEntryAsync { get; set; }
+
+    private Task RemoveEntryFromDatabaseAsync(object entry)
+    {
+        var removal = new LibraryRemoval(
+            App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>() ?? new SimpleDbContextFactory(),
+            _logger, RemovedVideoDownloads.LeaveAppQueueAsync);
+        return entry is Channel channel ? removal.RemoveChannelAsync(channel.Id) : removal.RemovePlaylistAsync(((Playlist)entry).Id);
+    }
+
+    internal async Task RemovePendingEntryCoreAsync(object? pending)
     {
         if (pending == null)
             return;
 
-        var removal = new LibraryRemoval(
-            App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>() ?? new SimpleDbContextFactory(),
-            _logger, RemovedVideoDownloads.LeaveAppQueueAsync);
+        var remove = RemoveEntryAsync ?? RemoveEntryFromDatabaseAsync;
         try
         {
             switch (pending)
@@ -747,24 +756,33 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 case Channel channel:
                     _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
                         new { Action = "RemoveChannelFromLibrary", ChannelId = channel.Id, ChannelName = channel.Name });
-                    await removal.RemoveChannelAsync(channel.Id);
-                    channel.IsCheckedForRun = false;
-                    channel.PropertyChanged -= RowChanged;
-                    Channels.Remove(channel);
+                    await remove(channel);
+                    // The list may have been read again meanwhile, with other objects for the same rows
+                    foreach (var row in Channels.Where(c => c.Id == channel.Id).ToList())
+                    {
+                        row.IsCheckedForRun = false;
+                        row.PropertyChanged -= RowChanged;
+                        Channels.Remove(row);
+                    }
                     break;
                 case Playlist playlist:
                     _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
                         new { Action = "RemovePlaylistFromLibrary", PlaylistId = playlist.Id, PlaylistName = playlist.Name });
-                    await removal.RemovePlaylistAsync(playlist.Id);
-                    playlist.IsCheckedForRun = false;
-                    playlist.PropertyChanged -= RowChanged;
-                    Playlists.Remove(playlist);
+                    await remove(playlist);
+                    foreach (var row in Playlists.Where(p => p.Id == playlist.Id).ToList())
+                    {
+                        row.IsCheckedForRun = false;
+                        row.PropertyChanged -= RowChanged;
+                        Playlists.Remove(row);
+                    }
                     break;
                 default:
                     return;
             }
 
             ApplySearchFilter();
+            // Reading the list again drops an older read that still has the removed row
+            await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
         catch (Exception ex)
