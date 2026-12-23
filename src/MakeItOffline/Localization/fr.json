@@ -3604,7 +3604,7 @@
   "Settings.General.DrawFrames": "Dessiner des cadres",
   "Settings.General.DrawFramesHint": "Un cadre autour de chaque vidéo dans la liste et la galerie de la Bibliothèque.",
   "Settings.General.ShowMarks": "Afficher les marques",
-  "Settings.General.ShowMarksHint": "Nouveau, Vu, À regarder plus tard, Avec signet, Archivée et en direct sur la ligne ou la carte d'une vidéo.",
+  "Settings.General.ShowMarksHint": "Nouveau, Vu, À regarder plus tard, Avec signet, Archivée et ⚠ sur la ligne ou la carte d'une vidéo, et en direct dans la liste.",
   "Settings.General.DragGroup": "Glisser des vidéos vers d'autres applications",
   "Settings.General.DragFilePath": "Transmettre le fichier vidéo",
   "Settings.General.DragFilePathHint": "Le fichier lui-même, et son chemin complet en texte.",

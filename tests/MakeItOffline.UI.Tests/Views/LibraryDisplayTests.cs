@@ -31,7 +31,8 @@ public class LibraryDisplayTests : AvaloniaTestBase
         IsWatchLater = true,
         IsBookmarked = true,
         IsArchived = true,
-        LiveStatus = VideoLiveStatus.Live
+        LiveStatus = VideoLiveStatus.Live,
+        ErrorMessage = "WARNING: something"
     };
 
     private static readonly Video Plain = new()
@@ -48,7 +49,7 @@ public class LibraryDisplayTests : AvaloniaTestBase
     private AppSettings _settings = null!;
 
     /// <summary>Shows the Library with the two videos, in the list or the gallery, and closes it when done.</summary>
-    private void Show(bool gallery, Action check)
+    private void Show(bool gallery, Action check, double width = 1400)
     {
         _settings = new AppSettings();
         _viewModel = new LibraryViewModel(settings: _settings);
@@ -59,7 +60,7 @@ public class LibraryDisplayTests : AvaloniaTestBase
 
         _window = RunOnUIThread(() =>
         {
-            var window = new Window { Width = 1400, Height = 900, Content = new LibraryView { DataContext = _viewModel } };
+            var window = new Window { Width = width, Height = 900, Content = new LibraryView { DataContext = _viewModel } };
             window.Show();
             return window;
         });
@@ -89,13 +90,15 @@ public class LibraryDisplayTests : AvaloniaTestBase
         _view.FindControl<ItemsControl>("GalleryRowsControl")!.GetVisualDescendants().OfType<Border>()
             .First(b => b.Classes.Contains("VaultCard") && ReferenceEquals(b.DataContext, video));
 
-    /// <summary>Everything a video shows in: its card, title and the panel of its marks.</summary>
-    private (Border Card, TextBlock Title, Control Marks) Shown(Video video, bool gallery)
+    /// <summary>Everything a video shows in: its card, title and the panels of its marks.</summary>
+    private (Border Card, TextBlock Title, List<Control> Marks) Shown(Video video, bool gallery)
     {
         var card = gallery ? GalleryCard(video) : Card(video);
         return (card, Named<TextBlock>(card, gallery ? "GalleryVideoTitle" : "ListVideoTitle"),
-            Inside(card).Single(c => c.Classes.Contains("Marks")));
+            Inside(card).Where(c => c.Classes.Contains("Marks")).ToList());
     }
+
+    private static TextBlock Warning(Border card) => Inside(card).OfType<TextBlock>().Single(t => t.Text == "⚠");
 
     private static Button Favourite(Border card) =>
         Inside(card).OfType<Button>().Single(b => Equals(ToolTip.GetTip(b), Loc.T("Library.ToggleFavorite2")));
@@ -171,24 +174,39 @@ public class LibraryDisplayTests : AvaloniaTestBase
         Show(gallery, () =>
         {
             var renamed = Shown(Renamed, gallery);
-            renamed.Marks.IsVisible.Should().BeTrue();
+            renamed.Marks.Should().NotBeEmpty().And.OnlyContain(m => m.IsVisible);
+            Warning(renamed.Card).IsEffectivelyVisible.Should().BeTrue();
             // Only the panel is hidden: each badge keeps its own state
-            Inside(renamed.Marks).OfType<Border>().Count(b => b.IsVisible).Should().BeGreaterThanOrEqualTo(3,
+            renamed.Marks.SelectMany(Inside).OfType<Border>().Count(b => b.IsVisible).Should().BeGreaterThanOrEqualTo(3,
                 "new, watched and live are on the video");
 
             _settings.LibraryShowMarks = false;
             WaitForIdle();
 
-            renamed.Marks.IsVisible.Should().BeFalse();
-            Inside(renamed.Marks).OfType<Border>().Any(b => b.IsVisible).Should().BeTrue("the badges themselves are not touched");
+            renamed.Marks.Should().OnlyContain(m => !m.IsVisible);
+            Warning(renamed.Card).IsEffectivelyVisible.Should().BeFalse();
+            renamed.Marks.SelectMany(Inside).OfType<Border>().Any(b => b.IsVisible).Should().BeTrue("the badges themselves are not touched");
             Favourite(renamed.Card).IsVisible.Should().BeTrue("the favourite button stays");
             Named<Button>(renamed.Card, gallery ? "GalleryPlayButton" : "ListRowPlayButton").IsVisible.Should().BeTrue("the play button stays");
 
             _settings.LibraryShowMarks = true;
             WaitForIdle();
 
-            renamed.Marks.IsVisible.Should().BeTrue();
+            renamed.Marks.Should().OnlyContain(m => m.IsVisible);
         });
+    }
+
+    [AvaloniaFact]
+    public void Marks_ShouldWrapInANarrowWindow_InsteadOfBeingCutOff()
+    {
+        Show(gallery: false, () =>
+        {
+            var row = Shown(Renamed, gallery: false);
+            var info = row.Title.GetVisualAncestors().OfType<StackPanel>().First();
+            info.Bounds.Width.Should().BeGreaterThan(0);
+            foreach (var mark in row.Marks)
+                (mark.TranslatePoint(new Point(mark.Bounds.Width, 0), info)!.Value.X).Should().BeLessThanOrEqualTo(info.Bounds.Width);
+        }, width: 1100);
     }
 
     [AvaloniaTheory]
@@ -215,7 +233,7 @@ public class LibraryDisplayTests : AvaloniaTestBase
             var other = Shown(Renamed, !galleryFirst);
             other.Title.Text.Should().Be("Name on the site");
             other.Card.BorderThickness.Should().Be(new Thickness(0));
-            other.Marks.IsVisible.Should().BeFalse();
+            other.Marks.Should().OnlyContain(m => !m.IsVisible);
         });
     }
 }

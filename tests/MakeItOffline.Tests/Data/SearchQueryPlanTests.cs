@@ -154,6 +154,7 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
         var plan = await PlanOfLastQueryAsync();
 
         plan.Should().NotContain("TEMP B-TREE", $"the table is read in its own order:\n{plan}");
+        plan.Should().NotContain("IX_Videos_", $"no other sort's index is read:\n{plan}");
     }
 
     /// <summary>Keeps the text and parameters of the last command that read data.</summary>

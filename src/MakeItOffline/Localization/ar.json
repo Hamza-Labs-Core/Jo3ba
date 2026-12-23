@@ -3604,7 +3604,7 @@
   "Settings.General.DrawFrames": "رسم الإطارات",
   "Settings.General.DrawFramesHint": "إطار حول كل فيديو في قائمة المكتبة ومعرضها.",
   "Settings.General.ShowMarks": "إظهار العلامات",
-  "Settings.General.ShowMarksHint": "جديد وتمت المشاهدة والمشاهدة لاحقًا وإشارة مرجعية ومؤرشف وبث مباشر في صف الفيديو أو بطاقته.",
+  "Settings.General.ShowMarksHint": "جديد وتمت المشاهدة والمشاهدة لاحقًا وإشارة مرجعية ومؤرشف و⚠ في صف الفيديو أو بطاقته، وبث مباشر في القائمة.",
   "Settings.General.DragGroup": "سحب الفيديوهات إلى تطبيقات أخرى",
   "Settings.General.DragFilePath": "تمرير ملف الفيديو",
   "Settings.General.DragFilePathHint": "الملف نفسه، ومساره الكامل كنص.",

@@ -3604,7 +3604,7 @@
   "Settings.General.DrawFrames": "Rahmen zeichnen",
   "Settings.General.DrawFramesHint": "Ein Rahmen um jedes Video in der Liste und der Galerie der Mediathek.",
   "Settings.General.ShowMarks": "Markierungen anzeigen",
-  "Settings.General.ShowMarksHint": "Neu, Angesehen, Später ansehen, Mit Lesezeichen, Archiviert und Live in der Zeile oder auf der Karte eines Videos.",
+  "Settings.General.ShowMarksHint": "Neu, Angesehen, Später ansehen, Mit Lesezeichen, Archiviert und ⚠ in der Zeile oder auf der Karte eines Videos, Live in der Liste.",
   "Settings.General.DragGroup": "Videos in andere Apps ziehen",
   "Settings.General.DragFilePath": "Die Videodatei übergeben",
   "Settings.General.DragFilePathHint": "Die Datei selbst und ihren vollständigen Pfad als Text.",

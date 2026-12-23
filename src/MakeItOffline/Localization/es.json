@@ -3604,7 +3604,7 @@
   "Settings.General.DrawFrames": "Dibujar marcos",
   "Settings.General.DrawFramesHint": "Un marco alrededor de cada vídeo en la lista y la galería de la Biblioteca.",
   "Settings.General.ShowMarks": "Mostrar marcas",
-  "Settings.General.ShowMarksHint": "Nuevo, Visto, Ver más tarde, Con marcador, Archivado y Directos en la fila o la tarjeta de un vídeo.",
+  "Settings.General.ShowMarksHint": "Nuevo, Visto, Ver más tarde, Con marcador, Archivado y ⚠ en la fila o la tarjeta de un vídeo, y Directos en la lista.",
   "Settings.General.DragGroup": "Arrastrar vídeos a otras aplicaciones",
   "Settings.General.DragFilePath": "Pasar el archivo de vídeo",
   "Settings.General.DragFilePathHint": "El propio archivo y su ruta completa como texto.",

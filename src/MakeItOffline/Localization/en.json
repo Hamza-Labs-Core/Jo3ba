@@ -3604,7 +3604,7 @@
   "Settings.General.DrawFrames": "Draw frames",
   "Settings.General.DrawFramesHint": "A frame around each video in the Library's list and gallery.",
   "Settings.General.ShowMarks": "Show marks",
-  "Settings.General.ShowMarksHint": "New, Watched, watch later, bookmarked, archived and live on a video's row or card.",
+  "Settings.General.ShowMarksHint": "New, Watched, watch later, bookmarked, archived and ⚠ on a video's row or card, and live in the list.",
   "Settings.General.DragGroup": "Dragging videos into other apps",
   "Settings.General.DragFilePath": "Give the video file",
   "Settings.General.DragFilePathHint": "The file itself, and its full path as text.",

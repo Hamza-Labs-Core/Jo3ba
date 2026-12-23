@@ -44,8 +44,8 @@ public sealed class DatabaseOrderSortTests : IDisposable
     public void Dispose() => _connection.Dispose();
 
     /// <summary>
-    /// zebra (uploaded 2021), alpha (2020) and middle (2022), added in that order and downloaded in the same order, so
-    /// that no other sort gives the database order. The playlist holds middle, zebra and alpha, in that order.
+    /// zebra (uploaded 2021), alpha (2020) and middle (2022), added in that order and downloaded in another (alpha,
+    /// zebra, middle), so that no other sort gives the database order. The playlist holds middle, zebra and alpha, in that order.
     /// </summary>
     private void Seed()
     {
@@ -55,7 +55,7 @@ public sealed class DatabaseOrderSortTests : IDisposable
         context.SaveChanges();
         _channelId = channel.Id;
 
-        Video Add(string name, int year) => new()
+        Video Add(string name, int year, int downloaded) => new()
         {
             Url = $"https://example.com/{name}",
             Title = $"{name} talk",
@@ -63,10 +63,10 @@ public sealed class DatabaseOrderSortTests : IDisposable
             ChannelId = channel.Id,
             Status = DownloadStatus.Complete,
             CreatedAt = DateTime.UtcNow,
-            DownloadedAt = DateTime.UtcNow
+            DownloadedAt = new DateTime(2024, 1, downloaded)
         };
 
-        foreach (var video in new[] { Add("zebra", 2021), Add("alpha", 2020), Add("middle", 2022) })
+        foreach (var video in new[] { Add("zebra", 2021, 2), Add("alpha", 2020, 1), Add("middle", 2022, 3) })
         {
             context.Videos.Add(video);
             context.SaveChanges();

@@ -1374,12 +1374,19 @@
                        FontWeight="Bold"
                        LetterSpacing="1.2"
                        Foreground="{DynamicResource AccentEdgeBrush}"/>
-            <TextBlock Text="{Binding FeaturedVideo.Title}"
-                       FontSize="16"
+            <TextBlock FontSize="16"
                        FontWeight="SemiBold"
                        Foreground="White"
                        TextTrimming="CharacterEllipsis"
-                       MaxLines="1"/>
+                       MaxLines="1">
+              <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LibraryTitleConverter}" Mode="OneWay">
+                  <Binding Path="FeaturedVideo.Title" />
+                  <Binding Path="FeaturedVideo.OriginalTitle" />
+                  <Binding Path="ShowNicknames" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
             <TextBlock Text="{Binding LibrarySummaryText}"
                        FontSize="11"
                        Foreground="#D4D2DA"/>
@@ -1453,7 +1460,7 @@
               <Setter Property="BorderThickness" Value="0" />
             </Style>
             <!-- Settings → General: the marks of every row hide together; the buttons of a row stay -->
-            <Style Selector="ListBox.NoMarks StackPanel.Marks">
+            <Style Selector="ListBox.NoMarks Panel.Marks">
               <Setter Property="IsVisible" Value="False" />
             </Style>
             <Style Selector="ListBoxItem:selected Border.Card">
@@ -1830,8 +1837,8 @@
 
                     <!-- Metadata row (wraps cleanly so uploader/size/duration never collide with row action icons) -->
                     <WrapPanel Orientation="Horizontal">
-                      <!-- The marks of the video, in one panel so that "Show marks" hides them together -->
-                      <StackPanel Orientation="Horizontal" Classes="Marks">
+                      <!-- The marks of the video: each in a panel, which "Show marks" (Settings → General) hides, so that they wrap one by one -->
+                      <Panel Classes="Marks">
                         <!-- Upcoming, live or finished stream -->
                         <Border Background="{DynamicResource ErrorBrush}"
                                 CornerRadius="4"
@@ -1843,6 +1850,8 @@
                                      FontSize="11"
                                      Foreground="White" />
                         </Border>
+                      </Panel>
+                      <Panel Classes="Marks">
                         <Border
                                 Background="{DynamicResource AccentBrush}"
                                 CornerRadius="4"
@@ -1854,7 +1863,8 @@
                                      FontSize="11"
                                      Foreground="{DynamicResource OnAccentBrush}" />
                         </Border>
-
+                      </Panel>
+                      <Panel Classes="Marks">
                         <Border Background="{DynamicResource SuccessBrush}"
                                 CornerRadius="4"
                                 Padding="6,1"
@@ -1866,7 +1876,8 @@
                                      FontSize="11"
                                      Foreground="{DynamicResource OnAccentBrush}" />
                         </Border>
-
+                      </Panel>
+                      <Panel Classes="Marks">
                         <!-- Marks: read-only icons -->
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,8,2" VerticalAlignment="Center">
                           <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
@@ -1885,7 +1896,7 @@
                                     ToolTip.Tip="{DynamicResource Loc.Library.Archived}"
                                     IsVisible="{Binding IsArchived}" />
                         </StackPanel>
-                      </StackPanel>
+                      </Panel>
 
                       <Border Background="{DynamicResource SurfaceRaisedBrush}"
                               BorderBrush="{DynamicResource WarningBrush}"
@@ -1915,14 +1926,16 @@
                                    Foreground="{DynamicResource ErrorBrush}" />
                       </Border>
 
-                      <TextBlock Text="⚠"
-                                 FontSize="12"
-                                 Margin="0,0,8,2"
-                                 VerticalAlignment="Center"
-                                 Foreground="{DynamicResource WarningBrush}"
-                                 ToolTip.Tip="{Binding ErrorsAndWarningsText}"
-                                 AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
-                                 IsVisible="{Binding HasErrorsOrWarnings}" />
+                      <Panel Classes="Marks">
+                        <TextBlock Text="⚠"
+                                   FontSize="12"
+                                   Margin="0,0,8,2"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                   AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                   IsVisible="{Binding HasErrorsOrWarnings}" />
+                      </Panel>
 
                       <TextBlock FontSize="12"
                                  Margin="0,0,10,2"
@@ -2401,6 +2414,18 @@
 
                           <!-- The marks of the video, in one panel so that Show marks (Settings → General) hides them together -->
                           <Panel Classes="Marks">
+                          <Border Background="{DynamicResource OverlayBackgroundBrush}"
+                                  VerticalAlignment="Top"
+                                  HorizontalAlignment="Right"
+                                  Margin="4"
+                                  Padding="4,1"
+                                  CornerRadius="3"
+                                  ToolTip.Tip="{Binding ErrorsAndWarningsText}"
+                                  AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
+                                  IsVisible="{Binding HasErrorsOrWarnings}">
+                            <TextBlock Text="⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
+                          </Border>
+
                           <!-- Watched mark -->
                           <Border Background="{DynamicResource AccentBrush}"
                                   VerticalAlignment="Top"
@@ -2486,18 +2511,6 @@
                             <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"
                                        Foreground="{DynamicResource ErrorBrush}" />
-                          </Border>
-
-                          <Border Background="{DynamicResource OverlayBackgroundBrush}"
-                                  VerticalAlignment="Top"
-                                  HorizontalAlignment="Right"
-                                  Margin="4"
-                                  Padding="4,1"
-                                  CornerRadius="3"
-                                  ToolTip.Tip="{Binding ErrorsAndWarningsText}"
-                                  AutomationProperties.Name="{DynamicResource Loc.Library.ErrorsAndWarnings}"
-                                  IsVisible="{Binding HasErrorsOrWarnings}">
-                            <TextBlock Text="⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
                           </Border>
 
                           <!-- Duration badge -->
@@ -2894,12 +2907,19 @@
 
           <!-- Title & Uploader -->
           <StackPanel Spacing="3">
-            <TextBlock Text="{Binding InspectorVideo.Title}"
-                       FontSize="14"
+            <TextBlock FontSize="14"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimaryBrush}"
                        TextWrapping="Wrap"
-                       MaxLines="3"/>
+                       MaxLines="3">
+              <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource LibraryTitleConverter}" Mode="OneWay">
+                  <Binding Path="InspectorVideo.Title" />
+                  <Binding Path="InspectorVideo.OriginalTitle" />
+                  <Binding Path="ShowNicknames" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
             <TextBlock Text="{Binding InspectorVideo.Uploader}"
                        FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}"
