@@ -489,8 +489,9 @@ public partial class LibraryViewModel
             });
             var added = await _batchOperationService.AddToCollectionAsync(ids, collection.Id, progress);
             var already = ids.Count - added;
-            ShowResult(Loc.F("Library.AddedToTheCollection", CountVideos(added), collection.Name) +
-                       (already > 0 ? Loc.F("Library.AlreadyInIt", CountVideos(already)) : "."));
+            ShowResult(Loc.Together(
+                Loc.F("Library.AddedToTheCollection", CountVideos(added), collection.Name),
+                already > 0 ? Loc.F("Library.AlreadyInIt", CountVideos(already)) : "."));
             if (fromSelection)
                 SelectedVideos.Clear();
         }

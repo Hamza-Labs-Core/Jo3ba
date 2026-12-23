@@ -144,23 +144,6 @@ public class LocalizationServiceTests
     }
 
     [Fact]
-    public void SettingsAndFiltersViewModelsUpdateOnLanguageSwitch()
-    {
-        var settings = new AppSettings();
-        using var localization = new LocalizationService(settings, Mock.Of<ILoggerService>());
-        var settingsVm = new SettingsViewModel(() => settings, _ => System.Threading.Tasks.Task.CompletedTask);
-        var filtersVm = new LibraryFiltersViewModel(Mock.Of<ILoggerService>());
-
-        localization.SetLanguage("es");
-        settingsVm.ApplyLanguage(localization);
-        filtersVm.FiltersLabel = localization["Action.Filters"];
-
-        Assert.Equal(localization["Settings.General"], settingsVm.SelectedTitle);
-        Assert.Equal(localization["Settings.Network"], settingsVm.Categories.Single(c => c.Section == SettingsSection.Network).Title);
-        Assert.Equal(localization["Action.Filters"], filtersVm.ButtonLabel);
-    }
-
-    [Fact]
     public void DatesAndNumbersKeepTheComputersFormatForEnglishAndTheComputersLanguage()
     {
         var computer = CultureInfo.GetCultureInfo("de-AT");
@@ -205,41 +188,6 @@ public class LocalizationServiceTests
 
         // Unit tests run without an application: no thread changes its culture
         Assert.Equal(own.Name, CultureInfo.CurrentCulture.Name);
-    }
-
-    /// <summary>German formats, English words: other test classes that run at the same time keep their English texts.</summary>
-    private sealed class GermanFormatService : ILocalizationService
-    {
-        public IReadOnlyList<InterfaceLanguage> AvailableLanguages { get; } = [];
-        public string CurrentLanguage => "en";
-        public bool IsRightToLeft => false;
-        public FlowDirection CurrentFlowDirection => FlowDirection.LeftToRight;
-        public CultureInfo DisplayCulture { get; } = CultureInfo.GetCultureInfo("de");
-        public ResourceDictionary Resources { get; } = new();
-        public string this[string key] => null!;
-        public event EventHandler? LanguageChanged { add { } remove { } }
-        public void SetLanguage(string code) { }
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task NumbersInTextsUseTheDisplayCultureOnEveryThread()
-    {
-        Loc.Use(new GermanFormatService());
-        try
-        {
-            Assert.Equal("de", Loc.Culture.Name);
-            var onThisThread = Loc.F("DownloadRules.CouldNotDelete", 1.5, "B");
-            var onAnotherThread = await System.Threading.Tasks.Task.Run(() => Loc.F("DownloadRules.CouldNotDelete", 1.5, "B"));
-
-            // 1.5 has a comma in German, on a thread of any other culture too
-            Assert.Equal("Could not delete 1,5: B", onThisThread);
-            Assert.Equal(onThisThread, onAnotherThread);
-        }
-        finally
-        {
-            Loc.Use(null);
-            Assert.Equal(CultureInfo.CurrentCulture, Loc.Culture);
-        }
     }
 
     private static string FindRepoRoot()

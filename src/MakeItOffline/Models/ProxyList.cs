@@ -45,8 +45,8 @@ public static partial class ProxyList
         return wrong.Count switch
         {
             1 => line,
-            2 => $"{line} {Loc.T("ProxyList.OneMoreLineHasAProblem")}",
-            _ => $"{line} {Loc.F("ProxyList.MoreLinesHaveAProblem", wrong.Count - 1)}"
+            2 => Loc.Text($"{line} {Loc.T("ProxyList.OneMoreLineHasAProblem")}"),
+            _ => Loc.Text($"{line} {Loc.F("ProxyList.MoreLinesHaveAProblem", wrong.Count - 1)}")
         };
     }
 

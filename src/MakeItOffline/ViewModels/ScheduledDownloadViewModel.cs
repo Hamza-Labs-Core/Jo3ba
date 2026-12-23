@@ -15,7 +15,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A channel, playlist or library folder that can be ticked as one of a schedule's targets.</summary>
-public partial class ScheduleTargetChoice : ObservableObject
+public partial class ScheduleTargetChoice : ShownObject
 {
     public int? ChannelId { get; init; }
 
@@ -27,14 +27,14 @@ public partial class ScheduleTargetChoice : ObservableObject
     public required string Name { get; init; }
 
     /// <summary>"Channel: Seeded channel", "Playlist: Lectures" or "Library folder: Music".</summary>
-    public string Label => $"{(FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? "Channel" : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
+    public string Label => $"{(FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? Loc.T("ClipboardNotification.Channel") : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
 
     [ObservableProperty]
     private bool _isChosen;
 }
 
 /// <summary>A day a weekly schedule can run on.</summary>
-public partial class WeekdayChoice : ObservableObject
+public partial class WeekdayChoice : ShownObject
 {
     public required DayOfWeek Day { get; init; }
 
@@ -46,12 +46,6 @@ public partial class WeekdayChoice : ObservableObject
 
     [ObservableProperty]
     private bool _isChecked;
-}
-
-/// <summary>A choice in one of the form's lists: its value and what the list shows.</summary>
-public sealed record FormChoice<T>(T Value, string Label)
-{
-    public override string ToString() => Label;
 }
 
 /// <summary>
@@ -187,7 +181,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     /// A unit for "Every N", named in the interface language. Its <see cref="Value"/> is what is compared and
     /// saved: "minutes", "hours" or "days".
     /// </summary>
-    public sealed record IntervalUnitItem(string Value)
+    public sealed record IntervalUnitItem(string Value) : ShownRecord
     {
         public string Name => Value switch
         {

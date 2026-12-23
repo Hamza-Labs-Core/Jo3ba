@@ -35,7 +35,7 @@ public partial class LibrarySection : UserControl
         }
     }
 
-    private static readonly FilePickerFileType DatabaseFile = new(Loc.T("Common.SQLiteDatabase")) { Patterns = ["*.db", "*.sqlite", "*.sqlite3"] };
+    private static FilePickerFileType DatabaseFile => new(Loc.T("Common.SQLiteDatabase")) { Patterns = ["*.db", "*.sqlite", "*.sqlite3"] };
 
     private async void BrowseDatabase_Click(object? sender, RoutedEventArgs e)
     {

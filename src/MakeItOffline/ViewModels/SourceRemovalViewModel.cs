@@ -15,7 +15,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>File deletion always requires its own confirmation, even when ordinary removal prompts are off.</summary>
 public partial class SourceRemovalViewModel(
     Func<IDbContextFactory<MakeItOfflineDbContext>> factory, ILoggerService logger, Func<string?> downloadFolder,
-    Func<object, bool, Task> refresh, IFileTrash? trash = null) : ObservableObject
+    Func<object, bool, Task> refresh, IFileTrash? trash = null) : ShownObject
 {
     private sealed record RequestState(object Source, LibraryRemoval Removal, LibraryVideoRemover Remover,
         string? DownloadFolder, SourceRemovalPlan Plan);
@@ -130,7 +130,7 @@ public partial class SourceRemovalViewModel(
             {
                 HasError = true;
                 Summary = result.Files.Problems.Count == 0 ? Loc.T("Library.SourceChanged")
-                    : Loc.F("Library.CouldNotRemoveTheVideos", string.Join(Environment.NewLine, result.Files.Problems.Take(3)));
+                    : Loc.F("Library.CouldNotRemoveTheVideos", Loc.Join(Environment.NewLine, result.Files.Problems.Take(3)));
             }
         }
         catch (Exception ex)

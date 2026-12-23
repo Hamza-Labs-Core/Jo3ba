@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -12,7 +13,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// Show yt-dlp command… of a video's menu (Tartube: Show system command and Test system command): the command its
 /// download uses, a copy of it, and a test that downloads nothing.
 /// </summary>
-public partial class VideoCommandViewModel(ILoggerService logger) : ObservableObject
+public partial class VideoCommandViewModel(ILoggerService logger) : ShownObject
 {
     private VideoDownloadCommand? _command;
     private CancellationTokenSource? _test;

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -23,7 +24,7 @@ public enum VideoCutMode
 /// <c>PrepareSliceDialogue</c>). The parts are written one a line, as in the Timestamps window, and start from the
 /// video's timestamps. Clips may leave out the end (then a clip runs to the next one); slices need both times.
 /// </summary>
-public partial class VideoCutViewModel : ObservableObject
+public partial class VideoCutViewModel : ShownObject
 {
     private readonly IVideoCutService _service;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoCutViewModel>();
@@ -275,7 +276,7 @@ public partial class VideoCutViewModel : ObservableObject
         if (problems.Count == 0)
             return null;
 
-        return string.Join("\n", problems.Take(3).Select(p => string.IsNullOrEmpty(p.Title) ? p.Message : $"{p.Title}: {p.Message}"))
-               + (problems.Count > 3 ? "\n" + Loc.F("Timestamps.MoreBadLines", problems.Count - 3) : string.Empty);
+        var lines = problems.Take(3).Select(p => string.IsNullOrEmpty(p.Title) ? p.Message : Loc.Text($"{p.Title}: {p.Message}"));
+        return Loc.Join("\n", problems.Count > 3 ? lines.Append(Loc.F("Timestamps.MoreBadLines", problems.Count - 3)) : lines);
     }
 }

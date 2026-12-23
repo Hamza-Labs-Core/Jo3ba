@@ -165,10 +165,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
     {
         Directory.CreateDirectory(folder);
         var rawTitle = item.Title?.Trim();
-        if (string.IsNullOrWhiteSpace(rawTitle) ||
-            rawTitle.Equals("Fetching video info...", StringComparison.OrdinalIgnoreCase) ||
-            rawTitle.Equals("Loading...", StringComparison.OrdinalIgnoreCase) ||
-            rawTitle.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+        if (DownloadItem.IsPlaceholderTitle(rawTitle) ||
+            string.Equals(rawTitle, "Unknown", StringComparison.OrdinalIgnoreCase))
         {
             rawTitle = "Stream";
         }

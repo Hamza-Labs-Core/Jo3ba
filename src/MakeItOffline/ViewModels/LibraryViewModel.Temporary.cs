@@ -55,7 +55,7 @@ public partial class LibraryViewModel
                 ? Loc.F("Library.MovedToTemporary", result.Moved)
                 : Loc.F("Library.KeptFromTemporary", result.Moved);
             if (result.Skipped.Count > 0)
-                message += " " + Loc.F("Library.TemporarySkipped", result.Skipped.Count, string.Join("; ", result.Skipped));
+                message = Loc.Text($"{message} {Loc.F("Library.TemporarySkipped", result.Skipped.Count, Loc.Join("; ", result.Skipped))}");
             ShowResult(message, isError: result.Skipped.Count > 0 && result.Moved == 0);
         }
         catch (Exception ex)

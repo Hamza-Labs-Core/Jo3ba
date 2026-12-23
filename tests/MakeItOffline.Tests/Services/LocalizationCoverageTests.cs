@@ -176,6 +176,27 @@ public class LocalizationCoverageTests
         Assert.Empty(broken);
     }
 
+    /// <summary>A text that sends the user to a settings page calls it by the page's own title.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("de")]
+    public void SettingsPagesAreCalledByTheirTitle(string code)
+    {
+        var catalog = LocalizationService.LoadCatalog(code);
+        var titles = new[] { "General", "Downloads", "Quality", "Subtitles", "Library", "Subscriptions", "Network", "Tools", "Advanced" }
+            .Select(page => catalog["Settings." + page]).ToList();
+        var path = new Regex(Regex.Escape(catalog["Nav.Settings"]) + @"\s*(?:→|>)\s*(.+)", RegexOptions.Singleline);
+        var wrong = catalog.SelectMany(pair => path.Matches(pair.Value).Select(match => (pair.Key, Page: match.Groups[1].Value)))
+            .Where(use => !use.Page.StartsWith('{') && !titles.Any(title => use.Page.StartsWith(title, StringComparison.Ordinal)))
+            .Select(use => $"{use.Key}: {use.Page}")
+            .ToList();
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
     [Fact]
     public void LocReadsEnglishWhenNoLanguageServiceIsSet()
     {
@@ -342,13 +363,13 @@ public class LocalizationCoverageTests
         return raw.StartsWith('{') ? null : WebUtility.HtmlDecode(raw);
     }
 
-    private static bool IsBuildOutput(string path)
+    internal static bool IsBuildOutput(string path)
     {
         var parts = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return parts.Contains("bin") || parts.Contains("obj");
     }
 
-    private static string SourceDir()
+    internal static string SourceDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)

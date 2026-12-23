@@ -32,7 +32,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
     /// <summary>Clipboard copy delegate (overridable in unit tests so tests never touch the OS clipboard).</summary>
     internal Func<string?, Task<bool>> CopyTextAsync { get; set; } = AppLog.CopyAsync;
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
 
     [ObservableProperty]
     private string _selectedVpnRoute = VpnRoutes.Default;
@@ -2021,8 +2021,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             0 => IsCancellingCheck ? Loc.T("Subscriptions.CancellingCheck") : Loc.T("Subscriptions.FinishingChecks"),
             1 => Loc.F("Subscriptions.Checking", names[0]),
-            _ when activeCount <= 3 => Loc.F("Subscriptions.CheckingInParallel", activeCount, string.Join(", ", names)),
-            _ => Loc.F("Subscriptions.CheckingInParallel", activeCount, string.Join(", ", names))
+            _ when activeCount <= 3 => Loc.F("Subscriptions.CheckingInParallel", activeCount, Loc.Join(", ", names)),
+            _ => Loc.F("Subscriptions.CheckingInParallel", activeCount, Loc.Join(", ", names))
         };
 
         PostToUi(() =>

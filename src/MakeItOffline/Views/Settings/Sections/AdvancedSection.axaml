@@ -12,7 +12,7 @@
                              Keywords="logging log level debug verbose troubleshooting">
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.LogDetail}" Width="200"
                       ItemsSource="{Binding SettingsScreen.LogLevels}"
-                      SelectedItem="{Binding SettingsScreen.SelectedLogLevel}"/>
+                      SelectedValue="{Binding SettingsScreen.SelectedLogLevel}" SelectedValueBinding="{Binding Value}"/>
         </settings:SettingRow>
 
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.TerminalOutput.Title}"
@@ -88,7 +88,7 @@
                     <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Advanced.LeastImportantEntriesToSend}" Keywords="splunk level">
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Advanced.SplunkLogLevel}" Width="200"
                                   ItemsSource="{Binding SettingsScreen.LogLevels}"
-                                  SelectedItem="{Binding Settings.Splunk.MinimumLevel}"/>
+                                  SelectedValue="{Binding Settings.Splunk.MinimumLevel}" SelectedValueBinding="{Binding Value}"/>
                     </settings:SettingRow>
                     <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Advanced.SkipCertificateChecks}"
                                          Description="{DynamicResource Loc.Settings.Advanced.OnlyForTestingWithA}"

@@ -1231,7 +1231,7 @@
                     <StackPanel Spacing="4" IsEnabled="{Binding CanAddSubscription}">
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
-                                  ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
+                                  ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
                         <TextBlock Text="{DynamicResource Loc.Subscriptions.AppDefaultAutomaticallyCyclesImported}" Classes="Meta" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel Spacing="4" IsEnabled="{Binding CanAddSubscription}">
@@ -1330,7 +1330,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="{DynamicResource Loc.Download.Route}" VerticalAlignment="Center" />
                             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.VPNRouteForImportedChannels}" MinWidth="200"
-                                      ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}" />
+                                      ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}" />
                         </StackPanel>
                     </StackPanel>
 
@@ -1486,7 +1486,7 @@
                     <TextBlock Text="{DynamicResource Loc.Subscriptions.ChooseHowChecksAndDownloads}"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Subscriptions.VPNRouteForSubscription}" HorizontalAlignment="Stretch"
-                              ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding EditingVpnRouteChoice}" />
+                              ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding EditingVpnRouteChoice}" SelectedValueBinding="{Binding Value}" />
                     <TextBlock Text="{Binding EditVpnRouteError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                IsVisible="{Binding EditVpnRouteError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
@@ -1756,8 +1756,8 @@
                     <!-- What the channel does not have (no Shorts tab, no playlists) or what could not be read -->
                     <ItemsControl Grid.Row="4" ItemsSource="{Binding ChannelSourceProblems}" IsVisible="{Binding HasChannelSourceProblems}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <DataTemplate x:DataType="models:ShownLabel">
+                                <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

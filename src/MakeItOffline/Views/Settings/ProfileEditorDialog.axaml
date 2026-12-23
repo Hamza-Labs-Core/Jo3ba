@@ -29,7 +29,7 @@
                             <StackPanel Grid.Column="0" Spacing="4">
                                 <TextBlock Text="{DynamicResource Loc.Common.VideoQuality}" Classes="SectionHeader"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileVideoQuality}" HorizontalAlignment="Stretch"
-                                          ItemsSource="{Binding VideoQualities}" SelectedItem="{Binding VideoQuality}"/>
+                                          ItemsSource="{Binding VideoQualities}" SelectedValue="{Binding VideoQuality}" SelectedValueBinding="{Binding Value}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4">
                                 <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.Container}" Classes="SectionHeader"/>
@@ -42,12 +42,12 @@
                             <StackPanel Grid.Column="0" Spacing="4">
                                 <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.AudioFormat}" Classes="SectionHeader"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAudioFormat}" HorizontalAlignment="Stretch"
-                                          ItemsSource="{Binding AudioFormats}" SelectedItem="{Binding AudioFormat}"/>
+                                          ItemsSource="{Binding AudioFormats}" SelectedValue="{Binding AudioFormat}" SelectedValueBinding="{Binding Value}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4">
                                 <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.AudioQualityKbps}" Classes="SectionHeader"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAudioQuality}" HorizontalAlignment="Stretch"
-                                          ItemsSource="{Binding AudioQualities}" SelectedItem="{Binding AudioQuality}"/>
+                                          ItemsSource="{Binding AudioQualities}" SelectedValue="{Binding AudioQuality}" SelectedValueBinding="{Binding Value}"/>
                             </StackPanel>
                         </Grid>
 
@@ -69,17 +69,17 @@
                                 <StackPanel Grid.Column="0" Spacing="4">
                                     <TextBlock Text="{DynamicResource Loc.Profile.RemuxVideo}"/>
                                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.RemuxVideoName}" HorizontalAlignment="Stretch"
-                                              ItemsSource="{Binding RemuxChoices}" SelectedItem="{Binding RemuxVideo}"/>
+                                              ItemsSource="{Binding RemuxChoices}" SelectedValue="{Binding RemuxVideo}" SelectedValueBinding="{Binding Value}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="4">
                                     <TextBlock Text="{DynamicResource Loc.Profile.RecodeVideo}"/>
                                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.RecodeVideoName}" HorizontalAlignment="Stretch"
-                                              ItemsSource="{Binding RecodeChoices}" SelectedItem="{Binding RecodeVideo}"/>
+                                              ItemsSource="{Binding RecodeChoices}" SelectedValue="{Binding RecodeVideo}" SelectedValueBinding="{Binding Value}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Spacing="4">
                                     <TextBlock Text="{DynamicResource Loc.Profile.ConvertThumbnails}"/>
                                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.ConvertThumbnailsName}" HorizontalAlignment="Stretch"
-                                              ItemsSource="{Binding ThumbnailChoices}" SelectedItem="{Binding ConvertThumbnails}"/>
+                                              ItemsSource="{Binding ThumbnailChoices}" SelectedValue="{Binding ConvertThumbnails}" SelectedValueBinding="{Binding Value}"/>
                                 </StackPanel>
                             </Grid>
                             <TextBlock Text="{DynamicResource Loc.Profile.ConversionHint}" Classes="Meta" TextWrapping="Wrap"/>
@@ -147,7 +147,7 @@
                         <StackPanel Spacing="6">
                             <TextBlock Text="{DynamicResource Loc.Settings.Subtitles}" Classes="SectionHeader"/>
                             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSubtitles}" Width="200"
-                                      ItemsSource="{Binding SubtitleModes}" SelectedItem="{Binding SubtitleMode}"/>
+                                      ItemsSource="{Binding SubtitleModes}" SelectedValue="{Binding SubtitleMode}" SelectedValueBinding="{Binding Value}"/>
                             <StackPanel Spacing="6" Margin="20,0,0,0" IsVisible="{Binding IsCustomSubtitles}">
                                 <CheckBox Content="{DynamicResource Loc.Common.AllLanguages}" AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileAllSubtitleLanguages}"
                                           IsChecked="{Binding AllSubtitleLanguages}"
@@ -160,7 +160,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="{DynamicResource Loc.Common.Format}" VerticalAlignment="Center"/>
                                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSubtitleFormat}" Width="240"
-                                              ItemsSource="{Binding SubtitleFormats}" SelectedItem="{Binding SubtitleFormat}"/>
+                                              ItemsSource="{Binding SubtitleFormats}" SelectedValue="{Binding SubtitleFormat}" SelectedValueBinding="{Binding Value}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="{DynamicResource Loc.Settings.SubtitleSettings.FormatList}" VerticalAlignment="Center"/>
@@ -180,7 +180,7 @@
                         <StackPanel Spacing="4">
                             <TextBlock Text="{DynamicResource Loc.Common.SponsorBlock}" Classes="SectionHeader"/>
                             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.ProfileEditor.ProfileSponsorBlock}" Width="260"
-                                      ItemsSource="{Binding SponsorBlockChoices}" SelectedItem="{Binding SponsorBlock}"/>
+                                      ItemsSource="{Binding SponsorBlockChoices}" SelectedValue="{Binding SponsorBlock}" SelectedValueBinding="{Binding Value}"/>
                             <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.AppSettingFollowsSettingsDownload}"
                                        Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>

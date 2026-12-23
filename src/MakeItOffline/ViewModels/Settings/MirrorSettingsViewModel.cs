@@ -14,13 +14,13 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>Mirror kind choice for the inline add-mirror ComboBox.</summary>
-public sealed record MirrorKindOption(MirrorKind Kind, string Label)
+public sealed record MirrorKindOption(MirrorKind Kind, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>A configured mirror instance row shown in Settings → Network → Mirrors.</summary>
-public partial class MirrorInstanceRow : ObservableObject
+public partial class MirrorInstanceRow : ShownObject
 {
     public MirrorInstanceRow(MirrorInstance model, bool isActive)
     {

@@ -577,7 +577,7 @@ public class DownloadProfile
         {
             parts.Add(Loc.F("Profile.AudioOnly", AudioFormat ?? "best", AudioQuality ?? "best"));
             AddChoices(parts);
-            return string.Join(", ", parts);
+            return Loc.Join(", ", parts);
         }
 
         if (!string.IsNullOrWhiteSpace(FormatString))
@@ -599,7 +599,7 @@ public class DownloadProfile
             parts.Add(Loc.F("Profile.RemuxedTo", RemuxVideo.Trim()));
 
         AddChoices(parts);
-        return string.Join(", ", parts);
+        return Loc.Join(", ", parts);
     }
 
     /// <summary>The subtitle, SponsorBlock and chapter choices that differ from Settings.</summary>
@@ -611,10 +611,10 @@ public class DownloadProfile
         }
         else if (SubtitleMode == ProfileSubtitleMode.Custom)
         {
-            var languages = DownloadAllSubtitles ? Loc.T("Profile.AllLanguages") : string.Join(", ", GetSubtitleLanguages());
+            var languages = DownloadAllSubtitles ? Loc.T("Profile.AllLanguages") : Loc.Join(", ", GetSubtitleLanguages());
             var format = SubtitleArgs.NormalizeFormatList(SubtitleFormatList) is { } list ? Loc.F("Profile.SubtitlesAs", list)
                 : SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? Loc.F("Profile.SubtitlesAs", chosen) : string.Empty;
-            parts.Add(Loc.F("Profile.Subtitles", languages.Length > 0 ? languages : Loc.T("Profile.DefaultLanguage")) + format);
+            parts.Add(Loc.Together(Loc.F("Profile.Subtitles", languages.Length > 0 ? languages : Loc.T("Profile.DefaultLanguage")), format));
         }
 
         if (SponsorBlockMode is { } sponsorBlock)

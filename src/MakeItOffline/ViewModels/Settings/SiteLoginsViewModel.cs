@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models.Data;
@@ -15,7 +16,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>A saved site login as Settings lists it. The password is never part of it.</summary>
-public partial class SiteLoginRow : ObservableObject
+public partial class SiteLoginRow : ShownObject
 {
     private readonly Action<SiteLoginRow>? _enabledChanged;
 
@@ -373,9 +374,10 @@ public partial class SiteLoginsViewModel : ViewModelBase
 
         FormCookiesFile = best.Path;
         var others = found.Count(f => f.HasSite == best.HasSite) - 1;
-        CookiesFileHint = Loc.F("SiteLogins.FoundIn", Path.GetFileName(best.Path), best.FolderName) +
-                          (best.HasSite ? Loc.F("SiteLogins.WithCookiesFor", domain) : ".") +
-                          (others > 0 ? Loc.F("SiteLogins.ItSTheNewestOf", others + 1) : string.Empty);
+        CookiesFileHint = Loc.Together(
+            Loc.F("SiteLogins.FoundIn", Path.GetFileName(best.Path), best.FolderName),
+            best.HasSite ? Loc.F("SiteLogins.WithCookiesFor", domain) : ".",
+            others > 0 ? Loc.F("SiteLogins.ItSTheNewestOf", others + 1) : string.Empty);
     }
 
     private async void OnRowEnabledChanged(SiteLoginRow row)

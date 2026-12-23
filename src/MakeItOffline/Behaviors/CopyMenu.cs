@@ -55,9 +55,15 @@ internal static class CopyMenu
         public CopyFlyout(SelectableTextBlock text)
         {
             _text = text;
-            _copy = new MenuItem { Header = Loc.T("Common.Copy"), InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
-            _copyAll = new MenuItem { Header = Loc.T("Common.CopyAll") };
-            var selectAll = new MenuItem { Header = Loc.T("Common.SelectAll2"), InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) };
+            _copy = new MenuItem { InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
+            _copyAll = new MenuItem();
+            var selectAll = new MenuItem { InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) };
+            ShownText.Follow(this, () =>
+            {
+                _copy.Header = Loc.T("Common.Copy");
+                _copyAll.Header = Loc.T("Common.CopyAll");
+                selectAll.Header = Loc.T("Common.SelectAll2");
+            });
             _copy.Click += (_, _) => Write(_selected);
             _copyAll.Click += (_, _) => Write(AllText);
             selectAll.Click += (_, _) =>

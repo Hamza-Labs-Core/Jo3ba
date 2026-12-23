@@ -28,7 +28,7 @@ public sealed class DownloadAlerts : IDisposable
     /// <summary>"Title — Channel: X · Playlist: Y", as the downloads list shows it.</summary>
     public static string Describe(DownloadItem item)
     {
-        var title = string.IsNullOrWhiteSpace(item.Title) || DownloadItem.IsPlaceholderTitle(item.Title) ? item.Url : item.Title;
+        var title = DownloadItem.IsPlaceholderTitle(item.Title) ? item.Url : item.Title;
         return string.IsNullOrWhiteSpace(item.Source) ? title : $"{title} — {item.Source}";
     }
 

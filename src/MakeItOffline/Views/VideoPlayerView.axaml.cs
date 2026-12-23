@@ -204,7 +204,7 @@ public partial class VideoPlayerView : UserControl
             for (var i = 0; i < tracks.Count; i++)
             {
                 var index = i;
-                AddChoice(tracks[i], i == selected, () =>
+                AddChoice(tracks[i].Text, i == selected, () =>
                 {
                     if (audio)
                         vm.SelectedAudioTrack = index;

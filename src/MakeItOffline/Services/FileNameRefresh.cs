@@ -32,7 +32,7 @@ public enum FileNameRefreshState
 /// <param name="State">Whether it can be renamed.</param>
 /// <param name="Problem">Why not, for <see cref="FileNameRefreshState.Problem"/>.</param>
 public sealed record FileNameRefreshItem(int VideoId, string Title, string OldPath, string NewStem, FileNameRefreshState State,
-    string? Problem = null)
+    string? Problem = null) : ShownRecord
 {
     public string OldName => Path.GetFileName(OldPath);
 

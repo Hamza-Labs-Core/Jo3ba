@@ -61,7 +61,7 @@ public partial class LibraryViewModel
     {
         { Count: 1 } one => one[0].Title,
         { Count: > 1 } many => many.Count > 3
-            ? Loc.F("Library.TitlesAndMore", string.Join(", ", many.Take(3).Select(v => v.Title)), many.Count - 3)
+            ? Loc.F("Library.TitlesAndMore", Loc.Join(", ", many.Take(3).Select(v => v.Title)), many.Count - 3)
             : string.Join(", ", many.Select(v => v.Title)),
         _ => ""
     };
@@ -302,7 +302,7 @@ public partial class LibraryViewModel
             var files = result.FilesTrashed + result.FilesDeleted;
             if (result.Problems.Count > 0)
             {
-                ShowResult(Loc.F("Library.RemovedSomeVideosKept", removed.Count, videos.Count, string.Join("; ", result.Problems)), isError: true);
+                ShowResult(Loc.F("Library.RemovedSomeVideosKept", removed.Count, videos.Count, Loc.Join("; ", result.Problems)), isError: true);
             }
             else if (deleteFiles)
             {

@@ -7,7 +7,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Represents a background job tracked in the status bar
 /// </summary>
-public partial class BackgroundJob : ObservableObject
+public partial class BackgroundJob : ShownObject
 {
     [ObservableProperty]
     private Guid _id = Guid.NewGuid();

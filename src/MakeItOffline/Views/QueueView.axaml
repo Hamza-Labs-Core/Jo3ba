@@ -251,7 +251,7 @@
 
                                             <!-- Title & URL Row -->
                                                 <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,10,12,0" Spacing="3">
-                                                <TextBlock Text="{Binding Title}"
+                                                <TextBlock Text="{Binding ShownTitle}"
                                                           FontSize="15"
                                                           FontWeight="SemiBold"
                                                           Foreground="{DynamicResource TextPrimaryBrush}"
@@ -963,7 +963,7 @@
                             <StackPanel Margin="0,0,0,12" Spacing="4" IsEnabled="{Binding !IsPlaylistMode}">
                                 <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
-                                          ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
+                                          ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
                                 <TextBlock Text="{DynamicResource Loc.Queue.AppDefaultAutomaticallyCyclesImported}" Classes="Meta" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel Margin="0,0,0,12" Spacing="4">
@@ -1119,7 +1119,7 @@
                     <StackPanel Grid.Row="1" Spacing="4">
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
-                                  ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
+                                  ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
                         <CheckBox Content="{DynamicResource Loc.Main.ClassicModeDonTAdd}" IsChecked="{Binding MultipleSkipLibrary}"/>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding MultipleSkipLibrary}">
                             <TextBox Text="{Binding MultipleSaveFolder}" FlowDirection="LeftToRight" FontSize="12"
@@ -1195,7 +1195,7 @@
                 IsVisible="{Binding IsDetailsOpen}">
             <Border Classes="Dialog" Width="760" MaxHeight="600" VerticalAlignment="Center">
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
-                    <SelectableTextBlock Grid.Row="0" Text="{Binding DetailsItem.Title}" FontSize="16" FontWeight="SemiBold"
+                    <SelectableTextBlock Grid.Row="0" Text="{Binding DetailsItem.ShownTitle}" FontSize="16" FontWeight="SemiBold"
                                          TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <SelectableTextBlock Text="{Binding DetailsItem.Url}" Classes="Meta" TextWrapping="Wrap" VerticalAlignment="Center"/>

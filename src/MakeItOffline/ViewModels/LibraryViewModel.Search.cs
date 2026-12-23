@@ -261,27 +261,27 @@ public partial class LibraryViewModel
                 ? await context.Channels.AsNoTracking().FirstOrDefaultAsync(c => c.Id == channelId)
                 : null;
             if (filter.ChannelId != null && channel == null)
-                missing.Add(Loc.T("ClipboardNotification.Channel"));
+                missing.Add(Loc.T("SavedSearch.Channel"));
 
             var playlist = filter.PlaylistId is { } playlistId
                 ? await context.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlistId)
                 : null;
             if (filter.PlaylistId != null && playlist == null)
-                missing.Add(Loc.T("ClipboardNotification.Playlist"));
+                missing.Add(Loc.T("SavedSearch.Playlist"));
 
             var folder = filter.LibraryFolderId is { } folderId ? FolderTreeViewModel?.FindFolder(folderId) : null;
             if (filter.LibraryFolderId != null && folder == null)
-                missing.Add(Loc.T("ContainerDetails.LibraryFolder"));
+                missing.Add(Loc.T("SavedSearch.LibraryFolder"));
 
             if (filter.TagId is { } tagId && !await context.Tags.AnyAsync(t => t.Id == tagId))
             {
-                missing.Add(Loc.T("LibraryFiltersPanel.Tag"));
+                missing.Add(Loc.T("SavedSearch.Tag"));
                 filter = filter with { TagId = null };
             }
 
             if (filter.CollectionId is { } collectionId && !await context.Collections.AnyAsync(c => c.Id == collectionId))
             {
-                missing.Add(Loc.T("LibraryFiltersPanel.Collection"));
+                missing.Add(Loc.T("SavedSearch.Collection"));
                 filter = filter with { CollectionId = null };
             }
 
@@ -330,7 +330,7 @@ public partial class LibraryViewModel
 
         if (missing.Count > 0)
         {
-            ShowResult(Loc.F("Library.SomePartsOfThisSearch", string.Join(", ", missing)), isError: false);
+            ShowResult(Loc.F("Library.SomePartsOfThisSearch", Loc.Join(", ", missing)), isError: false);
             _logger.LogWarning("Saved search {Id} refers to parts that no longer exist: {Missing}", search.Id, string.Join(", ", missing));
         }
 

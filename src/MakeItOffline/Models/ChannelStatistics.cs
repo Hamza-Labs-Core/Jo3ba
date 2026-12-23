@@ -6,7 +6,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Rich aggregated statistics computed from SQLite for a single channel.
 /// </summary>
-public sealed class ChannelStatistics
+public sealed class ChannelStatistics : ShownItem
 {
     public int ChannelId { get; set; }
     public int TotalVideos { get; set; }

@@ -18,7 +18,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// Singleton service for managing a fixed pool of terminal instances for parallel operations.
 /// The pool size is based on MaxConcurrentDownloads setting.
 /// </summary>
-public partial class TerminalService : ObservableObject
+public partial class TerminalService : ShownObject
 {
     private static TerminalService? _instance;
     public static TerminalService Instance => _instance ??= new TerminalService();
@@ -408,7 +408,7 @@ public partial class TerminalService : ObservableObject
 /// <summary>
 /// Represents a single terminal instance in the pool
 /// </summary>
-public partial class TerminalInstance : ObservableObject
+public partial class TerminalInstance : ShownObject
 {
     private static readonly ILoggerService _logger = LoggerService.ForContext<TerminalInstance>();
 

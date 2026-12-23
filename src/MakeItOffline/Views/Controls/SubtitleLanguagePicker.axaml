@@ -12,6 +12,7 @@
                      Watermark="{DynamicResource Loc.SubtitleLanguagePicker.SearchEGArabicOr}"/>
             <ComboBox Grid.Column="1" AutomationProperties.Name="{DynamicResource Loc.SubtitleLanguagePicker.SubtitleLanguageToAdd}" HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Matches}" SelectedItem="{Binding SelectedLanguageToAdd}"
+                      DisplayMemberBinding="{Binding DisplayName}"
                       PlaceholderText="{DynamicResource Loc.SubtitleLanguagePicker.LanguageToAdd}"/>
             <Button Grid.Column="2" Content="{DynamicResource Loc.SubtitleLanguagePicker.AddLanguage}" Command="{Binding AddLanguageCommand}"
                     ToolTip.Tip="{DynamicResource Loc.SubtitleLanguagePicker.AddTheLanguageToThe}"/>
@@ -20,12 +21,12 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,1">
-                        <TextBlock Grid.Column="0" Text="{Binding}" VerticalAlignment="Center" FontSize="12"
+                        <TextBlock Grid.Column="0" Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="12"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
                         <Button Grid.Column="1" Content="{DynamicResource Loc.Common.Remove}" Classes="IconButton" FontSize="11" Padding="6,2"
                                 Command="{Binding $parent[UserControl].((vm:SubtitleLanguageListViewModel)DataContext).RemoveLanguageCommand}"
                                 CommandParameter="{Binding}"
-                                AutomationProperties.Name="{Binding Name, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=SubtitleLanguagePicker.RemoveFormat}"
+                                AutomationProperties.Name="{Binding ShownName, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=SubtitleLanguagePicker.RemoveFormat}"
                                 ToolTip.Tip="{DynamicResource Loc.SubtitleLanguagePicker.RemoveThisLanguage}"/>
                     </Grid>
                 </DataTemplate>

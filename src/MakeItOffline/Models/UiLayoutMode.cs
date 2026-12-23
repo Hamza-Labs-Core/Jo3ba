@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -28,28 +29,28 @@ public record UiLayoutInfo(
     UiLayoutMode Mode,
     string DisplayName,
     string ShortLabel,
-    string Description)
+    string Description) : ShownRecord
 {
     public static IReadOnlyList<UiLayoutInfo> All { get; } =
     [
         new UiLayoutInfo(
             "CinemaVault",
             UiLayoutMode.CinemaVault,
-            "Cinema Vault (A)",
-            "Cinema Vault",
-            "Unified left rail, global search bar, featured banner, and collapsible video inspector"),
+            Loc.T("Layout.CinemaVault"),
+            Loc.T("Layout.CinemaVaultShort"),
+            Loc.T("Layout.CinemaVaultDescription")),
         new UiLayoutInfo(
             "ArchivalDeck",
             UiLayoutMode.ArchivalDeck,
-            "Archival Deck (B)",
-            "Archival Deck",
-            "Sharp square-edged studio chrome, attached top tabs, dense grid, and docked quick-action bar"),
+            Loc.T("Layout.ArchivalDeck"),
+            Loc.T("Layout.ArchivalDeckShort"),
+            Loc.T("Layout.ArchivalDeckDescription")),
         new UiLayoutInfo(
             "Studio",
             UiLayoutMode.Studio,
-            "Three-Pane Studio (C)",
-            "Studio",
-            "Slim top bar, spacious 3-column cards, quick-action strip, and always-ready inspector")
+            Loc.T("Layout.Studio"),
+            Loc.T("Layout.StudioShort"),
+            Loc.T("Layout.StudioDescription"))
     ];
 
     public static UiLayoutMode Parse(string? id)

@@ -13,7 +13,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>
 /// ViewModel for hosting and displaying notifications
 /// </summary>
-public partial class NotificationHostViewModel : ObservableObject
+public partial class NotificationHostViewModel : ShownObject
 {
     private readonly INotificationService _notificationService;
     private const int MaxVisibleNotifications = 3;

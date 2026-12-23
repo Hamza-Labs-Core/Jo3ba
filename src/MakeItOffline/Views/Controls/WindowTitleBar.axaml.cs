@@ -232,8 +232,11 @@ public partial class WindowTitleBar : UserControl
         IsVisible = window.WindowState != WindowState.FullScreen;
         var maximized = window.WindowState == WindowState.Maximized;
         MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
-        AutomationProperties.SetName(MaximizeButton, maximized ? Loc.T("WindowTitleBar.RestoreWindow") : Loc.T("WindowTitleBar.MaximizeWindow"));
-        ToolTip.SetTip(MaximizeButton, maximized ? Loc.T("WindowTitleBar.Restore") : Loc.T("WindowTitleBar.Maximize"));
+        ShownText.Follow(MaximizeButton, () =>
+        {
+            AutomationProperties.SetName(MaximizeButton, maximized ? Loc.T("WindowTitleBar.RestoreWindow") : Loc.T("WindowTitleBar.MaximizeWindow"));
+            ToolTip.SetTip(MaximizeButton, maximized ? Loc.T("WindowTitleBar.Restore") : Loc.T("WindowTitleBar.Maximize"));
+        });
     }
 
     private void Minimize(object? sender, RoutedEventArgs e)

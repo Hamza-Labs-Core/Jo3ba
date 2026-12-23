@@ -192,11 +192,11 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             var newVideoCount = result.NewVideos.Count;
             logChecked(result, null);
 
-            var rulesNote = applied is { Summary.Length: > 0 } ? $" ({applied.Summary})" : string.Empty;
+            var rulesNote = applied is { Summary.Length: > 0 } ? Loc.Text($" ({applied.Summary})") : string.Empty;
             var message = result.Success
                 ? (newVideoCount > 0
-                    ? Loc.F("Subscriptions.FoundNewVideosClickDownload", newVideoCount) + rulesNote
-                    : Loc.F("Subscriptions.NoNewVideosFoundCounts", result.ExistingVideosSkipped, result.TotalEntriesFound) + rulesNote)
+                    ? Loc.Together(Loc.F("Subscriptions.FoundNewVideosClickDownload", newVideoCount), rulesNote)
+                    : Loc.Together(Loc.F("Subscriptions.NoNewVideosFoundCounts", result.ExistingVideosSkipped, result.TotalEntriesFound), rulesNote))
                 : Loc.F("ChannelSources.LineFailed", result.ErrorMessage);
 
             await _onUi(() =>

@@ -69,7 +69,7 @@ public class SettingsViewModelTests
         await screen.CheckForChangesAsync();
         harness.Saves.Should().Be(1);
         harness.Settings.Download.Clone().ExternalDownloader.Should().Be(Environment.ProcessPath);
-        screen.DownloaderChoice = "Built-in (yt-dlp)";
+        screen.DownloaderChoice = SettingsViewModel.BuiltInDownloader;
         harness.Settings.Download.ExternalDownloader.Should().BeNull();
     }
 

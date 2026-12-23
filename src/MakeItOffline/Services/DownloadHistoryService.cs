@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,7 +27,7 @@ public readonly record struct HistorySlot(DateTime StartUtc, int Videos, long By
 /// One bar of the history: the videos downloaded (or uploaded) in a day, week or month, and their size; or, for the file
 /// size and duration graphs, the videos in one range of sizes or lengths (<see cref="Category"/>).
 /// </summary>
-public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Videos, long Bytes, string? Category = null)
+public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Videos, long Bytes, string? Category = null) : ShownRecord
 {
     /// <summary>The bar's label under the chart, in the interface's culture.</summary>
     public string Label => Category ?? Period switch

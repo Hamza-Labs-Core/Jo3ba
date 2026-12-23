@@ -69,9 +69,8 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
         if (SpeedLimitKbps > 0)
             parts.Add($"{SpeedLimitKbps} KB/s");
         if (Priority != DownloadPriority.Normal)
-            parts.Add(Loc.F("BatchLimits.Priority",
-                Loc.T(Priority == DownloadPriority.High ? "ScheduledDownload.PriorityHigh" : "ScheduledDownload.PriorityLow").ToLowerInvariant()));
-        return parts.Count == 0 ? Loc.T("BatchLimits.AsUsual") : string.Join(", ", parts);
+            parts.Add(Loc.T(Priority == DownloadPriority.High ? "BatchLimits.HighPriority" : "BatchLimits.LowPriority"));
+        return parts.Count == 0 ? Loc.T("BatchLimits.AsUsual") : Loc.Join(", ", parts);
     }
 
     /// <summary>What the limits are, e.g. "2 videos, 500 MB, 30 minutes", or "no limit".</summary>
@@ -84,7 +83,7 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
             parts.Add(FormatSize(MaxBytes));
         if (MaxMinutes > 0)
             parts.Add(Loc.F("BatchLimits.Minutes", MaxMinutes));
-        return parts.Count == 0 ? Loc.T("BatchLimits.NoLimit") : string.Join(", ", parts);
+        return parts.Count == 0 ? Loc.T("BatchLimits.NoLimit") : Loc.Join(", ", parts);
     }
 
     /// <summary>A size as "500 MB" or "2 GB" (whole GB when it is one).</summary>

@@ -809,7 +809,7 @@ public partial class SubscriptionService : ISubscriptionService
             var channel = new Channel
             {
                 Url = url,
-                Name = "Loading...", // Will be updated when metadata is fetched
+                Name = PendingName, // Will be updated when metadata is fetched
                 IsSubscribed = true,
                 AutoDownload = autoDownload,
                 VpnRoute = VpnRoutes.Selection(vpnRoute),
@@ -1077,7 +1077,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var channel = new Channel
                 {
                     Url = candidate.Url.Trim(),
-                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? "Loading..." : candidate.Title.Trim(),
+                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? PendingName : candidate.Title.Trim(),
                     ChannelId = candidate.ChannelId ?? SubscriptionUrls.ChannelIdOf(candidate.Url),
                     IsSubscribed = true,
                     AutoDownload = autoDownload,
@@ -1119,7 +1119,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var playlist = new Playlist
                 {
                     Url = candidate.Url.Trim(),
-                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? "Loading..." : candidate.Title.Trim(),
+                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? PendingName : candidate.Title.Trim(),
                     PlaylistId = SubscriptionUrls.PlaylistIdOf(candidate.Url),
                     IsSubscribed = true,
                     AutoDownload = autoDownload,
@@ -1221,7 +1221,7 @@ public partial class SubscriptionService : ISubscriptionService
         var playlist = new Playlist
         {
             Url = url,
-            Name = "Loading...", // Will be updated when metadata is fetched
+            Name = PendingName, // Will be updated when metadata is fetched
             IsSubscribed = true,
             AutoDownload = autoDownload,
             VpnRoute = VpnRoutes.Selection(vpnRoute),

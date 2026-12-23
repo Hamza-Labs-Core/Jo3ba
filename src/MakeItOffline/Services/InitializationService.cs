@@ -377,7 +377,7 @@ public class InitializationService
         {
             Type = Models.NotificationType.Error,
             Title = title,
-            Message = message + Loc.T("Initialization.DetailsInBackupsAndLog"),
+            Message = Loc.Together(message, Loc.T("Initialization.DetailsInBackupsAndLog")),
             Details = message
         });
     }

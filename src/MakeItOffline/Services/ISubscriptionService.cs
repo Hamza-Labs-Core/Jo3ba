@@ -230,7 +230,7 @@ public interface ISubscriptionService
 /// <summary>
 /// Statistics about subscriptions
 /// </summary>
-public class SubscriptionStats
+public class SubscriptionStats : ShownItem
 {
     public int TotalPendingDownloads { get; set; }
     public bool HasPendingDownloads => TotalPendingDownloads > 0;

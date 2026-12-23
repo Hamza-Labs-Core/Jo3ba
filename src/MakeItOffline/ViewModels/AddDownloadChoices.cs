@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
@@ -7,7 +8,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// One entry of Add Download's format list (DL29): a format yt-dlp offers, or "Profile's quality", which follows the
 /// download profile or Settings.
 /// </summary>
-public sealed class FormatChoice
+public sealed class FormatChoice : ShownItem
 {
     public FormatChoice(VideoFormatEntry? format) => Format = format;
 
@@ -23,7 +24,7 @@ public sealed class FormatChoice
 }
 
 /// <summary>One subtitle language in Add Download's list (DL29), ticked to save it with this download.</summary>
-public sealed partial class SubtitleChoice : ObservableObject
+public sealed partial class SubtitleChoice : ShownObject
 {
     public SubtitleChoice(SubtitleTrack track) => Track = track;
 

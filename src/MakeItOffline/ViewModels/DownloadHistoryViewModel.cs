@@ -6,29 +6,30 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A length of bar as the download history's list shows it.</summary>
-public sealed record HistoryPeriodOption(HistoryPeriod Period, string Label)
+public sealed record HistoryPeriodOption(HistoryPeriod Period, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>What the bars of the download history count, as its list shows it.</summary>
-public sealed record HistoryMeasureOption(bool ShowsSize, string Label)
+public sealed record HistoryMeasureOption(bool ShowsSize, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>What a history graph shows, as its list shows it.</summary>
-public sealed record HistoryGraphOption(HistoryGraph Graph, string Label)
+public sealed record HistoryGraphOption(HistoryGraph Graph, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>How a history graph is drawn, as its list shows it.</summary>
-public sealed record HistoryPlotOption(bool IsLine, string Label)
+public sealed record HistoryPlotOption(bool IsLine, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
@@ -132,7 +133,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
 
     /// <summary>The totals of the time shown, under the graph.</summary>
     public string SummaryText => !HasPeriod
-        ? Loc.F("DownloadHistory.SummaryAll", Buckets.Sum(b => b.Videos).ToString("N0", Loc.Culture),
+        ? Loc.F("DownloadHistory.SummaryAll", Loc.Text($"{Buckets.Sum(b => b.Videos):N0}"),
             DiskSpace.Format(Buckets.Sum(b => b.Bytes)))
         : Loc.F(SelectedPeriod.Period switch
         {
@@ -140,7 +141,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
             HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
             _ => "DownloadHistory.SummaryDays"
         },
-        Buckets.Sum(b => b.Videos).ToString("N0", Loc.Culture),
+        Loc.Text($"{Buckets.Sum(b => b.Videos):N0}"),
         DiskSpace.Format(Buckets.Sum(b => b.Bytes)),
         DownloadHistoryBuckets.BarCount(SelectedPeriod.Period));
 

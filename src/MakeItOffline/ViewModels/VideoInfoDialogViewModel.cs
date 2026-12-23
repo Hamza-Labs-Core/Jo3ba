@@ -6,6 +6,7 @@ using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using Avalonia;
@@ -14,7 +15,7 @@ using Avalonia.Controls;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-public partial class VideoInfoDialogViewModel : ObservableObject
+public partial class VideoInfoDialogViewModel : ShownObject
 {
     private readonly IMirrorService? _mirrorService;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoInfoDialogViewModel>();
@@ -461,4 +462,4 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 }
 
 /// <summary>One dubbed audio track or subtitle file of a video, as its details list it.</summary>
-public sealed record LanguageFileRow(string Kind, string Language, string FileName, string Path);
+public sealed record LanguageFileRow(string Kind, string Language, string FileName, string Path) : ShownRecord;

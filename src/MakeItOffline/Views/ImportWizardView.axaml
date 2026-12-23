@@ -251,7 +251,7 @@
                             <ItemsControl ItemsSource="{Binding Warnings}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding}"
+                                        <TextBlock Text="{Binding Text}"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource WarningBrush}"
                                                    Margin="0,2"/>
@@ -423,7 +423,7 @@
                                 <ItemsControl ItemsSource="{Binding Errors}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding}"
+                                            <TextBlock Text="{Binding Text}"
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource ErrorBrush}"
                                                        Margin="0,2"
@@ -448,7 +448,7 @@
                                 <ItemsControl ItemsSource="{Binding Warnings}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding}"
+                                            <TextBlock Text="{Binding Text}"
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource WarningBrush}"
                                                        Margin="0,2"

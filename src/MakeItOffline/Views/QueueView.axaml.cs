@@ -129,7 +129,7 @@ public partial class QueueView : UserControl
         {
             button.Content = Loc.T("Subscriptions.Copied");
             await Task.Delay(1500);
-            button.Content = Loc.T("Queue.CopyOutput");
+            button.Bind(ContentControl.ContentProperty, button.GetResourceObservable("Loc.Queue.CopyOutput"));
         }
     }
 }

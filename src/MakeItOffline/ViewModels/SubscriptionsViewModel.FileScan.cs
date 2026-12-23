@@ -180,21 +180,21 @@ public partial class SubscriptionsViewModel
         var what = name ?? Loc.T("Subscriptions.ScanAll");
         if (!result.Success)
             return result.MissingFolders.Count > 0 && result.FoldersScanned.Count == 0
-                ? Loc.F("Subscriptions.NoFoldersAreThere", what, string.Join(", ", result.MissingFolders.Take(3)))
+                ? Loc.F("Subscriptions.NoFoldersAreThere", what, Loc.Join(", ", result.MissingFolders.Take(3)))
                 : Loc.F("Subscriptions.NameTheScanFailed", what, result.ErrorMessage);
 
         var parts = new List<string>();
         if (result.TotalVideosWithoutPaths == 0)
             parts.Add(Loc.T("Subscriptions.EveryVideoAlreadyHasItsFile"));
         else if (result.MatchedVideos == 0)
-            parts.Add(Loc.F("Subscriptions.NoneOfTheVideosWithout", result.TotalVideosWithoutPaths.ToString("N0", Loc.Culture)));
+            parts.Add(Loc.F("Subscriptions.NoneOfTheVideosWithout", Loc.Text($"{result.TotalVideosWithoutPaths:N0}")));
         else
-            parts.Add(Loc.F("Subscriptions.FoundOnDiskMarkedDownloaded", result.MatchedVideos.ToString("N0", Loc.Culture),
-                result.NotFound.ToString("N0", Loc.Culture)));
+            parts.Add(Loc.F("Subscriptions.FoundOnDiskMarkedDownloaded", Loc.Text($"{result.MatchedVideos:N0}"),
+                Loc.Text($"{result.NotFound:N0}")));
         if (result.ThumbnailsMatched > 0)
-            parts.Add(Loc.F("Subscriptions.ThumbnailsAdded", result.ThumbnailsMatched.ToString("N0", Loc.Culture)));
+            parts.Add(Loc.F("Subscriptions.ThumbnailsAdded", Loc.Text($"{result.ThumbnailsMatched:N0}")));
         if (result.UnfinishedFilesSkipped > 0)
-            parts.Add(Loc.F("Subscriptions.UnfinishedDownloadsSkipped", result.UnfinishedFilesSkipped.ToString("N0", Loc.Culture)));
+            parts.Add(Loc.F("Subscriptions.UnfinishedDownloadsSkipped", Loc.Text($"{result.UnfinishedFilesSkipped:N0}")));
 
         var text = $"{what}: {string.Join("; ", parts)}.";
         // A channel's scan also tries folders where it may have been saved; only Scan all's folders are all real ones

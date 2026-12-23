@@ -264,7 +264,7 @@ public partial class MainWindowViewModel : ViewModelBase
         return new DownloadChoices(TemporaryDownload && !SkipLibrary, format, languages, automatic, ChosenFileName.Normalize(DownloadFileName));
     }
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
 
     [ObservableProperty]
     private string _selectedVpnRoute = VpnRoutes.Default;
@@ -481,7 +481,7 @@ public partial class MainWindowViewModel : ViewModelBase
             foreach (var code in Settings.Subtitle.PreferredLanguages)
             {
                 var lang = SubtitleLanguage.GetByCode(code);
-                languageNames.Add(lang?.Name ?? code.ToUpperInvariant());
+                languageNames.Add(lang?.ShownName ?? code.ToUpperInvariant());
             }
 
             return string.Join(", ", languageNames);
@@ -620,25 +620,19 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _localization = localization;
         OnPropertyChanged(nameof(AvailableLanguages));
-        ApplyLanguage(_localization);
+        ApplyLanguage();
         _localization.LanguageChanged += OnLocalizationLanguageChanged;
     }
 
     private void OnLocalizationLanguageChanged(object? sender, EventArgs e)
     {
-        if (_localization != null)
-            ApplyLanguage(_localization);
-
-        // What the windows show already is read again, in the new words and the new format of dates and numbers
-        ShownText.Refresh();
+        ApplyLanguage();
     }
 
-    private void ApplyLanguage(ILocalizationService localization)
+    private void ApplyLanguage()
     {
         OnPropertyChanged(nameof(SelectedLanguage));
         UpdateBackgroundCheckStatus();
-        SettingsScreen.ApplyLanguage(localization);
-        _libraryViewModel.Filters.FiltersLabel = localization["Action.Filters"];
     }
 
     private ViewModels.Settings.SettingsViewModel CreateSettingsScreen()
@@ -1544,7 +1538,6 @@ public partial class MainWindowViewModel : ViewModelBase
             FileName = ChosenFileName.Normalize(DownloadFileName),
             SkipLibrary = SkipLibrary,
             SaveFolder = SaveFolder,
-            Title = Loc.T("MainWindow.FetchingInfo"),
             Status = DownloadStatus.Queued,
             ProgressInfo = Loc.T("MainWindow.FetchingInfo")
         };
@@ -2299,7 +2292,7 @@ public partial class MainWindowViewModel : ViewModelBase
 /// <summary>
 /// An installed browser for the "Open in" menu. Unsupported browsers (no Chromium automation) are shown disabled.
 /// </summary>
-public sealed record ProtonBrowserOption(string Name, string Path, bool IsSupported = true)
+public sealed record ProtonBrowserOption(string Name, string Path, bool IsSupported = true) : ShownRecord
 {
     public override string ToString() => IsSupported ? Name : Loc.F("MainWindow.NotSupported", Name);
 }

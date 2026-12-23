@@ -11,7 +11,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Represents a single download item in the queue
 /// </summary>
-public partial class DownloadItem : ObservableObject
+public partial class DownloadItem : ShownObject
 {
     [ObservableProperty]
     private int _databaseId;
@@ -114,8 +114,20 @@ public partial class DownloadItem : ObservableObject
 
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
-    /// <summary>The title a download has until yt-dlp says the real one, in any language it was saved in.</summary>
-    public static bool IsPlaceholderTitle(string? title) => title == "Loading..." || title == Loc.T("Common.Loading");
+    /// <summary>
+    /// The <see cref="Title"/> of a download until yt-dlp says the real one. It is saved with the queue and compared,
+    /// so it is the same in every language; <see cref="ShownTitle"/> is what a window shows.
+    /// </summary>
+    public const string PendingTitle = "Loading...";
+
+    /// <summary>Whether yt-dlp has not said the title yet. Queues of older versions also have "Fetching video info...".</summary>
+    public static bool IsPlaceholderTitle(string? title) =>
+        string.IsNullOrWhiteSpace(title)
+        || title.Equals(PendingTitle, StringComparison.OrdinalIgnoreCase)
+        || title.Equals("Fetching video info...", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The title, or "Loading..." in the interface language until it is known.</summary>
+    public string ShownTitle => IsPlaceholderTitle(Title) ? Loc.T("Common.Loading") : Title;
 
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>
     public string? ClipDisplay => string.IsNullOrWhiteSpace(DownloadSections)
@@ -282,7 +294,8 @@ public partial class DownloadItem : ObservableObject
     private string _domain = string.Empty;
 
     [ObservableProperty]
-    private string _title = Loc.T("Common.Loading");
+    [NotifyPropertyChangedFor(nameof(ShownTitle))]
+    private string _title = PendingTitle;
 
     [ObservableProperty]
     private string _thumbnailUrl = string.Empty;
@@ -477,7 +490,7 @@ public enum DownloadPriority
 /// One run of a download: the terminal run it used and its own output (the last
 /// <see cref="DownloadItem.MaxOutputLines"/> lines), kept while the download stays in the queue.
 /// </summary>
-public sealed class DownloadAttempt(int number, string? runId)
+public sealed class DownloadAttempt(int number, string? runId) : ShownItem
 {
     private readonly Queue<string> _lines = new();
 

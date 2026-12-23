@@ -2,11 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MakeItOffline.Avalonia.App"
              xmlns:local="using:MakeItOffline.Avalonia"
+             xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:converters="using:MakeItOffline.Avalonia.Converters"
              RequestedThemeVariant="Dark">
 
     <Application.DataTemplates>
         <local:ViewLocator/>
+        <!-- A choice of a list without a template of its own: its text, which follows the interface language -->
+        <DataTemplate DataType="models:ShownRecord" x:DataType="models:ShownRecord">
+            <TextBlock Text="{Binding Words}"/>
+        </DataTemplate>
     </Application.DataTemplates>
 
     <Application.Resources>

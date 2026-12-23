@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
              xmlns:settingsvm="using:MakeItOffline.Avalonia.ViewModels.Settings"
@@ -96,8 +97,8 @@
                     <ItemsControl ItemsSource="{Binding SettingsScreen.SettingsImportLines}"
                                   AutomationProperties.Name="{DynamicResource Loc.Settings.Transfer.ImportChanges}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
+                            <DataTemplate x:DataType="models:ShownLabel">
+                                <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextPrimaryBrush}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -426,8 +427,8 @@
                        AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeletePreview}"/>
             <ItemsControl ItemsSource="{Binding PreviewGroups}" AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeletePerItem}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
+                    <DataTemplate x:DataType="models:ShownLabel">
+                        <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

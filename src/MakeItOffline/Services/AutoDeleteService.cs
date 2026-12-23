@@ -14,10 +14,10 @@ namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>A downloaded video auto-delete would remove, and the channel, playlist or library folder that decided it.</summary>
 public sealed record AutoDeleteCandidate(int VideoId, string Title, string FilePath, long Bytes, DateTime DownloadedAt,
-    string ItemLabel = "", int Days = 0)
+    string ItemLabel = "", int Days = 0) : ShownRecord
 {
     public string Text => Loc.F("AutoDelete.DownloadedOn", DiskSpace.Format(Bytes), Title,
-        DownloadedAt.ToLocalTime().ToString("yyyy-MM-dd", Loc.Culture));
+        Loc.Text($"{DownloadedAt.ToLocalTime():yyyy-MM-dd}"));
 }
 
 /// <summary>What auto-delete would remove of one channel, playlist or library folder.</summary>
@@ -46,17 +46,18 @@ public static class AutoDeleteCounts
 }
 
 /// <summary>Whether a channel, playlist or library folder has auto-delete on, and its own days.</summary>
-public sealed record AutoDeleteItemState(AutoDeleteItem Item, bool IsOn);
+public sealed record AutoDeleteItemState(AutoDeleteItem Item, bool IsOn) : ShownRecord;
 
 /// <summary>What a run of auto-delete did.</summary>
 /// <param name="RemovedFromLibrary">The videos were removed from the library and their files kept.</param>
 public sealed record AutoDeleteResult(int Deleted, long FreedBytes, int Skipped, IReadOnlyList<string> Lines, bool RemovedFromLibrary = false)
 {
     /// <summary>"Auto-delete: 12 videos, 8.4 GB (1 skipped)", or "Auto-remove: 12 videos from the library, files kept"</summary>
-    public string Summary => (RemovedFromLibrary
-                                 ? Loc.F(Deleted == 1 ? "AutoDelete.RemovedSummaryOne" : "AutoDelete.RemovedSummaryMany", Deleted)
-                                 : Loc.F(Deleted == 1 ? "AutoDelete.OneVideoFreed" : "AutoDelete.VideosFreed", Deleted, DiskSpace.Format(FreedBytes))) +
-                             (Skipped > 0 ? Loc.F("AutoDelete.NSkipped", Skipped) : "");
+    public string Summary => Loc.Together(
+        RemovedFromLibrary
+            ? Loc.F(Deleted == 1 ? "AutoDelete.RemovedSummaryOne" : "AutoDelete.RemovedSummaryMany", Deleted)
+            : Loc.F(Deleted == 1 ? "AutoDelete.OneVideoFreed" : "AutoDelete.VideosFreed", Deleted, DiskSpace.Format(FreedBytes)),
+        Skipped > 0 ? Loc.F("AutoDelete.NSkipped", Skipped) : null);
 
     public string Report => string.Join(Environment.NewLine, new[] { Summary }.Concat(Lines));
 }
@@ -556,7 +557,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
 
         // The video file is what matters: if it could not go, the row keeps its path and the next run tries again
         if (File.Exists(full))
-            return new FileOutcome(Loc.F("AutoDelete.CouldNotDeleteTheFile", string.Join("; ", problems)), bytes, removed);
+            return new FileOutcome(Loc.F("AutoDelete.CouldNotDeleteTheFile", Loc.Join("; ", problems)), bytes, removed);
 
         // The recorded paths may be relative; compare in the form the row has
         foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath }.Concat(video.SubtitleFiles.Select(s => s.FilePath))

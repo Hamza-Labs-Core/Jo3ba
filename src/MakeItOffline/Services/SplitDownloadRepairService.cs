@@ -83,7 +83,7 @@ public sealed record SplitRepairItemResult(
     int? LinkedVideoId,
     string? LinkedVideoTitle,
     string? ErrorMessage = null,
-    string? PreservedOriginalVideoPath = null);
+    string? PreservedOriginalVideoPath = null) : ShownRecord;
 
 /// <summary>Outcome of verifying a merged file and deleting leftover split source files.</summary>
 public sealed record SplitOriginalsCleanupResult(

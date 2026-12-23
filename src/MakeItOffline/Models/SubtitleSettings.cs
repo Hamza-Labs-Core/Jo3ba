@@ -7,7 +7,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// Settings → Subtitles: whether subtitles are saved, in which languages and in which format. The defaults are
 /// what downloads did before this could be chosen: every creator-made language, as the site gives it.
 /// </summary>
-public partial class SubtitleSettings : ObservableObject
+public partial class SubtitleSettings : ShownObject
 {
     /// <summary>
     /// Save subtitles with each download.

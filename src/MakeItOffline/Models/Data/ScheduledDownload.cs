@@ -132,7 +132,7 @@ public class ScheduledDownloadTarget
 /// <summary>
 /// Entity representing a scheduled download task
 /// </summary>
-public class ScheduledDownload
+public class ScheduledDownload : ShownItem
 {
     /// <summary>
     /// Primary key
@@ -389,7 +389,7 @@ public class ScheduledDownload
         ScheduleTargetKind.All => Loc.T("ScheduledDownload.AllChannelsAndPlaylists"),
         _ when Targets.Count > 0 => Targets.Count <= 3
             ? string.Join(", ", Targets.Select(t => t.Name))
-            : Loc.F("ScheduledDownload.AndNMore", string.Join(", ", Targets.Take(2).Select(t => t.Name)), Targets.Count - 2),
+            : Loc.F("ScheduledDownload.AndNMore", Loc.Join(", ", Targets.Take(2).Select(t => t.Name)), Targets.Count - 2),
         _ => Channel?.Name ?? (ChannelId.HasValue ? Loc.T("ScheduledDownload.ARemovedChannel") : Loc.T("ScheduledDownload.Nothing"))
     };
 

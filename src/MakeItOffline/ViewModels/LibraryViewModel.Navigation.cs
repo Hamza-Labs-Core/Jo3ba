@@ -28,7 +28,7 @@ public enum LibraryOrganizerTab
 /// A single entry in the Library left sidebar: either a Channel or a standalone Playlist
 /// (a playlist that is not already inside a channel/library).
 /// </summary>
-public sealed class LibrarySidebarItem
+public sealed class LibrarySidebarItem : ShownItem
 {
     public LibrarySidebarItem(Channel channel)
     {

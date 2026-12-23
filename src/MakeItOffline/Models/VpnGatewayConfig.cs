@@ -10,7 +10,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// The private WireGuard .conf file is stored separately under LocalAppData/Jo3ba/vpn/configs/
 /// so private keys are never written into settings.json or library exports.
 /// </summary>
-public partial class ManagedVpnRoute : ObservableObject
+public partial class ManagedVpnRoute : ShownObject
 {
     [ObservableProperty]
     private string _name = string.Empty;

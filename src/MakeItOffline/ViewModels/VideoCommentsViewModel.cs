@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -13,7 +14,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>One comment in the comments window: who, when, how many likes, the text, and how far in it is.</summary>
-public sealed class CommentLineViewModel
+public sealed class CommentLineViewModel : ShownItem
 {
     /// <summary>How far in a reply is, per level.</summary>
     public const double IndentPerLevel = 28;
@@ -24,9 +25,9 @@ public sealed class CommentLineViewModel
         Author = string.IsNullOrWhiteSpace(comment.Author) ? Loc.T("Comments.UnknownAuthor") : comment.Author;
         Text = comment.Text;
         DateText = comment.PostedAt is { } posted
-            ? posted.ToLocalTime().ToString("g", Loc.Culture)
+            ? Loc.Text($"{posted.ToLocalTime():g}")
             : string.Empty;
-        LikesText = comment.LikeCount is { } likes and > 0 ? Loc.F("Comments.Likes", likes.ToString("N0", Loc.Culture)) : string.Empty;
+        LikesText = comment.LikeCount is { } likes and > 0 ? Loc.F("Comments.Likes", Loc.Text($"{likes:N0}")) : string.Empty;
         Depth = line.Depth;
         Indent = new Thickness(line.Depth * IndentPerLevel, 0, 0, 0);
         IsReply = line.Depth > 0;
@@ -52,7 +53,7 @@ public sealed class CommentLineViewModel
 /// The comments window of a video, like the Comments tab of Tartube's video window: the saved comments with replies
 /// indented, sorted by top or newest, searchable, and "Get comments" to fetch them (again) with yt-dlp.
 /// </summary>
-public partial class VideoCommentsViewModel : ObservableObject
+public partial class VideoCommentsViewModel : ShownObject
 {
     private readonly IVideoCommentsService _service;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoCommentsViewModel>();
@@ -171,12 +172,12 @@ public partial class VideoCommentsViewModel : ObservableObject
         foreach (var line in VideoComments.Arrange(_comments, Sort, SearchText))
             Lines.Add(new CommentLineViewModel(line));
 
-        var total = _comments.Count.ToString("N0", Loc.Culture);
+        var total = Loc.Text($"{_comments.Count:N0}");
         Summary = _comments.Count == 0
             ? Loc.T("Comments.VideoHasNone")
             : string.IsNullOrWhiteSpace(SearchText)
                 ? Loc.F("Comments.Count", total)
-                : Loc.F("Comments.Found", Lines.Count.ToString("N0", Loc.Culture), total);
+                : Loc.F("Comments.Found", Loc.Text($"{Lines.Count:N0}"), total);
     }
 
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanGetComments));

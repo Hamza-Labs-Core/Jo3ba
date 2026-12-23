@@ -8,7 +8,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>
 /// One system view in the Library section of the sidebar, like Tartube's system folders: New, Watch later, Bookmarks…
 /// </summary>
-public partial class SystemViewItem : ObservableObject
+public partial class SystemViewItem : ShownObject
 {
     public SystemViewItem(LibraryShow show, string name, string tip)
     {
@@ -27,7 +27,7 @@ public partial class SystemViewItem : ObservableObject
     private string _tip = string.Empty;
 
     /// <summary>The name screen readers and the test harness use, apart from the "All Videos" button.</summary>
-    public string AutomationName => $"{Name} view";
+    public string AutomationName => Loc.F("SystemViewItem.View", Name);
 
     [ObservableProperty]
     private int _count;

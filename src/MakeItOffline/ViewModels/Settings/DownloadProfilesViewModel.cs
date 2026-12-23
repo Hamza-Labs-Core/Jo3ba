@@ -9,13 +9,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>
 /// One profile in the Download profiles list of Settings.
 /// </summary>
-public sealed class DownloadProfileRow(DownloadProfile profile, int usageCount)
+public sealed class DownloadProfileRow(DownloadProfile profile, int usageCount) : ShownItem
 {
     public static string BuiltInEditTip => Loc.T("DownloadProfiles.BuiltInProfilesCannotBeChanged");
 

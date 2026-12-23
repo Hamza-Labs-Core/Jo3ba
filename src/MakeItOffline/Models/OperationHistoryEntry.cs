@@ -11,7 +11,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Represents an entry in the operations history (downloads, checks, etc.)
 /// </summary>
-public partial class OperationHistoryEntry : ObservableObject
+public partial class OperationHistoryEntry : ShownObject
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string? VpnRoute { get; set; }

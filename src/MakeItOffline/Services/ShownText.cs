@@ -1,61 +1,90 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.LogicalTree;
-using CommunityToolkit.Mvvm.ComponentModel;
+using System.Runtime.CompilerServices;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
+/// <summary>An object the windows show, which follows the interface language (<see cref="ShownText"/>).</summary>
+public interface IShownText : INotifyPropertyChanged
+{
+    /// <summary>Tells the windows, and nobody else, that <paramref name="property"/> reads differently now.</summary>
+    void TellWindows(PropertyChangedEventArgs property);
+}
+
 /// <summary>
-/// Reads the text, dates and numbers that are already in the open windows again, right after the interface
-/// language changed. A view model says that all of its properties changed, so every binding to it reads again.
-/// A control that was given a plain object (a video of the library, a schedule) gets the same object again,
-/// which reads its bindings again too.
+/// Makes what is on the screen follow the interface language. Every object a window shows derives from
+/// <see cref="ShownObject"/> or <see cref="ShownRecord"/>, which list themselves here. After a change
+/// of language their stored texts are made again from the key they were made with (<see cref="Loc.Again"/>), and then
+/// each tells the bindings that show it to read again. Lists keep their rows, so selections and scroll positions
+/// stay, and no property is set, so nothing is saved.
 /// </summary>
 internal static class ShownText
 {
-    // ObservableObject.OnPropertyChanged(PropertyChangedEventArgs), protected: an empty name means every property
-    private static readonly MethodInfo? AnnounceAll = typeof(ObservableObject).GetMethod(
-        "OnPropertyChanged", BindingFlags.Instance | BindingFlags.NonPublic, null,
-        [typeof(PropertyChangedEventArgs)], null);
+    private static readonly ConditionalWeakTable<object, object?> Shown = new();
+    private static readonly ConditionalWeakTable<object, Action> Followers = new();
+    private static readonly ConcurrentDictionary<Type, Texts> TypesTexts = new();
 
-    /// <summary>Reads everything shown in the windows of the app again.</summary>
+    /// <summary>What of a type follows the language: the fields that store text, and the properties a binding reads.</summary>
+    private sealed record Texts(FieldInfo[] Fields, PropertyChangedEventArgs[] Properties);
+
+    /// <summary>Remembers, for as long as it lives, that <paramref name="item"/> follows the language.</summary>
+    public static void Add(IShownText item) => Shown.AddOrUpdate(item, null);
+
+    /// <summary>
+    /// Runs <paramref name="writeTexts"/> now and after every change of language, for as long as
+    /// <paramref name="owner"/> lives: for a control whose texts are set in code instead of bound.
+    /// </summary>
+    public static void Follow(object owner, Action writeTexts)
+    {
+        writeTexts();
+        Followers.AddOrUpdate(owner, writeTexts);
+    }
+
+    /// <summary>Puts everything the windows show into the language of now.</summary>
     public static void Refresh()
     {
-        if (global::Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Windows.Count: > 0 } desktop)
+        var items = Shown.Select(pair => (IShownText)pair.Key).ToList();
+        // All texts first: a property of one object can read the text of another
+        foreach (var item in items)
         {
-            foreach (var window in desktop.Windows)
-                Refresh(window);
+            foreach (var field in TextsOf(item).Fields)
+            {
+                if (field.GetValue(item) is string text && Loc.Again(text) is { } again && !ReferenceEquals(text, again))
+                    field.SetValue(item, again);
+            }
         }
+
+        foreach (var item in items)
+        {
+            foreach (var property in TextsOf(item).Properties)
+                item.TellWindows(property);
+        }
+
+        foreach (var follower in Followers.Select(pair => pair.Value).ToList())
+            follower();
     }
 
-    /// <summary>Reads everything shown in <paramref name="root"/> again.</summary>
-    public static void Refresh(TopLevel root)
+    private static Texts TextsOf(object item) => TypesTexts.GetOrAdd(item.GetType(), static type =>
     {
-        var told = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        foreach (var control in root.GetLogicalDescendants().OfType<Control>().Prepend(root))
+        var fields = new List<FieldInfo>();
+        for (var level = type; level != null && level != typeof(object); level = level.BaseType)
         {
-            if (control.DataContext is not { } context)
-                continue;
-
-            if (context is INotifyPropertyChanged)
-            {
-                if (told.Add(context))
-                    AnnounceAll?.Invoke(context, [new PropertyChangedEventArgs(string.Empty)]);
-            }
-            else if (control.Parent is not StyledElement { } parent || !ReferenceEquals(parent.DataContext, context))
-            {
-                // The object was given to this control itself (a row of a list), not inherited. Given again,
-                // its bindings are read again; SetCurrentValue leaves a binding, a style or an inherited
-                // value in place
-                control.SetCurrentValue(Control.DataContextProperty, null);
-                control.SetCurrentValue(Control.DataContextProperty, context);
-            }
+            fields.AddRange(level.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Where(field => field.FieldType == typeof(string)));
         }
-    }
+
+        // Texts, numbers, dates and choices. A list is left alone: a new list would clear the selection of its
+        // control, and its rows follow the language themselves
+        var properties = type.GetProperties(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy)
+            .Where(property => property.GetIndexParameters().Length == 0
+                               && (property.PropertyType == typeof(string) || property.PropertyType.IsValueType))
+            .Select(property => property.Name).Append(nameof(ShownRecord.Words)).Distinct()
+            .Select(name => new PropertyChangedEventArgs(name));
+        return new Texts([.. fields], [.. properties]);
+    });
 }

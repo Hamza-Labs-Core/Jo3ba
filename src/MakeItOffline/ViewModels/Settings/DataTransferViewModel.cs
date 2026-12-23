@@ -87,8 +87,9 @@ public partial class DataTransferViewModel : ViewModelBase
             var jsonWritten = await WholeFile.WriteAsync(path, stream => export.ExportLibraryToStreamAsync(stream, includeSettings: false));
 
             var meta = jsonWritten.Metadata;
-            var jsonMessage = Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount) +
-                              Loc.F("DataTransfer.FoldersRulesSchedulesTo", meta.FolderCount, meta.DownloadRuleCount, meta.ScheduledDownloadCount, path);
+            var jsonMessage = Loc.Together(
+                Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount),
+                Loc.F("DataTransfer.FoldersRulesSchedulesTo", meta.FolderCount, meta.DownloadRuleCount, meta.ScheduledDownloadCount, path));
             logger.LogInformation("Export finished: {Message}", jsonMessage);
             return (true, jsonMessage);
         }
@@ -233,7 +234,7 @@ public partial class DataTransferViewModel : ViewModelBase
 }
 
 /// <summary>A way to treat what is already in the library, as the import dialog offers it.</summary>
-public sealed record ImportStrategyOption(ImportMergeStrategy Strategy, string Label, string Description)
+public sealed record ImportStrategyOption(ImportMergeStrategy Strategy, string Label, string Description) : ShownRecord
 {
     public override string ToString() => Label;
 }
@@ -311,11 +312,12 @@ public partial class ImportDataViewModel : ViewModelBase
     }
 
     internal static string Describe(ExportMetadata metadata) =>
-        Loc.F("DataTransfer.ExportedAt", metadata.ExportedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Loc.Culture)) +
-        (string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion)) +
-        Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount) +
-        Loc.F("DataTransfer.ExportDetails", metadata.PlaylistCount, metadata.FolderCount, metadata.TagCount,
-            metadata.CollectionCount, metadata.DownloadRuleCount, metadata.ScheduledDownloadCount);
+        Loc.Together(
+            Loc.F("DataTransfer.ExportedAt", Loc.Text($"{metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}")),
+            string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion),
+            Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount),
+            Loc.F("DataTransfer.ExportDetails", metadata.PlaylistCount, metadata.FolderCount, metadata.TagCount,
+                metadata.CollectionCount, metadata.DownloadRuleCount, metadata.ScheduledDownloadCount));
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     private async Task ImportAsync()
@@ -358,14 +360,15 @@ public partial class ImportDataViewModel : ViewModelBase
         if (!result.Success)
             return Loc.F("DataTransfer.TheImportFailed", result.ErrorMessage);
         var s = result.Statistics;
-        var text = Loc.F("DataTransfer.ImportedSkippedUpdatedFailed", s.TotalImported, s.TotalSkipped, s.TotalUpdated, s.Failed) +
-                   Loc.F("DataTransfer.ChannelsNewUpdatedVideosNew", s.ChannelsImported, s.ChannelsUpdated, s.VideosImported, s.VideosUpdated) +
-                   Loc.F("DataTransfer.PlaylistsNewLibraryFoldersNew", s.PlaylistsImported, s.FoldersImported) +
-                   Loc.F("DataTransfer.RulesNewSchedulesNew", s.DownloadRulesImported, s.SchedulesImported);
+        var text = Loc.Together(
+            Loc.F("DataTransfer.ImportedSkippedUpdatedFailed", s.TotalImported, s.TotalSkipped, s.TotalUpdated, s.Failed),
+            Loc.F("DataTransfer.ChannelsNewUpdatedVideosNew", s.ChannelsImported, s.ChannelsUpdated, s.VideosImported, s.VideosUpdated),
+            Loc.F("DataTransfer.PlaylistsNewLibraryFoldersNew", s.PlaylistsImported, s.FoldersImported),
+            Loc.F("DataTransfer.RulesNewSchedulesNew", s.DownloadRulesImported, s.SchedulesImported));
         if (result.Warnings.Count > 0)
-            text += "\n" + string.Join("\n", result.Warnings);
+            text = Loc.Text($"{text}\n{Loc.Join("\n", result.Warnings)}");
         if (!string.IsNullOrWhiteSpace(backupMessage))
-            text += $"\n{backupMessage}";
+            text = Loc.Text($"{text}\n{backupMessage}");
         return text;
     }
 

@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
 /// Represents a subtitle language with ISO 639-1 code
 /// </summary>
-public class SubtitleLanguage
+public class SubtitleLanguage : ShownItem
 {
     /// <summary>
     /// ISO 639-1 language code (e.g., "en", "es", "fr")
@@ -14,7 +15,7 @@ public class SubtitleLanguage
     public required string Code { get; set; }
 
     /// <summary>
-    /// Human-readable language name (e.g., "English", "Spanish")
+    /// The language's name in English (e.g., "English", "Spanish"), saved with subtitle files
     /// </summary>
     public required string Name { get; set; }
 
@@ -22,6 +23,18 @@ public class SubtitleLanguage
     /// Native language name (e.g., "English", "Español")
     /// </summary>
     public string? NativeName { get; set; }
+
+    /// <summary>
+    /// The language's name in the interface language, or <see cref="Name"/> for a code that is not in the list
+    /// </summary>
+    public string ShownName
+    {
+        get
+        {
+            var key = "SubtitleLanguage." + Code.ToLowerInvariant();
+            return Loc.T(key) is var name && name != key ? name : Name;
+        }
+    }
 
     /// <summary>
     /// Get all supported subtitle languages
@@ -110,12 +123,12 @@ public class SubtitleLanguage
     /// </summary>
     public string GetDisplayName()
     {
-        if (string.IsNullOrEmpty(NativeName) || NativeName == Name)
-        {
-            return Name;
-        }
-        return $"{Name} ({NativeName})";
+        var name = ShownName;
+        return string.IsNullOrEmpty(NativeName) || NativeName == name ? name : $"{name} ({NativeName})";
     }
+
+    /// <summary>What the language lists show.</summary>
+    public string DisplayName => GetDisplayName();
 
     public override string ToString() => GetDisplayName();
 

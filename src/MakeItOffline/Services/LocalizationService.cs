@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -11,7 +12,7 @@ using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
-public sealed record InterfaceLanguage(string Code, string DisplayName, bool IsRightToLeft = false);
+public sealed record InterfaceLanguage(string Code, string DisplayName, bool IsRightToLeft = false) : ShownRecord;
 
 public interface ILocalizationService
 {
@@ -46,7 +47,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     private readonly CultureInfo _systemCulture = (CultureInfo)CultureInfo.CurrentCulture.Clone();
     private IReadOnlyDictionary<string, string> _strings;
     private InterfaceLanguage _language;
-    private bool _cultureApplied;
+    private readonly FollowingCulture? _threadCulture;
     private bool _disposed;
 
     public IReadOnlyList<InterfaceLanguage> AvailableLanguages { get; } =
@@ -66,6 +67,11 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         _language = ResolveLanguage(settings.Language, logUnknown: true);
         _strings = _language.Code == "en" ? _english : LoadCatalog(_language.Code);
         ApplyResources();
+        // Bindings, controls and view models on the UI thread format with CultureInfo.CurrentCulture, so the window
+        // reads it from there. Parsing, storing, logging and the arguments of tools name their culture themselves and
+        // are not touched. Without an application (unit tests) no thread is changed
+        if (global::Avalonia.Application.Current != null)
+            CultureInfo.CurrentCulture = _threadCulture = new FollowingCulture(() => DisplayCulture);
         if (!string.Equals(_settings.Language, _language.Code, StringComparison.Ordinal))
             _settings.Language = _language.Code;
 
@@ -103,7 +109,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             return;
         _disposed = true;
         _settings.PropertyChanged -= OnSettingsPropertyChanged;
-        if (_cultureApplied)
+        if (ReferenceEquals(CultureInfo.CurrentCulture, _threadCulture))
             CultureInfo.CurrentCulture = _systemCulture;
     }
 
@@ -176,24 +182,9 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             ? systemCulture
             : CultureInfo.GetCultureInfo(code);
 
-    /// <summary>
-    /// Bindings, controls and view models on the UI thread format with <see cref="CultureInfo.CurrentCulture"/>,
-    /// so the window reads it from there. Parsing, storing, logging and the arguments of tools name their
-    /// culture themselves and are not touched. Without an application (unit tests) no thread is changed.
-    /// </summary>
-    private void ApplyDisplayCulture()
-    {
-        if (global::Avalonia.Application.Current == null)
-            return;
-
-        CultureInfo.CurrentCulture = DisplayCulture;
-        _cultureApplied = true;
-    }
-
     private void ApplyResources()
     {
         DisplayCulture = DisplayCultureFor(CurrentLanguage, _systemCulture, CultureInfo.CurrentUICulture);
-        ApplyDisplayCulture();
 
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };
@@ -205,6 +196,15 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         else
             Resources.MergedDictionaries[0] = catalog;
     }
+
+    private static readonly ConcurrentDictionary<string, IReadOnlyList<string>> EveryLanguage = new();
+
+    /// <summary>
+    /// The text for <paramref name="key"/> in all languages, to find it in a message that was saved while another
+    /// language was chosen.
+    /// </summary>
+    internal static IReadOnlyList<string> InEveryLanguage(string key) => EveryLanguage.GetOrAdd(key,
+        static key => new[] { "en", "ar", "es", "fr", "de" }.Select(code => LoadCatalog(code)[key]).ToList());
 
     internal static string Resolve(string key, IReadOnlyDictionary<string, string> strings,
         IReadOnlyDictionary<string, string> english) =>

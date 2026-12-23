@@ -10,7 +10,7 @@ namespace MakeItOffline.Avalonia.Models.Data;
 /// <summary>
 /// Entity representing a content channel (YouTube channel, etc.)
 /// </summary>
-public partial class Channel : ObservableObject
+public partial class Channel : ShownObject
 {
     public int Id { get; set; }
     public required string Url { get; set; }
@@ -27,7 +27,8 @@ public partial class Channel : ObservableObject
 
     /// <summary>The name shown in the app: the one it was renamed to, else the name on the site.</summary>
     [NotMapped]
-    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Name : CustomName;
+    public string DisplayName => !string.IsNullOrWhiteSpace(CustomName) ? CustomName
+        : Name == SubscriptionService.PendingName ? Loc.T("Common.Loading") : Name;
 
     [NotMapped]
     public bool IsRenamed => !string.IsNullOrWhiteSpace(CustomName);

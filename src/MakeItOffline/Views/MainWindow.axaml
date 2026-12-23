@@ -438,7 +438,7 @@
                                 <TextBlock Text="{DynamicResource Loc.Download.Route}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
                                           ItemsSource="{Binding AvailableVpnRoutes}"
-                                          SelectedItem="{Binding SelectedVpnRoute}"
+                                          SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"
                                           HorizontalAlignment="Stretch"/>
                             </StackPanel>
 

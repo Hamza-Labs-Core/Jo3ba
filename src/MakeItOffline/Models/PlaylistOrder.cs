@@ -65,7 +65,7 @@ public static class PlaylistOrders
 }
 
 /// <summary>A playlist order as the profile editor lists it.</summary>
-public sealed record PlaylistOrderOption(PlaylistOrder Order, string Label)
+public sealed record PlaylistOrderOption(PlaylistOrder Order, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }

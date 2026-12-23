@@ -65,25 +65,39 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>Run, and awaited, after a profile is saved.</summary>
     public Func<DownloadProfile, Task>? OnSavedAsync { get; set; }
 
-    public IReadOnlyList<string> VideoQualities { get; } = ["best", "2160", "1440", "1080", "720", "480", "360", "worst"];
+    public IReadOnlyList<FormChoice<string>> VideoQualities { get; } = Named("best", "2160", "1440", "1080", "720", "480", "360", "worst");
 
     public IReadOnlyList<string> Containers { get; } = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
 
-    public IReadOnlyList<string> AudioFormats { get; } = ["mp3", "m4a", "opus", "best"];
+    public IReadOnlyList<FormChoice<string>> AudioFormats { get; } = Named("mp3", "m4a", "opus", "best");
 
-    public IReadOnlyList<string> AudioQualities { get; } = ["128", "192", "320", "best"];
+    public IReadOnlyList<FormChoice<string>> AudioQualities { get; } = Named("128", "192", "320", "best");
+
+    /// <summary>The saved values as a list shows them: "best" and "worst" in the interface language, the others as they are.</summary>
+    private static List<FormChoice<string>> Named(params IEnumerable<string> values) =>
+        values.Select(value => new FormChoice<string>(value, value switch
+        {
+            "best" => Loc.T("Profile.Best"),
+            "worst" => Loc.T("Profile.Worst"),
+            _ => value
+        })).ToList();
 
     public const string SubtitlesFromSettings = "Use settings";
     public const string NoSubtitles = "None";
     public const string CustomSubtitles = "Custom";
 
-    public IReadOnlyList<string> SubtitleModes { get; } = [SubtitlesFromSettings, NoSubtitles, CustomSubtitles];
+    public IReadOnlyList<FormChoice<string>> SubtitleModes { get; } =
+    [
+        new(SubtitlesFromSettings, Loc.T("Settings.ProfileEditor.UseSettings")), new(NoSubtitles, Loc.T("Settings.Downloads.ShortcutNone")),
+        new(CustomSubtitles, Loc.T("Profile.SubtitlesCustom"))
+    ];
 
-    public IReadOnlyList<string> SubtitleFormats { get; } = SubtitleArgs.Choices.Select(SubtitleArgs.Label).ToList();
+    public IReadOnlyList<FormChoice<string>> SubtitleFormats => SubtitleArgs.LabelChoices;
 
     public const string SponsorBlockFromSettings = "App setting";
 
-    public IReadOnlyList<string> SponsorBlockChoices { get; } = [SponsorBlockFromSettings, .. SponsorBlockOptions.Modes];
+    public IReadOnlyList<FormChoice<string>> SponsorBlockChoices { get; } =
+        [new(SponsorBlockFromSettings, Loc.T("SponsorBlock.FromSettings")), .. SponsorBlockOptions.Modes];
 
     /// <summary>The profile's own subtitle languages (Custom only).</summary>
     public SubtitleLanguageListViewModel SubtitleLanguages { get; } = new(["en"], "Profile");
@@ -210,21 +224,22 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string? _formatString;
 
-    /// <summary>The first choice of the remux and re-encode lists: the video keeps its format.</summary>
-    public static string KeepFormat => Loc.T("Profile.KeepFormat");
+    /// <summary>The value of the first choice of the remux and re-encode lists: the video keeps its format.</summary>
+    public const string KeepFormat = "";
 
-    /// <summary>The first choice of the thumbnail list: jpg, as Settings save them.</summary>
-    public static string ThumbnailsAsSettings => Loc.T("Profile.ThumbnailsAsSettings");
+    /// <summary>The value of the first choice of the thumbnail list: jpg, as Settings save them.</summary>
+    public const string ThumbnailsAsSettings = "";
 
     private static readonly string[] VideoContainers = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
 
     /// <summary>The remux choices: keep, the usual containers, and a saved value that is not one of them.</summary>
-    [ObservableProperty] private IReadOnlyList<string> _remuxChoices = [KeepFormat, .. VideoContainers];
+    [ObservableProperty] private IReadOnlyList<FormChoice<string>> _remuxChoices = ContainersWith(null);
 
     /// <summary>The re-encode choices, as <see cref="RemuxChoices"/>.</summary>
-    [ObservableProperty] private IReadOnlyList<string> _recodeChoices = [KeepFormat, .. VideoContainers];
+    [ObservableProperty] private IReadOnlyList<FormChoice<string>> _recodeChoices = ContainersWith(null);
 
-    public IReadOnlyList<string> ThumbnailChoices { get; } = [ThumbnailsAsSettings, .. ProfileValidator.ThumbnailFormats];
+    public IReadOnlyList<FormChoice<string>> ThumbnailChoices { get; } =
+        [new(ThumbnailsAsSettings, Loc.T("Profile.ThumbnailsAsSettings")), .. Named(ProfileValidator.ThumbnailFormats)];
 
     /// <summary>The container the video is remuxed into (--remux-video), or <see cref="KeepFormat"/>.</summary>
     [ObservableProperty] private string _remuxVideo = KeepFormat;
@@ -406,7 +421,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         _editing = null;
         _cloneSource = source;
         Fill(source);
-        Name = $"{source.Name} copy";
+        Name = Loc.F("ProfileEditor.CopyName", source.Name);
         Title = Loc.F("ProfileEditor.Clone", source.Name);
         Show($"clone of {source.Name} ({source.Id})");
     }
@@ -468,11 +483,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SplitChapters = profile.SplitChapters;
         RemoveChapters = profile.RemoveChapters;
         FormatString = profile.FormatString;
-        RemuxChoices = WithSaved([KeepFormat, .. VideoContainers], profile.RemuxVideo);
-        RecodeChoices = WithSaved([KeepFormat, .. VideoContainers], profile.RecodeVideo);
+        RemuxChoices = ContainersWith(profile.RemuxVideo);
+        RecodeChoices = ContainersWith(profile.RecodeVideo);
         RemuxVideo = string.IsNullOrWhiteSpace(profile.RemuxVideo) ? KeepFormat : profile.RemuxVideo.Trim();
         RecodeVideo = string.IsNullOrWhiteSpace(profile.RecodeVideo) ? KeepFormat : profile.RecodeVideo.Trim();
-        ConvertThumbnails = string.IsNullOrWhiteSpace(profile.ConvertThumbnails) || !ThumbnailChoices.Contains(profile.ConvertThumbnails.Trim())
+        ConvertThumbnails = string.IsNullOrWhiteSpace(profile.ConvertThumbnails) || ThumbnailChoices.All(c => c.Value != profile.ConvertThumbnails.Trim())
             ? ThumbnailsAsSettings
             : profile.ConvertThumbnails.Trim();
         ConcurrentFragments = profile.ConcurrentFragments;
@@ -503,9 +518,17 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SelectedPlaylistOrder = PlaylistOrderChoices.FirstOrDefault(o => o.Order == profile.PlaylistOrder) ?? PlaylistOrderChoices[0];
     }
 
-    /// <summary>The usual choices, and a saved value that is not one of them (e.g. "aac>m4a/mkv" from an imported profile).</summary>
-    private static IReadOnlyList<string> WithSaved(IReadOnlyList<string> choices, string? saved) =>
-        string.IsNullOrWhiteSpace(saved) || choices.Contains(saved.Trim()) ? choices : [.. choices, saved.Trim()];
+    /// <summary>
+    /// "Keep the format", the usual containers, and a saved value that is not one of them (e.g. "aac>m4a/mkv" from an
+    /// imported profile).
+    /// </summary>
+    private static List<FormChoice<string>> ContainersWith(string? saved)
+    {
+        List<FormChoice<string>> choices = [new(KeepFormat, Loc.T("Profile.KeepFormat")), .. Named(VideoContainers)];
+        if (!string.IsNullOrWhiteSpace(saved) && !VideoContainers.Contains(saved.Trim()))
+            choices.Add(new(saved.Trim(), saved.Trim()));
+        return choices;
+    }
 
     [RelayCommand]
     private void Cancel()

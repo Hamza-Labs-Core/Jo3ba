@@ -91,16 +91,22 @@ public sealed class TrayIconController : IDisposable
     private TrayIcon Create()
     {
         var menu = new NativeMenu();
-        void Add(string header, System.Windows.Input.ICommand command) => menu.Items.Add(new NativeMenuItem(header) { Command = command });
-        Add(Loc.T("TrayIconController.ShowHideWindow"), _viewModel.ShowHideWindowCommand);
-        Add(Loc.T("TrayIconController.AddDownload"), _viewModel.AddDownloadCommand);
+        void Add(string key, System.Windows.Input.ICommand command)
+        {
+            var item = new NativeMenuItem { Command = command };
+            ShownText.Follow(item, () => item.Header = Loc.T(key));
+            menu.Items.Add(item);
+        }
+
+        Add("TrayIconController.ShowHideWindow", _viewModel.ShowHideWindowCommand);
+        Add("TrayIconController.AddDownload", _viewModel.AddDownloadCommand);
         menu.Items.Add(new NativeMenuItemSeparator());
-        Add(Loc.T("Queue.PauseAll"), _viewModel.PauseAllCommand);
-        Add(Loc.T("Queue.ResumeAll"), _viewModel.ResumeAllCommand);
-        Add(Loc.T("TrayIconController.CheckAllSubscriptions"), _viewModel.CheckAllSubscriptionsCommand);
-        Add(Loc.T("TrayIconController.OpenDownloadsFolder"), _viewModel.OpenDownloadsFolderCommand);
+        Add("Queue.PauseAll", _viewModel.PauseAllCommand);
+        Add("Queue.ResumeAll", _viewModel.ResumeAllCommand);
+        Add("TrayIconController.CheckAllSubscriptions", _viewModel.CheckAllSubscriptionsCommand);
+        Add("TrayIconController.OpenDownloadsFolder", _viewModel.OpenDownloadsFolderCommand);
         menu.Items.Add(new NativeMenuItemSeparator());
-        Add("Quit", _viewModel.QuitCommand);
+        Add("TrayIconController.Quit", _viewModel.QuitCommand);
 
         using var stream = AssetLoader.Open(new Uri("avares://Jo3ba/Assets/Brand/jo3ba.ico"));
         return new TrayIcon

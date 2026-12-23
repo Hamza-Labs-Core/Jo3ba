@@ -320,7 +320,7 @@ public sealed class LibraryVideoRemover
         }
 
         if (videoFile != null && File.Exists(videoFile) && !usedElsewhere.Contains(videoFile))
-            return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
+            return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", Loc.Join("; ", failures)), trashed, deleted, bytes);
         return new FileOutcome(null, trashed, deleted, bytes);
     }
 
@@ -492,7 +492,7 @@ public sealed class LibraryVideoRemover
 
         if (failures.Count != 0 || (videoFile != null && File.Exists(videoFile) &&
             (_mayDelete == null || _mayDelete(videoFile))))
-            return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
+            return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", Loc.Join("; ", failures)), trashed, deleted, bytes);
 
         return new FileOutcome(null, trashed, deleted, bytes);
     }

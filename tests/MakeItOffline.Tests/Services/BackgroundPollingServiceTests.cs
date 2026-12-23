@@ -47,14 +47,6 @@ public class BackgroundPollingServiceTests : IDisposable
             await _service.CurrentCheck;
     }
 
-    private static string English(string key) => key switch
-    {
-        "Subscriptions.NextCheckAt" => "Next check at {0}",
-        "Subscriptions.BackgroundChecksOff" => "Background checks are off",
-        "Subscriptions.CheckingNow" => "Checking subscriptions now",
-        _ => key
-    };
-
     [Fact]
     public void GetPollingIntervalMinutes_ShouldReturnConfiguredInterval()
     {
@@ -142,7 +134,7 @@ public class BackgroundPollingServiceTests : IDisposable
         _service.NextCheckAt.Should().BeNull();
         _clock.Advance(TimeSpan.FromDays(2));
         _checks.Should().Be(1);
-        _service.DescribeNextCheck(English).Should().Be("Background checks are off");
+        _service.DescribeNextCheck().Should().Be("Background checks are off");
     }
 
     [Fact]
@@ -180,7 +172,7 @@ public class BackgroundPollingServiceTests : IDisposable
 
         _settings.SubscriptionPollingIntervalMinutes = 10;
         _service.NextCheckAt.Should().BeNull();
-        _service.DescribeNextCheck(English).Should().Be("Checking subscriptions now");
+        _service.DescribeNextCheck().Should().Be("Checking subscriptions now");
         _clock.Advance(TimeSpan.FromHours(2));
         _checks.Should().Be(1, "a second check never starts while one runs");
 
@@ -224,7 +216,7 @@ public class BackgroundPollingServiceTests : IDisposable
         _service.NextCheckAt.Should().BeNull();
         _clock.Advance(TimeSpan.FromDays(1));
         _checks.Should().Be(1);
-        _service.DescribeNextCheck(English).Should().BeEmpty();
+        _service.DescribeNextCheck().Should().BeEmpty();
     }
 
     [Fact]
@@ -269,7 +261,7 @@ public class BackgroundPollingServiceTests : IDisposable
         await StartAsync();
 
         var expected = _clock.GetUtcNow().AddMinutes(30).ToString("t", CultureInfo.CurrentCulture);
-        _service.DescribeNextCheck(English).Should().Be($"Next check at {expected}");
+        _service.DescribeNextCheck().Should().Be($"Next check at {expected}");
     }
 
     [Fact]
@@ -281,7 +273,7 @@ public class BackgroundPollingServiceTests : IDisposable
         await StartAsync();
 
         var expected = new DateTimeOffset(2026, 12, 17, 1, 0, 0, TimeSpan.Zero).ToString("g", CultureInfo.CurrentCulture);
-        _service.DescribeNextCheck(English).Should().Be($"Next check at {expected}");
+        _service.DescribeNextCheck().Should().Be($"Next check at {expected}");
     }
 
     [Fact]

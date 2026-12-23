@@ -111,11 +111,11 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AudioTip))]
-    private List<string> _availableAudioTracks = new();
+    private List<ShownLabel> _availableAudioTracks = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CaptionsTip))]
-    private List<string> _availableSubtitleTracks = new();
+    private List<ShownLabel> _availableSubtitleTracks = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AudioTip))]
@@ -724,9 +724,9 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     public static IReadOnlyList<double> Speeds { get; } = [0.5, 0.75, 1, 1.25, 1.5, 2];
     public static string FormatSpeed(double speed) => FormattableString.Invariant($"{speed:0.##}×");
     public string SpeedTip => Loc.F("VideoPlayer.PlaybackSpeed2", FormatSpeed(PlaybackSpeed));
-    public string AudioTip => $"{Loc.T("VideoPlayer.Audio")} · {AvailableAudioTracks.ElementAtOrDefault(SelectedAudioTrack) ?? Loc.T("VideoPlayer.NoAudio")}";
+    public string AudioTip => $"{Loc.T("VideoPlayer.Audio")} · {AvailableAudioTracks.ElementAtOrDefault(SelectedAudioTrack)?.Text ?? Loc.T("VideoPlayer.NoAudio")}";
     public string CaptionsTip => HasSubtitleChoice
-        ? $"{Loc.T("VideoPlayer.ClosedCaptions")} (C) · {AvailableSubtitleTracks.ElementAtOrDefault(SelectedSubtitleTrack) ?? Loc.T("Common.Off")}"
+        ? $"{Loc.T("VideoPlayer.ClosedCaptions")} (C) · {AvailableSubtitleTracks.ElementAtOrDefault(SelectedSubtitleTrack)?.Text ?? Loc.T("Common.Off")}"
         : Loc.T("VideoPlayer.NoCaptionsAvailable");
 
     [RelayCommand]
@@ -787,9 +787,9 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
     }
 
-    partial void OnAvailableAudioTracksChanged(List<string> value) => OnPropertyChanged(nameof(HasAudioTrackChoice));
+    partial void OnAvailableAudioTracksChanged(List<ShownLabel> value) => OnPropertyChanged(nameof(HasAudioTrackChoice));
 
-    partial void OnAvailableSubtitleTracksChanged(List<string> value) => OnPropertyChanged(nameof(HasSubtitleChoice));
+    partial void OnAvailableSubtitleTracksChanged(List<ShownLabel> value) => OnPropertyChanged(nameof(HasSubtitleChoice));
 
     private void OnPlayerStateChanged(object? sender, PlayerStateChangedEventArgs e)
         => DispatchPlayerEvent(() =>
@@ -917,8 +917,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     {
         if (_playerService.State is PlayerState.Stopped or PlayerState.Loading)
             return;
-        var audio = _playerService.AudioTracks.ToList();
-        var subtitles = _playerService.SubtitleTracks.ToList();
+        var audio = _playerService.AudioTracks.Select(track => new ShownLabel(track)).ToList();
+        var subtitles = _playerService.SubtitleTracks.Select(track => new ShownLabel(track)).ToList();
         // Replacing ItemsSource can also change SelectedIndex through the two-way binding.
         _suppressTrackChange = true;
         try

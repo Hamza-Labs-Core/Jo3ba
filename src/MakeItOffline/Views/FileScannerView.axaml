@@ -221,7 +221,7 @@
                                 <ItemsControl ItemsSource="{Binding RecentMatches}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding}"
+                                            <TextBlock Text="{Binding Text}"
                                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                                        FontSize="12"
                                                        FontFamily="Consolas,Courier New,monospace"

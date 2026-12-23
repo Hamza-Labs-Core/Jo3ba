@@ -1,10 +1,12 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
@@ -16,14 +18,14 @@ namespace MakeItOffline.UI.Tests.Views;
 
 public partial class LocalizationTests
 {
-    /// <summary>A row of a list: its object is plain, so it cannot say that its properties changed.</summary>
-    private sealed class PlainRow
+    /// <summary>A row of a list, like a video: its object never says that a property changed.</summary>
+    private sealed class PlainRow : ShownItem
     {
         public double Amount { get; set; }
         public DateTime Day { get; set; }
     }
 
-    private sealed partial class RowModel : ObservableObject
+    private sealed partial class RowModel : ShownObject
     {
         [ObservableProperty]
         private double _amount;
@@ -65,6 +67,7 @@ public partial class LocalizationTests
     {
         var settings = new AppSettings();
         using var localization = new LocalizationService(settings, new LoggerService());
+        Loc.Use(localization);
         var resources = Application.Current!.Resources.MergedDictionaries;
         resources.Add(localization.Resources);
 
@@ -80,7 +83,7 @@ public partial class LocalizationTests
         try
         {
             window.Show();
-            var own = CultureInfo.CurrentCulture;
+            var own = localization.DisplayCulture;
             Assert.Equal(plain.Amount.ToString("N1", own), row.Text);
             Assert.Equal(plain.Amount.ToString("N1", own), summary.Text);
 
@@ -90,7 +93,6 @@ public partial class LocalizationTests
                 localization.SetLanguage(code);
                 return localization.DisplayCulture.Name != own.Name;
             });
-            ShownText.Refresh(window);
             var culture = localization.DisplayCulture;
 
             Assert.Equal(culture.Name, CultureInfo.CurrentCulture.Name);
@@ -102,8 +104,49 @@ public partial class LocalizationTests
         finally
         {
             localization.SetLanguage("en");
+            Loc.Use(null);
             window.Close();
             resources.Remove(localization.Resources);
+        }
+    }
+    [AvaloniaFact]
+    public void ListsAndDropDownsFollowTheLanguageAndKeepWhatIsSelected()
+    {
+        var settings = new AppSettings();
+        using var localization = new LocalizationService(settings, new LoggerService());
+        Loc.Use(localization);
+        var rows = Enumerable.Range(0, 200).Select(_ => new ShownLabel(Loc.T("Nav.Library"))).ToList();
+        FormChoice<string>[] choices = [new("keep", Loc.T("Nav.Queue")), new("saved", Loc.T("Nav.Library"))];
+        var list = new ListBox { ItemsSource = rows, Height = 200 };
+        var box = new ComboBox { ItemsSource = choices, SelectedValueBinding = new Binding("Value"), SelectedValue = "saved" };
+        var window = new Window { Content = new StackPanel { Children = { list, box } }, Width = 400, Height = 400 };
+        try
+        {
+            window.Show();
+            list.SelectedIndex = 150;
+            list.ScrollIntoView(150);
+            window.UpdateLayout();
+            var offset = ((IScrollable)list.Scroll!).Offset;
+            Assert.True(offset.Y > 0);
+            var changes = 0;
+            list.SelectionChanged += (_, _) => changes++;
+            box.SelectionChanged += (_, _) => changes++;
+
+            localization.SetLanguage("de");
+            window.UpdateLayout();
+
+            var shown = list.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToList();
+            Assert.NotEmpty(shown);
+            Assert.All(shown, text => Assert.Equal("Mediathek", text));
+            Assert.Contains("Mediathek", box.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+            Assert.Equal((150, "saved", 0), (list.SelectedIndex, box.SelectedValue, changes));
+            Assert.Equal(offset, ((IScrollable)list.Scroll!).Offset);
+        }
+        finally
+        {
+            localization.SetLanguage("en");
+            Loc.Use(null);
+            window.Close();
         }
     }
 }

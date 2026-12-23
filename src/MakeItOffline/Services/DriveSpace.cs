@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -111,7 +112,7 @@ public sealed class SystemDriveInfoProvider : IDriveInfoProvider
 }
 
 /// <summary>One drive the library uses: the folders on it and its space (null when the drive is not available).</summary>
-public sealed record DriveUsage(string Root, IReadOnlyList<string> Folders, DriveSpace? Space)
+public sealed record DriveUsage(string Root, IReadOnlyList<string> Folders, DriveSpace? Space) : ShownRecord
 {
     public bool IsAvailable => Space != null;
 

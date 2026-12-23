@@ -5,7 +5,7 @@ namespace MakeItOffline.Avalonia.Models.Search;
 /// <summary>
 /// Represents a saved search query for quick access
 /// </summary>
-public class SavedSearch
+public class SavedSearch : ShownItem
 {
     /// <summary>
     /// Unique identifier

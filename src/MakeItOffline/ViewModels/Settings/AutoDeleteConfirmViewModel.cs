@@ -48,7 +48,7 @@ public partial class AutoDeleteConfirmViewModel : ViewModelBase
     private bool _isCounting = true;
 
     /// <summary>Per channel, playlist or library folder: what would go right now.</summary>
-    public ObservableCollection<string> Groups { get; } = new();
+    public ObservableCollection<ShownLabel> Groups { get; } = new();
 
     /// <summary>Raised when the dialog should close.</summary>
     public event Action? CloseRequested;
@@ -128,25 +128,33 @@ public static class AutoDeleteText
         if (settings.AutoDeleteOnlyWatched)
             which.Add(Loc.T("AutoDeleteConfirm.OnlyWatchedOnes"));
         which.Add(settings.AutoDeleteKeepFavorites ? Loc.T("AutoDeleteConfirm.FavouritesAreKept") : Loc.T("AutoDeleteConfirm.FavouritesAreDeletedToo"));
-        var counted = settings.AutoDeleteCountFromUploadDate ? " " + Loc.T("AutoDeleteConfirm.DaysCountFromTheUploadDate") : "";
+        var counted = settings.AutoDeleteCountFromUploadDate ? Loc.Text($" {Loc.T("AutoDeleteConfirm.DaysCountFromTheUploadDate")}") : "";
         if (settings.AutoDeleteRemoveFromLibraryOnly)
-            return Loc.F("AutoDeleteConfirm.DownloadedVideosRemovedFromLibrary", whose, days) +
-                   Loc.F("AutoDeleteConfirm.WhichArchivedNeverRemoved", string.Join(Loc.T("AutoDeleteConfirm.AndJoin"), which)) + counted;
-        return Loc.F("AutoDeleteConfirm.DownloadedVideoFilesOlderThan", whose, days) +
-               Loc.F("AutoDeleteConfirm.WhichArchivedNeverDeleted", string.Join(Loc.T("AutoDeleteConfirm.AndJoin"), which)) +
-               Loc.T("AutoDeleteConfirm.TheVideosStayInThe") + counted;
+            return Loc.Together(
+                Loc.F("AutoDeleteConfirm.DownloadedVideosRemovedFromLibrary", whose, days),
+                Loc.F("AutoDeleteConfirm.WhichArchivedNeverRemoved", Loc.Join(Loc.T("AutoDeleteConfirm.AndJoin"), which)),
+                counted);
+        return Loc.Together(
+            Loc.F("AutoDeleteConfirm.DownloadedVideoFilesOlderThan", whose, days),
+            Loc.F("AutoDeleteConfirm.WhichArchivedNeverDeleted", Loc.Join(Loc.T("AutoDeleteConfirm.AndJoin"), which)),
+            Loc.T("AutoDeleteConfirm.TheVideosStayInThe"),
+            counted);
     }
 
     /// <summary>The explanation before the switch in Settings is turned on.</summary>
     public static string ForSettings(AppSettings settings, int itemsOn) =>
-        Rules(settings, settings.AutoDeleteOlderThanDays, "") + " " + (itemsOn == 0
-            ? Loc.T("AutoDeleteConfirm.OnlyChannelsPlaylistsAndLibrary2")
-            : Loc.F("AutoDeleteConfirm.OnlyChannelsPlaylistsAndLibrary", itemsOn));
+        Loc.Together(
+            Rules(settings, settings.AutoDeleteOlderThanDays, ""),
+            " ",
+            itemsOn == 0
+                ? Loc.T("AutoDeleteConfirm.OnlyChannelsPlaylistsAndLibrary2")
+                : Loc.F("AutoDeleteConfirm.OnlyChannelsPlaylistsAndLibrary", itemsOn));
 
     /// <summary>The explanation before auto-delete is turned on for one channel, playlist or library folder.</summary>
     public static string ForItem(AppSettings settings, AutoDeleteItem item, int days) =>
-        Rules(settings, days, Loc.F("AutoDeleteConfirm.Of", item.KindText, item.Name)) +
-        (item.Kind == AutoDeleteItemKind.Folder ? Loc.T("AutoDeleteConfirm.ThatIncludesTheVideosOf") : "") +
-        Loc.T("AutoDeleteConfirm.WhenAnotherChannelPlaylistOr") +
-        (settings.AutoDeleteEnabled ? "" : Loc.T("AutoDeleteConfirm.AutoDeleteIsOffIn"));
+        Loc.Together(
+            Rules(settings, days, Loc.F("AutoDeleteConfirm.Of", item.KindText, item.Name)),
+            item.Kind == AutoDeleteItemKind.Folder ? Loc.T("AutoDeleteConfirm.ThatIncludesTheVideosOf") : null,
+            Loc.T("AutoDeleteConfirm.WhenAnotherChannelPlaylistOr"),
+            settings.AutoDeleteEnabled ? null : Loc.T("AutoDeleteConfirm.AutoDeleteIsOffIn"));
 }

@@ -18,7 +18,7 @@ public enum AutoDeleteItemKind
 /// A channel, playlist or library folder with auto-delete on. <paramref name="OlderThanDays"/> is its own number of
 /// days; null uses the default in Settings.
 /// </summary>
-public sealed record AutoDeleteItem(AutoDeleteItemKind Kind, int Id, string Name, int? OlderThanDays)
+public sealed record AutoDeleteItem(AutoDeleteItemKind Kind, int Id, string Name, int? OlderThanDays) : ShownRecord
 {
     /// <summary>"channel", "playlist" or "library folder".</summary>
     public string KindText => Kind switch

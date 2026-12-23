@@ -16,7 +16,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>One rule in the list of the Rules tab.</summary>
-public sealed class RuleRow
+public sealed class RuleRow : ShownItem
 {
     public RuleRow(DownloadRule rule, IReadOnlyDictionary<int, string> channelNames, IReadOnlyDictionary<int, string> playlistNames)
     {
@@ -30,11 +30,11 @@ public sealed class RuleRow
                 .Concat(s.PlaylistIds.Select(id => playlistNames.TryGetValue(id, out var n) ? n : Loc.T("DownloadRules.ARemovedPlaylist"))))
             .ToList();
         ScopeText = names.Count == 0 ? Loc.T("DownloadRules.AllChannelsAndPlaylists")
-            : Loc.F("DownloadRules.Only", string.Join(", ", names));
+            : Loc.F("DownloadRules.Only", Loc.Join(", ", names));
         var rest = conditions.Where(c => c.Type != RuleConditionType.ChannelIs).Select(ConditionEditor.Describe).ToList();
         ConditionsText = rest.Count == 0
             ? Loc.T("DownloadRules.EveryVideo")
-            : string.Join(rule.LogicOperator == RuleLogicOperator.All ? Loc.T("DownloadRules.And") : Loc.T("DownloadRules.Or"), rest);
+            : Loc.Join(Loc.T(rule.LogicOperator == RuleLogicOperator.All ? "DownloadRules.And" : "DownloadRules.Or"), rest);
     }
 
     public DownloadRule Rule { get; }
@@ -56,11 +56,11 @@ public sealed class RuleRow
     public string MatchText => Rule.MatchCount == 0
         ? Loc.T("DownloadRules.NoMatchesYet")
         : Loc.F(Rule.MatchCount == 1 ? "DownloadRules.MatchLast" : "DownloadRules.MatchesLast", Rule.MatchCount,
-            Rule.LastMatchedAt is { } last ? DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime().ToString("g", Loc.Culture) : Loc.T("DownloadRules.Never"));
+            Rule.LastMatchedAt is { } last ? Loc.Text($"{DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime():g}") : Loc.T("DownloadRules.Never"));
 }
 
 /// <summary>One condition being edited: its type and the value editor of that type.</summary>
-public partial class ConditionEditor : ObservableObject
+public partial class ConditionEditor : ShownObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsText), nameof(IsRegex), nameof(IsDuration), nameof(IsDateRange), nameof(IsDays), nameof(IsViews), nameof(IsSubtitles), nameof(IsFileSize), nameof(IsAge), nameof(TextWatermark))]
@@ -276,8 +276,8 @@ public partial class ConditionEditor : ObservableObject
                         d.MaxSeconds is int max ? Loc.F("DownloadRules.DescribeUpToMinutes", max / 60) : string.Empty)),
                 RuleConditionType.UploadDateRange when JsonSerializer.Deserialize<DateRange>(condition.Value) is { } r =>
                     Loc.F("DownloadRules.DescribeUploaded", Parts(
-                        r.StartDate is { } s ? Loc.F("DownloadRules.DescribeFrom", s.ToString("d", Loc.Culture)) : string.Empty,
-                        r.EndDate is { } e ? Loc.F("DownloadRules.DescribeTo", e.ToString("d", Loc.Culture)) : string.Empty)),
+                        r.StartDate is { } s ? Loc.F("DownloadRules.DescribeFrom", Loc.Text($"{s:d}")) : string.Empty,
+                        r.EndDate is { } e ? Loc.F("DownloadRules.DescribeTo", Loc.Text($"{e:d}")) : string.Empty)),
                 RuleConditionType.AgeLimitAbove => Loc.F("DownloadRules.DescribeAgeLimitAbove", condition.Value),
                 RuleConditionType.FileSizeRange when JsonSerializer.Deserialize<FileSizeRange>(condition.Value) is { } f =>
                     (f.MinMegabytes, f.MaxMegabytes) switch
@@ -289,8 +289,8 @@ public partial class ConditionEditor : ObservableObject
                     },
                 RuleConditionType.ViewCountRange when JsonSerializer.Deserialize<ViewCountRange>(condition.Value) is { } v =>
                     Loc.F("DownloadRules.DescribeViews", Parts(
-                        v.MinViews is long min ? Loc.F("DownloadRules.DescribeFrom", min.ToString("N0", Loc.Culture)) : string.Empty,
-                        v.MaxViews is long max ? Loc.F("DownloadRules.DescribeUpTo", max.ToString("N0", Loc.Culture)) : string.Empty)),
+                        v.MinViews is long min ? Loc.F("DownloadRules.DescribeFrom", Loc.Text($"{min:N0}")) : string.Empty,
+                        v.MaxViews is long max ? Loc.F("DownloadRules.DescribeUpTo", Loc.Text($"{max:N0}")) : string.Empty)),
                 _ => condition.Type.ToString()
             };
         }
@@ -427,7 +427,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
     public bool HasTestResult => TestResult.Length > 0;
 
     /// <summary>The titles of the videos the last test matched.</summary>
-    public ObservableCollection<string> TestMatches { get; } = new();
+    public ObservableCollection<ShownLabel> TestMatches { get; } = new();
 
     // ===== Delete =====
 
@@ -813,9 +813,10 @@ public partial class DownloadRulesViewModel : ViewModelBase
             foreach (var title in matches)
                 TestMatches.Add(title);
             var effect = rule.GetActions().Effect == RuleEffect.Skip ? Loc.T("DownloadRules.WouldSkip") : Loc.T("DownloadRules.WouldDownload");
-            TestResult = Loc.F("DownloadRules.TestResult", rule.Name, matches.Count, sample.Count, effect) +
-                         (unknown.Count == 0 ? "." : Loc.F("DownloadRules.TestNotJudged", string.Join(", ", unknown))) +
-                         (matches.Count == 0 ? string.Empty : $"{Environment.NewLine}{string.Join(Environment.NewLine, matches.Take(50))}");
+            TestResult = Loc.Together(
+                Loc.F("DownloadRules.TestResult", rule.Name, matches.Count, sample.Count, effect),
+                unknown.Count == 0 ? "." : Loc.F("DownloadRules.TestNotJudged", Loc.Join(", ", unknown)),
+                matches.Count == 0 ? string.Empty : $"{Environment.NewLine}{string.Join(Environment.NewLine, matches.Take(50))}");
             _logger.LogInformation("Rule test {RuleName}: {Matches} of {Count} match", rule.Name, matches.Count, sample.Count);
         }
         catch (Exception ex)

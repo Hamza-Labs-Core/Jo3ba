@@ -8,7 +8,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Application settings model
 /// </summary>
-public partial class AppSettings : ObservableObject
+public partial class AppSettings : ShownObject
 {
     public List<SubscriptionCheckProfile> SubscriptionCheckProfiles { get; set; } = [];
 

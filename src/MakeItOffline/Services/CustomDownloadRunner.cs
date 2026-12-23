@@ -70,15 +70,15 @@ public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued,
             ? Loc.F("CustomDownloads.QueuedVideos", Queued, Videos, set.Name)
             : Loc.F("CustomDownloads.Queued", Queued, Sources, set.Name);
         if (AlreadyQueued > 0)
-            text += " " + Loc.F("CustomDownloads.AlreadyQueued", AlreadyQueued);
+            text = Loc.Text($"{text} {Loc.F("CustomDownloads.AlreadyQueued", AlreadyQueued)}");
         if (NotDownloaded > 0)
-            text += " " + Loc.F("CustomDownloads.DontDownloadSkipped", NotDownloaded);
+            text = Loc.Text($"{text} {Loc.F("CustomDownloads.DontDownloadSkipped", NotDownloaded)}");
         if (LeftOut > 0)
-            text += " " + Loc.F("CustomDownloads.LeftOutByFilters", LeftOut);
+            text = Loc.Text($"{text} {Loc.F("CustomDownloads.LeftOutByFilters", LeftOut)}");
         if (NotStarted > 0)
-            text += " " + Loc.F("CustomDownloads.NotStarted", NotStarted);
+            text = Loc.Text($"{text} {Loc.F("CustomDownloads.NotStarted", NotStarted)}");
         if (FailedChecks > 0)
-            text += " " + Loc.F("CustomDownloads.ChecksFailed", FailedChecks, LastError);
+            text = Loc.Text($"{text} {Loc.F("CustomDownloads.ChecksFailed", FailedChecks, LastError)}");
         return text;
     }
 }

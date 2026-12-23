@@ -1838,8 +1838,9 @@ public partial class LibraryViewModel : ViewModelBase
                 BatchOperationStatus = Loc.T("Library.MovingFilesToFolder");
                 var files = await Task.Run(() => new LibraryFolderFiles(_contextFactory, () => DownloadService.AppDownloadFolder(_settings), _logger)
                     .MoveAsync(videoIds, target));
-                ShowResult(Loc.F("Library.AddedToLibraryFolderMoved", videos, folderName, files.Moved, files.Folder) +
-                           string.Concat(files.Problems.Select(p => Environment.NewLine + p)), isError: files.Problems.Count > 0);
+                ShowResult(Loc.Together(
+                    Loc.F("Library.AddedToLibraryFolderMoved", videos, folderName, files.Moved, files.Folder),
+                    string.Concat(files.Problems.Select(p => Environment.NewLine + p))), isError: files.Problems.Count > 0);
             }
             else
             {

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -16,18 +18,120 @@ public static class Loc
 
     private static ILocalizationService? _service;
 
-    /// <summary>Uses <paramref name="service"/> for every later lookup; null goes back to English.</summary>
-    public static void Use(ILocalizationService? service) => _service = service;
+    /// <summary>How a text was made, so that it can be made again in another language; kept while the text is in use.</summary>
+    private static readonly ConditionalWeakTable<string, Recipe> Recipes = new();
+
+    /// <param name="Key">The key of the catalog, or null for a text put together from <paramref name="Pattern"/>.</param>
+    private sealed record Recipe(string? Key, string? Pattern, object?[]? Args);
+
+    /// <summary>
+    /// Uses <paramref name="service"/> for every later lookup; null goes back to English. When its language
+    /// changes, everything the windows show follows (<see cref="ShownText"/>).
+    /// </summary>
+    public static void Use(ILocalizationService? service)
+    {
+        if (_service != null)
+            _service.LanguageChanged -= OnLanguageChanged;
+        _service = service;
+        if (service == null)
+            return;
+        service.LanguageChanged += OnLanguageChanged;
+        // Texts made before the app knew its language
+        ShownText.Refresh();
+    }
+
+    private static void OnLanguageChanged(object? sender, EventArgs e) => ShownText.Refresh();
 
     /// <summary>The text for <paramref name="key"/> in the current language, or the key itself when unknown.</summary>
-    public static string T(string key) =>
-        _service?[key] ?? English.Value.GetValueOrDefault(key, key);
+    public static string T(string key)
+    {
+        var text = _service?[key] ?? English.Value.GetValueOrDefault(key, key);
+        // The key itself comes back for an unknown key; it is not a text of the catalog
+        return ReferenceEquals(text, key) || Recipes.TryGetValue(text, out _) ? text : Remember(text, new Recipe(key, null, null));
+    }
+
+    /// <summary>
+    /// A text put together from other texts, like <c>Loc.Text($"{Loc.T(key)} · {name}")</c>: unlike a plain
+    /// interpolated string it follows the interface language when a view model stores it.
+    /// </summary>
+    public static string Text(FormattableString text)
+    {
+        var args = text.GetArguments();
+        return Remember(string.Format(Culture, text.Format, args), new Recipe(null, text.Format, args));
+    }
+
+    /// <summary><paramref name="parts"/> one after the other, following the interface language.</summary>
+    public static string Together(params string?[] parts) => Join(string.Empty, parts);
+
+    /// <summary><paramref name="parts"/> with <paramref name="separator"/> between them, following the interface language.</summary>
+    public static string Join(string separator, IEnumerable<string?> parts)
+    {
+        // The separator is a part too: it can be a word, like " and "
+        var args = parts.Cast<object?>().Prepend(separator).ToArray();
+        var pattern = string.Join("{0}", Enumerable.Range(1, args.Length - 1).Select(i => $"{{{i}}}"));
+        return Remember(string.Format(Culture, pattern, args), new Recipe(null, pattern, args));
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> in the language of now, when this class made it; otherwise null. Texts are known by
+    /// their object, not their words: a title that happens to read "New" is not one of ours.
+    /// </summary>
+    internal static string? Again(string text)
+    {
+        if (!Recipes.TryGetValue(text, out var recipe))
+            return null;
+        if (recipe.Args == null)
+            return T(recipe.Key!);
+
+        var args = Array.ConvertAll(recipe.Args, arg => arg is string part ? Again(part) ?? part : arg);
+        return recipe.Key != null
+            ? F(recipe.Key, args)
+            : Remember(string.Format(Culture, recipe.Pattern!, args), new Recipe(null, recipe.Pattern, args));
+    }
+
+    private static string Remember(string text, Recipe recipe)
+    {
+        // The empty text is one object for the whole program
+        if (text.Length > 0)
+            Recipes.TryAdd(text, recipe);
+        return text;
+    }
 
     /// <summary>
     /// The culture for dates, times and numbers shown in the window (<see cref="ILocalizationService.DisplayCulture"/>):
     /// text built on any thread uses it, so a number in a sentence reads like one in a view.
     /// </summary>
     public static CultureInfo Culture => _service?.DisplayCulture ?? CultureInfo.CurrentCulture;
+
+    /// <summary>
+    /// Lets a translation word a number's noun: <c>{0:one|two|# few|# many|# hundreds}</c>, where # is the number.
+    /// Arabic counts 1, 2, 3-10, 11-99 and 100 each in their own way (the forms of CLDR; 0 reads like 3-10). The
+    /// last form can be left out when it is the same as the one before.
+    /// </summary>
+    private sealed class CountForms(CultureInfo culture) : IFormatProvider, ICustomFormatter
+    {
+        public static CountForms Current => new(Culture);
+
+        public object? GetFormat(Type? type) => type == typeof(ICustomFormatter) ? this : culture.GetFormat(type);
+
+        public string Format(string? format, object? arg, IFormatProvider? provider)
+        {
+            if (format?.Contains('|') != true)
+                return arg is IFormattable value ? value.ToString(format, culture) : arg?.ToString() ?? string.Empty;
+
+            var number = arg is IFormattable count ? count.ToString("#,0.##", culture) : arg?.ToString() ?? string.Empty;
+            var forms = format.Split('|');
+            // A number that was formatted before it came here is read back
+            var known = decimal.TryParse(number, NumberStyles.Number, culture, out var n) && n == decimal.Truncate(n);
+            var form = !known ? 3
+                : n == 1 ? 0
+                : n == 2 ? 1
+                : n == 0 || n % 100 is >= 3 and <= 10 ? 2
+                : n % 100 >= 11 ? 3
+                : 4;
+            return forms[Math.Min(form, forms.Length - 1)].Replace("#", number);
+        }
+    }
 
     /// <summary>
     /// The text for <paramref name="key"/> with <paramref name="args"/> put in its {0}, {1}... places.
@@ -37,14 +141,14 @@ public static class Loc
     {
         try
         {
-            return string.Format(Culture, T(key), args);
+            return Remember(string.Format(CountForms.Current, T(key), args), new Recipe(key, null, args));
         }
         catch (FormatException)
         {
             var english = English.Value.GetValueOrDefault(key, key);
             try
             {
-                return string.Format(Culture, english, args);
+                return Remember(string.Format(Culture, english, args), new Recipe(key, null, args));
             }
             catch (FormatException)
             {

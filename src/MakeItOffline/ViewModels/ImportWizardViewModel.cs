@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Services.Import;
 using Microsoft.Extensions.Logging;
 using Serilog.Extensions.Logging;
+using ShownLabel = MakeItOffline.Avalonia.Models.ShownLabel;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
@@ -86,10 +87,10 @@ public partial class ImportWizardViewModel : ViewModelBase
     private string _errorMessage = string.Empty;
 
     [ObservableProperty]
-    private List<string> _warnings = new();
+    private List<ShownLabel> _warnings = new();
 
     [ObservableProperty]
-    private List<string> _errors = new();
+    private List<ShownLabel> _errors = new();
 
     [ObservableProperty]
     private bool _isLoadingFile;
@@ -212,11 +213,12 @@ public partial class ImportWizardViewModel : ViewModelBase
             }
             else
             {
-                ErrorMessage = Loc.T("ImportWizard.NoTartubeDatabaseFoundIn") +
-                              Loc.T("ImportWizard.CommonPathsChecked") +
-                              "• ~/tartube-data/tartube.db\n" +
-                              "• ~/.tartube/tartube.db\n" +
-                              "• ~/Documents/tartube-data/tartube.db";
+                ErrorMessage = Loc.Together(
+                    Loc.T("ImportWizard.NoTartubeDatabaseFoundIn"),
+                    Loc.T("ImportWizard.CommonPathsChecked"),
+                    "• ~/tartube-data/tartube.db\n",
+                    "• ~/.tartube/tartube.db\n",
+                    "• ~/Documents/tartube-data/tartube.db");
                 _logger?.LogInformation("Auto-detection failed - no database found");
             }
         }
@@ -290,7 +292,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             await Task.Delay(50); // Allow UI to update
 
             PreviewStatistics = result.Data;
-            Warnings = result.Warnings;
+            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(warning));
             OnPropertyChanged(nameof(CanStartImport));
 
             _logger?.LogInformation(
@@ -362,8 +364,8 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportSuccessful = result.Success;
             ImportResult = result.Data;
             ErrorMessage = result.ErrorMessage ?? string.Empty;
-            Warnings = result.Warnings;
-            Errors = result.Data?.Errors ?? new List<string>();
+            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(warning));
+            Errors = result.Data?.Errors.ConvertAll(error => new ShownLabel(error)) ?? [];
 
             if (ImportSuccessful && ImportResult != null)
             {
@@ -438,11 +440,11 @@ public partial class ImportWizardViewModel : ViewModelBase
             _ => string.Empty
         };
 
-        return Loc.F("ImportWizard.ItemsImported", ImportResult.TotalImported) +
-               Loc.F("ImportWizard.Channels2", ImportResult.ImportedChannels) +
-               Loc.F("ImportWizard.SummaryPlaylists", ImportResult.ImportedPlaylists) +
-               Loc.F("ImportWizard.SummaryFolders", ImportResult.ImportedFolders) +
-               Loc.F("ImportWizard.SummaryVideos", ImportResult.ImportedVideos) + customDestinations + ")";
+        return Loc.Together(Loc.F("ImportWizard.ItemsImported", ImportResult.TotalImported),
+            Loc.F("ImportWizard.Channels2", ImportResult.ImportedChannels),
+            Loc.F("ImportWizard.SummaryPlaylists", ImportResult.ImportedPlaylists),
+            Loc.F("ImportWizard.SummaryFolders", ImportResult.ImportedFolders),
+            Loc.F("ImportWizard.SummaryVideos", ImportResult.ImportedVideos), customDestinations, ")");
     }
 
     private static string GetDefaultTartubeDownloadsPath()

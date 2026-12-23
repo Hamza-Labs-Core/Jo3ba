@@ -16,7 +16,7 @@ public partial class SettingsViewModel
     // ===== Internet shortcut (DL50) =====
 
     /// <summary>None, for this system, .url, .webloc, .desktop: in the order of <see cref="InternetShortcut"/>.</summary>
-    public IReadOnlyList<string> InternetShortcutChoices { get; } =
+    public IReadOnlyList<ShownLabel> InternetShortcutChoices { get; } =
     [
         Loc.T("Settings.Downloads.ShortcutNone"), Loc.T("Settings.Downloads.ShortcutForThisSystem"),
         Loc.T("Settings.Downloads.ShortcutUrl"), Loc.T("Settings.Downloads.ShortcutWebloc"), Loc.T("Settings.Downloads.ShortcutDesktop")
@@ -39,7 +39,7 @@ public partial class SettingsViewModel
     // ===== Download archive (DL32) =====
 
     /// <summary>One file, one beside the videos: in the order of <see cref="ArchivePlace"/>.</summary>
-    public IReadOnlyList<string> ArchivePlaceChoices { get; } =
+    public IReadOnlyList<ShownLabel> ArchivePlaceChoices { get; } =
         [Loc.T("Settings.Downloads.ArchiveOneFile"), Loc.T("Settings.Downloads.ArchiveBesideVideos")];
 
     public int ArchivePlaceIndex
@@ -62,7 +62,7 @@ public partial class SettingsViewModel
     // ===== Audio tracks of a video with several languages =====
 
     /// <summary>One track, every language, chosen languages: in the order of <see cref="AudioTrackChoice"/>.</summary>
-    public IReadOnlyList<string> AudioTrackChoices { get; } =
+    public IReadOnlyList<ShownLabel> AudioTrackChoices { get; } =
     [
         Loc.T("Settings.Downloads.AudioTracksBest"), Loc.T("Settings.Downloads.AudioTracksAll"), Loc.T("Settings.Downloads.AudioTracksLanguages")
     ];
@@ -88,7 +88,7 @@ public partial class SettingsViewModel
     // ===== Keyring of the browser's cookies (Linux) =====
 
     /// <summary>"Automatic", then the keyrings yt-dlp knows (<see cref="DownloadSettings.Keyrings"/>).</summary>
-    public IReadOnlyList<string> CookieKeyringChoices { get; } =
+    public IReadOnlyList<ShownLabel> CookieKeyringChoices { get; } =
         [Loc.T("Settings.Network.KeyringAutomatic"), "Basic text", "GNOME Keyring", "KWallet", "KWallet 5", "KWallet 6"];
 
     public int CookieKeyringIndex
@@ -123,7 +123,7 @@ public partial class SettingsViewModel
     // ===== JavaScript runtime (DL57) =====
 
     /// <summary>Automatic, Deno, Node.js, Bun, QuickJS: in the order of <see cref="JavaScriptRuntime"/>.</summary>
-    public IReadOnlyList<string> JavaScriptRuntimeChoices { get; } =
+    public IReadOnlyList<ShownLabel> JavaScriptRuntimeChoices { get; } =
         [Loc.T("Settings.Tools.JavaScriptRuntimeAutomatic"), "Deno", "Node.js", "Bun", "QuickJS"];
 
     public int JavaScriptRuntimeIndex

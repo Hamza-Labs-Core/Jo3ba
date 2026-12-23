@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>A sound of the livestream alarm as its list shows it.</summary>
-public sealed record AlarmSoundOption(LivestreamAlarmSound Sound, string Label)
+public sealed record AlarmSoundOption(LivestreamAlarmSound Sound, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
@@ -18,8 +18,9 @@ public sealed record AlarmSoundOption(LivestreamAlarmSound Sound, string Label)
 /// The choices of Settings → Subscriptions → Livestreams that are combo boxes, written straight into the livestream settings that
 /// are saved with Save. Checkboxes and numbers bind to the settings themselves.
 /// </summary>
-public partial class LivestreamOptions : ObservableObject
+public partial class LivestreamOptions : ShownObject
 {
+    // The values of the two lists below; what the lists show is translated
     public const string RecordOffLabel = "Off";
     public const string RecordAutoDownloadLabel = "Only channels with auto-download on";
     public const string RecordAllLabel = "All channels";
@@ -77,9 +78,17 @@ public partial class LivestreamOptions : ObservableObject
         alarm?.PlayChosen(_settings);
     }
 
-    public static IReadOnlyList<string> AutoRecordModes { get; } = [RecordOffLabel, RecordAutoDownloadLabel, RecordAllLabel];
+    public static IReadOnlyList<FormChoice<string>> AutoRecordModes { get; } =
+    [
+        new(RecordOffLabel, Loc.T("Library.OffForThisStream")), new(RecordAutoDownloadLabel, Loc.T("Settings.Subscriptions.RecordAutoDownload")),
+        new(RecordAllLabel, Loc.T("Settings.Subscriptions.RecordAll"))
+    ];
 
-    public static IReadOnlyList<string> EndActions { get; } = [EndAutomaticLabel, EndNothingLabel, EndDownloadLabel, EndInterruptedLabel];
+    public static IReadOnlyList<FormChoice<string>> EndActions { get; } =
+    [
+        new(EndAutomaticLabel, Loc.T("Settings.Subscriptions.EndAutomatic")), new(EndNothingLabel, Loc.T("Settings.Subscriptions.EndNothing")),
+        new(EndDownloadLabel, Loc.T("Settings.Subscriptions.EndDownload")), new(EndInterruptedLabel, Loc.T("Settings.Subscriptions.EndInterrupted"))
+    ];
 
     /// <summary>"Record automatically when a stream starts", as shown in its combo box.</summary>
     public string SelectedAutoRecordMode

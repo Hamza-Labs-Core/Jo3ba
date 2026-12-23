@@ -26,7 +26,7 @@ public sealed record LivestreamCheckResult(int Watched, int WentLive, int Ended,
             if (GaveUp > 0) parts.Add(Loc.F("LivestreamCheck.NoLongerWatched", GaveUp));
             if (Queued > 0) parts.Add(Loc.F("LivestreamCheck.QueuedForDownload", Queued));
             if (Failed > 0) parts.Add(Loc.F("LivestreamCheck.CouldNotBeChecked", Failed));
-            return Loc.F("LivestreamCheck.Summary", string.Join(", ", parts));
+            return Loc.F("LivestreamCheck.Summary", Loc.Join(", ", parts));
         }
     }
 }

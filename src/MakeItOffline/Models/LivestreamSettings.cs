@@ -54,7 +54,7 @@ public enum LivestreamAlarmSound
 /// <summary>
 /// Settings → Subscriptions → Livestreams: watching upcoming and live streams, notifications and recording.
 /// </summary>
-public partial class LivestreamSettings : ObservableObject
+public partial class LivestreamSettings : ShownObject
 {
     public const int DefaultCheckIntervalMinutes = 5;
     public const int DefaultGiveUpHours = 24;

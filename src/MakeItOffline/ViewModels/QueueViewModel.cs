@@ -33,7 +33,7 @@ public partial class QueueViewModel : ViewModelBase
     private readonly AppSettings? _settings;
     private readonly ProfilesService? _profilesService;
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
 
     /// <summary>"Use settings (no profile)" and every download profile, loaded each time Add URL opens.</summary>
     [ObservableProperty]
@@ -428,7 +428,7 @@ public partial class QueueViewModel : ViewModelBase
 
             foreach (var item in QueueItems.Where(i => i.Status == DownloadStatus.Failed))
             {
-                var title = string.IsNullOrWhiteSpace(item.Title) || DownloadItem.IsPlaceholderTitle(item.Title)
+                var title = DownloadItem.IsPlaceholderTitle(item.Title)
                     ? item.Url
                     : item.Title;
                 var message = string.IsNullOrWhiteSpace(item.ErrorMessage)
@@ -1096,7 +1096,7 @@ public partial class QueueViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "ShowDownloadTerminal", item.QueueId, Attempt = attempt.Number, attempt.RunId });
 
-        var title = item.Attempts.Count > 1 ? Loc.F("Queue.TitleAttempt", item.Title, attempt.Number) : item.Title;
+        var title = item.Attempts.Count > 1 ? Loc.F("Queue.TitleAttempt", item.ShownTitle, attempt.Number) : item.ShownTitle;
         TerminalState.ShowRun(attempt.RunId, TerminalOwner.For(item), title, attempt.GetOutput(),
             (attempt.Outcome ?? item.Status) == DownloadStatus.Failed);
         DetailsItem = null;

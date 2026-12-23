@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Services;
@@ -11,7 +12,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A row of "Reset names from metadata": ticked ones are renamed, to the name in the box.</summary>
-public partial class NameResetRow : ObservableObject
+public partial class NameResetRow : ShownObject
 {
     public NameResetRow(NameResetProposal proposal)
     {
@@ -37,7 +38,7 @@ public partial class NameResetRow : ObservableObject
 }
 
 /// <summary>A row of the URL search and replace preview.</summary>
-public partial class UrlReplaceRow : ObservableObject
+public partial class UrlReplaceRow : ShownObject
 {
     public UrlReplaceRow(SourceUrlChange change)
     {

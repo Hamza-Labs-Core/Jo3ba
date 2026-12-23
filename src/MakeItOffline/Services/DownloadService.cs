@@ -2139,7 +2139,7 @@ public partial class DownloadService
     internal static string AttemptHeader(DownloadItem item, DownloadAttempt? attempt, string? route)
     {
         var id = DuplicateDetectionService.VideoIdOf(item.Url) ?? item.Url;
-        var title = string.IsNullOrWhiteSpace(item.Title) || DownloadItem.IsPlaceholderTitle(item.Title) ? id : item.Title;
+        var title = DownloadItem.IsPlaceholderTitle(item.Title) ? id : item.Title;
         return $"=== {title} [{id}] · attempt {attempt?.Number ?? 1} · route {route ?? VpnRoutes.Direct} ===";
     }
 
@@ -4231,9 +4231,7 @@ public partial class DownloadService
     /// </summary>
     internal static string GetInitialTerminalTitle(DownloadItem item)
     {
-        if (!string.IsNullOrWhiteSpace(item.Title) &&
-            !item.Title.Equals("Loading...", StringComparison.OrdinalIgnoreCase) &&
-            !item.Title.Equals("Fetching video info...", StringComparison.OrdinalIgnoreCase))
+        if (!DownloadItem.IsPlaceholderTitle(item.Title))
         {
             return item.Title;
         }

@@ -68,7 +68,7 @@ public sealed class FoundVideoQueuer
         if (videos.Length == 0)
         {
             if (streams > 0)
-                await _onUi(() => entry.Description = Loc.F("Queue.QueuedOfVideos", 0, 0) + WaitingText(streams)).ConfigureAwait(false);
+                await _onUi(() => entry.Description = Loc.Together(Loc.F("Queue.QueuedOfVideos", 0, 0), WaitingText(streams))).ConfigureAwait(false);
             return new QueuedVideos(0, 0, null);
         }
 
@@ -151,8 +151,8 @@ public sealed class FoundVideoQueuer
             if (describe)
                 entry.Description = batch.Stop?.Message
                     ?? (limits.HasStopLimits
-                        ? Loc.F("Queue.QueuedStopsAfter", batch.Queued, total, limits.Describe()) + WaitingText(waitingStreams)
-                        : Loc.F("Queue.QueuedOfVideos", batch.Queued, total) + WaitingText(waitingStreams));
+                        ? Loc.Together(Loc.F("Queue.QueuedStopsAfter", batch.Queued, total, limits.Describe()), WaitingText(waitingStreams))
+                        : Loc.Together(Loc.F("Queue.QueuedOfVideos", batch.Queued, total), WaitingText(waitingStreams)));
         }).ConfigureAwait(false);
         if (batch.Stop is { } already)
             await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
@@ -196,7 +196,7 @@ public sealed class FoundVideoQueuer
         }
 
         if (describe)
-            await _onUi(() => entry.Description = Loc.F("Queue.QueuedOfVideos", added, urls.Length) + WaitingText(waitingStreams)).ConfigureAwait(false);
+            await _onUi(() => entry.Description = Loc.Together(Loc.F("Queue.QueuedOfVideos", added, urls.Length), WaitingText(waitingStreams))).ConfigureAwait(false);
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload,
             new { AddedCount = added, TotalCount = urls.Length, Operation = entry.OperationType, entry.Title, entry.VpnRoute });
         return added;

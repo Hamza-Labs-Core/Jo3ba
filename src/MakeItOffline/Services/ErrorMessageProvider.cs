@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MakeItOffline.Avalonia.Exceptions;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -9,7 +10,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public static class ErrorMessageProvider
 {
-    private static readonly Dictionary<string, ErrorMessageInfo> _errorMessages = new()
+    private static Dictionary<string, ErrorMessageInfo> Messages() => new()
     {
         ["DOWNLOAD_NetworkError"] = new(
             Loc.T("ErrorMessageProvider.ConnectionFailed"),
@@ -69,7 +70,7 @@ public static class ErrorMessageProvider
 
     public static ErrorMessageInfo GetMessageInfo(string errorCode)
     {
-        return _errorMessages.TryGetValue(errorCode, out var info)
+        return Messages().TryGetValue(errorCode, out var info)
             ? info
             : new ErrorMessageInfo(
                 Loc.T("Common.Error"),
@@ -77,29 +78,28 @@ public static class ErrorMessageProvider
                 Loc.T("ErrorMessageProvider.TryAgainRestartTheApplication"));
     }
 
-    /// <summary>
-    /// The message a failed download shows: yt-dlp's own words, plus what to do when the cause is one the user
-    /// can fix here (an outdated yt-dlp: press Update yt-dlp).
-    /// </summary>
-    // The English words, which a message saved in any language keeps
-    private const string EnglishNeedsLoginText = "This site needs a login. Press Add login to save one, then retry.";
-    private const string EnglishUpdateHint = "Update yt-dlp";
-
     /// <summary>What a failed download that needs a login says; the queue row and the toast offer Add login.</summary>
     public static string NeedsLoginText => Loc.T("ErrorMessageProvider.ThisSiteNeedsALoginPress");
 
     /// <summary>Whether the message ends in a hint, in the language it was written in.</summary>
-    private static bool HasHint(string message, string english, string key) =>
-        message.Contains(english, StringComparison.Ordinal) || message.Contains(Loc.T(key), StringComparison.Ordinal);
+    private static bool HasHint(string message, string key) =>
+        LocalizationService.InEveryLanguage(key).Any(hint => message.Contains(hint.Trim(), StringComparison.Ordinal));
 
+    /// <summary>
+    /// The message a failed download shows: yt-dlp's own words, plus what to do when the cause is one the user
+    /// can fix here (an outdated yt-dlp: press Update yt-dlp).
+    /// </summary>
     public static string DescribeYtDlpFailure(YtDlpErrorType errorType, string message)
     {
         if (errorType == YtDlpErrorType.AuthRequired)
-            return HasHint(message, EnglishNeedsLoginText, "ErrorMessageProvider.ThisSiteNeedsALoginPress") ? message : message + "\n" + NeedsLoginText;
-        if (errorType != YtDlpErrorType.OutdatedYtDlp || message.Contains(EnglishUpdateHint, StringComparison.Ordinal))
+            return HasHint(message, "ErrorMessageProvider.ThisSiteNeedsALoginPress")
+                ? message
+                : Loc.Text($"{message}\n{NeedsLoginText}");
+        if (errorType != YtDlpErrorType.OutdatedYtDlp || message.Contains("Update yt-dlp", StringComparison.Ordinal)
+            || HasHint(message, "ErrorMessageProvider.PressUpdateYtDlpInSettings"))
             return message;
         var info = GetMessageInfo("DOWNLOAD_OutdatedYtDlp");
-        return message + "\n" + info.Message + Loc.T("ErrorMessageProvider.PressUpdateYtDlpInSettings");
+        return Loc.Text($"{message}\n{info.Message}{Loc.T("ErrorMessageProvider.PressUpdateYtDlpInSettings")}");
     }
 
     public static ErrorMessageInfo GetMessageInfo(MakeItOfflineException exception)

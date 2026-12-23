@@ -367,8 +367,9 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
             ProgressMessage = Loc.T("TranslateSubtitleDialog.TranslationComplete");
             IsComplete = true;
 
-            SuccessMessage = Loc.F("TranslateSubtitleDialog.SuccessfullyTranslatedOfFiles", result.SuccessCount, result.Results.Count) +
-                           Loc.F("TranslateSubtitleDialog.TotalCost", result.TotalEstimatedCost);
+            SuccessMessage = Loc.Together(
+                Loc.F("TranslateSubtitleDialog.SuccessfullyTranslatedOfFiles", result.SuccessCount, result.Results.Count),
+                Loc.F("TranslateSubtitleDialog.TotalCost", result.TotalEstimatedCost));
 
             _logger?.LogInformation(
                 "Translation complete: {Success}/{Total} successful, ${Cost:F2}",

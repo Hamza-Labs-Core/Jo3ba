@@ -5,13 +5,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A line of the rename preview: the file's name now and the one it gets. A rename can be left out.</summary>
-public sealed partial class FileNameRefreshRow : ObservableObject
+public sealed partial class FileNameRefreshRow : ShownObject
 {
     public FileNameRefreshRow(FileNameRefreshItem item)
     {
@@ -41,7 +42,7 @@ public sealed partial class FileNameRefreshRow : ObservableObject
 /// out; Rename gives the rest their new names (with their thumbnails, info files and subtitles), and Undo puts them
 /// back while the window is open.
 /// </summary>
-public sealed partial class FileNameRefreshViewModel : ObservableObject
+public sealed partial class FileNameRefreshViewModel : ShownObject
 {
     private readonly FileNameRefresh _refresh;
     private readonly FileScanScope _scope;
@@ -162,7 +163,7 @@ public sealed partial class FileNameRefreshViewModel : ObservableObject
                 Rows.Remove(row);
             StatusText = result.Problems.Count == 0
                 ? Loc.F("FileNameRefresh.Renamed", result.Done.Count)
-                : Loc.F("FileNameRefresh.RenamedSomeKept", result.Done.Count, chosen.Count, string.Join("\n", result.Problems));
+                : Loc.F("FileNameRefresh.RenamedSomeKept", result.Done.Count, chosen.Count, Loc.Join("\n", result.Problems));
             if (result.Done.Count > 0)
                 LibraryChanged?.Invoke();
         }
@@ -195,7 +196,7 @@ public sealed partial class FileNameRefreshViewModel : ObservableObject
             CanUndo = false;
             StatusText = result.Problems.Count == 0
                 ? Loc.F("FileNameRefresh.Undone", result.Done.Count)
-                : Loc.F("FileNameRefresh.UndoneSomeKept", result.Done.Count, done.Count, string.Join("\n", result.Problems));
+                : Loc.F("FileNameRefresh.UndoneSomeKept", result.Done.Count, done.Count, Loc.Join("\n", result.Problems));
             LibraryChanged?.Invoke();
         }
         catch (Exception ex)

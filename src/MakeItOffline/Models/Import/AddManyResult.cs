@@ -84,8 +84,8 @@ public sealed class AddManyResult
             if (AlreadySubscribed > 0) parts.Add(Loc.F("AddMany.AlreadySubscribed", AlreadySubscribed));
             if (Invalid > 0) parts.Add(Loc.F("AddMany.NotAValidURL", Invalid));
             if (Count(AddOutcome.Failed) > 0) parts.Add(Loc.F("AddMany.Failed", Count(AddOutcome.Failed)));
-            var summary = parts.Count == 0 ? Loc.T("AddMany.NothingAdded") : string.Join(", ", parts);
-            return WasCancelled ? summary + Loc.T("AddMany.Stopped") : summary;
+            var summary = parts.Count == 0 ? Loc.T("AddMany.NothingAdded") : Loc.Join(", ", parts);
+            return WasCancelled ? Loc.Together(summary, Loc.T("AddMany.Stopped")) : summary;
         }
     }
 

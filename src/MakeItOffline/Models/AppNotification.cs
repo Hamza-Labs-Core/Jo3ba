@@ -7,7 +7,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Represents a notification to be displayed to the user
 /// </summary>
-public partial class AppNotification : ObservableObject
+public partial class AppNotification : ShownObject
 {
     /// <summary>
     /// Unique identifier for this notification

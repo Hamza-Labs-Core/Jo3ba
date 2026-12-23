@@ -6,7 +6,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>One page of Settings in the navigation list.</summary>
-public partial class SettingsCategory : ObservableObject
+public partial class SettingsCategory : ShownObject
 {
     public SettingsCategory(SettingsSection section, string title, string description, string iconPath)
     {

@@ -359,7 +359,7 @@ public class InitializationServiceTests : IDisposable
         // Errors carry Copy / Copy log / Open log folder, and also show as an OS notification when allowed
         shown.Should().OnlyContain(n => n.Type == NotificationType.Error && n.HasLogActions && n.Details != null);
         shown[0].Title.Should().Be("Restore Failed");
-        shown[0].Message.Should().Contain("your library was not changed").And.Contain("Settings → Backups");
+        shown[0].Message.Should().Contain("your library was not changed").And.Contain("Settings → Library & storage");
         shown[1].Title.Should().Be("Backup Failed");
     }
 

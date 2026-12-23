@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Common;
 using MakeItOffline.Avalonia.Models.Import;
 using Microsoft.Extensions.Logging;
@@ -12,7 +13,7 @@ namespace MakeItOffline.Avalonia.Services.Import;
 /// Service for managing background import operations independently of UI windows
 /// Allows import to continue while UI is hidden or closed
 /// </summary>
-public partial class BackgroundImportService : ObservableObject
+public partial class BackgroundImportService : ShownObject
 {
     private readonly TartubeImportCoordinator _coordinator;
     private readonly ILogger<BackgroundImportService>? _logger;

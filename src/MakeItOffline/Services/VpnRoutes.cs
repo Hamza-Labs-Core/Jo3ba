@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MakeItOffline.Avalonia.Models;
 using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -9,11 +10,21 @@ internal sealed record VpnRouteEndpoint(string Name, string Endpoint);
 
 internal static class VpnRoutes
 {
+    // Values, compared and saved; DescribeChoice is what is shown
     public const string Default = "App default";
     public const string Direct = "Direct";
 
-    public static List<string> Choices(string? configuration) =>
-        [Default, Direct, .. Read(configuration).Select(route => route.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
+    public static List<FormChoice<string>> Choices(string? configuration) =>
+        [.. new[] { Default, Direct }.Concat(Read(configuration).Select(route => route.Name).Distinct(StringComparer.OrdinalIgnoreCase))
+            .Select(route => new FormChoice<string>(route, DescribeChoice(route)))];
+
+    /// <summary>A route as the window names it: "App default" and "Direct" in the interface language, a server by its name.</summary>
+    public static string DescribeChoice(string? route) => route switch
+    {
+        null or "" or Default => Loc.T("VpnRoutes.Default"),
+        Direct => Loc.T("ChannelPlaylist.Direct"),
+        _ => route
+    };
 
     /// <summary>The imported servers, as lines of the gateway list ("name=address").</summary>
     public static string ManagedGateways(Models.AppSettings settings) =>

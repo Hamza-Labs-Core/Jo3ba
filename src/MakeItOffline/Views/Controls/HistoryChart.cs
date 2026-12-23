@@ -47,6 +47,9 @@ public sealed class HistoryChart : Control
         AffectsRender<HistoryChart>(BucketsProperty, ShowsSizeProperty, IsLineProperty, BarBrushProperty, HighlightBrushProperty, AxisBrushProperty, TextBrushProperty);
     }
 
+    // The labels are drawn, not bound
+    public HistoryChart() => ShownText.Follow(this, InvalidateVisual);
+
     public IReadOnlyList<HistoryBucket>? Buckets
     {
         get => GetValue(BucketsProperty);

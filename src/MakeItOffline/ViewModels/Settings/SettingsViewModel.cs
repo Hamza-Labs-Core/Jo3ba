@@ -14,7 +14,7 @@ namespace MakeItOffline.Avalonia.ViewModels.Settings;
 /// A browser yt-dlp can read cookies from, as the Settings list shows it. <see cref="Note"/> says whether it was
 /// found on this computer.
 /// </summary>
-public sealed record CookieBrowserOption(string Id, string Label, string Note = "")
+public sealed record CookieBrowserOption(string Id, string Label, string Note = "") : ShownRecord
 {
     public bool HasNote => Note.Length > 0;
 
@@ -22,37 +22,37 @@ public sealed record CookieBrowserOption(string Id, string Label, string Note = 
 }
 
 /// <summary>A browser profile as the Settings list shows it. An empty <see cref="Id"/> is the browser's default profile.</summary>
-public sealed record BrowserProfileOption(string Id, string Label)
+public sealed record BrowserProfileOption(string Id, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>A proxy kind as the Settings list shows it.</summary>
-public sealed record ProxyTypeOption(ProxyType Type, string Label)
+public sealed record ProxyTypeOption(ProxyType Type, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>How downloads use proxies, as the Settings list shows it: one proxy, or the list in turn.</summary>
-public sealed record ProxyModeOption(bool UseList, string Label)
+public sealed record ProxyModeOption(bool UseList, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>An IP version choice as the Settings list shows it.</summary>
-public sealed record IpVersionOption(IpVersion Version, string Label)
+public sealed record IpVersionOption(IpVersion Version, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>A choice of days for the timed limits, as the Settings list shows it.</summary>
-public sealed record TimedLimitDaysOption(TimedLimitDays Days, string Label)
+public sealed record TimedLimitDaysOption(TimedLimitDays Days, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>A geo-restriction choice as the Settings list shows it.</summary>
-public sealed record GeoBypassOption(GeoBypassMode Mode, string Label)
+public sealed record GeoBypassOption(GeoBypassMode Mode, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
@@ -164,14 +164,6 @@ public partial class SettingsViewModel : ViewModelBase
             // Choosing a page leaves the search, to show the whole page
             SearchText = string.Empty;
         }
-    }
-
-    internal void ApplyLanguage(ILocalizationService localization)
-    {
-        foreach (var category in Categories)
-            category.Title = localization["Settings." + category.Section];
-        OnPropertyChanged(nameof(SelectedTitle));
-        OnPropertyChanged(nameof(ProxyListSummary));
     }
 
     public string SelectedTitle => SelectedCategory?.Title ?? string.Empty;
@@ -443,11 +435,11 @@ public partial class SettingsViewModel : ViewModelBase
     // ===== Playback (General) =====
 
     /// <summary>The choices of "Play videos with", in the order of <see cref="VideoPlayerChoice"/>.</summary>
-    public IReadOnlyList<string> PlayerChoices { get; } =
+    public IReadOnlyList<ShownLabel> PlayerChoices { get; } =
         [Loc.T("General.PlayerBuiltIn"), Loc.T("General.PlayerSystemDefault"), Loc.T("General.PlayerAnotherProgram")];
 
     /// <summary>What plays videos, as the text shown in "Play videos with".</summary>
-    public string PlayerChoice
+    public ShownLabel PlayerChoice
     {
         get
         {
@@ -466,14 +458,14 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>The choices of "Card size", in the order of <see cref="CardSize"/> (LI27).</summary>
-    public IReadOnlyList<string> CardSizeChoices { get; } =
+    public IReadOnlyList<ShownLabel> CardSizeChoices { get; } =
     [
         Loc.T("Settings.General.CardSizeTiny"), Loc.T("Settings.General.CardSizeSmall"), Loc.T("Settings.General.CardSizeMedium"),
         Loc.T("Settings.General.CardSizeLarge"), Loc.T("Settings.General.CardSizeEnormous")
     ];
 
     /// <summary>The gallery's card size, as the text shown in "Card size".</summary>
-    public string CardSizeChoice
+    public ShownLabel CardSizeChoice
     {
         get
         {
@@ -554,8 +546,17 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     private bool _editingCustomPath;
-    public IReadOnlyList<string> DownloaderChoices { get; } = [Loc.T("Settings.BuiltInYtDlp"), "aria2c", "streamlink", "ffmpeg", "Custom"];
 
+    /// <summary>The value of <see cref="DownloaderChoice"/> for yt-dlp's own downloader.</summary>
+    public const string BuiltInDownloader = "native";
+
+    public IReadOnlyList<FormChoice<string>> DownloaderChoices { get; } =
+    [
+        new(BuiltInDownloader, Loc.T("Settings.BuiltInYtDlp")), new("aria2c", "aria2c"), new("streamlink", "streamlink"),
+        new("ffmpeg", "ffmpeg"), new("Custom", Loc.T("Settings.Downloads.DownloaderCustom"))
+    ];
+
+    /// <summary>The value of the chosen one of <see cref="DownloaderChoices"/>.</summary>
     public string DownloaderChoice
     {
         get
@@ -563,7 +564,7 @@ public partial class SettingsViewModel : ViewModelBase
             if (_editingCustomPath) return "Custom";
             return Settings.Download.ExternalDownloader?.Trim().ToLowerInvariant() switch
             {
-                null or "" or "native" => DownloaderChoices[0],
+                null or "" or BuiltInDownloader => BuiltInDownloader,
                 "aria2c" => "aria2c",
                 "streamlink" => "streamlink",
                 "ffmpeg" => "ffmpeg",
@@ -574,13 +575,13 @@ public partial class SettingsViewModel : ViewModelBase
         {
             if (value == null || value == DownloaderChoice) return;
             _editingCustomPath = value == "Custom";
-            Settings.Download.ExternalDownloader = value == DownloaderChoices[0] || _editingCustomPath ? null : value;
+            Settings.Download.ExternalDownloader = value == BuiltInDownloader || _editingCustomPath ? null : value;
             Settings.Download.ExternalDownloaderArgs = null;
             RefreshDownloader();
         }
     }
 
-    public bool HasDownloader => DownloaderChoice != DownloaderChoices[0];
+    public bool HasDownloader => DownloaderChoice != BuiltInDownloader;
     public bool CanBrowseDownloader => HasDownloader && DownloaderChoice != "ffmpeg";
 
     public string? DownloaderPath
@@ -645,7 +646,7 @@ public partial class SettingsViewModel : ViewModelBase
     // ===== Saved with each video: where the files end up, and errors and warnings to ignore =====
 
     /// <summary>Next to the video, in a sub-folder, or deleted after the download (see <see cref="CompanionPlacement"/>).</summary>
-    public IReadOnlyList<string> CompanionPlacementChoices { get; } =
+    public IReadOnlyList<ShownLabel> CompanionPlacementChoices { get; } =
         [Loc.T("Settings.Downloads.PlacementNextToVideo"), Loc.T("Settings.Downloads.PlacementSubFolder"), Loc.T("Settings.Downloads.PlacementDelete")];
 
     public int ThumbnailPlacementIndex
@@ -717,7 +718,7 @@ public partial class SettingsViewModel : ViewModelBase
     // ===== Library & storage: clips =====
 
     /// <summary>In the order of <see cref="ClipNameFormat"/>.</summary>
-    public IReadOnlyList<string> ClipNameChoices { get; } =
+    public IReadOnlyList<ShownLabel> ClipNameChoices { get; } =
     [
         Loc.T("Settings.Library.ClipNameNumberTitle"), Loc.T("Settings.Library.ClipNameNumber"), Loc.T("Settings.Library.ClipNameTitle"),
         Loc.T("Settings.Library.ClipNameTitleNumber"), Loc.T("Settings.Library.ClipNameVideoNumber"), Loc.T("Settings.Library.ClipNameVideoTitle"),
@@ -738,7 +739,7 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>In the order of <see cref="FileMatchMethod"/>.</summary>
-    public IReadOnlyList<string> FileMatchChoices { get; } =
+    public IReadOnlyList<ShownLabel> FileMatchChoices { get; } =
     [
         Loc.T("Settings.Library.FileMatchAutomatic"), Loc.T("Settings.Library.FileMatchExact"),
         Loc.T("Settings.Library.FileMatchFirst"), Loc.T("Settings.Library.FileMatchIgnoreLast")
@@ -758,7 +759,7 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>In the order of <see cref="ClipDestination"/>.</summary>
-    public IReadOnlyList<string> ClipDestinationChoices { get; } =
+    public IReadOnlyList<ShownLabel> ClipDestinationChoices { get; } =
     [
         Loc.T("Settings.Library.ClipPlaceFolderBeside"), Loc.T("Settings.Library.ClipPlaceWithVideo"),
         Loc.T("Settings.Library.ClipPlaceShared"), Loc.T("Settings.Library.ClipPlaceSharedPerVideo")
@@ -905,7 +906,7 @@ public partial class SettingsViewModel : ViewModelBase
             {
                 return DetectedBrowsers.Count == 0
                     ? Loc.T("Settings.NoSupportedBrowserWasFound")
-                    : Loc.F("Settings.FoundOnThisComputer", string.Join(", ", DetectedBrowsers.Select(b => b.Name)));
+                    : Loc.F("Settings.FoundOnThisComputer", Loc.Join(", ", DetectedBrowsers.Select(b => b.Name)));
             }
 
             var found = FoundBrowser(choice.Id);
@@ -913,8 +914,7 @@ public partial class SettingsViewModel : ViewModelBase
                 return Loc.F("Settings.WasNotFoundOnThisComputer", choice.Label);
             if (found.IsChromiumBased && OperatingSystem.IsWindows())
             {
-                return Loc.F("Settings.OnWindowsEncryptsItsCookies", choice.Label) +
-                       Loc.T("Settings.IfVideosStillAskYou");
+                return Loc.Together(Loc.F("Settings.OnWindowsEncryptsItsCookies", choice.Label), Loc.T("Settings.IfVideosStillAskYou"));
             }
 
             return null;
@@ -1126,11 +1126,16 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    public static IReadOnlyList<string> LogLevels { get; } = ["Debug", "Information", "Warning", "Error"];
+    /// <summary>The log levels: the value is what is saved.</summary>
+    public static IReadOnlyList<FormChoice<string>> LogLevels { get; } =
+    [
+        new("Debug", Loc.T("Settings.Advanced.LogLevelDebug")), new("Information", Loc.T("Settings.Advanced.LogLevelInformation")),
+        new("Warning", Loc.T("Settings.Advanced.LogLevelWarning")), new("Error", Loc.T("Common.Error"))
+    ];
 
     public string SelectedLogLevel
     {
-        get => LogLevels.FirstOrDefault(l => string.Equals(l, Settings.LogLevel, StringComparison.OrdinalIgnoreCase)) ?? "Information";
+        get => LogLevels.FirstOrDefault(l => string.Equals(l.Value, Settings.LogLevel, StringComparison.OrdinalIgnoreCase))?.Value ?? "Information";
         set
         {
             if (string.IsNullOrEmpty(value) || value == Settings.LogLevel)
@@ -1148,8 +1153,8 @@ public partial class SettingsViewModel : ViewModelBase
     public string BandwidthLimitText => FormatSpeed(Settings.Bandwidth.LimitKbps);
 
     public static string FormatSpeed(int kilobytesPerSecond) => kilobytesPerSecond >= 1024
-        ? string.Format(Loc.Culture, "= {0:0.#} MB/s", kilobytesPerSecond / 1024.0)
-        : string.Format(Loc.Culture, "= {0} KB/s", kilobytesPerSecond);
+        ? Loc.Text($"= {kilobytesPerSecond / 1024.0:0.#} MB/s")
+        : Loc.Text($"= {kilobytesPerSecond} KB/s");
 
     /// <summary>Set the speed limit to one of the quick choices, in KB/s.</summary>
     [RelayCommand]

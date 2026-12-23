@@ -6,7 +6,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Splunk HTTP Event Collector (HEC) configuration settings
 /// </summary>
-public partial class SplunkSettings : ObservableObject
+public partial class SplunkSettings : ShownObject
 {
     /// <summary>
     /// Enable Splunk logging

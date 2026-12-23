@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -509,25 +510,25 @@ public class ConversionService : IConversionService
     /// <summary>
     /// Parse bitrate string to bits per second
     /// </summary>
-    private long ParseBitrate(string bitrate)
+    internal static long ParseBitrate(string bitrate)
     {
-        var trimmed = bitrate.Trim().ToLower();
+        var trimmed = bitrate.Trim().ToLowerInvariant();
 
         if (trimmed.EndsWith("m"))
         {
-            if (double.TryParse(trimmed.TrimEnd('m'), out var megabits))
+            if (double.TryParse(trimmed.TrimEnd('m'), NumberStyles.Float, CultureInfo.InvariantCulture, out var megabits))
             {
                 return (long)(megabits * 1_000_000);
             }
         }
         else if (trimmed.EndsWith("k"))
         {
-            if (double.TryParse(trimmed.TrimEnd('k'), out var kilobits))
+            if (double.TryParse(trimmed.TrimEnd('k'), NumberStyles.Float, CultureInfo.InvariantCulture, out var kilobits))
             {
                 return (long)(kilobits * 1_000);
             }
         }
-        else if (long.TryParse(trimmed, out var bits))
+        else if (long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bits))
         {
             return bits;
         }

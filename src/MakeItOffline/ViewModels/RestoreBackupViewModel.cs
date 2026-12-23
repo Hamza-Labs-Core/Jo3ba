@@ -60,8 +60,9 @@ public partial class RestoreBackupViewModel : ViewModelBase
     public bool IsChoosing => !IsConfirming;
 
     public string ConfirmText =>
-        Loc.T("RestoreBackup.ThisReplacesTheWholeLibrary") +
-        Loc.F("RestoreBackup.FileNameChangesMade", Path.GetFileName(ChosenPath));
+        Loc.Together(
+            Loc.T("RestoreBackup.ThisReplacesTheWholeLibrary"),
+            Loc.F("RestoreBackup.FileNameChangesMade", Path.GetFileName(ChosenPath)));
 
     /// <summary>Asks the window to close.</summary>
     public event Action? CloseRequested;

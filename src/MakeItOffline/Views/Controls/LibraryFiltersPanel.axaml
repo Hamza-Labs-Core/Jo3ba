@@ -150,7 +150,7 @@
         <ComboBox AutomationProperties.Name="{DynamicResource Loc.LibraryFiltersPanel.NearDateField}"
                   Width="130"
                   ItemsSource="{Binding NearDateFieldChoices}"
-                  SelectedItem="{Binding NearDateField}" />
+                  SelectedValue="{Binding NearDateField}" SelectedValueBinding="{Binding Value}" />
       </StackPanel>
       <Button Content="{DynamicResource Loc.LibraryFiltersPanel.FindNearDate}"
               VerticalAlignment="Bottom"

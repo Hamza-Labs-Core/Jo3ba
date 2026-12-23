@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Services;
@@ -12,7 +13,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A line of the Tidy files preview; a change can be left out before applying.</summary>
-public sealed partial class TidyRow : ObservableObject
+public sealed partial class TidyRow : ShownObject
 {
     public TidyRow(TidyItem item)
     {
@@ -48,7 +49,7 @@ public sealed partial class TidyRow : ObservableObject
 /// Library → Tools → Tidy files (LI24): choose what to check and what to do with the files saved with the videos,
 /// scan for a preview, leave out any change, then apply the rest.
 /// </summary>
-public sealed partial class TidyViewModel : ObservableObject
+public sealed partial class TidyViewModel : ShownObject
 {
     private readonly LibraryTidyService _tidy;
     private readonly ILoggerService _logger = LoggerService.ForContext<TidyViewModel>();
@@ -73,7 +74,7 @@ public sealed partial class TidyViewModel : ObservableObject
     }
 
     /// <summary>The choices for each kind of file, in the order of <see cref="TidyFileAction"/>.</summary>
-    public IReadOnlyList<string> ActionChoices { get; }
+    public IReadOnlyList<ShownLabel> ActionChoices { get; }
 
     /// <summary>ffprobe is there: the playable check can be chosen. Without it the check is off and the window says why.</summary>
     [ObservableProperty]
@@ -194,12 +195,13 @@ public sealed partial class TidyViewModel : ObservableObject
             var changes = plan.Items.Count - found;
             StatusText = plan.Folders.Count == 0
                 ? Loc.T("Tidy.NoFolders")
-                : Loc.F("Tidy.ScanResult", plan.Videos, found, changes) +
-                  (plan.Outside > 0 ? " " + Loc.F("Tidy.ScanOutside", plan.Outside) : string.Empty);
+                : Loc.Together(
+                    Loc.F("Tidy.ScanResult", plan.Videos, found, changes),
+                    plan.Outside > 0 ? Loc.Text($" {Loc.F("Tidy.ScanOutside", plan.Outside)}") : string.Empty);
             if (plan.PlayableSkipped)
             {
                 CanCheckPlayable = false;
-                StatusText += Environment.NewLine + Loc.T("Tidy.PlayableSkipped");
+                StatusText = Loc.Together(StatusText, Environment.NewLine, Loc.T("Tidy.PlayableSkipped"));
             }
         }
         catch (OperationCanceledException)
@@ -284,9 +286,10 @@ public sealed partial class TidyViewModel : ObservableObject
             var result = await _tidy.ApplyAsync(changes);
             foreach (var row in Rows.Where(r => r.IsChange && r.IsSelected).ToList())
                 Rows.Remove(row);
-            StatusText = Loc.F("Tidy.Applied", result.Deleted, result.Moved) +
-                         (result.Converted > 0 ? " " + Loc.F("Tidy.Converted", result.Converted) : string.Empty) +
-                         (result.Problems.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Problems) : string.Empty);
+            StatusText = Loc.Together(
+                Loc.F("Tidy.Applied", result.Deleted, result.Moved),
+                result.Converted > 0 ? Loc.Text($" {Loc.F("Tidy.Converted", result.Converted)}") : string.Empty,
+                result.Problems.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Problems) : string.Empty);
             LibraryChanged?.Invoke();
         }
         catch (Exception ex)

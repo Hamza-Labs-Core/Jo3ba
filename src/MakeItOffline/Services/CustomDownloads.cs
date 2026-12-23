@@ -45,7 +45,7 @@ public static class CustomDownloads
             if (have.Count == 0)
                 return Loc.F("CustomDownloads.LeftOutNoSubtitles", set.Name);
             if (wanted.Count > 0 && !have.Any(language => wanted.Any(w => IsLanguage(language, w))))
-                return Loc.F("CustomDownloads.LeftOutNoSubtitlesIn", set.Name, string.Join(", ", wanted));
+                return Loc.F("CustomDownloads.LeftOutNoSubtitlesIn", set.Name, Loc.Join(", ", wanted));
         }
 
         return null;

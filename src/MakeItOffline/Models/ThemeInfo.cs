@@ -16,7 +16,7 @@ public record ThemeInfo(
     string Description,
     string PreviewBackground = "#1C222C",
     string PreviewAccent = "#4CABFF"
-)
+) : ShownRecord
 {
     private IBrush? _previewBackgroundBrush;
     private IBrush? _previewAccentBrush;

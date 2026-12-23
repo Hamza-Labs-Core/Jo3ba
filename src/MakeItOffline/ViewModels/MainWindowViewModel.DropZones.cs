@@ -134,7 +134,7 @@ public partial class MainWindowViewModel
 }
 
 /// <summary>A drop zone as Settings → Downloads edits it; every change goes straight to the zone in Settings.</summary>
-public partial class DropZoneRow : ObservableObject
+public partial class DropZoneRow : ShownObject
 {
     private readonly MainWindowViewModel _owner;
 

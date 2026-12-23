@@ -232,16 +232,16 @@ public class BackgroundPollingService : IDisposable
     /// "Checking subscriptions now". Empty when the checks have not started.
     /// </summary>
     /// <param name="text">Looks up a text of the interface catalog by key.</param>
-    public string DescribeNextCheck(Func<string, string> text)
+    public string DescribeNextCheck()
     {
         if (!_settings.SubscriptionBackgroundChecks)
-            return text("Subscriptions.BackgroundChecksOff");
+            return Loc.T("Subscriptions.BackgroundChecksOff");
 
         DateTimeOffset? next;
         lock (_gate)
         {
             if (_isChecking)
-                return text("Subscriptions.CheckingNow");
+                return Loc.T("Subscriptions.CheckingNow");
             if (!_isRunning)
                 return string.Empty;
             next = _nextCheckAt;
@@ -253,10 +253,7 @@ public class BackgroundPollingService : IDisposable
         var zone = _time.LocalTimeZone;
         var local = TimeZoneInfo.ConvertTime(at, zone);
         var today = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), zone).Date;
-        var when = local.Date == today
-            ? local.ToString("t", Loc.Culture)
-            : local.ToString("g", Loc.Culture);
-        return string.Format(Loc.Culture, text("Subscriptions.NextCheckAt"), when);
+        return Loc.F("Subscriptions.NextCheckAt", local.Date == today ? Loc.Text($"{local:t}") : Loc.Text($"{local:g}"));
     }
 
     /// <summary>

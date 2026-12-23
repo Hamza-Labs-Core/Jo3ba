@@ -3186,7 +3186,7 @@
           </Grid>
           <TextBlock Text="{DynamicResource Loc.Library.RouteLabel}" />
           <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.RouteLabel}" HorizontalAlignment="Stretch"
-                    ItemsSource="{Binding DownloadOptions.Routes}" SelectedItem="{Binding DownloadOptions.Route}" />
+                    ItemsSource="{Binding DownloadOptions.Routes}" SelectedValue="{Binding DownloadOptions.Route}" SelectedValueBinding="{Binding Value}" />
           <WrapPanel>
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DownloadOptions.DontCheck}" Margin="0,0,18,0" />
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" Margin="0,0,18,0" />

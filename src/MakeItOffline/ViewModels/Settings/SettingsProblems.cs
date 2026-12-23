@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
@@ -8,7 +9,7 @@ namespace MakeItOffline.Avalonia.ViewModels.Settings;
 /// <summary>
 /// The problem of each checked field of Settings, for the message under that field. Null when it is fine.
 /// </summary>
-public partial class SettingsProblems : ObservableObject
+public partial class SettingsProblems : ShownObject
 {
     [ObservableProperty]
     private SettingsProblem? _downloadFolder;

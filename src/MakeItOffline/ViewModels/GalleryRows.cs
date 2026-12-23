@@ -5,11 +5,12 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>One row of gallery cards. A row never changes: a changed row is replaced by a new one.</summary>
-public sealed class GalleryRow
+public sealed class GalleryRow : ShownItem
 {
     public GalleryRow(IReadOnlyList<Video> videos)
     {

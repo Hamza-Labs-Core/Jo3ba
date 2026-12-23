@@ -9,7 +9,7 @@ namespace MakeItOffline.Avalonia.Models.Data;
 /// <summary>
 /// Entity representing a video in the library
 /// </summary>
-public class Video
+public class Video : ShownItem
 {
     public int Id { get; set; }
     public required string Url { get; set; }

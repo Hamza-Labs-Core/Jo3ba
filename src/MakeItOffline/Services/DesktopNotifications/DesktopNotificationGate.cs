@@ -146,8 +146,8 @@ public sealed class DesktopNotificationGate
             return notifications[0];
         var screens = notifications.Select(n => n.Screen).Distinct().ToList();
         var shown = notifications.Take(3).Select(n => n.Title);
-        var body = string.Join("\n", shown) + (notifications.Count > 3 ? Loc.F("General.AndNMore", notifications.Count - 3) : string.Empty);
-        return new DesktopNotification(notifications[^1].Event, $"Jo3ba: {notifications.Count} notifications", body,
+        var body = Loc.Join("\n", shown) + (notifications.Count > 3 ? Loc.F("General.AndNMore", notifications.Count - 3) : string.Empty);
+        return new DesktopNotification(notifications[^1].Event, Loc.F("General.NNotifications", notifications.Count), body,
             screens.Count == 1 ? screens[0] : null);
     }
 

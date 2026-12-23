@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using MakeItOffline.Avalonia.Data;
@@ -17,7 +18,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>
 /// ViewModel for the File Scanner window
 /// </summary>
-public partial class FileScannerViewModel : ObservableObject
+public partial class FileScannerViewModel : ShownObject
 {
     private readonly ILogger<FileScannerService> _scannerLogger;
     private readonly ILogger<FileScannerViewModel>? _logger;
@@ -108,7 +109,7 @@ public partial class FileScannerViewModel : ObservableObject
     /// <summary>
     /// Recent match log messages (live feed during scanning)
     /// </summary>
-    public ObservableCollection<string> RecentMatches { get; } = new();
+    public ObservableCollection<ShownLabel> RecentMatches { get; } = new();
 
     public bool CanStartScan => !IsScanning && !string.IsNullOrWhiteSpace(DownloadsPath);
     public bool CanCancel => IsScanning;
@@ -186,7 +187,7 @@ public partial class FileScannerViewModel : ObservableObject
                     {
                         var dirName = System.IO.Path.GetFileName(p.CurrentDirectory);
                         var lastEntry = RecentMatches.LastOrDefault();
-                        var isDifferentDir = lastEntry == null || !lastEntry.Contains(dirName ?? "");
+                        var isDifferentDir = lastEntry == null || !lastEntry.Text.Contains(dirName ?? "");
                         if (!string.IsNullOrEmpty(dirName) && isDifferentDir)
                         {
                             RecentMatches.Add($"📁 {dirName}/");
@@ -209,7 +210,7 @@ public partial class FileScannerViewModel : ObservableObject
                 });
             });
 
-            RecentMatches.Add("🔍 Starting combined file + thumbnail scan...");
+            RecentMatches.Add(Loc.Text($"🔍 {Loc.T("FileScanner.ScanningForVideoFilesAnd")}"));
 
             FileScanResult result;
             try
@@ -228,12 +229,12 @@ public partial class FileScannerViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                RecentMatches.Add($"❌ Scan error: {ex.Message}");
+                RecentMatches.Add(Loc.Text($"❌ {Loc.T("FileScanner.ScanFailed2")}: {ex.Message}"));
                 _logger?.LogError(ex, "Scan threw exception");
                 throw;
             }
 
-            RecentMatches.Add($"✅ Scan complete: {result.MatchedVideos} files, {result.ThumbnailsMatched} thumbnails");
+            RecentMatches.Add(Loc.Text($"✅ {Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", result.MatchedVideos, result.ThumbnailsMatched)}"));
 
             // Update UI with results
             ScanSuccessful = result.Success;

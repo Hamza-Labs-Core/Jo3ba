@@ -6,17 +6,18 @@ using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>One video in the "largest videos" list.</summary>
-public sealed record StorageVideo(string Title, long Bytes)
+public sealed record StorageVideo(string Title, long Bytes) : ShownRecord
 {
     public string Text => $"{DiskSpace.Format(Bytes)}  {Title}";
 }
 
 /// <summary>Space used by the videos of one channel (or of no channel).</summary>
-public sealed record StorageChannel(string Name, int Count, long Bytes)
+public sealed record StorageChannel(string Name, int Count, long Bytes) : ShownRecord
 {
     public string Text => $"{DiskSpace.Format(Bytes)}  {Name} ({Count} video{(Count == 1 ? "" : "s")})";
 }
@@ -69,7 +70,7 @@ public sealed class StorageOverview
         _logger.LogInformation("Storage analysis started");
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var downloaded = context.Videos.AsNoTracking()
-            .Where(v => v.Status == DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null);
+            .Where(v => v.Status == Models.Data.DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null);
 
         var count = await downloaded.CountAsync(cancellationToken);
         var total = await downloaded.SumAsync(v => v.FileSizeBytes ?? 0, cancellationToken);

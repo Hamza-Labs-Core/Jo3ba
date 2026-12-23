@@ -5,7 +5,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Settings for clipboard monitoring functionality
 /// </summary>
-public partial class ClipboardMonitorSettings : ObservableObject
+public partial class ClipboardMonitorSettings : ShownObject
 {
     /// <summary>
     /// Enable or disable clipboard monitoring

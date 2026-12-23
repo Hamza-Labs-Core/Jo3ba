@@ -29,7 +29,7 @@
                              Description="{DynamicResource Loc.Settings.Quality.UsesTheSponsorBlockCommunityDatabase}"
                              Keywords="sponsorblock sponsor ads skip intro outro chapters cut">
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Common.SponsorBlock}" Width="240"
-                      ItemsSource="{Binding SponsorBlock.Modes}" SelectedItem="{Binding SponsorBlock.SelectedMode}"/>
+                      ItemsSource="{Binding SponsorBlock.Modes}" SelectedValue="{Binding SponsorBlock.SelectedMode}" SelectedValueBinding="{Binding Value}"/>
         </settings:SettingRow>
         <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.Settings.Quality.SegmentsToMarkOrRemove}"
                              Keywords="sponsorblock categories intro outro self promotion interaction reminder"

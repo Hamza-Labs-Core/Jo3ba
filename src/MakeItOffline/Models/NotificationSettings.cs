@@ -5,7 +5,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Operating-system notifications (outside the app's window), per event.
 /// </summary>
-public partial class NotificationSettings : ObservableObject
+public partial class NotificationSettings : ShownObject
 {
     /// <summary>Operating-system notifications at all.</summary>
     [ObservableProperty]

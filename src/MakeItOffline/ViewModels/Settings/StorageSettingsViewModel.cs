@@ -151,7 +151,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
     }
 
     /// <summary>What Preview found, per channel, playlist and library folder.</summary>
-    public ObservableCollection<string> PreviewGroups { get; } = new();
+    public ObservableCollection<ShownLabel> PreviewGroups { get; } = new();
 
     public ObservableCollection<DriveUsage> Drives { get; } = new();
 
@@ -263,9 +263,10 @@ public partial class StorageSettingsViewModel : ViewModelBase
                 PreviewGroups.Add(group.Text);
             var items = candidates.Count == 0 ? await _autoDelete.GetItemsAsync() : [];
             PreviewText = candidates.Count > 0
-                ? Loc.F(candidates.Count == 1 ? "StorageSettings.OneVideoWouldBeDeleted" : "StorageSettings.VideosWouldBeDeleted",
-                    candidates.Count, DiskSpace.Format(candidates.Sum(c => c.Bytes)))
-                  + (Settings.AutoDeleteEnabled ? "" : Loc.T("StorageSettings.AutoDeleteIsOffSo"))
+                ? Loc.Together(
+                    Loc.F(candidates.Count == 1 ? "StorageSettings.OneVideoWouldBeDeleted" : "StorageSettings.VideosWouldBeDeleted",
+                        candidates.Count, DiskSpace.Format(candidates.Sum(c => c.Bytes))),
+                    Settings.AutoDeleteEnabled ? null : Loc.T("StorageSettings.AutoDeleteIsOffSo"))
                 : items.Count == 0
                     ? Loc.T("StorageSettings.NothingToDeleteNoChannel")
                     : Loc.T("StorageSettings.NothingToDeleteWithThese");
