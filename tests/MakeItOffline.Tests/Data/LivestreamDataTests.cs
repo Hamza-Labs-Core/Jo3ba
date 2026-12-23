@@ -205,6 +205,7 @@ public sealed class LivestreamDataTests : IDisposable
         settings.AutoRecord.Should().Be(AutoRecordMode.AutoDownloadChannels);
         settings.RecordFromStart.Should().BeTrue();
         settings.MaxConcurrentRecordings.Should().Be(2);
+        settings.InactivityMinutes.Should().Be(3);
         settings.WhenStreamEnds.Should().Be(StreamEndAction.Automatic);
     }
 
@@ -215,6 +216,7 @@ public sealed class LivestreamDataTests : IDisposable
         var service = new SettingsService(file);
         var settings = new AppSettings();
         settings.Livestreams.CheckIntervalMinutes = 1;
+        settings.Livestreams.InactivityMinutes = 1.4;
         settings.Livestreams.OpenInBrowserOnStart = true;
         settings.Livestreams.AutoRecord = AutoRecordMode.AllChannels;
         settings.Livestreams.WhenStreamEnds = StreamEndAction.DownloadIfInterrupted;
@@ -222,6 +224,7 @@ public sealed class LivestreamDataTests : IDisposable
 
         var read = await new SettingsService(file).LoadSettingsAsync();
         read.Livestreams.CheckIntervalMinutes.Should().Be(1);
+        read.Livestreams.InactivityMinutes.Should().Be(1.4);
         read.Livestreams.OpenInBrowserOnStart.Should().BeTrue();
         read.Livestreams.AutoRecord.Should().Be(AutoRecordMode.AllChannels);
         read.Livestreams.WhenStreamEnds.Should().Be(StreamEndAction.DownloadIfInterrupted);

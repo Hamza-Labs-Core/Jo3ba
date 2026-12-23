@@ -122,11 +122,16 @@ public static partial class LiveRecording
             if (TryParseProgress(value, out var bytes, out var recorded, out var speed))
             {
                 item.IsWaitingForStream = false;
+                item.IsRecordingProcessed = false;
                 item.RecordedDuration = recorded;
                 item.DownloadedBytes = bytes;
                 if (speed != null)
                     item.DownloadSpeedBytesPerSecond = speed.Value;
                 item.ProgressInfo = item.RecordingText ?? "Recording";
+            }
+            else if (PostProcessingPattern().IsMatch(value))
+            {
+                item.IsRecordingProcessed = true;
             }
             else if (value.StartsWith("[wait]", StringComparison.Ordinal))
             {
@@ -136,6 +141,10 @@ public static partial class LiveRecording
             inner.Report(value);
         }
     }
+
+    // The steps yt-dlp runs on a finished file. Lines of the site ("[youtube] ...") also come during a recording
+    [GeneratedRegex(@"^\[(?:Merger|Fixup\w*|VideoRemuxer|VideoConvertor|ExtractAudio|Metadata|EmbedSubtitle|EmbedThumbnail|ThumbnailsConvertor|SubtitlesConvertor|ModifyChapters|SplitChapters|SponsorBlock|MoveFiles|Exec)\]")]
+    private static partial Regex PostProcessingPattern();
 
     [GeneratedRegex(@"^\[download\]\s+(?<size>~?\s*[\d.]+\s*[KMGT]?i?B)\s+at\s+(?<speed>\S+)\s+\((?<time>\d+(?::\d+)+)\)")]
     private static partial Regex YtDlpProgressPattern();

@@ -60,7 +60,9 @@ public partial class DownloadService
         string? path;
         try
         {
-            path = LiveRecording.KeepStoppedRecording(output.FindUnfinishedFiles(), mpegts: true);
+            var written = output.FindUnfinishedFiles();
+            path = item.RecordingTimedOut ? await JoinRecordingAsync(written) : null;
+            path ??= LiveRecording.KeepStoppedRecording(written, mpegts: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -68,7 +70,10 @@ public partial class DownloadService
             path = null;
         }
 
-        video.LiveRecording = LiveRecordingState.Interrupted;
+        if (item.RecordingTimedOut && path != null)
+            MarkRecordingFinished(video, item);
+        else
+            video.LiveRecording = LiveRecordingState.Interrupted;
         if (path == null)
         {
             _logger.LogWarning("Recording stopped before anything was recorded: {Url}", item.Url);
@@ -95,7 +100,7 @@ public partial class DownloadService
         item.Progress = 100;
         item.CompletedDate = DateTime.Now;
         item.Status = Models.DownloadStatus.Complete;
-        item.ProgressInfo = "Complete: recording stopped and saved";
+        item.ProgressInfo = item.RecordingTimedOut ? "Complete" : "Complete: recording stopped and saved";
         terminal.AppendLine(new string('-', 50));
         terminal.AppendLine($"Recording stopped and saved: {path}");
 

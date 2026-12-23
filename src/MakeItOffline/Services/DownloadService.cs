@@ -1153,6 +1153,9 @@ public partial class DownloadService
                 terminal.AppendLine(LoginConfigFiles.Redact(CommandText(downloadOptions, url), login?.Secret));
                 if (!routed || item.IsLiveRecording)
                 {
+                    if (item.IsLiveRecording)
+                        return await RunRecordingAsync(item, terminal, end => _ytdl.RunVideoDownloadAsync(url, progress: progressReporter,
+                            output: lineOutput, ct: end, overrideOptions: downloadOptions), cancellationToken);
                     // Not through a route: watched for a stall when Settings → Downloads restarts stalled downloads
                     if (StalledAfter(item, external, downloadOptions) is { } stallLimit)
                         return await RunStallWatchedAsync(url, downloadOptions, stallLimit);
@@ -1505,7 +1508,7 @@ public partial class DownloadService
             if (routeFailedEarly == null && runStreamlink)
                 routeAttempt.TransferStarted = true;
             var result = routeFailedEarly ?? (runStreamlink
-                ? await external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger)
+                ? await RunRecordingAsync(item, terminal, end => external!.RecordAsync(item, Path.GetDirectoryName(organizedOutput)!, cancellationToken, options.Proxy, terminal, _logger, end), cancellationToken)
                 : await RunDownloadAsync(downloadUrl, options));
             // Fallbacks below go through the same route: no use when the route itself failed
             bool RouteFailed() => IsRouteFailedRun(result);

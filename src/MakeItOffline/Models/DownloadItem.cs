@@ -80,6 +80,12 @@ public partial class DownloadItem : ObservableObject
     /// </summary>
     public bool IsRedownload { get; set; }
 
+    /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
+    internal bool RecordingTimedOut { get; set; }
+
+    /// <summary>The recording is written; yt-dlp merges or repairs it, which gives no new data.</summary>
+    internal bool IsRecordingProcessed { get; set; }
+
     /// <summary>The video whose old copy this download keeps right now.</summary>
     internal int? RedownloadedVideoId { get; set; }
 

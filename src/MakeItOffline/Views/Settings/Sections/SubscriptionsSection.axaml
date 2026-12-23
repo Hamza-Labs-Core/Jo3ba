@@ -203,6 +203,16 @@
                            Minimum="1" Maximum="10" FormatString="0"
                            Value="{Binding Settings.Livestreams.MaxConcurrentRecordings}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.EndRecordingAfter}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.EndRecordingAfterDescription}"
+                             Keywords="livestream recording timeout inactivity stalled end minutes">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.EndRecordingAfterMinutes}" Width="120"
+                               Minimum="1" Maximum="1440" Increment="0.2" FormatString="0.#"
+                               Value="{Binding Settings.Livestreams.InactivityMinutes}"/>
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Settings.Downloads.Minutes}"/>
+            </StackPanel>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}"
                              Description="{DynamicResource Loc.Settings.Subscriptions.WhetherToDownloadTheFinished}"
                              Keywords="livestream ended download finished video">

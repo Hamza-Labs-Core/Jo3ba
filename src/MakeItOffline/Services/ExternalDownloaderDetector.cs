@@ -149,7 +149,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
         CancellationToken ct,
         string? proxy = null,
         TerminalInstance? terminal = null,
-        ILoggerService? logger = null)
+        ILoggerService? logger = null,
+        CancellationToken end = default)
     {
         Directory.CreateDirectory(folder);
         var rawTitle = item.Title?.Trim();
@@ -170,6 +171,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
         var partial = Path.Combine(folder, $"streamlink-{Guid.NewGuid():N}.part");
         using var process = Process.Start(StreamlinkCommand(item.Url, proxy)) ?? throw new IOException("Streamlink did not start");
         using var killOnCancel = ct.Register(() => TryKill(process));
+        // Ending the recording keeps what it wrote, as when the stream ends
+        using var killOnEnd = end.Register(() => TryKill(process));
 
         var stderrLines = new List<string>();
         Task? stderrTask = null;
@@ -217,7 +220,7 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
 
             await process.WaitForExitAsync(ct);
             await stderrTask;
-            if (process.ExitCode != 0 || new FileInfo(partial).Length == 0)
+            if ((process.ExitCode != 0 && !end.IsCancellationRequested) || new FileInfo(partial).Length == 0)
             {
                 string[] errors;
                 lock (stderrLines)

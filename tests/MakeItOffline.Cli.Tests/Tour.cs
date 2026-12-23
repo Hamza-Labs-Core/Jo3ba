@@ -1830,6 +1830,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Livestream check interval", "--gone");
         await LookAsync();
         await DoAsync("set", "Watch upcoming and live streams", "on");
+        await DoAsync("set", "Minutes without data before a recording ends", "1.4");
+        await DoAsync("set", "Minutes without data before a recording ends", "3");
         // The livestream alarm: its sound shows when it is on, the file only for "A sound file…". Play is never
         // pressed: the app run by tests plays nothing, but nothing should try.
         await DoAsync("set", "Sound an alarm when a stream starts", "on");
