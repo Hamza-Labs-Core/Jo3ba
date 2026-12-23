@@ -378,14 +378,17 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits) =>
         AddBatchToQueueAsync(items, limits, _ => Task.CompletedTask);
 
+    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, DateTime startedUtc)
+    {
+        var batch = await OpenBatchAsync(limits, startedUtc);
+        await AddToBatchAsync(batch, items);
+        await CloseBatchAsync(batch);
+        return batch;
+    }
+
     public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst)
     {
-        var batch = new DownloadBatch(limits, UtcNow()) { IsQueueing = true };
-        _batches[batch.Id] = batch;
-        _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}, Running={Running}",
-            items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
-        await SaveBatchAsync(batch);
-
+        var batch = await OpenBatchAsync(limits, UtcNow());
         try
         {
             await addFirst(batch);
@@ -395,6 +398,24 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             _logger.LogError(ex, "Could not queue the recordings of batch {BatchId}", batch.Id);
         }
 
+        await AddToBatchAsync(batch, items);
+        await CloseBatchAsync(batch);
+        return batch;
+    }
+
+    public async Task<DownloadBatch> OpenBatchAsync(BatchLimits limits, DateTime startedUtc)
+    {
+        var batch = new DownloadBatch(limits, startedUtc) { IsQueueing = true };
+        _batches[batch.Id] = batch;
+        _logger.LogInformation("Batch started: BatchId={BatchId}, Limits={Limits}, Running={Running}",
+            batch.Id, limits.Describe(), limits.DescribeRunning());
+        await SaveBatchAsync(batch);
+        return batch;
+    }
+
+    public async Task AddToBatchAsync(DownloadBatch batch, IReadOnlyList<PendingDownload> items)
+    {
+        var limits = batch.Limits;
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)
         {
@@ -410,11 +431,17 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             }
         }
 
-        batch.IsQueueing = false;
-        _logger.LogInformation("Batch {BatchId} queued: {Queued} of {Count} videos", batch.Id, batch.Queued, items.Count);
-        await EnforceBatchLimitsAsync();
-        return batch;
+        _logger.LogInformation("Batch {BatchId}: {Count} more videos, {Queued} queued in all", batch.Id, items.Count, batch.Queued);
     }
+
+    public async Task CloseBatchAsync(DownloadBatch batch)
+    {
+        batch.IsQueueing = false;
+        await EnforceBatchLimitsAsync();
+    }
+
+    public string? LimitReached(DownloadBatch batch) =>
+        BatchLimiter.Reached(batch.Limits, ItemsOf(batch.Id), batch.StartedUtc, UtcNow(), batch.NotListed);
 
     private List<DownloadItem> ItemsOf(Guid batchId) => QueueItems.ToList().Where(q => q.BatchId == batchId).ToList();
 

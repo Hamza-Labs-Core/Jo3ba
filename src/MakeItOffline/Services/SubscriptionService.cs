@@ -1494,7 +1494,10 @@ public partial class SubscriptionService : ISubscriptionService
         return (existing, true);
     }
 
-    public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId)
+    public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId) => await CheckChannelForNewVideosAsync(channelId, null);
+
+    /// <param name="countFound">Counts each video added to the library; gives the limit when the check is to stop there.</param>
+    private async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId, Func<string?>? countFound)
     {
         using var checkActivity = new LibraryActivity();
         var stopwatch = Stopwatch.StartNew();
@@ -1541,6 +1544,7 @@ public partial class SubscriptionService : ISubscriptionService
                     var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entries.Length);
                     var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
                     var index = -1;
+                    string? stoppedBy = null;
                     var files = await StartFileCheckAsync(channel);
                     var pictures = new List<(Video Video, VideoData Entry)>();
                     var nested = new NestedLists(this, entries, starts, limit, channel.VpnRoute,
@@ -1581,15 +1585,25 @@ public partial class SubscriptionService : ISubscriptionService
                             {
                                 newVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                             }
+
+                            if (isNew && StopsAtRunLimit(countFound, channel.Name, null) is { } reached)
+                            {
+                                stoppedBy = reached;
+                                break;
+                            }
                         }
                     }
 
                     await SaveListOrderAsync(listOrder, channel);
                     await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
-                        older.ReadEverything(limit.StoppedEarly, newVideos.Count, nested.Errors(result.ErrorOutput)));
-                    await FinishReadingAsync(channel, newVideos.Count, nested.Errors(result.ErrorOutput));
-                    await CompareWithListAsync(channel, nested.Listed, nested.Errors(result.ErrorOutput));
+                        older.ReadEverything(limit.StoppedEarly || stoppedBy != null, newVideos.Count, nested.Errors(result.ErrorOutput)));
+                    if (stoppedBy == null)
+                    {
+                        await FinishReadingAsync(channel, newVideos.Count, nested.Errors(result.ErrorOutput));
+                        await CompareWithListAsync(channel, nested.Listed, nested.Errors(result.ErrorOutput));
+                    }
+
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
                 }
             }
@@ -1803,7 +1817,10 @@ public partial class SubscriptionService : ISubscriptionService
     public Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> output) =>
         CheckChannelForNewVideosStreamingAsync(channelId, output, CancellationToken.None);
 
-    public async Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> output, CancellationToken cancellationToken)
+    public Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> output, CancellationToken cancellationToken) =>
+        CheckChannelForNewVideosStreamingAsync(channelId, output, null, cancellationToken);
+
+    public async Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> output, Func<string?>? countFound, CancellationToken cancellationToken)
     {
         using var checkActivity = new LibraryActivity();
         var result = new ChannelCheckResult();
@@ -1877,6 +1894,7 @@ public partial class SubscriptionService : ISubscriptionService
             Log($"[{DateTime.Now:HH:mm:ss}] Processing {totalToProcess} videos...");
 
             int processed = 0;
+            string? stoppedBy = null;
             var limit = await StartLimitAsync(channel, starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
@@ -1935,14 +1953,25 @@ public partial class SubscriptionService : ISubscriptionService
                     Log($"  {limit.StoppedMessage}: the rest of this address is not read");
                     LogStoppedEarly(channel, limit);
                 }
+
+                if (isNew && StopsAtRunLimit(countFound, channel.Name, Log) is { } reached)
+                {
+                    stoppedBy = reached;
+                    result.StoppedEarly = true;
+                    break;
+                }
             }
 
             await SaveListOrderAsync(listOrder, channel);
             await AddStreamsFromFeedAsync(channel, null, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
-                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
-            await FinishReadingAsync(channel, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput));
-            await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), Log);
+                older.ReadEverything(limit.StoppedEarly || stoppedBy != null, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
+            if (stoppedBy == null)
+            {
+                await FinishReadingAsync(channel, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput));
+                await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), Log);
+            }
+
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
 
@@ -1986,7 +2015,9 @@ public partial class SubscriptionService : ISubscriptionService
         return result;
     }
 
-    public async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId)
+    public async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId) => await CheckPlaylistForNewVideosAsync(playlistId, null);
+
+    private async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId, Func<string?>? countFound)
     {
         using var checkActivity = new LibraryActivity();
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
@@ -2026,6 +2057,7 @@ public partial class SubscriptionService : ISubscriptionService
                     var limit = await StartLimitAsync(playlist);
                     var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entries.Length);
                     var index = -1;
+                    string? stoppedBy = null;
                     var nested = new NestedLists(this, entries, [0], limit, playlist.VpnRoute,
                         () => ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name), null, default);
                     await foreach (var entry in nested.ReadAsync(MaxEntries(playlist)))
@@ -2089,14 +2121,23 @@ public partial class SubscriptionService : ISubscriptionService
 
                         if (StopsPlaylistCheck(limit, video, entry, isDownloaded, existingVideo != null, playlist, null))
                             break;
+                        if (existingVideo == null && StopsAtRunLimit(countFound, playlist.Name, null) is { } reached)
+                        {
+                            stoppedBy = reached;
+                            break;
+                        }
                     }
 
                     await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
                     await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, default);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
-                        older.ReadEverything(limit.StoppedEarly, newVideos.Count, nested.Errors(result.ErrorOutput)));
-                    await FinishReadingAsync(playlist, newVideos.Count, nested.Errors(result.ErrorOutput));
-                    await CompareWithListAsync(playlist, nested.Listed, nested.Errors(result.ErrorOutput));
+                        older.ReadEverything(limit.StoppedEarly || stoppedBy != null, newVideos.Count, nested.Errors(result.ErrorOutput)));
+                    if (stoppedBy == null)
+                    {
+                        await FinishReadingAsync(playlist, newVideos.Count, nested.Errors(result.ErrorOutput));
+                        await CompareWithListAsync(playlist, nested.Listed, nested.Errors(result.ErrorOutput));
+                    }
+
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
                 }
             }
@@ -2315,7 +2356,10 @@ public partial class SubscriptionService : ISubscriptionService
     public Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> output) =>
         CheckPlaylistForNewVideosStreamingAsync(playlistId, output, CancellationToken.None);
 
-    public async Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> output, CancellationToken cancellationToken)
+    public Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> output, CancellationToken cancellationToken) =>
+        CheckPlaylistForNewVideosStreamingAsync(playlistId, output, null, cancellationToken);
+
+    public async Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> output, Func<string?>? countFound, CancellationToken cancellationToken)
     {
         using var checkActivity = new LibraryActivity();
         var result = new ChannelCheckResult();
@@ -2393,6 +2437,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
+            string? stoppedBy = null;
             var files = await StartFileCheckAsync(playlist: playlist);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = await StartLimitAsync(playlist);
@@ -2475,14 +2520,25 @@ public partial class SubscriptionService : ISubscriptionService
                     result.StoppedEarly = true;
                     break;
                 }
+
+                if (existingVideo == null && StopsAtRunLimit(countFound, playlist.Name, Log) is { } reached)
+                {
+                    stoppedBy = reached;
+                    result.StoppedEarly = true;
+                    break;
+                }
             }
 
             await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
             await AddStreamsFromFeedAsync(null, playlist, result.NewVideos, pictures, files, Log, cancellationToken);
             await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
-                older.ReadEverything(limit.StoppedEarly, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
-            await FinishReadingAsync(playlist, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput));
-            await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), Log);
+                older.ReadEverything(limit.StoppedEarly || stoppedBy != null, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput)), Log);
+            if (stoppedBy == null)
+            {
+                await FinishReadingAsync(playlist, result.NewVideos.Count, nested.Errors(fetchResult.ErrorOutput));
+                await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), Log);
+            }
+
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
 
@@ -2562,6 +2618,13 @@ public partial class SubscriptionService : ISubscriptionService
 
         var allNewVideos = new List<Video>();
 
+        // The limits of a run count over all its checks. What downloads by itself counts as downloads, in its batch
+        var limits = BatchLimits.FromSettings(_settings);
+        var run = new LimitedRun(limits, downloads: true);
+        var skipped = 0;
+        Func<string?>? CountFound(bool autoDownload, bool dontDownload, int? folderId, FolderSwitches switches) =>
+            limits.MaxVideos > 0 && (!autoDownload || dontDownload || switches.SkipDownload(folderId)) ? run.CountFound : null;
+
         try
         {
             // Check all subscribed channels
@@ -2573,7 +2636,14 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var channel in channels)
             {
-                var newVideos = await CheckChannelForNewVideosAsync(channel.Id);
+                if (run.Reached != null)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var newVideos = await CheckChannelForNewVideosAsync(channel.Id,
+                    CountFound(channel.AutoDownload, channel.DontDownload, channel.LibraryFolderId, switches));
                 allNewVideos.AddRange(newVideos);
             }
 
@@ -2584,11 +2654,20 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var playlist in playlists)
             {
-                var newVideos = await CheckPlaylistForNewVideosAsync(playlist.Id);
+                if (run.Reached != null)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var newVideos = await CheckPlaylistForNewVideosAsync(playlist.Id,
+                    CountFound(playlist.AutoDownload, playlist.DontDownload, playlist.LibraryFolderId, switches));
                 allNewVideos.AddRange(newVideos);
             }
 
             stopwatch.Stop();
+            if (run.Reached is { } reached)
+                _logger.LogInformation("Check of all subscriptions stopped after {Limit} (limit): {Skipped} channel(s) and playlist(s) not checked", reached, skipped);
 
             _logger.LogPerformance("CheckAllSubscriptions", stopwatch.Elapsed, new
             {

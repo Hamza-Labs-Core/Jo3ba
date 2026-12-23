@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -98,6 +99,23 @@ public sealed class RemovedFromListTests : IDisposable
     {
         await using var context = _factory.CreateDbContext();
         return await context.Videos.Where(v => v.IsMissing).OrderBy(v => v.Url).Select(v => v.Url.Substring(v.Url.Length - 1)).ToArrayAsync();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACheckThatStopsAtTheRunsLimit_ShouldMarkNothingAsMissing(bool playlist)
+    {
+        var (channel, list) = await SeedAsync(playlist);
+        _list = [Entry("remove00009"), .. _list];
+        var run = new LimitedRun(new BatchLimits(MaxVideos: 1), downloads: false);
+
+        await (channel is { } id
+            ? Service().CheckChannelForNewVideosStreamingAsync(id, _ => { }, run.CountFound, CancellationToken.None)
+            : Service().CheckPlaylistForNewVideosStreamingAsync(list!.Value, _ => { }, run.CountFound, CancellationToken.None));
+
+        run.Reached.Should().Be("1 videos");
+        (await MissingAsync()).Should().BeEmpty("it never reached them in the list");
     }
 
     [Theory]

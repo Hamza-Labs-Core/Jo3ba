@@ -43,7 +43,8 @@ public sealed class FoundVideoQueuer
         (await QueueFoundAsync(entry, limits, manual: true).ConfigureAwait(false)).Added;
 
     /// <summary>Schedules and subscription checks leave protected videos available for the manual Download All button.</summary>
-    public async Task<QueuedVideos> QueueFoundAsync(OperationHistoryEntry entry, BatchLimits? limits, bool manual = false)
+    /// <param name="run">The run the check belongs to: the videos join its batch, and <paramref name="limits"/> is not used.</param>
+    public async Task<QueuedVideos> QueueFoundAsync(OperationHistoryEntry entry, BatchLimits? limits, bool manual = false, LimitedRun? run = null)
     {
         Video[] videos = [];
         var streams = 0;
@@ -72,7 +73,7 @@ public sealed class FoundVideoQueuer
             return new QueuedVideos(0, 0, null);
         }
 
-        return await QueueVideosAsync(entry, videos, limits, waitingStreams: streams).ConfigureAwait(false);
+        return await QueueVideosAsync(entry, videos, limits, waitingStreams: streams, run: run).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -81,9 +82,11 @@ public sealed class FoundVideoQueuer
     /// </summary>
     /// <param name="describe">Whether the operation's description says how many were queued.</param>
     /// <param name="waitingStreams">Livestreams left out because they have not ended, which the description mentions.</param>
+    /// <param name="run">The run the operation belongs to: the videos join its batch, and <paramref name="limits"/> is not used.</param>
     public async Task<QueuedVideos> QueueVideosAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, BatchLimits? limits, bool describe = true,
-        int waitingStreams = 0)
+        int waitingStreams = 0, LimitedRun? run = null)
     {
+        limits = run?.Limits ?? limits;
         var urls = videos.Where(v => !string.IsNullOrEmpty(v.Url)).Select(v => v.Url).Distinct().ToArray();
         if (urls.Length == 0)
             return new QueuedVideos(0, 0, null);
@@ -94,15 +97,26 @@ public sealed class FoundVideoQueuer
             return new QueuedVideos(added, urls.Length, null);
         }
 
-        var batch = await _queue.AddBatchToQueueAsync(urls, entry.VpnRoute, limits).ConfigureAwait(false);
-        if (batch == null)
-            return new QueuedVideos(0, urls.Length, null);
+        DownloadBatch? batch;
+        int queued;
+        if (run != null)
+        {
+            (batch, queued) = await run.QueueAsync(_queue, urls.Select(url => new PendingDownload(url, entry.VpnRoute, null)).ToList())
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            batch = await _queue.AddBatchToQueueAsync(urls, entry.VpnRoute, limits).ConfigureAwait(false);
+            if (batch == null)
+                return new QueuedVideos(0, urls.Length, null);
+            queued = batch.Queued;
+        }
 
-        await FollowAsync(entry, videos, batch, urls.Length, describe, waitingStreams).ConfigureAwait(false);
+        await FollowAsync(entry, videos, batch, queued, urls.Length, describe, waitingStreams).ConfigureAwait(false);
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload, new
         {
-            AddedCount = batch.Queued,
+            AddedCount = queued,
             TotalCount = urls.Length,
             Operation = entry.OperationType,
             entry.Title,
@@ -111,7 +125,7 @@ public sealed class FoundVideoQueuer
             Limits = limits.Describe(),
             Running = limits.DescribeRunning()
         });
-        return new QueuedVideos(batch.Queued, urls.Length, batch);
+        return new QueuedVideos(queued, urls.Length, batch);
     }
 
     /// <summary>
@@ -136,11 +150,11 @@ public sealed class FoundVideoQueuer
                 entry.Description = total > 0 ? $"Queued {added} of {total} videos" : "The new videos are already in the queue";
         }).ConfigureAwait(false);
         if (batch != null)
-            await FollowAsync(entry, taken, batch, total, describe: true, waitingStreams: 0).ConfigureAwait(false);
+            await FollowAsync(entry, taken, batch, added, total, describe: true, waitingStreams: 0).ConfigureAwait(false);
     }
 
     /// <summary>Shows a batch on the operation, and gives it back the videos the batch leaves out when it stops.</summary>
-    private async Task FollowAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, DownloadBatch batch, int total, bool describe, int waitingStreams)
+    private async Task FollowAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, DownloadBatch batch, int queued, int total, bool describe, int waitingStreams)
     {
         var limits = batch.Limits;
         var once = new StrongBox<int>(0);
@@ -151,8 +165,8 @@ public sealed class FoundVideoQueuer
             if (describe)
                 entry.Description = batch.Stop?.Message
                     ?? (limits.HasStopLimits
-                        ? $"Queued {batch.Queued} of {total} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}"
-                        : $"Queued {batch.Queued} of {total} videos{WaitingText(waitingStreams)}");
+                        ? $"Queued {queued} of {total} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}"
+                        : $"Queued {queued} of {total} videos{WaitingText(waitingStreams)}");
         }).ConfigureAwait(false);
         if (batch.Stop is { } already)
             await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
@@ -169,7 +183,9 @@ public sealed class FoundVideoQueuer
         {
             if (left.Count > 0)
                 entry.AddFoundVideos(left);
-            entry.Description = stop.Message;
+            // Another check of the same run may be the one whose videos were left out
+            if (left.Count > 0 || stop.RemovedUrls.Count == 0)
+                entry.Description = (stop with { RemovedUrls = left.Select(v => v.Url).ToList() }).Message;
         }).ConfigureAwait(false);
         _logger.LogInformation("Operation {Title}: {Message}; {Count} videos can be queued again with Download All",
             entry.Title, stop.Message, left.Count);

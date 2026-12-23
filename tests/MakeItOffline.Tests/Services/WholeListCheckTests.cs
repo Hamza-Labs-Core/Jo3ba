@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -91,6 +92,53 @@ public sealed class WholeListCheckTests : IDisposable
         var found = await CheckAsync(channel, Kind.Streaming, id);
 
         found.Should().HaveCount(Count).And.OnlyContain(v => !v.SkipAutomaticDownload);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckOfARun_StopsAtItsLimit_AndTheNextOneReadsOn(bool channel)
+    {
+        var id = await AddAsync(channel, wholeListRead: false);
+        var service = Service();
+        Task<ChannelCheckResult> CheckInRunAsync(LimitedRun run) => channel
+            ? service.CheckChannelForNewVideosStreamingAsync(id, _ => { }, run.CountFound, CancellationToken.None)
+            : service.CheckPlaylistForNewVideosStreamingAsync(id, _ => { }, run.CountFound, CancellationToken.None);
+
+        var result = await CheckInRunAsync(new LimitedRun(new BatchLimits(MaxVideos: 5), downloads: false));
+
+        result.Success.Should().BeTrue();
+        result.StoppedEarly.Should().BeTrue();
+        (await _videos.GetAllAsync()).Select(v => v.Url).Should().BeEquivalentTo(Enumerable.Range(0, 5).Select(Url));
+        (await WholeListReadAsync(channel, id)).Should().BeFalse("the rest of the list was not read");
+
+        await CheckInRunAsync(new LimitedRun(new BatchLimits(MaxVideos: 3), downloads: false));
+
+        (await _videos.GetAllAsync()).Should().HaveCount(8, "videos already in the library do not count");
+    }
+
+    [Theory]
+    [InlineData(false, 7)]
+    [InlineData(true, 2 * Count)]
+    public async Task BackgroundCheck_CountsTheVideosOfAllItsSources_UnlessTheyAreDownloaded(bool autoDownload, int expected)
+    {
+        _settings.BatchStopAfterVideos = 7;
+        await _channels.AddAsync(new Channel { Url = "https://www.youtube.com/@one/videos", Name = "One", IsSubscribed = true, AutoDownload = autoDownload, WholeListRead = true });
+        await _channels.AddAsync(new Channel { Url = "https://www.youtube.com/@two/videos", Name = "Two", IsSubscribed = true, AutoDownload = autoDownload, WholeListRead = true });
+        var perSource = new Queue<List<string>>([_ids, Enumerable.Range(1000, Count).Select(Id).ToList()]);
+        var service = new SubscriptionService(_channels, _playlists, _videos, _settings, new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                Title = "Source",
+                Entries = perSource.Dequeue().Select(id => new VideoData { ID = id, Title = id }).ToArray()
+            }))
+        });
+
+        var found = await service.CheckAllSubscriptionsForNewVideosAsync();
+
+        found.Should().HaveCount(expected);
+        perSource.Should().HaveCount(autoDownload ? 0 : 1, "nothing more is checked once the limit is reached");
     }
 
     [Fact]

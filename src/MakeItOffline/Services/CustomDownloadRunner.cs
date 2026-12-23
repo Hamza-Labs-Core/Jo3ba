@@ -95,11 +95,8 @@ public sealed record CustomDownloadRunOptions
     /// <summary>Check a channel or playlist with "Don't download" on, as Check All and schedules do; none of its videos is queued.</summary>
     public bool CheckDontDownload { get; init; }
 
-    /// <summary>Queues the videos of each channel or playlist as a batch with these limits, unless they are off.</summary>
-    public BatchLimits Limits { get; init; } = BatchLimits.None;
-
-    /// <summary>Called with each batch that was queued.</summary>
-    public Action<DownloadBatch>? OnBatch { get; init; }
+    /// <summary>The run whose limits its checks and downloads share; null for a run without limits. The caller completes it.</summary>
+    public LimitedRun? Run { get; init; }
 
     /// <summary>Whether to stop before the next channel or playlist.</summary>
     public Func<bool>? ShouldStop { get; init; }
@@ -152,6 +149,7 @@ public sealed class CustomDownloadRunner
         foreach (var source in skipped)
             _logger.LogInformation("Custom download {Name} skips {Source}: Don't check is on", set.Name, source.Name);
         sources = sources.Except(skipped).ToList();
+        var limited = options.Run;
         var failedChecks = 0;
         string? lastError = null;
         var checkedCount = 0;
@@ -167,6 +165,12 @@ public sealed class CustomDownloadRunner
             cancellationToken.ThrowIfCancellationRequested();
             if (options.ShouldStop?.Invoke() == true)
                 break;
+            if (limited?.Reached is { } reached)
+            {
+                _logger.LogInformation("Custom download {Name} stops before {Source}: limit reached ({Limit})", set.Name, source.Name, reached);
+                break;
+            }
+
             if (source.DontDownload)
             {
                 notDownloaded++;
@@ -184,10 +188,16 @@ public sealed class CustomDownloadRunner
                     _logger.LogWarning("Custom download {Name} cannot check {Source} here; its known videos are queued", set.Name, source.Name);
                 else
                 {
-                    var run = source.ChannelId is int channelId
-                        ? await _checks.CheckChannelAsync(channelId, options.Trigger, cancellationToken).ConfigureAwait(false)
-                        : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, options.Trigger, cancellationToken).ConfigureAwait(false);
+                    var run = (source.ChannelId, limited) switch
+                    {
+                        (int channelId, null) => await _checks.CheckChannelAsync(channelId, options.Trigger, cancellationToken).ConfigureAwait(false),
+                        (int channelId, _) => await _checks.CheckChannelAsync(channelId, options.Trigger, limited, cancellationToken).ConfigureAwait(false),
+                        (null, null) => await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, options.Trigger, cancellationToken).ConfigureAwait(false),
+                        _ => await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, options.Trigger, limited, cancellationToken).ConfigureAwait(false)
+                    };
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (!run.Result.Success && limited?.Reached != null)
+                        break;
                     checkedCount++;
                     if (run.Result.Success)
                     {
@@ -290,7 +300,7 @@ public sealed class CustomDownloadRunner
             DownloadBatch? batch = null;
             try
             {
-                if (total > 0 && !options.Limits.IsOff)
+                if (total > 0 && limited is { Limits.IsOff: false })
                 {
                     foreach (var video in toQueue)
                     {
@@ -299,12 +309,9 @@ public sealed class CustomDownloadRunner
                     }
 
                     // Recordings and videos count towards the same limits
-                    batch = toRecord.Count == 0
-                        ? await _queue.AddBatchToQueueAsync(toQueue, options.Limits).ConfigureAwait(false)
-                        : await _queue.AddBatchToQueueAsync(toQueue, options.Limits, first => RecordAsync(toRecord, first)).ConfigureAwait(false);
-                    added = batch.Queued;
+                    (batch, added) = await limited.QueueAsync(_queue, toQueue, toRecord.Count == 0 ? null : first => RecordAsync(toRecord, first))
+                        .ConfigureAwait(false);
                     inQueue.UnionWith(toRecord.Select(s => s.Url).Concat(toQueue.Select(v => v.Url)));
-                    options.OnBatch?.Invoke(batch);
                 }
                 else
                 {

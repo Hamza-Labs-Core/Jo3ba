@@ -94,8 +94,12 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
         return set;
     }
 
-    private Task<CustomDownloadOutcome> RunAsync(CustomDownload set, CustomDownloadRunOptions? options = null) =>
-        Runner().RunAsync(set, CustomDownloadTargets.Channel(_channel.Id), options: options);
+    private async Task<CustomDownloadOutcome> RunAsync(CustomDownload set, CustomDownloadRunOptions? options = null)
+    {
+        var outcome = await Runner().RunAsync(set, CustomDownloadTargets.Channel(_channel.Id), options: options);
+        await (options?.Run?.CompleteAsync() ?? Task.CompletedTask);
+        return outcome;
+    }
 
     /// <summary>Downloads everything waiting in the queue, as the queue does.</summary>
     private async Task DownloadQueuedAsync()
@@ -126,8 +130,10 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
 
         var outcome = await RunAsync(set, new CustomDownloadRunOptions
         {
-            Limits = new BatchLimits(MaxVideos: 1, SpeedLimitKbps: 300, Priority: DownloadPriority.Low),
-            OnBatch = b => batch = b
+            Run = new LimitedRun(new BatchLimits(MaxVideos: 1, SpeedLimitKbps: 300, Priority: DownloadPriority.Low), downloads: true)
+            {
+                OnBatch = b => batch = b
+            }
         });
 
         outcome.Queued.Should().Be(2);
@@ -149,7 +155,7 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
         await AddVideoAsync("livenow0001", VideoLiveStatus.Live);
         await AddVideoAsync("ordinary001");
 
-        await RunAsync(Set(CustomDownloadLivestreams.All), new CustomDownloadRunOptions { Limits = new BatchLimits(MaxVideos: 1) });
+        await RunAsync(Set(CustomDownloadLivestreams.All), new CustomDownloadRunOptions { Run = new LimitedRun(new BatchLimits(MaxVideos: 1), downloads: true) });
 
         _queue.QueueItems.Select(q => (q.Url, q.IsLiveRecording)).Should().Equal((Url("livenow0001"), true), (Url("ordinary001"), false));
         _queue.QueueItems.Select(q => q.BatchId).Distinct().Should().ContainSingle().Which.Should().NotBeNull();
@@ -373,8 +379,11 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
         var set = Set(CustomDownloadLivestreams.SkipFinished);
         set.CheckFirst = true;
 
-        await Runner(checks.Object).RunAsync(set, CustomDownloadTargets.Channel(_channel.Id),
-            options: new CustomDownloadRunOptions { Limits = limited ? new BatchLimits(MaxVideos: 1) : BatchLimits.None });
+        checks.Setup(c => c.CheckChannelAsync(_channel.Id, It.IsAny<CheckTrigger>(), It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelCheckRun(operation, new ChannelCheckResult { Success = true }));
+        var run = limited ? new LimitedRun(new BatchLimits(MaxVideos: 1), downloads: true) : null;
+        await Runner(checks.Object).RunAsync(set, CustomDownloadTargets.Channel(_channel.Id), options: new CustomDownloadRunOptions { Run = run });
+        await (run?.CompleteAsync() ?? Task.CompletedTask);
 
         operation.Description.Should().Be(limited ? "Queued 2 of 2 videos (stops after 1 videos)" : "Queued 2 of 2 videos");
         operation.FoundVideos.Should().Equal(ended);

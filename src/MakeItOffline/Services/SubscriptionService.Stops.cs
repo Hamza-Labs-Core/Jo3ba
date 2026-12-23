@@ -96,6 +96,19 @@ public partial class SubscriptionService
         return true;
     }
 
+    /// <summary>
+    /// Counts a video the check added to the library. Gives the run's limit when the check stops reading there. It did not
+    /// get through its list then, so the next check reads on past these videos.
+    /// </summary>
+    private string? StopsAtRunLimit(Func<string?>? countFound, string name, Action<string>? output)
+    {
+        if (countFound?.Invoke() is not { } reached)
+            return null;
+        _logger.LogInformation("Check of {Name} does not read the rest: the run reached its limit ({Limit})", name, reached);
+        output?.Invoke($"[{DateTime.Now:HH:mm:ss}] Stopped after {reached} (limit)");
+        return reached;
+    }
+
     /// <summary>The files a check writes about the channel itself; null when its profile does not ask for them.</summary>
     private async Task<PlaylistFiles?> PlaylistFilesAsync(Channel channel)
     {

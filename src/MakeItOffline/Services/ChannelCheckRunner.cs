@@ -69,16 +69,41 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger) =>
         CheckChannelAsync(channelId, trigger, CancellationToken.None);
 
-    public async Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
+    public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken) =>
+        AsOneRunAsync(run => CheckChannelInRunAsync(channelId, trigger, run, cancellationToken));
+
+    public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken) =>
+        CheckChannelInRunAsync(channelId, trigger, run, cancellationToken);
+
+    /// <summary>A check on its own is a run too, with the limits of Settings; null when there are none.</summary>
+    private async Task<ChannelCheckRun> AsOneRunAsync(Func<LimitedRun?, Task<ChannelCheckRun>> check)
+    {
+        var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+        if (limits.IsOff)
+            return await check(null).ConfigureAwait(false);
+        var run = new LimitedRun(limits, downloads: false);
+        try
+        {
+            return await check(run).ConfigureAwait(false);
+        }
+        finally
+        {
+            await run.CompleteAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ChannelCheckRun> CheckChannelInRunAsync(int channelId, CheckTrigger trigger, LimitedRun? run, CancellationToken cancellationToken)
     {
         using var activity = new LibraryActivity();
         cancellationToken.ThrowIfCancellationRequested();
         var channel = await _subscriptions.GetChannelByIdAsync(channelId).ConfigureAwait(false);
         var name = channel?.Name ?? $"channel {channelId}";
         LogDontCheck(channel?.DontCheck == true, name, trigger);
-        return await RunAsync(name, trigger, channel != null, channel?.VpnRoute, (channelId, null), channel?.DontDownload == true,
-            output => cancellationToken.CanBeCanceled
-                ? _subscriptions.CheckChannelForNewVideosStreamingAsync(channelId, output, cancellationToken)
+        return await RunAsync(name, trigger, channel != null, channel?.VpnRoute, (channelId, null), channel?.DontDownload == true, run,
+            (output, countFound, token) => countFound != null
+                ? _subscriptions.CheckChannelForNewVideosStreamingAsync(channelId, output, countFound, token)
+                : token.CanBeCanceled
+                ? _subscriptions.CheckChannelForNewVideosStreamingAsync(channelId, output, token)
                 : _subscriptions.CheckChannelForNewVideosStreamingAsync(channelId, output),
             (result, error) => LogChecked(LogEvents.ChannelChecked, result, error, new
             {
@@ -98,16 +123,24 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     public Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger) =>
         CheckPlaylistAsync(playlistId, trigger, CancellationToken.None);
 
-    public async Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, CancellationToken cancellationToken)
+    public Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, CancellationToken cancellationToken) =>
+        AsOneRunAsync(run => CheckPlaylistInRunAsync(playlistId, trigger, run, cancellationToken));
+
+    public Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken) =>
+        CheckPlaylistInRunAsync(playlistId, trigger, run, cancellationToken);
+
+    private async Task<ChannelCheckRun> CheckPlaylistInRunAsync(int playlistId, CheckTrigger trigger, LimitedRun? run, CancellationToken cancellationToken)
     {
         using var activity = new LibraryActivity();
         cancellationToken.ThrowIfCancellationRequested();
         var playlist = await _subscriptions.GetPlaylistByIdAsync(playlistId).ConfigureAwait(false);
         var name = playlist?.Name ?? $"playlist {playlistId}";
         LogDontCheck(playlist?.DontCheck == true, name, trigger);
-        return await RunAsync(name, trigger, playlist != null, playlist?.VpnRoute, (null, playlistId), playlist?.DontDownload == true,
-            output => cancellationToken.CanBeCanceled
-                ? _subscriptions.CheckPlaylistForNewVideosStreamingAsync(playlistId, output, cancellationToken)
+        return await RunAsync(name, trigger, playlist != null, playlist?.VpnRoute, (null, playlistId), playlist?.DontDownload == true, run,
+            (output, countFound, token) => countFound != null
+                ? _subscriptions.CheckPlaylistForNewVideosStreamingAsync(playlistId, output, countFound, token)
+                : token.CanBeCanceled
+                ? _subscriptions.CheckPlaylistForNewVideosStreamingAsync(playlistId, output, token)
                 : _subscriptions.CheckPlaylistForNewVideosStreamingAsync(playlistId, output),
             (result, error) => LogChecked(LogEvents.PlaylistChecked, result, error, new
             {
@@ -141,7 +174,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         string? vpnRoute,
         (int? ChannelId, int? PlaylistId) source,
         bool dontDownload,
-        Func<Action<string>, Task<ChannelCheckResult>> check,
+        LimitedRun? run,
+        Func<Action<string>, Func<string?>?, CancellationToken, Task<ChannelCheckResult>> check,
         Action<ChannelCheckResult, Exception?> logChecked,
         Func<int, object> foundData,
         CancellationToken cancellationToken)
@@ -164,6 +198,13 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
 
         var terminal = _openTerminal($"Check: {name}");
         terminal.LinkTo(operation);
+        // Where nothing is downloaded the videos found count towards the run's limit; its time also ends a check under way
+        var checkOnly = trigger == CheckTrigger.CheckOnlySchedule;
+        Func<string?>? countFound = run is { Limits.MaxVideos: > 0 } && (!run.Downloads || dontDownload || checkOnly) ? run.CountFound : null;
+        using var timeUp = run?.TimeLeft == null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (run?.TimeLeft is { } left)
+            timeUp!.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+        var checkToken = timeUp?.Token ?? cancellationToken;
         try
         {
             void Write(string line)
@@ -172,11 +213,10 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
                 operation.AppendOutput(line);
             }
 
-            var result = await Task.Run(() => check(Write), cancellationToken).ConfigureAwait(false);
+            var result = await Task.Run(() => check(Write, countFound, checkToken), checkToken).ConfigureAwait(false);
 
             // Rules decide first: skipped videos are not offered, Download matches are queued below
             var applied = result.Success ? await ApplyRulesAsync(result, source, Write).ConfigureAwait(false) : null;
-            var checkOnly = trigger == CheckTrigger.CheckOnlySchedule;
             if ((dontDownload || checkOnly) && applied is { ToDownload.Count: > 0 })
             {
                 // "Don't download", or a "Check only" schedule: what rules would queue stays offered with the other new videos instead
@@ -216,7 +256,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
                 // Upcoming and live streams cannot be downloaded yet; the livestream watcher takes care of them
                 var toQueue = applied.ToDownload.Select(m => m.Video).Where(v => !v.IsWaitingLivestream).ToList();
                 var queued = await _queuer.QueueVideosAsync(operation, toQueue, limits, describe: false,
-                    waitingStreams: applied.ToDownload.Count - toQueue.Count).ConfigureAwait(false);
+                    waitingStreams: applied.ToDownload.Count - toQueue.Count, run: run).ConfigureAwait(false);
                 Write($"[{DateTime.Now:HH:mm:ss}] Queued {queued.Added} of {queued.Total} videos chosen by rules");
                 _logger.LogInformation("Rules queued {Queued} of {Count} videos from {Name} on route {Route}",
                     queued.Added, queued.Total, name, vpnRoute ?? "(app default)");
@@ -238,17 +278,19 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         }
         catch (OperationCanceledException)
         {
-            var cancelled = new ChannelCheckResult { Success = false, ErrorMessage = "Cancelled by user" };
-            const string note = "Cancelled by user";
+            var note = !cancellationToken.IsCancellationRequested && run?.Reached is { } reached
+                ? $"Stopped after {reached} (limit)"
+                : "Cancelled by user";
+            var cancelled = new ChannelCheckResult { Success = false, ErrorMessage = note };
             terminal.Write($"[{DateTime.Now:HH:mm:ss}] {note}");
             await _onUi(() =>
             {
                 operation.AppendOutput(note);
-                operation.Description = "Cancelled";
+                operation.Description = cancellationToken.IsCancellationRequested || run?.Reached == null ? "Cancelled" : note;
             }).ConfigureAwait(false);
             _history.Complete(operation, OperationStatus.Cancelled, note);
             terminal.Finish(false);
-            _logger.LogInformation("Check cancelled: {Name}, Trigger={Trigger}", name, trigger);
+            _logger.LogInformation("Check cancelled: {Name}, Trigger={Trigger}, Reason={Reason}", name, trigger, note);
             return new ChannelCheckRun(operation, cancelled);
         }
         catch (Exception ex)

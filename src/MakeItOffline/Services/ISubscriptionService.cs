@@ -199,6 +199,13 @@ public interface ISubscriptionService
     Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> outputCallback, CancellationToken cancellationToken)
         => CheckChannelForNewVideosStreamingAsync(channelId, outputCallback);
 
+    /// <summary>
+    /// The same as part of a run with a video limit: <paramref name="countFound"/> is called for each video the check adds
+    /// to the library, and the check stops there when it gives the limit reached (<see cref="LimitedRun.CountFound"/>).
+    /// </summary>
+    Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> outputCallback, Func<string?>? countFound, CancellationToken cancellationToken)
+        => CheckChannelForNewVideosStreamingAsync(channelId, outputCallback, cancellationToken);
+
     Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId);
     Task<ChannelCheckResult> CheckPlaylistForNewVideosWithDetailsAsync(int playlistId);
     /// <summary>
@@ -211,6 +218,13 @@ public interface ISubscriptionService
     /// </summary>
     Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> outputCallback, CancellationToken cancellationToken)
         => CheckPlaylistForNewVideosStreamingAsync(playlistId, outputCallback);
+
+    /// <summary>
+    /// The same as part of a run with a video limit: <paramref name="countFound"/> is called for each video the check adds
+    /// to the library, and the check stops there when it gives the limit reached (<see cref="LimitedRun.CountFound"/>).
+    /// </summary>
+    Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> outputCallback, Func<string?>? countFound, CancellationToken cancellationToken)
+        => CheckPlaylistForNewVideosStreamingAsync(playlistId, outputCallback, cancellationToken);
     Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync();
 
     // Statistics

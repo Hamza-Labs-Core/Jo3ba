@@ -61,7 +61,8 @@ public class AutoDownloadService
     /// <summary>
     /// Queue already-fetched videos for auto-download (used by BackgroundPollingService to avoid duplicate checks)
     /// </summary>
-    public async Task<int> QueueVideosForAutoDownloadAsync(IEnumerable<Video> videos)
+    /// <param name="startedUtc">When the check that found them began: their batch's time limit counts from there. Null counts from now.</param>
+    public async Task<int> QueueVideosForAutoDownloadAsync(IEnumerable<Video> videos, DateTime? startedUtc = null)
     {
         var queuedCount = 0;
 
@@ -134,7 +135,12 @@ public class AutoDownloadService
             }
 
             if (batch is { Count: > 0 })
-                queuedCount += (await _downloadQueue.AddBatchToQueueAsync(batch, limits)).Queued;
+            {
+                var queued = startedUtc is { } start
+                    ? await _downloadQueue.AddBatchToQueueAsync(batch, limits, start)
+                    : await _downloadQueue.AddBatchToQueueAsync(batch, limits);
+                queuedCount += queued.Queued;
+            }
 
             _logger.LogInformation("Queued {Count} videos for auto-download, Limits={Limits}", queuedCount, limits.Describe());
         }
