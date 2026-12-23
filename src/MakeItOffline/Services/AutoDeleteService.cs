@@ -318,9 +318,9 @@ public sealed class AutoDeleteService : IAutoDeleteService
             // A file another library video still uses (the same download listed twice) is never deleted
             var usedElsewhere = (await context.Videos.AsNoTracking()
                     .Where(v => v.FileRemovedAt == null && !candidateIds.Contains(v.Id))
-                    .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.SeparateFiles })
+                    .Select(v => new { v.FilePath, v.UnlinkedFilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.SeparateFiles })
                     .ToListAsync(cancellationToken))
-                .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
+                .SelectMany(v => new[] { v.FilePath, v.UnlinkedFilePath, v.ThumbnailFilePath, v.InfoJsonPath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
                 .Where(p => !string.IsNullOrEmpty(p))
                 .Select(p => Path.GetFullPath(p!))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);

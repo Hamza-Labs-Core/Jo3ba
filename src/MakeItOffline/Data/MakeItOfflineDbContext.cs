@@ -740,6 +740,7 @@ public class MakeItOfflineDbContext : DbContext
         modelBuilder.Entity<Video>(e =>
         {
             e.Property(v => v.FilePath).HasConversion(converter);
+            e.Property(v => v.UnlinkedFilePath).HasConversion(converter);
             e.Property(v => v.PartialFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailUrl).HasConversion(converter);

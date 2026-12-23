@@ -106,6 +106,21 @@ public sealed class LibraryRenameFolderTests : IDisposable
     // ===== Renamed with its folder =====
 
     [Fact]
+    public async Task RenameChannelWithFolder_ShouldMoveTheFileOfAVideoMarkedAsNotDownloaded()
+    {
+        var (channelId, videoId, _) = await SeedChannelAsync();
+        await new VideoStateService(_factory).SetDownloadedAsync([videoId], downloaded: false);
+
+        await Rename().RenameChannelAsync(channelId, "My speaker", Request());
+
+        await using var check = _factory.CreateDbContext();
+        (await check.Videos.SingleAsync(v => v.Id == videoId)).UnlinkedFilePath
+            .Should().Be(Path.Combine(_library, "My speaker", "Talk [aaaaaaaaaaa].mp4"));
+        check.Model.FindEntityType(typeof(Video))!.FindProperty(nameof(Video.UnlinkedFilePath))!.GetValueConverter()
+            .Should().NotBeNull("a path in the old data folder is mapped when read");
+    }
+
+    [Fact]
     public async Task RenameChannelWithFolder_ShouldMoveTheFolderAndEveryStoredPath()
     {
         var (channelId, videoId, folder) = await SeedChannelAsync();

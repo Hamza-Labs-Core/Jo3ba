@@ -49,7 +49,7 @@ public interface IVideoStateService
     /// <summary>Makes the videos favourites or not. Returns how many changed.</summary>
     Task<int> SetFavoriteAsync(IReadOnlyCollection<int> videoIds, bool favorite);
 
-    /// <summary>Marks the videos as downloaded (<see cref="DownloadStatus.Complete"/>) or not downloaded (<see cref="DownloadStatus.Queued"/>) without touching files on disk. Returns how many changed.</summary>
+    /// <summary>Marks the videos as downloaded (<see cref="DownloadStatus.Complete"/>) or not downloaded (<see cref="DownloadStatus.Queued"/>, offered for download again) without touching files on disk; the file is linked again when marked as downloaded. Returns how many changed.</summary>
     Task<int> SetDownloadedAsync(IReadOnlyCollection<int> videoIds, bool downloaded);
 
     /// <summary>
@@ -168,14 +168,31 @@ public sealed class VideoStateService : IVideoStateService
                 video.Status = DownloadStatus.Complete;
                 video.DownloadedAt ??= now;
                 video.ErrorMessage = null;
+                // The file it had when it was marked as not downloaded
+                if (string.IsNullOrEmpty(video.FilePath) && !string.IsNullOrEmpty(video.UnlinkedFilePath))
+                    video.FilePath = video.UnlinkedFilePath;
                 changed++;
             }
             else
             {
-                if (video.Status != DownloadStatus.Complete)
+                // Earlier versions kept the file of a video marked as not downloaded, so it was never offered again
+                if (video.Status != DownloadStatus.Complete &&
+                    (video.Status == DownloadStatus.Downloading || string.IsNullOrEmpty(video.FilePath)))
                     continue;
                 video.Status = DownloadStatus.Queued;
                 video.DownloadedAt = null;
+                // Without a file it is offered for download; the file itself stays on disk, to be linked again
+                var file = video.FileRemovedAt == null ? video.FilePath : null;
+                video.FilePath = null;
+                video.UnlinkedFilePath = file;
+                video.FileRemovedAt = null;
+                // As in Tartube, a video that is not downloaded is not archived, new or missing
+                video.IsArchived = false;
+                video.ArchivedAt = null;
+                VideoMarks.SetNew(video, false, now);
+                video.IsMissing = false;
+                video.MissingDetectedAt = null;
+                video.MissingReason = null;
                 changed++;
             }
         }

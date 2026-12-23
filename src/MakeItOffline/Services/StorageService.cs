@@ -384,6 +384,12 @@ public class StorageService : IStorageService
                     trackedPaths.Add(video.InfoJsonPath);
                 }
 
+                // The file of a video marked as not downloaded is kept
+                if (!string.IsNullOrEmpty(video.UnlinkedFilePath))
+                {
+                    trackedPaths.Add(video.UnlinkedFilePath);
+                }
+
                 if (!string.IsNullOrEmpty(video.PartialFilePath))
                 {
                     trackedPaths.Add(video.PartialFilePath);

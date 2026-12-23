@@ -50,7 +50,26 @@ public class Video
 
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
-    public string? FilePath { get; set; }
+    private string? _filePath;
+
+    /// <summary>The downloaded file; null when the video is not downloaded. A new file replaces <see cref="UnlinkedFilePath"/>.</summary>
+    public string? FilePath
+    {
+        get => _filePath;
+        set
+        {
+            _filePath = value;
+            if (!string.IsNullOrEmpty(value))
+                UnlinkedFilePath = null;
+        }
+    }
+
+    /// <summary>
+    /// The file the video had when it was marked as not downloaded: it stays on disk, and marking the video as
+    /// downloaded links it again. Null otherwise. Added by SchemaRepair.
+    /// </summary>
+    public string? UnlinkedFilePath { get; set; }
+
     public string? PartialFilePath { get; set; }  // Path to .part file for resume capability
     public long? FileSizeBytes { get; set; }
     private TimeSpan? _duration;
