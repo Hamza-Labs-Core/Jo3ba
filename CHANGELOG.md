@@ -69,7 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The **Convert** button could stay grey after a video was chosen.
 - Cancelling a conversion now stops FFmpeg and removes the unfinished file.
 - Watching the clipboard did nothing unless **Check the clipboard all the time** was on. Links are now noticed when
-  Jo3ba comes to the front, and changing the setting needs no restart.
+  Jo3ba comes to the front, and changing the setting needs no restart. Only a link on a line of its own counts, so
+  copying a log no longer offers a download.
 - Cookies, tokens and signed addresses are now hidden in the terminal and in the downloader log.
 - Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
 - A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.

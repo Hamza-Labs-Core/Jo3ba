@@ -66,6 +66,7 @@ public sealed class SiteLoginTests(AppFixture app) : IAsyncLifetime
     public async Task ADownloadThatNeedsALogin_ShouldOfferAddLogin_AndUseTheLoginWithoutShowingThePassword()
     {
         const string id = "login000071";
+        await app.RunAsync("vm", "run", "Queue.ClearAll"); // downloads other tests left move this one's row
         await app.RunAsync("open", "queue");
         await app.RunAsync("click", "tab:Downloads");
         await app.RunAsync("click", "#AddUrlButton");

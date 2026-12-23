@@ -43,6 +43,10 @@ public sealed class SavedOptionFileTests(AppFixture app)
     {
         var path = Path.Combine(app.Root, "conversion.json");
         await app.RunAsync("home");
+        // Another test can have left a filter or sort order that puts the video out of sight
+        await app.RunAsync("set", "Show", "All Videos");
+        await app.RunAsync("type", "Search videos...", "A seeded video 02");
+        await app.RunAsync("wait", "#VideoListBox >> row:A seeded video 02");
         await app.RunAsync("menu", "#VideoListBox >> row:A seeded video 02", "Convert format…");
         try
         {
@@ -66,6 +70,7 @@ public sealed class SavedOptionFileTests(AppFixture app)
         finally
         {
             await app.RunAsync("click", "button:Close convert dialog");
+            await app.RunAsync("type", "Search videos...", "");
         }
     }
 
