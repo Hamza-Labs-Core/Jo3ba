@@ -8,7 +8,10 @@ using YoutubeDLSharp.Metadata;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>A download of a video with "Always simulate" on (<see cref="AlwaysSimulate"/>): only its details are fetched.</summary>
+/// <summary>
+/// A download of a video with "Always simulate" on (<see cref="AlwaysSimulate"/>), or one that only puts the video in the
+/// library (<see cref="DownloadItem.CheckOnly"/>): only its details are fetched.
+/// </summary>
 public partial class DownloadService
 {
     /// <summary>
@@ -28,9 +31,11 @@ public partial class DownloadService
         SyncThrottleCapacity();
         terminal.AppendLine(AttemptHeader(item, item.LatestAttempt, activeRoute));
         terminal.AppendLine($"URL: {item.Url}");
-        terminal.AppendLine("Always simulate is on: only the details are fetched, no file is downloaded.");
-        _logger.LogInformation("Always simulate is on, checking instead of downloading: VideoId={VideoId}, URL={Url}, SwitchOf={Parent}, VpnRoute={VpnRoute}",
-            simulated.VideoId, item.Url, simulated.Parent ?? "(the video)", activeRoute ?? VpnRoutes.Direct);
+        terminal.AppendLine(simulated.AddsToLibrary
+            ? "Added to the library without downloading: only the details are fetched, no file is downloaded."
+            : "Always simulate is on: only the details are fetched, no file is downloaded.");
+        _logger.LogInformation("Checking instead of downloading: VideoId={VideoId}, URL={Url}, SwitchOf={Parent}, VpnRoute={VpnRoute}",
+            simulated.VideoId, item.Url, simulated.AddsToLibrary ? "(added to the library only)" : simulated.Parent ?? "(the video)", activeRoute ?? VpnRoutes.Direct);
 
         AppliedLogin? login = null;
         var throttled = false;
@@ -47,7 +52,14 @@ public partial class DownloadService
                 (profile, _) = await FindLibraryProfileAsync(item, video);
             item.SkipListAfterErrors = ProfileAdvancedOptions.ErrorsBeforeSkipping(profile);
             var options = BuildFetchOptions(profile);
-            login = await ApplyAuthenticationOptions(item.Url, options);
+            if (simulated.AddsToLibrary)
+            {
+                // A video opened from a playlist is that video; a stream that has not started has details but no formats yet
+                options.NoPlaylist = true;
+                options.AddCustomOption("--ignore-no-formats-error", true);
+            }
+
+            login = profile?.OnlyCustomArguments == true ? null : await ApplyAuthenticationOptions(item.Url, options);
             ApplyListProxy(options, item);
             VpnRoutes.Apply(options, _settings.VpnGateways, activeRoute);
 
@@ -63,6 +75,17 @@ public partial class DownloadService
                 var error = YtDlpDiagnostics.FatalLine(fetched?.ErrorOutput) ?? "The video's details could not be fetched";
                 FailCheck(item, terminal, ParseYtDlpError(fetched?.ErrorOutput, item.Url), LoginConfigFiles.Redact(error, login?.Secret));
                 return false;
+            }
+
+            if (simulated is { AddsToLibrary: true, VideoId: 0 })
+            {
+                if (data.ResultType == MetadataType.Playlist)
+                {
+                    FailCheck(item, terminal, YtDlpErrorType.ExtractorError, Loc.T("Queue.CannotAddAList"));
+                    return false;
+                }
+
+                simulated = simulated with { VideoId = await AddCheckedVideoAsync(item, data) };
             }
 
             if (withComments)
@@ -98,6 +121,23 @@ public partial class DownloadService
             if (throttled)
                 _throttle.Release();
         }
+    }
+
+    /// <summary>Puts a video that was only checked in the library, not downloaded, with the profile chosen for it.</summary>
+    private async Task<int> AddCheckedVideoAsync(DownloadItem item, VideoData data)
+    {
+        var video = new Video
+        {
+            Url = item.Url,
+            Title = string.IsNullOrWhiteSpace(data.Title) ? item.Url : data.Title,
+            Status = Models.Data.DownloadStatus.Queued,
+            DownloadProfileId = item.ProfileId,
+            CreatedAt = DateTime.UtcNow
+        };
+        KeepLiveStatus(video, data, LiveStatusText.FromVideoData(data));
+        var added = await _videoRepository.AddAsync(video);
+        _logger.LogInformation("Added to the library without downloading: VideoId={VideoId}, URL={Url}, LiveStatus={LiveStatus}", added.Id, item.Url, video.LiveStatus);
+        return added.Id;
     }
 
     private async Task SaveCheckedDetailsAsync(DownloadItem item, SimulatedDownload simulated, VideoData data, string? activeRoute)

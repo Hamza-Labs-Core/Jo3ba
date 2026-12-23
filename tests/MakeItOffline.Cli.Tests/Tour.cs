@@ -264,6 +264,11 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#RenameOverlay >> button:Cancel");
 
+        // Downloading a video under a typed file name: the dialog, then cancelled
+        await DoAsync("menu", "#VideoListBox >> row:1", "Download again with name…");
+        await LookAsync();
+        await DoAsync("click", "#RenameOverlay >> button:Cancel");
+
         // Mark all videos as: every video of the channel bookmarked, then not
         await LookInMoreMenuAsync("item:Seeded channel");
         await DoAsync("menu", "item:Seeded channel", "Mark all videos as", "Bookmarked");
@@ -1164,6 +1169,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("open", "queue");
         await DoAsync("click", "tab:Downloads");
 
+        // Add Download: a video put in the library without downloading it
+        await DoAsync("click", "Add Download");
+        await DoAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=touronly091");
+        await DoAsync("check", "checkbox:Add to the library without downloading");
+        await LookAsync();
+        await DoAsync("click", "button:Add to library");
+        await DoAsync("wait", "text:Checked only", "--timeout", "30");
+        await LookAsync();
+
         await DoAsync("click", "Clear entire queue");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
@@ -1940,6 +1954,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Keyring (Linux)", "KWallet 6");
         await DoAsync("set", "Keyring (Linux)", "Automatic");
         await DoAsync("set", "Limit download speed", "on");
+        await DoAsync("set", "Speed limits are for", "All downloads together");
+        await DoAsync("set", "Speed limits are for", "Each download");
         await DoAsync("set", "Use other limits at set hours", "on");
         await DoAsync("set", "Use a proxy", "on");
         await DoAsync("set", "Enable YouTube mirrors", "on");
@@ -2235,6 +2251,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "Profile throttled rate", "100K");
         foreach (var option in new[] { "several video streams", "prefer free formats", "allow unplayable formats", "split HLS streams", "full info json", "force write archive" })
             await DoAsync("check", $"Profile {option}");
+        await DoAsync("type", "Profile extractor arguments", "player_client=android");
+        await DoAsync("wait", "text:Write an extractor argument as site:arguments");
+        await LookAsync();
+        await DoAsync("type", "Profile extractor arguments", "youtube:player_client=android");
+        await DoAsync("check", "Profile use only extra arguments");
         await LookAsync();
         await DoAsync("check", "Audio only");
         await DoAsync("vm", "set", "ProfileEditor.ErrorMessage", "Example");

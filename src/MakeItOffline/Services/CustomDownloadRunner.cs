@@ -275,7 +275,8 @@ public sealed class CustomDownloadRunner
         return outcome;
 
         HashSet<string> ActiveUrls() => (_queue.QueueItems?.ToList() ?? [])
-            .Where(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
+            // One that is only added to the library is downloaded instead
+            .Where(q => !q.CheckOnly && q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused)
             .Select(q => q.Url)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 

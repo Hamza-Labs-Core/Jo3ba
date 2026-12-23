@@ -559,18 +559,20 @@ public sealed class CustomDownloadTests : IDisposable
             It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Exactly(2));
     }
 
-    [Fact]
-    public async Task Run_ShouldNotQueueAVideoThatIsAlreadyQueued()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Run_ShouldNotQueueAVideoThatIsAlreadyQueued_UnlessItIsOnlyAddedToTheLibrary(bool checkOnly)
     {
         var world = new World();
         world.Channels.Add(Channel(1, "One"));
         world.Pending[(1, null)] = [new PendingDownload("https://y/1", null, null)];
-        world.QueueItems.Add(new DownloadItem { Url = "https://y/1", Status = UiDownloadStatus.Queued });
+        world.QueueItems.Add(new DownloadItem { Url = "https://y/1", Status = UiDownloadStatus.Queued, CheckOnly = checkOnly });
 
         var outcome = await world.Runner().RunAsync(new CustomDownload { Name = "S", CheckFirst = false }, CustomDownloadTargets.Channel(1));
 
-        outcome.Queued.Should().Be(0);
-        outcome.AlreadyQueued.Should().Be(1);
+        outcome.Queued.Should().Be(checkOnly ? 1 : 0);
+        outcome.AlreadyQueued.Should().Be(checkOnly ? 0 : 1);
     }
 
     // ===== Helpers =====

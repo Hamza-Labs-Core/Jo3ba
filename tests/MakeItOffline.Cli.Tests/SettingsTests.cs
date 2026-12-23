@@ -608,6 +608,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await PageAsync("Network");
         await app.RunAsync("check", "Limit download speed");
         await app.RunAsync("click", "button:5 MB/s");
+        await app.RunAsync("set", "Speed limits are for", "All downloads together");
         await app.RunAsync("check", "Use other limits at set hours");
         await app.RunAsync("set", "Timed limits from", "22:00");
         await app.RunAsync("set", "Timed limits until", "06:00");
@@ -618,6 +619,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
 
         var bandwidth = app.ReadSettings().Bandwidth;
         bandwidth.LimitKbps.Should().Be(5120);
+        bandwidth.LimitIsForAllDownloads.Should().BeTrue();
         bandwidth.TimedLimitsEnabled.Should().BeTrue();
         bandwidth.ScheduleStart.Should().Be(TimeSpan.FromHours(22));
         bandwidth.ScheduleEnd.Should().Be(TimeSpan.FromHours(6));
@@ -629,6 +631,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "button:Reset Network to defaults");
         await SaveAsync();
         app.ReadSettings().Bandwidth.LimitEnabled.Should().BeFalse();
+        app.ReadSettings().Bandwidth.LimitIsForAllDownloads.Should().BeFalse();
     }
 
     [Fact]
@@ -1020,7 +1023,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await PageAsync("Quality & formats");
         await app.RunAsync("click", "button:New profile");
         await app.RunAsync("type", "Profile name", "My 720p");
-        await app.RunAsync("set", "Profile video quality", "720");
+        await app.RunAsync("set", "Profile video quality", "720p60");
         await app.RunAsync("set", "Profile container", "mkv");
         await app.RunAsync("check", "Embed thumbnail");
         await app.RunAsync("type", "Profile extra arguments", "--no-mtime");
@@ -1029,7 +1032,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await AppFixture.EventuallyAsync(async () => (await app.RowsAsync(Profiles)).Any(r => r.Contains("My 720p")), "the profile is listed");
         var saved = FindProfile("My 720p")!;
         saved.IsBuiltIn.Should().BeFalse();
-        saved.VideoQuality.Should().Be("720");
+        saved.VideoQuality.Should().Be("720p60");
         saved.Format.Should().Be("mkv");
         saved.EmbedThumbnail.Should().BeTrue();
         saved.CustomArguments.Should().Be("--no-mtime");
@@ -1049,9 +1052,9 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         FindProfile("My MP3")!.AudioOnly.Should().BeTrue();
 
         await app.RunAsync("click", $"{Profiles} >> row:My MP3 >> Edit");
-        await app.RunAsync("set", "Profile audio format", "m4a");
+        await app.RunAsync("set", "Profile audio format", "flac");
         await app.RunAsync("click", "button:Save profile");
-        await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("My MP3")?.AudioFormat == "m4a"), "the change is saved");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("My MP3")?.AudioFormat == "flac"), "the change is saved");
         FindProfile("Audio Only (MP3)")!.AudioQuality.Should().Be("192", "the built-in profile is not changed");
     }
 

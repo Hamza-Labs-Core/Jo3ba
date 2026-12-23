@@ -429,6 +429,7 @@ public class MakeItOfflineDbContext : DbContext
             // Added to older databases as 0 (off) and null (none)
             entity.Property(p => p.SubtitleFormatList).HasMaxLength(100);
             entity.Property(p => p.ThrottledRate).HasMaxLength(20);
+            entity.Property(p => p.ExtractorArguments).HasMaxLength(1000);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);

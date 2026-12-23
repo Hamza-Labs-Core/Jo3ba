@@ -49,7 +49,7 @@
                     Spacing="8">
           <Button Content="{DynamicResource Loc.Action.Cancel}"
                   Command="{Binding CancelCommand}" />
-          <Button Content="{DynamicResource Loc.Rename.Save}"
+          <Button Content="{Binding SaveLabel}"
                   Classes="PrimaryButton"
                   Command="{Binding SaveCommand}" />
         </StackPanel>

@@ -43,6 +43,7 @@ public partial class DownloadQueueManager
                 existing.IsLiveRecording = true;
                 // A recording never replaces a file the video has
                 existing.IsRedownload = false;
+                existing.CheckOnly = false;
                 existing.IsWaitingForStream = waitForStream;
                 existing.LiveStartsAt = startsAt;
                 existing.Status = DownloadStatus.Queued;

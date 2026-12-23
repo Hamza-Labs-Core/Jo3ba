@@ -8,7 +8,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
-/// The Rename dialog of a channel, playlist or video. Whoever opens it says what Save does; a refused rename shows its
+/// The Rename dialog of a channel, playlist or video, also used to name a video's download. Whoever opens it says what Save does; a refused rename shows its
 /// message in the dialog and keeps it open.
 /// </summary>
 public partial class RenameDialogViewModel : ViewModelBase
@@ -56,6 +56,10 @@ public partial class RenameDialogViewModel : ViewModelBase
     [ObservableProperty]
     private bool _renameFile;
 
+    /// <summary>The text of the button that saves: "Rename", or what the opener does instead.</summary>
+    [ObservableProperty]
+    private string _saveLabel = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     private string _error = string.Empty;
@@ -69,11 +73,13 @@ public partial class RenameDialogViewModel : ViewModelBase
     /// <summary>
     /// Opens the dialog. <paramref name="save"/> gets the name typed and whether to rename the file (or folder) too;
     /// it throws <see cref="RenameRefusedException"/> to keep the dialog open with its message. The box says "Also
-    /// rename the file on disk" unless <paramref name="alsoLabel"/> and <paramref name="alsoTip"/> say otherwise.
+    /// rename the file on disk" unless <paramref name="alsoLabel"/> and <paramref name="alsoTip"/> say otherwise, and
+    /// the button "Rename" unless <paramref name="saveLabel"/> does.
     /// </summary>
     public void Open(string heading, string currentName, string? nameOnSite, string hint, bool canRenameFile,
-        Func<string, bool, Task> save, string? alsoLabel = null, string? alsoTip = null)
+        Func<string, bool, Task> save, string? alsoLabel = null, string? alsoTip = null, string? saveLabel = null)
     {
+        SaveLabel = saveLabel ?? Loc.T("Rename.Save");
         AlsoRenameLabel = alsoLabel ?? Loc.T("Rename.AlsoFile");
         AlsoRenameTip = alsoTip ?? Loc.T("Rename.AlsoFileHint");
         Heading = heading;

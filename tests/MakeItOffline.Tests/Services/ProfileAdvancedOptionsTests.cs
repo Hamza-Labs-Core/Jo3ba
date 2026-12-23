@@ -65,7 +65,8 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
         AllowUnplayableFormats = true,
         KeepFullInfoJson = true,
         HlsSplitDiscontinuity = true,
-        ForceWriteArchive = true
+        ForceWriteArchive = true,
+        ExtractorArguments = "youtube:skip=dash,hls;player_client=android\nyoutubetab:skip=webpage"
     };
 
     /// <summary>The new fields of a profile, so a copy, an import or a saved one can be compared.</summary>
@@ -82,7 +83,9 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
         p.AllowUnplayableFormats,
         p.KeepFullInfoJson,
         p.HlsSplitDiscontinuity,
-        p.ForceWriteArchive
+        p.ForceWriteArchive,
+        p.ExtractorArguments,
+        p.OnlyCustomArguments
     };
 
     [Fact]
@@ -101,6 +104,9 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
         item.SkipListAfterErrors.Should().Be(3);
 
         var fetch = _runner.FetchCalls.First().Options!;
+        string[] extractorArguments = ["youtube:skip=dash,hls;player_client=android", "youtubetab:skip=webpage"];
+        YtDlpArgs.Values(options, "--extractor-args").Should().Equal(extractorArguments);
+        YtDlpArgs.Values(fetch, "--extractor-args").Should().Equal(extractorArguments);
         YtDlpArgs.Count(fetch, "--allow-unplayable-formats").Should().Be(1);
         YtDlpArgs.Count(fetch, "--hls-split-discontinuity").Should().Be(1);
     }
@@ -153,6 +159,49 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
     [Fact]
     public void Clone_ShouldCopyEveryOption() =>
         NewFields(Everything().Clone("Copy")).Should().BeEquivalentTo(NewFields(Everything()));
+
+    [Theory]
+    [InlineData("youtube:player_client=tv", true)]
+    [InlineData("youtube:a=1\r\n\r\nyoutubepot-bgutilhttp:base_url=http://127.0.0.1:4416", true)]
+    [InlineData("player_client=tv", false)]
+    [InlineData("youtube:", false)]
+    [InlineData("you tube:a=1", false)]
+    [InlineData("youtube:a=\"b\"", false)]
+    public void Validate_ShouldCheckTheExtractorArguments(string arguments, bool valid) =>
+        (ProfileValidator.Validate(new DownloadProfile { Name = "P", ExtractorArguments = arguments }) == null).Should().Be(valid);
+
+    [Fact]
+    public async Task OnlyTheseOptions_ShouldReplaceEverythingButWhatFindsTheFile()
+    {
+        var profile = Everything();
+        profile.OnlyCustomArguments = true;
+        profile.CustomArguments = "-f 18 --no-mtime";
+        profile.EmbedThumbnail = profile.EmbedMetadata = profile.SplitChapters = profile.KeepVideo = true;
+        profile.OutputTemplate = "%(id)s.%(ext)s";
+        var settings = ArchiveSettings(ArchivePlace.BesideVideos);
+        settings.Bandwidth.LimitEnabled = true;
+        settings.Download.CookiesFromBrowser = "firefox";
+        settings.Download.ConcurrentFragments = 4;
+        settings.Proxy = new ProxySettings { IsEnabled = true, ProxyType = ProxyType.Socks5, Host = "proxy.invalid", Port = 1080 };
+        settings.Network.Retries = 7;
+
+        var options = await DownloadAsync(profile, settings,
+            new DownloadItem { Url = "https://example.org/video", VpnRoute = VpnRoutes.Direct, SpeedLimitKbps = 300 });
+
+        YtDlpArgs.Values(options, "-f", "--format").Should().Equal("18");
+        YtDlpArgs.Count(options, "--no-mtime").Should().Be(1);
+        YtDlpArgs.Values(options, "-o", "--output").Should().Equal(Path.Combine(_folder, "%(id)s.%(ext)s"));
+        YtDlpArgs.Values(options, "--proxy").Should().Equal(["socks5://proxy.invalid:1080"], "a download never leaves the proxy silently");
+        foreach (var option in new[]
+        {
+            "--limit-rate", "-r", "--cookies-from-browser", "-N", "--concurrent-fragments", "-R", "--retries", "--write-thumbnail",
+            "--write-info-json", "--write-description", "--embed-thumbnail", "--embed-metadata", "--add-metadata", "--write-subs",
+            "--sub-langs", "--split-chapters", "--keep-video", "--extractor-args", "--throttled-rate", Archive
+        }.Concat(Switches))
+            YtDlpArgs.Count(options, option).Should().Be(0, option);
+        _saved!.Status.Should().Be(MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete);
+        _saved.FilePath.Should().Be(Path.Combine(_folder, "Video.webm"));
+    }
 
     // ===== DL32: where the archive is =====
 

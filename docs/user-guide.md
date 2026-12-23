@@ -113,7 +113,8 @@ away.
    - **Format** takes a yt-dlp format string, for example `137+140` or `bv*[height<=720]+ba/b`. It wins over the
      profile's quality.
    - **File name** names the downloaded file (without the extension, which yt-dlp chooses). Characters a file name
-     can't have are refused.
+     can't have are refused. If another file has the name, a number is added.
+   - **Add to the library without downloading** only fetches the video's details and lists it as not downloaded.
 4. Click **Download**.
 
 ### Other ways to add downloads
@@ -253,6 +254,15 @@ Download profiles**.
     and no thumbnail: Jo3ba merges into MKV when a video doesn't fit, and leaves the thumbnail out.
   - **Keep the files from before merging or converting** leaves them next to the video. They are not library items.
   - **Faults in a file**: what yt-dlp does about known faults (fix when possible, nothing, only warn, always fix).
+  - **Audio format**: MP3, M4A, AAC (an `.m4a` file), Opus, Vorbis (`.ogg`), FLAC or WAV. FLAC and WAV ignore the audio
+    quality, and WAV files cannot hold a thumbnail.
+  - **Use only these options**: a download follows the profile's extra arguments and ignores the rest of the profile and
+    of Settings, logins too. Jo3ba still adds the folder and file name, the VPN route or proxy and what it needs to
+    follow the download.
+  - **Extractor arguments**: one site per line, as yt-dlp's `--extractor-args` takes them, such as
+    `youtube:player_client=android`.
+  - On a VPN route, a proxy in the extra arguments is left out, and a format only picks what yt-dlp can download through
+    the route. If an option cannot be kept on the route, the download stops and says why.
   - **Post-processor arguments**: one per line, as yt-dlp's `--ppa` takes them, such as
     `Merger+ffmpeg_o:-movflags +faststart`.
 - **Advanced yt-dlp options** holds rarely needed options. Those under **Channels and playlists** act when the list is
@@ -514,6 +524,9 @@ choose **Open in browser**. Upcoming streams must start first.
 **Download and watch** queues the video to download first, then plays it in the built-in player while it
 downloads, from the address yt-dlp gives for a single file with picture and sound. When there is no such address, the
 video plays once its download ends. A video already downloaded just plays.
+
+**Download with name…** (**Download again with name…** for a downloaded video) asks for the name its file gets. If
+another file has that name, a number is added.
 
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
@@ -1136,7 +1149,8 @@ All in **Settings → Network**.
   **Two-factor code**, an **Adobe Pass TV provider** with its user name and password for TV sites, **Use a .netrc
   file**, and **Use yt-dlp's own config file** (its options then apply to every run, and can clash with Jo3ba's).
   Passwords and codes are kept like site logins.
-- **Speed limit**: a maximum per download.
+- **Speed limit**: a maximum speed. **Speed limits are for** chooses each download, or all downloads together: the limit
+  is then divided by the number of downloads that may run at once. This also holds for the limits below and a schedule's.
 - **Other limits at set hours**: from and until a time (past midnight is fine), on every day, weekdays, weekends
   or one day of the week. During those hours a download gets **Maximum speed during these hours** instead of the
   usual limit, and **Downloads at once during these hours** replaces the usual number (leave it empty to keep

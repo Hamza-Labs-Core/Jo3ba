@@ -61,6 +61,20 @@ public sealed class DownloadCompanionFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_WithASpeedLimitForAllDownloads_ShouldGetItsShare()
+    {
+        var settings = new AppSettings { DownloadFolder = _folder, MaxConcurrentDownloads = 4 };
+        settings.Bandwidth.LimitEnabled = true;
+        settings.Bandwidth.LimitKbps = 2048;
+        settings.Bandwidth.LimitIsForAllDownloads = true;
+        var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFile("Video.webm") };
+
+        await CreateService(settings, runner).DownloadVideoAsync(Item());
+
+        runner.DownloadCalls.First().Options!.ToString().Should().Contain("--limit-rate \"512K\"");
+    }
+
+    [Fact]
     public async Task Download_WithAnUnfinishedProxy_ShouldNotUseIt()
     {
         var settings = new AppSettings { DownloadFolder = _folder };
@@ -265,6 +279,25 @@ public sealed class DownloadCompanionFilesTests : IDisposable
             Path.Combine(_folder, "Video.fr.%(ext)s"));
         dubs.Should().OnlyContain(options => options.WriteInfoJson != true && options.WriteSubs != true,
             "companion files belong to the video, not to each dub");
+    }
+
+    [Fact]
+    public async Task Download_WithAProfileThatUsesOnlyItsOwnOptions_ShouldNotAddTheDubs()
+    {
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                Title = "Video",
+                Formats = [Audio("251", "en", "English original"), Audio("251-1", "es", "Spanish dubbed")]
+            })),
+            DownloadHandler = SucceedWithFile("Video.webm")
+        };
+        var profile = new DownloadProfile { Name = "Own", CustomArguments = "-f 18", OnlyCustomArguments = true };
+
+        await CreateService(new AppSettings { DownloadFolder = _folder }, runner).DownloadVideoAsync(Item(), profile);
+
+        runner.DownloadCalls.Should().ContainSingle();
     }
 
     [Fact]
