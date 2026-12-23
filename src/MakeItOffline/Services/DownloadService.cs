@@ -3139,7 +3139,7 @@ public partial class DownloadService
         {
             // yt-dlp fails the whole download when a file cannot hold a picture
             _logger.LogInformation("Profile '{ProfileName}': the thumbnail is not embedded, {Container} files cannot hold one",
-                profile.Name, profile.AudioOnly ? profile.AudioFormat : profile.Format);
+                profile.Name, profile.AudioOnly ? profile.AudioFormat ?? "(best)" : profile.Format ?? "(any)");
         }
         else if (profile.EmbedThumbnail)
         {
