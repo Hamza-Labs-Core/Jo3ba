@@ -82,8 +82,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Show", "All Videos");
         await DoAsync("clear", "Search videos...");
         await LookAsync();
-        // Sort by upload date, then back to the default
+        // Sort by upload date and by database order, then back to the default
         await DoAsync("set", "Sort by", "Upload Date");
+        await LookAsync();
+        await DoAsync("set", "Sort by", "Database order");
         await LookAsync();
         await DoAsync("set", "Sort by", "Date Downloaded");
         await DoAsync("menu", "More options", "View Logs");
@@ -1759,6 +1761,15 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Give the video's web address", "off");
         await DoAsync("set", "Recent view shows the last", "7");
         await DoAsync("set", "Card size", "Small");
+
+        // What the Library shows: nicknames, frames around videos and their marks
+        await DoAsync("set", "Show nicknames", "off");
+        await DoAsync("set", "Draw frames", "off");
+        await DoAsync("set", "Show marks", "off");
+        await LookAsync();
+        await DoAsync("set", "Show nicknames", "on");
+        await DoAsync("set", "Draw frames", "on");
+        await DoAsync("set", "Show marks", "on");
 
         // Playback: another player program shows its program, the players found and its arguments
         await DoAsync("set", "Play videos with", "Another program");
