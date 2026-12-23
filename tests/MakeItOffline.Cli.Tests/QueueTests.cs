@@ -461,7 +461,7 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     {
         await app.RunAsync("set", "Concurrent downloads", "5");
         (await app.RunAsync("get", "Concurrent downloads")).Should().Be("5");
-        (await app.FailAsync("set", "Concurrent downloads", "50")).Should().Contain("outside 1 to 10");
+        (await app.FailAsync("set", "Concurrent downloads", "50")).Should().Contain("outside 1 to 32");
         await app.RunAsync("set", "Concurrent downloads", "3");
     }
 

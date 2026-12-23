@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Logging;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -75,7 +76,8 @@ public partial class TerminalService : ObservableObject
     public void InitializePool(int maxConcurrent)
     {
         if (maxConcurrent < 1) maxConcurrent = 1;
-        if (maxConcurrent > 10) maxConcurrent = 10; // Reasonable cap
+        // A download waits for a slot: as many as Settings allows downloads at once
+        if (maxConcurrent > BandwidthSettings.MaxDownloadsAtOnce) maxConcurrent = BandwidthSettings.MaxDownloadsAtOnce;
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", "TerminalPoolInitializing",
             new { MaxConcurrent = maxConcurrent, PreviousSize = MaxTerminals });
@@ -113,7 +115,7 @@ public partial class TerminalService : ObservableObject
     {
         if (global::Avalonia.Application.Current == null || !IsPoolInitialized)
             return;
-        count = Math.Min(count, 10);
+        count = Math.Min(count, BandwidthSettings.MaxDownloadsAtOnce);
 
         Dispatcher.UIThread.Post(() =>
         {

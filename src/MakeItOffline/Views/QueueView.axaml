@@ -226,7 +226,7 @@
                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <NumericUpDown Value="{Binding MaxConcurrentDownloads}"
                                               Minimum="1"
-                                              Maximum="10"
+                                              Maximum="32"
                                               Width="112"
                                               MinHeight="28" Height="28"
                                               FormatString="0"

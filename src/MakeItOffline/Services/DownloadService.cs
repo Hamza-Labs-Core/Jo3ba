@@ -140,7 +140,8 @@ public partial class DownloadService
         _vpnGatewayManager = vpnGatewayManager;
         _profileRepository = profileRepository;
         _mirrorService = mirrorService ?? new MirrorService(settings, logger);
-        _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings);
+        // The queue decides how many downloads run. The runner's own limit would hold the others back unseen; 100 is its most
+        _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings, maxProcesses: 100);
 
         var downloadFolder = DownloadFolder;
         _logger.LogInformation("Initializing DownloadService with settings: DownloadFolder={DownloadFolder}, MaxConcurrentDownloads={MaxConcurrent}, YtDlpPath={YtDlpPath}",
