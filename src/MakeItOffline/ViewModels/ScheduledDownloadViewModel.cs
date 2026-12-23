@@ -106,11 +106,40 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
     public bool IsUrlTarget => SelectedTargetKind.Value == ScheduleTargetKind.Url;
 
-    /// <summary>Check and download, or check only; a URL is always downloaded.</summary>
+    /// <summary>Check and download, check only, or a custom download; a URL is always downloaded.</summary>
     public bool IsModeShown => !IsUrlTarget;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomDownloadMode))]
     private FormChoice<ScheduleMode> _selectedMode = Modes[0];
+
+    /// <summary>It runs a custom download: the form asks which one.</summary>
+    public bool IsCustomDownloadMode => SelectedMode?.Value == ScheduleMode.CustomDownload;
+
+    /// <summary>The custom downloads of Settings → Downloads, by id, as they are when the form opens or Settings closes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoCustomDownloads))]
+    private IReadOnlyList<FormChoice<string>> _customDownloadChoices = [];
+
+    [ObservableProperty]
+    private FormChoice<string>? _selectedCustomDownload;
+
+    partial void OnSelectedCustomDownloadChanged(FormChoice<string>? value)
+    {
+        if (value != null)
+            IsCustomDownloadRemoved = false;
+    }
+
+    /// <summary>No custom download is made yet: the form says where to make one.</summary>
+    public bool HasNoCustomDownloads => CustomDownloadChoices.Count == 0;
+
+    /// <summary>The custom download of the schedule being edited was removed: the form says what happens until another is chosen.</summary>
+    [ObservableProperty]
+    private bool _isCustomDownloadRemoved;
+
+    private List<FormChoice<string>> ReadCustomDownloadChoices() =>
+        (GetSettings()?.CustomDownloads ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name))
+        .Select(c => new FormChoice<string>(c.Id, c.Name)).ToList();
 
     [ObservableProperty]
     private string _newScheduleUrl = string.Empty;
@@ -242,7 +271,8 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     public static IReadOnlyList<FormChoice<ScheduleMode>> Modes { get; } =
     [
         new(ScheduleMode.CheckAndDownload, Loc.T("ScheduledDownload.CheckAndDownload")),
-        new(ScheduleMode.CheckOnly, Loc.T("ScheduledDownload.CheckOnly"))
+        new(ScheduleMode.CheckOnly, Loc.T("ScheduledDownload.CheckOnly")),
+        new(ScheduleMode.CustomDownload, Loc.T("ScheduledDownload.CustomDownload"))
     ];
 
     public static IReadOnlyList<string> IntervalUnits { get; } = ["minutes", "hours", "days"];
@@ -291,7 +321,46 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     /// <summary>Loads the schedules the first time the tab is shown; later calls wait for that same load.</summary>
     internal Task ReloadDatabaseAsync() => _firstLoad = LoadAsync();
 
-    public Task EnsureLoadedAsync() => _firstLoad ??= LoadAsync();
+    public Task EnsureLoadedAsync()
+    {
+        if (_firstLoad == null)
+            return _firstLoad = LoadAsync();
+        RefreshCustomDownloads();
+        return _firstLoad;
+    }
+
+    /// <summary>
+    /// Shows the custom downloads as they are in Settings now, in the list and in an open form: they may have been
+    /// added, renamed or removed there. Called when Settings closes and when the tab is shown again.
+    /// </summary>
+    public void RefreshCustomDownloads()
+    {
+        if (FillCustomDownloadNames(Schedules))
+            Schedules = new ObservableCollection<ScheduledDownload>(Schedules);
+        if (!IsFormOpen)
+            return;
+
+        var chosen = SelectedCustomDownload?.Value;
+        CustomDownloadChoices = ReadCustomDownloadChoices();
+        SelectedCustomDownload = CustomDownloadChoices.FirstOrDefault(c => c.Value == chosen);
+        if (chosen != null && SelectedCustomDownload == null && chosen == EditingSchedule?.CustomDownloadId)
+            IsCustomDownloadRemoved = true;
+    }
+
+    /// <summary>Gives each schedule its custom download's name as it is now. Returns whether one changed.</summary>
+    private bool FillCustomDownloadNames(IEnumerable<ScheduledDownload> schedules)
+    {
+        var changed = false;
+        var settings = GetSettings();
+        foreach (var schedule in schedules)
+        {
+            var name = CustomDownloads.Find(settings, schedule.CustomDownloadId)?.Name;
+            changed |= name != schedule.CustomDownloadName;
+            schedule.CustomDownloadName = name;
+        }
+
+        return changed;
+    }
 
     /// <summary>Reloads the schedules and the channels to choose from.</summary>
     [RelayCommand]
@@ -351,7 +420,8 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
     private async Task LoadSchedulesAsync()
     {
-        var schedules = await _repository.GetAllAsync();
+        var schedules = (await _repository.GetAllAsync()).ToList();
+        FillCustomDownloadNames(schedules);
         Schedules = new ObservableCollection<ScheduledDownload>(schedules);
     }
 
@@ -464,6 +534,8 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         }
 
         SelectedMode = Modes.First(m => m.Value == schedule.Mode);
+        SelectedCustomDownload = CustomDownloadChoices.FirstOrDefault(c => c.Value == schedule.CustomDownloadId);
+        IsCustomDownloadRemoved = IsCustomDownloadMode && SelectedCustomDownload == null;
         UseCronExpression = schedule.ScheduleType == ScheduleType.Custom;
         NewScheduleType = UseCronExpression ? ScheduleType.Daily : schedule.ScheduleType;
         NewScheduleCronExpression = schedule.CronExpression ?? string.Empty;
@@ -503,6 +575,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
             choice.IsChosen = false;
         SelectedTargetKind = TargetKinds[0];
         SelectedMode = Modes[0];
+        CustomDownloadChoices = ReadCustomDownloadChoices();
+        SelectedCustomDownload = null;
+        IsCustomDownloadRemoved = false;
         NewScheduleUrl = string.Empty;
         NewScheduleType = ScheduleType.Daily;
         IntervalValue = 6;
@@ -578,6 +653,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
                 return Loc.F("ScheduledDownload.NotAWebAddress", url);
         }
 
+        if (IsModeShown && IsCustomDownloadMode && SelectedCustomDownload == null)
+            return Loc.T("ScheduledDownload.ChooseACustomDownload");
+
         if (!UseCronExpression && NewScheduleType == ScheduleType.AtStartup)
         {
             nextRunUtc = ScheduledDownload.NotByTheClock;
@@ -646,6 +724,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
             Url = NewScheduleUrl,
             Type = UseCronExpression ? ScheduleType.Custom : NewScheduleType,
             Mode = SelectedMode.Value,
+            CustomDownload = SelectedCustomDownload?.Label,
             SpeedLimitKbps,
             MaxDownloadsAtOnce,
             Priority = SelectedPriority.Value,
@@ -678,6 +757,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
             }).ToList()
             : new List<ScheduledDownloadTarget>();
         schedule.Mode = kind == ScheduleTargetKind.Url ? ScheduleMode.CheckAndDownload : SelectedMode.Value;
+        schedule.CustomDownloadId = schedule.Mode == ScheduleMode.CustomDownload ? SelectedCustomDownload!.Value : null;
         schedule.ScheduleType = UseCronExpression ? ScheduleType.Custom : NewScheduleType;
         schedule.CronExpression = UseCronExpression ? NewScheduleCronExpression.Trim() : null;
         schedule.IntervalMinutes = schedule.ScheduleType == ScheduleType.Interval ? IntervalInMinutes : 0;

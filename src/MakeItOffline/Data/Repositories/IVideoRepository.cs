@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
 using WatchStateFilter = MakeItOffline.Avalonia.Models.WatchStateFilter;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
 
@@ -28,7 +29,13 @@ public enum VideoSortBy
     /// When the site published the video (newest first when descending), or about when, from a check's list. Videos
     /// without any date come last in both directions; also in a playlist, which otherwise keeps its own order.
     /// </summary>
-    UploadDate
+    UploadDate,
+
+    /// <summary>
+    /// The order the videos were added to the database (Tartube's "database order"): by ID alone, and the reverse.
+    /// Also in a playlist, which otherwise keeps its own order.
+    /// </summary>
+    DatabaseOrder
 }
 
 /// <summary>
@@ -37,7 +44,14 @@ public enum VideoSortBy
 public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profile);
 
 /// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
-public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile);
+public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile)
+{
+    /// <summary>
+    /// The channel or playlist the video is downloaded with, e.g. "channel:5": the one its profile comes from, else its
+    /// channel, else its first playlist. Null for a video of neither.
+    /// </summary>
+    public string? SourceKey { get; init; }
+}
 
 /// <summary>
 /// Repository interface for Video entity operations
@@ -47,6 +61,19 @@ public interface IVideoRepository
     Task<IReadOnlyDictionary<int, int>> GetPendingCountsAsync(bool playlists);
     Task<(int Pending, int Today, int ThisWeek)> GetSubscriptionVideoStatsAsync(DateTime today);
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>
+    /// The pending videos for a custom download with filters: says which of them it left out before, and has the live
+    /// streams it left out that are due for another look.
+    /// </summary>
+    Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, Models.CustomDownload set, DateTime utcNow);
+
+    /// <summary>Remembers that a custom download, with its filters as they are, left a video out.</summary>
+    /// <param name="lookAgain">Whether the reason can pass, so that a run a day later looks again.</param>
+    Task SaveLeftOutAsync(int videoId, Models.CustomDownload set, bool lookAgain, DateTime utcNow);
+
+    /// <summary>The streams of a subscribed channel or playlist that are live now and not downloaded, with their channel.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
     Task<Video?> GetByIdAsync(int id);
     /// <summary>
     /// Get video by ID with change tracking enabled for editing navigation collections.
@@ -99,6 +126,12 @@ public interface IVideoRepository
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
 
     /// <summary>
+    /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its
+    /// playlists, or a library folder above any of them. Null when a download of it downloads.
+    /// </summary>
+    Task<Services.SimulatedDownload?> FindAlwaysSimulateAsync(string url);
+
+    /// <summary>
     /// Library videos whose address contains this video ID (at most 50), each with its channel and playlists as
     /// the downloads list shows them, for the "already in your library" warning.
     /// </summary>
@@ -144,8 +177,9 @@ public interface IVideoRepository
 
     /// <summary>
     /// One page of the videos that match <paramref name="filter"/>, with their channel, tags and watch state.
-    /// A playlist keeps its own order, and "continue watching" shows the most recently played first; otherwise
-    /// <paramref name="sortBy"/> orders them.
+    /// A playlist keeps its own order unless the sort is <see cref="VideoSortBy.UploadDate"/> or
+    /// <see cref="VideoSortBy.DatabaseOrder"/>, and "continue watching" shows the most recently played first;
+    /// otherwise <paramref name="sortBy"/> orders them.
     /// </summary>
     Task<IReadOnlyList<Video>> GetPageAsync(LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, CancellationToken cancellationToken = default);
 
@@ -242,6 +276,18 @@ public interface IVideoRepository
     /// videos are never auto-deleted or moved. Files do not move. Returns how many changed.
     /// </summary>
     Task<int> SetArchivedAsync(IReadOnlyCollection<int> videoIds, bool archived);
+
+    /// <summary>Whether the database keeps a comment thread of the video.</summary>
+    Task<bool> HasCommentsAsync(int videoId);
+
+    /// <summary>The comment thread the database keeps of the video, or null.</summary>
+    Task<IReadOnlyList<VideoComment>?> GetCommentsAsync(int videoId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps the video's comments in the database, in place of its old ones, and for searching. An empty list keeps the
+    /// old ones. Returns whether they were kept.
+    /// </summary>
+    Task<bool> SaveCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

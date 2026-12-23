@@ -349,13 +349,17 @@ public class SubscriptionServiceTests : IDisposable
 
         await _service.SetChannelSwitchesAsync(channel.Id, dontCheck: true, dontDownload: false);
         await _service.SetPlaylistSwitchesAsync(playlist.Id, dontCheck: false, dontDownload: true);
+        await _service.SetChannelAlwaysSimulateAsync(channel.Id, true);
+        await _service.SetPlaylistAlwaysSimulateAsync(playlist.Id, true);
 
         (await _channelRepository.GetByIdAsync(channel.Id)).Should()
-            .BeEquivalentTo(new { IsSubscribed = true, AutoDownload = true, DontCheck = true, DontDownload = false });
+            .BeEquivalentTo(new { IsSubscribed = true, AutoDownload = true, DontCheck = true, DontDownload = false, AlwaysSimulate = true });
         (await _playlistRepository.GetByIdAsync(playlist.Id)).Should()
-            .BeEquivalentTo(new { IsSubscribed = true, DontCheck = false, DontDownload = true });
+            .BeEquivalentTo(new { IsSubscribed = true, DontCheck = false, DontDownload = true, AlwaysSimulate = true });
         await _service.Invoking(s => s.SetChannelSwitchesAsync(9999, true, true)).Should().ThrowAsync<InvalidOperationException>();
         await _service.Invoking(s => s.SetPlaylistSwitchesAsync(9999, true, true)).Should().ThrowAsync<InvalidOperationException>();
+        await _service.Invoking(s => s.SetChannelAlwaysSimulateAsync(9999, true)).Should().ThrowAsync<InvalidOperationException>();
+        await _service.Invoking(s => s.SetPlaylistAlwaysSimulateAsync(9999, true)).Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
@@ -456,6 +460,24 @@ public class SubscriptionServiceTests : IDisposable
         (await service.GetSubscriptionStatsAsync()).TotalPendingDownloads.Should().Be(1);
         await _context.Videos.ExecuteUpdateAsync(u => u.SetProperty(v => v.DontDownload, true));
         (await service.GetPendingDownloadsAsync(null, null)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LiveNow_ShouldListTheStreamsBroadcastingOfAChannelOrPlaylist_WhichPendingLeavesOut()
+    {
+        var channel = new Channel { Name = "Live channel", Url = "live-channel", IsSubscribed = true, VpnRoute = "West" };
+        var list = new Playlist { Name = "Live list", Url = "live-list", IsSubscribed = true };
+        var live = new Video { Channel = channel, Title = "live", Url = "live", LiveStatus = VideoLiveStatus.Live };
+        live.PlaylistVideos.Add(new PlaylistVideo { Playlist = list, Video = live });
+        _context.Videos.AddRange(live,
+            new Video { Channel = channel, Title = "upcoming", Url = "upcoming", LiveStatus = VideoLiveStatus.Upcoming },
+            new Video { Channel = channel, Title = "ended", Url = "ended", LiveStatus = VideoLiveStatus.WasLive },
+            new Video { Channel = channel, Title = "refused", Url = "refused", LiveStatus = VideoLiveStatus.Live, DontDownload = true });
+        await _context.SaveChangesAsync();
+
+        (await _service.GetLiveNowAsync(channel.Id, null)).Should().ContainSingle(v => v.Url == "live" && v.Channel!.VpnRoute == "West");
+        (await _service.GetLiveNowAsync(null, list.Id)).Select(v => v.Url).Should().Equal("live");
+        (await _service.GetPendingDownloadsAsync(channel.Id, null)).Select(v => v.Url).Should().Equal("ended");
     }
 
     [Fact]

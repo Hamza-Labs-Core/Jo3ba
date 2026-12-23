@@ -167,6 +167,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             _logger.LogInformation("Loading persisted queue from database...");
+            await _downloadService.RecoverRedownloadsAsync();
 
             var persistedItems = await _queueRepository.GetAllAsync();
             _logger.LogDebug("Retrieved {Count} items from database in {Duration}ms",
@@ -275,9 +276,17 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         try
         {
             // Check for duplicates
-            if (QueueItems.Any(q => q.Url == url && q.Status != Models.DownloadStatus.Complete))
+            if (QueueItems.FirstOrDefault(q => q.Url == url && q.Status != Models.DownloadStatus.Complete && !q.EndedAsCheckedOnly) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
+                // Re-download of a video whose ordinary download does not run: that one downloads it again
+                if (choices.IsRedownload && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
+                    waiting.Status != Models.DownloadStatus.Downloading)
+                {
+                    waiting.IsRedownload = true;
+                    await UpdateQueueItemAsync(waiting);
+                }
+
                 return false;
             }
 
@@ -295,6 +304,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 AutoSubtitles = choices.AutoSubtitles,
                 FileName = ChosenFileName.Normalize(choices.FileName),
                 CustomDownloadId = string.IsNullOrWhiteSpace(choices.CustomDownloadId) ? null : choices.CustomDownloadId,
+                IsRedownload = choices.IsRedownload && !skipLibrary,
                 BatchId = batchId,
                 SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
@@ -365,7 +375,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<string> urls, string? vpnRoute, BatchLimits limits) =>
         AddBatchToQueueAsync(urls.Select(url => new PendingDownload(url, vpnRoute, null)).ToList(), limits);
 
-    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits)
+    public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits) =>
+        AddBatchToQueueAsync(items, limits, _ => Task.CompletedTask);
+
+    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst)
     {
         var batch = new DownloadBatch(limits, UtcNow()) { IsQueueing = true };
         _batches[batch.Id] = batch;
@@ -373,13 +386,22 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
         await SaveBatchAsync(batch);
 
+        try
+        {
+            await addFirst(batch);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not queue the recordings of batch {BatchId}", batch.Id);
+        }
+
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)
         {
             try
             {
                 if (await AddOneAsync(item.Url, item.Priority ?? limits.Priority, item.VpnRoute, item.ProfileId, batch.Id,
-                        speedLimitKbps: limits.SpeedLimitKbps))
+                        choices: item.Choices, speedLimitKbps: limits.SpeedLimitKbps))
                     batch.Queued++;
             }
             catch (Exception ex)
@@ -875,6 +897,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             item.Status == Models.DownloadStatus.Queued ||
             item.Status == Models.DownloadStatus.Paused)
         {
+            item.CheckedOnly = false;
             item.Status = Models.DownloadStatus.Cancelled;
             item.ProgressInfo = "Cancelled";
             _ = StopProcess(item);
@@ -1403,6 +1426,18 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                     terminal,
                     item.CancellationTokenSource?.Token ?? CancellationToken.None);
 
+                if (result && item.CheckedOnly)
+                {
+                    // "Always simulate": the video was checked. Nothing was downloaded, and nothing went wrong
+                    stopwatch.Stop();
+                    item.Status = Models.DownloadStatus.Cancelled;
+                    item.CompletedDate = DateTime.UtcNow;
+                    item.RetryCount = attempt - 1;
+                    item.NextRetryAt = null;
+                    _logger.LogInformation("Download only checked its video (Always simulate): Title={Title}, QueueId={QueueId}", item.Title, item.QueueId);
+                    break;
+                }
+
                 if (result)
                 {
                     success = true;
@@ -1562,6 +1597,16 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         {
             try
             {
+                await _downloadService.FinishRedownloadAsync(item, terminal);
+            }
+            catch (Exception ex)
+            {
+                // What was set aside is written down: the next start puts it back
+                _logger.LogError(ex, "Could not settle the re-download of {Url}", item.Url);
+            }
+
+            try
+            {
                 var success = item.Status == Models.DownloadStatus.Complete;
                 if (item.Status == Models.DownloadStatus.Failed && !_isShuttingDown)
                     HoldStartsAfterFailure(item);
@@ -1576,6 +1621,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 _activeDownloads.TryRemove(item.QueueId, out _);
                 _logger.LogDebug("Removed from active downloads: QueueId={QueueId}, RemainingActive={Count}",
                     item.QueueId, _activeDownloads.Count);
+                await SkipListAfterErrorsAsync(item);
                 RaiseDownloadEnded(item);
             }
         }
@@ -1586,7 +1632,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     private void RaiseDownloadEnded(DownloadItem item)
     {
-        if (item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) || _isShuttingDown)
+        if ((item.Status is not (Models.DownloadStatus.Complete or Models.DownloadStatus.Failed) && !item.EndedAsCheckedOnly) || _isShuttingDown)
             return;
         try
         {
@@ -1616,6 +1662,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             SubtitleLanguages = item.SubtitleLanguages,
             AutoSubtitles = item.AutoSubtitles,
             CustomDownloadId = item.CustomDownloadId,
+            IsRedownload = item.IsRedownload,
             SpeedLimitKbps = item.SpeedLimitKbps,
             BatchId = item.BatchId,
             Title = item.Title,
@@ -1646,6 +1693,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.ThumbnailUrl = item.ThumbnailUrl;
         dbItem.FileSizeBytes = item.FileSizeBytes;
         dbItem.IsLiveRecording = item.IsLiveRecording;
+        dbItem.IsRedownload = item.IsRedownload;
+        dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
         await _queueRepository.UpdateAsync(dbItem);
     }
@@ -1675,11 +1724,13 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             SubtitleLanguages = dbItem.SubtitleLanguages,
             AutoSubtitles = dbItem.AutoSubtitles,
             CustomDownloadId = dbItem.CustomDownloadId,
+            IsRedownload = dbItem.IsRedownload,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,
             Progress = dbItem.Status == Models.Data.DownloadStatus.Complete ? 100 : 0,
-            ProgressInfo = dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued",
+            CheckedOnly = dbItem.CheckedOnlyReason != null,
+            ProgressInfo = dbItem.CheckedOnlyReason ?? (dbItem.Status == Models.Data.DownloadStatus.Complete ? "Complete" : "Queued"),
             DownloadedBytes = dbItem.Status == Models.Data.DownloadStatus.Complete ? dbItem.FileSizeBytes ?? 0 : 0,
             TotalBytes = dbItem.FileSizeBytes ?? 0,
             Domain = ExtractDomain(dbItem.Url), // Extract domain from URL

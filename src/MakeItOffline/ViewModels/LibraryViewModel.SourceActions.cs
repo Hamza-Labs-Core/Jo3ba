@@ -109,7 +109,7 @@ public partial class LibraryViewModel
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "CustomDownloadVideos", Count = videos.Count, FromMenu = video != null });
-        CustomDownloadRequested?.Invoke(CustomDownloadTargets.ForVideos(videos.Select(v => v.Url)),
+        CustomDownloadRequested?.Invoke(CustomDownloadTargets.ForVideos(videos),
             video != null ? video.Title : Loc.F("CustomDownloads.VideosTarget", videos.Count));
     }
 
@@ -154,7 +154,9 @@ public partial class LibraryViewModel
     /// Puts the videos in the download queue. A stream that has not ended is left out, as it would download
     /// unfinished. Says how many were queued; false when the queue is not available.
     /// </summary>
-    private async Task<bool> QueueVideosAsync(IReadOnlyCollection<Video> videos)
+    /// <param name="videos">The videos.</param>
+    /// <param name="again">Re-download: each new file replaces the one the video has, once it is there.</param>
+    private async Task<bool> QueueVideosAsync(IReadOnlyCollection<Video> videos, bool again = false)
     {
         if (WatchQueue() is not { } queue)
         {
@@ -170,7 +172,10 @@ public partial class LibraryViewModel
             {
                 // One at a time: the queue's database work must not overlap
                 await queue.RemoveEndedAsync(video.Url);
-                await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
+                if (again)
+                    await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, null, null, null, false, null, new Models.DownloadChoices(IsRedownload: true));
+                else
+                    await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
                 queued++;
             }
             catch (Exception ex)

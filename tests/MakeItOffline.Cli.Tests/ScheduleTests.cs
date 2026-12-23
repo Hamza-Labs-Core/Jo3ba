@@ -93,6 +93,36 @@ public sealed class ScheduleTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CustomDownload_ShouldBeChosenForAScheduleAndShownWithIt_AlsoAfterItWasRemoved()
+    {
+        await app.RunAsync("vm", "run", "MainWindow.AddCustomDownload");
+        await app.RunAsync("click", "+ Add schedule");
+        await app.RunAsync("type", "Schedule name", "Custom nightly");
+        await app.RunAsync("set", "What it checks", "All channels and playlists");
+        await app.RunAsync("set", "What it does", "Custom download");
+        await app.RunAsync("click", "button:Save schedule");
+        await app.RunAsync("wait", "text:Choose a custom download");
+        await app.RunAsync("set", "combobox:Custom download to run", "Custom download 1");
+        await app.RunAsync("click", "button:Save schedule");
+        await app.RunAsync("wait", "row:Custom nightly", "--value", "Custom download: Custom download 1");
+
+        await app.RunAsync("open", "settings");
+        await app.RunAsync("click", "item:Downloads");
+        await app.RunAsync("click", "button:Remove this custom download");
+        await app.RunAsync("wait", "Custom download name", "--gone");
+        await app.RunAsync("open", "subscriptions");
+        await app.RunAsync("click", "tab:Schedules");
+        await app.RunAsync("wait", "row:Custom nightly", "--value", "its custom download was removed");
+        await app.RunAsync("click", "row:Custom nightly >> Edit schedule");
+        await app.RunAsync("wait", "text:The custom download of this schedule was removed");
+        await app.RunAsync("click", "button:Cancel schedule");
+
+        await app.RunAsync("click", "row:Custom nightly >> Delete schedule");
+        await app.RunAsync("click", "button:Confirm delete");
+        await app.RunAsync("wait", "row:Custom nightly", "--gone");
+    }
+
+    [Fact]
     public async Task Add_WithMistakes_ShouldSayWhatIsWrongUnderTheForm()
     {
         await app.RunAsync("click", "+ Add schedule");

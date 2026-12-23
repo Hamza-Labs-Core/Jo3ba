@@ -236,7 +236,8 @@ public partial class LibraryViewModel
 
     private void OnDownloadChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(DownloadItem.Status) || sender is not DownloadItem { Status: Models.DownloadStatus.Complete, SkipLibrary: false } item)
+        if (e.PropertyName != nameof(DownloadItem.Status) || sender is not DownloadItem { SkipLibrary: false } item ||
+            (item.Status != Models.DownloadStatus.Complete && !item.EndedAsCheckedOnly))
             return;
 
         _logger.LogDebug("Download {Title} finished; counting the Library system views again", item.Title);

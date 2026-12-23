@@ -124,6 +124,9 @@ public class ExportVideo
 {
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public required string Url { get; set; }
     public required string Title { get; set; }
     public string? Description { get; set; }
@@ -136,6 +139,7 @@ public class ExportVideo
     public string? Quality { get; set; }
     public string? ThumbnailFilePath { get; set; }
     public string? InfoJsonPath { get; set; }
+    public string? SeparateFiles { get; set; }
     public string? FileHash { get; set; }
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
@@ -195,6 +199,9 @@ public class ExportChannel
 
     /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? DownloadProfileName { get; set; }
@@ -242,6 +249,9 @@ public class ExportPlaylist
 
     /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? ChannelUrl { get; set; }
@@ -275,6 +285,9 @@ public class ExportFolder
 {
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public required string Path { get; set; }
     public required string Name { get; set; }
     public string? Description { get; set; }
@@ -339,8 +352,12 @@ public class ExportScheduledDownload
     /// <summary>Runs alone among the exclusive schedules due in the same minute.</summary>
     public bool Exclusive { get; set; }
 
-    /// <summary>"CheckAndDownload" or "CheckOnly". Since 2.0.</summary>
+    /// <summary>"CheckAndDownload", "CheckOnly" or "CustomDownload". Since 2.0.</summary>
     public string Mode { get; set; } = "CheckAndDownload";
+
+    /// <summary>For "CustomDownload": the id and name of the custom download in Settings it runs.</summary>
+    public string? CustomDownloadId { get; set; }
+    public string? CustomDownloadName { get; set; }
 
     /// <summary>Minutes between runs of an Interval schedule. Since 2.0.</summary>
     public int IntervalMinutes { get; set; }
@@ -400,6 +417,7 @@ public class ExportDownloadProfile
     public bool DownloadAllSubtitles { get; set; }
     public ProfileSubtitleMode SubtitleMode { get; set; }
     public SubtitleFormat? SubtitleFormat { get; set; }
+    public string? SubtitleFormatList { get; set; }
     public SponsorBlockMode? SponsorBlockMode { get; set; }
     public bool SplitChapters { get; set; }
     public string? RemoveChapters { get; set; }
@@ -421,6 +439,17 @@ public class ExportDownloadProfile
     public int? MaxNewDownloads { get; set; }
     public string? PlaylistItems { get; set; }
     public PlaylistOrder PlaylistOrder { get; set; }
+    public bool BreakOnExisting { get; set; }
+    public bool BreakOnReject { get; set; }
+    public int? SkipPlaylistAfterErrors { get; set; }
+    public bool WritePlaylistMetafiles { get; set; }
+    public string? ThrottledRate { get; set; }
+    public bool VideoMultistreams { get; set; }
+    public bool PreferFreeFormats { get; set; }
+    public bool AllowUnplayableFormats { get; set; }
+    public bool KeepFullInfoJson { get; set; }
+    public bool HlsSplitDiscontinuity { get; set; }
+    public bool ForceWriteArchive { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }
@@ -432,6 +461,8 @@ public class ExportDownloadProfile
     public string? ReplaceCharacters { get; set; }
     public string? ReplaceCharactersWith { get; set; }
     public string? FileTypeTemplates { get; set; }
+    public string? FileTypeFolders { get; set; }
+    public bool ExactFileTypeNames { get; set; }
     public string? CustomArguments { get; set; }
     public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }

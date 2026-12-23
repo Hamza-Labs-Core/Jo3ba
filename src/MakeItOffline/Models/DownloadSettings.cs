@@ -102,6 +102,12 @@ public class DownloadSettings
     public int MaxComments { get; set; } = 500;
 
     /// <summary>
+    /// Also keep a video's comments in the database (Tartube's <c>store_comments_in_db</c>), to read them when the
+    /// .info.json is gone. Default: false (the database can grow a lot).
+    /// </summary>
+    public bool StoreComments { get; set; }
+
+    /// <summary>
     /// Embed the thumbnail as the video's cover picture (<c>--embed-thumbnail</c>) when no download profile is used.
     /// A profile's own choice wins. Default: false.
     /// </summary>
@@ -245,10 +251,22 @@ public class DownloadSettings
     /// </summary>
     public string? DownloadArchivePath { get; set; }
 
-    /// <summary>Returns the resolved archive file path when enabled, or null when disabled.</summary>
+    /// <summary>One archive for all downloads (default), or one beside the videos in each folder.</summary>
+    public ArchivePlace ArchivePlace { get; set; } = ArchivePlace.OneFile;
+
+    /// <summary>
+    /// Use the archive for downloads that are not added to the library too (Tartube: "Create an archive file when
+    /// downloading from the Classic Mode tab"). Default: false.
+    /// </summary>
+    public bool ArchiveOutsideLibrary { get; set; }
+
+    /// <summary>
+    /// Returns the path of the one archive file, or null when the archive is off or each folder has its own
+    /// (<see cref="Services.DownloadArchive"/>).
+    /// </summary>
     public string? ResolveDownloadArchivePath()
     {
-        return UseDownloadArchive ? DownloadArchiveLocation() : null;
+        return UseDownloadArchive && ArchivePlace == ArchivePlace.OneFile ? DownloadArchiveLocation() : null;
     }
 
     /// <summary>Where the archive file is or would be, also while it is not used.</summary>
@@ -375,6 +393,7 @@ public class DownloadSettings
             WriteDescription = WriteDescription,
             WriteComments = WriteComments,
             MaxComments = MaxComments,
+            StoreComments = StoreComments,
             EmbedThumbnail = EmbedThumbnail,
             EmbedMetadata = EmbedMetadata,
             ConcurrentFragments = ConcurrentFragments,
@@ -403,6 +422,8 @@ public class DownloadSettings
             SponsorBlockApiUrl = SponsorBlockApiUrl,
             UseDownloadArchive = UseDownloadArchive,
             DownloadArchivePath = DownloadArchivePath,
+            ArchivePlace = ArchivePlace,
+            ArchiveOutsideLibrary = ArchiveOutsideLibrary,
             FileNames = FileNames.Clone()
         };
     }

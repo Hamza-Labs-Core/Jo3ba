@@ -125,11 +125,17 @@ internal static class VpnRoutes
         // Select protocols handled by yt-dlp itself. External media downloaders
         // can ignore a SOCKS proxy even when yt-dlp used it to fetch metadata.
         options.Downloader = "native";
+        // The one chosen in Settings or the profile comes later on the command line and would be used instead
+        options.DeleteCustomOption("--downloader");
+        options.DeleteCustomOption("--downloader-args");
         options.AddCustomOption("--match-filter", "!is_live");
         var defaultFormat = options.ExtractAudio == true ? "bestaudio/best" : "bestvideo+bestaudio/best";
         var format = string.IsNullOrWhiteSpace(options.Format) ? defaultFormat : options.Format;
-        options.Format = $"({format})[protocol~='^(https?|http_dash_segments(_generator)?)$']";
+        options.Format = $"({format}){ProxiedProtocols}";
     }
+
+    /// <summary>Only formats yt-dlp downloads itself, which keeps to the proxy.</summary>
+    internal const string ProxiedProtocols = "[protocol~='^(https?|http_dash_segments(_generator)?)$']";
 
     /// <summary>
     /// What is wrong with one line of the manual gateways, in plain words, or null when downloads can use it.

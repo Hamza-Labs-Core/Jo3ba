@@ -406,4 +406,33 @@ public sealed class LibraryRenameFolderTests : IDisposable
         {
         }
     }
+
+    [Fact]
+    public async Task AnOldCopyThatWaitsInTheFolder_ShouldBeFoundInTheNewOne()
+    {
+        var (channelId, videoId, folder) = await SeedChannelAsync();
+        var media = Path.Combine(folder, "Talk [aaaaaaaaaaa].mp4");
+        File.Move(media, media + ".old");
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.RedownloadCopies.Add(new RedownloadCopy
+            {
+                VideoId = videoId,
+                StartedUtc = DateTime.UtcNow,
+                Status = DownloadStatus.Complete,
+                FilePath = media,
+                SetAside = [new SetAsideFile(media, media + ".old", media + " (2).mp4")]
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var result = await Rename().RenameChannelAsync(channelId, "New name", Request());
+
+        await using var after = _factory.CreateDbContext();
+        var copy = await after.RedownloadCopies.SingleAsync();
+        var moved = Path.Combine(result.Folder, Path.GetFileName(media));
+        copy.FilePath.Should().Be(moved);
+        copy.SetAside.Should().Equal(new SetAsideFile(moved, moved + ".old", moved + " (2).mp4"));
+        File.Exists(moved + ".old").Should().BeTrue();
+    }
 }

@@ -66,7 +66,10 @@ public enum ScheduleMode
     CheckAndDownload,
 
     /// <summary>Leaves them on each check's operation for its Download All button.</summary>
-    CheckOnly
+    CheckOnly,
+
+    /// <summary>Runs <see cref="ScheduledDownload.CustomDownloadId"/> on them (Tartube's "custom_real" schedules).</summary>
+    CustomDownload
 }
 
 /// <summary>The days a weekly schedule runs on. None means the day of its date.</summary>
@@ -169,8 +172,17 @@ public class ScheduledDownload
     /// <summary>The channels and playlists it checks when <see cref="TargetKind"/> is Chosen.</summary>
     public List<ScheduledDownloadTarget> Targets { get; set; } = new();
 
-    /// <summary>Check and download, or check only.</summary>
+    /// <summary>Check and download, check only, or a custom download.</summary>
     public ScheduleMode Mode { get; set; }
+
+    /// <summary>
+    /// For <see cref="ScheduleMode.CustomDownload"/>: the id of the custom download of Settings → Downloads it runs. When
+    /// that one was removed, the schedule checks and downloads as usual, as in Tartube. Added by SchemaRepair.
+    /// </summary>
+    public string? CustomDownloadId { get; set; }
+
+    /// <summary>The custom download's name now, filled in for the list; null when it was removed. Not stored.</summary>
+    public string? CustomDownloadName { get; set; }
 
     /// <summary>For <see cref="ScheduleType.Interval"/>: minutes between runs.</summary>
     public int IntervalMinutes { get; set; }
@@ -345,8 +357,17 @@ public class ScheduledDownload
             _ => "Unknown schedule"
         };
         return EffectiveTargetKind == ScheduleTargetKind.Url ? when
-            : $"{when} · {(Mode == ScheduleMode.CheckOnly ? "Check only" : "Check and download")}";
+            : $"{when} · {DescribeMode()}";
     }
+
+    private string DescribeMode() => Mode switch
+    {
+        ScheduleMode.CheckOnly => "Check only",
+        ScheduleMode.CustomDownload => CustomDownloadName is { } name
+            ? Loc.F("ScheduledDownload.CustomDownloadNamed", name)
+            : Loc.T("ScheduledDownload.CustomDownloadRemoved"),
+        _ => "Check and download"
+    };
 
     /// <summary>The next run in local time.</summary>
     public DateTime LocalNextRunTime => DateTime.SpecifyKind(NextRunTime, DateTimeKind.Utc).ToLocalTime();

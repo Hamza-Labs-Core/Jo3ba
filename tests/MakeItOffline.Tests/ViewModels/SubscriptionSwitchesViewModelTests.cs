@@ -167,6 +167,26 @@ public class SubscriptionSwitchesViewModelTests
     }
 
     [Fact]
+    public async Task ToggleAlwaysSimulate_ShouldSaveAndShowIt()
+    {
+        var channel = NewChannel(1);
+        var playlist = NewPlaylist(4);
+        var vm = CreateViewModel([channel], [playlist]);
+
+        await vm.ToggleChannelAlwaysSimulateCommand.ExecuteAsync(channel);
+        await vm.TogglePlaylistAlwaysSimulateCommand.ExecuteAsync(playlist);
+        await vm.TogglePlaylistAlwaysSimulateCommand.ExecuteAsync(playlist);
+
+        channel.AlwaysSimulate.Should().BeTrue();
+        channel.AlwaysSimulateMenuHeader.Should().Be("Stop simulating");
+        playlist.AlwaysSimulate.Should().BeFalse();
+        playlist.AlwaysSimulateMenuHeader.Should().Be("Always simulate");
+        _subscriptions.Verify(s => s.SetChannelAlwaysSimulateAsync(1, true), Times.Once);
+        _subscriptions.Verify(s => s.SetPlaylistAlwaysSimulateAsync(4, true), Times.Once);
+        _subscriptions.Verify(s => s.SetPlaylistAlwaysSimulateAsync(4, false), Times.Once);
+    }
+
+    [Fact]
     public async Task ToggleChannelDontCheck_WhenSavingFails_ShouldLeaveItAsItWas()
     {
         var channel = NewChannel(1);

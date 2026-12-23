@@ -437,7 +437,12 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             Position = 0;
             _lastCaptionTrack = 1;
             // Opening the file touches the disk (and subtitle/dub scans); keep it off the UI thread
-            await RunTransportAsync(() => _playerService.LoadMedia(resolvedPath!));
+            var separateFiles = Data.SeparateFiles.Read(video.SeparateFiles);
+            await RunTransportAsync(() =>
+            {
+                _playerService.SeparateFiles = separateFiles;
+                _playerService.LoadMedia(resolvedPath!);
+            });
             if (_isClosing || _isDisposed)
                 return;
             _playerService.Volume = Volume;

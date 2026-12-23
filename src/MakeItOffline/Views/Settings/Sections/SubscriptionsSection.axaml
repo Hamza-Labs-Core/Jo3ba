@@ -45,6 +45,12 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.AlsoForPlaylists}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.StopPlaylistCheckAfterKnownVideos}"/>
         </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Subscriptions.CountFiltered}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.CountFilteredDescription}"
+                             Keywords="check stop known videos rule skip filter date views age limit">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.CountFiltered}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.CountFilteredVideosAsKnown}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.TrackRemoved}"
                              Description="{DynamicResource Loc.Settings.Subscriptions.TrackRemovedDescription}"
                              Keywords="missing removed deleted videos uploader channel playlist check mark">
@@ -202,6 +208,16 @@
             <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.MaxSimultaneousRecordings}" Width="120"
                            Minimum="1" Maximum="10" FormatString="0"
                            Value="{Binding Settings.Livestreams.MaxConcurrentRecordings}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.EndRecordingAfter}"
+                             Description="{DynamicResource Loc.Settings.Subscriptions.EndRecordingAfterDescription}"
+                             Keywords="livestream recording timeout inactivity stalled end minutes">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.EndRecordingAfterMinutes}" Width="120"
+                               Minimum="1" Maximum="1440" Increment="0.2" FormatString="0.#"
+                               Value="{Binding Settings.Livestreams.InactivityMinutes}"/>
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Settings.Downloads.Minutes}"/>
+            </StackPanel>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}"
                              Description="{DynamicResource Loc.Settings.Subscriptions.WhetherToDownloadTheFinished}"

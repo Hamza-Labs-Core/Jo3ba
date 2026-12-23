@@ -109,6 +109,8 @@ public partial class AppSettings : ObservableObject
             download.Aria2Path = Map(download.Aria2Path);
             download.StreamlinkPath = Map(download.StreamlinkPath);
             download.DownloadArchivePath = Map(download.DownloadArchivePath);
+            foreach (var type in download.FileNames?.TypeFolders is { } typeFolders ? new List<string>(typeFolders.Keys) : [])
+                download.FileNames!.TypeFolders![type] = Map(download.FileNames.TypeFolders[type]) ?? string.Empty;
         }
 
         if (Livestreams is { } livestreams)
@@ -273,18 +275,25 @@ public partial class AppSettings : ObservableObject
     private bool _subscriptionBackgroundChecks = true;
 
     /// <summary>
-    /// Stop checking a channel address after this many videos already in the library in a row (newest come first).
-    /// 0 checks every entry.
+    /// Stop checking a channel address after this many videos that are already in the library, downloaded or not
+    /// (newest come first). A new video does not start the count again. 0 checks every entry.
     /// </summary>
     [ObservableProperty]
     private int _stopCheckAfterKnownVideos;
 
     /// <summary>
-    /// Also stop checking a playlist after <see cref="StopCheckAfterKnownVideos"/> videos already in the library in a
-    /// row. Off by default: most playlists are not newest first, so their new videos can come after known ones.
+    /// Also stop checking a playlist after <see cref="StopCheckAfterKnownVideos"/> videos already in the library.
+    /// Off by default: most playlists are not newest first, so their new videos can come after known ones.
     /// </summary>
     [ObservableProperty]
     private bool _stopPlaylistCheckAfterKnownVideos;
+
+    /// <summary>
+    /// Count the videos a rule leaves out (by date, views, age…) towards <see cref="StopCheckAfterKnownVideos"/>
+    /// (Tartube: "Include videos filtered by upload date, views or age limit"). Off: they are not counted. Default: false.
+    /// </summary>
+    [ObservableProperty]
+    private bool _countFilteredVideosAsKnown;
 
     /// <summary>
     /// A check marks downloaded videos that are gone from the list of their channel or playlist as missing (Tartube:
@@ -314,6 +323,21 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _logDownloaderErrors;
     [ObservableProperty] private bool _logDownloaderMetadata;
     [ObservableProperty] private bool _logDownloaderProgress;
+
+    // The downloader log's full text of yt-dlp, with passwords, cookies and tokens hidden
+    [ObservableProperty] private bool _logDownloaderFullCommands;
+    [ObservableProperty] private bool _logDownloaderFullOutput;
+    [ObservableProperty] private bool _logDownloaderFullErrors;
+    [ObservableProperty] private bool _logDownloaderLeaveOutJson = true;
+    [ObservableProperty] private bool _logDownloaderLeaveOutProgress = true;
+
+    // What the Terminal tab shows of yt-dlp; Jo3ba's own lines are always there
+    [ObservableProperty] private bool _terminalCommands = true;
+    [ObservableProperty] private bool _terminalOutput = true;
+    [ObservableProperty] private bool _terminalCheckErrors = true;
+    [ObservableProperty] private bool _terminalDownloadErrors;
+    [ObservableProperty] private bool _terminalLeaveOutJson;
+    [ObservableProperty] private bool _terminalLeaveOutProgress;
 
     /// <summary>
     /// Splunk logging configuration
@@ -524,6 +548,24 @@ public partial class AppSettings : ObservableObject
     /// <summary>How big the Library's gallery cards and their thumbnails are.</summary>
     [ObservableProperty]
     private CardSize _libraryCardSize = CardSize.Small;
+
+    /// <summary>
+    /// The Library's list and gallery show the names given to renamed videos (Tartube's nicknames); off shows the
+    /// names the site has for them. On by default, like Tartube's catalogue.
+    /// </summary>
+    [ObservableProperty]
+    private bool _showNicknames = true;
+
+    /// <summary>A frame around each video in the Library's list and gallery (Tartube draws frames). On by default.</summary>
+    [ObservableProperty]
+    private bool _libraryShowFrames = true;
+
+    /// <summary>
+    /// A video's marks in the Library (new, watched, watch later, bookmarked, archived, live; Tartube draws icons).
+    /// On by default.
+    /// </summary>
+    [ObservableProperty]
+    private bool _libraryShowMarks = true;
 
     /// <summary>
     /// What the Library's Recent view shows: videos downloaded in the last this many days, or, when 0, the videos

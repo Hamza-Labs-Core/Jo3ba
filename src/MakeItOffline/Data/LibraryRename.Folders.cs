@@ -227,7 +227,7 @@ public sealed partial class LibraryRename
     /// <summary>
     /// Changes every stored path in <paramref name="from"/> to the same place in <paramref name="to"/>: the videos'
     /// files, thumbnails, info files, unfinished downloads and archive copies, subtitles, the download folders of
-    /// channels and playlists, channel pictures, queued downloads and translations. Returns how many were changed.
+    /// channels and playlists, channel pictures, queued downloads, translations and old copies of re-downloads. Returns how many were changed.
     /// Nothing is saved here.
     /// </summary>
     private static async Task<int> MovePathsAsync(MakeItOfflineDbContext context, string from, string to,
@@ -241,7 +241,7 @@ public sealed partial class LibraryRename
         var videos = await context.Videos
             .Where(v => EF.Functions.Like(v.FilePath!, like, esc) || EF.Functions.Like(v.PartialFilePath!, like, esc)
                         || EF.Functions.Like(v.ThumbnailFilePath!, like, esc) || EF.Functions.Like(v.InfoJsonPath!, like, esc)
-                        || EF.Functions.Like(v.ArchivePath!, like, esc))
+                        || EF.Functions.Like(v.ArchivePath!, like, esc) || EF.Functions.Like(v.SeparateFiles!, like, esc))
             .ToListAsync(cancellationToken);
         foreach (var video in videos)
         {
@@ -250,6 +250,8 @@ public sealed partial class LibraryRename
             video.ThumbnailFilePath = Move(video.ThumbnailFilePath);
             video.InfoJsonPath = Move(video.InfoJsonPath);
             video.ArchivePath = Move(video.ArchivePath);
+            if (video.SeparateFiles != null)
+                video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, Move);
         }
 
         foreach (var subtitle in await context.SubtitleFiles
@@ -277,6 +279,14 @@ public sealed partial class LibraryRename
         foreach (var translation in await context.TranslationHistories
                      .Where(t => EF.Functions.Like(t.ResultFilePath!, like, esc)).ToListAsync(cancellationToken))
             translation.ResultFilePath = Move(translation.ResultFilePath);
+
+        // An old copy that waits to be put back or deleted
+        foreach (var copy in await context.RedownloadCopies.ToListAsync(cancellationToken))
+        {
+            copy.FilePath = Move(copy.FilePath);
+            copy.SetAside = copy.SetAside.Select(f => new SetAsideFile(Move(f.From)!, Move(f.Aside)!, Move(f.BackAt))).ToList();
+            copy.UnsavedFiles = SeparateFiles.Map(copy.UnsavedFiles, Move);
+        }
 
         return count;
 

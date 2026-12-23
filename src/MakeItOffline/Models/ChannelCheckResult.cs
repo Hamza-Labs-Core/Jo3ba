@@ -39,7 +39,7 @@ public class ChannelCheckResult
     public int QueuedByRules { get; set; }
 
     /// <summary>
-    /// Whether the check stopped reading early because of "stop after N known videos in a row"
+    /// Whether the check stopped reading early (N known videos, or what the download profile stops at)
     /// </summary>
     public bool StoppedEarly { get; set; }
 

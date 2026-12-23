@@ -287,9 +287,9 @@ public static class SettingsPortabilityService
                 continue;
             }
 
-            if (name == nameof(AppSettings.FFmpegOptionSets) && !SavedOptionFiles.AreSafe(value))
+            if (name == nameof(AppSettings.FFmpegOptionSets) && SavedOptionFiles.ProblemOf(value) is { } setsProblem)
             {
-                skipped.Add(new SettingsSkip(name, Loc.T("OptionFile.Arguments")));
+                skipped.Add(new SettingsSkip(name, setsProblem));
                 continue;
             }
 
@@ -327,6 +327,9 @@ public static class SettingsPortabilityService
         }
     }
 
+    /// <summary>The folders by file type: a sub-folder name is no place on this computer, a full path is.</summary>
+    private const string TypeFolderPrefix = "Download.FileNames.TypeFolders.";
+
     private static bool PathIsHere(string name, string value)
     {
         if (value.Length == 0)
@@ -335,7 +338,8 @@ public static class SettingsPortabilityService
         if (OwnFiles.Contains(name))
             return File.Exists(value) || Directory.Exists(value);
 
-        if (CreatedPaths.Contains(name))
+        if (CreatedPaths.Contains(name) ||
+            (name.StartsWith(TypeFolderPrefix, StringComparison.Ordinal) && !FileTypeNames.IsSubFolder(value)))
         {
             var parent = Path.GetDirectoryName(value.TrimEnd('/', '\\'));
             return Directory.Exists(value) || File.Exists(value) || (!string.IsNullOrEmpty(parent) && Directory.Exists(parent));

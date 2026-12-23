@@ -30,6 +30,12 @@ public partial class DownloadItem : ObservableObject
 
     internal LibraryDownloadDefaults? LibraryDefaults { get; set; }
 
+    /// <summary>
+    /// The profile's --skip-playlist-after-errors: how many failed downloads take the waiting ones of the same channel
+    /// or playlist off the queue. Set when the download starts; null when the profile does not ask for it.
+    /// </summary>
+    internal int? SkipListAfterErrors { get; set; }
+
     /// <summary>The download profile chosen when the download was added, or null to follow Settings.</summary>
     public int? ProfileId { get; init; }
 
@@ -47,6 +53,23 @@ public partial class DownloadItem : ObservableObject
     /// Not kept across restarts.
     /// </summary>
     public string? IgnoredError { get; set; }
+
+    /// <summary>"Always simulate" is on for its video: this run fetches the details instead of the file.</summary>
+    internal SimulatedDownload? Simulated { get; set; }
+
+    /// <summary>
+    /// The details were fetched and no file was downloaded, because "Always simulate" is on. Its
+    /// <see cref="ProgressInfo"/> says for what.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    private bool _checkedOnly;
+
+    /// <summary>The status as shown: a download that only checked its video was not cancelled.</summary>
+    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Status.ToString();
+
+    /// <summary>The run ended by only checking the video.</summary>
+    internal bool EndedAsCheckedOnly => CheckedOnly && Status == DownloadStatus.Cancelled;
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
 
@@ -73,6 +96,22 @@ public partial class DownloadItem : ObservableObject
     /// null follows Settings. Kept across restarts.
     /// </summary>
     public int? SpeedLimitKbps { get; init; }
+
+    /// <summary>
+    /// Downloads a library video again: its old copy is set aside when the transfer starts, and goes only once the
+    /// library has the new file (<see cref="Services.RedownloadKeeper"/>). Kept across restarts.
+    /// </summary>
+    public bool IsRedownload { get; set; }
+
+    /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
+    internal bool RecordingTimedOut { get; set; }
+
+    /// <summary>The recording is written; yt-dlp merges or repairs it, which gives no new data.</summary>
+    internal bool IsRecordingProcessed { get; set; }
+
+    /// <summary>The video whose old copy this download keeps right now.</summary>
+    internal int? RedownloadedVideoId { get; set; }
+
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>
@@ -246,7 +285,7 @@ public partial class DownloadItem : ObservableObject
     private string _thumbnailUrl = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(IsComplete), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(NeedsLogin), nameof(CanShowInLibrary), nameof(IsComplete), nameof(ShowTerminalTip), nameof(CanPause), nameof(CanResume), nameof(CanRetry), nameof(CanCancel), nameof(HasLifecycleActions), nameof(CanOpenOutputFolder))]
     private DownloadStatus _status = DownloadStatus.Queued;
 
     /// <summary>It failed because the site needs a login: the row offers Add login.</summary>

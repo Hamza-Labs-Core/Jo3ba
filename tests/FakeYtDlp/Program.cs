@@ -90,7 +90,7 @@ internal static class Program
 
         if (args.Any(a => a is "-J" or "--dump-single-json" or "-j" or "--dump-json"))
         {
-            Console.WriteLine(Describe(url));
+            Console.WriteLine(Describe(url, args.Contains("--write-comments")));
             return 0;
         }
 
@@ -108,12 +108,21 @@ internal static class Program
         return await DownloadAsync(args, url);
     }
 
-    private static string Describe(string url)
+    private static string Describe(string url, bool withComments)
     {
         var channelId = ChannelId(url);
         if (!url.Contains("/@", StringComparison.Ordinal) && !url.Contains("list=", StringComparison.Ordinal) && channelId == null)
         {
-            return JsonSerializer.Serialize(Video(GetId(url)));
+            var video = Video(GetId(url));
+            if (withComments)
+            {
+                video["comments"] = new[]
+                {
+                    new Dictionary<string, object?> { ["id"] = "c1", ["parent"] = "root", ["author"] = "Fake viewer", ["text"] = "A fake comment", ["timestamp"] = 1681560000 }
+                };
+            }
+
+            return JsonSerializer.Serialize(video);
         }
 
         // Names of fake channels and playlists start their video IDs; a /channel/UC… channel uses the end of its ID

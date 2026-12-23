@@ -197,7 +197,7 @@ public sealed class TemporaryVideos
             var done = new List<(string From, string To)>();
             try
             {
-                var problem = moveFiles ? _mover.MoveFiles(video, target, done) : null;
+                var problem = moveFiles ? _mover.MoveFiles(video, target, done, await Data.SeparateFiles.SharedAsync(context, video, cancellationToken).ConfigureAwait(false)) : null;
                 if (problem != null)
                 {
                     skipped.Add($"{video.Title}: {problem}");

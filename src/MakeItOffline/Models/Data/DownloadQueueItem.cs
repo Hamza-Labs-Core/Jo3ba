@@ -38,6 +38,9 @@ public class DownloadQueueItem
     /// <summary>The custom download that queued it (its id in Settings); null for any other download. Added by SchemaRepair.</summary>
     public string? CustomDownloadId { get; set; }
 
+    /// <summary>Downloads a library video again, in place of its old copy. Added by SchemaRepair.</summary>
+    public bool IsRedownload { get; set; }
+
     /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
     public int? SpeedLimitKbps { get; set; }
 
@@ -62,6 +65,9 @@ public class DownloadQueueItem
 
     /// <summary>Records a livestream instead of downloading a finished video.</summary>
     public bool IsLiveRecording { get; set; }
+
+    /// <summary>Why no file was downloaded: "Always simulate" is on and the video was only checked. Null for every other row.</summary>
+    public string? CheckedOnlyReason { get; set; }
 }
 
 /// <summary>

@@ -19,6 +19,9 @@ public class Folder
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
 
+    /// <summary>"Always simulate" for everything in it and its subfolders. Added by SchemaRepair.</summary>
+    public bool AlwaysSimulate { get; set; }
+
     /// <summary>
     /// Name of the folder (e.g., "Music Videos", "Tutorials")
     /// </summary>

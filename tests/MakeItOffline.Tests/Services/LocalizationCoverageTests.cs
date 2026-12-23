@@ -27,7 +27,7 @@ public class LocalizationCoverageTests
     private static readonly HashSet<string> InputElements = ["TextBox", "AutoCompleteBox", "NumericUpDown", "MaskedTextBox"];
 
     // Names that read the same in every language.
-    private static readonly HashSet<string> AllowedLiterals = ["Jo3ba", "yt-dlp", "FFmpeg", "LibVLC", "URL", "VPN", "OK"];
+    private static readonly HashSet<string> AllowedLiterals = ["Jo3ba", "yt-dlp", "FFmpeg", "Streamlink", "LibVLC", "URL", "VPN", "OK"];
 
     private static readonly Regex TagRegex = new(@"<([A-Za-z_][\w.:]*)\b[^<>]*?/?>", RegexOptions.Singleline | RegexOptions.Compiled);
 

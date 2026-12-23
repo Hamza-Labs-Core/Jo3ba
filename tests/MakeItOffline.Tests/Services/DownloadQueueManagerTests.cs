@@ -137,6 +137,55 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData(2, new[] { "a1", "a2" })]
+    [InlineData(null, new[] { "a1", "a2", "a3", "a4" })]
+    public async Task SkipPlaylistAfterErrors_ShouldTakeTheRestOfTheListOffTheQueue(int? errors, string[] tried)
+    {
+        _settings.MaxConcurrentDownloads = 1;
+        _settings.DelayBetweenDownloadsMs = 0;
+        var profile = new MakeItOffline.Avalonia.Models.Data.DownloadProfile { Name = "Stops", SkipPlaylistAfterErrors = errors };
+        var failing = new MakeItOffline.Avalonia.Models.Data.Channel { Url = "https://example.org/a", Name = "A", DownloadProfile = profile };
+        var other = new MakeItOffline.Avalonia.Models.Data.Channel { Url = "https://example.org/b", Name = "B", DownloadProfile = profile };
+        string[] ids = ["a1", "a2", "b1", "a3", "a4", "b2"];
+        foreach (var id in ids)
+            _context.Add(new MakeItOffline.Avalonia.Models.Data.Video { Url = $"https://example.org/{id}", Title = id, Channel = id[0] == 'a' ? failing : other });
+        await _context.SaveChangesAsync();
+        var started = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (url, _, _, _, _) =>
+            {
+                started.Enqueue(url.Split('/')[^1]);
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, ["ERROR: [generic] x: Video unavailable"], null!));
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            await queue.PauseAllAsync();
+            foreach (var id in ids)
+                await queue.AddToQueueAsync($"https://example.org/{id}");
+            await queue.ResumeAllAsync();
+            for (var i = 0; i < 200 && queue.QueueItems.ToList().Any(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading); i++)
+                await Task.Delay(100);
+
+            Assert.Equal(tried, started.Where(id => id[0] == 'a').OrderBy(id => id));
+            Assert.Equal(["b1", "b2"], started.Where(id => id[0] == 'b').OrderBy(id => id));
+            Assert.Equal(errors != null, queue.QueueItems.Any(q => q.ProgressInfo.Contains("the 2 waiting were taken off the queue")));
+            Assert.Equal(started.Count, await _context.DownloadQueue.AsNoTracking().CountAsync());
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
     [Fact]
     public async Task UpdateBeforeDownloads_ShouldHoldTheFirstDownloadUntilYtDlpIsUpdated()
     {

@@ -415,6 +415,25 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AlwaysSimulate_ShouldToggleFromTheMenuAndTheDetails()
+    {
+        const string more = "row:Seeded channel >> More actions for Seeded channel";
+        bool Saved()
+        {
+            using var context = app.OpenDatabase();
+            return context.Channels.Single(c => c.Name == "Seeded channel").AlwaysSimulate;
+        }
+
+        await app.RunAsync("menu", more, "Always simulate");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved()), "it is on");
+        await app.RunAsync("menu", more, "Details…");
+        (await app.RunAsync("get", "checkbox:Always simulate")).Should().Be("on");
+        await app.RunAsync("click", "checkbox:Always simulate");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(!Saved()), "it is off");
+        await app.RunAsync("click", "button:Close");
+    }
+
+    [Fact]
     public async Task Search_ShouldFilterChannels()
     {
         await app.RunAsync("type", "textbox:Search channels and playlists...", "no such channel");

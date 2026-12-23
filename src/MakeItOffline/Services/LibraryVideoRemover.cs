@@ -356,6 +356,10 @@ public sealed class LibraryVideoRemover
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The files, with their full paths, that library videos other than this one use.</summary>
+    internal async Task<IReadOnlyList<string>> UsedByOthersAsync(int videoId, CancellationToken cancellationToken = default) =>
+        [.. (await LoadAsync([videoId], cancellationToken).ConfigureAwait(false)).UsedElsewhere];
+
     private async Task<(List<Video> Videos, HashSet<string> UsedElsewhere)> LoadAsync(
         IReadOnlyCollection<int> videoIds, CancellationToken cancellationToken)
     {
@@ -374,24 +378,32 @@ public sealed class LibraryVideoRemover
         var order = ids.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
         videos.Sort((a, b) => order[a.Id].CompareTo(order[b.Id]));
 
-        // A file another library video still uses (the same download listed twice) is never deleted
+        var usedElsewhere = await UsedElsewhereAsync(context, ids, _downloadFolder(), cancellationToken).ConfigureAwait(false);
+        return (videos, usedElsewhere);
+    }
+
+    /// <summary>
+    /// The files, with their full paths, that library videos other than <paramref name="ids"/> use: a file another video
+    /// still uses (the same download listed twice) is never deleted.
+    /// </summary>
+    internal static async Task<HashSet<string>> UsedElsewhereAsync(
+        MakeItOfflineDbContext context, IReadOnlyCollection<int> ids, string? downloadFolder, CancellationToken cancellationToken = default)
+    {
         var idSet = ids.ToHashSet();
         var others = await context.Videos.AsNoTracking()
-            .Where(v => !idSet.Contains(v.Id) && (v.FilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.PartialFilePath != null))
-            .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath })
+            .Where(v => !idSet.Contains(v.Id) && (v.FilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.PartialFilePath != null || v.SeparateFiles != null))
+            .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath, v.SeparateFiles })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        var downloadFolder = _downloadFolder();
         var subtitles = await context.SubtitleFiles.AsNoTracking().Where(s => !idSet.Contains(s.VideoId))
             .Select(s => s.FilePath).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var usedElsewhere = others
-            .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath })
+        return others
+            .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
             .Concat(subtitles)
             .Select(p => FullPath(p, downloadFolder))
             .Where(p => p != null)
             .Select(p => p!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return (videos, usedElsewhere);
     }
 
     /// <summary>A video's files that are on disk now; <c>Problem</c> is set when its drive or folder is not there.</summary>
@@ -412,7 +424,8 @@ public sealed class LibraryVideoRemover
         }
 
         foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath, video.PartialFilePath }
-                     .Concat(video.SubtitleFiles.Select(s => s.FilePath)))
+                     .Concat(video.SubtitleFiles.Select(s => s.FilePath))
+                     .Concat(Data.SeparateFiles.Read(video.SeparateFiles)))
         {
             // Only side files: a recorded path that points at anything else is not ours to delete
             var path = FullPath(recorded, downloadFolder);
@@ -484,7 +497,7 @@ public sealed class LibraryVideoRemover
         return new FileOutcome(null, trashed, deleted, bytes);
     }
 
-    private static string? FullPath(string? path, string? downloadFolder)
+    internal static string? FullPath(string? path, string? downloadFolder)
     {
         var resolved = VideoPlayerService.ResolveVideoFilePath(path, downloadFolder);
         if (resolved == null)

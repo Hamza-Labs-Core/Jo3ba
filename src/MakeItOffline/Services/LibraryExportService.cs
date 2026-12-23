@@ -292,6 +292,8 @@ public class LibraryExportService : ILibraryExportService
                 SkipWhenBusy = s.SkipWhenBusy,
                 Exclusive = s.Exclusive,
                 Mode = s.Mode.ToString(),
+                CustomDownloadId = s.CustomDownloadId,
+                CustomDownloadName = CustomDownloads.Find(_settings, s.CustomDownloadId)?.Name,
                 IntervalMinutes = s.IntervalMinutes,
                 Weekdays = s.Weekdays.ToString(),
                 LimitVideos = s.LimitVideos,
@@ -882,6 +884,7 @@ public class LibraryExportService : ILibraryExportService
             Quality = video.Quality,
             ThumbnailFilePath = video.ThumbnailFilePath,
             InfoJsonPath = video.InfoJsonPath,
+            SeparateFiles = video.SeparateFiles,
             FileHash = video.FileHash,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
@@ -895,6 +898,7 @@ public class LibraryExportService : ILibraryExportService
             ErrorMessage = video.ErrorMessage,
             DontCheck = video.DontCheck,
             DontDownload = video.DontDownload,
+            AlwaysSimulate = video.AlwaysSimulate,
             IsFavorite = video.IsFavorite,
             FavoriteChangedAt = video.FavoriteChangedAt,
             IsArchived = video.IsArchived,
@@ -935,6 +939,7 @@ public class LibraryExportService : ILibraryExportService
             AutoDownload = channel.AutoDownload,
             DontCheck = channel.DontCheck,
             DontDownload = channel.DontDownload,
+            AlwaysSimulate = channel.AlwaysSimulate,
             LastChecked = channel.LastChecked,
             CreatedAt = channel.CreatedAt,
             // Channels are read without their profile, so its name comes from the id
@@ -964,6 +969,7 @@ public class LibraryExportService : ILibraryExportService
             AutoDownload = playlist.AutoDownload,
             DontCheck = playlist.DontCheck,
             DontDownload = playlist.DontDownload,
+            AlwaysSimulate = playlist.AlwaysSimulate,
             LastChecked = playlist.LastChecked,
             CreatedAt = playlist.CreatedAt,
             ChannelUrl = playlist.ChannelId.HasValue && channelUrlMap.ContainsKey(playlist.ChannelId.Value)
@@ -1027,6 +1033,7 @@ public class LibraryExportService : ILibraryExportService
             DownloadAllSubtitles = profile.DownloadAllSubtitles,
             SubtitleMode = profile.SubtitleMode,
             SubtitleFormat = profile.SubtitleFormat,
+            SubtitleFormatList = profile.SubtitleFormatList,
             SponsorBlockMode = profile.SponsorBlockMode,
             SplitChapters = profile.SplitChapters,
             RemoveChapters = profile.RemoveChapters,
@@ -1048,6 +1055,17 @@ public class LibraryExportService : ILibraryExportService
             MaxNewDownloads = profile.MaxNewDownloads,
             PlaylistItems = profile.PlaylistItems,
             PlaylistOrder = profile.PlaylistOrder,
+            BreakOnExisting = profile.BreakOnExisting,
+            BreakOnReject = profile.BreakOnReject,
+            SkipPlaylistAfterErrors = profile.SkipPlaylistAfterErrors,
+            WritePlaylistMetafiles = profile.WritePlaylistMetafiles,
+            ThrottledRate = profile.ThrottledRate,
+            VideoMultistreams = profile.VideoMultistreams,
+            PreferFreeFormats = profile.PreferFreeFormats,
+            AllowUnplayableFormats = profile.AllowUnplayableFormats,
+            KeepFullInfoJson = profile.KeepFullInfoJson,
+            HlsSplitDiscontinuity = profile.HlsSplitDiscontinuity,
+            ForceWriteArchive = profile.ForceWriteArchive,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
             IsBuiltIn = profile.IsBuiltIn,
@@ -1059,6 +1077,8 @@ public class LibraryExportService : ILibraryExportService
             ReplaceCharacters = profile.ReplaceCharacters,
             ReplaceCharactersWith = profile.ReplaceCharactersWith,
             FileTypeTemplates = profile.FileTypeTemplates,
+            FileTypeFolders = profile.FileTypeFolders,
+            ExactFileTypeNames = profile.ExactFileTypeNames,
             CustomArguments = profile.CustomArguments,
             Description = profile.Description,
             CreatedAt = profile.CreatedAt,
@@ -1079,6 +1099,7 @@ public class LibraryExportService : ILibraryExportService
         video.Quality = export.Quality;
         video.ThumbnailFilePath = export.ThumbnailFilePath;
         video.InfoJsonPath = export.InfoJsonPath;
+        video.SeparateFiles = export.SeparateFiles;
         video.FileHash = export.FileHash;
         video.Uploader = export.Uploader;
         video.UploadDate = export.UploadDate;
@@ -1092,6 +1113,7 @@ public class LibraryExportService : ILibraryExportService
         video.ErrorMessage = export.ErrorMessage;
         video.DontCheck = export.DontCheck;
         video.DontDownload = export.DontDownload;
+        video.AlwaysSimulate = export.AlwaysSimulate;
         video.IsFavorite = export.IsFavorite;
         video.FavoriteChangedAt = export.FavoriteChangedAt;
         video.IsArchived = export.IsArchived;
@@ -1154,6 +1176,7 @@ public class LibraryExportService : ILibraryExportService
 
         existing.DontCheck |= export.DontCheck;
         existing.DontDownload |= export.DontDownload;
+        existing.AlwaysSimulate |= export.AlwaysSimulate;
         MergeMarks(export, existing);
 
         // Don't overwrite successful downloads with failures
@@ -1178,6 +1201,7 @@ public class LibraryExportService : ILibraryExportService
         channel.AutoDownload = export.AutoDownload;
         channel.DontCheck = export.DontCheck;
         channel.DontDownload = export.DontDownload;
+        channel.AlwaysSimulate = export.AlwaysSimulate;
         channel.LastChecked = export.LastChecked;
         channel.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         channel.CreatedAt = export.CreatedAt;
@@ -1220,6 +1244,7 @@ public class LibraryExportService : ILibraryExportService
             existing.AutoDownload = export.AutoDownload;
             existing.DontCheck = export.DontCheck;
             existing.DontDownload = export.DontDownload;
+            existing.AlwaysSimulate = export.AlwaysSimulate;
         }
 
         ApplyFolderUrlsAndRoute(export, existing, replace: false);
@@ -1235,6 +1260,7 @@ public class LibraryExportService : ILibraryExportService
         playlist.AutoDownload = export.AutoDownload;
         playlist.DontCheck = export.DontCheck;
         playlist.DontDownload = export.DontDownload;
+        playlist.AlwaysSimulate = export.AlwaysSimulate;
         playlist.LastChecked = export.LastChecked;
         playlist.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         playlist.CreatedAt = export.CreatedAt;
@@ -1257,6 +1283,7 @@ public class LibraryExportService : ILibraryExportService
             existing.AutoDownload = export.AutoDownload;
             existing.DontCheck = export.DontCheck;
             existing.DontDownload = export.DontDownload;
+            existing.AlwaysSimulate = export.AlwaysSimulate;
         }
 
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder) && string.IsNullOrWhiteSpace(existing.DownloadFolder))
@@ -1276,6 +1303,7 @@ public class LibraryExportService : ILibraryExportService
         profile.DownloadAllSubtitles = export.DownloadAllSubtitles;
         profile.SubtitleMode = export.SubtitleMode;
         profile.SubtitleFormat = export.SubtitleFormat;
+        profile.SubtitleFormatList = export.SubtitleFormatList;
         profile.SponsorBlockMode = export.SponsorBlockMode;
         profile.SplitChapters = export.SplitChapters;
         profile.RemoveChapters = export.RemoveChapters;
@@ -1297,6 +1325,17 @@ public class LibraryExportService : ILibraryExportService
         profile.MaxNewDownloads = export.MaxNewDownloads;
         profile.PlaylistItems = PlaylistRange.ImportedItems(export.PlaylistStart, export.PlaylistEnd, export.PlaylistItems);
         profile.PlaylistOrder = Enum.IsDefined(export.PlaylistOrder) ? export.PlaylistOrder : PlaylistOrder.Normal;
+        profile.BreakOnExisting = export.BreakOnExisting;
+        profile.BreakOnReject = export.BreakOnReject;
+        profile.SkipPlaylistAfterErrors = export.SkipPlaylistAfterErrors;
+        profile.WritePlaylistMetafiles = export.WritePlaylistMetafiles;
+        profile.ThrottledRate = export.ThrottledRate;
+        profile.VideoMultistreams = export.VideoMultistreams;
+        profile.PreferFreeFormats = export.PreferFreeFormats;
+        profile.AllowUnplayableFormats = export.AllowUnplayableFormats;
+        profile.KeepFullInfoJson = export.KeepFullInfoJson;
+        profile.HlsSplitDiscontinuity = export.HlsSplitDiscontinuity;
+        profile.ForceWriteArchive = export.ForceWriteArchive;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
         profile.IsBuiltIn = export.IsBuiltIn;
@@ -1308,6 +1347,10 @@ public class LibraryExportService : ILibraryExportService
         profile.ReplaceCharacters = export.ReplaceCharacters;
         profile.ReplaceCharactersWith = export.ReplaceCharactersWith;
         profile.FileTypeTemplates = export.FileTypeTemplates;
+        profile.FileTypeFolders = FileNameRules.ImportedFolders(export.FileTypeFolders, out var foldersRemoved);
+        profile.ExactFileTypeNames = export.ExactFileTypeNames;
+        if (foldersRemoved)
+            _logger.LogWarning("File type folders of imported profile {Profile} left out: they name a place on the disk", export.Name);
         profile.CustomArguments = export.CustomArguments;
         // What a download would not use anyway is not kept, and neither is a file place FFmpeg would write to
         if (ProfileValidator.ValidateCustomArguments(profile.CustomArguments) is { } argumentsProblem)
@@ -1364,6 +1407,7 @@ public class LibraryExportService : ILibraryExportService
                 Path = paths[f.Id],
                 DontCheck = f.DontCheck,
                 DontDownload = f.DontDownload,
+                AlwaysSimulate = f.AlwaysSimulate,
                 Name = f.Name,
                 Description = f.Description,
                 Color = f.Color,
@@ -1677,6 +1721,7 @@ public class LibraryExportService : ILibraryExportService
                     Icon = info?.Icon,
                     DontCheck = info?.DontCheck ?? false,
                     DontDownload = info?.DontDownload ?? false,
+                    AlwaysSimulate = info?.AlwaysSimulate ?? false,
                     SortOrder = info?.SortOrder ?? 0,
                     CreatedAt = info?.CreatedAt is { } created && created != default ? created : DateTime.UtcNow
                 };
@@ -1790,6 +1835,7 @@ public class LibraryExportService : ILibraryExportService
             target.DownloadProfileId = schedule.DownloadProfileName != null && profiles.TryGetValue(schedule.DownloadProfileName, out var profileId) ? profileId : null;
             target.TargetKind = Enum.TryParse<ScheduleTargetKind>(schedule.TargetKind, true, out var kind) ? kind : ScheduleTargetKind.Chosen;
             target.Mode = Enum.TryParse<ScheduleMode>(schedule.Mode, true, out var mode) ? mode : ScheduleMode.CheckAndDownload;
+            target.CustomDownloadId = target.Mode == ScheduleMode.CustomDownload ? FindCustomDownloadId(schedule, result) : null;
             target.IntervalMinutes = schedule.IntervalMinutes;
             target.Weekdays = Enum.TryParse<ScheduleWeekdays>(schedule.Weekdays, true, out var days) ? days : ScheduleWeekdays.None;
             target.LimitVideos = schedule.LimitVideos;
@@ -1817,6 +1863,27 @@ public class LibraryExportService : ILibraryExportService
         }
 
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The custom download of Settings the file's schedule runs: the one with its id, else the only one with its name.
+    /// Neither: the file's id is kept with a warning, and the schedule checks and downloads as usual.
+    /// </summary>
+    private string? FindCustomDownloadId(ExportScheduledDownload schedule, ImportResult result)
+    {
+        if (CustomDownloads.Find(_settings, schedule.CustomDownloadId) is { } same)
+            return same.Id;
+
+        var named = string.IsNullOrWhiteSpace(schedule.CustomDownloadName) ? []
+            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(c.Name, schedule.CustomDownloadName, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (named.Count == 1)
+            return named[0].Id;
+
+        result.Warnings.Add($"Schedule {schedule.Name}: its custom download {schedule.CustomDownloadName ?? "(removed)"} is not in Settings. " +
+            "It checks and downloads as usual until you choose another one.");
+        _logger.LogWarning("Schedule {Schedule}: custom download {Name} ({Id}) is not in Settings ({Count} with its name)",
+            schedule.Name, schedule.CustomDownloadName ?? "(none)", schedule.CustomDownloadId ?? "(none)", named.Count);
+        return schedule.CustomDownloadId;
     }
 
     /// <summary>

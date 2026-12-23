@@ -43,7 +43,7 @@ jobs:
             --results-directory ./coverage
           dotnet test tests/MakeItOffline.UI.Tests/MakeItOffline.UI.Tests.csproj \
             --no-build --configuration Release \
-            --filter "FullyQualifiedName~MakeItOffline.UI.Tests.ViewModels|FullyQualifiedName~MakeItOffline.UI.Tests.Helpers" \
+            --filter "FullyQualifiedName~MakeItOffline.UI.Tests.ViewModels|FullyQualifiedName~MakeItOffline.UI.Tests.Helpers|FullyQualifiedName~MakeItOffline.UI.Tests.Views.LibraryDisplayTests" \
             --blame-hang-timeout 2m \
             --verbosity minimal \
             --logger "trx;LogFileName=ui-vm-test-results.trx" \

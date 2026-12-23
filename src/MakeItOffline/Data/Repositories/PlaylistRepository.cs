@@ -153,6 +153,16 @@ public class PlaylistRepository : IPlaylistRepository
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
 
+    public async Task SetAlwaysSimulateAsync(int playlistId, bool alwaysSimulate)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.AlwaysSimulate, alwaysSimulate));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
     public async Task SetPlaylistRangeAsync(int playlistId, Models.PlaylistRange range)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -231,6 +241,8 @@ public class PlaylistRepository : IPlaylistRepository
         context.Entry(playlist).Property(item => item.PlaylistItems).IsModified = false;
         // Only SetWholeListReadAsync changes it
         context.Entry(playlist).Property(item => item.WholeListRead).IsModified = false;
+        // Only SetReadListAsync changes it
+        context.Entry(playlist).Property(item => item.ReadList).IsModified = false;
         // Only SetFeedAsync changes it
         context.Entry(playlist).Property(item => item.FeedUrl).IsModified = false;
         await context.SaveChangesAsync();
@@ -251,6 +263,13 @@ public class PlaylistRepository : IPlaylistRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         await context.Playlists.Where(playlist => playlist.Id == id)
             .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.WholeListRead, true));
+    }
+
+    public async Task SetReadListAsync(int id, string list)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Playlists.Where(playlist => playlist.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.ReadList, list));
     }
 
     public async Task SetFeedAsync(int id, string? feedUrl)

@@ -694,6 +694,27 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Clipboard_ShouldOfferACopiedVideo_WhenTheAppComesToTheFront()
+    {
+        if (AppFixture.IsVisible)
+            return;
+
+        // As a new installation has it: watched, but not all the time
+        await using var other = await app.StartOtherAsync(settings =>
+        {
+            settings.ClipboardMonitor.Enabled = true;
+            settings.ClipboardMonitor.ContinuousMonitoring = false;
+            settings.ClipboardMonitor.NotificationTimeoutSeconds = 0;
+        });
+
+        await other.RunAsync("clipboard", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        await other.RunAsync("open", "subscriptions");
+        await other.RunAsync("click", "Import from Tartube");
+        await other.RunAsync("close", "Import from Tartube");
+        await other.RunAsync("wait", "button:Add to Queue", "--timeout", "30");
+    }
+
+    [Fact]
     public async Task NewInstallation_ShouldWelcomeAndWork()
     {
         await using var other = await app.StartOtherAsync(settings => settings.HasShownWelcomeScreen = false);

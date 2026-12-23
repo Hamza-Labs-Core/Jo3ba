@@ -42,14 +42,9 @@ internal static class CompanionFiles
             else if (SubtitleExtensions.Contains(extension) &&
                      !video.SubtitleFiles.Any(s => string.Equals(s.FilePath, file, StringComparison.OrdinalIgnoreCase)))
             {
-                var stem = Path.GetFileNameWithoutExtension(fileName);
-                var language = name != null && stem.Length > name.Length + 1 &&
-                               stem.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase)
-                    ? stem[(name.Length + 1)..]
-                    : "und";
                 video.SubtitleFiles.Add(new SubtitleFile
                 {
-                    LanguageCode = LanguageFiles.SubtitleTag(language),
+                    LanguageCode = LanguageFiles.SubtitleLanguage(name, file),
                     Format = extension.TrimStart('.').ToLowerInvariant(),
                     FilePath = file,
                     FileSizeBytes = File.Exists(file) ? new FileInfo(file).Length : 0,

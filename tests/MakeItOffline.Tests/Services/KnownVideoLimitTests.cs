@@ -19,7 +19,7 @@ using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;
 
-/// <summary>"Stop checking a channel after N videos already in the library in a row" (issue plan 02, story 5).</summary>
+/// <summary>"Stop checking a channel after N videos already in the library", counted as Tartube counts them (DL31).</summary>
 public sealed class KnownVideoLimitTests : IDisposable
 {
     private readonly SqliteConnection _connection;
@@ -49,7 +49,7 @@ public sealed class KnownVideoLimitTests : IDisposable
     }
 
     [Fact]
-    public void Limit_ShouldStopAnAddressAfterNKnownInARowAndStartAgainAtANewVideo()
+    public void Limit_ShouldStopAnAddressAfterNKnown_AlsoWithNewVideosBetween()
     {
         var limit = new KnownVideoLimit(3);
         var read = new List<int>();
@@ -60,14 +60,14 @@ public sealed class KnownVideoLimitTests : IDisposable
                 continue;
             read.Add(i);
             if (pattern[i] == 'K')
-                limit.Known();
+                limit.Downloaded();
             else
-                limit.New();
+                limit.NotDownloaded(new Video { Url = "u", Title = "New" }, known: false);
         }
 
-        read.Should().Equal(0, 1, 2, 3, 4, 5, 6);
+        read.Should().Equal(0, 1, 2, 3, 4);
         limit.StoppedEarly.Should().BeTrue();
-        limit.StoppedMessage.Should().Be("Stopped after 3 known videos in a row (setting)");
+        limit.StoppedMessage.Should().Be("Stopped after 3 known videos (setting)");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class KnownVideoLimitTests : IDisposable
             if (!limit.ShouldRead(i))
                 continue;
             read.Add(i);
-            limit.Known();
+            limit.Downloaded();
         }
 
         read.Should().Equal(0, 1, 3, 4);
@@ -90,7 +90,7 @@ public sealed class KnownVideoLimitTests : IDisposable
     public void Limit_Zero_ShouldReadEverything()
     {
         var limit = new KnownVideoLimit(0);
-        Enumerable.Range(0, 50).Should().OnlyContain(i => limit.ShouldRead(i) && !limit.Known());
+        Enumerable.Range(0, 50).Should().OnlyContain(i => limit.ShouldRead(i) && !limit.Downloaded());
         limit.StoppedEarly.Should().BeFalse();
     }
 
@@ -98,12 +98,12 @@ public sealed class KnownVideoLimitTests : IDisposable
     [InlineData(SubscriptionServiceTests.ChannelCheck.Background)]
     [InlineData(SubscriptionServiceTests.ChannelCheck.Details)]
     [InlineData(SubscriptionServiceTests.ChannelCheck.Streaming)]
-    public async Task CheckChannel_ShouldStopAfterNKnownVideosInARow(SubscriptionServiceTests.ChannelCheck check)
+    public async Task CheckChannel_ShouldStopAfterNKnownVideos(SubscriptionServiceTests.ChannelCheck check)
     {
         _settings.StopCheckAfterKnownVideos = 3;
         var channel = await AddChannelAsync();
-        // New, Known, Known, New, Known, Known, Known, New
-        string[] ids = ["new00000001", "kno00000002", "kno00000003", "new00000004", "kno00000005", "kno00000006", "kno00000007", "new00000008"];
+        // New, Known, Known, New, Known, New
+        string[] ids = ["new00000001", "kno00000002", "kno00000003", "new00000004", "kno00000005", "new00000006"];
         foreach (var id in ids.Where(i => i.StartsWith("kno", StringComparison.Ordinal)))
             await AddDownloadedAsync(id);
         var runner = Returning(_ => ids);
@@ -112,11 +112,11 @@ public sealed class KnownVideoLimitTests : IDisposable
         var (found, stopped, output) = await RunAsync(service, check, channel.Id);
 
         found.Should().BeEquivalentTo(["https://www.youtube.com/watch?v=new00000001", "https://www.youtube.com/watch?v=new00000004"],
-            "the 8th video comes after 3 known ones in a row and is not read");
+            "the 6th video comes after 3 known ones and is not read; the new 4th did not start the count again");
         if (check != SubscriptionServiceTests.ChannelCheck.Background)
         {
             stopped.Should().BeTrue();
-            output.Last().Should().EndWith("Stopped after 3 known videos in a row (setting)");
+            output.Last().Should().EndWith("Stopped after 3 known videos (setting)");
         }
     }
 
@@ -184,7 +184,7 @@ public sealed class KnownVideoLimitTests : IDisposable
     [InlineData(SubscriptionServiceTests.ChannelCheck.Background)]
     [InlineData(SubscriptionServiceTests.ChannelCheck.Details)]
     [InlineData(SubscriptionServiceTests.ChannelCheck.Streaming)]
-    public async Task CheckPlaylist_WithTheLimitOnForPlaylists_ShouldStopAfterNKnownVideosInARow(SubscriptionServiceTests.ChannelCheck check)
+    public async Task CheckPlaylist_WithTheLimitOnForPlaylists_ShouldStopAfterNKnownVideos(SubscriptionServiceTests.ChannelCheck check)
     {
         _settings.StopCheckAfterKnownVideos = 2;
         _settings.StopPlaylistCheckAfterKnownVideos = true;
@@ -193,10 +193,12 @@ public sealed class KnownVideoLimitTests : IDisposable
             Url = "https://www.youtube.com/playlist?list=newestfirst",
             Name = "Newest first",
             IsSubscribed = true,
+            LastChecked = DateTime.UtcNow,
+            ReadList = null, // an earlier check got through it
             CreatedAt = DateTime.UtcNow
         });
-        // New, Known, New, Known, Known, New: the last comes after 2 known ones in a row
-        string[] ids = ["new00000001", "kno00000002", "new00000003", "kno00000004", "kno00000005", "new00000006"];
+        // New, Known, New, Known, New: the last comes after 2 known ones
+        string[] ids = ["new00000001", "kno00000002", "new00000003", "kno00000004", "new00000005"];
         foreach (var id in ids.Where(i => i.StartsWith("kno", StringComparison.Ordinal)))
             await AddDownloadedAsync(id);
         var service = new SubscriptionService(_channels, _playlists, _videos, _settings, Returning(_ => ids));
@@ -227,7 +229,7 @@ public sealed class KnownVideoLimitTests : IDisposable
         stopped.Should().BeTrue();
         if (check != SubscriptionServiceTests.ChannelCheck.Background)
         {
-            output.Should().Contain(l => l.EndsWith("Stopped after 2 known videos in a row (setting)", StringComparison.Ordinal));
+            output.Should().Contain(l => l.EndsWith("Stopped after 2 known videos (setting)", StringComparison.Ordinal));
             output.Should().NotContain(l => l.Contains("Playlists are not in date order", StringComparison.Ordinal));
         }
     }
@@ -246,6 +248,8 @@ public sealed class KnownVideoLimitTests : IDisposable
         Url = "https://www.youtube.com/@limit",
         Name = "Limit",
         IsSubscribed = true,
+        LastChecked = DateTime.UtcNow,
+        ReadList = null, // an earlier check got through it
         CreatedAt = DateTime.UtcNow
     });
 

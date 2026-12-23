@@ -31,6 +31,12 @@ public interface IClipboardMonitorService
     Task<UrlDetectionResult?> CheckClipboardOnceAsync();
 
     /// <summary>
+    /// The app's window came to the front: looks at the clipboard once, unless watching is off or it is already
+    /// looked at all the time.
+    /// </summary>
+    Task CheckOnFocusAsync();
+
+    /// <summary>
     /// Parse a URL and detect its type and metadata
     /// </summary>
     /// <param name="url">URL to parse</param>

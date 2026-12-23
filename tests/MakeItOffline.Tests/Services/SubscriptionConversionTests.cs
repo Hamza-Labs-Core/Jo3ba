@@ -45,6 +45,7 @@ public sealed class SubscriptionConversionTests : IDisposable
                 Name = "Accidental Channel",
                 DownloadFolder = @"D:\Archive\Accidental",
                 AutoDownload = true,
+                AlwaysSimulate = true,
                 AutoDelete = true,
                 AutoDeleteOlderThanDays = 30,
                 VpnRoute = "Direct",
@@ -73,6 +74,7 @@ public sealed class SubscriptionConversionTests : IDisposable
             playlist.Name.Should().Be("Accidental Channel");
             playlist.DownloadFolder.Should().Be(@"D:\Archive\Accidental");
             playlist.AutoDownload.Should().BeTrue();
+            playlist.AlwaysSimulate.Should().BeTrue();
             playlist.AutoDelete.Should().BeTrue();
             playlist.AutoDeleteOlderThanDays.Should().Be(30);
             playlist.VpnRoute.Should().Be("Direct");

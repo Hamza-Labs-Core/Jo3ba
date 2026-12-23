@@ -69,6 +69,8 @@ public class ProxySettingsTests
     [InlineData(ProxyType.Https, "proxy.example.com", 8443, "https://proxy.example.com:8443")]
     [InlineData(ProxyType.Socks4, "proxy.example.com", 1080, "socks4://proxy.example.com:1080")]
     [InlineData(ProxyType.Socks5, "proxy.example.com", 1080, "socks5://proxy.example.com:1080")]
+    [InlineData(ProxyType.Socks4a, "proxy.example.com", 1080, "socks4a://proxy.example.com:1080")]
+    [InlineData(ProxyType.Socks5h, "proxy.example.com", 1080, "socks5h://proxy.example.com:1080")]
     public void GetProxyUrl_WithoutCredentials_ShouldFormatCorrectly(
         ProxyType proxyType,
         string host,
@@ -374,6 +376,8 @@ public class ProxySettingsTests
     [InlineData(ProxyType.Http, "proxy.example.com", 8080, "HTTP proxy: proxy.example.com:8080")]
     [InlineData(ProxyType.Https, "secure.proxy.com", 8443, "HTTPS proxy: secure.proxy.com:8443")]
     [InlineData(ProxyType.Socks5, "socks.proxy.com", 1080, "SOCKS5 proxy: socks.proxy.com:1080")]
+    [InlineData(ProxyType.Socks4a, "socks.proxy.com", 1080, "SOCKS4A proxy: socks.proxy.com:1080")]
+    [InlineData(ProxyType.Socks5h, "socks.proxy.com", 1080, "SOCKS5H proxy: socks.proxy.com:1080")]
     public void GetDescription_WhenEnabled_ShouldReturnProxyDetails(
         ProxyType proxyType,
         string host,

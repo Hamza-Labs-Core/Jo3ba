@@ -3,26 +3,31 @@ using System;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Which downloader programs Jo3ba can run. Every download uses options only yt-dlp has (<c>--print</c>,
-/// <c>--force-overwrites</c>, <c>--progress-template</c>, <c>--remux-video</c>, SponsorBlock, sections and more), so
-/// youtube-dl and yt-dlc, which stopped before them, cannot run its downloads. Tartube offers them; Jo3ba offers yt-dlp
-/// builds only and says so where the program is chosen and when a download would start.
+/// Which kind of downloader a program is (DL24). yt-dlp is what Jo3ba is made for. youtube-dl and yt-dlc run too, as in
+/// Tartube: what they do not know is left out or put in their words (<see cref="YoutubeDlOptions"/>).
 /// </summary>
 public static class DownloaderChoice
 {
-    /// <summary>
-    /// Program names that are not yt-dlp: youtube-dl and yt-dlc, with or without an extension or a folder.
-    /// </summary>
-    private static readonly string[] Unsupported = ["youtube-dl", "youtube_dl", "yt-dlc", "yt_dlc", "youtube-dlc", "youtube_dlc"];
+    /// <summary>Program names of youtube-dl and yt-dlc, the longer ones of a kind first.</summary>
+    private static readonly string[] YoutubeDlNames = ["youtube-dlc", "youtube_dlc", "youtube-dl", "youtube_dl", "yt-dlc", "yt_dlc"];
 
     /// <summary>
-    /// Whether <paramref name="program"/> (a name on the PATH or a path) is youtube-dl or yt-dlc. A bare name or path
-    /// of yt-dlp (yt-dlp, yt-dlp_x86, yt-dlp_linux, a renamed copy) counts as yt-dlp.
+    /// Whether <paramref name="program"/> (a name on the PATH or a path) is youtube-dl or yt-dlc, which lack yt-dlp's
+    /// own options. Anything else (yt-dlp, yt-dlp_x86, yt-dlp_linux, a renamed copy) counts as yt-dlp.
     /// </summary>
-    public static bool IsUnsupported(string? program)
+    public static bool IsYoutubeDl(string? program) => YoutubeDlName(program) != null;
+
+    /// <summary>The downloader's name for the user: "youtube-dl", "yt-dlc", or "yt-dlp".</summary>
+    public static string Name(string? program) => YoutubeDlName(program)?.Replace('_', '-') ?? "yt-dlp";
+
+    /// <summary>What to know about choosing <paramref name="program"/>, or null for yt-dlp.</summary>
+    public static string? Note(string? program) =>
+        IsYoutubeDl(program) ? Loc.F("Settings.Tools.YoutubeDlNote", Name(program)) : null;
+
+    private static string? YoutubeDlName(string? program)
     {
         if (string.IsNullOrWhiteSpace(program))
-            return false;
+            return null;
 
         // Either slash, so a Windows path is read the same on every system
         var path = program.Trim().Trim('"').TrimEnd('/', '\\');
@@ -36,18 +41,14 @@ public static class DownloaderChoice
             }
         }
 
-        foreach (var unsupported in Unsupported)
+        foreach (var known in YoutubeDlNames)
         {
-            if (name.Equals(unsupported, StringComparison.OrdinalIgnoreCase) ||
-                name.StartsWith(unsupported + "_", StringComparison.OrdinalIgnoreCase) ||
-                name.StartsWith(unsupported + "-", StringComparison.OrdinalIgnoreCase))
-                return true;
+            if (name.Equals(known, StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith(known + "_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith(known + "-", StringComparison.OrdinalIgnoreCase))
+                return known;
         }
 
-        return false;
+        return null;
     }
-
-    /// <summary>What is wrong with choosing <paramref name="program"/>, or null when Jo3ba can run it.</summary>
-    public static string? Problem(string? program) =>
-        IsUnsupported(program) ? Loc.T("Settings.Tools.OnlyYtDlpCanRun") : null;
 }

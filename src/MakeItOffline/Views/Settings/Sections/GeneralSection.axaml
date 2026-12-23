@@ -68,6 +68,24 @@
                       ItemsSource="{Binding SettingsScreen.CardSizeChoices}"
                       SelectedItem="{Binding SettingsScreen.CardSizeChoice, Mode=TwoWay}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.ShowNicknames}"
+                             Description="{DynamicResource Loc.Settings.General.ShowNicknamesHint}"
+                             Keywords="nickname name title renamed site name catalogue show">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.ShowNicknames}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.ShowNicknames}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DrawFrames}"
+                             Description="{DynamicResource Loc.Settings.General.DrawFramesHint}"
+                             Keywords="frame border around video card row list gallery draw catalogue">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DrawFrames}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.LibraryShowFrames}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.ShowMarks}"
+                             Description="{DynamicResource Loc.Settings.General.ShowMarksHint}"
+                             Keywords="marks icons badges new watched watch later bookmark archived live draw catalogue">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.ShowMarks}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.LibraryShowMarks}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.General.RecentDays}"
                              Description="{DynamicResource Loc.Settings.General.RecentDaysHint}"
                              Keywords="recent view days downloaded session tartube recent videos folder">
