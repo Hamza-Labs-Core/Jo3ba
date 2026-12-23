@@ -73,9 +73,9 @@ public class GlobalExceptionHandler
                 else
                 {
                     viewModel = new ErrorDialogViewModel(
-                        "Unexpected Error",
-                        "An unexpected error occurred. The application may need to restart.",
-                        "• Try restarting the application\n• Copy the log or open the log folder (buttons below) for more details\n• Report this issue if it persists",
+                        Loc.T("ErrorDialog.UnexpectedError"),
+                        Loc.T("ErrorDialog.AnUnexpectedErrorOccurred"),
+                        Loc.T("ErrorDialog.UnexpectedErrorSuggestions"),
                         $"{exception.GetType().Name}: {exception.Message}\n\n{exception.StackTrace}");
                 }
 

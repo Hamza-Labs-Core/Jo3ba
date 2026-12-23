@@ -42,14 +42,14 @@ public static class ErrorMessageProvider
             Loc.T("ErrorMessageProvider.WaitAFewMinutesBefore")),
 
         ["DOWNLOAD_YtDlpNotFound"] = new(
-            "yt-dlp Not Found",
+            Loc.T("ErrorMessageProvider.YtDlpNotFound"),
             Loc.T("ErrorMessageProvider.TheYtDlpDownloaderIs"),
-            "• Install yt-dlp from https://github.com/yt-dlp/yt-dlp\n• Ensure yt-dlp is in your system PATH\n• Manually specify the yt-dlp path in Settings"),
+            Loc.T("ErrorMessageProvider.YtDlpNotFoundSuggestions")),
 
         ["DOWNLOAD_OutdatedYtDlp"] = new(
-            "yt-dlp Needs an Update",
-            "This yt-dlp does not know an option the app uses (for example SponsorBlock).",
-            "• Press Update yt-dlp in Settings → Updates, then retry the download\n• Or turn the option off in Settings, e.g. SponsorBlock"),
+            Loc.T("ErrorMessageProvider.YtDlpNeedsAnUpdate"),
+            Loc.T("ErrorMessageProvider.ThisYtDlpDoesNotKnowAnOption"),
+            Loc.T("ErrorMessageProvider.YtDlpNeedsAnUpdateSuggestions")),
 
         ["DATABASE_ConnectionFailed"] = new(
             Loc.T("ErrorMessageProvider.DatabaseConnectionFailed"),
@@ -72,7 +72,7 @@ public static class ErrorMessageProvider
         return _errorMessages.TryGetValue(errorCode, out var info)
             ? info
             : new ErrorMessageInfo(
-                "Error",
+                Loc.T("Common.Error"),
                 Loc.T("ErrorMessageProvider.AnUnexpectedErrorOccurred"),
                 Loc.T("ErrorMessageProvider.TryAgainRestartTheApplication"));
     }
@@ -81,17 +81,25 @@ public static class ErrorMessageProvider
     /// The message a failed download shows: yt-dlp's own words, plus what to do when the cause is one the user
     /// can fix here (an outdated yt-dlp: press Update yt-dlp).
     /// </summary>
+    // The English words, which a message saved in any language keeps
+    private const string EnglishNeedsLoginText = "This site needs a login. Press Add login to save one, then retry.";
+    private const string EnglishUpdateHint = "Update yt-dlp";
+
     /// <summary>What a failed download that needs a login says; the queue row and the toast offer Add login.</summary>
-    public const string NeedsLoginText = "This site needs a login. Press Add login to save one, then retry.";
+    public static string NeedsLoginText => Loc.T("ErrorMessageProvider.ThisSiteNeedsALoginPress");
+
+    /// <summary>Whether the message ends in a hint, in the language it was written in.</summary>
+    private static bool HasHint(string message, string english, string key) =>
+        message.Contains(english, StringComparison.Ordinal) || message.Contains(Loc.T(key), StringComparison.Ordinal);
 
     public static string DescribeYtDlpFailure(YtDlpErrorType errorType, string message)
     {
         if (errorType == YtDlpErrorType.AuthRequired)
-            return message.Contains(NeedsLoginText, StringComparison.Ordinal) ? message : message + "\n" + NeedsLoginText;
-        if (errorType != YtDlpErrorType.OutdatedYtDlp || message.Contains("Update yt-dlp", StringComparison.Ordinal))
+            return HasHint(message, EnglishNeedsLoginText, "ErrorMessageProvider.ThisSiteNeedsALoginPress") ? message : message + "\n" + NeedsLoginText;
+        if (errorType != YtDlpErrorType.OutdatedYtDlp || message.Contains(EnglishUpdateHint, StringComparison.Ordinal))
             return message;
         var info = GetMessageInfo("DOWNLOAD_OutdatedYtDlp");
-        return $"{message}\n{info.Message} Press Update yt-dlp in Settings → Updates, then retry.";
+        return message + "\n" + info.Message + Loc.T("ErrorMessageProvider.PressUpdateYtDlpInSettings");
     }
 
     public static ErrorMessageInfo GetMessageInfo(MakeItOfflineException exception)

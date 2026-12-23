@@ -2139,7 +2139,7 @@ public partial class DownloadService
     internal static string AttemptHeader(DownloadItem item, DownloadAttempt? attempt, string? route)
     {
         var id = DuplicateDetectionService.VideoIdOf(item.Url) ?? item.Url;
-        var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == "Loading..." ? id : item.Title;
+        var title = string.IsNullOrWhiteSpace(item.Title) || DownloadItem.IsPlaceholderTitle(item.Title) ? id : item.Title;
         return $"=== {title} [{id}] · attempt {attempt?.Number ?? 1} · route {route ?? VpnRoutes.Direct} ===";
     }
 

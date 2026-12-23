@@ -110,9 +110,9 @@ public static partial class ProfileValidator
             return null;
         var trimmed = downloader.Trim();
         if (trimmed.Length > MaxTemplateLength)
-            return $"The external downloader path must be {MaxTemplateLength} characters or less.";
+            return Loc.F("Profile.DownloaderPathLength", MaxTemplateLength);
         if (trimmed.IndexOfAny(['"', '\r', '\n', '\0']) >= 0 || trimmed.StartsWith('-'))
-            return "The external downloader cannot start with '-' or contain quotes or control characters.";
+            return Loc.T("Profile.DownloaderPathCharacters");
         return null;
     }
 
@@ -122,9 +122,9 @@ public static partial class ProfileValidator
             return null;
         var trimmed = arguments.Trim();
         if (trimmed.Length > MaxArgumentsLength)
-            return $"The external downloader arguments must be {MaxArgumentsLength} characters or less.";
+            return Loc.F("Profile.DownloaderArgumentsLength", MaxArgumentsLength);
         if (trimmed.IndexOfAny(['"', '\r', '\n', '\0']) >= 0 || trimmed.EndsWith('\\'))
-            return "External downloader arguments cannot contain double quotes, newlines, or end with '\\'. Use single quotes instead.";
+            return Loc.T("Profile.DownloaderArgumentsCharacters");
 
         var checkArgs = trimmed;
         var isStreamlink = downloader != null &&
@@ -148,7 +148,7 @@ public static partial class ProfileValidator
             foreach (var token in tokens)
             {
                 if (token == "--" || token == "-o" || token == "--output" || token.StartsWith("--output=", StringComparison.OrdinalIgnoreCase))
-                    return $"'{token}' cannot be used in Streamlink arguments because output capture is managed automatically.";
+                    return Loc.F("Profile.StreamlinkArgumentNotAllowed", token);
             }
         }
 
@@ -158,8 +158,8 @@ public static partial class ProfileValidator
     public static string? ValidateName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            return "A profile needs a name.";
-        return name.Length > MaxNameLength ? $"The name must be {MaxNameLength} characters or less." : null;
+            return Loc.T("Profile.NeedsName");
+        return name.Length > MaxNameLength ? Loc.F("Profile.NameLength", MaxNameLength) : null;
     }
 
     /// <summary>
@@ -343,7 +343,7 @@ public static partial class ProfileValidator
         if (string.IsNullOrWhiteSpace(arguments))
             return null;
         if (arguments.Length > MaxArgumentsLength)
-            return $"The extra arguments must be {MaxArgumentsLength} characters or less.";
+            return Loc.F("Profile.ExtraArgumentsLength", MaxArgumentsLength);
 
         IReadOnlyList<string> tokens;
         try
@@ -357,15 +357,15 @@ public static partial class ProfileValidator
 
         var forbidden = tokens.Where(IsOption).Select(ForbiddenName).Where(name => name != null).Distinct().ToList();
         if (forbidden.Count > 0)
-            return $"{string.Join(", ", forbidden)} cannot be used in a profile: it would run programs, put files in other folders or skip videos.";
+            return Loc.F("Profile.ForbiddenOptions", string.Join(", ", forbidden));
 
         if (ParseArguments(arguments).Any(a => AllowsUnsafeFiles(a.Flag, a.Value)))
-            return "--compat-options cannot turn on allow-unsafe-ext in a profile: a site could then save a program as a video.";
+            return Loc.T("Profile.CompatOptionsUnsafe");
 
         var stray = FindStrayWord(tokens);
         return stray == null
             ? null
-            : $"'{stray}' is not an option. Extra arguments are yt-dlp options that start with '-', for example --no-mtime.";
+            : Loc.F("Profile.NotAnOption", stray);
     }
 
     /// <summary>

@@ -22,9 +22,9 @@ public sealed record MetadataRefreshResult(int Refreshed, int Unavailable, int F
     {
         get
         {
-            var parts = new List<string> { $"Refreshed {Refreshed}" };
-            if (Unavailable > 0) parts.Add($"{Unavailable} no longer available");
-            if (Failed > 0) parts.Add($"{Failed} failed");
+            var parts = new List<string> { Loc.F("Library.RefreshedN", Refreshed) };
+            if (Unavailable > 0) parts.Add(Loc.F("Library.NNoLongerAvailable", Unavailable));
+            if (Failed > 0) parts.Add(Loc.F("Library.NFailed", Failed));
             return string.Join(", ", parts);
         }
     }
@@ -110,7 +110,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
                 if (video == null)
                 {
                     failed++;
-                    Line($"[{index + 1}/{videoIds.Count}] Not in the library any more: {videoIds[index]}");
+                    Line(Loc.F("Library.NotInTheLibraryAnyMore", index + 1, videoIds.Count, videoIds[index]));
                     continue;
                 }
 
@@ -129,7 +129,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         catch (OperationCanceledException)
         {
             var cancelled = new MetadataRefreshResult(refreshed, unavailable, failed, lines);
-            log.Finish(false, $"Cancelled. {cancelled.Summary}");
+            log.Finish(false, Loc.F("Library.RefreshCancelledWith", cancelled.Summary));
             _logger.LogInformation("Metadata refresh cancelled: {Title}, {Summary}", title, cancelled.Summary);
             throw;
         }
@@ -178,12 +178,12 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
                 var note = $"No longer available on the site (checked {_now():yyyy-MM-dd})";
                 await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Note = note });
                 _logger.LogWarning("Video no longer available: VideoId={VideoId}, Url={Url}, ErrorType={ErrorType}", video.Id, video.Url, errorType);
-                return (Outcome.Unavailable, $"No longer available: {video.Title}");
+                return (Outcome.Unavailable, Loc.F("Library.NoLongerAvailableTitle", video.Title));
             }
 
             var error = string.Join(" ", YtDlpOutput.GetErrors(fetched.ErrorOutput)).Trim();
             _logger.LogWarning("Metadata refresh failed: VideoId={VideoId}, Url={Url}, Error={Error}", video.Id, video.Url, error);
-            return (Outcome.Failed, $"Failed: {video.Title}: {error}");
+            return (Outcome.Failed, Loc.F("Library.RefreshFailedTitle", video.Title, error));
         }
 
         var data = fetched.Data;
@@ -194,7 +194,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         {
             var written = await WriteSideFilesAsync(video, route, cancellationToken);
             if (written == null)
-                return (Outcome.Failed, $"Failed to write the side files: {video.Title}");
+                return (Outcome.Failed, Loc.F("Library.FailedToWriteTheSideFiles", video.Title));
             companions.AddRange(written);
         }
         else if (!string.IsNullOrEmpty(video.ThumbnailFilePath) && !string.IsNullOrEmpty(data.Thumbnail) && route == null)
@@ -217,7 +217,9 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         var renamed = !string.Equals(data.Title, video.Title, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(data.Title);
         _logger.LogInformation("Metadata refreshed: VideoId={VideoId}, Title={Title}, TitleChanged={Changed}, SideFiles={SideFiles}",
             video.Id, data.Title ?? video.Title, renamed, companions.Count);
-        return (Outcome.Refreshed, renamed ? $"Refreshed: {video.Title} → {data.Title}" : $"Refreshed: {data.Title ?? video.Title}");
+        return (Outcome.Refreshed, renamed
+            ? Loc.F("Library.RefreshedRenamed", video.Title, data.Title)
+            : Loc.F("Library.RefreshedTitle", data.Title ?? video.Title));
     }
 
     /// <summary>

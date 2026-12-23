@@ -191,8 +191,8 @@ public class BackgroundJobService : IBackgroundJobService
     {
         var job = new BackgroundJob
         {
-            Title = "Checking subscriptions",
-            Description = $"Checking {channelName} for new content",
+            Title = Loc.T("BackgroundJob.CheckingSubscriptions"),
+            Description = Loc.F("BackgroundJob.CheckingForNewContent", channelName),
             JobType = BackgroundJobType.SubscriptionCheck,
             Status = BackgroundJobStatus.Running,
             IsCancellable = true,
@@ -208,7 +208,7 @@ public class BackgroundJobService : IBackgroundJobService
         var job = new BackgroundJob
         {
             Title = title,
-            Description = "Auto-downloading new videos",
+            Description = Loc.T("BackgroundJob.AutoDownloadingNewVideos"),
             JobType = BackgroundJobType.AutoDownload,
             Status = BackgroundJobStatus.Running,
             IsCancellable = true,
@@ -260,7 +260,7 @@ public class BackgroundJobService : IBackgroundJobService
         var job = new BackgroundJob
         {
             Title = title,
-            Description = "Database operation in progress",
+            Description = Loc.T("BackgroundJob.DatabaseOperationInProgress"),
             JobType = BackgroundJobType.DatabaseOperation,
             Status = BackgroundJobStatus.Running,
             IsCancellable = false,
@@ -276,7 +276,7 @@ public class BackgroundJobService : IBackgroundJobService
         var job = new BackgroundJob
         {
             Title = title,
-            Description = $"Converting {totalItems} files",
+            Description = Loc.F("BackgroundJob.ConvertingFiles", totalItems),
             JobType = BackgroundJobType.MediaConversion,
             Status = BackgroundJobStatus.Running,
             ItemsTotal = totalItems,

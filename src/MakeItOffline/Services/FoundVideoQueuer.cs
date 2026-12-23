@@ -59,7 +59,7 @@ public sealed class FoundVideoQueuer
             entry.ClearFoundVideos();
             if (protectedVideos.Count > 0)
                 entry.AddFoundVideos(protectedVideos);
-            entry.Description = $"Queueing {videos.Length} videos...";
+            entry.Description = Loc.F("Queue.QueueingVideos", videos.Length);
         }).ConfigureAwait(false);
 
         if (streams > 0)
@@ -68,7 +68,7 @@ public sealed class FoundVideoQueuer
         if (videos.Length == 0)
         {
             if (streams > 0)
-                await _onUi(() => entry.Description = $"Queued 0 of 0 videos{WaitingText(streams)}").ConfigureAwait(false);
+                await _onUi(() => entry.Description = Loc.F("Queue.QueuedOfVideos", 0, 0) + WaitingText(streams)).ConfigureAwait(false);
             return new QueuedVideos(0, 0, null);
         }
 
@@ -133,7 +133,7 @@ public sealed class FoundVideoQueuer
             entry.ClearFoundVideos();
             entry.AddFoundVideos(others);
             if (batch == null && (total > 0 || taken.Length > 0))
-                entry.Description = total > 0 ? $"Queued {added} of {total} videos" : "The new videos are already in the queue";
+                entry.Description = total > 0 ? Loc.F("Queue.QueuedOfVideos", added, total) : Loc.T("Queue.NewVideosAlreadyQueued");
         }).ConfigureAwait(false);
         if (batch != null)
             await FollowAsync(entry, taken, batch, total, describe: true, waitingStreams: 0).ConfigureAwait(false);
@@ -151,8 +151,8 @@ public sealed class FoundVideoQueuer
             if (describe)
                 entry.Description = batch.Stop?.Message
                     ?? (limits.HasStopLimits
-                        ? $"Queued {batch.Queued} of {total} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}"
-                        : $"Queued {batch.Queued} of {total} videos{WaitingText(waitingStreams)}");
+                        ? Loc.F("Queue.QueuedStopsAfter", batch.Queued, total, limits.Describe()) + WaitingText(waitingStreams)
+                        : Loc.F("Queue.QueuedOfVideos", batch.Queued, total) + WaitingText(waitingStreams));
         }).ConfigureAwait(false);
         if (batch.Stop is { } already)
             await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
@@ -196,7 +196,7 @@ public sealed class FoundVideoQueuer
         }
 
         if (describe)
-            await _onUi(() => entry.Description = $"Queued {added} of {urls.Length} videos{WaitingText(waitingStreams)}").ConfigureAwait(false);
+            await _onUi(() => entry.Description = Loc.F("Queue.QueuedOfVideos", added, urls.Length) + WaitingText(waitingStreams)).ConfigureAwait(false);
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload,
             new { AddedCount = added, TotalCount = urls.Length, Operation = entry.OperationType, entry.Title, entry.VpnRoute });
         return added;
@@ -205,7 +205,7 @@ public sealed class FoundVideoQueuer
     private static string WaitingText(int streams) => streams switch
     {
         0 => string.Empty,
-        1 => "; 1 livestream is waiting (see Library → Livestreams)",
-        _ => $"; {streams} livestreams are waiting (see Library → Livestreams)"
+        1 => Loc.T("Queue.OneLivestreamWaiting"),
+        _ => Loc.F("Queue.LivestreamsWaiting", streams)
     };
 }

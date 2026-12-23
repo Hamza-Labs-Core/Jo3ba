@@ -47,10 +47,10 @@ public static partial class LiveStatusText
     public static string? Badge(VideoLiveStatus status, DateTime? startsAt) => status switch
     {
         VideoLiveStatus.Upcoming => startsAt is { } start
-            ? $"Upcoming · starts {ToLocal(start).ToString("ddd HH:mm", Loc.Culture)}"
-            : "Upcoming",
-        VideoLiveStatus.Live => "● Live",
-        VideoLiveStatus.WasLive or VideoLiveStatus.PostLive => "Was live",
+            ? Loc.F("Library.BadgeUpcomingStarts", ToLocal(start).ToString("ddd HH:mm", Loc.Culture))
+            : Loc.T("Library.BadgeUpcoming"),
+        VideoLiveStatus.Live => Loc.T("Library.BadgeLive"),
+        VideoLiveStatus.WasLive or VideoLiveStatus.PostLive => Loc.T("Library.BadgeWasLive"),
         _ => null
     };
 
@@ -58,10 +58,10 @@ public static partial class LiveStatusText
     public static string? CheckLabel(VideoLiveStatus status, DateTime? startsAt) => status switch
     {
         VideoLiveStatus.Upcoming => startsAt is { } start
-            ? $"UPCOMING (starts {ToLocal(start).ToString("HH:mm", CultureInfo.InvariantCulture)})"
-            : "UPCOMING",
-        VideoLiveStatus.Live => "LIVE",
-        VideoLiveStatus.WasLive or VideoLiveStatus.PostLive => "WAS LIVE",
+            ? Loc.F("Library.CheckLabelUpcomingStarts", ToLocal(start).ToString("HH:mm", Loc.Culture))
+            : Loc.T("Library.CheckLabelUpcoming"),
+        VideoLiveStatus.Live => Loc.T("Library.CheckLabelLive"),
+        VideoLiveStatus.WasLive or VideoLiveStatus.PostLive => Loc.T("Library.CheckLabelWasLive"),
         _ => null
     };
 

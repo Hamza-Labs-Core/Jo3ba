@@ -243,7 +243,7 @@ public sealed partial class FFmpegInstallerService
         var installDir = string.IsNullOrWhiteSpace(targetDirectory) ? DefaultToolsDirectory : targetDirectory;
 
         _logger.LogInformation("Starting FFmpeg install/update for {Platform}/{Arch} into {Dir}", platform, arch, installDir);
-        progress?.Report("Checking latest FFmpeg release…");
+        progress?.Report(Loc.T("FFmpegInstall.CheckingLatestRelease"));
 
         string releaseJson;
         try
@@ -255,15 +255,15 @@ public sealed partial class FFmpegInstallerService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to fetch FFmpeg release metadata");
-            return new FFmpegInstallResult(false, null, null, $"Could not fetch FFmpeg releases: {ex.Message}");
+            return new FFmpegInstallResult(false, null, null, Loc.F("FFmpegInstall.CouldNotFetchReleases", ex.Message));
         }
 
         var (assetName, downloadUrl) = SelectReleaseAsset(releaseJson, platform, arch);
         if (string.IsNullOrWhiteSpace(downloadUrl) || string.IsNullOrWhiteSpace(assetName))
         {
             var hint = OperatingSystem.IsMacOS()
-                ? "Automatic FFmpeg download is not published for macOS in FFmpeg-Builds. Install via `brew install ffmpeg` and browse to its path."
-                : $"No compatible FFmpeg build found for {platform} ({arch}).";
+                ? Loc.T("FFmpegInstall.NotPublishedForMacOS")
+                : Loc.F("FFmpegInstall.NoCompatibleBuild", platform, arch);
             _logger.LogWarning("No FFmpeg release asset matched {Platform}/{Arch}", platform, arch);
             return new FFmpegInstallResult(false, null, null, hint);
         }
@@ -271,13 +271,13 @@ public sealed partial class FFmpegInstallerService
         if (!IsTrustedAssetUrl(downloadUrl))
         {
             _logger.LogError("The FFmpeg release names an unexpected download address: {Url}", downloadUrl);
-            return new FFmpegInstallResult(false, null, null, "FFmpeg installation failed: the release names an unexpected download address.");
+            return new FFmpegInstallResult(false, null, null, Loc.T("FFmpegInstall.UnexpectedDownloadAddress"));
         }
 
         var tempArchive = Path.Combine(Path.GetTempPath(), $"mio-ffmpeg-{Guid.NewGuid():N}-{assetName}");
         try
         {
-            progress?.Report($"Downloading {assetName}…");
+            progress?.Report(Loc.F("FFmpegInstall.Downloading", assetName));
             _logger.LogInformation("Downloading FFmpeg asset {Asset} from {Url}", assetName, downloadUrl);
 
             using (var downloadResponse = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
@@ -296,7 +296,7 @@ public sealed partial class FFmpegInstallerService
             {
                 _logger.LogError("The FFmpeg download does not match its published checksum: Asset={Asset}, Expected={Expected}, Actual={Actual}",
                     assetName, digest ?? "(none)", actual);
-                return new FFmpegInstallResult(false, null, null, "FFmpeg installation failed: the download does not match its published checksum.");
+                return new FFmpegInstallResult(false, null, null, Loc.T("FFmpegInstall.ChecksumMismatch"));
             }
 
             progress?.Report("Extracting FFmpeg…");
@@ -311,12 +311,12 @@ public sealed partial class FFmpegInstallerService
             }
             else
             {
-                return new FFmpegInstallResult(false, null, null, $"Unsupported FFmpeg archive format: {assetName}");
+                return new FFmpegInstallResult(false, null, null, Loc.F("FFmpegInstall.UnsupportedArchive", assetName));
             }
 
             if (string.IsNullOrWhiteSpace(ffmpegExecutable) || !File.Exists(ffmpegExecutable))
             {
-                return new FFmpegInstallResult(false, null, null, "Downloaded archive did not contain an ffmpeg executable.");
+                return new FFmpegInstallResult(false, null, null, Loc.T("FFmpegInstall.NoExecutable"));
             }
 
             if (!OperatingSystem.IsWindows())
@@ -340,20 +340,20 @@ public sealed partial class FFmpegInstallerService
 
             var version = await GetInstalledVersionAsync(ffmpegExecutable, cancellationToken);
             var msg = string.IsNullOrWhiteSpace(version)
-                ? $"Installed FFmpeg to {ffmpegExecutable}."
-                : $"Installed FFmpeg {version}.";
+                ? Loc.F("FFmpegInstall.InstalledTo", ffmpegExecutable)
+                : Loc.F("FFmpegInstall.InstalledVersion", version);
             _logger.LogInformation("FFmpeg installation succeeded: Path={Path}, Version={Version}", ffmpegExecutable, version ?? "(unknown)");
             return new FFmpegInstallResult(true, ffmpegExecutable, version, msg);
         }
         catch (OperationCanceledException)
         {
             _logger.LogInformation("FFmpeg installation cancelled by user");
-            return new FFmpegInstallResult(false, null, null, "FFmpeg installation was cancelled.");
+            return new FFmpegInstallResult(false, null, null, Loc.T("FFmpegInstall.Cancelled"));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error installing FFmpeg from {Asset}", assetName);
-            return new FFmpegInstallResult(false, null, null, $"FFmpeg installation failed: {ex.Message}");
+            return new FFmpegInstallResult(false, null, null, Loc.F("FFmpegInstall.FailedWith", ex.Message));
         }
         finally
         {

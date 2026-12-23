@@ -131,7 +131,7 @@ public class InitializationService
             },
             new InitializationTask
             {
-                StatusMessage = "Finalizing...",
+                StatusMessage = Loc.T("Initialization.Finalizing"),
                 Action = async () => await Task.Delay(300), // Brief delay for smooth UX
                 IsCritical = false
             }
@@ -377,7 +377,7 @@ public class InitializationService
         {
             Type = Models.NotificationType.Error,
             Title = title,
-            Message = $"{message} The details are in Settings → Backups and in the log.",
+            Message = message + Loc.T("Initialization.DetailsInBackupsAndLog"),
             Details = message
         });
     }
@@ -478,7 +478,7 @@ public class InitializationService
                 {
                     // Show notification with action button
                     notificationService?.ShowUpdate(
-                        "yt-dlp Update Available",
+                        Loc.T("Initialization.YtDlpUpdateAvailable"),
                         Loc.F("Initialization.VersionIsAvailableYouHave2", result.LatestVersion, result.CurrentVersion),
                         async () =>
                         {

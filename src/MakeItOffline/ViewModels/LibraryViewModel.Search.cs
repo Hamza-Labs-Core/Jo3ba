@@ -275,13 +275,13 @@ public partial class LibraryViewModel
 
             if (filter.TagId is { } tagId && !await context.Tags.AnyAsync(t => t.Id == tagId))
             {
-                missing.Add("tag");
+                missing.Add(Loc.T("LibraryFiltersPanel.Tag"));
                 filter = filter with { TagId = null };
             }
 
             if (filter.CollectionId is { } collectionId && !await context.Collections.AnyAsync(c => c.Id == collectionId))
             {
-                missing.Add("collection");
+                missing.Add(Loc.T("LibraryFiltersPanel.Collection"));
                 filter = filter with { CollectionId = null };
             }
 

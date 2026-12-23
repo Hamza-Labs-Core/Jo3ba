@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.ToolsSection"
              x:DataType="vm:MainWindowViewModel">
 
@@ -46,7 +47,7 @@
                              Keywords="ytdlp version update upgrade">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock VerticalAlignment="Center" FontWeight="SemiBold"
-                           Text="{Binding Settings.Update.InstalledYtDlpVersion, FallbackValue='Unknown', TargetNullValue='Unknown'}"/>
+                           Text="{Binding Settings.Update.InstalledYtDlpVersion, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;Common.Unknown}"/>
                 <Button Content="{Binding YtDlpUpdateButtonText}" Classes="SecondaryButton"
                         AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.UpdateYtDlp}"
                         ToolTip.Tip="{DynamicResource Loc.Settings.Tools.UpdateYtDlpToIts}"

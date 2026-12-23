@@ -1925,7 +1925,7 @@
                               Padding="6,1"
                               Margin="0,0,8,2"
                               VerticalAlignment="Center"
-                              ToolTip.Tip="{Binding MissingReason, FallbackValue='Video is missing on disk or unavailable online'}"
+                              ToolTip.Tip="{Binding MissingReason, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;Library.VideoMissingFallback}"
                               IsVisible="{Binding IsMissing}">
                         <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                    FontSize="11"
@@ -2512,7 +2512,7 @@
                                   Margin="4"
                                   Padding="4,1"
                                   CornerRadius="3"
-                                  ToolTip.Tip="{Binding MissingReason, FallbackValue='Video is missing on disk or unavailable online'}"
+                                  ToolTip.Tip="{Binding MissingReason, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;Library.VideoMissingFallback}"
                                   IsVisible="{Binding IsMissing}">
                             <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"

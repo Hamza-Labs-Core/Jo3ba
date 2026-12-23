@@ -428,7 +428,7 @@ public partial class QueueViewModel : ViewModelBase
 
             foreach (var item in QueueItems.Where(i => i.Status == DownloadStatus.Failed))
             {
-                var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == Loc.T("Common.Loading")
+                var title = string.IsNullOrWhiteSpace(item.Title) || DownloadItem.IsPlaceholderTitle(item.Title)
                     ? item.Url
                     : item.Title;
                 var message = string.IsNullOrWhiteSpace(item.ErrorMessage)
@@ -1096,7 +1096,7 @@ public partial class QueueViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "ShowDownloadTerminal", item.QueueId, Attempt = attempt.Number, attempt.RunId });
 
-        var title = item.Attempts.Count > 1 ? $"{item.Title} (attempt {attempt.Number})" : item.Title;
+        var title = item.Attempts.Count > 1 ? Loc.F("Queue.TitleAttempt", item.Title, attempt.Number) : item.Title;
         TerminalState.ShowRun(attempt.RunId, TerminalOwner.For(item), title, attempt.GetOutput(),
             (attempt.Outcome ?? item.Status) == DownloadStatus.Failed);
         DetailsItem = null;

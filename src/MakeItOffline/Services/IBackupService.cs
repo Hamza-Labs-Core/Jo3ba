@@ -83,9 +83,9 @@ public sealed record BackupInfo(string Path, DateTime CreatedAt, long SizeBytes,
 
     public string Describe() => Kind switch
     {
-        BackupKind.Manual => "made with Back up now",
-        BackupKind.BeforeChange => $"before {Reason}",
-        _ => "automatic"
+        BackupKind.Manual => Loc.T("Backup.MadeWithBackUpNow"),
+        BackupKind.BeforeChange => Loc.F("Backup.BeforeReason", Reason),
+        _ => Loc.T("Backup.Automatic")
     };
 
     public override string ToString() => DisplayName;

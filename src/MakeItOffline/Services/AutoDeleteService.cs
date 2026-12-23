@@ -16,7 +16,8 @@ namespace MakeItOffline.Avalonia.Services;
 public sealed record AutoDeleteCandidate(int VideoId, string Title, string FilePath, long Bytes, DateTime DownloadedAt,
     string ItemLabel = "", int Days = 0)
 {
-    public string Text => $"{DiskSpace.Format(Bytes)}  {Title}  (downloaded {DownloadedAt.ToLocalTime():yyyy-MM-dd})";
+    public string Text => Loc.F("AutoDelete.DownloadedOn", DiskSpace.Format(Bytes), Title,
+        DownloadedAt.ToLocalTime().ToString("yyyy-MM-dd", Loc.Culture));
 }
 
 /// <summary>What auto-delete would remove of one channel, playlist or library folder.</summary>
@@ -25,7 +26,7 @@ public sealed record AutoDeleteGroup(string ItemLabel, int Days, IReadOnlyList<A
     public long Bytes => Videos.Sum(v => v.Bytes);
 
     /// <summary>"Channel Speaker (older than 30 days): 3 videos, 1.2 GB"</summary>
-    public string Text => $"{ItemLabel} (older than {Days} days): {AutoDeleteCounts.Describe(Videos.Count, Bytes)}";
+    public string Text => Loc.F("AutoDelete.OlderThanDays", ItemLabel, Days, AutoDeleteCounts.Describe(Videos.Count, Bytes));
 
     /// <summary>The candidates by the item that decided them, the biggest first.</summary>
     public static IReadOnlyList<AutoDeleteGroup> Of(IEnumerable<AutoDeleteCandidate> candidates) => candidates
@@ -40,7 +41,8 @@ public sealed record AutoDeleteGroup(string ItemLabel, int Days, IReadOnlyList<A
 public static class AutoDeleteCounts
 {
     /// <summary>"3 videos, 1.2 GB"</summary>
-    public static string Describe(int videos, long bytes) => $"{videos} video{(videos == 1 ? "" : "s")}, {DiskSpace.Format(bytes)}";
+    public static string Describe(int videos, long bytes) =>
+        Loc.F(videos == 1 ? "AutoDelete.OneVideoSize" : "AutoDelete.VideosSize", videos, DiskSpace.Format(bytes));
 }
 
 /// <summary>Whether a channel, playlist or library folder has auto-delete on, and its own days.</summary>
@@ -53,8 +55,8 @@ public sealed record AutoDeleteResult(int Deleted, long FreedBytes, int Skipped,
     /// <summary>"Auto-delete: 12 videos, 8.4 GB (1 skipped)", or "Auto-remove: 12 videos from the library, files kept"</summary>
     public string Summary => (RemovedFromLibrary
                                  ? Loc.F(Deleted == 1 ? "AutoDelete.RemovedSummaryOne" : "AutoDelete.RemovedSummaryMany", Deleted)
-                                 : $"Auto-delete: {Deleted} video{(Deleted == 1 ? "" : "s")}, {DiskSpace.Format(FreedBytes)}") +
-                             (Skipped > 0 ? $" ({Skipped} skipped)" : "");
+                                 : Loc.F(Deleted == 1 ? "AutoDelete.OneVideoFreed" : "AutoDelete.VideosFreed", Deleted, DiskSpace.Format(FreedBytes))) +
+                             (Skipped > 0 ? Loc.F("AutoDelete.NSkipped", Skipped) : "");
 
     public string Report => string.Join(Environment.NewLine, new[] { Summary }.Concat(Lines));
 }
@@ -93,7 +95,7 @@ public static class AutoDeleteRunner
     public static async Task<AutoDeleteResult> RecordAsync(IAutoDeleteService autoDelete, IOperationsHistoryService? history,
         CancellationToken cancellationToken = default)
     {
-        var operation = history?.AddOperation(OperationType.Cleanup, "Auto-delete", "Deleting old downloads...");
+        var operation = history?.AddOperation(OperationType.Cleanup, Loc.T("Common.AutoDelete"), Loc.T("AutoDelete.DeletingOldDownloads"));
         try
         {
             var result = await autoDelete.DeleteAsync(cancellationToken);
@@ -104,7 +106,7 @@ public static class AutoDeleteRunner
                     operation.AppendOutput(line);
                 history!.Complete(operation,
                     result.Skipped > 0 && result.Deleted == 0 ? OperationStatus.Failed : OperationStatus.Completed,
-                    result.Skipped > 0 ? $"{result.Skipped} skipped; the output says why" : null);
+                    result.Skipped > 0 ? Loc.F("AutoDelete.SkippedOutputSaysWhy", result.Skipped) : null);
             }
 
             return result;
@@ -301,7 +303,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
             if (!settings.AutoDeleteEnabled)
             {
                 _logger.LogInformation("Auto-delete not run: it is off in Settings");
-                return new AutoDeleteResult(0, 0, 0, ["Auto-delete is off in Settings → Library & storage; nothing was deleted."]);
+                return new AutoDeleteResult(0, 0, 0, [Loc.T("AutoDelete.IsOffNothingDeleted")]);
             }
 
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
@@ -336,14 +338,14 @@ public sealed class AutoDeleteService : IAutoDeleteService
                 if (outcome.Problem != null)
                 {
                     skipped++;
-                    lines.Add($"Skipped '{video.Title}': {outcome.Problem}");
+                    lines.Add(Loc.F("AutoDelete.SkippedTitle", video.Title, outcome.Problem));
                     _logger.LogWarning("Auto-delete skipped VideoId={VideoId}, Path={Path}: {Reason}", video.Id, video.FilePath ?? "", outcome.Problem);
                     continue;
                 }
 
                 deleted++;
                 freed += outcome.Bytes;
-                lines.Add($"Deleted '{video.Title}' ({DiskSpace.Format(outcome.Bytes)}): {item.Label}, older than {days} days");
+                lines.Add(Loc.F("AutoDelete.DeletedTitle", video.Title, DiskSpace.Format(outcome.Bytes), item.Label, days));
                 video.FileRemovedAt = _utcNow();
                 video.FilePath = null;
                 video.PartialFilePath = null;
@@ -494,7 +496,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            return new FileOutcome($"its path is not valid ({ex.Message})", 0, removed);
+            return new FileOutcome(Loc.F("AutoDelete.PathNotValid", ex.Message), 0, removed);
         }
 
         // A disconnected drive or share is not "missing files": leave the video alone
@@ -503,7 +505,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
         if (root == null || !Directory.Exists(root) || folder == null || !Directory.Exists(folder))
             return new FileOutcome($"{Data.MisplacedVideoMover.DriveUnavailable} ({folder ?? full})", 0, removed);
         if (usedElsewhere.Contains(full))
-            return new FileOutcome("another library video uses the same file", 0, removed);
+            return new FileOutcome(Loc.T("AutoDelete.AnotherVideoUsesTheFile"), 0, removed);
 
         var files = new List<string>();
         if (File.Exists(full))
@@ -554,7 +556,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
 
         // The video file is what matters: if it could not go, the row keeps its path and the next run tries again
         if (File.Exists(full))
-            return new FileOutcome($"could not delete the file ({string.Join("; ", problems)})", bytes, removed);
+            return new FileOutcome(Loc.F("AutoDelete.CouldNotDeleteTheFile", string.Join("; ", problems)), bytes, removed);
 
         // The recorded paths may be relative; compare in the form the row has
         foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath }.Concat(video.SubtitleFiles.Select(s => s.FilePath))

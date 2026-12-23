@@ -114,6 +114,9 @@ public partial class DownloadItem : ObservableObject
 
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
+    /// <summary>The title a download has until yt-dlp says the real one, in any language it was saved in.</summary>
+    public static bool IsPlaceholderTitle(string? title) => title == "Loading..." || title == Loc.T("Common.Loading");
+
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>
     public string? ClipDisplay => string.IsNullOrWhiteSpace(DownloadSections)
         ? null

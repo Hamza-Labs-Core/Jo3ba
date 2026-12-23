@@ -224,6 +224,114 @@ public class LocalizationCoverageTests
         Assert.Equal("Toggle Auto-download", converter.Convert(null, typeof(string), null, CultureInfo.InvariantCulture));
     }
 
+    // The small words an English sentence has several of; a name, a format or a unit has none
+    private static readonly HashSet<string> EnglishWords =
+        [.. "the a an is are not no to of and or for with was were be been this that it its on in at by from your you".Split(' ')];
+
+    // Labels that are also the value a choice is compared and saved by, so they stay English
+    private static readonly HashSet<string> LabelIsValue =
+    [
+        "Only channels with auto-download on",
+        "Download it for channels with auto-download on",
+        "Download it only if the recording was interrupted"
+    ];
+
+    private static readonly Regex AnyString = new(@"\$?@?""((?:[^""\\]|\\.)*)""", RegexOptions.Compiled);
+    private static readonly Regex LogCall = new(@"\bLog(?:\.\w+|\w*)\s*\(", RegexOptions.Compiled);
+    private static readonly Regex ComparedOrTechnical = new(
+        @"(==|!=|\.Equals\(|StartsWith\(|EndsWith\(|\.Contains\(|IndexOf\(|\.Replace\(|\.Split\(|Compare\(|nameof\(|throw new|Exception\(|DllImport|GeneratedRegex|new Regex|typeof\()",
+        RegexOptions.Compiled);
+    private static readonly Regex InterpolationHole = new(@"\{[^}]*\}", RegexOptions.Compiled);
+    private static readonly Regex EnglishWord = new(@"[A-Za-z][A-Za-z'\u2019-]*", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The code behind the views (view models, code-behind, converters) writes no English sentence of its own:
+    /// a sentence has three or more words, two of them small English words. Logs, patterns, compared values,
+    /// exceptions and file names are left alone.
+    /// </summary>
+    [Fact]
+    public void CodeBehindTheViewsHasNoInlineEnglishSentences()
+    {
+        var found = new List<string>();
+        foreach (var dir in new[] { "ViewModels", "Views", "Converters", "Behaviors" })
+        {
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(SourceDir(), dir), "*.cs", SearchOption.AllDirectories))
+            {
+                if (IsBuildOutput(file))
+                    continue;
+
+                var lines = File.ReadAllLines(file);
+                var open = 0;
+                var inLog = false;
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var line = lines[i].Trim();
+                    if (line.StartsWith("//"))
+                        continue;
+
+                    // Count brackets without the ones written in texts; a log call can span lines
+                    var code = AnyString.Replace(line, _ => "\"\"");
+                    if (LogCall.IsMatch(code))
+                        inLog = true;
+                    open += code.Count(c => c == '(') - code.Count(c => c == ')');
+
+                    if (!inLog && !ComparedOrTechnical.IsMatch(code))
+                    {
+                        // A text before => is a pattern a value is compared with, not a result
+                        var arrow = code.LastIndexOf("=>", StringComparison.Ordinal);
+                        foreach (Match literal in AnyString.Matches(line))
+                        {
+                            if (arrow >= 0 && literal.Index < arrow || LabelIsValue.Contains(literal.Groups[1].Value))
+                                continue;
+                            var words = EnglishWord.Matches(InterpolationHole.Replace(literal.Groups[1].Value, " "))
+                                .Select(match => match.Value.ToLowerInvariant()).ToList();
+                            if (words.Count >= 3 && words.Distinct().Count(EnglishWords.Contains) >= 2)
+                                found.Add($"{Path.GetRelativePath(SourceDir(), file)}:{i + 1}: {line}");
+                        }
+                    }
+
+                    if (open > 0)
+                        continue;
+                    open = 0;
+                    inLog = false;
+                }
+            }
+        }
+
+        Assert.True(found.Count == 0,
+            "Put these texts in Localization/en.json and read them through Loc.T / Loc.F:\n" + string.Join("\n", found));
+    }
+
+    [Fact]
+    public void InlineEnglishScanIgnoresLogsPatternsAndComparisonsButFindsSentences()
+    {
+        static bool Flags(string line)
+        {
+            var code = AnyString.Replace(line, _ => "\"\"");
+            if (LogCall.IsMatch(code) || ComparedOrTechnical.IsMatch(code))
+                return false;
+            var arrow = code.LastIndexOf("=>", StringComparison.Ordinal);
+            foreach (Match literal in AnyString.Matches(line))
+            {
+                if (arrow >= 0 && literal.Index < arrow || LabelIsValue.Contains(literal.Groups[1].Value))
+                    continue;
+                var words = EnglishWord.Matches(InterpolationHole.Replace(literal.Groups[1].Value, " "))
+                    .Select(match => match.Value.ToLowerInvariant()).ToList();
+                if (words.Count >= 3 && words.Distinct().Count(EnglishWords.Contains) >= 2)
+                    return true;
+            }
+            return false;
+        }
+
+        Assert.True(Flags("""StatusText = $"Could not open {path}: is it there?";"""));
+        Assert.True(Flags("""=> "Not a valid mirror address","""));
+        Assert.False(Flags("""_logger.LogError(ex, "Could not open {Path}", path);"""));
+        Assert.False(Flags("""Serilog.Log.Information("Window closed to the tray; the app keeps running");"""));
+        Assert.False(Flags("""if (value == "Custom") return "Custom";"""));
+        Assert.False(Flags("""var name = channel?.Name ?? Loc.F("Subscriptions.ChannelNumber", channelId);"""));
+        Assert.False(Flags("""FileNameRules = [%(title)s.%(ext)s, en.srt, info.json],"""));
+    }
+
     private static HashSet<string> Placeholders(string text) =>
         PlaceholderRegex.Matches(text).Select(m => m.Groups[1].Value).ToHashSet();
 

@@ -23,7 +23,7 @@ public sealed partial class DuplicateGroupHeaderItem : DuplicateListItem
     {
         Group = group;
         Reason = group.Reason;
-        CountLabel = $"{group.Videos.Count} copies";
+        CountLabel = Loc.F("Duplicates.CopiesFormat", group.Videos.Count);
     }
 
     public DuplicateGroupRow Group { get; }

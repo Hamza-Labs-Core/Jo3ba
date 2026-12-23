@@ -59,7 +59,7 @@
                               HorizontalAlignment="Stretch">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding DisplayName, FallbackValue='Auto-detect'}" />
+                                <TextBlock Text="{Binding DisplayName, Converter={x:Static converters:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;TranslateSubtitleDialog.AutoDetect}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>

@@ -319,7 +319,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 .ToList();
             _logger.LogInformation("Detected {Count} browsers for Proton sign-in: {Browsers}",
                 browsers.Count, string.Join(", ", browsers.Select(browser =>
-                    browser.IsSupported ? browser.Name : $"{browser.Name} (unsupported)")));
+                    browser.IsSupported ? browser.Name : Loc.F("MainWindow.NotSupported", browser.Name))));
             return browsers;
         }
         catch (Exception ex)
@@ -584,7 +584,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(UpdateYtDlpCommand))]
     private bool _isUpdatingYtDlp;
 
-    public string YtDlpUpdateButtonText => IsUpdatingYtDlp ? Loc.T("MainWindow.Updating") : "Update yt-dlp";
+    public string YtDlpUpdateButtonText => IsUpdatingYtDlp ? Loc.T("MainWindow.Updating") : Loc.T("MainWindow.UpdateYtDlpButton");
 
     public bool IsYtDlpUpdateNotBusy => !IsUpdatingYtDlp;
 
@@ -1818,7 +1818,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var counts = await _vpnGatewayManager.GetProtonServerCountsAsync();
             ProtonServerSummary = counts.Usable == 0 && counts.Blocked == 0
                 ? string.Empty
-                : $"{counts.Usable} Proton servers usable, {counts.Blocked} blocked.";
+                : Loc.F("MainWindow.ProtonServersSummary", counts.Usable, counts.Blocked);
         }
         catch (Exception ex)
         {

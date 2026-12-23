@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:MakeItOffline.Avalonia.ViewModels.Settings"
         xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+        xmlns:loc="using:MakeItOffline.Avalonia.Converters"
         mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="480"
         x:Class="MakeItOffline.Avalonia.Views.ImportDataDialog"
         x:DataType="vm:ImportDataViewModel"
@@ -25,7 +26,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding FilePath, TargetNullValue='No file chosen'}" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding FilePath, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;ImportData.NoFileChosen}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}"/>
                     <Button Grid.Column="1" Content="{DynamicResource Loc.ImportData.ChooseExportFile}" Click="ChooseFile_Click" Margin="8,0,0,0"
                             Padding="12,4"/>
