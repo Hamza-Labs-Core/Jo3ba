@@ -91,7 +91,7 @@ internal static class Program
         if (args.Any(a => a is "-J" or "--dump-single-json" or "-j" or "--dump-json"))
         {
             if (url.Contains("lateinfo", StringComparison.Ordinal))
-                await Task.Delay(TimeSpan.FromSeconds(6));
+                await Task.Delay(TimeSpan.FromSeconds(30));
             Console.WriteLine(Describe(url, args.Contains("--write-comments")));
             return 0;
         }

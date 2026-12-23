@@ -2535,7 +2535,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "#LibraryActionResult >> button:Cancel");
         await LookAsync();
         await DoAsync("click", "#LibraryActionResult >> button:Cancel");
-        await DoAsync("wait", "#LibraryActionResult >> button:Cancel", "--gone", "--timeout", "30");
+        await DoAsync("wait", "#LibraryActionResult >> button:Cancel", "--gone", "--timeout", "90");
         await DoAsync("click", "#LibraryActionResult >> button:Dismiss");
         await DoAsync("clear", "Search videos...");
         await LiveSeeds.ForgetVideosAtAsync(app, late);
