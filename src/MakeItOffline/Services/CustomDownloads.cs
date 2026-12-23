@@ -35,20 +35,7 @@ public static class CustomDownloads
         if (data == null)
             return null;
 
-        var status = LiveStatusText.FromVideoData(data);
-        var finished = LiveStatusText.IsFinished(status);
-        var broadcasting = !finished && status != VideoLiveStatus.NotLive;
-        var leftOut = set.Livestreams switch
-        {
-            CustomDownloadLivestreams.Skip when broadcasting || finished => "CustomDownloads.LeftOutLivestream",
-            CustomDownloadLivestreams.Only when !broadcasting && !finished => "CustomDownloads.LeftOutNotLivestream",
-            CustomDownloadLivestreams.SkipBroadcasting when broadcasting => "CustomDownloads.LeftOutBroadcasting",
-            CustomDownloadLivestreams.SkipFinished when finished => "CustomDownloads.LeftOutFinished",
-            CustomDownloadLivestreams.OnlyBroadcasting when !broadcasting => "CustomDownloads.LeftOutNotBroadcasting",
-            CustomDownloadLivestreams.OnlyFinished when !finished => "CustomDownloads.LeftOutNotFinished",
-            _ => null
-        };
-        if (leftOut != null)
+        if (LeftOutByLivestream(set, LiveStatusText.FromVideoData(data)) is { } leftOut)
             return Loc.F(leftOut, set.Name);
 
         if (set.OnlyWithSubtitles)
@@ -63,6 +50,47 @@ public static class CustomDownloads
 
         return null;
     }
+
+    /// <summary>Why its livestream choice leaves out a video of this status, as the text's key, or null.</summary>
+    private static string? LeftOutByLivestream(CustomDownload set, VideoLiveStatus status)
+    {
+        var finished = LiveStatusText.IsFinished(status);
+        var broadcasting = !finished && status != VideoLiveStatus.NotLive;
+        return set.Livestreams switch
+        {
+            CustomDownloadLivestreams.Skip when broadcasting || finished => "CustomDownloads.LeftOutLivestream",
+            CustomDownloadLivestreams.Only when !broadcasting && !finished => "CustomDownloads.LeftOutNotLivestream",
+            CustomDownloadLivestreams.SkipBroadcasting when broadcasting => "CustomDownloads.LeftOutBroadcasting",
+            CustomDownloadLivestreams.SkipFinished when finished => "CustomDownloads.LeftOutFinished",
+            CustomDownloadLivestreams.OnlyBroadcasting when !broadcasting => "CustomDownloads.LeftOutNotBroadcasting",
+            CustomDownloadLivestreams.OnlyFinished when !finished => "CustomDownloads.LeftOutNotFinished",
+            _ => null
+        };
+    }
+
+    /// <summary>
+    /// Whether it records streams that are live now, as Tartube does for every choice that takes them. A stream has no
+    /// subtitles by its creator while it is live, so a set that asks for them waits for its end, except the one
+    /// that wants nothing but live streams.
+    /// </summary>
+    public static bool RecordsLiveStreams(CustomDownload set) =>
+        LeftOutByLivestream(set, VideoLiveStatus.Live) == null &&
+        (!set.OnlyWithSubtitles || set.Livestreams == CustomDownloadLivestreams.OnlyBroadcasting);
+
+    /// <summary>
+    /// Whether the library already knows that it leaves this video out: it did before, or the video is a livestream that
+    /// ended and it does not take those. Any other status can be out of date.
+    /// </summary>
+    public static bool IsKnownLeftOut(CustomDownload set, PendingDownload video) =>
+        video.LeftOutBefore || (LiveStatusText.IsFinished(video.LiveStatus) && LeftOutByLivestream(set, video.LiveStatus) != null);
+
+    /// <summary>Whether the reason it left out a video of this status can pass: missing subtitles, or a stream that can end.</summary>
+    public static bool CanChange(CustomDownload set, VideoLiveStatus status) =>
+        status is VideoLiveStatus.Live or VideoLiveStatus.Upcoming || LeftOutByLivestream(set, status) == null;
+
+    /// <summary>Its filters as a text that changes when one of them does.</summary>
+    public static string FilterKey(CustomDownload set) =>
+        $"{set.Livestreams}{(set.OnlyWithSubtitles ? $"; subtitles: {string.Join(",", Languages(set.SubtitleLanguages).Order())}" : string.Empty)}";
 
     /// <summary>
     /// The languages the video has subtitles in, made by its creator: not auto-generated captions, and not the chat

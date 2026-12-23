@@ -110,7 +110,7 @@ public sealed class CustomDownloadTests : IDisposable
         var outcome = await world.Runner().RunAsync(set, CustomDownloadTargets.Channel(1));
 
         outcome.Should().Be(new CustomDownloadOutcome(1, 1, 1, 1, 0));
-        world.Recorder.Verify(r => r.RecordAsync(It.Is<Video>(v => v.Url == "https://y/live")), Times.Once);
+        world.Recorder.Verify(r => r.RecordAsync(It.Is<Video>(v => v.Url == "https://y/live"), new RecordingChoices(null, null)), Times.Once);
         world.Recorder.VerifyNoOtherCalls();
         world.Queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
             It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Never);
@@ -609,9 +609,11 @@ public sealed class CustomDownloadTests : IDisposable
             subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(() => Playlists);
             subscriptions.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>()))
                 .ReturnsAsync((int? channel, int? playlist) => Pending.TryGetValue((channel, playlist), out var items) ? items : Array.Empty<PendingDownload>());
+            subscriptions.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CustomDownload>()))
+                .ReturnsAsync((int? channel, int? playlist, CustomDownload _) => Pending.TryGetValue((channel, playlist), out var items) ? items : Array.Empty<PendingDownload>());
             subscriptions.Setup(s => s.GetLiveNowAsync(It.IsAny<int?>(), It.IsAny<int?>()))
                 .ReturnsAsync((int? channel, int? playlist) => LiveNow.TryGetValue((channel, playlist), out var items) ? items : []);
-            Recorder.Setup(r => r.RecordAsync(It.IsAny<Video>())).ReturnsAsync(true);
+            Recorder.Setup(r => r.RecordAsync(It.IsAny<Video>(), It.IsAny<RecordingChoices>())).ReturnsAsync(true);
             var done = new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult { Success = true });
             Checks.Setup(c => c.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>())).ReturnsAsync(done);
             Checks.Setup(c => c.CheckPlaylistAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>())).ReturnsAsync(done);

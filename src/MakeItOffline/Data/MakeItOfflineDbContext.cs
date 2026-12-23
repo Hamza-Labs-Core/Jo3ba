@@ -33,6 +33,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<ErrorLog> ErrorLogs { get; set; } = null!;
     public DbSet<DownloadQueueItem> DownloadQueue { get; set; } = null!;
     public DbSet<DownloadBatchState> DownloadBatches { get; set; } = null!;
+    public DbSet<CustomDownloadLeftOut> CustomDownloadLeftOuts { get; set; } = null!;
     public DbSet<DownloadProfile> DownloadProfiles { get; set; } = null!;
     public DbSet<Models.Search.SavedSearch> SavedSearches { get; set; } = null!;
     public DbSet<Models.Search.SearchHistory> SearchHistories { get; set; } = null!;
@@ -384,6 +385,12 @@ public class MakeItOfflineDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<CustomDownloadLeftOut>(entity =>
+        {
+            entity.HasKey(e => new { e.CustomDownloadId, e.VideoId });
+            entity.HasOne(e => e.Video).WithMany().HasForeignKey(e => e.VideoId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // DownloadProfile configuration

@@ -3,8 +3,9 @@ using System;
 namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
-/// Which videos of a custom download are kept by their livestream status. Saved and exported as a number: new choices go
-/// at the end, in the order of the list in Settings → Downloads.
+/// Which videos of a custom download are kept by their livestream status. The choices that keep live streams record
+/// those that are live when it runs. Saved and exported as a number: new choices go at the end, in the order of the
+/// list in Settings → Downloads.
 /// </summary>
 public enum CustomDownloadLivestreams
 {
@@ -23,10 +24,7 @@ public enum CustomDownloadLivestreams
     /// <summary>Streams that have ended are left out (Tartube's ignore_old_stream_flag).</summary>
     SkipFinished,
 
-    /// <summary>
-    /// Only streams that are live or upcoming (Tartube's dl_if_stream_flag). Run on a channel, playlist or folder it
-    /// records the streams that are live now; the other choices leave those to the livestream watcher.
-    /// </summary>
+    /// <summary>Only streams that are live or upcoming (Tartube's dl_if_stream_flag).</summary>
     OnlyBroadcasting,
 
     /// <summary>Only streams that have ended (Tartube's dl_if_old_stream_flag).</summary>

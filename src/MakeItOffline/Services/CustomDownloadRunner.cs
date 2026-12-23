@@ -6,14 +6,15 @@ using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using Video = MakeItOffline.Avalonia.Models.Data.Video;
+using VideoLiveStatus = MakeItOffline.Avalonia.Models.Data.VideoLiveStatus;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>What a custom download runs on: channels, playlists and library folders (with their subfolders).</summary>
 public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadOnlyList<int> PlaylistIds, IReadOnlyList<int> FolderIds)
 {
-    /// <summary>The addresses of single videos, downloaded or not: the person chose each of them.</summary>
-    public IReadOnlyList<string> VideoUrls { get; init; } = [];
+    /// <summary>Single videos, downloaded or not: the person chose each of them.</summary>
+    public IReadOnlyList<Video> Videos { get; init; } = [];
 
     /// <summary>
     /// Every subscribed channel and playlist, as they are when it runs. The switches work as in Check All and Download
@@ -23,7 +24,8 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
 
     public static CustomDownloadTargets All { get; } = new([], [], []) { IsAll = true };
 
-    public static CustomDownloadTargets ForVideos(IEnumerable<string> urls) => new([], [], []) { VideoUrls = urls.Distinct(StringComparer.OrdinalIgnoreCase).ToList() };
+    public static CustomDownloadTargets ForVideos(IEnumerable<Video> videos) =>
+        new([], [], []) { Videos = videos.DistinctBy(v => v.Url, StringComparer.OrdinalIgnoreCase).ToList() };
 
     public static CustomDownloadTargets Channel(int id) => new([id], [], []);
 
@@ -31,7 +33,7 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
 
     public static CustomDownloadTargets Folder(int id) => new([], [], [id]);
 
-    public bool IsEmpty => !IsAll && ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0 && VideoUrls.Count == 0;
+    public bool IsEmpty => !IsAll && ChannelIds.Count == 0 && PlaylistIds.Count == 0 && FolderIds.Count == 0 && Videos.Count == 0;
 }
 
 /// <summary>What one run of a custom download did.</summary>
@@ -47,6 +49,12 @@ public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued,
 
     /// <summary>Channels and playlists skipped because "Don't check" is on (<see cref="CustomDownloadRunOptions.SkipDontCheck"/>).</summary>
     public int NotChecked { get; init; }
+
+    /// <summary>Videos not queued because its filters are known to leave them out.</summary>
+    public int LeftOut { get; init; }
+
+    /// <summary>Chosen videos not queued because they are streams that have not started.</summary>
+    public int NotStarted { get; init; }
 
     /// <summary>How many of the checks failed, and what the last of them said.</summary>
     public int FailedChecks { get; init; }
@@ -65,6 +73,10 @@ public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued,
             text += " " + Loc.F("CustomDownloads.AlreadyQueued", AlreadyQueued);
         if (NotDownloaded > 0)
             text += " " + Loc.F("CustomDownloads.DontDownloadSkipped", NotDownloaded);
+        if (LeftOut > 0)
+            text += " " + Loc.F("CustomDownloads.LeftOutByFilters", LeftOut);
+        if (NotStarted > 0)
+            text += " " + Loc.F("CustomDownloads.NotStarted", NotStarted);
         if (FailedChecks > 0)
             text += " " + Loc.F("CustomDownloads.ChecksFailed", FailedChecks, LastError);
         return text;
@@ -106,9 +118,10 @@ public sealed class CustomDownloadRunner
     private readonly IDownloadQueueManager _queue;
     private readonly IFolderRepository? _folders;
     private readonly ILivestreamRecorder? _recorder;
+    private readonly FoundVideoQueuer _found;
     private readonly ILoggerService _logger;
 
-    /// <param name="recorder">Records the live streams of a custom download that wants only broadcasting livestreams.</param>
+    /// <param name="recorder">Records the streams that are live now, for a custom download that takes them.</param>
     public CustomDownloadRunner(ISubscriptionService subscriptions, IChannelCheckRunner? checks, IDownloadQueueManager queue,
         IFolderRepository? folders, ILoggerService? logger = null, ILivestreamRecorder? recorder = null)
     {
@@ -117,6 +130,7 @@ public sealed class CustomDownloadRunner
         _checks = checks;
         _queue = queue;
         _folders = folders;
+        _found = new FoundVideoQueuer(queue);
         _logger = logger ?? LoggerService.ForContext<CustomDownloadRunner>();
     }
 
@@ -144,6 +158,7 @@ public sealed class CustomDownloadRunner
         var queued = 0;
         var already = 0;
         var notDownloaded = 0;
+        var leftOut = 0;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var choices = new DownloadChoices(CustomDownloadId: set.Id);
 
@@ -160,6 +175,7 @@ public sealed class CustomDownloadRunner
                     continue;
             }
 
+            OperationHistoryEntry? operation = null;
             if (set.CheckFirst)
             {
                 if (source.DontCheck)
@@ -171,8 +187,13 @@ public sealed class CustomDownloadRunner
                     var run = source.ChannelId is int channelId
                         ? await _checks.CheckChannelAsync(channelId, options.Trigger, cancellationToken).ConfigureAwait(false)
                         : await _checks.CheckPlaylistAsync(source.PlaylistId!.Value, options.Trigger, cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
                     checkedCount++;
-                    if (!run.Result.Success)
+                    if (run.Result.Success)
+                    {
+                        operation = run.Operation;
+                    }
+                    else
                     {
                         failedChecks++;
                         lastError = run.Result.ErrorMessage;
@@ -185,22 +206,45 @@ public sealed class CustomDownloadRunner
 
             if (source.DontDownload)
                 continue;
-            if (set.Livestreams == CustomDownloadLivestreams.OnlyBroadcasting)
+
+            // Streams that are live now are no pending videos: they are recorded, through the same recorder as the
+            // livestream watcher, so one that it already records is not recorded twice
+            IReadOnlyList<Video> streams = [];
+            if (CustomDownloads.RecordsLiveStreams(set))
             {
-                // The pending videos are all something else, so they need not be looked at one by one
-                await RecordAsync(await _subscriptions.GetLiveNowAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false)).ConfigureAwait(false);
-                continue;
+                if (_recorder == null)
+                    _logger.LogWarning("Custom download {Name} cannot record here; the live streams of {Source} are left out", set.Name, source.Name);
+                else
+                    streams = await _subscriptions.GetLiveNowAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false);
             }
 
-            var pending = await _subscriptions.GetPendingDownloadsAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false);
-            await QueueAsync(pending).ConfigureAwait(false);
+            // With only live streams the pending videos are all something else, so they need not be looked at one by one
+            IReadOnlyList<PendingDownload> pending = set.Livestreams == CustomDownloadLivestreams.OnlyBroadcasting
+                ? []
+                : set.HasFilters
+                    ? await _subscriptions.GetPendingDownloadsAsync(source.ChannelId, source.PlaylistId, set).ConfigureAwait(false)
+                    : await _subscriptions.GetPendingDownloadsAsync(source.ChannelId, source.PlaylistId).ConfigureAwait(false);
+            await QueueAsync(streams, pending, operation).ConfigureAwait(false);
         }
 
-        await QueueAsync(targets.VideoUrls.Select(url => new PendingDownload(url, null, null))).ConfigureAwait(false);
+        // Chosen videos: a stream that is live is recorded, as an ordinary download of it would fail
+        var notStarted = targets.Videos.Count(v => v.LiveStatus == VideoLiveStatus.Upcoming);
+        var liveChosen = targets.Videos.Where(v => v.LiveStatus == VideoLiveStatus.Live).ToList();
+        if (liveChosen.Count > 0 && (_recorder == null || !CustomDownloads.RecordsLiveStreams(set)))
+        {
+            _logger.LogInformation("Custom download {Name} leaves out {Count} chosen live stream(s)", set.Name, liveChosen.Count);
+            leftOut += liveChosen.Count;
+            liveChosen = [];
+        }
+
+        await QueueAsync(liveChosen, targets.Videos.Where(v => !v.IsWaitingLivestream).Select(v => new PendingDownload(v.Url, null, null)), null)
+            .ConfigureAwait(false);
 
         var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded)
         {
-            Videos = targets.VideoUrls.Count,
+            Videos = targets.Videos.Count,
+            LeftOut = leftOut,
+            NotStarted = notStarted,
             NotChecked = skipped.Count,
             FailedChecks = failedChecks,
             LastError = lastError
@@ -213,78 +257,107 @@ public sealed class CustomDownloadRunner
             .Select(q => q.Url)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        async Task RecordAsync(IReadOnlyList<Video> streams)
-        {
-            if (_recorder == null)
-            {
-                _logger.LogWarning("Custom download {Name} cannot record here; {Count} live stream(s) left out", set.Name, streams.Count);
-                return;
-            }
-
-            var active = ActiveUrls();
-            foreach (var stream in streams)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!seen.Add(stream.Url))
-                    continue;
-                if (active.Contains(stream.Url))
-                {
-                    already++;
-                    continue;
-                }
-
-                try
-                {
-                    if (await _recorder.RecordAsync(stream).ConfigureAwait(false))
-                        queued++;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _logger.LogError(ex, "Custom download {Name} could not record {Url}", set.Name, stream.Url);
-                }
-            }
-        }
-
-        async Task QueueAsync(IEnumerable<PendingDownload> items)
+        async Task QueueAsync(IReadOnlyList<Video> streams, IEnumerable<PendingDownload> videos, OperationHistoryEntry? operation)
         {
             var active = ActiveUrls();
-            var batched = new List<PendingDownload>();
-            foreach (var item in items)
+            var inQueue = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool IsNew(string url)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!seen.Add(item.Url))
-                    continue;
-                if (active.Contains(item.Url))
-                {
-                    already++;
-                    continue;
-                }
+                if (active.Contains(url))
+                    inQueue.Add(url);
+                if (!seen.Add(url))
+                    return false;
+                if (!active.Contains(url))
+                    return true;
+                already++;
+                return false;
+            }
 
-                try
+            var toRecord = streams.Where(stream => IsNew(stream.Url)).ToList();
+            var toQueue = new List<PendingDownload>();
+            foreach (var video in videos)
+            {
+                if (!IsNew(video.Url))
+                    continue;
+                if (CustomDownloads.IsKnownLeftOut(set, video))
+                    leftOut++;
+                else
+                    toQueue.Add(video with { ProfileId = set.ProfileId ?? video.ProfileId, Choices = choices });
+            }
+
+            var total = toRecord.Count + toQueue.Count;
+            var added = 0;
+            DownloadBatch? batch = null;
+            try
+            {
+                if (total > 0 && !options.Limits.IsOff)
                 {
-                    // One at a time: the queue's database work must not overlap
-                    await _queue.RemoveEndedAsync(item.Url).ConfigureAwait(false);
-                    if (!options.Limits.IsOff)
+                    foreach (var video in toQueue)
                     {
-                        batched.Add(item with { ProfileId = set.ProfileId ?? item.ProfileId, Choices = choices });
-                        continue;
+                        cancellationToken.ThrowIfCancellationRequested();
+                        await _queue.RemoveEndedAsync(video.Url).ConfigureAwait(false);
                     }
 
-                    await _queue.AddToQueueAsync(item.Url, DownloadPriority.Normal, item.VpnRoute, set.ProfileId ?? item.ProfileId,
-                        null, false, null, choices).ConfigureAwait(false);
-                    queued++;
+                    // Recordings and videos count towards the same limits
+                    batch = toRecord.Count == 0
+                        ? await _queue.AddBatchToQueueAsync(toQueue, options.Limits).ConfigureAwait(false)
+                        : await _queue.AddBatchToQueueAsync(toQueue, options.Limits, first => RecordAsync(toRecord, first)).ConfigureAwait(false);
+                    added = batch.Queued;
+                    inQueue.UnionWith(toRecord.Select(s => s.Url).Concat(toQueue.Select(v => v.Url)));
+                    options.OnBatch?.Invoke(batch);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                else
                 {
-                    _logger.LogError(ex, "Custom download {Name} could not queue {Url}", set.Name, item.Url);
+                    await RecordAsync(toRecord, null).ConfigureAwait(false);
+                    foreach (var video in toQueue)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        try
+                        {
+                            // One at a time: the queue's database work must not overlap
+                            await _queue.RemoveEndedAsync(video.Url).ConfigureAwait(false);
+                            await _queue.AddToQueueAsync(video.Url, DownloadPriority.Normal, video.VpnRoute, video.ProfileId,
+                                null, false, null, choices).ConfigureAwait(false);
+                            added++;
+                            inQueue.Add(video.Url);
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            _logger.LogError(ex, "Custom download {Name} could not queue {Url}", set.Name, video.Url);
+                        }
+                    }
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                queued += added;
+                if (operation != null)
+                    await _found.ShowQueuedAsync(operation, inQueue, added, total, batch).ConfigureAwait(false);
             }
 
-            if (batched.Count == 0)
-                return;
-            var batch = await _queue.AddBatchToQueueAsync(batched, options.Limits).ConfigureAwait(false);
-            queued += batch.Queued;
-            options.OnBatch?.Invoke(batch);
+            async Task RecordAsync(IReadOnlyList<Video> live, DownloadBatch? into)
+            {
+                foreach (var stream in live)
+                {
+                    // Not thrown: a batch goes on until it knows all its videos
+                    if (cancellationToken.IsCancellationRequested)
+                        return;
+                    try
+                    {
+                        await _queue.RemoveEndedAsync(stream.Url).ConfigureAwait(false);
+                        if (!await _recorder!.RecordAsync(stream, new RecordingChoices(set.ProfileId, into)).ConfigureAwait(false) || into != null)
+                            continue;
+                        added++;
+                        inQueue.Add(stream.Url);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogError(ex, "Custom download {Name} could not record {Url}", set.Name, stream.Url);
+                    }
+                }
+            }
         }
     }
 

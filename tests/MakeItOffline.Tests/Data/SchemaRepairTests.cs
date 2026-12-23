@@ -57,6 +57,26 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task CustomDownloadLeftOuts_UpgradeAddsTheTable_AndAVideosMarksGoWithIt()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var old = Open())
+        {
+            old.Videos.Add(new Video { Url = "https://example.com/1", Title = "Kept" });
+            await old.SaveChangesAsync();
+            await old.Database.ExecuteSqlRawAsync("DROP TABLE CustomDownloadLeftOuts;");
+        }
+
+        await new DatabaseService(_path).InitializeAsync();
+        await using var upgraded = Open();
+        var video = await upgraded.Videos.SingleAsync();
+        upgraded.CustomDownloadLeftOuts.Add(new CustomDownloadLeftOut { CustomDownloadId = "set", VideoId = video.Id, Filters = "Only", LeftOutAt = DateTime.UtcNow });
+        await upgraded.SaveChangesAsync();
+        await upgraded.Videos.Where(v => v.Id == video.Id).ExecuteDeleteAsync();
+        (await upgraded.CustomDownloadLeftOuts.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
     public async Task ScheduleCustomDownload_UpgradeKeepsExistingSchedules()
     {
         await new DatabaseService(_path).InitializeAsync();

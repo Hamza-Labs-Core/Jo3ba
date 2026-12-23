@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -18,6 +19,9 @@ public interface ILivestreamRecorder
     /// for. Returns false when the video is not a stream that can be recorded.
     /// </summary>
     Task<bool> RecordAsync(Video video);
+
+    /// <summary>The same with a profile, or as part of a batch with its limits, for a custom download.</summary>
+    Task<bool> RecordAsync(Video video, RecordingChoices choices);
 
     /// <summary>
     /// Finish recording: keeps the unfinished file a recording left as the video's file, and marks the video downloaded
@@ -40,7 +44,11 @@ public sealed class LivestreamRecorder : ILivestreamRecorder
         _logger = LoggerService.ForContext<LivestreamRecorder>();
     }
 
-    public async Task<bool> RecordAsync(Video video)
+    public Task<bool> RecordAsync(Video video) => QueueAsync(video, null);
+
+    public Task<bool> RecordAsync(Video video, RecordingChoices choices) => QueueAsync(video, choices);
+
+    private async Task<bool> QueueAsync(Video video, RecordingChoices? choices)
     {
         if (!video.IsWaitingLivestream)
         {
@@ -57,12 +65,34 @@ public sealed class LivestreamRecorder : ILivestreamRecorder
         _logger.LogInformation("Recording livestream: VideoId={VideoId}, Url={Url}, Status={Status}, Route={Route}, StartsAt={StartsAt}",
             video.Id, video.Url, video.LiveStatus, route ?? "(app default)", video.LiveStartsAt?.ToString("o") ?? "(unknown)");
 
-        if (!await _queue.AddRecordingAsync(video.Url, route, waitForStream, video.LiveStartsAt))
+        if (!await (choices == null
+                ? _queue.AddRecordingAsync(video.Url, route, waitForStream, video.LiveStartsAt)
+                : _queue.AddRecordingAsync(video.Url, route, waitForStream, video.LiveStartsAt, choices)))
             return false;
         if (video.Id > 0)
             await _videos.SetLiveRecordingAsync(video.Id, LiveRecordingState.Recording);
         video.LiveRecording = LiveRecordingState.Recording;
+        if (choices?.Batch is { } batch && video.Id > 0)
+            batch.Stopped += stop => _ = ForgetRemovedAsync(video, stop);
         return true;
+    }
+
+    /// <summary>A batch that stopped at its limit took the waiting recording off the queue: nothing records the stream.</summary>
+    private async Task ForgetRemovedAsync(Video video, BatchStop stop)
+    {
+        if (!stop.RemovedUrls.Contains(video.Url))
+            return;
+
+        try
+        {
+            await _videos.SetLiveRecordingAsync(video.Id, LiveRecordingState.None);
+            video.LiveRecording = LiveRecordingState.None;
+            _logger.LogInformation("Not recording {Url}: its batch stopped ({Reason})", video.Url, stop.Reason);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not save that {Url} is not recorded", video.Url);
+        }
     }
 
     public async Task<string?> FinishAsync(Video video)

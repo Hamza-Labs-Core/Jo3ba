@@ -1271,6 +1271,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Custom download all…");
         await DoAsync("wait", "#CustomDownloadDialog >> text:All channels and playlists");
         await LookAsync();
+        // Stop shows only while one runs
+        await DoAsync("vm", "set", "MainWindow.IsCustomDownloadRunning", "true");
+        await DoAsync("wait", "#CustomDownloadDialog >> button:Stop the custom download");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsCustomDownloadRunning", "false");
         await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
         await DoAsync("wait", "#CustomDownloadDialog", "--gone");
         await ProfileDialogAsync("Seeded channel");

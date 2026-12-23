@@ -365,13 +365,25 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<string> urls, string? vpnRoute, BatchLimits limits) =>
         AddBatchToQueueAsync(urls.Select(url => new PendingDownload(url, vpnRoute, null)).ToList(), limits);
 
-    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits)
+    public Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits) =>
+        AddBatchToQueueAsync(items, limits, _ => Task.CompletedTask);
+
+    public async Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst)
     {
         var batch = new DownloadBatch(limits, UtcNow()) { IsQueueing = true };
         _batches[batch.Id] = batch;
         _logger.LogInformation("Queueing a batch of {Count} videos: BatchId={BatchId}, Limits={Limits}, Running={Running}",
             items.Count, batch.Id, limits.Describe(), limits.DescribeRunning());
         await SaveBatchAsync(batch);
+
+        try
+        {
+            await addFirst(batch);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not queue the recordings of batch {BatchId}", batch.Id);
+        }
 
         // One at a time, because the queue's database work must not overlap
         foreach (var item in items)

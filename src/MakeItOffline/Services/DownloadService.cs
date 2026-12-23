@@ -1072,7 +1072,11 @@ public partial class DownloadService
                 videoEntity.Status = Models.Data.DownloadStatus.Cancelled;
                 videoEntity.ErrorMessage = null;
                 videoEntity.PartialFilePath = null;
+                var liveStatus = LiveStatusText.FromVideoData(videoData!);
+                KeepLiveStatus(videoEntity, videoData!, liveStatus);
                 await SaveVideoAsync(item, videoEntity);
+                if (!item.SkipLibrary)
+                    await _videoRepository.SaveLeftOutAsync(videoEntity.Id, customDownload, CustomDownloads.CanChange(customDownload, liveStatus), DateTime.UtcNow);
 
                 _logger.LogInformation("Download skipped by its custom download: DownloadId={DownloadId}, URL={Url}, CustomDownload={Name}, Reason={Reason}",
                     downloadId, item.Url, customDownload.Name, leftOut);

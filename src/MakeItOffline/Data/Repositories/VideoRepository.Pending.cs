@@ -218,14 +218,33 @@ public partial class VideoRepository
         return (pending, recent?.Today ?? 0, recent?.ThisWeek ?? 0);
     }
 
-    public async Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId)
+    /// <summary>How long a custom download leaves a video alone whose reason to be left out can pass.</summary>
+    private static readonly TimeSpan LookAgainAfter = TimeSpan.FromDays(1);
+
+    public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId) =>
+        GetPendingAsync(channelId, playlistId, null, DateTime.UtcNow);
+
+    public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, Models.CustomDownload set, DateTime utcNow) =>
+        GetPendingAsync(channelId, playlistId, set, utcNow);
+
+    private async Task<IReadOnlyList<PendingDownload>> GetPendingAsync(int? channelId, int? playlistId, Models.CustomDownload? set, DateTime utcNow)
     {
         if (channelId != null && playlistId != null)
             throw new ArgumentException("Specify either channelId or playlistId, not both.");
 
         await using var context = await _contextFactory.CreateDbContextAsync();
         var blocked = (await FolderSwitches.LoadAsync(context)).NoDownloads;
-        var pending = Pending(context, blocked);
+        var setId = set?.Id;
+        var filters = set == null ? null : CustomDownloads.FilterKey(set);
+        var due = utcNow - LookAgainAfter;
+        // A stream left out while it was live is no pending video until the livestream watcher sees its end. The
+        // watcher can be off, so the stream itself is looked at again when it is due.
+        var pending = set == null
+            ? Pending(context, blocked)
+            : NotDownloaded(context, blocked).Where(v =>
+                (v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live) ||
+                ((v.LiveStatus == VideoLiveStatus.Live || v.LiveStartsAt == null || v.LiveStartsAt <= utcNow) &&
+                 context.CustomDownloadLeftOuts.Any(m => m.CustomDownloadId == setId && m.VideoId == v.Id && m.LeftOutAt <= due)));
         var items = new List<PendingDownload>();
         // For a global run prefer the subscribed channel, then the first subscribed playlist by ID.
         // A global run leaves out channels and playlists with "Don't download" on.
@@ -234,7 +253,12 @@ public partial class VideoRepository
                     (v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)) &&
                     (channelId == null ? !v.Channel.DontDownload : v.ChannelId == channelId))
                 .OrderByDescending(v => v.CreatedAt)
-                .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId, null))
+                .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId, null)
+                {
+                    LiveStatus = v.LiveStatus,
+                    LeftOutBefore = setId != null && context.CustomDownloadLeftOuts.Any(m => m.CustomDownloadId == setId && m.VideoId == v.Id &&
+                        m.Filters == filters && m.LiveStatus == v.LiveStatus && (!m.LookAgain || m.LeftOutAt > due))
+                })
                 .ToListAsync());
         if (channelId == null)
             items.AddRange(await pending.SelectMany(v => v.PlaylistVideos)
@@ -242,9 +266,31 @@ public partial class VideoRepository
                     (p.Playlist.LibraryFolderId == null || !blocked.Contains(p.Playlist.LibraryFolderId.Value)) &&
                     (playlistId == null ? !p.Playlist.DontDownload : p.PlaylistId == playlistId))
                 .OrderBy(p => p.PlaylistId).ThenBy(p => p.Position)
-                .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId, null))
+                .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId, null)
+                {
+                    LiveStatus = p.Video.LiveStatus,
+                    LeftOutBefore = setId != null && context.CustomDownloadLeftOuts.Any(m => m.CustomDownloadId == setId && m.VideoId == p.VideoId &&
+                        m.Filters == filters && m.LiveStatus == p.Video.LiveStatus && (!m.LookAgain || m.LeftOutAt > due))
+                })
                 .ToListAsync());
         return items.DistinctBy(item => item.Url).ToList();
+    }
+
+    public async Task SaveLeftOutAsync(int videoId, Models.CustomDownload set, bool lookAgain, DateTime utcNow)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var video = await context.Videos.AsNoTracking().Where(v => v.Id == videoId).Select(v => new { v.LiveStatus }).FirstOrDefaultAsync();
+        if (video == null)
+            return;
+
+        var mark = await context.CustomDownloadLeftOuts.FindAsync(set.Id, videoId);
+        if (mark == null)
+            context.CustomDownloadLeftOuts.Add(mark = new CustomDownloadLeftOut { CustomDownloadId = set.Id, VideoId = videoId });
+        mark.Filters = CustomDownloads.FilterKey(set);
+        mark.LiveStatus = video.LiveStatus;
+        mark.LookAgain = lookAgain;
+        mark.LeftOutAt = utcNow;
+        await context.SaveChangesAsync();
     }
 
     public async Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId)

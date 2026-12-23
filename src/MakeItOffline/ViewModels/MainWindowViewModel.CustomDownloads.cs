@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -179,9 +180,19 @@ public partial class MainWindowViewModel
             tree.CustomDownloadRequested += (_, folder) => OpenCustomDownload(CustomDownloadTargets.Folder(folder.Id), folder.Name);
     }
 
-    /// <summary>Opens the chooser for these channels, playlists or library folders.</summary>
+    /// <summary>
+    /// Opens the chooser for these channels, playlists or library folders. While a custom download runs it shows that
+    /// run, with its target and message, until it ends.
+    /// </summary>
     public void OpenCustomDownload(CustomDownloadTargets targets, string name)
     {
+        if (IsCustomDownloadRunning)
+        {
+            IsCustomDownloadOpen = true;
+            _logger.LogInformation("Custom download chooser asked for {Target} while the one of {Running} runs", name, CustomDownloadTarget);
+            return;
+        }
+
         _customDownloadTargets = targets;
         CustomDownloadTarget = name;
         CustomDownloadChoices = (Settings.CustomDownloads ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name)).ToList();
@@ -194,9 +205,11 @@ public partial class MainWindowViewModel
 
     private bool CanRunCustomDownload() => SelectedCustomDownload != null && !IsCustomDownloadRunning;
 
-    /// <summary>Runs the chosen custom download on what the chooser was opened for.</summary>
-    [RelayCommand(CanExecute = nameof(CanRunCustomDownload))]
-    private async Task RunCustomDownloadAsync()
+    /// <summary>
+    /// Runs the chosen custom download on what the chooser was opened for. Its cancel command is the chooser's Stop.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanRunCustomDownload), IncludeCancelCommand = true)]
+    private async Task RunCustomDownloadAsync(CancellationToken cancellationToken)
     {
         if (SelectedCustomDownload is not { } set || _customDownloadTargets is not { } targets)
             return;
@@ -219,10 +232,15 @@ public partial class MainWindowViewModel
         CustomDownloadMessage = set.CheckFirst ? Loc.T("CustomDownloads.Checking") : Loc.T("CustomDownloads.Queueing");
         try
         {
-            var outcome = await runner.RunAsync(set, targets);
+            var outcome = await runner.RunAsync(set, targets, cancellationToken);
             CustomDownloadMessage = outcome.Describe(set);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Custom download {Name} on {Target} was stopped", set.Name, CustomDownloadTarget);
+            CustomDownloadMessage = Loc.T("CustomDownloads.Stopped");
+        }
+        catch (Exception ex)
         {
             _logger.LogError(ex, "Custom download {Name} failed", set.Name);
             CustomDownloadMessage = Loc.F("CustomDownloads.Failed", ex.Message);
