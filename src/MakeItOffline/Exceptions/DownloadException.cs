@@ -144,5 +144,7 @@ public enum DownloadErrorType
     FileSystemError,
     Timeout,
     /// <summary>An option of the download's profile would leave its VPN route</summary>
-    OptionLeavesRoute
+    OptionLeavesRoute,
+    /// <summary>The part wanted of a downloaded video could not be cut out of it</summary>
+    PartNotCut
 }

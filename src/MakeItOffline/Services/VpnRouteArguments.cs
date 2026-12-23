@@ -203,8 +203,25 @@ internal static class VpnRouteArguments
     }
 
     /// <summary>yt-dlp takes the start of a long option's name, as long as no other option starts with it.</summary>
-    private static bool Means(string flag, string name, string shortest) =>
+    internal static bool Means(string flag, string name, string shortest) =>
         flag.Length >= shortest.Length && name.StartsWith(flag, StringComparison.Ordinal);
+
+    /// <summary>Whether a short option, or several joined ones ("-xk"), has this switch.</summary>
+    internal static bool HasShort(string flag, char wanted)
+    {
+        if (flag.StartsWith("--", StringComparison.Ordinal))
+            return false;
+        foreach (var letter in flag.Skip(1))
+        {
+            if (letter == wanted)
+                return true;
+            // What follows is its value
+            if (ProfileValidator.TakesValue(letter))
+                return false;
+        }
+
+        return false;
+    }
 
     private static Option<bool> Switch(string flag) => new(true, flag) { Value = true };
 

@@ -689,6 +689,9 @@ public partial class DownloadService
         AppliedLogin? login = null;
         // The chosen file name, which no other download may use while this one runs
         string? heldName = null;
+        // Set while a part is downloaded as a whole video that is cut afterwards; the file once yt-dlp finished it
+        WholeVideoForParts? whole = null;
+        string? wholeFile = null;
         // This run's own lines: closed when it ends, so a stopped process cannot write into the next download
         var output = new DownloadOutput(terminal, attempt, attempt?.RunId, _settings);
         var outputCapture = new OutputCaptureProgress(output);
@@ -1018,7 +1021,13 @@ public partial class DownloadService
             options.AddCustomOption("--no-force-overwrites", true);
             options.AddCustomOption("--continue", true);
 
-            ApplyDownloadSections(options, item.DownloadSections);
+            var videoOutput = options.Output ?? currentOutput;
+            whole = WholeVideoFor(item, activeRoute, videoOutput, fileNames, terminal);
+            string? archiveForPart = null;
+            if (whole != null)
+                archiveForPart = ApplyWholeVideo(options, whole, terminal);
+            else
+                ApplyDownloadSections(options, item.DownloadSections);
 
             // Fetch video metadata before download
             _logger.LogInformation("Fetching video metadata before download: DownloadId={DownloadId}", downloadId);
@@ -1101,9 +1110,9 @@ public partial class DownloadService
                     // Predict the partial file path from the file-name rules, as yt-dlp will name it
                     var extension = videoData.Extension ?? "mp4";
                     var expectedFileName = FileNameTemplate.PredictFileName(fileNames, videoData, extension, playlistPlace);
-                    var outputFolder = Path.GetDirectoryName(organizedOutput)!;
+                    var outputFolder = Path.GetDirectoryName(whole?.Output ?? organizedOutput)!;
                     var expectedPartialPath = Path.Combine(
-                        (item.IsLiveRecording || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
+                        (item.IsLiveRecording || whole != null || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
 
                     videoEntity.PartialFilePath = expectedPartialPath;
                     await SaveVideoAsync(item, videoEntity);
@@ -1406,7 +1415,8 @@ public partial class DownloadService
                     // From here the attempt may write the video's files: an unproven file then keeps it on this route
                     routeAttempt.TransferStarted = true;
                     // A recording stays in the video's folder: stopping it finishes the file where it is
-                    var backToVideoFolder = item.IsLiveRecording ? null : UseTemporaryFolder(downloadOptions, fileNames, _settings.YtDlpPath);
+                    // A whole video for a part has its own folder, in the temporary one already
+                    var backToVideoFolder = item.IsLiveRecording || whole != null ? null : UseTemporaryFolder(downloadOptions, fileNames, _settings.YtDlpPath);
                     try
                     {
                         var run = await RunWatchedAsync(url, downloadOptions);
@@ -1530,7 +1540,7 @@ public partial class DownloadService
                         ExpectsAudio = expectsAudio,
                         ExpectedWidth = width,
                         ExpectedHeight = height,
-                        IsClip = !string.IsNullOrWhiteSpace(item.DownloadSections),
+                        IsClip = whole == null && !string.IsNullOrWhiteSpace(item.DownloadSections),
                         // Only the names: the verifier looks for them on disk with its time limits, off this thread
                         UnfinishedFiles = output.UnfinishedCandidates()
                     }, cancellationToken, files);
@@ -1718,15 +1728,18 @@ public partial class DownloadService
                     ApplyListProxy(mirrorOptions, item);
                     ApplyPickedChoices(mirrorOptions, item, _logger);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
-                    mirrorOptions.Output = options.Output;
+                    mirrorOptions.Output = videoOutput;
                     if (!onlyOwnOptions)
                         DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item);
                     ApplyRedownload(mirrorOptions, item);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
-                    ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);
+                    ApplyTypeOutputs(mirrorOptions, profile, fileNames, videoOutput);
                     mirrorOptions.AddCustomOption("--no-force-overwrites", true);
                     mirrorOptions.AddCustomOption("--continue", true);
-                    ApplyDownloadSections(mirrorOptions, item.DownloadSections);
+                    if (whole != null)
+                        ApplyWholeVideo(mirrorOptions, whole, terminal);
+                    else
+                        ApplyDownloadSections(mirrorOptions, item.DownloadSections);
                 }
                 StripThirdPartyAuth(mirrorOptions);
 
@@ -1811,7 +1824,18 @@ public partial class DownloadService
                         ?? ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
                 }
 
-                await EnsureNewFileAsync(item, outputPath, outputCapture.ReusedFinishedFile);
+                var sideFiles = output.SideFiles();
+                if (whole != null && !string.IsNullOrWhiteSpace(outputPath))
+                {
+                    wholeFile = outputPath;
+                    (outputPath, sideFiles) = await CutPartsAsync(whole, item, outputPath, sideFiles, options, terminal, cancellationToken);
+                    whole = null;
+                    // The part is a new file, whatever was checked or there before
+                    verifiedPath = null;
+                    ListInArchive(archiveForPart, videoData);
+                }
+
+                await EnsureNewFileAsync(item, outputPath, wholeFile == null && outputCapture.ReusedFinishedFile);
                 if (verifiedPath == null)
                 {
                     fileSizeBytes = !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath)
@@ -1825,7 +1849,7 @@ public partial class DownloadService
                 videoEntity.FileSizeBytes = fileSizeBytes;
 
                 var (ownThumbnail, ownInfo) = (videoEntity.ThumbnailFilePath, videoEntity.InfoJsonPath);
-                DiscoverSidecarFiles(videoEntity, outputPath, output.SideFiles());
+                DiscoverSidecarFiles(videoEntity, outputPath, sideFiles);
                 // Dubbed tracks merged into the video are not saved again as files of their own
                 if (!runStreamlink && !onlyOwnOptions && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
@@ -2020,6 +2044,7 @@ public partial class DownloadService
 
                 // Handle partial file based on KeepPartialDownloads setting. A finished file that could not be
                 // checked keeps its parts whatever the setting: only a positive check may lead to deleting them
+                SettleWholeVideo(whole, wholeFile, item, videoEntity, terminal, cancelled: false);
                 await TrackUnfinishedFilesAsync(videoEntity, output, item.KeepUnprovenFiles, files);
                 if (!_settings.KeepPartialDownloads && !item.KeepUnprovenFiles && !string.IsNullOrEmpty(videoEntity.PartialFilePath))
                 {
@@ -2094,6 +2119,7 @@ public partial class DownloadService
 
                 // Handle partial file based on KeepPartialDownloads setting. Parts kept because a finished file could
                 // not be checked stay whatever the setting
+                SettleWholeVideo(whole, wholeFile, item, videoEntity, terminal, cancelled: true);
                 await TrackUnfinishedFilesAsync(videoEntity, output, item.KeepUnprovenFiles, files);
                 if (!_settings.KeepPartialDownloads && !item.KeepUnprovenFiles && !string.IsNullOrEmpty(videoEntity.PartialFilePath))
                 {
@@ -2137,6 +2163,7 @@ public partial class DownloadService
 
                 // Handle partial file based on KeepPartialDownloads setting. Parts kept because a finished file could
                 // not be checked stay whatever the setting
+                SettleWholeVideo(whole, wholeFile, item, videoEntity, terminal, cancelled: false);
                 await TrackUnfinishedFilesAsync(videoEntity, output, item.KeepUnprovenFiles, files);
                 if (!_settings.KeepPartialDownloads && !item.KeepUnprovenFiles && !string.IsNullOrEmpty(videoEntity.PartialFilePath))
                 {
@@ -2161,6 +2188,7 @@ public partial class DownloadService
                 Exceptions.DownloadException { ErrorType: Exceptions.DownloadErrorType.InsufficientDiskSpace } => YtDlpErrorType.InsufficientDiskSpace,
                 // Fails the same way on every route, until the profile is changed
                 Exceptions.DownloadException { ErrorType: Exceptions.DownloadErrorType.OptionLeavesRoute } => YtDlpErrorType.FormatUnavailable,
+                Exceptions.DownloadException { ErrorType: Exceptions.DownloadErrorType.PartNotCut } => YtDlpErrorType.ConversionFailed,
                 _ => ParseYtDlpError([ex.Message], item.Url)
             };
             item.ProgressInfo = "Failed";
@@ -2175,6 +2203,9 @@ public partial class DownloadService
         {
             output.Close();
             await ReleaseChosenNameAsync(heldName);
+            // Skipped, or already in the library's archive: nothing continues it
+            if (whole != null && !item.KeepUnprovenFiles && item.Status is Models.DownloadStatus.Complete or Models.DownloadStatus.Cancelled)
+                DeleteWholeVideo(whole.Folder, terminal);
             // Also after a failure or a cancel; a crash leaves it for RemoveLeftovers at the next start
             LoginConfigFiles.Delete(login?.ConfigFile);
             LoginConfigFiles.Delete(login?.OtherConfigFile);
@@ -4080,6 +4111,8 @@ public partial class DownloadService
             if (File.Exists(partialFilePath))
             {
                 File.Delete(partialFilePath);
+                if (WholeVideoForParts.FolderOf(partialFilePath) is { } wholeFolder)
+                    WholeVideoForParts.Delete(wholeFolder);
                 _logger.LogInformation("Partial file deleted: FilePath={PartialFilePath}, Reason={Reason}",
                     partialFilePath, reason);
             }
