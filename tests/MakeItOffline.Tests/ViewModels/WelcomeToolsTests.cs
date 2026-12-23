@@ -108,14 +108,14 @@ public sealed class WelcomeToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task ChoosingYoutubeDl_ShouldBeRefused()
+    public async Task ChoosingYoutubeDl_ShouldSaveIt_AndSayWhatItLacks()
     {
         var welcome = Welcome("2021.12.17");
-        var before = _settings.Settings.YtDlpPath;
+        var program = Path.Combine(_folder, "youtube-dl.exe");
 
-        await welcome.UseYtDlpAsync(Path.Combine(_folder, "youtube-dl.exe"));
+        await welcome.UseYtDlpAsync(program);
 
-        _settings.Settings.YtDlpPath.Should().Be(before);
-        welcome.ToolsMessage.Should().Contain("yt-dlp");
+        _settings.Settings.YtDlpPath.Should().Be(program);
+        welcome.ToolsMessage.Should().Be(DownloaderChoice.Note(program));
     }
 }

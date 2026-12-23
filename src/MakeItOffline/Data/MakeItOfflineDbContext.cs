@@ -33,6 +33,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<ErrorLog> ErrorLogs { get; set; } = null!;
     public DbSet<DownloadQueueItem> DownloadQueue { get; set; } = null!;
     public DbSet<DownloadBatchState> DownloadBatches { get; set; } = null!;
+    public DbSet<CustomDownloadLeftOut> CustomDownloadLeftOuts { get; set; } = null!;
     public DbSet<DownloadProfile> DownloadProfiles { get; set; } = null!;
     public DbSet<Models.Search.SavedSearch> SavedSearches { get; set; } = null!;
     public DbSet<Models.Search.SearchHistory> SearchHistories { get; set; } = null!;
@@ -386,6 +387,12 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
         });
 
+        modelBuilder.Entity<CustomDownloadLeftOut>(entity =>
+        {
+            entity.HasKey(e => new { e.CustomDownloadId, e.VideoId });
+            entity.HasOne(e => e.Video).WithMany().HasForeignKey(e => e.VideoId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // DownloadProfile configuration
         modelBuilder.Entity<DownloadProfile>(entity =>
         {
@@ -617,6 +624,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(s => s.Name).IsRequired().HasMaxLength(200);
             entity.Property(s => s.Url).HasMaxLength(2000);
             entity.Property(s => s.CronExpression).HasMaxLength(100);
+            entity.Ignore(s => s.CustomDownloadName);
 
             entity.HasOne(s => s.Channel)
                 .WithMany()
@@ -735,6 +743,8 @@ public class MakeItOfflineDbContext : DbContext
             e.Property(v => v.ThumbnailFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailUrl).HasConversion(converter);
             e.Property(v => v.InfoJsonPath).HasConversion(converter);
+            e.Property(v => v.SeparateFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
             e.Property(v => v.ArchivePath).HasConversion(converter);
         });
         modelBuilder.Entity<Channel>(e =>

@@ -54,6 +54,11 @@ public class ConversionPreset
     public string? AdditionalArgs { get; set; }
 
     /// <summary>
+    /// The rest of the option set this comes from (output kind, two passes, optimisations…), or null for a built-in preset.
+    /// </summary>
+    public FFmpegOptionSet? Options { get; set; }
+
+    /// <summary>
     /// Validates the preset configuration
     /// </summary>
     /// <returns>True if preset is valid, false otherwise</returns>

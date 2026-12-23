@@ -604,6 +604,7 @@ public partial class SettingsViewModel : ViewModelBase
             }
             OnPropertyChanged();
             OnPropertyChanged(nameof(DownloaderStatus));
+            OnPropertyChanged(nameof(StreamlinkFound));
         }
     }
 
@@ -621,6 +622,18 @@ public partial class SettingsViewModel : ViewModelBase
     public string DownloaderStatus => ExternalDownloaderDetector.Resolve(Settings, null) is { } tool
         ? Loc.F("Settings.FoundAt", tool.Executable)
         : Loc.T("Settings.NotFoundOnPATHOr");
+
+    /// <summary>Where Streamlink is, for Tools &amp; updates.</summary>
+    public string StreamlinkFound => ExternalDownloaderDetector.FindStreamlink(Settings) is { } path
+        ? Loc.F("Settings.FoundAt", path)
+        : Loc.T("MainWindow.NotFound");
+
+    /// <summary>Uses the Streamlink that Tools &amp; updates installed.</summary>
+    internal void UseStreamlink(string path)
+    {
+        Settings.Download.StreamlinkPath = path;
+        RefreshDownloader();
+    }
 
     [RelayCommand]
     private void UseAriaPreset()
@@ -783,6 +796,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(DownloaderPath));
         OnPropertyChanged(nameof(DownloaderArgs));
         OnPropertyChanged(nameof(DownloaderStatus));
+        OnPropertyChanged(nameof(StreamlinkFound));
     }
 
     // ===== Browser cookies: the browsers and profiles found on this computer =====

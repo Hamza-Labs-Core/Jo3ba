@@ -154,6 +154,12 @@ public class DownloadProfile
     public string? ReplaceCharactersWith { get; set; }
     public string? FileTypeTemplates { get; set; }
 
+    /// <summary>Folders per output type as JSON (<see cref="FileNameRules.TypeFolders"/>).</summary>
+    public string? FileTypeFolders { get; set; }
+
+    /// <summary><see cref="FileNameRules.ExactTypeNames"/>.</summary>
+    public bool ExactFileTypeNames { get; set; }
+
     /// <summary>
     /// The profile's file-name rules, or null when it sets none (then the download follows Settings). See
     /// <see cref="Services.FileNameTemplate.Resolve"/>.
@@ -163,6 +169,8 @@ public class DownloadProfile
         var rules = new FileNameRules
         {
             TypeTemplates = FileNameRules.ReadTemplates(FileTypeTemplates),
+            TypeFolders = FileNameRules.MapFolders(FileNameRules.ReadTemplates(FileTypeFolders)),
+            ExactTypeNames = ExactFileTypeNames,
             Template = string.IsNullOrWhiteSpace(OutputTemplate) ? null : OutputTemplate.Trim(),
             RestrictToAscii = RestrictFileNames,
             WindowsSafe = WindowsFileNames,
@@ -179,6 +187,9 @@ public class DownloadProfile
         var normalized = rules?.Normalized();
         FileTypeTemplates = normalized?.TypeTemplates is { } templates
             ? System.Text.Json.JsonSerializer.Serialize(templates) : null;
+        FileTypeFolders = normalized?.TypeFolders is { } folders
+            ? System.Text.Json.JsonSerializer.Serialize(folders) : null;
+        ExactFileTypeNames = normalized?.ExactTypeNames ?? false;
         OutputTemplate = normalized?.Template;
         RestrictFileNames = normalized?.RestrictToAscii ?? false;
         WindowsFileNames = normalized?.WindowsSafe ?? false;
@@ -666,6 +677,8 @@ public class DownloadProfile
             ReplaceCharacters = ReplaceCharacters,
             ReplaceCharactersWith = ReplaceCharactersWith,
             FileTypeTemplates = FileTypeTemplates,
+            FileTypeFolders = FileTypeFolders,
+            ExactFileTypeNames = ExactFileTypeNames,
             ExternalDownloader = ExternalDownloader,
             ExternalDownloaderArgs = ExternalDownloaderArgs,
             Aria2Path = Aria2Path,

@@ -58,6 +58,16 @@ public sealed class BatchLimiterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Batch_ShouldKeepTheCustomDownloadOfEachVideo()
+    {
+        await _queue.AddBatchToQueueAsync(
+            [new PendingDownload("https://example.com/custom", null, null) { Choices = new DownloadChoices(CustomDownloadId: "mine") }],
+            new BatchLimits(MaxVideos: 1));
+
+        _queue.QueueItems.Should().ContainSingle().Which.CustomDownloadId.Should().Be("mine");
+    }
+
+    [Fact]
     public void Reached_ByCount()
     {
         var limits = new BatchLimits(MaxVideos: 2);

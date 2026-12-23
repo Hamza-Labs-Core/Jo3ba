@@ -415,6 +415,17 @@ public class SubscriptionsViewModelTests
     }
 
     [Fact]
+    public void StartCustomDownloadForAll_ShouldAskForTheChooserWithAllSubscriptions_WithoutTicks()
+    {
+        var asked = new List<(CustomDownloadTargets Targets, string Name)>();
+        _viewModel.CustomDownloadRequested += (targets, name) => asked.Add((targets, name));
+
+        _viewModel.StartCustomDownloadForAllCommand.Execute(null);
+
+        asked.Should().Equal((CustomDownloadTargets.All, "All channels and playlists"));
+    }
+
+    [Fact]
     public void StartCustomDownloadForSelected_ShouldTakeTheTickedOnes_AndNothingWhenNoneIsTicked()
     {
         var asked = new List<CustomDownloadTargets>();

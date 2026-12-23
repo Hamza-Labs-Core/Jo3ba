@@ -1355,6 +1355,8 @@ public partial class VideoRepository : IVideoRepository
         video.ThumbnailFilePath = update.ThumbnailFilePath ?? video.ThumbnailFilePath;
         if (update.Note != null)
             video.ErrorMessage = update.Note.Length == 0 ? null : update.Note;
+        if (!string.IsNullOrEmpty(video.FilePath) && update.CompanionFiles.Count > 0)
+            SeparateFiles.Record(video, video.FilePath, update.CompanionFiles);
         CompanionFiles.Record(video, update.CompanionFiles, replace: true);
 
         await context.SaveChangesAsync();

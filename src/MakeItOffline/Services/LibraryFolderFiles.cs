@@ -76,7 +76,7 @@ public sealed class LibraryFolderFiles
             var done = new List<(string From, string To)>();
             try
             {
-                if (_mover.MoveFiles(video, target, done) is { } problem)
+                if (_mover.MoveFiles(video, target, done, await SeparateFiles.SharedAsync(context, video, cancellationToken).ConfigureAwait(false)) is { } problem)
                 {
                     problems.Add($"{video.Title}: {problem}");
                     _logger.LogWarning("Did not move VideoId={VideoId} to {Folder}: {Reason}", video.Id, target, problem);

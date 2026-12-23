@@ -131,8 +131,11 @@ internal static class VpnRoutes
         options.AddCustomOption("--match-filter", "!is_live");
         var defaultFormat = options.ExtractAudio == true ? "bestaudio/best" : "bestvideo+bestaudio/best";
         var format = string.IsNullOrWhiteSpace(options.Format) ? defaultFormat : options.Format;
-        options.Format = $"({format})[protocol~='^(https?|http_dash_segments(_generator)?)$']";
+        options.Format = $"({format}){ProxiedProtocols}";
     }
+
+    /// <summary>Only formats yt-dlp downloads itself, which keeps to the proxy.</summary>
+    internal const string ProxiedProtocols = "[protocol~='^(https?|http_dash_segments(_generator)?)$']";
 
     /// <summary>
     /// What is wrong with one line of the manual gateways, in plain words, or null when downloads can use it.

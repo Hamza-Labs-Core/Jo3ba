@@ -142,25 +142,30 @@ downloads. Make them in **Settings → Downloads → Custom downloads** with **A
 - **Wait before each video**: a number of seconds, or a random wait between two numbers;
 - **Only videos with subtitles**: only videos with subtitles made by their creator (auto-generated captions don't
   count), optionally in the languages you type (`en, fr`);
-- **Livestreams**: all videos, leave out livestreams, or only livestreams;
+- **Livestreams**: all videos, or leave out or take only livestreams, live and upcoming streams, or finished ones.
+  Streams that are live when it runs are recorded, unless the choice leaves them out. With **Only videos with
+  subtitles**, only **Only live streams, recorded now** records; the others wait for the end of a stream;
 - **Cut each video into clips at its timestamps**: once a video is downloaded, it is cut at its chapters or the times in
   its description. The whole video is kept. Videos without timestamps, and those SponsorBlock removed parts from, are
   not cut.
 
 Choose **Export…** on a custom download to save just that set as a Jo3ba JSON file. On the other
-installation, use **Import…** next to **Add a custom download**. The file keeps the rules and names of
-linked profiles and mirrors. It leaves out database IDs, mirror addresses and credentials. Each named
-profile or mirror must have one match on the destination. Import the profile or set up the mirror first
-if needed. The imported set gets a new ID and a numbered name if the old name is taken. This leaves
-existing queued downloads alone.
+installation, use **Import…** next to **Add a custom download**. The file includes the profile and
+the mirror it uses, and importing adds them if you don't have them. A new mirror stays switched off until you make it
+the active mirror in **Settings → Network**. An external downloader is never in the file, because it is a program on
+your computer. Extra arguments that could reach your files, logins or other servers are left out, and the message names
+them. The imported set gets a numbered name if the old name is taken. Existing queued downloads don't change.
 
 To run one, choose **Custom download…** in the menu of a channel, a playlist or a library folder (a folder takes its
-subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. Pick
-the custom download and click **Run custom download**. Each video is queued as a download of its own. A video that the
+subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. **Custom
+download all…** takes every channel and playlist; those with **Don't check** on are not checked. Pick the custom
+download and click **Run custom download**. **Stop** ends a run; videos already in the queue stay there. Each video is queued as a download of its own. A video that the
 subtitle or livestream choice leaves out shows **Skipped by its custom download** in the queue and stays not
-downloaded. Channels and playlists with **Don't download** on are left out.
+downloaded. Videos without subtitles and streams that had not ended are looked at again after a day, the others when you
+change the choice. Channels and playlists with **Don't download** on are left out.
 - **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
-  Vimeo or Dailymotion link, the app offers to download it. **Add copied links to the queue without asking**
+  Vimeo or Dailymotion link, the app offers to download it. Jo3ba looks when its window comes to
+  the front, or always with **Check the clipboard all the time**. **Add copied links to the queue without asking**
   skips the question.
 - The tray icon's menu has **Add download…**.
 
@@ -272,7 +277,7 @@ channel or playlist with **Download profile…** → **Its own file names** in i
   A sample name shows the result. The template sets the file name only; the folder is always the download folder
   or the channel's or playlist's folder, so `/`, `\` and `..` are refused, as are unknown fields and a template
   without `%(ext)s`.
-- Under **Names by file type**, select a type, enter a template and check the preview. Switch types to set more
+- Under **Names and folders by file type**, select a type, enter a template and check the preview. Switch types to set more
   names. Clear an entry to restore that type's default. Leave the main template and any custom template ending
   in `.%(ext)s`. A template only changes the name when yt-dlp creates that file.
   - For subtitles, `lesson.%(ext)s` gives `Talk.cc-lesson.ar.srt` for an Arabic SRT next to `Talk.mp4`.
@@ -283,6 +288,12 @@ channel or playlist with **Download profile…** → **Its own file names** in i
     Turn on chapter splitting in the profile. Chapters stay in the video's chapters folder.
   - Playlist thumbnails, descriptions and metadata can have independent names. A download of one video from
     a playlist usually creates only video files and their companions.
+  - **Use these names as they are** leaves out the video's name in front. The library still moves, renames and deletes
+    these files with their video. Use a field such as `%(id)s`: a name without fields is the same file for every video.
+  - **Folder for selected file type**: a folder name makes a sub-folder next to the video. A full path puts the files of
+    all videos there; they stay there when a video moves.
+  - The type **Unfinished downloads** takes only a folder. A finished video moves to its own folder. Livestream
+    recordings and youtube-dl do not use it.
 - **Only plain letters, digits, - and _**: no spaces, accents or other characters (yt-dlp's `--restrict-filenames`).
 - **Names that also work on Windows**: replaces characters Windows can't use, also on Linux and macOS
   (`--windows-filenames`).
@@ -373,7 +384,7 @@ checks each video, so it is slower than word search on a large library. Add a wo
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
 under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
-created or upload date. The arrow next to it turns the order around: for upload date, newest or oldest first. The
+created, upload date or database order (the order in which videos were added). The arrow next to it turns the order around: for upload date, newest or oldest first. The
 sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
 playlist's own order). Videos that are not downloaded are placed by the approximate date a check
 found, and equal ones follow the site's order. Videos without any date, such as YouTube Shorts that are not
@@ -440,12 +451,19 @@ because the test would not go through it.
 In **Download options…**, **Edit profile…** changes the chosen download profile without going to Settings. A built-in
 profile opens as a copy.
 
+**More options** in **Convert format…** can convert the thumbnail, make a GIF or a picture, merge a video with the
+audio file of the same name, choose the encoder and quality, optimize for a purpose, limit the bitrate and change the
+new file's name. **FFmpeg command** shows what will run.
+
+**Delete the original file afterwards** moves the original to the Recycle Bin and points your library to the new file.
+Subtitles, the info file and the thumbnail named after the video get the new name. A file that another library video
+uses, or whose new name is taken, stays as it is.
+
 To share one saved FFmpeg preset, open **Convert format…**, choose the saved preset, and click **Export…**
 beside **Output preset**. Save any changes before exporting. Use **Import…** there to load a Jo3ba preset.
 It is selected for review. Conversion starts only when you request it. Name conflicts produce numbered
-copies. The preset includes its codecs, quality settings, speed and file-name ending. Portable arguments
-are limited to encoder presets, fast start, deadline, CRF, CPU use, audio and video quality, thread count
-and bitrates. Other arguments cause an error so you can save a separate preset without them.
+copies. The file has all options of the preset. Extra FFmpeg arguments can be in it when they only say how to encode;
+others, such as those that name a file or an address, are refused and named.
 
 Jo3ba accepts its own custom download and FFmpeg JSON files up to 64 KiB. Tartube JSON files use a
 different format.
@@ -502,6 +520,10 @@ to get them:
   downloading it again. Fetching again replaces the saved comments with the current ones.
 
 **Settings → Downloads → Most comments per video** limits how many are fetched (500 by default; 0 fetches all).
+
+**Settings → Downloads → Keep comments in the database too** also stores the comments Jo3ba gets in its database, so
+they can be read and searched when the `.info.json` file is gone. It is off by default: the database can grow a lot. For
+videos you already have, use **Settings → Library & storage → Read comments again**.
 
 ### Timestamps, clips and slices
 
@@ -817,7 +839,7 @@ A check pinned to one Proton connection stays on that connection. It never switc
 
 ### Don't check, don't download
 
-A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have two switches,
+A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have three switches,
 and a channel's **Details** has them as check boxes. A row with a switch on shows a **Don't check** or **Don't
 download** label.
 
@@ -826,6 +848,10 @@ download** label.
 - **Don't download**: checks still add its new videos to the library, but nothing downloads them by itself.
   Auto-download, rules, schedules, livestream recording and **Download Pending** leave it out. Its own
   **Download (N)** button asks you to turn the switch off first.
+
+- **Always simulate**: every download of its videos only fetches the details, also one you start yourself. No file is
+  saved, and the queue shows **Checked only** with the reason. Library folders and single videos have it too, under
+  **Download options…** in their menu. Clips and livestream recordings still download.
 
 To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
 the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
@@ -838,7 +864,8 @@ downloading".
 - **What it checks**: chosen channels, playlists and library folders (a folder checks the channels and playlists in
   it and its subfolders), all of them, or a URL to download.
 - **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
-  **Download All**).
+  **Download All**), or **Custom download** and which one. If you delete that custom download later, the schedule checks
+  and downloads as usual until you choose another.
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
   can use a cron expression instead: minute, hour, day, month and weekday, such as `0 2 * * 1-5` (weekdays at 2:00)
   or `*/30 8-18 * * MON,THU`. **At startup** can wait some minutes after the app starts.
@@ -937,7 +964,8 @@ Jo3ba sees that it is live and asks whether to **Record** it. A Kick channel tha
 yet, and a channel page is not a list of videos, so it can't be watched as a subscription; add a past broadcast's
 own address to download it. To record with Streamlink instead, choose **streamlink** under **Settings → Downloads →
 External downloader**: Streamlink's own plugins then read the stream (current Streamlink releases have one for
-Kick). Install or update Streamlink itself with pip, Homebrew or your system's package manager; a plugin Streamlink
+Kick). On Windows, **Settings → Tools & updates → Install / Update Streamlink** downloads the official build, checks
+it and uses it. On Linux and macOS, install it with pip, Homebrew or your system's package manager; a plugin Streamlink
 doesn't have can be loaded with `--plugin-dirs <folder>` in the external downloader's arguments. Streamlink is not
 used when the site has a login in Jo3ba or the download is a clip.
 
@@ -972,14 +1000,14 @@ save by themselves. Each page has **Reset to defaults**.
 
 | Page | What is on it |
 |---|---|
-| General | Interface language, theme, layout style; library scrolling and hover preview; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
+| General | Interface language, theme, layout style; library scrolling and hover preview; nicknames, frames and marks in the Library; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
 | Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; retries of failed downloads, the waits before them (longer when the site limits downloads) and a wait after a failed download; waits yt-dlp makes between requests, downloads and subtitle files; extra yt-dlp arguments used only to list formats and subtitles; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), the audio tracks of a video with several languages (one, every language, or chosen languages, all in the one file), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
 | Quality & formats | Video quality; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
 | Network | Browser cookies (browser, profile, Linux keyring); site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
 | Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
-| Tools & updates | yt-dlp program and updates (only yt-dlp builds: youtube-dl and yt-dlc are refused); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; app version and updates |
+| Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
 ### Subtitles
@@ -1146,8 +1174,8 @@ Switching reloads the Library, Subscriptions and Queue.
 - **Check database** checks the database for errors. **Tidy & compact** cleans broken links and frees unused space.
 - **Timestamps of all videos**: **Read timestamps again** saves each video's chapters, or the times in its description.
   Timestamps you typed are replaced where a video has its own. **Clear timestamps** forgets the saved ones.
-- **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching. The
-  `.info.json` files are never changed.
+- **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching and
+  the comments kept in the database, when that is on. The `.info.json` files are never changed.
 
 ### Storage and auto-delete
 
@@ -1245,6 +1273,12 @@ which summaries to save. Turn on just the categories you need, then run the oper
 Command summaries show selected switches with values omitted. Output shows stages, errors show the
 failure category and warning count, and metadata shows duration and format and entry counts as JSON.
 Progress records changes in whole percentages. These controls leave the app logs and Queue terminal unchanged.
+
+**Downloader log: full text** also writes what yt-dlp runs and prints, word for word. Passwords, cookies and tokens are
+hidden, but titles, addresses and folders stay readable, so check the file before you share it.
+
+**Settings → Advanced → Terminal** chooses what **Queue → Terminal** shows: commands, output, progress lines, JSON, and
+the errors and warnings of checks and of downloads. Lines left out are not kept with the download either.
 
 **More options → About → System information** lists Jo3ba's version, the versions and paths of yt-dlp, FFmpeg,
 LibVLC, Node.js and Deno, the OS and the folders Jo3ba uses. **Copy system information** copies them for a bug report

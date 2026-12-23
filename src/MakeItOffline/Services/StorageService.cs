@@ -389,6 +389,8 @@ public class StorageService : IStorageService
                     trackedPaths.Add(video.PartialFilePath);
                 }
 
+                trackedPaths.UnionWith(Data.SeparateFiles.Read(video.SeparateFiles));
+
                 foreach (var subtitle in video.SubtitleFiles)
                 {
                     if (!string.IsNullOrEmpty(subtitle.FilePath))

@@ -282,7 +282,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
         library.StartCustomDownloadCommand.Execute(video);
 
         copied.Should().Be(video.Url);
-        custom!.Value.Targets.VideoUrls.Should().Equal(video.Url);
+        custom!.Value.Targets.Videos.Select(v => v.Url).Should().Equal(video.Url);
         custom.Value.Targets.IsEmpty.Should().BeFalse();
         custom.Value.Name.Should().Be("In playlist");
     }
@@ -293,7 +293,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
         var set = new CustomDownload { Name = "Mine", ProfileId = 3 };
 
         var outcome = await new CustomDownloadRunner(_service.Object, null, _queue.Object, null)
-            .RunAsync(set, CustomDownloadTargets.ForVideos(["https://y/1", "https://y/1", "https://y/2"]));
+            .RunAsync(set, CustomDownloadTargets.ForVideos(new[] { "https://y/1", "https://y/1", "https://y/2" }.Select(url => new Video { Url = url, Title = url })));
 
         outcome.Should().Be(new CustomDownloadOutcome(0, 0, 2, 0, 0) { Videos = 2 });
         _queue.Verify(q => q.AddToQueueAsync("https://y/1", DownloadPriority.Normal, null, 3, null, false, null,

@@ -887,6 +887,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Convert format…");
         await DoAsync("wait", "#ConvertVideoDialog >> button:Start conversion");
         await LookAsync();
+        await DoAsync("vm", "set", "Library.ConvertDialog.QualityIndex", "1");
+        await DoAsync("set", "expander:More options", "on");
+        await DoAsync("wait", "#ConvertMoreOptions >> textbox:Command");
+        await LookAsync();
+        await DoAsync("scroll", "40", "#ConvertMoreOptions");
+        await LookAsync();
+        await DoAsync("vm", "set", "Library.ConvertDialog.OutputIndex", "1");
+        await LookAsync();
         await DoAsync("click", "#ConvertVideoDialog >> button:Close convert dialog");
         await DoAsync("click", "button:Clear");
     }
@@ -1267,6 +1275,17 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
         await DoAsync("wait", "#CustomDownloadDialog", "--gone");
+        // Custom download all…: the same chooser for every subscription
+        await DoAsync("click", "button:Custom download all…");
+        await DoAsync("wait", "#CustomDownloadDialog >> text:All channels and playlists");
+        await LookAsync();
+        // Stop shows only while one runs
+        await DoAsync("vm", "set", "MainWindow.IsCustomDownloadRunning", "true");
+        await DoAsync("wait", "#CustomDownloadDialog >> button:Stop the custom download");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsCustomDownloadRunning", "false");
+        await DoAsync("click", "#CustomDownloadDialog >> button:Close the custom download");
+        await DoAsync("wait", "#CustomDownloadDialog", "--gone");
         await ProfileDialogAsync("Seeded channel");
         await AutoDeleteDialogAsync("Seeded channel");
         await SourceExportAsync("Seeded channel", "tour-subscriptions-channel.json");
@@ -1545,8 +1564,23 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "combobox:Repeat", "At startup");
         await DoAsync("set", "What it checks", "All channels and playlists");
+        // Running a custom download: which one, once there is one
+        await DoAsync("set", "What it does", "Custom download");
+        await DoAsync("wait", "text:There is no custom download yet");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");
+        await DoAsync("vm", "run", "MainWindow.AddCustomDownload");
+        await DoAsync("click", "+ Add schedule");
+        await DoAsync("set", "What it does", "Custom download");
+        await DoAsync("set", "combobox:Custom download to run", "Custom download 1");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel schedule");
+        await DoAsync("open", "settings");
+        await DoAsync("click", "item:Downloads");
+        await DoAsync("click", "button:Remove this custom download");
+        await DoAsync("wait", "Custom download name", "--gone");
+        await DoAsync("open", "subscriptions");
+        await DoAsync("click", "tab:Schedules");
         await DoAsync("click", $"row:{AppFixture.SeededSchedule} >> Edit schedule");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");
@@ -1818,6 +1852,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Download YouTube videos from a mirror first", "on");
         await DoAsync("set", "Only videos with subtitles", "on");
         await DoAsync("set", "Cut each video into clips at its timestamps", "on");
+        await DoAsync("set", "combobox:Livestreams in this custom download", "Only finished livestreams");
         await LookAsync();
         await DoAsync("click", "button:Remove this custom download");
         await DoAsync("wait", "Custom download name", "--gone");
@@ -1987,8 +2022,28 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "JavaScript runtime", "Automatic (yt-dlp's choice)");
         await DoAsync("wait", "Runtime program", "--gone");
+        // Streamlink: an install as it runs and as it ends, without downloading it
+        await DoAsync("vm", "set", "MainWindow.IsInstallingStreamlink", "true");
+        await DoAsync("vm", "set", "MainWindow.StreamlinkStatusText", "Downloading and installing Streamlink…");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsInstallingStreamlink", "false");
+        await DoAsync("vm", "set", "MainWindow.StreamlinkStatusText", "");
+        if (OperatingSystem.IsWindows())
+            await DoAsync("wait", "button:Install / Update Streamlink");
 
         await DoAsync("click", "item:Advanced");
+        // What the terminal and the downloader log have of yt-dlp: each turned over and back
+        foreach (var choice in new[]
+                 {
+                     "Show commands", "Show output", "Show errors and warnings of checks", "Show errors and warnings of downloads",
+                     "Full commands", "Full output", "Full errors and warnings"
+                 })
+        {
+            var before = (await app.RunAsync("get", choice)).Trim();
+            await DoAsync("set", choice, before == "on" ? "off" : "on");
+            await LookAsync();
+            await DoAsync("set", choice, before);
+        }
         await DoAsync("click", "expander:Splunk logging");
         await DoAsync("set", "Enable Splunk logging", "on");
         await LookAsync();
@@ -2070,6 +2125,19 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("uncheck", "Names that also work on Windows");
         await DoAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
         await DoAsync("clear", "File-name template");
+        await DoAsync("set", "Names and folders by file type", "Thumbnail");
+        await DoAsync("type", "Folder for selected file type", "../art");
+        await LookAsync();
+        await DoAsync("type", "Folder for selected file type", "art");
+        await DoAsync("check", "Use these names as they are");
+        await DoAsync("type", "Template for selected file type", "%(id)s.%(ext)s");
+        await LookAsync();
+        await DoAsync("clear", "Template for selected file type");
+        await DoAsync("uncheck", "Use these names as they are");
+        await DoAsync("clear", "Folder for selected file type");
+        await DoAsync("set", "Names and folders by file type", "Unfinished downloads");
+        await LookAsync();
+        await DoAsync("set", "Names and folders by file type", "Subtitles");
     }
 
     private async Task ProfilesAsync()

@@ -169,6 +169,243 @@ public sealed class ConvertOptionSetsTests : IDisposable
         output.Should().Be(Path.Combine(_folder, "talk small.mp4"));
     }
 
+    // ===== The options of Tartube's FFmpeg window =====
+
+    [Theory]
+    [InlineData(@"^\d+ - ", "", null, "01 - talk.webm", "talk.mp4")]
+    [InlineData(@"^(\d+) - (.*)$", "$2 [$1]", null, "01 - talk.webm", "talk [01].mp4")]
+    [InlineData(@"^(\d+) - (.*)$", @"\2 (\1)", "_hd", "01 - talk.webm", "talk_hd (01).mp4")]
+    [InlineData("talk", "../../x:y", null, "talk.webm", "....xy.mp4")]
+    [InlineData("nothing", "x", "_hd", "talk.webm", "talk_hd.mp4")]
+    [InlineData(".*", "", null, "talk.webm", "talk.mp4")]
+    [InlineData("(", "x", null, "talk.webm", "talk_mp4.mp4")]
+    public void FileNameFor_ShouldReplaceWhatMatches(string match, string replacement, string? ending, string source, string expected)
+    {
+        new FFmpegOptionSet { NameMatches = match, NameReplacement = replacement, FileNameEnding = ending }
+            .FileNameFor(source).Should().Be(expected);
+    }
+
+    [Fact]
+    public void FileNameFor_ShouldGiveUpOnASlowExpression()
+    {
+        var name = new string('a', 40) + "!";
+        new FFmpegOptionSet { NameMatches = "^(a+)+$", NameReplacement = "x" }.FileNameFor(name + ".webm").Should().Be(name + ".mp4");
+    }
+
+    [Theory]
+    [InlineData(FFmpegSource.Video, FFmpegOutput.Media, null, "mp4")]
+    [InlineData(FFmpegSource.Video, FFmpegOutput.Media, ".MKV", "mkv")]
+    [InlineData(FFmpegSource.Video, FFmpegOutput.Gif, "mkv", "gif")]
+    [InlineData(FFmpegSource.Video, FFmpegOutput.Merge, null, "webm")]
+    [InlineData(FFmpegSource.Video, FFmpegOutput.Thumbnail, null, "jpg")]
+    [InlineData(FFmpegSource.Thumbnail, FFmpegOutput.Thumbnail, "png", "png")]
+    public void ExtensionFor_ShouldFollowWhatIsMade(FFmpegSource source, FFmpegOutput output, string? fileType, string expected)
+    {
+        new FFmpegOptionSet { Source = source, Output = output, FileType = fileType }.ExtensionFor("talk.webm").Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task EveryOption_ShouldBeSavedAndComeBack()
+    {
+        var vm = Dialog();
+        vm.Open(VideoWithFile("talk.webm"));
+        vm.VideoEncoderIndex = Array.IndexOf(FFmpegOptionSet.VideoEncoders, "h264_nvenc") + 1;
+        vm.QualityIndex = 1;
+        vm.TargetBitrateKbps = 1500;
+        vm.AudioBitrateKbps = 96;
+        vm.HardwareDecodingIndex = 1;
+        vm.FileType = "mkv";
+        vm.OptimisationChoices.Single(c => c.Value == FFmpegOptimisations.FastSeek).IsChosen = true;
+        vm.LimitMbps = 2;
+        vm.LimitBufferSeconds = 4;
+        vm.NameMatches = "a";
+        vm.NameReplacement = "b";
+        vm.RenameThumbnail = true;
+        vm.DeleteOriginal = true;
+        vm.OptionSetName = "Mine";
+
+        await vm.SaveOptionSetCommand.ExecuteAsync(null);
+        var saved = _settings.FFmpegOptionSets.Single();
+        var before = saved.Clone();
+        vm.SelectedPreset = vm.Presets.First();
+        vm.QualityIndex.Should().Be(0);
+        vm.DeleteOriginal.Should().BeFalse();
+        vm.SelectedPreset = vm.Presets.Last();
+        await vm.SaveOptionSetCommand.ExecuteAsync(null);
+
+        saved.VideoCodec.Should().Be("h264_nvenc");
+        saved.VideoBitrate.Should().Be("1500k");
+        saved.AudioBitrate.Should().Be("96k");
+        saved.HardwareDecoding.Should().Be("auto");
+        saved.Optimisations.Should().Be(FFmpegOptimisations.FastSeek);
+        saved.LimitBufferSeconds.Should().Be(4);
+        _settings.FFmpegOptionSets.Single().Should().BeEquivalentTo(before);
+    }
+
+    [Fact]
+    public void Open_ShouldLetTheConvertButtonKnowThereIsAVideo()
+    {
+        var vm = Dialog();
+        vm.StartConversionCommand.CanExecute(null).Should().BeFalse();
+        var told = false;
+        vm.StartConversionCommand.CanExecuteChanged += (_, _) => told = vm.StartConversionCommand.CanExecute(null);
+
+        vm.Open(VideoWithFile("talk.webm"));
+
+        told.Should().BeTrue("a button only asks again when it is told to");
+    }
+
+    [Fact]
+    public async Task TwoPassesWithoutABitrate_ShouldBeRefused()
+    {
+        var vm = Dialog();
+        vm.Open(VideoWithFile("talk.webm"));
+        vm.QualityIndex = 1;
+        vm.OptionSetName = "Mine";
+
+        await vm.SaveOptionSetCommand.ExecuteAsync(null);
+        _settings.FFmpegOptionSets.Should().BeEmpty();
+        vm.IsError.Should().BeTrue();
+
+        await vm.StartConversionCommand.ExecuteAsync(null);
+        vm.OutputFilePath.Should().BeNull();
+        vm.StatusText.Should().Be(Loc.T("ConvertVideoDialog.TargetBitrateNeeded"));
+    }
+
+    [Fact]
+    public void Command_ShouldFollowTheOptions()
+    {
+        var vm = Dialog();
+        vm.Open(VideoWithFile("talk.webm"));
+        var changes = 0;
+        vm.PropertyChanged += (_, e) => changes += e.PropertyName == nameof(vm.CommandPreview) ? 1 : 0;
+
+        vm.OptimisationChoices.Single(c => c.Value == FFmpegOptimisations.Grain).IsChosen = true;
+
+        changes.Should().BePositive();
+        vm.CommandPreview.Should().StartWith("ffmpeg ").And.Contain("-i \"talk.webm\"").And.Contain("-tune grain").And.EndWith("\"talk_mp4.mp4\"");
+
+        vm.OutputIndex = (int)FFmpegOutput.Gif;
+        vm.CommandPreview.Should().NotContain("-preset", "the preset's arguments are for its encoder").And.EndWith("\"talk_gif.gif\"");
+        vm.OutputIndex = (int)FFmpegOutput.Media;
+        vm.AdditionalArgs.Should().Be(ConversionPreset.MP4_H264.AdditionalArgs);
+    }
+
+    [Fact]
+    public async Task Convert_OfTheThumbnail_ShouldReadItAndFinishWithTheOptions()
+    {
+        var service = new Mock<IConversionService>();
+        service.Setup(s => s.ConvertVideoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+                It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string path, ConversionPreset _, IProgress<double>? _, CancellationToken _) => path);
+        var vm = Dialog(service.Object);
+        (string Input, string Output, bool Deletes)? finished = null;
+        vm.FinishConversion = (_, input, output, set) =>
+        {
+            finished = (input, output, set.DeletesOriginal());
+            return Task.FromResult<System.Collections.Generic.IReadOnlyList<string>>(["not deleted"]);
+        };
+        var video = VideoWithFile("talk.webm");
+        vm.Open(video);
+        vm.SourceIndex = 1;
+        vm.OutputIndex = (int)FFmpegOutput.Thumbnail;
+        vm.FileType = "png";
+        vm.DeleteOriginal = true;
+
+        await vm.StartConversionCommand.ExecuteAsync(null);
+        vm.StatusText.Should().Be(Loc.T("ConvertVideoDialog.NoThumbnail"));
+
+        video.ThumbnailFilePath = Path.Combine(_folder, "talk.webp");
+        File.WriteAllText(video.ThumbnailFilePath, "picture");
+        await vm.StartConversionCommand.ExecuteAsync(null);
+
+        finished.Should().Be((video.ThumbnailFilePath, Path.Combine(_folder, "talk_png.png"), true));
+        vm.IsError.Should().BeTrue();
+        vm.StatusText.Should().Contain("talk_png.png").And.EndWith("not deleted");
+    }
+
+    [Fact]
+    public async Task AThumbnailAsSource_ShouldOnlyMakeAPicture()
+    {
+        var service = new Mock<IConversionService>();
+        ConversionPreset? used = null;
+        service.Setup(s => s.ConvertVideoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+                It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string path, ConversionPreset preset, IProgress<double>? _, CancellationToken _) =>
+            {
+                used = preset;
+                return path;
+            });
+        var vm = Dialog(service.Object);
+        var video = VideoWithFile("talk.webm");
+        video.ThumbnailFilePath = Path.Combine(_folder, "talk.png");
+        File.WriteAllText(video.ThumbnailFilePath, "picture");
+        vm.Open(video);
+
+        vm.SourceIndex = 1;
+
+        vm.OutputIndex.Should().Be((int)FFmpegOutput.Thumbnail);
+        vm.CommandPreview.Should().EndWith("-frames:v 1 -update 1 \"talk_png.png\"").And.NotContain("libx264");
+        await vm.StartConversionCommand.ExecuteAsync(null);
+        ConversionCommand.Build(used!, "png").Single().OutputOptions.Should().Be("-frames:v 1 -update 1");
+
+        vm.SourceIndex = 0;
+        vm.OutputIndex.Should().Be((int)FFmpegOutput.Media);
+        vm.AdditionalArgs.Should().Be(ConversionPreset.MP4_H264.AdditionalArgs);
+    }
+
+    [Fact]
+    public void ASlowExpressionForTheName_ShouldBeTriedOncePerChange()
+    {
+        _settings.FFmpegOptionSets = [new() { Name = "Slow", NameMatches = "^(a+)+$", NameReplacement = "x", RenameThumbnail = true }];
+        var vm = Dialog();
+        vm.Open(VideoWithFile(new string('a', 40) + "!.webm"));
+        var changes = new System.Collections.Generic.List<string?>();
+        vm.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+        vm.SelectedPreset = vm.Presets.Last();
+
+        changes.Count(c => c == nameof(vm.OutputNameExample)).Should().Be(1);
+        changes.Count(c => c == nameof(vm.CommandPreview)).Should().Be(1);
+        changes.Clear();
+        vm.SourceIndex = 1;
+        changes.Count(c => c == nameof(vm.CommandPreview)).Should().Be(1);
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        _ = vm.OutputNameExample + vm.CommandPreview;
+        time.ElapsedMilliseconds.Should().BeLessThan(200, "the texts are ready");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task TheDatabase_CannotBeSwitchedWhileAConversionRunsOrFinishes(int count)
+    {
+        var activity = new LibraryActivityTracker();
+        var service = new Mock<IConversionService>();
+        var busy = new System.Collections.Generic.List<bool>();
+        service.Setup(s => s.ConvertVideoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ConversionPreset>(),
+                It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string path, ConversionPreset _, IProgress<double>? _, CancellationToken _) =>
+            {
+                busy.Add(activity.IsBusy);
+                return path;
+            });
+        var vm = Dialog(service.Object);
+        vm.Activity = activity;
+        vm.FinishConversion = async (_, _, _, _) =>
+        {
+            await Task.Yield();
+            busy.Add(activity.IsBusy);
+            return [];
+        };
+        vm.Open(Enumerable.Range(1, count).Select(i => VideoWithFile($"talk {i}.webm")).ToList());
+
+        await vm.StartConversionCommand.ExecuteAsync(null);
+
+        busy.Should().HaveCount(count * 2).And.OnlyContain(b => b);
+        activity.IsBusy.Should().BeFalse();
+    }
+
     private ConvertVideoDialogViewModel Dialog(IConversionService? service = null) =>
         new(service ?? new Mock<IConversionService>().Object)
         {

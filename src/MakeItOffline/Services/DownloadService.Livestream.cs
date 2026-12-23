@@ -23,6 +23,20 @@ public partial class DownloadService
         ApplyJavaScriptRuntime(options);
     }
 
+    /// <summary>Keeps the livestream status the site gave a video that is left out, unless "Not a livestream" was chosen for it.</summary>
+    private static void KeepLiveStatus(Video video, YoutubeDLSharp.Metadata.VideoData data, VideoLiveStatus status)
+    {
+        // A stream that ended can be listed as an ordinary video
+        if (status == VideoLiveStatus.NotLive && video.LiveStatus is VideoLiveStatus.Live or VideoLiveStatus.PostLive or VideoLiveStatus.WasLive)
+            status = VideoLiveStatus.WasLive;
+        if (video.IsLiveStatusCorrected || status == video.LiveStatus)
+            return;
+
+        video.LiveStatus = status;
+        video.LiveStartsAt = LiveStatusText.StartsAt(data, status) ?? video.LiveStartsAt;
+        video.LiveStatusChangedAt = DateTime.UtcNow;
+    }
+
     /// <summary>A recording that ran until yt-dlp stopped on its own: the stream has ended.</summary>
     private void MarkRecordingFinished(Video video, DownloadItem item)
     {
@@ -86,7 +100,7 @@ public partial class DownloadService
         video.PartialFilePath = null;
         video.Status = Models.Data.DownloadStatus.Complete;
         video.DownloadedAt = DateTime.UtcNow;
-        DiscoverSidecarFiles(video, path);
+        DiscoverSidecarFiles(video, path, output.SideFiles());
         await SaveVideoAsync(item, video);
 
         item.FilePath = path;

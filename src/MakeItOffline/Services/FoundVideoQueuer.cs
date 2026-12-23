@@ -98,19 +98,7 @@ public sealed class FoundVideoQueuer
         if (batch == null)
             return new QueuedVideos(0, urls.Length, null);
 
-        var once = new StrongBox<int>(0);
-        batch.Stopped += stop => _ = OnStoppedAsync(entry, videos, stop, once);
-        await _onUi(() =>
-        {
-            entry.BatchId = batch.Id;
-            if (describe)
-                entry.Description = batch.Stop?.Message
-                    ?? (limits.HasStopLimits
-                        ? $"Queued {batch.Queued} of {urls.Length} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}"
-                        : $"Queued {batch.Queued} of {urls.Length} videos{WaitingText(waitingStreams)}");
-        }).ConfigureAwait(false);
-        if (batch.Stop is { } already)
-            await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
+        await FollowAsync(entry, videos, batch, urls.Length, describe, waitingStreams).ConfigureAwait(false);
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload, new
         {
@@ -124,6 +112,50 @@ public sealed class FoundVideoQueuer
             Running = limits.DescribeRunning()
         });
         return new QueuedVideos(batch.Queued, urls.Length, batch);
+    }
+
+    /// <summary>
+    /// Says on a check's operation what a custom download queued after it. The found videos that are in the queue now
+    /// are no longer offered by Download All; those it left out still are.
+    /// </summary>
+    /// <param name="inQueue">The addresses of the channel's or playlist's videos that are in the queue now.</param>
+    /// <param name="batch">The batch they form when limits apply; null without limits.</param>
+    public async Task ShowQueuedAsync(OperationHistoryEntry entry, IReadOnlySet<string> inQueue, int added, int total, DownloadBatch? batch)
+    {
+        if (inQueue.Count == 0)
+            return;
+
+        Video[] taken = [];
+        await _onUi(() =>
+        {
+            taken = entry.FoundVideos.Where(v => inQueue.Contains(v.Url)).ToArray();
+            var others = entry.FoundVideos.Except(taken).ToArray();
+            entry.ClearFoundVideos();
+            entry.AddFoundVideos(others);
+            if (batch == null && (total > 0 || taken.Length > 0))
+                entry.Description = total > 0 ? $"Queued {added} of {total} videos" : "The new videos are already in the queue";
+        }).ConfigureAwait(false);
+        if (batch != null)
+            await FollowAsync(entry, taken, batch, total, describe: true, waitingStreams: 0).ConfigureAwait(false);
+    }
+
+    /// <summary>Shows a batch on the operation, and gives it back the videos the batch leaves out when it stops.</summary>
+    private async Task FollowAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, DownloadBatch batch, int total, bool describe, int waitingStreams)
+    {
+        var limits = batch.Limits;
+        var once = new StrongBox<int>(0);
+        batch.Stopped += stop => _ = OnStoppedAsync(entry, videos, stop, once);
+        await _onUi(() =>
+        {
+            entry.BatchId = batch.Id;
+            if (describe)
+                entry.Description = batch.Stop?.Message
+                    ?? (limits.HasStopLimits
+                        ? $"Queued {batch.Queued} of {total} videos (stops after {limits.Describe()}){WaitingText(waitingStreams)}"
+                        : $"Queued {batch.Queued} of {total} videos{WaitingText(waitingStreams)}");
+        }).ConfigureAwait(false);
+        if (batch.Stop is { } already)
+            await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
     }
 
     private async Task OnStoppedAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, BatchStop stop, StrongBox<int> once)

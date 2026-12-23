@@ -109,7 +109,7 @@ public partial class LibraryViewModel
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "CustomDownloadVideos", Count = videos.Count, FromMenu = video != null });
-        CustomDownloadRequested?.Invoke(CustomDownloadTargets.ForVideos(videos.Select(v => v.Url)),
+        CustomDownloadRequested?.Invoke(CustomDownloadTargets.ForVideos(videos),
             video != null ? video.Title : Loc.F("CustomDownloads.VideosTarget", videos.Count));
     }
 
