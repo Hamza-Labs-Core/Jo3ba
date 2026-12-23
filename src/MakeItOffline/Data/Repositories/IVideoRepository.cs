@@ -53,6 +53,9 @@ public sealed record LibraryDownloadDefaults(string? Source, string? Route, stri
     public string? SourceKey { get; init; }
 }
 
+/// <summary>The channel or playlist of a download that gets no library row, with its download profile and defaults.</summary>
+public sealed record UnlistedSourceDetails(Channel? Channel, Playlist? Playlist, LibraryDownloadDefaults Defaults);
+
 /// <summary>
 /// Repository interface for Video entity operations
 /// </summary>
@@ -71,6 +74,12 @@ public interface IVideoRepository
     /// <summary>Remembers that a custom download, with its filters as they are, left a video out.</summary>
     /// <param name="lookAgain">Whether the reason can pass, so that a run a day later looks again.</param>
     Task SaveLeftOutAsync(int videoId, Models.CustomDownload set, bool lookAgain, DateTime utcNow);
+
+    /// <summary>The same for a video without a library row.</summary>
+    Task SaveUnlistedLeftOutAsync(string url, Models.CustomDownload set, bool lookAgain, DateTime utcNow);
+
+    /// <summary>The addresses of the videos without a library row that the custom download left out and need no other look.</summary>
+    Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(Models.CustomDownload set, DateTime utcNow);
 
     /// <summary>The streams of a subscribed channel or playlist that are live now and not downloaded, with their channel.</summary>
     Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
@@ -125,6 +134,15 @@ public interface IVideoRepository
     /// </summary>
     Task<string?> GetSourceAsync(string url);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
+
+    /// <summary>The channel or playlist an unlisted download comes from, as it is now; null when it was removed.</summary>
+    Task<UnlistedSourceDetails?> GetUnlistedSourceAsync(Models.UnlistedSource source);
+
+    /// <summary>The addresses already downloaded from a channel or playlist that adds no videos to the library.</summary>
+    Task<IReadOnlySet<string>> GetUnlistedDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>Remembers a finished download that got no library row, so the next check leaves it out.</summary>
+    Task AddUnlistedDownloadAsync(string url, Models.UnlistedSource source);
 
     /// <summary>
     /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its

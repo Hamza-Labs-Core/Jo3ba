@@ -17,7 +17,13 @@ public enum CheckTrigger
     Startup,
 
     /// <summary>A "Check only" schedule: nothing is downloaded, not even what a Download rule chose.</summary>
-    CheckOnlySchedule
+    CheckOnlySchedule,
+
+    /// <summary>
+    /// The user pressed a button that downloads what the check finds. Used for a channel or playlist that adds no
+    /// videos to the library, which is only read when something downloads (<see cref="UnlistedDownloads"/>).
+    /// </summary>
+    UserDownload
 }
 
 /// <summary>One check: the operation it shows in the Queue and what it found.</summary>

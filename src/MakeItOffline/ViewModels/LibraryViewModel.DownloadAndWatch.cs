@@ -25,15 +25,15 @@ public partial class LibraryViewModel
     /// <summary>
     /// Queues the video to download first, then says what to play: its stream at once when yt-dlp gives one, else its
     /// file once the download ends. A video already downloaded is played as it is. Null: nothing to play (the reason
-    /// is shown).
+    /// is shown). With <paramref name="temporary"/> it is downloaded into the Temporary folder.
     /// </summary>
-    public async Task<WatchStart?> DownloadAndWatchAsync(Video? video, CancellationToken cancellationToken = default)
+    public async Task<WatchStart?> DownloadAndWatchAsync(Video? video, CancellationToken cancellationToken = default, bool temporary = false)
     {
         if (video == null)
             return null;
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
-            new { Action = "DownloadAndWatch", VideoId = video.Id });
+            new { Action = "DownloadAndWatch", VideoId = video.Id, Temporary = temporary });
 
         if (!string.IsNullOrWhiteSpace(video.FilePath) && File.Exists(video.FilePath))
             return new WatchStart(null, video);
@@ -58,7 +58,10 @@ public partial class LibraryViewModel
         try
         {
             await queue.RemoveEndedAsync(video.Url);
-            await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.High);
+            if (temporary)
+                await AddTemporaryAsync(queue, video, Models.DownloadPriority.High);
+            else
+                await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.High);
         }
         catch (Exception ex)
         {

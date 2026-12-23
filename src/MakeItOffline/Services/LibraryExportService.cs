@@ -63,6 +63,9 @@ public class LibraryExportService : ILibraryExportService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    /// <inheritdoc />
+    public CsvSeparator CsvSeparator => _settings.CsvSeparator;
+
     public async Task<bool> ExportLibraryAsync(string filePath, bool includeSettings = true, CancellationToken cancellationToken = default)
     {
         try
@@ -940,6 +943,7 @@ public class LibraryExportService : ILibraryExportService
             DontCheck = channel.DontCheck,
             DontDownload = channel.DontDownload,
             AlwaysSimulate = channel.AlwaysSimulate,
+            DontAddVideos = channel.DontAddVideos,
             LastChecked = channel.LastChecked,
             CreatedAt = channel.CreatedAt,
             // Channels are read without their profile, so its name comes from the id
@@ -970,6 +974,7 @@ public class LibraryExportService : ILibraryExportService
             DontCheck = playlist.DontCheck,
             DontDownload = playlist.DontDownload,
             AlwaysSimulate = playlist.AlwaysSimulate,
+            DontAddVideos = playlist.DontAddVideos,
             LastChecked = playlist.LastChecked,
             CreatedAt = playlist.CreatedAt,
             ChannelUrl = playlist.ChannelId.HasValue && channelUrlMap.ContainsKey(playlist.ChannelId.Value)
@@ -1202,6 +1207,7 @@ public class LibraryExportService : ILibraryExportService
         channel.DontCheck = export.DontCheck;
         channel.DontDownload = export.DontDownload;
         channel.AlwaysSimulate = export.AlwaysSimulate;
+        channel.DontAddVideos = export.DontAddVideos;
         channel.LastChecked = export.LastChecked;
         channel.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         channel.CreatedAt = export.CreatedAt;
@@ -1245,6 +1251,7 @@ public class LibraryExportService : ILibraryExportService
             existing.DontCheck = export.DontCheck;
             existing.DontDownload = export.DontDownload;
             existing.AlwaysSimulate = export.AlwaysSimulate;
+            existing.DontAddVideos = export.DontAddVideos;
         }
 
         ApplyFolderUrlsAndRoute(export, existing, replace: false);
@@ -1261,6 +1268,7 @@ public class LibraryExportService : ILibraryExportService
         playlist.DontCheck = export.DontCheck;
         playlist.DontDownload = export.DontDownload;
         playlist.AlwaysSimulate = export.AlwaysSimulate;
+        playlist.DontAddVideos = export.DontAddVideos;
         playlist.LastChecked = export.LastChecked;
         playlist.WholeListRead = export.LastChecked == null; // the file does not say; its next check finds out
         playlist.CreatedAt = export.CreatedAt;
@@ -1284,6 +1292,7 @@ public class LibraryExportService : ILibraryExportService
             existing.DontCheck = export.DontCheck;
             existing.DontDownload = export.DontDownload;
             existing.AlwaysSimulate = export.AlwaysSimulate;
+            existing.DontAddVideos = export.DontAddVideos;
         }
 
         if (!string.IsNullOrWhiteSpace(export.DownloadFolder) && string.IsNullOrWhiteSpace(existing.DownloadFolder))
@@ -1408,6 +1417,7 @@ public class LibraryExportService : ILibraryExportService
                 DontCheck = f.DontCheck,
                 DontDownload = f.DontDownload,
                 AlwaysSimulate = f.AlwaysSimulate,
+                DontAddVideos = f.DontAddVideos,
                 Name = f.Name,
                 Description = f.Description,
                 Color = f.Color,
@@ -1722,6 +1732,7 @@ public class LibraryExportService : ILibraryExportService
                     DontCheck = info?.DontCheck ?? false,
                     DontDownload = info?.DontDownload ?? false,
                     AlwaysSimulate = info?.AlwaysSimulate ?? false,
+                    DontAddVideos = info?.DontAddVideos ?? false,
                     SortOrder = info?.SortOrder ?? 0,
                     CreatedAt = info?.CreatedAt is { } created && created != default ? created : DateTime.UtcNow
                 };

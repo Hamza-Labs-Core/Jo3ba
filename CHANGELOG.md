@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download archive can be kept in each folder beside its videos, and used for downloads outside the library. A
   download skipped because of it says so.
 - The Library can be sorted by **Database order**.
+- **Tidy files…** can run on one channel, playlist or library folder from its menu, and can remove videos without a web
+  address.
+- A listed video can be downloaded temporarily from its menu.
+- The CSV separator can be a comma or a vertical bar, and imports read both, as well as Tartube's own lists.
+- **Don't add videos to the library** downloads a channel, playlist or folder as files only.
 - Albums, collections and other lists on a subscribed page are opened, and their videos added.
 - **Settings → General** has switches for nicknames, frames and marks in the Library.
 
@@ -59,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   address for each video, so their videos can be downloaded. Videos an earlier version stored with a wrong address are
   corrected at the next check, and videos from web feeds, Nebula and Kick are no longer added twice.
 - A removed channel or playlist could stay in the Subscriptions list until it was opened again.
+- **Tidy files** missed videos whose stored path is relative to the download folder.
 - Only 4 downloads ran at once, even when more were allowed.
 - The **Convert** button could stay grey after a video was chosen.
 - Cancelling a conversion now stops FFmpeg and removes the unfinished file.

@@ -26,6 +26,15 @@ public interface ISubscriptionService
     /// </summary>
     Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, CustomDownload set);
 
+    /// <summary>
+    /// The addresses of videos without a library row that the custom download, with its filters as they are, left out
+    /// before (<see cref="UnlistedDownloads"/>).
+    /// </summary>
+    Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(CustomDownload set);
+
+    /// <summary>Whether an enabled download rule can queue videos of this channel or playlist, so a check of it downloads.</summary>
+    Task<bool> RuleDownloadsFromAsync(int? channelId, int? playlistId);
+
     /// <summary>The streams of the channel or playlist that are live now and not downloaded.</summary>
     Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
 
@@ -117,11 +126,17 @@ public interface ISubscriptionService
     /// <summary>Sets the channel's "Always simulate" switch (see <see cref="AlwaysSimulate"/>).</summary>
     Task SetChannelAlwaysSimulateAsync(int channelId, bool alwaysSimulate);
 
+    /// <summary>Sets the channel's "Don't add videos to the library" switch (see <see cref="UnlistedDownloads"/>).</summary>
+    Task SetChannelDontAddVideosAsync(int channelId, bool dontAddVideos);
+
     /// <summary>Sets the playlist's "Don't check" and "Don't download" switches. It stays subscribed either way.</summary>
     Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload);
 
     /// <summary>Sets the playlist's "Always simulate" switch (see <see cref="AlwaysSimulate"/>).</summary>
     Task SetPlaylistAlwaysSimulateAsync(int playlistId, bool alwaysSimulate);
+
+    /// <summary>Sets the playlist's "Don't add videos to the library" switch (see <see cref="UnlistedDownloads"/>).</summary>
+    Task SetPlaylistDontAddVideosAsync(int playlistId, bool dontAddVideos);
 
     /// <summary>Sets or clears a playlist's VPN route; null follows App default.</summary>
     Task SetPlaylistVpnRouteAsync(int playlistId, string? vpnRoute);
@@ -186,6 +201,9 @@ public interface ISubscriptionService
     Task<Playlist> FetchPlaylistMetadataAsync(Playlist playlist);
 
     // Check for new videos
+    /// <summary>Whether this channel or playlist adds no videos to the library, by its own switch or that of a folder it is in.</summary>
+    Task<bool> AddsNoVideosAsync(int? channelId, int? playlistId);
+
     Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId);
     Task<ChannelCheckResult> CheckChannelForNewVideosWithDetailsAsync(int channelId);
     /// <summary>

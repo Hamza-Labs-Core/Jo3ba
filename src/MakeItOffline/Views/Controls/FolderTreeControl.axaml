@@ -164,6 +164,10 @@
                               ToolTip.Tip="{DynamicResource Loc.DownloadHistory.MenuItemFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ShowFolderHistoryCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}"
+                              ToolTip.Tip="{DynamicResource Loc.Tidy.FolderMenuTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).TidyCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.ExportFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ExportFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ExportFolderCommand}"
@@ -226,6 +230,10 @@
                     <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ItsVideosAndFilesStay}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RemoveSourceCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}"
+                              ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).TidyCommand}"
                               CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
                               ToolTip.Tip="{DynamicResource Loc.SourceExport.SourceTip}"

@@ -123,6 +123,7 @@ public sealed class SubscriptionConversionService
 
         await MoveReferencesAsync(context, channelId, playlist.Id, toPlaylist: true);
 
+        await MoveUnlistedDownloadsAsync(context, new UnlistedSource(channel.Id, null), new UnlistedSource(null, playlist.Id));
         context.Channels.Remove(channel);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -194,6 +195,7 @@ public sealed class SubscriptionConversionService
 
         await MoveReferencesAsync(context, playlistId, channel.Id, toPlaylist: false);
 
+        await MoveUnlistedDownloadsAsync(context, new UnlistedSource(null, playlist.Id), new UnlistedSource(channel.Id, null));
         context.PlaylistVideos.RemoveRange(playlist.PlaylistVideos);
         context.Playlists.Remove(playlist);
         await context.SaveChangesAsync();
@@ -362,5 +364,22 @@ public sealed class SubscriptionConversionService
         if (!to.Contains(newId))
             to.Add(newId);
         return true;
+    }
+
+    /// <summary>
+    /// What was downloaded without a library row stays downloaded: its records move from the one source to the other,
+    /// saved here, before the old source is deleted and takes the rest along.
+    /// </summary>
+    private async Task MoveUnlistedDownloadsAsync(MakeItOfflineDbContext context, UnlistedSource from, UnlistedSource to)
+    {
+        var known = (await context.UnlistedDownloads.Where(d => d.ChannelId == to.ChannelId && d.PlaylistId == to.PlaylistId)
+            .Select(d => d.Url).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        var moved = (await context.UnlistedDownloads.Where(d => d.ChannelId == from.ChannelId && d.PlaylistId == from.PlaylistId).ToListAsync())
+            .Where(d => known.Add(d.Url)).ToList();
+        foreach (var download in moved)
+            (download.ChannelId, download.PlaylistId) = (to.ChannelId, to.PlaylistId);
+        await context.SaveChangesAsync();
+        if (moved.Count > 0)
+            _logger.LogInformation("Moved {Count} downloads without a library row from {From} to {To}", moved.Count, from, to);
     }
 }

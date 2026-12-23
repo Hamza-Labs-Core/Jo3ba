@@ -185,11 +185,27 @@ public partial class VideoRepository : IVideoRepository
 
         var route = source.VpnRoute ?? source.ChannelRoute ?? source.Playlists.Select(p => p.VpnRoute).FirstOrDefault(r => r != null);
         var profile = source.ProfileName ?? source.ChannelProfile ?? source.Playlists.Select(p => p.Profile).FirstOrDefault(p => p != null);
-        DownloadProfile? folderProfile = null;
         // A video can be in a folder itself and also belong to filed subscriptions.
         // Resolve the two options independently, walking up each branch at most once.
-        var seen = new HashSet<int>();
         var roots = new[] { source.FolderId, source.ChannelFolder }.Concat(source.Playlists.Select(p => p.LibraryFolderId));
+        var defaults = await WithFolderDefaultsAsync(context, roots,
+            DescribeSource(source.Channel, source.Playlists.Select(p => p.Name).ToList()), route, profile);
+        return defaults with
+        {
+            SourceKey = source.ChannelId is int channelId && (source.ChannelProfile != null || source.Playlists.All(p => p.Profile == null))
+                ? $"channel:{channelId}"
+                : (source.Playlists.FirstOrDefault(p => p.Profile != null) ?? source.Playlists.FirstOrDefault()) is { } playlist
+                    ? $"playlist:{playlist.PlaylistId}"
+                    : null
+        };
+    }
+
+    /// <summary>Fills in the route and profile that are not set from the nearest folder that has them.</summary>
+    private static async Task<LibraryDownloadDefaults> WithFolderDefaultsAsync(
+        MakeItOfflineDbContext context, IEnumerable<int?> roots, string? source, string? route, string? profile)
+    {
+        DownloadProfile? folderProfile = null;
+        var seen = new HashSet<int>();
         foreach (var root in roots)
         {
             var current = root;
@@ -208,15 +224,7 @@ public partial class VideoRepository : IVideoRepository
                 current = folder.ParentFolderId;
             }
         }
-        return new LibraryDownloadDefaults(DescribeSource(source.Channel, source.Playlists.Select(p => p.Name).ToList()),
-            route, profile, folderProfile)
-        {
-            SourceKey = source.ChannelId is int channelId && (source.ChannelProfile != null || source.Playlists.All(p => p.Profile == null))
-                ? $"channel:{channelId}"
-                : (source.Playlists.FirstOrDefault(p => p.Profile != null) ?? source.Playlists.FirstOrDefault()) is { } playlist
-                    ? $"playlist:{playlist.PlaylistId}"
-                    : null
-        };
+        return new LibraryDownloadDefaults(source, route, profile, folderProfile);
     }
 
     public async Task<SimulatedDownload?> FindAlwaysSimulateAsync(string url)

@@ -63,6 +63,18 @@ public sealed class TartubeDataMapperTests
     }
 
     [Fact]
+    public void DontAddVideosToTheDatabase_ShouldBeKept()
+    {
+        TartubeMediaObject Container(string type) => System.Text.Json.JsonSerializer.Deserialize<TartubeMediaObject>(
+            $$"""{"type":"{{type}}","dbid":9,"name":"A","source":"https://www.youtube.com/@a","dl_no_db_flag":true}""")!;
+        var mapper = new TartubeDataMapper();
+
+        mapper.MapChannel(Container("channel")).DontAddVideos.Should().BeTrue();
+        mapper.MapPlaylist(Container("playlist")).DontAddVideos.Should().BeTrue();
+        TartubeFolderTree.Build(new() { ["9"] = Container("folder") }).Folders.Single().DontAddVideos.Should().BeTrue();
+    }
+
+    [Fact]
     public void EachFlag_ShouldMapToItsColumnWithTheImportTime()
     {
         var video = Target();

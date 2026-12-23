@@ -79,10 +79,12 @@ public static class CustomDownloads
 
     /// <summary>
     /// Whether the library already knows that it leaves this video out: it did before, or the video is a livestream that
-    /// ended and it does not take those. Any other status can be out of date.
+    /// ended and it does not take those. Any other status can be out of date, except that of a video without a library
+    /// row: it was listed just now.
     /// </summary>
     public static bool IsKnownLeftOut(CustomDownload set, PendingDownload video) =>
-        video.LeftOutBefore || (LiveStatusText.IsFinished(video.LiveStatus) && LeftOutByLivestream(set, video.LiveStatus) != null);
+        video.LeftOutBefore ||
+        ((video.Unlisted != null || LiveStatusText.IsFinished(video.LiveStatus)) && LeftOutByLivestream(set, video.LiveStatus) != null);
 
     /// <summary>Whether the reason it left out a video of this status can pass: missing subtitles, or a stream that can end.</summary>
     public static bool CanChange(CustomDownload set, VideoLiveStatus status) =>

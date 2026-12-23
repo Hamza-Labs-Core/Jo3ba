@@ -106,6 +106,29 @@ public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifet
     }
 
     [Fact]
+    public async Task DownloadTemporarily_QueuesOnlyWhatIsNotDownloaded_IntoTheTemporaryFolder()
+    {
+        var listed = Seed("aaaaaaaaaaa");
+        var removed = Seed("bbbbbbbbbbb", v => (v.Status, v.FileRemovedAt) = (Avalonia.Models.Data.DownloadStatus.Complete, DateTime.UtcNow));
+        var downloaded = Seed("ccccccccccc", v => (v.Status, v.FilePath) = (Avalonia.Models.Data.DownloadStatus.Complete, FileNamed("c.mp4")));
+        var live = Seed("ddddddddddd", v => v.LiveStatus = VideoLiveStatus.Live);
+        var temporary = Seed("eeeeeeeeeee", v => v.IsTemporary = true);
+        Select(listed, removed, downloaded, live, temporary);
+
+        await _viewModel.DownloadTemporarilyCommand.ExecuteAsync(null);
+
+        foreach (var video in new[] { listed, removed })
+        {
+            _queue.Verify(q => q.AddToQueueAsync(video.Url, Avalonia.Models.DownloadPriority.Normal, null, null, null, false,
+                It.Is<string?>(f => f!.EndsWith(TemporaryVideos.FolderName)), new DownloadChoices(true, null, null, false, null, null, false)), Times.Once);
+        }
+
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<Avalonia.Models.DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+            It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Exactly(2));
+        _viewModel.SelectedVideos.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task OpenInBrowser_StopsAtTheLimit_AndSaysSo()
     {
         var videos = Enumerable.Range(0, LibraryViewModel.MaxOpened + 2).Select(i => Seed($"limit{i:D6}")).ToArray();

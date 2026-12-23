@@ -362,6 +362,8 @@ named `Temporary Videos` inside the download folder.
 - To put a video in it, tick **Temporary download** in Add Download, or use **Move to Temporary folder** in a
   video's menu (or **More marks** for the selected videos). Moving takes the video's file and its thumbnail,
   subtitles and `.info.json` into the folder. A video that isn't downloaded is only marked.
+- For a video in the library that isn't downloaded, choose **Download temporarily** in its menu. When the folder is
+  emptied, the file goes and the video is listed as not downloaded again.
 - **Keep (take out of Temporary)** keeps a video: it stops being temporary and its files move back to the download
   folder.
 - When Jo3ba closes, the Temporary folder is emptied: its videos leave the library and their files in the folder
@@ -652,6 +654,8 @@ The **Tools** menu in the Library header has:
   and the window says so, with **Open FFmpeg settings**, which opens Settings → Tools & updates to install FFmpeg or
   choose where it is. Back in Tidy files, the option turns on by itself. If ffprobe goes missing before a scan, the
   result says the check was skipped.
+  To tidy one source, right-click a channel, playlist or library folder and choose **Tidy files…**. Only that source's
+  own videos and files are changed. It can also remove videos without a web address.
 - **Rename files to the file-name format…**: files downloaded before you changed the file-name format keep their old
   names; this gives them the names the format gives them now. It is also in a channel's or playlist's menu in the
   Library's sidebar, for only its videos. Each new name comes from the video's saved details (its `.info.json`, or
@@ -856,7 +860,7 @@ A check pinned to one Proton connection stays on that connection. It never switc
 
 ### Don't check, don't download
 
-A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have three switches,
+A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have four switches,
 and a channel's **Details** has them as check boxes. A row with a switch on shows a **Don't check** or **Don't
 download** label.
 
@@ -869,6 +873,9 @@ download** label.
 - **Always simulate**: every download of its videos only fetches the details, also one you start yourself. No file is
   saved, and the queue shows **Checked only** with the reason. Library folders and single videos have it too, under
   **Download options…** in their menu. Clips and livestream recordings still download.
+- **Don't add videos to the library**: its videos are downloaded as files only. Checks that download nothing skip it.
+  Choose **Download pending videos** in its menu to get the files. Turning it on turns off the three switches above, and
+  turning one of those on turns it off. A library folder has it under **Download options…**, for everything inside.
 
 To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
 the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
@@ -1164,7 +1171,8 @@ All in **Settings → Library & storage**.
 ### Export and import
 
 - **Export Data** saves the library as a JSON backup (channels, playlists, videos, marks, tags, folders, rules and
-  schedules, never site logins), a CSV spreadsheet or a plain list of URLs.
+  schedules, never site logins), a CSV spreadsheet or a plain list of URLs. **Settings → Library & storage** chooses
+  whether the CSV uses commas or vertical bars. Imports recognise either one.
 - **Import Data…** reads a JSON export. Choose **Skip existing**, **Update existing** or **Replace** for what is
   already in the library. The library is backed up first.
 

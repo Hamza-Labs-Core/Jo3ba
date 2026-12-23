@@ -65,6 +65,7 @@ public partial class TartubeImportService
                     DontCheck = node.DontCheck,
                     DontDownload = node.DontDownload,
                     AlwaysSimulate = node.AlwaysSimulate,
+                    DontAddVideos = node.DontAddVideos,
                     CreatedAt = DateTime.UtcNow
                 };
                 _dbContext.Folders.Add(folder);

@@ -652,6 +652,33 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
         found.Should().HaveCount(3);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASourceThatAddsNoVideos_ShouldDownloadEachVideoFromItsOwnAddress_AndOpenItsLists(bool playlist)
+    {
+        var id = await AddArtistAsync(playlist);
+        var listed = (await CheckAsync(id, playlist)).Found.Select(v => v.Url).ToList();
+        await using (var context = _factory.CreateDbContext())
+        {
+            await context.PlaylistVideos.ExecuteDeleteAsync();
+            await context.Videos.ExecuteDeleteAsync();
+            await context.Channels.ExecuteUpdateAsync(s => s.SetProperty(x => x.DontAddVideos, true));
+            await context.Playlists.ExecuteUpdateAsync(s => s.SetProperty(x => x.DontAddVideos, true));
+        }
+
+        var (found, _) = await CheckAsync(id, playlist);
+
+        listed.Should().HaveCountGreaterThan(3).And.OnlyContain(url => !url.Contains("youtube.com"));
+        found.Select(v => v.Url).Should().Equal(listed);
+        found.Should().OnlyContain(v => v.Unlisted != null);
+        (await StoredAsync()).Should().BeEmpty();
+
+        // One that was downloaded is known again, also when yt-dlp adds something else to its address
+        await _videos.AddUnlistedDownloadAsync(listed[0] + Smuggle + "%7B%22a%22%3A+1%7D", found[0].Unlisted!);
+        (await CheckAsync(id, playlist)).Found.Select(v => v.Url).Should().Equal(listed.Skip(1));
+    }
+
     [Fact]
     public async Task ACancelledCheck_ShouldNotReadTheNextList()
     {

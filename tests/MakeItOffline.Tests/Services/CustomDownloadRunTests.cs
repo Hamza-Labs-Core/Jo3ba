@@ -323,6 +323,86 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
         second.LeftOut.Should().Be(1);
     }
 
+    // ===== A channel that adds no videos to the library =====
+
+    /// <summary>The channel lists an ordinary video, an ended stream and a stream that is live, none with a library row.</summary>
+    private async Task<IChannelCheckRunner> AddNoVideosAsync()
+    {
+        await _subscriptions.SetChannelDontAddVideosAsync(_channel.Id, true);
+        _site[_channel.Url] = new VideoData
+        {
+            Title = "One",
+            Entries =
+            [
+                new VideoData { ID = "ordinary001", Title = "Ordinary" },
+                new VideoData { ID = "waslive0001", Title = "Ended", LiveStatus = LiveStatus.WasLive },
+                new VideoData { ID = "livenow0001", Title = "Live", LiveStatus = LiveStatus.IsLive }
+            ]
+        };
+        _ytDlp.FetchHandler = (url, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], _site[url.StartsWith(_channel.Url) ? _channel.Url : url]));
+        var checks = new Mock<IChannelCheckRunner>();
+        checks.Setup(c => c.CheckChannelAsync(_channel.Id, CheckTrigger.UserDownload, It.IsAny<CancellationToken>())).Returns(async () =>
+            new ChannelCheckRun(new OperationHistoryEntry { VpnRoute = VpnRoutes.Direct }, await _subscriptions.CheckChannelForNewVideosStreamingAsync(_channel.Id, _ => { })));
+        checks.Setup(c => c.CheckChannelAsync(_channel.Id, CheckTrigger.UserDownload, It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>())).Returns(async () =>
+            new ChannelCheckRun(new OperationHistoryEntry { VpnRoute = VpnRoutes.Direct }, await _subscriptions.CheckChannelForNewVideosStreamingAsync(_channel.Id, _ => { })));
+        return checks.Object;
+    }
+
+    [Theory]
+    [InlineData(CustomDownloadLivestreams.All, "ordinary001,waslive0001", 0)]
+    [InlineData(CustomDownloadLivestreams.Only, "waslive0001", 1)]
+    [InlineData(CustomDownloadLivestreams.OnlyFinished, "waslive0001", 1)]
+    [InlineData(CustomDownloadLivestreams.OnlyBroadcasting, "", 2)]
+    [InlineData(CustomDownloadLivestreams.Skip, "ordinary001", 1)]
+    [InlineData(CustomDownloadLivestreams.SkipFinished, "ordinary001", 1)]
+    public async Task AChannelThatAddsNoVideos_ShouldQueueOnlyWhatTheFiltersTake(CustomDownloadLivestreams choice, string queued, int leftOut)
+    {
+        var checks = await AddNoVideosAsync();
+
+        var outcome = await Runner(checks).RunAsync(Set(choice), CustomDownloadTargets.Channel(_channel.Id));
+
+        _queue.QueueItems.Select(q => q.Url).Should().BeEquivalentTo(queued.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Url));
+        _queue.QueueItems.Where(q => !q.SkipLibrary || q.Unlisted == null || q.CustomDownloadId == null).Should().BeEmpty();
+        outcome.LeftOut.Should().Be(leftOut);
+        (await _factory.CreateDbContext().Videos.CountAsync()).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVideoWithoutALibraryRow_ShouldNotBeLookedAtAgain_BeforeADay(bool limited)
+    {
+        var checks = await AddNoVideosAsync();
+        _site[Url("ordinary001")] = new VideoData { Title = "No subtitles", LiveStatus = LiveStatus.NotLive };
+        var set = Set(CustomDownloadLivestreams.Skip, subtitles: true);
+        async Task<CustomDownloadOutcome> Again(CustomDownload which)
+        {
+            var run = new LimitedRun(limited ? new BatchLimits(MaxVideos: 5) : BatchLimits.None, downloads: true);
+            var outcome = await Runner(checks).RunAsync(which, CustomDownloadTargets.Channel(_channel.Id), options: new CustomDownloadRunOptions { Run = run });
+            await run.CompleteAsync();
+            return outcome;
+        }
+
+        (await Again(set)).Queued.Should().Be(1, "nothing is known of it yet");
+        await DownloadQueuedAsync();
+
+        var soon = await Again(set);
+        soon.Queued.Should().Be(0);
+        soon.LeftOut.Should().Be(2, "the ended stream, and the video without subtitles");
+        (await Again(Set(CustomDownloadLivestreams.Skip, subtitles: true))).Queued.Should().Be(1, "another set has not looked at it");
+        await _queue.RemoveEndedAsync(Url("ordinary001"));
+        foreach (var item in _queue.QueueItems.ToList())
+            await _queue.RemoveFromQueueAsync(item.QueueId);
+
+        await using (var db = _factory.CreateDbContext())
+        {
+            var at = DateTime.UtcNow - TimeSpan.FromHours(25);
+            (await db.UnlistedLeftOuts.ExecuteUpdateAsync(s => s.SetProperty(m => m.LeftOutAt, at))).Should().Be(1);
+        }
+
+        (await Again(set)).Queued.Should().Be(1, "subtitles can be added later");
+    }
+
     private async Task AgeLeftOutAsync(TimeSpan age)
     {
         await using var db = _factory.CreateDbContext();

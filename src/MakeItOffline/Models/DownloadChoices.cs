@@ -21,9 +21,12 @@ public sealed record DownloadChoices(
     string? CustomDownloadId = null,
     bool IsRedownload = false)
 {
+    /// <summary>The channel or playlist that adds no videos to the library, so the download is only saved to disk; not picked by the user.</summary>
+    public UnlistedSource? Unlisted { get; init; }
+
     /// <summary>Nothing picked: the download follows its profile and Settings.</summary>
     public static readonly DownloadChoices None = new();
 
     public bool IsEmpty => !IsTemporary && string.IsNullOrWhiteSpace(FormatSelector) && string.IsNullOrWhiteSpace(SubtitleLanguages) &&
-                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId) && !IsRedownload;
+                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId) && !IsRedownload && Unlisted == null;
 }

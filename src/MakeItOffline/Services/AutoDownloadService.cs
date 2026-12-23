@@ -54,8 +54,7 @@ public class AutoDownloadService
             var list = videos.Where(v => !v.SkipAutomaticDownload).ToList();
             if (_rules != null && list.Count > 0)
             {
-                var applied = await _rules.ApplyToFoundVideosAsync(list,
-                    await _playlistRepository.GetPlaylistIdsOfVideosAsync(list.Select(v => v.Id).ToList()));
+                var applied = await ApplyRulesAsync(_rules, list);
                 foreach (var note in applied.Notes)
                     _logger.LogInformation("Auto-download: {Note}", note);
                 foreach (var skipped in applied.Skipped)
@@ -72,12 +71,12 @@ public class AutoDownloadService
                     var priority = (Models.DownloadPriority)(int)match.Rule.GetActions().Priority;
                     if (batch != null)
                     {
-                        batch.Add(new PendingDownload(match.Video.Url, route, null, priority));
+                        batch.Add(new PendingDownload(match.Video.Url, route, null, priority) { Unlisted = match.Video.Unlisted });
                         continue;
                     }
 
                     // The rules counted the match when they judged the video
-                    await _downloadQueue.AddToQueueAsync(match.Video.Url, priority, route);
+                    await QueueAsync(match.Video, priority, route);
                     queuedCount++;
                 }
             }
@@ -102,11 +101,11 @@ public class AutoDownloadService
                 {
                     if (batch != null)
                     {
-                        batch.Add(new PendingDownload(video.Url, route, null));
+                        batch.Add(new PendingDownload(video.Url, route, null) { Unlisted = video.Unlisted });
                         continue;
                     }
 
-                    await _downloadQueue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, route);
+                    await QueueAsync(video, Models.DownloadPriority.Normal, route);
                     queuedCount++;
                 }
             }
@@ -129,6 +128,27 @@ public class AutoDownloadService
         return queuedCount;
     }
 
+    private Task QueueAsync(Video video, Models.DownloadPriority priority, string? route) => video.Unlisted == null
+        ? _downloadQueue.AddToQueueAsync(video.Url, priority, route)
+        : _downloadQueue.AddToQueueAsync(video.Url, priority, route, null, null, true, null, new DownloadChoices { Unlisted = video.Unlisted });
+
+    /// <summary>Judges the rules. Videos without a library row have no ID to look their playlist up with, so each source is judged by itself.</summary>
+    private async Task<FoundVideoRules> ApplyRulesAsync(IDownloadRuleService rules, List<Video> videos)
+    {
+        var listed = videos.Where(v => v.Unlisted == null).ToList();
+        var applied = await rules.ApplyToFoundVideosAsync(listed,
+            await _playlistRepository.GetPlaylistIdsOfVideosAsync(listed.Select(v => v.Id).ToList()));
+        foreach (var source in videos.Where(v => v.Unlisted != null).GroupBy(v => (v.Unlisted!.ChannelId, v.Unlisted.PlaylistId)))
+        {
+            var more = await rules.ApplyToFoundVideosAsync(source.ToList(), source.Key.ChannelId, source.Key.PlaylistId);
+            applied.Notes.AddRange(more.Notes);
+            applied.Skipped.AddRange(more.Skipped);
+            applied.ToDownload.AddRange(more.ToDownload);
+        }
+
+        return applied;
+    }
+
     /// <summary>
     /// Check if a video should be auto-downloaded based on its channel/playlist settings
     /// </summary>
@@ -148,6 +168,12 @@ public class AutoDownloadService
             {
                 return (true, channel.VpnRoute);
             }
+        }
+
+        if (video.Unlisted?.PlaylistId is int unlistedId)
+        {
+            var from = await _playlistRepository.GetByIdAsync(unlistedId);
+            return (from is { IsSubscribed: true, AutoDownload: true, DontDownload: false }, from?.VpnRoute);
         }
 
         var playlist = await _playlistRepository.GetAutoDownloadPlaylistForVideoAsync(video.Id);
