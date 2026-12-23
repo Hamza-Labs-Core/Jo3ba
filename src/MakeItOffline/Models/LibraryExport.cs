@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -58,6 +59,34 @@ public class LibraryExport
 
     /// <summary>Scheduled downloads. Since 2.0.</summary>
     public List<ExportScheduledDownload> ScheduledDownloads { get; set; } = new();
+
+    /// <summary>
+    /// Read from a list (CSV, plain text or Tartube's export) that holds little more than names and addresses: what
+    /// the library already has is only added to.
+    /// </summary>
+    [JsonIgnore]
+    public bool NamesOnly { get; set; }
+
+    /// <summary>Only a part of the file was chosen: a schedule the library has keeps its other targets.</summary>
+    [JsonIgnore]
+    public bool IsPart { get; set; }
+
+    /// <summary>Videos such a list names without an address or a file; they cannot be imported.</summary>
+    [JsonIgnore]
+    public int VideosWithoutAddress { get; set; }
+
+    /// <summary>Sets the counts of <see cref="Metadata"/> to what is here.</summary>
+    internal void CountItems()
+    {
+        Metadata.VideoCount = Videos.Count;
+        Metadata.ChannelCount = Channels.Count;
+        Metadata.PlaylistCount = Playlists.Count;
+        Metadata.TagCount = Tags.Count;
+        Metadata.CollectionCount = Collections.Count;
+        Metadata.FolderCount = Folders.Count;
+        Metadata.DownloadRuleCount = DownloadRules.Count;
+        Metadata.ScheduledDownloadCount = ScheduledDownloads.Count;
+    }
 }
 
 /// <summary>
@@ -115,6 +144,14 @@ public class ExportMetadata
     /// Optional description/notes about the export
     /// </summary>
     public string? Description { get; set; }
+
+    /// <summary>The program a list or a Tartube export comes from; null for this format.</summary>
+    [JsonIgnore]
+    public string? Source { get; set; }
+
+    /// <summary>The library folders, channels and playlists of the file, to choose from when importing.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Services.Import.ImportItem> Items { get; set; } = [];
 }
 
 /// <summary>
@@ -132,6 +169,9 @@ public class ExportVideo
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
     public string? FilePath { get; set; }
+
+    /// <summary>The file on disk of a video marked as not downloaded (<see cref="Video.UnlinkedFilePath"/>).</summary>
+    public string? UnlinkedFilePath { get; set; }
     public string? PartialFilePath { get; set; }
     public long? FileSizeBytes { get; set; }
     public TimeSpan? Duration { get; set; }
@@ -150,7 +190,17 @@ public class ExportVideo
     public Data.DownloadStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
+
+    /// <summary>When Jo3ba got a file that was downloaded earlier (<see cref="Video.FileAddedAt"/>).</summary>
+    public DateTime? FileAddedAt { get; set; }
+
+    /// <summary>When Tartube's marks were taken over (<see cref="Video.TartubeMarksAt"/>).</summary>
+    public DateTime? TartubeMarksAt { get; set; }
+
+    /// <summary>When it was marked as not downloaded (<see cref="Video.MarkedNotDownloadedAt"/>).</summary>
+    public DateTime? MarkedNotDownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? WarningMessage { get; set; }
     public bool IsFavorite { get; set; }
     public DateTime? FavoriteChangedAt { get; set; }
 
@@ -170,6 +220,48 @@ public class ExportVideo
     public bool IsBookmarked { get; set; }
     public DateTime? BookmarkedAt { get; set; }
 
+    /// <summary>The timestamps and slices saved for the video, as JSON (<see cref="Video.Timestamps"/>).</summary>
+    public string? Timestamps { get; set; }
+    public string? Slices { get; set; }
+
+    /// <summary>
+    /// The video a clip was cut from (its <see cref="Reference"/>); empty when that video is gone, null when this is
+    /// no clip.
+    /// </summary>
+    public string? ClipOf { get; set; }
+
+    /// <summary>Its livestream state and choices; null in files that do not hold them.</summary>
+    public ExportLivestream? Livestream { get; set; }
+
+    /// <summary>Removed online or missing on disk; null in files that do not say.</summary>
+    public bool? IsMissing { get; set; }
+    public DateTime? MissingDetectedAt { get; set; }
+    public string? MissingReason { get; set; }
+
+    /// <summary>When auto-delete removed its files.</summary>
+    public DateTime? FileRemovedAt { get; set; }
+
+    /// <summary>The VPN route its download uses.</summary>
+    public string? VpnRoute { get; set; }
+
+    /// <summary>
+    /// What playlists, collections and clips of the file call this video: its address, or for a video whose address
+    /// is not known its file (or its title).
+    /// </summary>
+    [JsonIgnore]
+    public string Reference => ReferenceOf(Url, FilePath, UnlinkedFilePath, Title);
+
+    internal const string FileReference = "file:";
+    internal const string TitleReference = "title:";
+
+    internal static string ReferenceOf(string url, string? filePath, string? unlinkedFilePath, string title)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+            return url;
+        var file = string.IsNullOrEmpty(filePath) ? unlinkedFilePath : filePath;
+        return string.IsNullOrEmpty(file) ? TitleReference + title : FileReference + file;
+    }
+
     // Foreign key references (URLs/names instead of IDs)
     public string? ChannelUrl { get; set; }
     public string? FolderPath { get; set; }
@@ -177,6 +269,21 @@ public class ExportVideo
     public List<string> TagNames { get; set; } = new();
     public List<string> CollectionNames { get; set; } = new();
     public List<string> PlaylistUrls { get; set; } = new();
+}
+
+/// <summary>The livestream state of a video and its own choices (<see cref="Video.LiveStatus"/> and what follows it).</summary>
+public class ExportLivestream
+{
+    public VideoLiveStatus Status { get; set; }
+    public DateTime? StartsAt { get; set; }
+    public DateTime? ChangedAt { get; set; }
+    public LiveRecordingState Recording { get; set; }
+    public bool IsCorrected { get; set; }
+    public bool? Alarm { get; set; }
+    public bool? Notify { get; set; }
+    public bool? Open { get; set; }
+    public bool? Record { get; set; }
+    public bool? Download { get; set; }
 }
 
 /// <summary>

@@ -443,6 +443,11 @@ channel brings its videos and its playlists; a playlist brings its videos. The c
 collections and download profiles they use, come too. Library folders, rules, schedules, settings and site logins
 do not. Importing the file twice adds nothing twice.
 
+**Settings → Import Data…** shows the library folders, channels and playlists of the file. Tick what you want, with or
+without the videos. It reads Jo3ba's JSON, CSV and address lists, and the exports Tartube makes (JSON, CSV and text). A
+list that holds only names and addresses adds to your library and replaces nothing. Importing a part adds to your
+schedules and takes nothing out of them.
+
 A library folder's menu also has **Details…** (its counts, size and length, newest videos, download history and the
 errors and warnings of the last checks of its channels and playlists, its subfolders included), **Schedule checks…**
 (a new schedule for the channels and playlists in it) and **Hide folder**. A hidden folder and its subfolders leave
@@ -908,8 +913,8 @@ download** label.
   turning one of those on turns it off. A library folder has it under **Download options…**, for everything inside.
 
 To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
-the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
-downloading".
+the log with the reason. A Tartube import keeps Tartube's "Just check, don't download", "Disable checking and
+downloading" and "Don't add videos to the database".
 
 ### Schedules
 
@@ -1046,8 +1051,19 @@ Click **Import** in the top bar (or **Import Tartube library** on the welcome sc
    folders). Set **Tartube Downloads Folder** so the app can find the downloaded files.
 3. Click **Start Import**. You can hide the window; progress shows in the main window.
 
-Files on disk are not moved. Videos waiting in Tartube are not queued for download. A Tartube import never turns on
-auto-delete.
+Files on disk are not moved. Jo3ba looks for them in the folder of the chosen `tartube.db`; change **Tartube Downloads
+Folder** if they are somewhere else. A video goes in every playlist that holds it, in Tartube's order. Videos waiting in
+Tartube are not queued for download.
+
+A Tartube import never turns on auto-delete. If you use auto-delete, the days of imported videos count from the import,
+not from the day Tartube downloaded them. Videos imported with an older version of Jo3ba count this way after you import
+once more.
+
+You can import the same database again. It adds what is new, finds files that were missing and corrects wrong links.
+Tartube's marks are taken over once per video, so marks you change in Jo3ba stay as they are. A video you removed from
+the library comes back with another import.
+
+If Jo3ba can't read an item of the database, it skips it and names it in the result. The rest is imported.
 
 **Python 3 is needed for `tartube.db`.** Tartube stores its database in a Python format. The app converts it with
 its script `tools/convert_tartube_db.py`, which it runs with `python3`, or `python` if `python3` is not found. One

@@ -85,28 +85,29 @@ public class LiveStatusTextTests
     }
 
     [Theory]
-    [InlineData(0, VideoLiveStatus.NotLive)]
-    [InlineData(1, VideoLiveStatus.Upcoming)]
-    [InlineData(2, VideoLiveStatus.Live)]
-    [InlineData(3, VideoLiveStatus.WasLive)]
-    [InlineData(null, VideoLiveStatus.NotLive)]
-    public void TartubeLiveMode_ShouldMapToTheLiveStatus(int? liveMode, VideoLiveStatus expected)
+    [InlineData(0, false, VideoLiveStatus.NotLive)]
+    [InlineData(1, false, VideoLiveStatus.Upcoming)]
+    [InlineData(2, false, VideoLiveStatus.Live)]
+    [InlineData(0, true, VideoLiveStatus.WasLive)]
+    [InlineData(null, null, VideoLiveStatus.NotLive)]
+    public void TartubeLiveMode_ShouldMapToTheLiveStatus(int? liveMode, bool? wasLive, VideoLiveStatus expected)
     {
-        TartubeDataMapper.MapLiveStatus(liveMode).Should().Be(expected);
+        TartubeDataMapper.MapLiveStatus(liveMode, wasLive).Should().Be(expected);
     }
 
     [Theory]
-    [InlineData(1, VideoLiveStatus.Upcoming)]
-    [InlineData(2, VideoLiveStatus.Live)]
-    [InlineData(3, VideoLiveStatus.WasLive)]
-    public void TartubeImport_ShouldStoreTheLiveStatusAndNoError(int liveMode, VideoLiveStatus expected)
+    [InlineData(1, false, VideoLiveStatus.Upcoming)]
+    [InlineData(2, false, VideoLiveStatus.Live)]
+    [InlineData(0, true, VideoLiveStatus.WasLive)]
+    public void TartubeImport_ShouldStoreTheLiveStatusAndNoError(int liveMode, bool wasLive, VideoLiveStatus expected)
     {
         var source = new MakeItOffline.Avalonia.Models.Import.TartubeMediaObject
         {
             Type = "video",
             Name = "A stream",
             Source = "https://www.youtube.com/watch?v=stream00001",
-            LiveMode = liveMode
+            LiveMode = liveMode,
+            WasLiveFlag = wasLive
         };
 
         var video = new TartubeDataMapper().MapVideo(source, null);

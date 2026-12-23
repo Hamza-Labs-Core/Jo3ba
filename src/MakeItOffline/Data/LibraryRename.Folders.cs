@@ -240,12 +240,14 @@ public sealed partial class LibraryRename
 
         var videos = await context.Videos
             .Where(v => EF.Functions.Like(v.FilePath!, like, esc) || EF.Functions.Like(v.PartialFilePath!, like, esc)
+                        || EF.Functions.Like(v.UnlinkedFilePath!, like, esc)
                         || EF.Functions.Like(v.ThumbnailFilePath!, like, esc) || EF.Functions.Like(v.InfoJsonPath!, like, esc)
                         || EF.Functions.Like(v.ArchivePath!, like, esc) || EF.Functions.Like(v.SeparateFiles!, like, esc))
             .ToListAsync(cancellationToken);
         foreach (var video in videos)
         {
             video.FilePath = Move(video.FilePath);
+            video.UnlinkedFilePath = Move(video.UnlinkedFilePath);
             video.PartialFilePath = Move(video.PartialFilePath);
             video.ThumbnailFilePath = Move(video.ThumbnailFilePath);
             video.InfoJsonPath = Move(video.InfoJsonPath);

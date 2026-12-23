@@ -50,7 +50,35 @@ public class Video
 
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
-    public string? FilePath { get; set; }
+    private string? _filePath;
+
+    /// <summary>The downloaded file; null when the video is not downloaded. A new file replaces <see cref="UnlinkedFilePath"/>.</summary>
+    public string? FilePath
+    {
+        get => _filePath;
+        set
+        {
+            _filePath = value;
+            // A temporary download goes again, and leaves the entry as it was
+            if (string.IsNullOrEmpty(value) || TemporaryEntry != TemporaryEntry.None)
+                return;
+            UnlinkedFilePath = null;
+            MarkedNotDownloadedAt = null;
+        }
+    }
+
+    /// <summary>
+    /// The file the video had when it was marked as not downloaded: it stays on disk, and marking the video as
+    /// downloaded links it again. Null otherwise. Added by SchemaRepair.
+    /// </summary>
+    public string? UnlinkedFilePath { get; set; }
+
+    /// <summary>
+    /// When the video was marked as not downloaded, until it has a file or is marked as downloaded: yt-dlp's archive
+    /// still lists it, and its next download must not be skipped for that. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? MarkedNotDownloadedAt { get; set; }
+
     public string? PartialFilePath { get; set; }  // Path to .part file for resume capability
     public long? FileSizeBytes { get; set; }
     private TimeSpan? _duration;
@@ -125,6 +153,17 @@ public class Video
     /// view shows it like Tartube's Recent Videos folder does.</summary>
     public DateTime? FoundAt { get; set; }
 
+    /// <summary>
+    /// When Jo3ba got a file that was downloaded earlier (<see cref="DownloadedAt"/>), as an import does: auto-delete
+    /// counts from here, never from the old date. Null when both are the same. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? FileAddedAt { get; set; }
+
+    /// <summary>
+    /// When Tartube's marks were taken over. Another import leaves the marks alone, so one that was taken off in Jo3ba
+    /// does not come back. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? TartubeMarksAt { get; set; }
     public string? ErrorMessage { get; set; }
 
     /// <summary>

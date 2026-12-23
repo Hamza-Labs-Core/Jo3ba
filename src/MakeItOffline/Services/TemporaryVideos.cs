@@ -210,6 +210,8 @@ public sealed partial class TemporaryVideos
 
                 video.IsTemporary = temporary;
                 video.TemporaryEntry = TemporaryEntry.None;
+                // Its file from now on, in place of one it had when it was marked as not downloaded
+                video.FilePath = video.FilePath;
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 moved++;
                 _logger.LogInformation("VideoId={VideoId} ({Title}) is {State}; files moved: {Moved}",

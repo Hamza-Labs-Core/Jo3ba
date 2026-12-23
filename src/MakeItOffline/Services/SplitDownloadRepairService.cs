@@ -1168,6 +1168,7 @@ public sealed partial class SplitDownloadRepairService
             matched.ErrorMessage = null;
             matched.PartialFilePath = null;
             matched.DownloadedAt ??= DateTime.UtcNow;
+            matched.FileAddedAt = DateTime.UtcNow;
 
             await context.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Linked merged file to library video {VideoId} ({Title}): {OutputPath}",

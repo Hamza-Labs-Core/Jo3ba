@@ -458,4 +458,20 @@ public sealed class FileScannerKnownVideosTests : IDisposable
         var videos = (await VideosAsync()).ToDictionary(v => v.Title, v => v.ChannelId);
         videos.Should().BeEquivalentTo(new Dictionary<string, int?> { ["Of main"] = main.Id, ["Single"] = null });
     }
+
+    [Fact]
+    public async Task TheFileOfAMarkedVideo_ShouldNotGoToAnotherVideo()
+    {
+        var file = Write("Talk.mp4");
+        _context.Videos.AddRange(
+            new Video { Title = "Talk", Url = "https://example.com/other", Status = DownloadStatus.Queued },
+            new Video { Title = "Marked", Url = TalkUrl, Status = DownloadStatus.Queued, UnlinkedFilePath = file });
+        await _context.SaveChangesAsync();
+
+        await ScanAsync();
+
+        await using var check = _factory.CreateDbContext();
+        (await check.Videos.SingleAsync(v => v.Title == "Talk")).FilePath.Should().BeNull();
+        (await check.Videos.CountAsync()).Should().Be(2, "and it is no new video either");
+    }
 }

@@ -336,11 +336,11 @@ public sealed class AutoDeleteService : IAutoDeleteService
             // A file another library video still uses (the same download listed twice) is never deleted
             var usedElsewhere = (await context.Videos.AsNoTracking()
                     .Where(v => v.FileRemovedAt == null && !candidateIds.Contains(v.Id))
-                    .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.SeparateFiles })
+                    .Select(v => new { v.FilePath, v.UnlinkedFilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.SeparateFiles })
                     .ToListAsync(cancellationToken))
-                .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
-                .Where(p => !string.IsNullOrEmpty(p))
-                .Select(p => Path.GetFullPath(p!))
+                .SelectMany(v => new[] { v.FilePath, v.UnlinkedFilePath, v.ThumbnailFilePath, v.InfoJsonPath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
+                .Select(FullPath)
+                .OfType<string>()
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var lines = new List<string>();
@@ -434,8 +434,9 @@ public sealed class AutoDeleteService : IAutoDeleteService
         var query = context.Videos
             .Where(v => v.Status == DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null && !v.IsArchived);
         query = rules.CountFromUploadDate
-            ? query.Where(v => v.UploadDate != null ? v.UploadDate < cutoff : v.DownloadedAt != null && v.DownloadedAt < cutoff)
-            : query.Where(v => v.DownloadedAt != null && v.DownloadedAt < cutoff);
+            ? query.Where(v => v.UploadDate != null ? v.UploadDate < cutoff
+                : v.DownloadedAt != null && v.DownloadedAt < cutoff && (v.FileAddedAt == null || v.FileAddedAt < cutoff))
+            : query.Where(v => v.DownloadedAt != null && v.DownloadedAt < cutoff && (v.FileAddedAt == null || v.FileAddedAt < cutoff));
         query = query
             .Where(v => (v.ChannelId != null && channelIds.Contains(v.ChannelId.Value))
                         || (v.FolderId != null && folderIds.Contains(v.FolderId.Value))
@@ -504,16 +505,8 @@ public sealed class AutoDeleteService : IAutoDeleteService
     private FileOutcome DeleteFiles(Video video, HashSet<string> usedElsewhere)
     {
         var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var path = video.FilePath!;
-        string full;
-        try
-        {
-            full = Path.GetFullPath(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return new FileOutcome($"its path is not valid ({ex.Message})", 0, removed);
-        }
+        if (FullPath(video.FilePath) is not { } full)
+            return new FileOutcome("its path is not valid", 0, removed);
 
         // A disconnected drive or share is not "missing files": leave the video alone
         var root = DiskSpace.RootOf(full);
@@ -531,18 +524,8 @@ public sealed class AutoDeleteService : IAutoDeleteService
                      .Concat(video.SubtitleFiles.Select(s => s.FilePath))
                      .Concat(Data.SeparateFiles.Read(video.SeparateFiles)))
         {
-            if (string.IsNullOrWhiteSpace(recorded))
-                continue;
-            try
-            {
-                var recordedFull = Path.GetFullPath(recorded);
-                if (File.Exists(recordedFull) && Data.MisplacedVideoMover.IsCompanionExtension(recordedFull))
-                    files.Add(recordedFull);
-            }
-            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-            {
-                _logger.LogDebug("Auto-delete ignores a bad recorded path {Path}: {Error}", recorded, ex.Message);
-            }
+            if (FullPath(recorded) is { } recordedFull && File.Exists(recordedFull) && Data.MisplacedVideoMover.IsCompanionExtension(recordedFull))
+                files.Add(recordedFull);
         }
 
         long bytes = 0;
@@ -578,12 +561,15 @@ public sealed class AutoDeleteService : IAutoDeleteService
         foreach (var recorded in new[] { video.ThumbnailFilePath, video.InfoJsonPath }.Concat(video.SubtitleFiles.Select(s => s.FilePath))
                      .Concat(Data.SeparateFiles.Read(video.SeparateFiles)))
         {
-            if (!string.IsNullOrWhiteSpace(recorded) && removed.Contains(Path.GetFullPath(recorded)))
-                removed.Add(recorded);
+            if (FullPath(recorded) is { } recordedFull && removed.Contains(recordedFull))
+                removed.Add(recorded!);
         }
 
         return new FileOutcome(null, bytes, removed);
     }
+
+    /// <summary>A path of the library: one that is not a full path is in the download folder.</summary>
+    private string? FullPath(string? stored) => LibraryVideoRemover.FullPath(stored, _settings().DownloadFolder);
 
     private static AutoDeleteCandidate ToCandidate(AutoDeleteMatch m) =>
         new(m.Video.Id, m.Video.Title, m.Video.FilePath!, m.Video.FileSizeBytes ?? 0, m.Video.DownloadedAt ?? DateTime.MinValue,

@@ -122,7 +122,7 @@ public static class LibraryFolderExport
         var videos = full.Videos
             .Where(v => filedHere(v)
                         || (v.ChannelUrl != null && channelUrls.Contains(v.ChannelUrl))
-                        || playlistVideoUrls.Contains(v.Url))
+                        || playlistVideoUrls.Contains(v.Reference))
             .ToList();
         foreach (var video in videos.Where(v => !keepFolderPath(v.FolderPath)))
             video.FolderPath = null; // filed in another folder: that folder is not part of this export
@@ -141,7 +141,7 @@ public static class LibraryFolderExport
             channels.Add(channel);
         }
 
-        var videoUrls = new HashSet<string>(videos.Select(v => v.Url), StringComparer.Ordinal);
+        var videoUrls = new HashSet<string>(videos.Select(v => v.Reference), StringComparer.Ordinal);
         var tagNames = new HashSet<string>(videos.SelectMany(v => v.TagNames), StringComparer.OrdinalIgnoreCase);
         var collections = full.Collections
             .Where(c => c.VideoUrls.Any(videoUrls.Contains))

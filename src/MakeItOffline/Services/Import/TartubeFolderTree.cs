@@ -138,7 +138,7 @@ public sealed class TartubeFolderTree
                         DontCheck = item.DownloadDisabled == true,
                         DontDownload = item.DownloadDisabled == true || item.DlSimFlag == true,
                         AlwaysSimulate = item.DlSimFlag == true,
-                        DontAddVideos = item.DlNoDbFlag == true
+                        DontAddVideos = item.DontAddVideos
                     });
                     parentForChildren = item.DbId;
                 }

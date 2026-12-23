@@ -83,9 +83,10 @@ public interface IPlaylistRepository
     Task<IReadOnlyDictionary<int, int>> GetVideoCountsAsync();
 
     /// <summary>
-    /// Store that the videos belong to the playlist. Links that already exist are left alone.
+    /// Store that the videos belong to the playlist, after the ones it has. Links that already exist are left alone.
+    /// Returns how many were added.
     /// </summary>
-    Task AddVideosAsync(int playlistId, IEnumerable<int> videoIds);
+    Task<int> AddVideosAsync(int playlistId, IEnumerable<int> videoIds);
 
     /// <summary>
     /// Puts the playlist in the order a check read it from its start. Videos the check did not read keep their order and
