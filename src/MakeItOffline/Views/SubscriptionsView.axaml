@@ -1283,7 +1283,8 @@
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsAddSubscriptionDialogOpen}"
                Background="{DynamicResource OverlayBackgroundBrush}">
             <Border Classes="Dialog" Width="680">
-                <StackPanel Spacing="15">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="15" Margin="0,0,14,0">
                     <TextBlock Text="{DynamicResource Loc.Subscriptions.AddSubscription}" FontSize="20" FontWeight="Bold" />
 
                     <TextBox AutomationProperties.Name="URL" Text="{Binding NewSubscriptionUrl}" Watermark="{DynamicResource Loc.Subscriptions.OneChannelOrPlaylistURL}"
@@ -1394,6 +1395,7 @@
                                 IsVisible="{Binding CanAddSubscription}" />
                     </StackPanel>
                 </StackPanel>
+                </ScrollViewer>
             </Border>
         </Panel>
 

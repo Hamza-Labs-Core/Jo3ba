@@ -24,6 +24,15 @@ public partial class SubscriptionsViewModel
     private async Task<IReadOnlyList<Folder>> ReadLibraryFoldersAsync() =>
         _folderRepository == null ? [] : (await _folderRepository.GetAllAsync() ?? []).ToList();
 
+    partial void OnSelectedTabIndexChanged(int value) => _ = RefreshFoldersInUseAsync();
+
+    /// <summary>
+    /// Reads the rows again when library folders are on the screen or ticked: folders are made, and channels put into
+    /// them, in the Library.
+    /// </summary>
+    internal Task RefreshFoldersInUseAsync() =>
+        SelectedTabIndex == FoldersTab || LibraryFolderRows.Any(f => f.IsCheckedForRun) ? LoadSubscriptionsAsync() : Task.CompletedTask;
+
     /// <summary>Shows the library folders, and what is in each now; a ticked one stays ticked.</summary>
     private void ReplaceFolderRows(IReadOnlyList<Folder> folders)
     {

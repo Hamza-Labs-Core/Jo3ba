@@ -1706,6 +1706,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         CurrentView = "Subscriptions";
         CurrentContentViewModel = _subscriptionsViewModel;
+        _ = _subscriptionsViewModel.RefreshFoldersInUseAsync();
     }
 
     /// <summary>Playlists live in Subscriptions, on their own tab.</summary>

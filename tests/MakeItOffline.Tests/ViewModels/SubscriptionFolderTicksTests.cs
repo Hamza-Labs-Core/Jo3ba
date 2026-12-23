@@ -89,6 +89,19 @@ public class SubscriptionFolderTicksTests
     }
 
     [Fact]
+    public void AFolderMadeInTheLibrary_ShouldShowWhenTheFoldersTabOpens()
+    {
+        var vm = Create();
+        _folders.Setup(f => f.GetAllAsync()).ReturnsAsync(() => [new Folder { Id = 20, Name = "New" }]);
+
+        vm.SelectedTabIndex = SubscriptionsViewModel.PlaylistsTab;
+        vm.LibraryFolderRows.Should().HaveCount(3, "nothing is read again for the other tabs");
+        vm.SelectedTabIndex = SubscriptionsViewModel.FoldersTab;
+
+        vm.LibraryFolderRows.Should().ContainSingle().Which.Name.Should().Be("New");
+    }
+
+    [Fact]
     public async Task CheckSelected_WithAnEmptyFolder_ShouldSaySo()
     {
         var vm = Create();
