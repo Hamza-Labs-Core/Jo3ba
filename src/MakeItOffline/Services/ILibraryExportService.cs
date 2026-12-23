@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Services.Import;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -63,9 +64,9 @@ public interface ILibraryExportService
         IReadOnlyCollection<int> playlistIds, Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Import a library from a JSON file
+    /// Import a library from an export: this app's JSON, CSV or address list, or an export of Tartube (JSON, CSV or text)
     /// </summary>
-    /// <param name="filePath">Path to the export JSON file</param>
+    /// <param name="filePath">Path to the export file</param>
     /// <param name="mergeStrategy">Strategy for handling conflicts with existing data</param>
     /// <param name="importSettings">Whether to import application settings</param>
     /// <param name="cancellationToken">Cancellation token</param>
@@ -74,6 +75,17 @@ public interface ILibraryExportService
         string filePath,
         ImportMergeStrategy mergeStrategy = ImportMergeStrategy.Skip,
         bool importSettings = false,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Import only what was chosen of a file (see <see cref="ExportMetadata.Items"/>).</summary>
+    /// <param name="filePath">Path to the export file</param>
+    /// <param name="mergeStrategy">Strategy for handling conflicts with existing data</param>
+    /// <param name="selection">The chosen library folders, channels and playlists</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    Task<ImportResult> ImportLibraryAsync(
+        string filePath,
+        ImportMergeStrategy mergeStrategy,
+        ImportSelection selection,
         CancellationToken cancellationToken = default);
 
     /// <summary>

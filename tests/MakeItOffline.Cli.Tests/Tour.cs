@@ -2395,7 +2395,8 @@ internal sealed class Tour(AppFixture app)
         var file = Path.Combine(app.Root, "tour-export.json");
         await File.WriteAllTextAsync(file, System.Text.Json.JsonSerializer.Serialize(new MakeItOffline.Avalonia.Models.LibraryExport
         {
-            Metadata = new MakeItOffline.Avalonia.Models.ExportMetadata { Version = "2.0", ExportedAt = DateTime.UtcNow }
+            Metadata = new MakeItOffline.Avalonia.Models.ExportMetadata { Version = "2.0", ExportedAt = DateTime.UtcNow },
+            Channels = [new MakeItOffline.Avalonia.Models.ExportChannel { Url = "https://www.youtube.com/@tourimport", Name = "Tour import channel" }]
         }));
         await DoAsync("click", "button:Import Data…");
         await DoAsync("wait", "button:Choose export file…");
@@ -2404,6 +2405,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "button:Choose export file…");
         await DoAsync("wait", "button:Import", "--enabled");
         await LookAsync();
+        await DoAsync("click", "button:Select none");
+        await DoAsync("set", "Videos of what is chosen", "off");
+        await DoAsync("set", "Tour import channel", "on");
+        await DoAsync("wait", "button:Import", "--enabled");
+        await DoAsync("click", "button:Select all");
         await DoAsync("click", "button:Close");
         await DoAsync("wait", "button:Choose export file…", "--gone");
     }

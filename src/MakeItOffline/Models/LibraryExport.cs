@@ -59,6 +59,30 @@ public class LibraryExport
 
     /// <summary>Scheduled downloads. Since 2.0.</summary>
     public List<ExportScheduledDownload> ScheduledDownloads { get; set; } = new();
+
+    /// <summary>
+    /// Read from a list (CSV, plain text or Tartube's export) that holds little more than names and addresses: what
+    /// the library already has is only added to.
+    /// </summary>
+    [JsonIgnore]
+    public bool NamesOnly { get; set; }
+
+    /// <summary>Videos such a list names without an address or a file; they cannot be imported.</summary>
+    [JsonIgnore]
+    public int VideosWithoutAddress { get; set; }
+
+    /// <summary>Sets the counts of <see cref="Metadata"/> to what is here.</summary>
+    internal void CountItems()
+    {
+        Metadata.VideoCount = Videos.Count;
+        Metadata.ChannelCount = Channels.Count;
+        Metadata.PlaylistCount = Playlists.Count;
+        Metadata.TagCount = Tags.Count;
+        Metadata.CollectionCount = Collections.Count;
+        Metadata.FolderCount = Folders.Count;
+        Metadata.DownloadRuleCount = DownloadRules.Count;
+        Metadata.ScheduledDownloadCount = ScheduledDownloads.Count;
+    }
 }
 
 /// <summary>
@@ -116,6 +140,14 @@ public class ExportMetadata
     /// Optional description/notes about the export
     /// </summary>
     public string? Description { get; set; }
+
+    /// <summary>The program a list or a Tartube export comes from; null for this format.</summary>
+    [JsonIgnore]
+    public string? Source { get; set; }
+
+    /// <summary>The library folders, channels and playlists of the file, to choose from when importing.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Services.Import.ImportItem> Items { get; set; } = [];
 }
 
 /// <summary>

@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using MakeItOffline.Avalonia.Models;
+using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
+
+namespace MakeItOffline.Avalonia.Services.Import;
+
+/// <summary>Reads the CSV spreadsheet and the list of addresses <see cref="LibraryTextExportFormatter"/> writes.</summary>
+internal static class LibraryListFormat
+{
+    public static LibraryExport? TryRead(string text)
+    {
+        var start = text.TrimStart();
+        if (start.StartsWith("Title,Uploader,Url,", StringComparison.OrdinalIgnoreCase))
+            return ReadCsv(start);
+        return start.StartsWith("# Channels", StringComparison.Ordinal) || start.StartsWith("# Playlists", StringComparison.Ordinal)
+               || start.StartsWith("# Videos", StringComparison.Ordinal) ? ReadAddresses(start) : null;
+    }
+
+    private static LibraryExport Create(string kind) => new()
+    {
+        Metadata = new ExportMetadata { Version = kind, ExportedAt = default, Source = "Jo3ba" },
+        NamesOnly = true
+    };
+
+    private static LibraryExport ReadAddresses(string text)
+    {
+        var export = Create("text");
+        var section = "";
+        foreach (var line in text.ReplaceLineEndings("\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))
+        {
+            if (line[0] == '#')
+                section = line.TrimStart('#', ' ');
+            else if (section == "Channels")
+                export.Channels.Add(new ExportChannel { Url = line, Name = line, IsSubscribed = true, CreatedAt = DateTime.UtcNow });
+            else if (section == "Playlists")
+                export.Playlists.Add(new ExportPlaylist { Url = line, Name = line, IsSubscribed = true, CreatedAt = DateTime.UtcNow });
+            else
+                export.Videos.Add(new ExportVideo { Url = line, Title = line, Status = DownloadStatus.Queued, CreatedAt = DateTime.UtcNow });
+        }
+
+        export.CountItems();
+        return export;
+    }
+
+    private static LibraryExport ReadCsv(string text)
+    {
+        var export = Create("CSV");
+        var rows = ReadRows(text);
+        var columns = rows[0].Select((name, index) => (name, index)).ToDictionary(c => c.name, c => c.index, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows.Skip(1))
+        {
+            string? Cell(string column) => columns.TryGetValue(column, out var i) && i < row.Count && row[i].Length > 0 ? row[i] : null;
+            bool Mark(string column) => string.Equals(Cell(column), "true", StringComparison.OrdinalIgnoreCase);
+
+            var url = Cell("Url") ?? "";
+            if (url.Length == 0 && Cell("FilePath") == null)
+            {
+                export.VideosWithoutAddress++;
+                continue;
+            }
+
+            export.Videos.Add(new ExportVideo
+            {
+                Url = url,
+                Title = Cell("Title") ?? url,
+                Uploader = Cell("Uploader"),
+                Status = Enum.TryParse<DownloadStatus>(Cell("Status"), true, out var status) ? status : DownloadStatus.Queued,
+                UploadDate = DateTime.TryParseExact(Cell("UploadDate"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null,
+                Duration = TimeSpan.TryParse(Cell("Duration"), CultureInfo.InvariantCulture, out var duration) ? duration : null,
+                FileSizeBytes = long.TryParse(Cell("FileSizeBytes"), NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size : null,
+                Format = Cell("Format"),
+                Quality = Cell("Quality"),
+                IsFavorite = Mark("IsFavorite"),
+                IsArchived = Mark("IsArchived"),
+                IsWatchLater = Mark("IsWatchLater"),
+                IsBookmarked = Mark("IsBookmarked"),
+                FolderPath = Cell("FolderPath"),
+                TagNames = Cell("Tags")?.Split("; ", StringSplitOptions.RemoveEmptyEntries).ToList() ?? [],
+                FilePath = Cell("FilePath"),
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        export.CountItems();
+        return export;
+    }
+
+    /// <summary>The rows of a CSV text; a quoted cell may hold commas, quotes (doubled) and line breaks.</summary>
+    private static List<List<string>> ReadRows(string text)
+    {
+        var rows = new List<List<string>>();
+        var row = new List<string>();
+        var cell = new StringBuilder();
+        var quoted = false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quoted && c == '"' && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                cell.Append('"');
+                i++;
+            }
+            else if (c == '"')
+                quoted = !quoted;
+            else if (!quoted && (c == ',' || c == '\n'))
+            {
+                row.Add(cell.ToString());
+                cell.Clear();
+                if (c == '\n')
+                {
+                    rows.Add(row);
+                    row = [];
+                }
+            }
+            else if (quoted || c != '\r')
+                cell.Append(c);
+        }
+
+        if (cell.Length > 0 || row.Count > 0)
+        {
+            row.Add(cell.ToString());
+            rows.Add(row);
+        }
+
+        return rows.Where(r => r.Count > 1).ToList();
+    }
+}

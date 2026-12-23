@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +11,7 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services.Import;
 using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -333,11 +336,19 @@ public class LibraryExportService : ILibraryExportService
         return export;
     }
 
-    public async Task<ImportResult> ImportLibraryAsync(
+    public Task<ImportResult> ImportLibraryAsync(
         string filePath,
         ImportMergeStrategy mergeStrategy = ImportMergeStrategy.Skip,
         bool importSettings = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ImportFileAsync(filePath, mergeStrategy, importSettings, null, cancellationToken);
+
+    public Task<ImportResult> ImportLibraryAsync(string filePath, ImportMergeStrategy mergeStrategy, ImportSelection selection,
+        CancellationToken cancellationToken = default) =>
+        ImportFileAsync(filePath, mergeStrategy, false, selection, cancellationToken);
+
+    private async Task<ImportResult> ImportFileAsync(string filePath, ImportMergeStrategy mergeStrategy, bool importSettings,
+        ImportSelection? selection, CancellationToken cancellationToken)
     {
         try
         {
@@ -353,7 +364,7 @@ public class LibraryExportService : ILibraryExportService
             }
 
             using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-            var result = await ImportLibraryFromStreamAsync(stream, mergeStrategy, importSettings, cancellationToken);
+            var result = await ImportStreamAsync(stream, mergeStrategy, importSettings, selection, cancellationToken);
 
             _logger.LogInformation("Library import completed. Imported: {TotalImported}, Skipped: {TotalSkipped}, Updated: {TotalUpdated}",
                 result.Statistics.TotalImported, result.Statistics.TotalSkipped, result.Statistics.TotalUpdated);
@@ -376,11 +387,15 @@ public class LibraryExportService : ILibraryExportService
         }
     }
 
-    public async Task<ImportResult> ImportLibraryFromStreamAsync(
+    public Task<ImportResult> ImportLibraryFromStreamAsync(
         Stream stream,
         ImportMergeStrategy mergeStrategy = ImportMergeStrategy.Skip,
         bool importSettings = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ImportStreamAsync(stream, mergeStrategy, importSettings, null, cancellationToken);
+
+    private async Task<ImportResult> ImportStreamAsync(Stream stream, ImportMergeStrategy mergeStrategy, bool importSettings,
+        ImportSelection? selection, CancellationToken cancellationToken)
     {
         var result = new ImportResult { Success = true };
 
@@ -403,6 +418,28 @@ public class LibraryExportService : ILibraryExportService
             _logger.LogDebug("Importing library export version {Version} from {ExportDate}",
                 export.Metadata.Version, export.Metadata.ExportedAt);
 
+            if (selection != null)
+            {
+                selection.ApplyTo(export);
+                _logger.LogInformation("Chosen to import: {Folders} library folders, {Channels} channels, {Playlists} playlists, {Videos} videos",
+                    export.Folders.Count, export.Channels.Count, export.Playlists.Count, export.Videos.Count);
+            }
+
+            if (export.VideosWithoutAddress > 0 && selection?.Videos != false)
+            {
+                result.Warnings.Add($"{export.VideosWithoutAddress} video(s) of the file have no address and were left out.");
+                _logger.LogWarning("Import left out {Count} videos without an address", export.VideosWithoutAddress);
+            }
+
+            if (export.NamesOnly && mergeStrategy == ImportMergeStrategy.Overwrite)
+            {
+                mergeStrategy = ImportMergeStrategy.Merge;
+                result.Warnings.Add("This file holds little more than names and addresses, so what is in the library was added to and not replaced.");
+            }
+
+            // Such a file has nothing new to say about a channel or playlist the library has
+            var sourceStrategy = export.NamesOnly ? ImportMergeStrategy.Skip : mergeStrategy;
+
             // Import in order: Tags -> Channels -> Profiles -> Playlists -> Videos -> Collections
             // This ensures dependencies exist before importing items that reference them
 
@@ -412,13 +449,13 @@ public class LibraryExportService : ILibraryExportService
             // 2. Import channels (no dependencies, but videos reference them). A channel is matched by any of its
             // addresses, so one known by an extra address is not added twice.
             var channels = await LoadChannelsByAddressAsync();
-            await ImportChannelsAsync(export.Channels, mergeStrategy, result, channels, cancellationToken);
+            await ImportChannelsAsync(export.Channels, sourceStrategy, result, channels, cancellationToken);
 
             // 3. Import download profiles (no dependencies)
             await ImportDownloadProfilesAsync(export.DownloadProfiles, mergeStrategy, result, cancellationToken);
 
             // 4. Import playlists (depend on channels)
-            await ImportPlaylistsAsync(export.Playlists, mergeStrategy, result, channels, cancellationToken);
+            await ImportPlaylistsAsync(export.Playlists, sourceStrategy, result, channels, cancellationToken);
             await ImportProfileLinksAsync(export, mergeStrategy, channels, cancellationToken);
 
             // 5. Library folders, then videos (depend on channels, folders, tags, playlists)
@@ -427,7 +464,7 @@ public class LibraryExportService : ILibraryExportService
             await ImportChannelAndPlaylistFoldersAsync(export, mergeStrategy, folders, channels, cancellationToken);
             await ImportAutoDeleteAsync(export, mergeStrategy, folders, channels, result, cancellationToken);
             var videos = await LoadVideosByReferenceAsync(export.Videos, cancellationToken);
-            var addedVideos = await ImportVideosAsync(export.Videos, mergeStrategy, result, channels, folders, videos, cancellationToken);
+            var addedVideos = await ImportVideosAsync(export, mergeStrategy, result, channels, folders, videos, cancellationToken);
             await ImportClipLinksAsync(export.Videos, mergeStrategy, addedVideos, videos, cancellationToken);
             await ImportVideoTagsAsync(export.Videos, mergeStrategy, addedVideos, videos, cancellationToken);
             await ImportPlaylistVideosAsync(export.Playlists, mergeStrategy, result, videos, cancellationToken);
@@ -491,7 +528,10 @@ public class LibraryExportService : ILibraryExportService
             using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
             var export = await ReadExportAsync(stream, cancellationToken);
 
-            return export?.Metadata;
+            if (export == null)
+                return null;
+            export.Metadata.Items = ImportSelection.ItemsOf(export);
+            return export.Metadata;
         }
         catch
         {
@@ -765,11 +805,11 @@ public class LibraryExportService : ILibraryExportService
     private const int RemovedVideoId = 0;
 
     /// <returns>The references of the videos that were added (not those that were already there).</returns>
-    private async Task<HashSet<string>> ImportVideosAsync(List<ExportVideo> exportVideos, ImportMergeStrategy strategy, ImportResult result,
+    private async Task<HashSet<string>> ImportVideosAsync(LibraryExport export, ImportMergeStrategy strategy, ImportResult result,
         ChannelsByAddress channels, IReadOnlyDictionary<string, int> folders, VideosByReference videos, CancellationToken cancellationToken)
     {
         var added = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var exportVideo in exportVideos)
+        foreach (var exportVideo in export.Videos)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -792,7 +832,10 @@ public class LibraryExportService : ILibraryExportService
                 }
                 else if (strategy == ImportMergeStrategy.Merge)
                 {
+                    var status = existing.Status;
                     MergeVideoData(exportVideo, existing);
+                    if (export.NamesOnly)
+                        existing.Status = status;
                     existing.FolderId ??= FolderIdOf(exportVideo.FolderPath, folders);
                     await _videoRepository.UpdateAsync(existing);
                     result.Statistics.VideosUpdated++;
@@ -2088,17 +2131,48 @@ public class LibraryExportService : ILibraryExportService
 
     /// <summary>
     /// Reads an export of this format (any version) or a file written by the old Export Data button, which had no
-    /// metadata block and its own field names.
+    /// metadata block and its own field names; or a CSV or text export, or an export of Tartube.
     /// </summary>
     internal static async Task<LibraryExport?> ReadExportAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+        if (FirstCharacter(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)) is not ('{' or '['))
+        {
+            var text = DecodeText(buffer.ToArray());
+            return LibraryListFormat.TryRead(text) ?? TartubeExportFormat.TryReadText(text);
+        }
+
+        using var document = await JsonDocument.ParseAsync(buffer, cancellationToken: cancellationToken);
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
             return null;
         if (root.EnumerateObject().Any(p => p.Name.Equals("Metadata", StringComparison.OrdinalIgnoreCase)))
             return root.Deserialize<LibraryExport>(JsonOptions);
-        return LegacyExportFormat.TryRead(root);
+        return TartubeExportFormat.TryReadJson(root) ?? LegacyExportFormat.TryRead(root);
+    }
+
+    private static char FirstCharacter(ReadOnlySpan<byte> text)
+    {
+        if (text.StartsWith(Encoding.UTF8.Preamble))
+            text = text[Encoding.UTF8.Preamble.Length..];
+        text = text.TrimStart(" \t\r\n"u8);
+        return text.IsEmpty ? '{' : (char)text[0]; // an empty file is refused as JSON
+    }
+
+    /// <summary>UTF-8, or the system's older encoding: Tartube on Windows writes its CSV and text files in that.</summary>
+    private static string DecodeText(byte[] bytes)
+    {
+        try
+        {
+            return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes).TrimStart('\uFEFF');
+        }
+        catch (DecoderFallbackException)
+        {
+            var encoding = CodePagesEncodingProvider.Instance.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage) ?? Encoding.Latin1;
+            return encoding.GetString(bytes);
+        }
     }
 
     #endregion
