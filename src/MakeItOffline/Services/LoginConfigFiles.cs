@@ -113,5 +113,17 @@ public static class LoginConfigFiles
     }
 
     /// <summary>yt-dlp reads config files like a POSIX shell: single quotes keep everything as it is.</summary>
+    /// <summary>Whether <paramref name="file"/> is a login file written here, not a config file of the user.</summary>
+    internal static bool IsOwn(string file) =>
+        Path.GetFullPath(file).StartsWith(Path.GetFullPath(Folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>One login file with the lines of several, for youtube-dl, which reads one. Delete it like the others.</summary>
+    internal static string Merge(IEnumerable<string> files)
+    {
+        var merged = Create([]);
+        File.AppendAllLines(merged, files.SelectMany(File.ReadAllLines), new System.Text.UTF8Encoding(false));
+        return merged;
+    }
+
     internal static string Quote(string value) => "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
 }

@@ -22,6 +22,7 @@ public class UpdateService : IUpdateService
     private readonly AppSettings _settings;
     private readonly HttpClient _httpClient;
     private const string YtDlpReleasesApiUrl = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
+    private const string YoutubeDlReleasesApiUrl = "https://api.github.com/repos/ytdl-org/youtube-dl/releases/latest";
 
     public UpdateService(AppSettings settings)
         : this(settings, null)
@@ -113,8 +114,13 @@ public class UpdateService : IUpdateService
             // Update stored version
             _settings.Update.InstalledYtDlpVersion = installedVersion;
 
+            // yt-dlc is no longer made: its last version is the newest
+            var downloader = DownloaderChoice.Name(_settings.YtDlpPath);
+            if (downloader.EndsWith("dlc", StringComparison.Ordinal))
+                return UpdateCheckResult.NoUpdateAvailable(installedVersion);
+
             // Get latest version from GitHub
-            var response = await _httpClient.GetAsync(YtDlpReleasesApiUrl);
+            var response = await _httpClient.GetAsync(downloader == "youtube-dl" ? YoutubeDlReleasesApiUrl : YtDlpReleasesApiUrl);
             if (!response.IsSuccessStatusCode)
             {
                 Log.Warning("GitHub API returned status {StatusCode}", response.StatusCode);

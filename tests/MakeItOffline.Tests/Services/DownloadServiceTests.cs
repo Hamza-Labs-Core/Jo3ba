@@ -1414,6 +1414,19 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DescribeCommand_WithYoutubeDl_ShouldShowWhatItIsGiven()
+    {
+        var video = ExistingVideo(32);
+        var settings = new AppSettings { DownloadFolder = Path.GetTempPath(), YtDlpPath = "youtube-dl" };
+
+        var command = await CreateService(settings, CreateDefaultVideoRepositoryMock(video).Object).DescribeCommandAsync(video);
+
+        command.Program.Should().Be("youtube-dl");
+        command.Options.Should().NotContain("--js-runtimes").And.NotContain("--print");
+        command.TestArguments.Should().EndWith($"--simulate --download-archive \"\" -- \"{video.Url}\"");
+    }
+
+    [Fact]
     public async Task DescribeCommand_OnAVpnRouteOrAProxyList_ShouldNotAllowATest()
     {
         var video = ExistingVideo(31);

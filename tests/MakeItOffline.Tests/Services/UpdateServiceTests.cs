@@ -98,6 +98,25 @@ public class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckForUpdate_OfYoutubeDl_ShouldCompareWithItsOwnReleases()
+    {
+        var script = CreateMockYtDlpScript("2021.12.17");
+        var program = Path.Combine(_tempDir, "youtube-dl" + Path.GetExtension(script));
+        File.Move(script, program);
+        string? asked = null;
+        using var http = new HttpClient(new StubHttpMessageHandler(request =>
+        {
+            asked = request.RequestUri!.ToString();
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"tag_name\":\"2021.12.17\"}") };
+        }));
+
+        var result = await new UpdateService(new AppSettings { YtDlpPath = program }, http).CheckYtDlpUpdateAsync();
+
+        asked.Should().Contain("ytdl-org/youtube-dl");
+        result.UpdateAvailable.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task GetInstalledYtDlpVersionAsync_WithMissingExecutable_ShouldReturnNull()
     {
         var settings = new AppSettings { YtDlpPath = Path.Combine(_tempDir, "does-not-exist-yt-dlp.exe") };

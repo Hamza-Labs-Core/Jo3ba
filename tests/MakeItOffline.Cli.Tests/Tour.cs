@@ -1969,6 +1969,14 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("set", "JavaScript runtime", "Automatic (yt-dlp's choice)");
         await DoAsync("wait", "Runtime program", "--gone");
+        // Streamlink: an install as it runs and as it ends, without downloading it
+        await DoAsync("vm", "set", "MainWindow.IsInstallingStreamlink", "true");
+        await DoAsync("vm", "set", "MainWindow.StreamlinkStatusText", "Downloading and installing Streamlink…");
+        await LookAsync();
+        await DoAsync("vm", "set", "MainWindow.IsInstallingStreamlink", "false");
+        await DoAsync("vm", "set", "MainWindow.StreamlinkStatusText", "");
+        if (OperatingSystem.IsWindows())
+            await DoAsync("wait", "button:Install / Update Streamlink");
 
         await DoAsync("click", "item:Advanced");
         await DoAsync("click", "expander:Splunk logging");

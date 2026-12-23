@@ -57,6 +57,10 @@ internal static class ExternalDownloaderDetector
         return new ExternalDownloader(path, args, streamlink);
     }
 
+    /// <summary>The Streamlink that Settings name, else the one on the PATH; null when there is none.</summary>
+    public static string? FindStreamlink(AppSettings settings) =>
+        Find(TrimOrNull(settings.Download?.StreamlinkPath) ?? "streamlink", settings.YtDlpPath);
+
     private static string? TrimOrNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

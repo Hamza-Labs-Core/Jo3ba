@@ -60,6 +60,11 @@ public class DownloadAndWatchTests
         }
         settings.Update.InstalledYtDlpVersion = "2024.03.01";
         DownloadAndWatch.ArgumentsFor(Url, settings).Should().NotContain("--js-runtimes").And.NotContain("--no-js-runtimes");
+
+        // youtube-dl has neither, whatever version yt-dlp had before
+        settings.YtDlpPath = "youtube-dl";
+        settings.Update.InstalledYtDlpVersion = "2099.01.01";
+        DownloadAndWatch.ArgumentsFor(Url, settings).Should().NotContain("--js-runtimes").And.NotContain("--check-formats");
     }
 
     [Fact]

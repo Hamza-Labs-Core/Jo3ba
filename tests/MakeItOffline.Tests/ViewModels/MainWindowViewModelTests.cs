@@ -110,6 +110,43 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallStreamlink_ShouldUseTheProgramAndSaveIt()
+    {
+        var program = Path.Combine(_tempDir, "streamlink.exe");
+        File.WriteAllText(program, "x");
+        var viewModel = CreateViewModel();
+        var installing = false;
+        viewModel.InstallStreamlinkProgram = () =>
+        {
+            installing = viewModel.IsInstallingStreamlink;
+            return Task.FromResult(new StreamlinkInstallResult(true, program, "installed"));
+        };
+
+        await viewModel.InstallStreamlinkCommand.ExecuteAsync(null);
+
+        installing.Should().BeTrue();
+        viewModel.IsInstallingStreamlink.Should().BeFalse();
+        viewModel.StreamlinkStatusText.Should().Be("installed");
+        viewModel.StreamlinkInstallWorked.Should().BeTrue();
+        viewModel.SettingsScreen.StreamlinkFound.Should().Contain(program);
+        new SettingsService(_settingsPath).Settings.Download.StreamlinkPath.Should().Be(program);
+    }
+
+    [Fact]
+    public async Task InstallStreamlink_ThatFails_ShouldSayWhyAndKeepThePath()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Settings.Download.StreamlinkPath = "mine";
+        viewModel.InstallStreamlinkProgram = () => Task.FromResult(new StreamlinkInstallResult(false, null, "no build"));
+
+        await viewModel.InstallStreamlinkCommand.ExecuteAsync(null);
+
+        viewModel.StreamlinkInstallFailed.Should().BeTrue();
+        viewModel.StreamlinkStatusText.Should().Be("no build");
+        viewModel.Settings.Download.StreamlinkPath.Should().Be("mine");
+    }
+
+    [Fact]
     public void SponsorBlock_AfterSettingsAreCopiedIn_ShouldWriteIntoTheCurrentDownloadSettings()
     {
         var viewModel = CreateViewModel();

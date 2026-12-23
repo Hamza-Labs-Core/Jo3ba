@@ -16,7 +16,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public class PlaylistInfoService : IPlaylistInfoService
 {
-    private readonly YoutubeDL _ytdl;
+    private readonly IYtDlpRunner _ytdl;
     private readonly ILoggerService _logger;
     private readonly AppSettings? _settings;
 
@@ -24,7 +24,7 @@ public class PlaylistInfoService : IPlaylistInfoService
     {
         _logger = logger;
         _settings = settings;
-        _ytdl = new YoutubeDL
+        _ytdl = new YoutubeDlRunner(settings ?? new AppSettings())
         {
             YoutubeDLPath = ytDlpPath
         };
@@ -50,7 +50,7 @@ public class PlaylistInfoService : IPlaylistInfoService
             };
             VpnRoutes.Apply(options, _settings?.VpnGateways, vpnRoute);
 
-            var result = await _ytdl.RunVideoDataFetch(playlistUrl, ct: cancellationToken, overrideOptions: options);
+            var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 
             if (result.Success && result.Data != null)
             {
@@ -106,7 +106,7 @@ public class PlaylistInfoService : IPlaylistInfoService
             };
             VpnRoutes.Apply(options, _settings?.VpnGateways, vpnRoute);
 
-            var result = await _ytdl.RunVideoDataFetch(playlistUrl, ct: cancellationToken, overrideOptions: options);
+            var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 
             if (result.Success && result.Data != null && result.Data.Entries != null)
             {

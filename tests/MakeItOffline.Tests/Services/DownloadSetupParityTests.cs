@@ -20,7 +20,7 @@ using UiDownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 namespace MakeItOffline.Tests.Services;
 
 /// <summary>
-/// Tartube's download setup that Jo3ba lacked: only yt-dlp runs (DL24), no overwriting and the file time (DL48),
+/// Tartube's download setup that Jo3ba lacked: youtube-dl as downloader (DL24), no overwriting and the file time (DL48),
 /// internet shortcuts (DL50), other logins, .netrc and yt-dlp's own config file (DL51), the JavaScript runtime (DL57).
 /// </summary>
 public sealed class DownloadSetupParityTests : IDisposable
@@ -38,7 +38,7 @@ public sealed class DownloadSetupParityTests : IDisposable
             Directory.Delete(_folder, true);
     }
 
-    // ===== DL24: youtube-dl and yt-dlc are not run =====
+    // ===== DL24: youtube-dl and yt-dlc =====
 
     [Theory]
     [InlineData("youtube-dl")]
@@ -48,10 +48,10 @@ public sealed class DownloadSetupParityTests : IDisposable
     [InlineData("yt-dlc")]
     [InlineData("YT-DLC.EXE")]
     [InlineData("youtube-dlc")]
-    public void DownloaderChoice_ShouldRefuseYoutubeDlAndItsForks(string program)
+    public void DownloaderChoice_ShouldKnowYoutubeDlAndSayWhatItLacks(string program)
     {
-        DownloaderChoice.IsUnsupported(program).Should().BeTrue();
-        DownloaderChoice.Problem(program).Should().NotBeNullOrWhiteSpace();
+        DownloaderChoice.IsYoutubeDl(program).Should().BeTrue();
+        DownloaderChoice.Note(program).Should().StartWith(DownloaderChoice.Name(program)).And.Contain("SponsorBlock");
     }
 
     [Theory]
@@ -62,19 +62,49 @@ public sealed class DownloadSetupParityTests : IDisposable
     [InlineData("yt-dlp_x86.exe")]
     [InlineData("/home/me/bin/yt-dlp_linux")]
     [InlineData("python -m yt_dlp")]
-    public void DownloaderChoice_ShouldAcceptYtDlp(string? program)
+    public void DownloaderChoice_ShouldTakeAnythingElseAsYtDlp(string? program)
     {
-        DownloaderChoice.IsUnsupported(program).Should().BeFalse();
-        DownloaderChoice.Problem(program).Should().BeNull();
+        DownloaderChoice.IsYoutubeDl(program).Should().BeFalse();
+        DownloaderChoice.Name(program).Should().Be("yt-dlp");
+        DownloaderChoice.Note(program).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("[ffmpeg] Merging formats into \"{0}\"")]
+    [InlineData("[ffmpeg] Destination: {0}")]
+    [InlineData("[ffmpeg] Converting video from mkv to mp4, Destination: {0}")]
+    [InlineData("[download] {0} has already been downloaded and merged")]
+    public async Task Download_WithYoutubeDlChosen_ShouldFindTheFileInItsOutput(string line)
+    {
+        var settings = Settings();
+        settings.YtDlpPath = "youtube-dl";
+        var file = Path.Combine(_folder, "Video.mp4");
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, output, _, _) =>
+            {
+                File.WriteAllBytes(file, new byte[16]);
+                // An older, unrelated file must not be taken for the download
+                File.WriteAllBytes(Path.Combine(_folder, "Another.mp4"), new byte[32]);
+                output!.Report(string.Format(line, file));
+                return Task.FromResult(new RunResult<string>(true, [], string.Empty));
+            }
+        };
+        var item = Item();
+
+        var result = await CreateService(settings, runner).DownloadVideoAsync(item, null);
+
+        result.Should().BeTrue(item.ErrorMessage);
+        item.FilePath.Should().Be(file);
     }
 
     [Fact]
-    public async Task Download_WithYoutubeDlChosen_ShouldFailWithoutRunningIt()
+    public async Task Clip_WithYoutubeDlChosen_ShouldFailWithoutDownloadingTheWholeVideo()
     {
         var settings = Settings();
         settings.YtDlpPath = "youtube-dl";
         var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFiles("Video.webm") };
-        var item = Item();
+        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct, DownloadSections = "*0:10-0:20" };
 
         var result = await CreateService(settings, runner).DownloadVideoAsync(item, null);
 

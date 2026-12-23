@@ -82,7 +82,7 @@ public static class DownloadExtras
 
     internal static IEnumerable<(string Option, string? Value)> RuntimeOptions(AppSettings settings, ILoggerService? logger = null)
     {
-        var supported = YtDlpOutput.SupportsJavaScriptRuntimes(settings.Update?.InstalledYtDlpVersion);
+        var supported = !DownloaderChoice.IsYoutubeDl(settings.YtDlpPath) && YtDlpOutput.SupportsJavaScriptRuntimes(settings.Update?.InstalledYtDlpVersion);
         var value = JavaScriptRuntimeValue(settings.JavaScriptRuntime, settings.JavaScriptRuntimePath, supported);
         if (value == null)
         {
