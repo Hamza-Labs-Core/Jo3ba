@@ -450,6 +450,8 @@ public class ExportDownloadProfile
     public bool KeepFullInfoJson { get; set; }
     public bool HlsSplitDiscontinuity { get; set; }
     public bool ForceWriteArchive { get; set; }
+    public string? ExtractorArguments { get; set; }
+    public bool OnlyCustomArguments { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }

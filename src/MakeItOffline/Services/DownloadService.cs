@@ -867,7 +867,8 @@ public partial class DownloadService
             // Build options from profile or use defaults
             SyncRunnerSettings();
             _logger.LogDebug("Building download options: Profile={ProfileName}, IsResuming={IsResuming}", profile?.Name ?? "Default", isResuming);
-            var external = ExternalDownloaderDetector.Resolve(_settings, profile, _logger);
+            var onlyOwnOptions = profile?.OnlyCustomArguments == true;
+            var external = onlyOwnOptions ? null : ExternalDownloaderDetector.Resolve(_settings, profile, _logger);
             // File names: the channel's own rules, else those of a playlist that holds the video (its place there
             // also fills the playlist fields of the name)
             var playlistPlace = !item.SkipLibrary && videoEntity.Id > 0
@@ -888,18 +889,19 @@ public partial class DownloadService
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
             var options = BuildDownloadOptions(profile, item.SkipLibrary, external, subscriptionFileNames, playlistPlace);
             ApplyPickedChoices(options, item, _logger);
-            ApplyOwnSpeedLimit(options, item, _settings, _logger);
+            if (!onlyOwnOptions)
+                ApplyOwnSpeedLimit(options, item, _settings, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
             var customDownload = CustomDownloads.Find(_settings, item.CustomDownloadId);
             if (item.CustomDownloadId != null && customDownload == null)
                 _logger.LogWarning("The custom download {CustomDownloadId} that queued {Url} was removed; it downloads as usual", item.CustomDownloadId, item.Url);
-            if (customDownload != null && CustomDownloads.ApplyWaits(options, customDownload, profile?.CustomArguments) is { Count: > 0 } customWaits)
+            if (customDownload != null && !onlyOwnOptions && CustomDownloads.ApplyWaits(options, customDownload, profile?.CustomArguments) is { Count: > 0 } customWaits)
                 _logger.LogInformation("Custom download {Name}: waits {Waits}", customDownload.Name, string.Join(" ", customWaits));
             var mirrorFirstUrl = MirrorFirstUrl(customDownload, item);
             AuthOptions? strippedAuth = null;
             if (mirrorFirstUrl == null)
             {
-                login = await ApplyAuthenticationOptions(item.Url, options);
+                login = onlyOwnOptions ? null : await ApplyAuthenticationOptions(item.Url, options);
             }
             else
             {
@@ -944,7 +946,8 @@ public partial class DownloadService
                     videoEntity.ChannelId?.ToString() ?? "(none)", currentOutput);
             }
 
-            DownloadArchive.ApplyBesideVideos(options, _settings.Download, item.SkipLibrary);
+            if (!onlyOwnOptions)
+                DownloadArchive.ApplyBesideVideos(options, _settings.Download, item.SkipLibrary);
             ApplyRedownload(options, item);
 
             // Typed output templates need the video's final folder.
@@ -1110,7 +1113,7 @@ public partial class DownloadService
             var configuredDownloader = string.IsNullOrWhiteSpace(profile?.ExternalDownloader)
                 ? _settings.Download?.ExternalDownloader
                 : profile.ExternalDownloader;
-            if (external == null && !string.IsNullOrWhiteSpace(configuredDownloader) &&
+            if (external == null && !onlyOwnOptions && !string.IsNullOrWhiteSpace(configuredDownloader) &&
                 !configuredDownloader.Trim().Equals("native", StringComparison.OrdinalIgnoreCase))
             {
                 terminal.AppendLine($"External downloader '{configuredDownloader.Trim()}' was not found; using built-in yt-dlp.");
@@ -1616,7 +1619,7 @@ public partial class DownloadService
                 }
 
                 strippedAuth?.PutBack(options);
-                login = await ApplyAuthenticationOptions(item.Url, options);
+                login = onlyOwnOptions ? null : await ApplyAuthenticationOptions(item.Url, options);
                 output.Secret = login?.Secret;
                 var youTubeFetchOptions = BuildFetchOptions(profile);
                 ApplyListProxy(youTubeFetchOptions, item);
@@ -1675,7 +1678,8 @@ public partial class DownloadService
                     ApplyListProxy(mirrorOptions, item);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = options.Output;
-                    DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item.SkipLibrary);
+                    if (!onlyOwnOptions)
+                        DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item.SkipLibrary);
                     ApplyRedownload(mirrorOptions, item);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyPickedChoices(mirrorOptions, item, _logger);
@@ -1786,7 +1790,7 @@ public partial class DownloadService
 
                 DiscoverSidecarFiles(videoEntity, outputPath, output.SideFiles());
                 // Dubbed tracks merged into the video are not saved again as files of their own
-                if (!runStreamlink && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
+                if (!runStreamlink && !onlyOwnOptions && mergedAudio == 0 && (_settings.Download?.DownloadDubs ?? true))
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, terminal, cancellationToken, login);
                 // Before Settings move or delete the .info.json they are in
                 var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
@@ -2198,6 +2202,18 @@ public partial class DownloadService
         };
 
         options.AddCustomOption("--encoding", "utf-8");
+        if (profile?.OnlyCustomArguments == true)
+        {
+            // Tartube's "Use ONLY these options". Beside them stays what a profile's arguments cannot say themselves:
+            // where the file goes and its name, the JavaScript runtime and the proxy of Settings
+            _logger.LogInformation("Profile '{ProfileName}' ({ProfileId}): only its extra arguments are used", profile.Name, profile.Id);
+            ApplyCustomArguments(profile, options);
+            ApplyFileNames(options, profile, subscriptionFileNames, playlist);
+            ApplyProxyFromSettings(options);
+            ApplyJavaScriptRuntime(options);
+            ApplyOutputNeeds(options);
+            return options;
+        }
 
         // Companion files next to the video, laid out like Tartube's: Title.info.json, Title.description,
         // Title.jpg and Title.<lang>.vtt
@@ -2253,14 +2269,22 @@ public partial class DownloadService
         ApplyJavaScriptRuntime(options);
         DownloadExtras.ApplyNetrcAndConfigFile(options, _settings.OtherLogins, _logger);
 
-        // YoutubeDLSharp asks for the name of the file, which makes yt-dlp silent, and for files without ".part"
+        ApplyOutputNeeds(options);
+
+        // A site login is added by the download itself (ApplyAuthenticationOptions), which also removes its file
+        return options;
+    }
+
+    /// <summary>
+    /// What Jo3ba needs to follow a download: YoutubeDLSharp asks for the name of the file, which makes yt-dlp silent,
+    /// and for files without ".part".
+    /// </summary>
+    private static void ApplyOutputNeeds(OptionSet options)
+    {
         options.AddCustomOption("--no-quiet", true);
         options.AddCustomOption("--progress", true);
         options.AddCustomOption("--progress-delta", "1");
         options.AddCustomOption("--part", true);
-
-        // A site login is added by the download itself (ApplyAuthenticationOptions), which also removes its file
-        return options;
     }
 
     /// <summary>Whether the "SponsorBlock skipped" notice was shown in this session.</summary>
@@ -2427,6 +2451,8 @@ public partial class DownloadService
         var customSplit = HasCustomArgument(profile, "--split-chapters");
         if (customSplit && chapterOutput != null)
             options.AddCustomOption("--output", chapterOutput);
+        if (profile.OnlyCustomArguments)
+            return;
         var split = profile.SplitChapters && !customSplit;
         var remove = string.IsNullOrWhiteSpace(profile.RemoveChapters) || HasCustomArgument(profile, "--remove-chapters")
             ? null
@@ -3123,6 +3149,8 @@ public partial class DownloadService
         }
 
         ApplyConversions(options, profile, _logger);
+        if (ProfileAdvancedOptions.ApplyExtractorArguments(options, profile) is { Count: > 0 } extractorArguments)
+            _logger.LogInformation("Profile '{ProfileName}': extractor arguments {Arguments}", profile.Name, string.Join(" | ", extractorArguments));
         ProfileAdvancedOptions.ApplyToDownload(options, profile, flag => HasCustomArgument(profile, flag), _logger);
 
         // The profile's file names are applied with the channel's and Settings' (ApplyFileNames)
@@ -3830,12 +3858,7 @@ public partial class DownloadService
             _logger.LogDebug("Applying bandwidth limiting: {BandwidthOptions}", string.Join(" ", bandwidthOptions));
         }
 
-        var proxyOptions = GetProxyOptionsFromSettings();
-        if (proxyOptions.Count == 2)
-        {
-            options.Proxy = proxyOptions[1];
-            _logger.LogDebug("Applying proxy settings: {ProxyDescription}", _settings.Proxy.GetDescription());
-        }
+        ApplyProxyFromSettings(options);
 
         // Reading a video's details does not take the profile's extra arguments, so nothing gives way to them there
         var extraArguments = limitSpeed ? profile?.CustomArguments : null;
@@ -3846,6 +3869,16 @@ public partial class DownloadService
         var waits = PacingArguments.Apply(options, _settings.Pacing, extraArguments);
         if (waits.Count > 0)
             _logger.LogDebug("Applying yt-dlp waits from Settings: {Waits}", string.Join(" ", waits));
+    }
+
+    private void ApplyProxyFromSettings(OptionSet options)
+    {
+        var proxyOptions = GetProxyOptionsFromSettings();
+        if (proxyOptions.Count == 2)
+        {
+            options.Proxy = proxyOptions[1];
+            _logger.LogDebug("Applying proxy settings: {ProxyDescription}", _settings.Proxy.GetDescription());
+        }
     }
 
     /// <summary>

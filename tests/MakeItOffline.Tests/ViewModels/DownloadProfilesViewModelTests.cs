@@ -378,6 +378,9 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
         editor.ThrottledRate = "slow";
         editor.CanSave.Should().BeFalse("it is no speed");
         editor.ThrottledRate = " 100K ";
+        editor.ExtractorArguments = "player_client=android";
+        editor.CanSave.Should().BeFalse("it names no site");
+        editor.ExtractorArguments = " youtube:skip=dash,hls;player_client=android \r\n\r\nyoutubetab:skip=webpage";
         editor.SkipPlaylistAfterErrors = 3;
         editor.BreakOnExisting = editor.BreakOnReject = editor.WritePlaylistMetafiles = editor.VideoMultistreams = editor.PreferFreeFormats =
             editor.AllowUnplayableFormats = editor.KeepFullInfoJson = editor.HlsSplitDiscontinuity = editor.ForceWriteArchive = true;
@@ -395,6 +398,26 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
         var expected = Services.ProfileAdvancedOptionsTests.NewFields(Services.ProfileAdvancedOptionsTests.Everything());
         foreach (var profile in new[] { saved, edited, clone })
             Services.ProfileAdvancedOptionsTests.NewFields(profile).Should().BeEquivalentTo(expected);
+    }
+
+    [Fact]
+    public async Task OnlyTheseOptions_ShouldBeSaved_AndKeptByAnEditAndAClone()
+    {
+        _viewModel.NewProfileCommand.Execute(null);
+        var editor = _viewModel.Editor;
+        editor.OnlyCustomArguments.Should().BeFalse();
+        editor.Name = "Direct";
+        editor.CustomArguments = "-f 18";
+        editor.OnlyCustomArguments = true;
+        await editor.SaveCommand.ExecuteAsync(null);
+        var saved = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Direct");
+        saved.OnlyCustomArguments.Should().BeTrue();
+        saved.GetDescription().Should().Be("Only -f 18");
+
+        editor.OpenClone(saved);
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Direct copy").OnlyCustomArguments.Should().BeTrue();
     }
 
     [Fact]

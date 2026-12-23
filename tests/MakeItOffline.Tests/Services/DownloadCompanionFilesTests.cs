@@ -282,6 +282,25 @@ public sealed class DownloadCompanionFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_WithAProfileThatUsesOnlyItsOwnOptions_ShouldNotAddTheDubs()
+    {
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+            {
+                Title = "Video",
+                Formats = [Audio("251", "en", "English original"), Audio("251-1", "es", "Spanish dubbed")]
+            })),
+            DownloadHandler = SucceedWithFile("Video.webm")
+        };
+        var profile = new DownloadProfile { Name = "Own", CustomArguments = "-f 18", OnlyCustomArguments = true };
+
+        await CreateService(new AppSettings { DownloadFolder = _folder }, runner).DownloadVideoAsync(Item(), profile);
+
+        runner.DownloadCalls.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Download_WithDubsTurnedOff_ShouldDownloadOnlyTheVideo()
     {
         var settings = new AppSettings { DownloadFolder = _folder };

@@ -88,6 +88,7 @@ public static partial class ProfileValidator
         return ValidateName(profile.Name)
             ?? FileNameTemplate.ValidateRules(profile.GetFileNameRules())
             ?? ValidateCustomArguments(profile.CustomArguments)
+            ?? ValidateExtractorArguments(profile.ExtractorArguments)
             ?? ValidateRemoveChapters(profile.RemoveChapters)
             ?? ValidateFormatString(profile.FormatString)
             ?? ValidateRemuxVideo(profile.RemuxVideo)
@@ -281,7 +282,7 @@ public static partial class ProfileValidator
             ? null
             : Loc.F("Profile.FixupNotValid", string.Join(", ", FixupPolicies));
 
-    /// <summary>The lines of the post-processor arguments that say something, trimmed.</summary>
+    /// <summary>The lines of the post-processor or extractor arguments that say something, trimmed.</summary>
     public static IReadOnlyList<string> PostProcessorLines(string? arguments) =>
         (arguments ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -333,6 +334,28 @@ public static partial class ProfileValidator
 
     [GeneratedRegex(@"^\w+(\+\w+)?:\s*\S")]
     private static partial Regex PostProcessorLine();
+
+    /// <summary>--extractor-args: one <c>SITE:ARGUMENTS</c> per line, the site as yt-dlp names its extractor.</summary>
+    public static string? ValidateExtractorArguments(string? arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments))
+            return null;
+        if (arguments.Length > MaxArgumentsLength)
+            return Loc.F("Profile.ExtractorArgumentsTooLong", MaxArgumentsLength);
+        foreach (var line in PostProcessorLines(arguments))
+        {
+            // Quoted for the command line as one word, as a post-processor argument
+            if (line.Contains('"') || line.EndsWith('\\') || line.Any(char.IsControl))
+                return Loc.T("Profile.ExtractorArgumentsBadCharacters");
+            if (!ExtractorLine().IsMatch(line))
+                return Loc.F("Profile.ExtractorArgumentsNotValid", line);
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"^[\w.-]+:\S")]
+    private static partial Regex ExtractorLine();
 
     /// <summary>
     /// Extra yt-dlp options: each one starts with '-', values may be quoted, and none of

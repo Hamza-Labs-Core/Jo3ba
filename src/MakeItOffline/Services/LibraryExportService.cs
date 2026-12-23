@@ -1066,6 +1066,8 @@ public class LibraryExportService : ILibraryExportService
             KeepFullInfoJson = profile.KeepFullInfoJson,
             HlsSplitDiscontinuity = profile.HlsSplitDiscontinuity,
             ForceWriteArchive = profile.ForceWriteArchive,
+            ExtractorArguments = profile.ExtractorArguments,
+            OnlyCustomArguments = profile.OnlyCustomArguments,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
             IsBuiltIn = profile.IsBuiltIn,
@@ -1336,6 +1338,8 @@ public class LibraryExportService : ILibraryExportService
         profile.KeepFullInfoJson = export.KeepFullInfoJson;
         profile.HlsSplitDiscontinuity = export.HlsSplitDiscontinuity;
         profile.ForceWriteArchive = export.ForceWriteArchive;
+        profile.ExtractorArguments = export.ExtractorArguments;
+        profile.OnlyCustomArguments = export.OnlyCustomArguments;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
         profile.IsBuiltIn = export.IsBuiltIn;

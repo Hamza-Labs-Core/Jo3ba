@@ -316,6 +316,16 @@
                                      Watermark="{DynamicResource Loc.Settings.ProfileEditor.EGNoMtimeLimit}"/>
                             <TextBlock Text="{DynamicResource Loc.Settings.ProfileEditor.OptionsThatRunProgramsOr}"
                                        Classes="Meta" TextWrapping="Wrap"/>
+                            <CheckBox Content="{DynamicResource Loc.Profile.OnlyExtraArguments}" AutomationProperties.Name="{DynamicResource Loc.Profile.OnlyExtraArgumentsName}"
+                                      IsChecked="{Binding OnlyCustomArguments}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.OnlyExtraArgumentsHint}" Classes="Meta" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{DynamicResource Loc.Profile.ExtractorArguments}" Classes="SectionHeader"/>
+                            <TextBox AutomationProperties.Name="{DynamicResource Loc.Profile.ExtractorArgumentsName}" Text="{Binding ExtractorArguments}"
+                                     AcceptsReturn="True" MinHeight="56" MaxLength="1000" FlowDirection="LeftToRight"
+                                     Watermark="{DynamicResource Loc.Profile.ExtractorArgumentsExample}"/>
+                            <TextBlock Text="{DynamicResource Loc.Profile.ExtractorArgumentsHint}" Classes="Meta" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <TextBlock Text="{Binding ValidationError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"

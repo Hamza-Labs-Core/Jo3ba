@@ -1394,6 +1394,20 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DescribeCommand_WithOnlyTheProfilesOptions_ShouldShowOnlyThem()
+    {
+        var profile = HdProfile();
+        profile.CustomArguments = "-f 18";
+        profile.OnlyCustomArguments = true;
+        var video = ExistingVideo(31, new Channel { Id = 9, Name = "HD channel", Url = "https://www.youtube.com/@hd", DownloadProfile = profile });
+
+        var command = await CreateService(videoRepository: CreateDefaultVideoRepositoryMock(video).Object).DescribeCommandAsync(video);
+
+        command.Options.Should().Contain("-f \"18\"").And.Contain("HD channel").And.NotContain("height<=").And.NotContain("--write-thumbnail")
+            .And.NotContain("--sub-langs");
+    }
+
+    [Fact]
     public async Task DescribeCommand_ShouldShowTheDownloadsOptions_WithSecretsHidden()
     {
         var profile = HdProfile();

@@ -2204,6 +2204,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "Profile throttled rate", "100K");
         foreach (var option in new[] { "several video streams", "prefer free formats", "allow unplayable formats", "split HLS streams", "full info json", "force write archive" })
             await DoAsync("check", $"Profile {option}");
+        await DoAsync("type", "Profile extractor arguments", "player_client=android");
+        await DoAsync("wait", "text:Write an extractor argument as site:arguments");
+        await LookAsync();
+        await DoAsync("type", "Profile extractor arguments", "youtube:player_client=android");
+        await DoAsync("check", "Profile use only extra arguments");
         await LookAsync();
         await DoAsync("check", "Audio only");
         await DoAsync("vm", "set", "ProfileEditor.ErrorMessage", "Example");

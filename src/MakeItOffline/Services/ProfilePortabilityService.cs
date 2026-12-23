@@ -87,6 +87,8 @@ public static class ProfilePortabilityService
         public bool KeepFullInfoJson { get; set; }
         public bool HlsSplitDiscontinuity { get; set; }
         public bool ForceWriteArchive { get; set; }
+        public string? ExtractorArguments { get; set; }
+        public bool OnlyCustomArguments { get; set; }
         public bool EmbedThumbnail { get; set; }
         public bool EmbedMetadata { get; set; }
         public string? OutputTemplate { get; set; }
@@ -326,6 +328,8 @@ public static class ProfilePortabilityService
         KeepFullInfoJson = p.KeepFullInfoJson,
         HlsSplitDiscontinuity = p.HlsSplitDiscontinuity,
         ForceWriteArchive = p.ForceWriteArchive,
+        ExtractorArguments = p.ExtractorArguments,
+        OnlyCustomArguments = p.OnlyCustomArguments,
         EmbedThumbnail = p.EmbedThumbnail,
         EmbedMetadata = p.EmbedMetadata,
         OutputTemplate = p.OutputTemplate,
@@ -388,6 +392,8 @@ public static class ProfilePortabilityService
         KeepFullInfoJson = dto.KeepFullInfoJson,
         HlsSplitDiscontinuity = dto.HlsSplitDiscontinuity,
         ForceWriteArchive = dto.ForceWriteArchive,
+        ExtractorArguments = dto.ExtractorArguments,
+        OnlyCustomArguments = dto.OnlyCustomArguments,
         EmbedThumbnail = dto.EmbedThumbnail,
         EmbedMetadata = dto.EmbedMetadata,
         OutputTemplate = dto.OutputTemplate,

@@ -336,6 +336,18 @@ public class DownloadProfile
     public bool ForceWriteArchive { get; set; }
 
     /// <summary>
+    /// Arguments for yt-dlp's site extractors (<c>--extractor-args</c>), one <c>SITE:ARGUMENTS</c> per line, such as
+    /// <c>youtube:skip=dash,hls;player_client=android</c>.
+    /// </summary>
+    public string? ExtractorArguments { get; set; }
+
+    /// <summary>
+    /// "Use only these options" (Tartube's direct_cmd_flag): a download gets <see cref="CustomArguments"/> and nothing
+    /// else of this profile or Settings, except what Jo3ba needs to run yt-dlp and find the file.
+    /// </summary>
+    public bool OnlyCustomArguments { get; set; }
+
+    /// <summary>
     /// Profile description
     /// </summary>
     public string? Description { get; set; }
@@ -367,6 +379,9 @@ public class DownloadProfile
     /// </summary>
     public string ToYtDlpOptions()
     {
+        if (OnlyCustomArguments)
+            return CustomArguments?.Trim() ?? string.Empty;
+
         var options = new List<string>();
 
         if (AudioOnly)
@@ -492,6 +507,12 @@ public class DownloadProfile
             options.Add(MaxFileNameLength.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
+        foreach (var line in Services.ProfileValidator.PostProcessorLines(ExtractorArguments))
+        {
+            options.Add("--extractor-args");
+            options.Add(line);
+        }
+
         // Custom arguments
         if (!string.IsNullOrEmpty(CustomArguments))
         {
@@ -547,6 +568,9 @@ public class DownloadProfile
     public string GetDescription()
     {
         var parts = new List<string>();
+        if (OnlyCustomArguments)
+            return string.IsNullOrWhiteSpace(CustomArguments) ? "Only yt-dlp's defaults" : $"Only {CustomArguments.Trim()}";
+
         if (AudioOnly)
         {
             parts.Add($"Audio only ({AudioFormat ?? "best"} @ {AudioQuality ?? "best"} kbps)");
@@ -683,6 +707,8 @@ public class DownloadProfile
             KeepFullInfoJson = KeepFullInfoJson,
             HlsSplitDiscontinuity = HlsSplitDiscontinuity,
             ForceWriteArchive = ForceWriteArchive,
+            ExtractorArguments = ExtractorArguments,
+            OnlyCustomArguments = OnlyCustomArguments,
             Description = Description,
             CreatedAt = DateTime.UtcNow
         };

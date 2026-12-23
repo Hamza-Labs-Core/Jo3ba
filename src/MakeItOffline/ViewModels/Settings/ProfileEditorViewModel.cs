@@ -204,6 +204,15 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string? _customArguments;
 
+    /// <summary>Tartube's "Use ONLY these options": a download gets the extra arguments and nothing else of the profile or Settings.</summary>
+    [ObservableProperty] private bool _onlyCustomArguments;
+
+    /// <summary>Arguments for yt-dlp's extractors (--extractor-args), one SITE:ARGUMENTS per line.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _extractorArguments;
+
     /// <summary>A yt-dlp format string (-f) used instead of the quality; empty uses the quality.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
@@ -358,6 +367,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ProfileValidator.ValidateName(Name) is { } nameProblem && !string.IsNullOrEmpty(Name)
             ? nameProblem
             : FileNames.Error ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
+                ?? ProfileValidator.ValidateExtractorArguments(ExtractorArguments)
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
                 ?? ProfileValidator.ValidateFormatString(FormatString)
                 ?? ProfileValidator.ValidateConcurrentFragments(ConcurrentFragments)
@@ -443,6 +453,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ExternalDownloader = profile.ExternalDownloader;
         ExternalDownloaderArgs = profile.ExternalDownloaderArgs;
         CustomArguments = profile.CustomArguments;
+        OnlyCustomArguments = profile.OnlyCustomArguments;
+        ExtractorArguments = profile.ExtractorArguments;
         SubtitleMode = profile.SubtitleMode switch
         {
             ProfileSubtitleMode.None => NoSubtitles,
@@ -536,6 +548,9 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.ExternalDownloader = string.IsNullOrWhiteSpace(ExternalDownloader) ? null : ExternalDownloader.Trim();
             profile.ExternalDownloaderArgs = string.IsNullOrWhiteSpace(ExternalDownloaderArgs) ? null : ExternalDownloaderArgs.Trim();
             profile.CustomArguments = string.IsNullOrWhiteSpace(CustomArguments) ? null : CustomArguments.Trim();
+            profile.OnlyCustomArguments = OnlyCustomArguments;
+            var extractorLines = ProfileValidator.PostProcessorLines(ExtractorArguments);
+            profile.ExtractorArguments = extractorLines.Count == 0 ? null : string.Join("\n", extractorLines);
             profile.SubtitleMode = SubtitleMode switch
             {
                 NoSubtitles => ProfileSubtitleMode.None,
