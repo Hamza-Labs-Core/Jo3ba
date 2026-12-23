@@ -32,6 +32,16 @@ public class RedownloadCopy
     /// <summary>The files set aside, as JSON.</summary>
     public string? Files { get; set; }
 
+    /// <summary>
+    /// Files yt-dlp made for this re-download that the library did not get, one per line: the app was paused or ended in
+    /// between. The next download of the video takes them as its own.
+    /// </summary>
+    public string? UnsavedFiles { get; set; }
+
+    /// <summary>The re-download is settled; the record is only kept for its <see cref="UnsavedFiles"/>.</summary>
+    [NotMapped]
+    public bool OnlyUnsaved => IsEntryBack && Files == null && UnsavedFiles != null;
+
     /// <summary><see cref="Files"/>; paths from before the data folders were renamed are mapped.</summary>
     [NotMapped]
     public IReadOnlyList<SetAsideFile> SetAside

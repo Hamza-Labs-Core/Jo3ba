@@ -182,6 +182,7 @@ public sealed class LiveRecordingTests : IDisposable
     [Theory]
     [InlineData("[download] 1.50MiB at 1.00MiB/s (00:00:03)", 1572864, 3)]
     [InlineData("[download]  1.20GiB at  2.50MiB/s (00:42:10)", 1288490188, 2530)]
+    [InlineData("2: [download] 1.50MiB at 1.00MiB/s (00:00:03)", 1572864, 3)]
     [InlineData("frame= 1234 fps= 30 q=-1.0 size=    1536kB time=00:01:02.00 bitrate= 202.9kbits/s speed=1x", 1572864, 62)]
     public void LiveProgressLines_ShouldGiveTheTimeAndSizeRecorded(string line, long bytes, int seconds)
     {

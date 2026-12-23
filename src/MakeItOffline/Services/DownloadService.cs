@@ -1098,7 +1098,7 @@ public partial class DownloadService
 
             var downloadStartUtc = DateTime.UtcNow;
             // Guarded as a whole, so no line of this run updates the download or its output after the run ended
-            IProgress<string> lineOutput = output.Guard(item.IsLiveRecording ? new LiveRecording.ProgressOutput(item, outputCapture) : outputCapture);
+            IProgress<string> lineOutput = output.Guard(item.IsLiveRecording ? new LiveRecording.ProgressOutput(item, outputCapture) : NoteMadeFiles(item, outputCapture));
             var configuredDownloader = string.IsNullOrWhiteSpace(profile?.ExternalDownloader)
                 ? _settings.Download?.ExternalDownloader
                 : profile.ExternalDownloader;
@@ -1358,6 +1358,7 @@ public partial class DownloadService
                     {
                         var run = await RunWatchedAsync(url, downloadOptions);
                         runRecords[run] = ReadFinalPath(record, _logger);
+                        NoteMadeFile(item, runRecords[run]);
                         return run;
                     }
                     finally
@@ -1741,8 +1742,8 @@ public partial class DownloadService
                 }
             }
 
-            if (result.Success)
-                await EnsureNewFileAsync(item, verifiedPath ?? runRecords.GetValueOrDefault(result) ?? result.Data, outputCapture.ReusedFinishedFile);
+            if (result.Success && result.Data == null)
+                await EnsureNewFileAsync(item, null, outputCapture.ReusedFinishedFile);
 
             if (result.Success && result.Data != null)
             {
@@ -1758,6 +1759,11 @@ public partial class DownloadService
                 {
                     var reportedPath = (runRecords.TryGetValue(result, out var record) ? record : null) ?? result.Data;
                     outputPath = ResolveCompletedFilePath(reportedPath, options.Output, outputCapture, downloadStartUtc);
+                }
+
+                await EnsureNewFileAsync(item, outputPath, outputCapture.ReusedFinishedFile);
+                if (verifiedPath == null)
+                {
                     fileSizeBytes = !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath)
                         ? new FileInfo(outputPath).Length
                         : null;

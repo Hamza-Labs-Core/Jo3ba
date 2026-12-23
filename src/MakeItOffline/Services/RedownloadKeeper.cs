@@ -48,6 +48,8 @@ public sealed class RedownloadKeeper
     private readonly SemaphoreSlim _gate = new(1, 1);
     // The video of each running re-download, with its queue item
     private readonly ConcurrentDictionary<int, Guid> _running = new();
+    // The files yt-dlp says it makes, of each running re-download
+    private readonly ConcurrentDictionary<int, ConcurrentDictionary<string, byte>> _made = new();
     private int _tryingAgain;
     private int _tries;
 
@@ -94,8 +96,16 @@ public sealed class RedownloadKeeper
         try
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
+            var unsaved = new List<string>();
             foreach (var left in await context.RedownloadCopies.Where(r => r.VideoId == video.Id).ToListAsync())
             {
+                unsaved.AddRange(SeparateFiles.Read(left.UnsavedFiles));
+                if (left.OnlyUnsaved)
+                {
+                    context.RedownloadCopies.Remove(left);
+                    continue;
+                }
+
                 if (await SettleAsync(context, left) == RedownloadOutcome.Waiting && left.SetAside.Any(f => File.Exists(f.Aside)))
                     throw new IOException(Loc.F("Redownload.OldCopyWaiting", left.FilePath));
                 // The entry was put back: the caller goes on with it
@@ -105,11 +115,18 @@ public sealed class RedownloadKeeper
                     video.FilePath = current.FilePath;
                     video.FileSizeBytes = current.FileSizeBytes;
                 }
+
+                // It was settled just now and kept its unsaved files: they go on in the new record
+                if (left.OnlyUnsaved)
+                    context.RedownloadCopies.Remove(left);
             }
 
             // A video that was never downloaded has nothing to keep: it downloads like any other
             if (video.Status != DownloadStatus.Complete && string.IsNullOrWhiteSpace(video.FilePath))
+            {
+                await context.SaveChangesAsync();
                 return;
+            }
 
             var copy = new RedownloadCopy
             {
@@ -118,10 +135,12 @@ public sealed class RedownloadKeeper
                 Status = video.Status,
                 FilePath = video.FilePath,
                 FileSizeBytes = video.FileSizeBytes,
-                DownloadedAt = video.DownloadedAt
+                DownloadedAt = video.DownloadedAt,
+                UnsavedFiles = SeparateFiles.Write(unsaved)
             };
             context.RedownloadCopies.Add(copy);
             await context.SaveChangesAsync();
+            _made[video.Id] = new ConcurrentDictionary<string, byte>(unsaved.Select(f => KeyValuePair.Create(f, (byte)0)));
             _running[video.Id] = owner;
             _logger.LogInformation("Re-download: VideoId={VideoId}, Status={Status}, OldFile={OldFile}",
                 video.Id, video.Status, video.FilePath ?? "(none)");
@@ -153,7 +172,7 @@ public sealed class RedownloadKeeper
             // An earlier attempt of this download wrote them down already
             if (copy.Files == null)
             {
-                var files = FilesToSetAside(video);
+                var files = await FilesToSetAsideAsync(context, video);
                 if (files.Count == 0)
                 {
                     _logger.LogInformation("Re-download: no old file on disk to set aside: VideoId={VideoId}, FilePath={FilePath}",
@@ -207,7 +226,43 @@ public sealed class RedownloadKeeper
         // Under the old file's own name only this download can have put one since, in an earlier attempt
         if (copy == null || copy.SetAside.Any(f => AppPaths.SamePath(f.From, path!)) || file.CreationTimeUtc >= copy.StartedUtc.AddSeconds(-2))
             return;
+        // An earlier re-download of this video made it, and ended before the library had it
+        if (SeparateFiles.Read(copy.UnsavedFiles).Any(f => AppPaths.SamePath(f, path!)) &&
+            !(await LibraryVideoRemover.UsedElsewhereAsync(context, [videoId], _downloadFolder())).Contains(file.FullName))
+            return;
         throw new IOException(Loc.F("Redownload.NameTaken", path));
+    }
+
+    /// <summary>
+    /// yt-dlp says it makes this file for the running re-download. Written down at once: when the app is paused or ends
+    /// before the library has the file, the next download of the video takes it.
+    /// </summary>
+    public void NoteMade(int videoId, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || CompanionFilePlacer.KindOf(path) != null ||
+            !_made.TryGetValue(videoId, out var made) || !made.TryAdd(path, 0))
+            return;
+        _ = Task.Run(async () =>
+        {
+            await _gate.WaitAsync();
+            try
+            {
+                await using var context = await _contextFactory.CreateDbContextAsync();
+                if (await CurrentAsync(context, videoId) is { IsEntryBack: false } copy)
+                {
+                    var files = SeparateFiles.Write(made.Keys);
+                    await context.RedownloadCopies.Where(r => r.Id == copy.Id).ExecuteUpdateAsync(u => u.SetProperty(r => r.UnsavedFiles, files));
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Re-download: could not write down the new file {File}: {Error}", path, ex.Message);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        });
     }
 
     // An older record of the video can still wait for a drive that is not connected
@@ -228,7 +283,10 @@ public sealed class RedownloadKeeper
         try
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
-            var outcome = await CurrentAsync(context, videoId) is { } copy ? await SettleAsync(context, copy) : RedownloadOutcome.None;
+            var copy = await CurrentAsync(context, videoId);
+            if (copy != null && _made.TryGetValue(videoId, out var made))
+                copy.UnsavedFiles = SeparateFiles.Write(made.Keys);
+            var outcome = copy != null ? await SettleAsync(context, copy) : RedownloadOutcome.None;
             if (outcome == RedownloadOutcome.Waiting)
                 TryAgainLater();
             return outcome;
@@ -236,6 +294,7 @@ public sealed class RedownloadKeeper
         finally
         {
             _running.TryRemove(videoId, out _);
+            _made.TryRemove(videoId, out _);
             _gate.Release();
         }
     }
@@ -256,6 +315,15 @@ public sealed class RedownloadKeeper
             {
                 if (_running.ContainsKey(copy.VideoId))
                     continue;
+                if (copy.OnlyUnsaved)
+                {
+                    copy.UnsavedFiles = await StillUnsavedAsync(context, copy);
+                    if (copy.UnsavedFiles == null)
+                        context.RedownloadCopies.Remove(copy);
+                    await context.SaveChangesAsync();
+                    continue;
+                }
+
                 var outcome = await SettleAsync(context, copy);
                 if (outcome == RedownloadOutcome.Waiting)
                     waiting++;
@@ -313,7 +381,11 @@ public sealed class RedownloadKeeper
             else if (!await PutBackAsync(context, copy, video))
                 return RedownloadOutcome.Waiting;
 
-            context.RedownloadCopies.Remove(copy);
+            var unsaved = replaced ? null : await StillUnsavedAsync(context, copy);
+            if (unsaved == null)
+                context.RedownloadCopies.Remove(copy);
+            else
+                (copy.IsEntryBack, copy.Files, copy.UnsavedFiles) = (true, null, unsaved);
             await context.SaveChangesAsync();
             return replaced ? RedownloadOutcome.Replaced : RedownloadOutcome.PutBack;
         }
@@ -323,6 +395,16 @@ public sealed class RedownloadKeeper
             _logger.LogWarning("Re-download: the old copy of VideoId={VideoId} waits: {Error}", copy.VideoId, ex.Message);
             return RedownloadOutcome.Waiting;
         }
+    }
+
+    /// <summary>The files this re-download made that are there and that no video of the library has.</summary>
+    private async Task<string?> StillUnsavedAsync(MakeItOfflineDbContext context, RedownloadCopy copy)
+    {
+        var files = SeparateFiles.Read(copy.UnsavedFiles).Where(f => new FileInfo(f) is { Exists: true, Length: > 0 }).ToList();
+        if (files.Count == 0)
+            return null;
+        var used = await LibraryVideoRemover.UsedElsewhereAsync(context, [], _downloadFolder());
+        return SeparateFiles.Write(files.Where(f => !used.Contains(Path.GetFullPath(f))));
     }
 
     /// <summary>Puts the files and the library entry back. False when a file was not found: it is looked for again.</summary>
@@ -337,7 +419,7 @@ public sealed class RedownloadKeeper
             if (!isVideo && File.Exists(file.Aside) && File.Exists(file.From) &&
                 (CompanionFilePlacer.KindOf(file.From) == CompanionFilePlacer.Kind.InfoJson || SameContent(file.Aside, file.From)))
             {
-                File.Delete(file.Aside);
+                Delete(file.Aside);
                 continue;
             }
 
@@ -376,60 +458,108 @@ public sealed class RedownloadKeeper
     private async Task RemoveOldCopyAsync(MakeItOfflineDbContext context, RedownloadCopy copy, Video video)
     {
         var othersUseVideo = (await OthersWithFileAsync(context, copy)).Count > 0;
-        var sameName = copy.FilePath != null && AppPaths.SamePath(Path.ChangeExtension(copy.FilePath, null), Path.ChangeExtension(video.FilePath!, null));
+        var used = await LibraryVideoRemover.UsedElsewhereAsync(context, [copy.VideoId], _downloadFolder());
+        var (oldVideo, newVideo) = (FullPath(copy.FilePath), FullPath(video.FilePath)!);
+        var newFiles = MisplacedVideoMover.CompanionFiles(video);
         foreach (var file in copy.SetAside)
         {
-            // Another library video has the same file: it keeps it. Side files the site did not give this time stay too
-            var keep = IsVideoFile(copy, file)
-                ? othersUseVideo
-                : (sameName || othersUseVideo) && !WasSavedAgain(file.From);
-            if (!keep)
+            if (IsVideoFile(copy, file))
             {
-                File.Delete(file.Aside);
+                // Another library video has the same file: it keeps it
+                if (othersUseVideo)
+                    await PointToAsync(copy, await MoveBackAsync(context, copy, file), includeOwn: false);
+                else
+                    Delete(file.Aside);
                 continue;
             }
 
-            var backAt = await MoveBackAsync(context, copy, file);
-            if (IsVideoFile(copy, file))
-                await PointToAsync(copy, backAt, includeOwn: false);
+            if (!File.Exists(file.Aside))
+                continue;
+            // A side file the site did not give this time, such as the user's own subtitles, goes with the new video
+            var target = othersUseVideo || used.Contains(file.From) ? file.From : WithNewName(file.From, oldVideo, newVideo);
+            if (WasSavedAgain(target) || HasSameContent(file, oldVideo, newFiles, newVideo))
+                Delete(file.Aside);
+            else
+                await MoveBackAsync(context, copy, file, target);
         }
 
-        // The entry no longer names files that went with the old copy
-        var gone = copy.SetAside.Select(f => f.From).Where(f => !File.Exists(f)).ToList();
-        bool WentAway(string? path) => path != null && gone.Any(f => AppPaths.SamePath(f, path));
-        var subtitles = (await context.SubtitleFiles.Where(s => s.VideoId == copy.VideoId).ToListAsync()).Where(s => WentAway(s.FilePath)).ToList();
-        if (subtitles.Count > 0)
-        {
-            context.SubtitleFiles.RemoveRange(subtitles);
-            await context.SaveChangesAsync();
-        }
-
-        if ((WentAway(video.ThumbnailFilePath) || WentAway(video.InfoJsonPath)) && await _videos.GetByIdForEditAsync(copy.VideoId) is { } entry)
-        {
-            entry.ThumbnailFilePath = WentAway(entry.ThumbnailFilePath) ? null : entry.ThumbnailFilePath;
-            entry.InfoJsonPath = WentAway(entry.InfoJsonPath) ? null : entry.InfoJsonPath;
-            await _videos.UpdateAsync(entry);
-        }
-
+        await FollowSideFilesAsync(context, copy, video);
         _logger.LogInformation("Re-download: VideoId={VideoId} has its new file {File}; the old copy is gone (kept for another video: {Kept})",
             copy.VideoId, video.FilePath ?? string.Empty, othersUseVideo);
     }
 
+    /// <summary>The library entry names its side files where they are now, and no longer those that went with the old copy.</summary>
+    private async Task FollowSideFilesAsync(MakeItOfflineDbContext context, RedownloadCopy copy, Video video)
+    {
+        var sideFiles = copy.SetAside.Where(f => !IsVideoFile(copy, f)).ToList();
+        var gone = sideFiles.Where(f => !File.Exists(f.From)).ToList();
+        SetAsideFile? Gone(string? path) => path == null ? null : gone.FirstOrDefault(f => AppPaths.SamePath(f.From, FullPath(path)!));
+        string? Now(string? path) => Gone(path) is { } file ? (File.Exists(file.BackAt) ? file.BackAt : null) : path;
+
+        foreach (var subtitle in await context.SubtitleFiles.Where(s => s.VideoId == copy.VideoId).ToListAsync())
+        {
+            if (Now(subtitle.FilePath) is { } path)
+                subtitle.FilePath = path;
+            else
+                context.SubtitleFiles.Remove(subtitle);
+        }
+
+        await context.SaveChangesAsync();
+
+        // Those the name of the video does not lead to are recorded, as after a download
+        var byName = MisplacedVideoMover.CompanionFiles(FullPath(video.FilePath)!).ToList();
+        var separate = sideFiles.Select(f => f.BackAt ?? f.From).Where(File.Exists).Where(f => !byName.Any(n => AppPaths.SamePath(n, f))).ToList();
+        if ((separate.Count == 0 && Gone(video.ThumbnailFilePath) == null && Gone(video.InfoJsonPath) == null) ||
+            await _videos.GetByIdForEditAsync(copy.VideoId) is not { } entry)
+            return;
+        entry.ThumbnailFilePath = Now(entry.ThumbnailFilePath);
+        entry.InfoJsonPath = Now(entry.InfoJsonPath);
+        entry.SeparateFiles = SeparateFiles.Write(SeparateFiles.Read(entry.SeparateFiles).Select(Now).OfType<string>().Concat(separate));
+        CompanionFiles.Record(entry, separate, replace: false);
+        await _videos.UpdateAsync(entry);
+    }
+
     /// <summary>
-    /// Renames a file back, under its old name or, when that is taken, under a free one like it. Can be repeated: the
+    /// Where a side file of the old video goes beside the new one: "Talk.ar.srt" becomes "New name.ar.srt". One with a
+    /// name of its own keeps it.
+    /// </summary>
+    private static string WithNewName(string file, string? oldVideo, string newVideo)
+    {
+        var name = Path.GetFileName(file);
+        if (oldVideo == null || !name.StartsWith(Path.GetFileNameWithoutExtension(oldVideo) + ".", StringComparison.OrdinalIgnoreCase))
+            return file;
+        var (oldFolder, newFolder) = (Path.GetDirectoryName(oldVideo)!, Path.GetDirectoryName(newVideo)!);
+        var place = LibraryFolderRepair.IsInside(file, oldFolder) ? MisplacedVideoMover.Destination(file, oldFolder, newFolder) : file;
+        return Path.Combine(Path.GetDirectoryName(place)!, Path.GetFileNameWithoutExtension(newVideo) + name[Path.GetFileNameWithoutExtension(oldVideo).Length..]);
+    }
+
+    /// <summary>Whether the new download has a side file of the same kind and language that says the same.</summary>
+    private static bool HasSameContent(SetAsideFile file, string? oldVideo, IEnumerable<string> newFiles, string newVideo)
+    {
+        var kind = CompanionFilePlacer.KindOf(file.From);
+        return newFiles.Any(f => CompanionFilePlacer.KindOf(f) == kind &&
+            (kind != CompanionFilePlacer.Kind.Subtitles || Language(f, newVideo) == Language(file.From, oldVideo)) && SameContent(file.Aside, f));
+
+        static string Language(string subtitles, string? videoFile) =>
+            LanguageFiles.SubtitleLanguage(Path.GetFileNameWithoutExtension(videoFile), subtitles);
+    }
+
+    /// <summary>
+    /// Renames a file back, under its old name (or <paramref name="to"/>) or, when that is taken, under a free one like it. Can be repeated: the
     /// free name is written down before the rename.
     /// </summary>
-    private async Task<string> MoveBackAsync(MakeItOfflineDbContext context, RedownloadCopy copy, SetAsideFile file)
+    private async Task<string> MoveBackAsync(MakeItOfflineDbContext context, RedownloadCopy copy, SetAsideFile file, string? to = null)
     {
         if (!File.Exists(file.Aside))
             return file.BackAt ?? file.From;
 
-        var target = FreeName(file.From);
+        var target = FreeName(to ?? file.From);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (target != file.From)
         {
             copy.SetAside = copy.SetAside.Select(f => f.Aside == file.Aside ? f with { BackAt = target } : f).ToList();
             await context.SaveChangesAsync();
-            _logger.LogWarning("Re-download: another file has the name {From}; the old one goes back as {Target}", file.From, target);
+            _logger.LogInformation("Re-download: {From} goes back as {Target}", file.From, target);
         }
 
         await MoveAsync(file.Aside, target);
@@ -453,7 +583,7 @@ public sealed class RedownloadKeeper
         }
     }
 
-    private static async Task<List<int>> OthersWithFileAsync(MakeItOfflineDbContext context, RedownloadCopy copy, bool includeOwn = false)
+    private async Task<List<int>> OthersWithFileAsync(MakeItOfflineDbContext context, RedownloadCopy copy, bool includeOwn = false)
     {
         if (string.IsNullOrWhiteSpace(copy.FilePath))
             return [];
@@ -462,14 +592,19 @@ public sealed class RedownloadKeeper
             .Where(v => (includeOwn || v.Id != copy.VideoId) && v.FilePath != null && EF.Functions.Like(v.FilePath, pattern, AppPaths.LikeEscape))
             .Select(v => new { v.Id, v.FilePath })
             .ToListAsync();
-        return candidates.Where(v => AppPaths.SameStoredPath(v.FilePath, copy.FilePath)).Select(v => v.Id).ToList();
+        // An entry can have it relative to the download folder
+        return candidates.Where(v => AppPaths.SameStoredPath(FullPath(v.FilePath), FullPath(copy.FilePath))).Select(v => v.Id).ToList();
     }
 
-    private List<string> FilesToSetAside(Video video)
+    private string? FullPath(string? stored) => LibraryVideoRemover.FullPath(stored, _downloadFolder());
+
+    /// <summary>The old video file and its side files, without side files another video of the library uses too.</summary>
+    private async Task<List<string>> FilesToSetAsideAsync(MakeItOfflineDbContext context, Video video)
     {
         var (videoFile, files, _) = LibraryVideoRemover.FilesOf(video, _downloadFolder());
+        var used = await LibraryVideoRemover.UsedElsewhereAsync(context, [video.Id], _downloadFolder());
         return files
-            .Where(f => (videoFile != null && AppPaths.SamePath(f, videoFile)) || CompanionFilePlacer.KindOf(f) != null)
+            .Where(f => (videoFile != null && AppPaths.SamePath(f, videoFile)) || (CompanionFilePlacer.KindOf(f) != null && !used.Contains(f)))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -519,6 +654,14 @@ public sealed class RedownloadKeeper
             if (read < left.Length)
                 return true;
         }
+    }
+
+    /// <summary>Deletes a file, also a read-only one.</summary>
+    private static void Delete(string file)
+    {
+        if (File.Exists(file) && File.GetAttributes(file) is var attributes && attributes.HasFlag(FileAttributes.ReadOnly))
+            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+        File.Delete(file);
     }
 
     private async Task MoveAsync(string from, string to)

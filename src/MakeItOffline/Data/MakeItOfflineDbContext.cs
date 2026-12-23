@@ -757,7 +757,12 @@ public class MakeItOfflineDbContext : DbContext
             e.Property(q => q.ThumbnailUrl).HasConversion(converter);
         });
         // The paths in Files are mapped by RedownloadCopy.SetAside
-        modelBuilder.Entity<RedownloadCopy>(e => e.Property(r => r.FilePath).HasConversion(converter));
+        modelBuilder.Entity<RedownloadCopy>(e =>
+        {
+            e.Property(r => r.FilePath).HasConversion(converter);
+            e.Property(r => r.UnsavedFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
+        });
         modelBuilder.Entity<DownloadProfile>(e =>
         {
             e.Property(p => p.ExternalDownloader).HasConversion(converter);

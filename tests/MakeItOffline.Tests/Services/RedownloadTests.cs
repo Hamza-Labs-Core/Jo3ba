@@ -557,4 +557,213 @@ public sealed class RedownloadTests : IAsyncLifetime
         await using var context = _factory.CreateDbContext();
         (await context.DownloadQueue.SingleAsync()).IsRedownload.Should().BeTrue();
     }
+
+    private async Task<Video> WithVideoAsync(Action<Video> change)
+    {
+        var entry = (await _videos.GetByIdForEditAsync(_video.Id))!;
+        change(entry);
+        return await _videos.UpdateAsync(entry);
+    }
+
+    [Fact]
+    public async Task Success_UnderAnotherName_ShouldTakeAlongTheSideFilesTheSiteDidNotGive()
+    {
+        await File.WriteAllTextAsync(PathOf("Talk.ar.srt"), "my own subtitles");
+        await File.WriteAllTextAsync(PathOf("Talk.en.srt"), "old subtitles");
+        await File.WriteAllTextAsync(PathOf("Talk.en.vtt"), "other format");
+        await File.WriteAllTextAsync(PathOf("Talk.jpg"), "same picture");
+        await WithVideoAsync(v => v.SubtitleFiles.Add(new SubtitleFile { LanguageCode = "ar", Format = "srt", FilePath = PathOf("Talk.ar.srt"), Source = "Manual" }));
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            File.WriteAllText(PathOf("New.webm"), "the new copy!");
+            File.WriteAllText(PathOf("New.en.srt"), "new subtitles");
+            File.WriteAllText(PathOf("New.webp"), "same picture");
+            return Task.FromResult(new RunResult<string>(true, [], PathOf("New.webm")));
+        };
+
+        await RunAsync();
+
+        Directory.GetFiles(_folder).Select(Path.GetFileName).Should().BeEquivalentTo("New.webm", "New.ar.srt", "New.en.srt", "New.en.vtt", "New.webp");
+        (await File.ReadAllTextAsync(PathOf("New.ar.srt"))).Should().Be("my own subtitles");
+        (await File.ReadAllTextAsync(PathOf("New.en.srt"))).Should().Be("new subtitles");
+        await using var context = _factory.CreateDbContext();
+        (await context.SubtitleFiles.SingleAsync(f => f.LanguageCode == "ar")).FilePath.Should().Be(PathOf("New.ar.srt"));
+    }
+
+    [Fact]
+    public async Task ASideFileInAFolderOfItsOwn_ShouldStayWithTheVideo()
+    {
+        var subtitles = Directory.CreateDirectory(PathOf("my subs")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(subtitles, "Talk.ar.srt"), "my own subtitles");
+        await WithVideoAsync(v => v.SeparateFiles = Path.Combine(subtitles, "Talk.ar.srt"));
+        Saves("New.mp4");
+
+        await RunAsync();
+
+        (await File.ReadAllTextAsync(Path.Combine(subtitles, "New.ar.srt"))).Should().Be("my own subtitles");
+        (await EntryAsync()).SeparateFiles.Should().Be(Path.Combine(subtitles, "New.ar.srt"));
+    }
+
+    [Theory]
+    [InlineData("Talk.mp4")]
+    [InlineData("New.mp4")]
+    public async Task SideFilesOfOtherVideos_ShouldNeverBeTouched(string saved)
+    {
+        await File.WriteAllTextAsync(PathOf("Talk.jpg"), "shared picture");
+        await File.WriteAllTextAsync(PathOf("cover.jpg"), "the channel's cover");
+        await WithVideoAsync(v => (v.ThumbnailFilePath, v.SeparateFiles) = (PathOf("Talk.jpg"), PathOf("cover.jpg")));
+        await _videos.AddAsync(new Video { Url = "https://example.org/other", Title = "Other", ThumbnailFilePath = "Talk.jpg", SeparateFiles = PathOf("cover.jpg") });
+        var there = false;
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            there = File.Exists(PathOf("Talk.jpg")) && File.Exists(PathOf("cover.jpg"));
+            File.WriteAllText(PathOf(saved), "the new copy!");
+            return Task.FromResult(new RunResult<string>(true, [], PathOf(saved)));
+        };
+
+        await RunAsync();
+
+        there.Should().BeTrue("they are not set aside");
+        Directory.GetFiles(_folder).Select(Path.GetFileName).Should().BeEquivalentTo(saved, "Talk.jpg", "cover.jpg");
+    }
+
+    [Fact]
+    public async Task AFileAnotherVideoHasRelativeToTheDownloadFolder_ShouldStayForThatVideo()
+    {
+        var other = await _videos.AddAsync(new Video { Url = "https://example.org/same-file", Title = "Same file", Status = VideoStatus.Complete, FilePath = "Talk.mp4" });
+        Saves("New.mp4");
+
+        await RunAsync();
+
+        (await File.ReadAllTextAsync(OldFile)).Should().Be("the old copy");
+        (await EntryAsync(other.Id)).FilePath.Should().Be("Talk.mp4");
+        (await EntryAsync()).FilePath.Should().Be(PathOf("New.mp4"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AProgramThatNamesNoFile_AsYoutubeDl_ShouldBeFoundInItsOutput(bool saves)
+    {
+        _runner.DownloadHandler = (_, _, output, _, _) =>
+        {
+            output!.Report($"[download] Destination: {PathOf("Talk.mp4")}");
+            if (saves)
+                File.WriteAllText(PathOf("Talk.mp4"), "the new copy!");
+            return Task.FromResult(new RunResult<string>(true, [], string.Empty));
+        };
+
+        (await RunAsync()).Status.Should().Be(saves ? DownloadStatus.Complete : DownloadStatus.Failed);
+
+        if (saves)
+            (await File.ReadAllTextAsync(OldFile)).Should().Be("the new copy!");
+        else
+            await ShouldBeAsBeforeAsync();
+    }
+
+    /// <summary>yt-dlp finishes a file and the library does not get it: the run then hangs, as in a pause or crash there.</summary>
+    private TaskCompletionSource FinishesWithoutTheLibrary(string name)
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _runner.DownloadHandler = async (_, _, output, ct, _) =>
+        {
+            output!.Report($"[download] Destination: {PathOf(name)}");
+            await File.WriteAllTextAsync(PathOf(name), "the new copy!", CancellationToken.None);
+            File.SetLastWriteTimeUtc(PathOf(name), OldTime);
+            await Task.Delay(200, CancellationToken.None);
+            finished.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            return new RunResult<string>(false, [], null!);
+        };
+        return finished;
+    }
+
+    private void SaysAlreadyDownloaded(string name) => _runner.DownloadHandler = async (_, _, output, _, _) =>
+    {
+        File.Exists(PathOf(name)).Should().BeTrue();
+        output!.Report($"[download] {PathOf(name)} has already been downloaded");
+        await Task.Delay(200);
+        return new RunResult<string>(true, [], PathOf(name));
+    };
+
+    [Theory]
+    [InlineData("Talk.mp4", "pause")]
+    [InlineData("New.mp4", "pause")]
+    [InlineData("New.mp4", "cancel")]
+    public async Task StoppedBeforeTheLibraryHadTheFinishedFile_TheNextRunShouldTakeIt(string name, string how)
+    {
+        var finished = FinishesWithoutTheLibrary(name);
+        var queue = await QueueAsync();
+        await AddAsync(queue);
+        var item = queue.QueueItems.Single();
+        await TestWait.ForAsync(finished.Task);
+        await (how == "pause" ? queue.PauseDownloadAsync(item.QueueId) : queue.CancelDownloadAsync(item.QueueId));
+        await TestWait.UntilAsync(() => item.RedownloadedVideoId == null && !File.Exists(OldFile + ".old"), "the old copy is back");
+        // The file is older than the next run
+        File.SetCreationTimeUtc(PathOf(name), DateTime.UtcNow.AddMinutes(-5));
+
+        SaysAlreadyDownloaded(name);
+        await (how == "pause" ? queue.ResumeDownloadAsync(item.QueueId) : queue.RetryDownloadAsync(item.QueueId));
+        await TestWait.UntilAsync(() => item.Status is DownloadStatus.Complete or DownloadStatus.Failed);
+        item.ErrorMessage.Should().BeNullOrEmpty();
+        await SettledAsync(item);
+
+        Directory.GetFiles(_folder).Should().Equal(PathOf(name));
+        (await File.ReadAllTextAsync(PathOf(name))).Should().Be("the new copy!");
+        (await EntryAsync()).FilePath.Should().Be(PathOf(name));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACrashBeforeTheLibraryHadTheFinishedFile_ShouldLeaveItForTheNextRun(bool takenByAnotherVideo)
+    {
+        DownloadService Service() => new(_settings, _videos, _logger, null, _runner, null) { OldCopies = Keeper(), TartubeLibraryFolder = () => null };
+        DownloadItem Item() => new() { Url = Url, IsRedownload = true, VpnRoute = VpnRoutes.Direct };
+        var finished = FinishesWithoutTheLibrary("New.mp4");
+        using var stop = new CancellationTokenSource();
+        var crashed = Service().DownloadVideoAsync(Item(), null, null, stop.Token);
+        await TestWait.ForAsync(finished.Task);
+
+        // The next start knows nothing but the database
+        (await Keeper().RecoverAsync()).Should().Be(0);
+        await ShouldBeAsBeforeAsync();
+        File.SetCreationTimeUtc(PathOf("New.mp4"), DateTime.UtcNow.AddMinutes(-5));
+        if (takenByAnotherVideo)
+            await _videos.AddAsync(new Video { Url = "https://example.org/other", Title = "New", FilePath = PathOf("New.mp4") });
+        (await Keeper().RecoverAsync()).Should().Be(0);
+        SaysAlreadyDownloaded("New.mp4");
+        var (service, item) = (Service(), Item());
+        (await service.DownloadVideoAsync(item, null)).Should().Be(!takenByAnotherVideo);
+        await service.FinishRedownloadAsync(item, new TerminalInstance());
+
+        (await EntryAsync()).FilePath.Should().Be(takenByAnotherVideo ? OldFile : PathOf("New.mp4"));
+        File.Exists(OldFile).Should().Be(takenByAnotherVideo);
+        await stop.CancelAsync();
+        await TestWait.ForAsync(crashed);
+    }
+
+    [Fact]
+    public async Task AReadOnlyOldFile_ShouldBeReplacedToo()
+    {
+        await File.WriteAllTextAsync(PathOf("Talk.jpg"), "old picture");
+        File.SetAttributes(OldFile, FileAttributes.ReadOnly);
+        File.SetAttributes(PathOf("Talk.jpg"), FileAttributes.ReadOnly);
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            File.WriteAllText(OldFile, "the new copy!");
+            File.WriteAllText(PathOf("Talk.jpg"), "new picture");
+            return Task.FromResult(new RunResult<string>(true, [], OldFile));
+        };
+        var queue = await QueueAsync();
+        await AddAsync(queue);
+        var item = queue.QueueItems.Single();
+        await TestWait.UntilAsync(() => item.Status == DownloadStatus.Complete && item.RedownloadedVideoId == null);
+        await Task.Delay(300);
+        foreach (var left in Directory.GetFiles(_folder, "*.old").Where(_ => OperatingSystem.IsWindows()))
+            left.Should().BeNull("the read-only old file is deleted");
+
+        Directory.GetFiles(_folder).Should().HaveCount(2);
+        (await RecordsAsync()).Should().Be(0);
+    }
 }

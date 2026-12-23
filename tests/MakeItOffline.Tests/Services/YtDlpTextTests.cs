@@ -250,4 +250,9 @@ public sealed class YtDlpTextTests
         log.Finish(true, [Warning]);
         return lines;
     }
+
+    [Theory]
+    [InlineData("1: [download]  45.0% of 10.00MiB at 1.00MiB/s ETA 00:05")]
+    [InlineData("2: [download] 1.50MiB at 1.00MiB/s (00:00:03)")]
+    public void NumberedProgress_OfTwoStreamsAtOnce_IsProgressToo(string line) => YtDlpText.IsProgress(line).Should().BeTrue();
 }

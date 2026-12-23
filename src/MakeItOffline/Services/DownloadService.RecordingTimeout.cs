@@ -39,6 +39,7 @@ public partial class DownloadService
         var gate = new object();
         var seen = (item.DownloadedBytes, item.RecordedDuration);
         DateTimeOffset? lastData = null;
+        var lastTick = Time.GetUtcNow();
         var timedOut = false;
         await using var timer = Time.CreateTimer(_ =>
         {
@@ -47,6 +48,11 @@ public partial class DownloadService
                 if (timedOut || ended.IsCancellationRequested)
                     return;
                 var now = Time.GetUtcNow();
+                // The computer slept in between: the recording gets the whole time again
+                var slept = now - lastTick > interval * 3;
+                lastTick = now;
+                if (slept && lastData != null)
+                    lastData = now;
                 var current = (item.DownloadedBytes, item.RecordedDuration);
                 if (current != seen || (item.IsRecordingProcessed && lastData != null))
                 {
