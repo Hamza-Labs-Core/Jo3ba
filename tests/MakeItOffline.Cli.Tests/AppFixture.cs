@@ -105,7 +105,8 @@ public sealed class AppFixture : IAsyncLifetime
     public async Task<OtherApp> StartOtherAsync(
         Action<AppSettings>? configure = null,
         IReadOnlyDictionary<string, string?>? environment = null,
-        bool copyLibrary = false)
+        bool copyLibrary = false,
+        Func<MakeItOfflineDbContext, Task>? changeLibrary = null)
     {
         var root = Path.Combine(Root, $"other-{Guid.NewGuid():N}");
         var settings = ReadSettings();
@@ -122,6 +123,11 @@ public sealed class AppFixture : IAsyncLifetime
             Directory.CreateDirectory(Path.GetDirectoryName(database)!);
             await using var library = OpenDatabase();
             await library.Database.ExecuteSqlAsync($"VACUUM INTO {database}");
+            if (changeLibrary != null)
+            {
+                await using var copy = other.OpenDatabase();
+                await changeLibrary(copy);
+            }
         }
 
         await other.StartAsync();
