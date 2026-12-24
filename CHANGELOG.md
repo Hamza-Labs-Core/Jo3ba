@@ -44,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Changing the interface language changes everything at once, without a restart: lists, drop-downs, tabs, queue states
+  and messages. Many texts that were still English are translated into German, Spanish, French and Arabic, and Arabic
+  uses the right plural forms.
+- Numbers, sizes and dates follow the interface language.
 - Marking a channel, playlist or folder as favourite marks its videos too, and unmarking it unmarks them.
 - Marking all videos of a large channel no longer freezes the window.
 - A scan marks a video as not downloaded when its file is gone, and keeps its watch state, tags and collections. Checks
@@ -53,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Typing `0,5` in a number box gave 5. A point and a comma both work as the decimal sign now, in every language.
 - The proxy in Settings was used only by downloads. Checks, playlist lists, comments, metadata, channel feeds and
   pictures now use it too, and so do the web pictures Jo3ba shows. When a proxy list has no usable proxy, nothing is
   requested. **Play online** still does not use the proxy.

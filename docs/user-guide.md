@@ -1128,6 +1128,10 @@ save by themselves. Each page has **Reset to defaults**.
 | Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it; you can enter the name of another youtube-dl fork) and **Leave out yt-dlp's own options** for youtube-dl and other forks; the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
+**Interface language** changes the whole app at once; running downloads and what you are typing are kept. Logs, the
+terminal and messages from yt-dlp stay in English. In number boxes, type decimals with a point or a comma, without
+thousands separators.
+
 ### Subtitles
 
 On **Settings → Subtitles**: turn on **Save subtitles**, choose **All languages** or **Chosen languages**, and
