@@ -34,9 +34,9 @@ public sealed class NestedTartubeFolderTests : IDisposable
         _appFolder = Path.Combine(_root, "Videos", "Make-It-Offline");
         Directory.CreateDirectory(_downloads);
         Directory.CreateDirectory(_appFolder);
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

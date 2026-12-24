@@ -21,9 +21,9 @@ public sealed class VpnServerRepositoryTests : IDisposable
 
     public VpnServerRepositoryTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _repository = new VpnServerRepository(new TestDbContextFactory(options));

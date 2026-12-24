@@ -31,9 +31,9 @@ public sealed class KnownVideoLimitTests : IDisposable
 
     public KnownVideoLimitTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);

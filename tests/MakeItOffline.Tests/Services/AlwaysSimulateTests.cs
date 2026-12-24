@@ -27,7 +27,7 @@ public sealed class AlwaysSimulateTests : IDisposable
 {
     private const string Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly MakeItOfflineDbContext _context;
     private readonly VideoRepository _videos;
@@ -41,7 +41,7 @@ public sealed class AlwaysSimulateTests : IDisposable
     public AlwaysSimulateTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

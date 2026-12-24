@@ -28,7 +28,7 @@ namespace MakeItOffline.Tests.Services;
 public sealed class WholeListCheckTests : IDisposable
 {
     private const int Count = 230;
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -40,7 +40,7 @@ public sealed class WholeListCheckTests : IDisposable
     public WholeListCheckTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

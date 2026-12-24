@@ -27,7 +27,7 @@ namespace MakeItOffline.Tests.Services;
 /// </summary>
 public sealed class RemovedFromListTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -39,7 +39,7 @@ public sealed class RemovedFromListTests : IDisposable
     public RemovedFromListTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

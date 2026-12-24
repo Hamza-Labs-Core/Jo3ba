@@ -23,7 +23,7 @@ public sealed class FileScannerKnownVideosTests : IDisposable
 {
     private const string TalkUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "FileScannerKnown", Guid.NewGuid().ToString("N"));
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly MakeItOfflineDbContext _context;
 
@@ -31,7 +31,7 @@ public sealed class FileScannerKnownVideosTests : IDisposable
     {
         Directory.CreateDirectory(_root);
         _connection.Open();
-        _factory = new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options);
+        _factory = new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options);
         _context = _factory.CreateDbContext();
         _context.Database.EnsureCreated();
     }

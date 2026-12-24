@@ -20,7 +20,7 @@ namespace MakeItOffline.Tests.Services;
 /// <summary>Finish recording: an interrupted recording's unfinished file becomes the video's file.</summary>
 public sealed class LivestreamRecorderFinishTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly MakeItOfflineDbContext _context;
     private readonly VideoRepository _videos;
     private readonly ObservableCollection<DownloadItem> _items = [];
@@ -32,7 +32,7 @@ public sealed class LivestreamRecorderFinishTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _videos = new VideoRepository(new TestDbContextFactory(options));

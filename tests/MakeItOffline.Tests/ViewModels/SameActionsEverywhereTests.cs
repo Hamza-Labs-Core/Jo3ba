@@ -29,7 +29,7 @@ namespace MakeItOffline.Tests.ViewModels;
 /// </summary>
 public sealed class SameActionsEverywhereTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly Mock<IDownloadQueueManager> _queue = new();
     private readonly Mock<ISubscriptionService> _service = new();
@@ -37,7 +37,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
     public SameActionsEverywhereTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

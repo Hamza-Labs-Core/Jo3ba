@@ -214,9 +214,9 @@ public sealed class VideoCommentsTests : IDisposable
 
     private (VideoRepository Videos, SqliteConnection Connection, TestDbContextFactory Factory) Library()
     {
-        var connection = new SqliteConnection("DataSource=:memory:");
+        var connection = TestDatabase.InMemory();
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);

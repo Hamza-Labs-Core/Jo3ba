@@ -5,6 +5,7 @@ using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -18,13 +19,13 @@ namespace MakeItOffline.Tests.Data;
 /// </summary>
 public sealed class StoredPathQueryTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly DbContextOptions<MakeItOfflineDbContext> _options;
 
     public StoredPathQueryTests()
     {
         _connection.Open();
-        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using var context = new MakeItOfflineDbContext(_options);
         context.Database.EnsureCreated();
     }

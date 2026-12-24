@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Services.Search;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -14,7 +15,7 @@ namespace MakeItOffline.Tests.Services;
 /// </summary>
 public sealed class LibrarySearchQueryTests : IAsyncLifetime
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
 
     public async Task InitializeAsync()
     {

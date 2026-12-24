@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using MakeItOffline.Avalonia.Data;
@@ -18,11 +19,11 @@ public class MakeItOfflineDbContextTests : IDisposable
 
     public MakeItOfflineDbContextTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);

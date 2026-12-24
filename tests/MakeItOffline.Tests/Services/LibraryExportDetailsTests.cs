@@ -23,8 +23,8 @@ namespace MakeItOffline.Tests.Services;
 /// </summary>
 public sealed class LibraryExportDetailsTests : IDisposable
 {
-    private readonly SqliteConnection _sourceConnection = new("DataSource=:memory:");
-    private readonly SqliteConnection _targetConnection = new("DataSource=:memory:");
+    private readonly SqliteConnection _sourceConnection = TestDatabase.InMemory();
+    private readonly SqliteConnection _targetConnection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _source;
     private readonly TestDbContextFactory _target;
     private static readonly DateTime Day = new(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
@@ -44,7 +44,7 @@ public sealed class LibraryExportDetailsTests : IDisposable
     private static TestDbContextFactory Create(SqliteConnection connection)
     {
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using var context = new MakeItOfflineDbContext(options);
         context.Database.EnsureCreated();
         return new TestDbContextFactory(options);

@@ -22,7 +22,7 @@ namespace MakeItOffline.Tests.Services;
 public sealed class LivestreamFeedTests : IDisposable
 {
     private const string ChannelId = "UC1234567890123456789012";
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly MakeItOfflineDbContext _context;
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -36,7 +36,7 @@ public sealed class LivestreamFeedTests : IDisposable
     public LivestreamFeedTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);

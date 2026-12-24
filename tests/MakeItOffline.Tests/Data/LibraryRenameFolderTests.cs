@@ -32,9 +32,9 @@ public sealed class LibraryRenameFolderTests : IDisposable
 
     public LibraryRenameFolderTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(_options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(_options);
@@ -327,7 +327,7 @@ public sealed class LibraryRenameFolderTests : IDisposable
     {
         var (channelId, _, folder) = await SeedChannelAsync();
         var failing = new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection).AddInterceptors(new FailingSave()).Options);
+            .UseSqlite(_connection.ConnectionString).AddInterceptors(new FailingSave()).Options);
 
         var act = () => Rename(failing).RenameChannelAsync(channelId, "New", Request());
 

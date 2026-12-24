@@ -38,9 +38,9 @@ public sealed class ScheduleTargetsTests : IDisposable
 
     public ScheduleTargetsTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _repository = new ScheduledDownloadRepository(new TestDbContextFactory(options));
@@ -674,7 +674,7 @@ public sealed class ScheduleTargetsTests : IDisposable
             s.Mode = ScheduleMode.CheckOnly;
         });
         var folders = new FolderRepository(new TestDbContextFactory(
-            new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options));
+            new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options));
         var scheduler = new SchedulerService(_repository, _queue.Object, _runner.Object, () => false, () => _now, action =>
         {
             action();

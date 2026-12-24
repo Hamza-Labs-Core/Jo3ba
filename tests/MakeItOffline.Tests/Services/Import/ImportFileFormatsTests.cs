@@ -31,7 +31,7 @@ public sealed class ImportFileFormatsTests : IDisposable
     private const string Channel = "https://www.youtube.com/@lab";
     private const string Playlist = "https://www.youtube.com/playlist?list=PLmix";
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly LibraryExportService _service;
     private readonly string _folder = Directory.CreateTempSubdirectory("jo3ba-import-formats-").FullName;
@@ -39,7 +39,7 @@ public sealed class ImportFileFormatsTests : IDisposable
     public ImportFileFormatsTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using var context = new MakeItOfflineDbContext(options);
         context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

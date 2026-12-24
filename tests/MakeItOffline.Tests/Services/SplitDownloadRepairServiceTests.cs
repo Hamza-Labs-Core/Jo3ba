@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -31,10 +32,10 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
         _tempRoot = Path.Combine(Path.GetTempPath(), $"mio-split-repair-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempRoot);
 
-        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
         using (var init = new MakeItOfflineDbContext(options))
             init.Database.EnsureCreated();
